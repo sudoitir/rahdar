@@ -141,12 +141,18 @@ public class TopologyGraphService {
             TopologyGraphView view = read.get();
             entry.view().complete(view);
             return view;
-        } catch (RuntimeException | Error e) {
-            // An Error too (out of memory on a huge read): the future must always complete, or every later caller
-            // would wait for it until the replica restarts.
+        } catch (RuntimeException e) {
             shared.remove(key, entry);
             entry.view().completeExceptionally(e);
             throw e;
+        } finally {
+            // Whatever ended the read, even an Error that is not caught here (out of memory on a huge read), the future
+            // completes and the entry goes: otherwise every later caller would wait for it until the replica restarts.
+            if (!entry.view().isDone()) {
+                shared.remove(key, entry);
+                entry.view()
+                        .completeExceptionally(new IllegalStateException("The topology read ended without an answer"));
+            }
         }
     }
 }
