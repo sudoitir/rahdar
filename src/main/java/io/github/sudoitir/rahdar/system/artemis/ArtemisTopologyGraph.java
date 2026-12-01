@@ -62,6 +62,8 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
 
     static final String STANDBY = "Standby: not serving";
 
+    private static final String STANDBY_WORD = "Standby";
+
     private static final String CRITICAL = "CRITICAL";
     private static final String SUSPECTED = "SUSPECTED";
     private static final String BACKUP = "BACKUP";
@@ -559,8 +561,8 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             // What this backup last said of replication follows a primary that is not read now: not claimed.
             return new Liveness(
                     LivenessKind.STANDBY,
-                    "Standby",
-                    "Standby, " + REPLICATION_UNKNOWN_LOWER + ": " + String.join(", ", others),
+                    STANDBY_WORD,
+                    STANDBY_WORD + ", " + REPLICATION_UNKNOWN_LOWER + ": " + String.join(", ", others),
                     null,
                     null);
         }
@@ -572,7 +574,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             return new Liveness(
                     LivenessKind.IN_SYNC, "Backup, replicating, in sync", "Backup, replicating, in sync", null, null);
         }
-        return new Liveness(LivenessKind.STANDBY, "Standby", "Standby", null, null);
+        return new Liveness(LivenessKind.STANDBY, STANDBY_WORD, STANDBY_WORD, null, null);
     }
 
     /** How the pair stands as a whole, in one sentence, with the tone that repeats it. */
