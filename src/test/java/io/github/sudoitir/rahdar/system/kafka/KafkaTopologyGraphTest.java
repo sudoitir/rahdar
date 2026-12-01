@@ -436,7 +436,8 @@ class KafkaTopologyGraphTest {
             assertThat(item.tone()).as(key).isEqualTo(TopologyTone.UNKNOWN);
             assertThat(item.reason()).as(key).contains(KafkaTopologyGraph.PLACEMENT_UNREAD);
         }
-        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.UNKNOWN);
+        // An incomplete read is never better than a warning, and the figures stay unknown, never zero.
+        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.WARN);
         assertThat(graph.nodes()).singleElement().satisfies(broker -> {
             assertThat(measure(broker, TopologyMeasureKey.LEADERS).value()).isNull();
             assertThat(measure(broker, TopologyMeasureKey.LEADERS).reason())

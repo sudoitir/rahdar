@@ -64,6 +64,37 @@ class TopologyGraphSupportTest {
     }
 
     @Test
+    void anUnreachedNodeThatIsUnknownWithTheOthersOkIsWarnNotUnknown() {
+        List<TopologyNode> nodes =
+                List.of(node(TopologyMark.LIVE, TopologyTone.OK), node(TopologyMark.DOWN, TopologyTone.UNKNOWN));
+        assertThat(TopologyGraphSupport.stripTone(
+                        List.of(TopologyTone.OK, TopologyTone.OK, TopologyTone.UNKNOWN), nodes, 2, 3, false))
+                .isEqualTo(TopologyTone.WARN);
+    }
+
+    @Test
+    void anIncompleteReadWhoseItemsAreOnlyUnknownIsWarn() {
+        List<TopologyNode> live = List.of(node(TopologyMark.LIVE, TopologyTone.OK));
+        assertThat(TopologyGraphSupport.stripTone(List.of(TopologyTone.UNKNOWN), live, 3, 3, false))
+                .isEqualTo(TopologyTone.WARN);
+    }
+
+    @Test
+    void anUnknownNodeWithNothingDownAndAWholeReadStaysUnknown() {
+        List<TopologyNode> live = List.of(node(TopologyMark.LIVE, TopologyTone.UNKNOWN));
+        assertThat(TopologyGraphSupport.stripTone(List.of(TopologyTone.UNKNOWN), live, 3, 3, true))
+                .isEqualTo(TopologyTone.UNKNOWN);
+    }
+
+    @Test
+    void dangerStaysDangerWhenDegraded() {
+        List<TopologyNode> nodes = List.of(node(TopologyMark.DOWN, TopologyTone.UNKNOWN));
+        assertThat(TopologyGraphSupport.stripTone(
+                        List.of(TopologyTone.UNKNOWN, TopologyTone.DANGER), nodes, 1, 3, false))
+                .isEqualTo(TopologyTone.DANGER);
+    }
+
+    @Test
     void aWorseToneIsNeverSoftened() {
         List<TopologyNode> live = List.of(node(TopologyMark.LIVE, TopologyTone.OK));
         assertThat(TopologyGraphSupport.stripTone(List.of(TopologyTone.DANGER), live, 1, 3, false))

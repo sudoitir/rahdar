@@ -54,9 +54,9 @@ public final class TopologyGraphSupport {
 
     /**
      * The health strip's tone for a cluster: the worst of what it draws, and never better than warn when the read is
-     * not whole. A cluster where fewer nodes answered than are known, where a node is down or has no management URL, or
+     * not whole, whether what it drew is ok or only unknown. A cluster where fewer nodes answered than are known, where a node is down or has no management URL, or
      * whose read is incomplete is not healthy, however well the nodes that did answer look. A split pair or a quorum
-     * without a majority is already danger in the tones given.
+     * without a majority is already danger in the tones given. Nothing drawn at all is unknown.
      *
      * @param tones the tones of the nodes, groups and strip items
      */
@@ -69,7 +69,8 @@ public final class TopologyGraphSupport {
         boolean degraded = answered < total
                 || !complete
                 || nodes.stream().anyMatch(n -> n.mark() == TopologyMark.DOWN || n.mark() == TopologyMark.UNMANAGED);
-        return degraded && worst == TopologyTone.OK ? TopologyTone.WARN : worst;
+        boolean unsure = worst == TopologyTone.OK || worst == TopologyTone.UNKNOWN;
+        return degraded && unsure ? TopologyTone.WARN : worst;
     }
 
     /** The notes without the one that only repeats why the read is incomplete: each fact is stated once. */
