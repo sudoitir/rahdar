@@ -69,6 +69,9 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     static final String CLUSTER_GROUP = "cluster:nodes";
 
+    /** What a host name or address may hold; anything else is shown as unknown rather than echoed. */
+    private static final String HOST = "[A-Za-z0-9._\\-:\\[\\]]+";
+
     static final String EXTERNAL_GROUP = "external:brokers";
 
     /** What a cluster that did not answer signs as, so a viewer refetches and sees it. */
@@ -402,15 +405,16 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 .findFirst()
                 .map(c -> c.status() == ConditionStatus.TRUE ? "running" : c.reason())
                 .orElse(null);
-        RouteEndpoint source = (RouteEndpoint) resource.attributes()
-                .raw(StandardAttributes.ROUTE_SOURCE.name())
-                .orElse(null);
-        RouteEndpoint target = (RouteEndpoint) resource.attributes()
-                .raw(StandardAttributes.ROUTE_TARGET.name())
-                .orElse(null);
+        RouteEndpoint source = end(resource, StandardAttributes.ROUTE_SOURCE.name());
+        RouteEndpoint target = end(resource, StandardAttributes.ROUTE_TARGET.name());
         List<String> segments = resource.id().path().segments();
         return new LinkRow(
                 kind, segments.isEmpty() ? "" : segments.get(0), resource.id().name(), state, source, target);
+    }
+
+    /** A link's end as the driver typed it; anything else is no readable end, and none of it is echoed. */
+    private static RouteEndpoint end(Resource resource, String key) {
+        return resource.attributes().raw(key).orElse(null) instanceof RouteEndpoint end ? end : null;
     }
 
     /**
@@ -470,8 +474,8 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
         /** The external node of an address, with no user, password or query. */
         String node(URI uri, TopologyEdgeKind kind) {
-            String host = uri.getHost() == null || uri.getHost().isBlank() ? "unknown" : uri.getHost();
-            int port = uri.getPort() >= 0 ? uri.getPort() : "amqps".equalsIgnoreCase(uri.getScheme()) ? 5671 : 5672;
+            String host = uri.getHost() != null && uri.getHost().matches(HOST) ? uri.getHost() : "unknown";
+            int port = uri.getPort() >= 0 ? uri.getPort() : "amqps".equals(RabbitMqShovels.scheme(uri)) ? 5671 : 5672;
             String id = "ext:" + host + ":" + port;
             uris.putIfAbsent(id, uri);
             kinds.merge(id, kind, (a, b) -> a == TopologyEdgeKind.FEDERATION ? a : b);

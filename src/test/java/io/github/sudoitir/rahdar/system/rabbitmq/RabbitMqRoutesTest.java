@@ -198,6 +198,11 @@ class RabbitMqRoutesTest {
         assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqp://u:p@h/%2F?q=1")))
                 .isEqualTo("amqp://h/%2F");
         assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqp:///x"))).isEqualTo("amqp:///x");
+        // With no scheme the user name parses as the scheme; it is never echoed.
+        assertThat(RabbitMqShovels.withoutCredentials(URI.create("user:pass@host:5672")))
+                .isEqualTo("amqp://");
+        assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqps://u:p@host:5671/v")))
+                .isEqualTo("amqps://host:5671/v");
     }
 
     @Test

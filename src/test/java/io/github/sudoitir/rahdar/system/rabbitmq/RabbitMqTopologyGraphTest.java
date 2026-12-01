@@ -296,6 +296,69 @@ class RabbitMqTopologyGraphTest {
                 .contains("ext:far.example:5671", "ext:sink.example:5672");
     }
 
+    /** Each shape of address with the user and the password it carries, none of which may be shown anywhere. */
+    private record Address(String uri, String... secrets) {}
+
+    @Test
+    void noShapeOfLinkAddressShowsItsUserNameOrPassword() throws Exception {
+        List<Address> shapes = List.of(
+                new Address("user:pass@host:5672", "user", "pass"),
+                new Address("amqp://svcacct:sekret@[::1]:5672/v", "svcacct", "sekret"),
+                new Address("amqp://svcacct:sekret@h1,h2", "svcacct", "sekret"),
+                new Address("amqp://us%40er:p%3Ass@host", "us%40er", "us@er", "p%3Ass", "p:ss"),
+                new Address("amqps://svcacct:sekret@host/%2F?token=abc", "svcacct", "sekret", "token", "abc"),
+                new Address("amqp://h1,svcacct:sekret@h2", "svcacct", "sekret"),
+                new Address("svcacct:sekret@host", "svcacct", "sekret"),
+                new Address("//svcacct:sekret@host:5671", "svcacct", "sekret"));
+        for (Address shape : shapes) {
+            Resource shovel = resource(
+                    SHOVEL_PREFIX + "s",
+                    Map.of(
+                            StandardAttributes.ROUTE_SOURCE.name(),
+                            new RouteEndpoint.Remote(URI.create(shape.uri()), "q"),
+                            StandardAttributes.ROUTE_TARGET.name(),
+                            local("near")),
+                    List.of(connected("running")));
+            Resource federated = federation(FEDERATION, shape.uri(), "running");
+
+            TopologyGraphView graph = RabbitMqTopologyGraph.build(
+                    cluster(),
+                    links(TopologyEdgeKind.SHOVEL, shovel),
+                    links(TopologyEdgeKind.FEDERATION, federated),
+                    NOW);
+
+            String everything = JsonMapper.builder().build().writeValueAsString(graph) + graph;
+            for (String secret : shape.secrets()) {
+                assertThat(everything).as(shape.uri() + " leaks " + secret).doesNotContain(secret);
+            }
+            assertThat(everything).as(shape.uri()).doesNotContain("user://").doesNotContain("svcacct://");
+            for (TopologyNode node : graph.nodes()) {
+                assertThat(node.id()).as(shape.uri()).matches("[A-Za-z0-9:@._\\-\\[\\]+]+");
+            }
+        }
+    }
+
+    @Test
+    void anAddressTheDriverGaveAsAnUnparseableStringIsNoEndAndNeverEchoed() throws Exception {
+        Resource odd = resource(
+                SHOVEL_PREFIX + "odd",
+                Map.of(
+                        StandardAttributes.ROUTE_SOURCE.name(),
+                        "amqp://svcacct:sekret@ho st:::5672",
+                        StandardAttributes.ROUTE_TARGET.name(),
+                        local("near")),
+                List.of(connected("running")));
+
+        TopologyGraphView graph = RabbitMqTopologyGraph.build(
+                cluster(), links(TopologyEdgeKind.SHOVEL, odd), none(TopologyEdgeKind.FEDERATION), NOW);
+
+        assertThat(graph.edges()).isEmpty();
+        assertThat(graph.notes()).contains("1 link names no readable end, so no edge is drawn.");
+        assertThat(JsonMapper.builder().build().writeValueAsString(graph) + graph)
+                .doesNotContain("svcacct")
+                .doesNotContain("sekret");
+    }
+
     @Test
     void aLinkWithinTheClusterIsNotAnEdgeAndIsCounted() {
         Resource within = resource(
