@@ -731,6 +731,35 @@ class ArtemisTopologyGraphTest {
     }
 
     @Test
+    void theSignatureIgnoresLoadUptimeAndLastSeenAndMovesOnARealChange() {
+        Ep primary = Ep.primary();
+        Ep backup = Ep.backup();
+        TopologyView view = new TopologyView(
+                UUID.randomUUID(),
+                List.of(new LogicalNodeView("NID", "NONE", false, List.of(primary.view(), backup.view()))));
+        Map<String, Attributes> light = Map.of(
+                primary.view().id().toString(),
+                Attributes.builder()
+                        .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(1))
+                        .put(MetricKeys.NODE_UPTIME, MetricValue.exact(60))
+                        .build());
+        Map<String, Attributes> heavy = Map.of(
+                primary.view().id().toString(),
+                Attributes.builder()
+                        .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(900))
+                        .put(MetricKeys.NODE_UPTIME, MetricValue.exact(99_999))
+                        .build());
+
+        String before = ArtemisTopologyGraph.build(view, SEEN, light).signature();
+
+        assertThat(ArtemisTopologyGraph.build(view, SEEN.plusSeconds(3600), heavy)
+                        .signature())
+                .isEqualTo(before);
+        assertThat(graph("NONE", false, primary.error("refused"), backup).signature())
+                .isNotEqualTo(before);
+    }
+
+    @Test
     void theSignatureMovesWithAStateAndNotWithTheClock() {
         TopologyGraphView a = graph("NONE", false, Ep.primary(), Ep.backup());
         TopologyGraphView again = ArtemisTopologyGraph.build(

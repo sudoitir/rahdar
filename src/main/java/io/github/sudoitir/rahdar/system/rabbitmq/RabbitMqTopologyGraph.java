@@ -113,6 +113,47 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         return text.toString();
     }
 
+    /**
+     * What the scrape reads of the links: each shovel's and federation link's id and state word, never an address, and
+     * no counter or time, so it moves only when a link starts, stops or appears. A read that failed signs as "unread".
+     */
+    static String linkSignal(ClusterConnection connection) {
+        try {
+            return linkSignal(List.of(
+                    links(connection, RabbitMqIds.SHOVEL, TopologyEdgeKind.SHOVEL, RabbitMqShovels.REMEDY),
+                    links(
+                            connection,
+                            RabbitMqIds.FEDERATION_LINK,
+                            TopologyEdgeKind.FEDERATION,
+                            RabbitMqFederation.REMEDY)));
+        } catch (RuntimeException _) {
+            return "links:unread";
+        }
+    }
+
+    static String linkSignal(List<Links> kinds) {
+        StringBuilder text = new StringBuilder("links:");
+        for (Links links : kinds) {
+            if (links.failure() != null) {
+                text.append(links.kind().wire()).append("|unread;");
+            }
+            links.items().stream()
+                    .map(resource -> row(links.kind(), resource))
+                    .sorted(Comparator.comparing((LinkRow row) -> row.kind().wire())
+                            .thenComparing(LinkRow::vhost)
+                            .thenComparing(LinkRow::name))
+                    .forEach(row -> text.append(row.kind().wire())
+                            .append('|')
+                            .append(row.vhost())
+                            .append('|')
+                            .append(row.name())
+                            .append('|')
+                            .append(row.state())
+                            .append(';'));
+        }
+        return text.toString();
+    }
+
     @Override
     public String system() {
         return RabbitMqModule.SYSTEM;
@@ -138,7 +179,8 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
             if (RabbitMqShovels.pluginMissing(e)) {
                 return new Links(edge, List.of(), false, remedy, null);
             }
-            return new Links(edge, List.of(), false, null, e.getMessage());
+            // The exception's own text can carry an address, and an address a credential: only fixed words are sent.
+            return new Links(edge, List.of(), false, null, TopologyGraphSupport.failureWords(e));
         }
     }
 
@@ -228,7 +270,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         }
         described.failures().forEach((id, failure) -> {
             if (!views.containsKey(id.value())) {
-                nodes.add(unreached(id.value(), failure.getMessage(), down));
+                nodes.add(unreached(id.value(), TopologyGraphSupport.failureWords(failure), down));
             }
         });
         nodes.sort(Comparator.comparing(TopologyNode::id));

@@ -264,7 +264,7 @@ class RabbitMqTopologyGraphTest {
 
         TopologyNode b = node(graph, "rabbitmq:broker:rabbit@b");
         assertThat(b.state()).isEqualTo("Not reached");
-        assertThat(b.reason()).isEqualTo("did not answer");
+        assertThat(b.reason()).isEqualTo("the broker could not be reached");
         assertThat(b.measures()).allSatisfy(m -> assertThat(m.reason()).isEqualTo("Node not reached"));
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo("1 of 2 nodes is not running or did not answer.");
@@ -470,6 +470,73 @@ class RabbitMqTopologyGraphTest {
         assertThat(graph.edges())
                 .singleElement()
                 .satisfies(e -> assertThat(e.count()).isEqualTo(RabbitMqTopologyGraph.LINK_CAP));
+    }
+
+    @Test
+    void aLinkReadThatFailedNeverEchoesTheExceptionText() throws Exception {
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        Nodes nodes = mock(Nodes.class);
+        Resources resources = mock(Resources.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.nodes()).thenReturn(nodes);
+        when(connection.resources()).thenReturn(resources);
+        when(nodes.describe(Scope.whole()))
+                .thenReturn(
+                        Partial.complete(List.of(node("rabbit@a", true, false, "", Attributes.empty())), List.of()));
+        when(resources.read(any(ResourceQuery.class)))
+                .thenThrow(new BrokerException(
+                        Status.UNAVAILABLE,
+                        ErrorInfo.of("UNAVAILABLE"),
+                        Dispatch.NOT_SENT,
+                        NodeId.of("rabbit@a"),
+                        "GET amqp://user:pass@host:5672/api/shovels failed"));
+
+        TopologyGraphView graph = new RabbitMqTopologyGraph(gateway).graph(CLUSTER, new Viewer(true));
+
+        assertThat(graph.complete()).isFalse();
+        assertThat(graph.incompleteReason()).isEqualTo("Links could not be read: the broker could not be reached");
+        assertThat(JsonMapper.builder().build().writeValueAsString(graph) + graph)
+                .doesNotContain("user:pass")
+                .doesNotContain("amqp://");
+    }
+
+    @Test
+    void theLinkSignalMovesWithALinkStateAndNotWithAnythingElse() {
+        Resource running = shovel("orders", "amqp://far.example:5672", local("near"), "running");
+        Resource stopped = shovel("orders", "amqp://far.example:5672", local("near"), "terminated");
+
+        String before = RabbitMqTopologyGraph.linkSignal(List.of(links(TopologyEdgeKind.SHOVEL, running)));
+
+        assertThat(RabbitMqTopologyGraph.linkSignal(List.of(links(TopologyEdgeKind.SHOVEL, running))))
+                .isEqualTo(before);
+        assertThat(RabbitMqTopologyGraph.linkSignal(List.of(links(TopologyEdgeKind.SHOVEL, stopped))))
+                .isNotEqualTo(before);
+        assertThat(RabbitMqTopologyGraph.linkSignal(List.of(none(TopologyEdgeKind.SHOVEL))))
+                .isNotEqualTo(before);
+        assertThat(before).doesNotContain("far.example").doesNotContain("amqp");
+    }
+
+    @Test
+    void theSignatureIgnoresLoadAndUptimeAndMovesOnARealChange() {
+        Attributes first = Attributes.builder()
+                .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(100))
+                .put(MetricKeys.NODE_UPTIME, MetricValue.exact(60))
+                .build();
+        Attributes later = Attributes.builder()
+                .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(900))
+                .put(MetricKeys.NODE_UPTIME, MetricValue.exact(3600))
+                .build();
+
+        String before = build(List.of(node("rabbit@a", true, false, "", first))).signature();
+
+        assertThat(build(List.of(node("rabbit@a", true, false, "", later))).signature())
+                .isEqualTo(before);
+        assertThat(build(List.of(node("rabbit@a", true, true, "", later))).signature())
+                .isNotEqualTo(before);
+        assertThat(build(List.of(node("rabbit@a", true, false, "", later), node("rabbit@b", true, false, "", later)))
+                        .signature())
+                .isNotEqualTo(before);
     }
 
     @Test

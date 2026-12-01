@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.model.ConditionStatus;
@@ -78,6 +79,9 @@ class RabbitMqScrape implements ClusterScrape {
     /** The AMQP endpoints are probed again only after this long, because a probe waits on every dead endpoint. */
     static final Duration DATA_PLANE_PROBE = Duration.ofSeconds(30);
 
+    /** The shovels and federation links are read again only after this long: two small reads, not one per tick. */
+    static final Duration LINKS_PROBE = Duration.ofSeconds(30);
+
     private final BrokerGateway gateway;
     private final ClusterDirectory clusters;
     private final NodeStateRecorder recorder;
@@ -103,6 +107,11 @@ class RabbitMqScrape implements ClusterScrape {
 
     /** Why the AMQP endpoints could not be reached when last probed (empty when they could), and when. */
     private final Map<UUID, Probed> dataPlane = new ConcurrentHashMap<>();
+
+    /** What the links last signed as, and when, so an edge's state change reaches the open screens within one probe. */
+    private final Map<UUID, LinkSigned> linkSigned = new ConcurrentHashMap<>();
+
+    private record LinkSigned(String signature, Instant at) {}
 
     private record Probed(Optional<String> unreachable, Instant at) {}
 
@@ -130,7 +139,8 @@ class RabbitMqScrape implements ClusterScrape {
         adoptUnstored(clusterId, described, byNode);
         described.failures().forEach((node, failure) -> record(byNode.get(node.value()), failure));
         retireUnlisted(clusterId, stored, described, answered);
-        signals.afterTopology(clusterId, RabbitMqTopologyGraph.signal(described));
+        signals.afterTopology(
+                clusterId, RabbitMqTopologyGraph.signal(described) + linkSignal(clusterId, gateway.cluster(clusterId)));
         publish(RabbitMqHealth.judge(clusterId, described, queues.get(clusterId), unreachableDataPlane(clusterId)));
     }
 
@@ -209,6 +219,17 @@ class RabbitMqScrape implements ClusterScrape {
     }
 
     /** Why no AMQP endpoint accepts a connection, empty when one does or the cluster has none to reach. */
+    private String linkSignal(UUID clusterId, ClusterConnection connection) {
+        Instant now = clock.instant();
+        LinkSigned last = linkSigned.get(clusterId);
+        if (last != null && Duration.between(last.at(), now).compareTo(LINKS_PROBE) < 0) {
+            return last.signature();
+        }
+        String signature = RabbitMqTopologyGraph.linkSignal(connection);
+        linkSigned.put(clusterId, new LinkSigned(signature, now));
+        return signature;
+    }
+
     private Optional<String> unreachableDataPlane(UUID clusterId) {
         Instant now = clock.instant();
         Probed last = dataPlane.get(clusterId);
@@ -260,6 +281,7 @@ class RabbitMqScrape implements ClusterScrape {
         written.remove(clusterId);
         queues.remove(clusterId);
         dataPlane.remove(clusterId);
+        linkSigned.remove(clusterId);
     }
 
     /** Removes a node the cluster dropped, and records that it left. */

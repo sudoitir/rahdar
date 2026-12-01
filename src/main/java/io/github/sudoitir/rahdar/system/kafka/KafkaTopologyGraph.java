@@ -169,7 +169,10 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     private final BrokerGateway gateway;
 
     /**
-     * What the scrape can tell of the picture without the partition walk: each broker's and controller's state, and
+     * What the scrape can tell of the picture without the partition walk. The tones of the co-replication edges come
+     * from the placement (which copies are out of sync), and the scrape does not read that: it counts only the
+     * partitions without a leader, so a change that only moves copies out of or into sync is not signalled and the
+     * screen has to refetch on a slow fallback. Each broker's and controller's state: each broker's and controller's state, and
      * the count of partitions without a leader. Equal means the boxes and the edges that matter have not moved.
      */
     static String signal(Partial<List<NodeDescription>> described, OptionalLong offline) {

@@ -69,6 +69,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -191,6 +192,46 @@ class RabbitMqScrapeTest {
                 .isEqualTo(signature.getAllValues().get(0));
         assertThat(signature.getAllValues().get(2))
                 .isNotEqualTo(signature.getAllValues().get(0));
+    }
+
+    @Test
+    void aShovelThatStopsMovesTheTopologySignalAndTheLinksAreReadOnlyEveryProbe() {
+        storedAre(stored("rabbit@a"));
+        clusterReports(rabbit("rabbit@a"));
+        AtomicReference<String> state = new AtomicReference<>("running");
+        when(resources.read(any(ResourceQuery.class)))
+                .thenAnswer(call -> Partial.complete(
+                        new ResourcePage(
+                                List.of(new Resource(
+                                        ResourceId.parse("rabbitmq.shovel/%2F/orders"),
+                                        Attributes.empty(),
+                                        List.of(new Condition(
+                                                ConditionTypes.CONNECTED,
+                                                "running".equals(state.get())
+                                                        ? ConditionStatus.TRUE
+                                                        : ConditionStatus.FALSE,
+                                                "running".equals(state.get()) ? "" : state.get(),
+                                                "",
+                                                Optional.empty())),
+                                        List.of(),
+                                        Instant.EPOCH)),
+                                Optional.empty()),
+                        List.of()));
+
+        scrape.nodes(CLUSTER, 1);
+        // Inside the probe the links are not read again, so a change waits for it.
+        state.set("terminated");
+        scrape.nodes(CLUSTER, 2);
+        clock.advance(RabbitMqScrape.LINKS_PROBE.plusSeconds(1));
+        scrape.nodes(CLUSTER, 3);
+
+        ArgumentCaptor<String> signature = ArgumentCaptor.forClass(String.class);
+        verify(signals, times(3)).afterTopology(eq(CLUSTER), signature.capture());
+        assertThat(signature.getAllValues().get(1))
+                .isEqualTo(signature.getAllValues().get(0));
+        assertThat(signature.getAllValues().get(2))
+                .isNotEqualTo(signature.getAllValues().get(0));
+        assertThat(signature.getAllValues().get(2)).contains("terminated");
     }
 
     @Test
