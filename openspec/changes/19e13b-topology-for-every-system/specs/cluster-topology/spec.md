@@ -101,7 +101,7 @@ The topology SHALL require `cluster:read`. The partitions that need attention SH
 
 ### Requirement: The diagram follows the cluster without moving
 
-A refresh of the topology SHALL NOT move any box that is still present, and a node that appears or disappears SHALL be announced in words to assistive technology. The chosen node and the view (graph or table) SHALL live in the address.
+A refresh of the topology SHALL NOT move any box that is still present inside the diagram's frame (a pair's members are placed by a fixed order, never by which one serves), and a node that appears or disappears SHALL be announced in words to assistive technology. The chosen node and the view (graph or table) SHALL live in the address.
 
 #### Scenario: A live refresh
 

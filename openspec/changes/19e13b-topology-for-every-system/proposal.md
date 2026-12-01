@@ -10,7 +10,7 @@ An operator reads a cluster as a picture first. Artemis has one: HA pairs, who i
 - Artemis: the same screen as today on the shared canvas, with load figures added.
 - Each node box shows up to three load figures when OpenBroker reports them (release 0.14.0). One that is not reported says so and is never zero.
 - One neutral server read, `GET /clusters/{id}/topology/graph`, feeds the screen, its table, its panel and the MCP tool `describe_topology`, which **replaces** `kafka_describe_cluster`.
-- Live: the Kafka and RabbitMQ scrapes publish the `topology` stream topic when the graph changes, and a refresh never moves a box.
+- Live: the Kafka and RabbitMQ scrapes publish the `topology` stream topic when the graph changes, and a refresh never moves a box inside the diagram's frame.
 - ADR-0234 supersedes ADR-0233.
 
 ## Capabilities
