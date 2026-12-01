@@ -63,15 +63,36 @@ const measureOf = (row: TopologyRow, key: string) => row.node.measures.find((m) 
  * The node identifies a row and is never hidden; `now` ages a time fact, so a view builds its columns again
  * when its clock ticks.
  */
+/** The keys the table already states in its own columns: a server fact column with one of them would repeat it. */
+const OWN_KEYS = new Set(['node', 'name', 'state', 'role', 'group']);
+const OWN_LABELS = new Set(['node', 'name', 'state', 'role', 'group']);
+
+/** The width, in characters, that shows every value whole: what tells two rows apart is never shortened. */
+const whole = (rows: TopologyRow[], text: (row: TopologyRow) => string, cap: number) =>
+  Math.min(cap, Math.max(8, ...rows.map((r) => text(r).length)));
+
+/**
+ * The topology table's columns: the node, its state, role and group, one column for every load figure any node
+ * reports, then the fact columns the server declares that the table does not already state. The same words as the
+ * box and the panel. The node identifies a row and is never hidden; the node, state, role and group columns are as
+ * wide as their longest value, so no ellipsis hides what distinguishes two rows. `now` ages a time fact, so a view
+ * builds its columns again when its clock ticks.
+ */
 export function topologyColumns(graph: TopologyGraph, now: number): Column<TopologyRow>[] {
+  const rows = rowsOf(graph);
+  const own = (text: (row: TopologyRow) => string, cap: number) => {
+    const width = whole(rows, text, cap);
+    return { min: width, max: width + 2 };
+  };
   return [
     {
       id: 'node',
       header: 'Node',
       accessor: (r) => r.node.name,
-      kind: 'identifier',
+      kind: 'text',
       priority: 'essential',
       sortKey: 'node',
+      ...own((r) => r.node.name, 48),
     },
     {
       id: 'state',
@@ -80,9 +101,26 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       kind: 'text',
       priority: 'essential',
       sortKey: 'state',
+      ...own((r) => r.node.state, 36),
     },
-    { id: 'role', header: 'Role', accessor: (r) => r.node.role, kind: 'status', priority: 'high', sortKey: 'role' },
-    { id: 'group', header: 'Group', accessor: (r) => r.group, kind: 'text', priority: 'high', sortKey: 'group' },
+    {
+      id: 'role',
+      header: 'Role',
+      accessor: (r) => r.node.role,
+      kind: 'text',
+      priority: 'high',
+      sortKey: 'role',
+      ...own((r) => r.node.role, 24),
+    },
+    {
+      id: 'group',
+      header: 'Group',
+      accessor: (r) => r.group,
+      kind: 'text',
+      priority: 'high',
+      sortKey: 'group',
+      ...own((r) => r.group, 32),
+    },
     ...measureColumns(graph).map((m): Column<TopologyRow> => ({
       id: `measure-${m.key}`,
       header: m.label,
@@ -94,7 +132,9 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       priority: 'low',
       sortKey: `measure${m.key}`,
     })),
-    ...graph.columns.map((c) => factColumn(c, now)),
+    ...graph.columns
+      .filter((c) => !OWN_KEYS.has(c.key) && !OWN_LABELS.has(c.label.toLowerCase()))
+      .map((c) => factColumn(c, now)),
   ];
 }
 
