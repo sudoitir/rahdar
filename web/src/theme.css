@@ -386,6 +386,13 @@
     --as-duration-base: 0ms;
     --as-duration-slow: 0ms;
   }
+
+  /* Mantine writes these two controls' transitions as fixed durations, which the tokens do not reach. */
+  .mantine-SegmentedControl-indicator,
+  .mantine-SegmentedControl-label,
+  .mantine-ActionIcon-root {
+    transition-duration: 0ms !important;
+  }
 }
 
 html,
