@@ -4,6 +4,7 @@ import {
   beyondLimit,
   clusterTarget,
   edgeLabel,
+  measureCellWords,
   measureFraction,
   measureValueWords,
   measureWords,
@@ -85,7 +86,9 @@ describe('measures', () => {
       unit: 'bytes',
     });
     expect(measureWords(free)).toBe('41 GiB, minimum 48 MiB');
-    expect(measureValueWords(free)).toBe('41 GiB, minimum 48 MiB');
+    expect(measureValueWords(free)).toBe('41 GiB free');
+    expect(measureCellWords(free)).toBe('41 GiB, minimum 48 MiB');
+    expect(measureValueWords({ ...free, value: 10 * 1024 ** 2 })).toBe('10 MiB, under minimum');
     expect(measureFraction(free)).toBeNull();
     expect(beyondLimit(free)).toBe(false);
   });
@@ -110,14 +113,26 @@ describe('words', () => {
     );
   });
 
-  it('labels a line in step with its short count, and a line in trouble with its words', () => {
+  it('keeps a chip short: a count for a line in step, a sign and a count for one in trouble', () => {
     expect(
       edgeLabel(edge({ from: 'a', to: 'b', kind: 'co-replication', words: '179 shared partitions', count: 179 })),
     ).toBe('179');
-    expect(
-      edgeLabel(edge({ from: 'a', to: 'b', kind: 'co-replication', words: 'out of sync', tone: 'warn', count: 3 })),
-    ).toBe('out of sync');
     expect(edgeLabel(edge({ from: 'a', to: 'b', kind: 'shovel', words: 'shovel running' }))).toBe('shovel running');
+    const warn = edgeLabel(
+      edge({
+        from: 'a',
+        to: 'b',
+        kind: 'co-replication',
+        words: '179 shared partitions, 179 with a copy out of sync',
+        tone: 'warn',
+        count: 179,
+      }),
+    );
+    expect(warn).toBe(String.fromCodePoint(0x26a0) + ' 179');
+    expect(
+      edgeLabel(edge({ from: 'a', to: 'b', kind: 'partition', words: 'partitioned', tone: 'danger', broken: true })),
+    ).toBe(String.fromCodePoint(0x2715));
+    expect(warn.length).toBeLessThan(8);
   });
 
   it("splits a path relative to the cluster into the router's address and its search", () => {

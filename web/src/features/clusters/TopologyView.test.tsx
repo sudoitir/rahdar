@@ -255,6 +255,28 @@ describe('TopologyView', () => {
     expect(within(panel).getAllByText('Role')).toHaveLength(1);
   });
 
+  it('lists the lines that join a node in full words in its panel, since the chips are short', async () => {
+    routerState.search = { node: 'kafka:broker:1' };
+    serve(KAFKA_TROUBLE);
+    renderWithProviders(<TopologyView />);
+    const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
+    const lines = within(await within(panel).findByRole('region', { name: 'broker-1' })).getByRole('heading', {
+      level: 3,
+      name: 'Lines',
+    });
+    expect(lines).toBeInTheDocument();
+    expect(within(panel).getByText('broker-1 and broker-2: out of sync (3)')).toBeInTheDocument();
+    expect(within(panel).getByText('broker-1 and broker-3: offline (2), broken')).toBeInTheDocument();
+  });
+
+  it('writes a floor in its box as free space, with the minimum left to the panel', async () => {
+    serve(RABBIT_ALARM);
+    renderWithProviders(<TopologyView />);
+    const box = await screen.findByRole('button', { name: /^rabbit@r1\s/ });
+    expect(within(box).getByText('41 GiB free')).toBeInTheDocument();
+    expect(within(box).queryByText(/minimum/)).toBeNull();
+  });
+
   it('states a figure the system does not report, with its reason, in the panel', async () => {
     routerState.search = { node: 'artemis:broker:a2' };
     serve(ARTEMIS_HEALTHY);

@@ -315,3 +315,14 @@ export function absoluteLabel(value: string | number | null | undefined): string
 function utcLabel(ms: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ') + 'Z';
 }
+
+const ISO_INSTANT = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g;
+
+/**
+ * A sentence with every ISO-8601 instant in it written as the console writes a time (`absoluteLabel`, in the display
+ * zone), so a note that carries a raw timestamp from the server reads the same as every other time. Like
+ * `absoluteLabel`, a view that shows it subscribes with `useDisplayZone()`.
+ */
+export function timesInWords(text: string): string {
+  return text.replace(ISO_INSTANT, (instant) => absoluteLabel(instant));
+}

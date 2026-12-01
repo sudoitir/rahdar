@@ -1,7 +1,7 @@
 import { Ago } from '../../kernel/time/Ago.tsx';
 import type { Column, ColumnKind, ColumnPriority } from '../../ui/table/index.ts';
 import type { GraphColumn, GraphFact, GraphMeasure, GraphNode, TopologyGraph } from './api.ts';
-import { factOf, factWords, isOwnFact, measureValueWords, NOT_REPORTED, placingGroup } from './graphFacts.ts';
+import { factOf, factWords, isOwnFact, measureCellWords, NOT_REPORTED, placingGroup } from './graphFacts.ts';
 
 /** The table's priorities have three steps; the topology's four fold the middle two together. */
 const PRIORITY: Record<GraphColumn['priority'], ColumnPriority> = {
@@ -125,7 +125,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       header: m.label,
       accessor: (r) => {
         const measure = measureOf(r, m.key);
-        return measure ? measureValueWords(measure) : NOT_REPORTED;
+        return measure ? measureCellWords(measure) : NOT_REPORTED;
       },
       kind: 'text',
       priority: 'low',

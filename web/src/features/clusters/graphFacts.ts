@@ -52,20 +52,36 @@ export function unitWords(unit: Unit, value: number): string {
   }
 }
 
-/** A measure's value as the box states it; a value the system did not report is "Not reported", never zero. */
-export function measureValueWords(measure: GraphMeasure): string {
+/** A measure's value alone, in the words of its unit; "Not reported" when the system did not report it, never zero. */
+function plainValue(measure: GraphMeasure): string {
   if (measure.value === null || measure.value === undefined) return NOT_REPORTED;
   const atLeast = measure.atLeast ? 'at least ' : '';
-  const value = `${atLeast}${unitWords(measure.unit, measure.value)}`;
-  // A floor is a minimum the value should stay above: it is said as one, never as a share of a limit.
-  return measure.limitKind === 'floor' && measure.limit != null
+  return `${atLeast}${unitWords(measure.unit, measure.value)}`;
+}
+
+const hasFloor = (measure: GraphMeasure) => measure.limitKind === 'floor' && measure.limit != null;
+
+/**
+ * A measure's value as a box states it, short enough for the box: a floor (free space) reads "41 GiB free", and says
+ * "under minimum" only when it is below it. The minimum itself is the panel's and the table's.
+ */
+export function measureValueWords(measure: GraphMeasure): string {
+  const value = plainValue(measure);
+  if (measure.value == null || !hasFloor(measure)) return value;
+  return beyondLimit(measure) ? `${value}, under minimum` : `${value} free`;
+}
+
+/** A measure's value as a table cell states it: a floor with its minimum. */
+export function measureCellWords(measure: GraphMeasure): string {
+  const value = plainValue(measure);
+  return measure.value != null && measure.limit != null && hasFloor(measure)
     ? `${value}, minimum ${unitWords(measure.unit, measure.limit)}`
     : value;
 }
 
 /** The panel's sentence: the value, and its limit where it has one. */
 export function measureWords(measure: GraphMeasure): string {
-  const value = measureValueWords(measure);
+  const value = measureCellWords(measure);
   if (measure.value === null || measure.value === undefined) {
     // The reason is said once: where it only repeats the value it is left out.
     return measure.reason && measure.reason !== value ? `${value}: ${measure.reason}` : value;
@@ -138,13 +154,23 @@ export function edgeSentence(graph: TopologyGraph, edge: GraphEdge): string {
   return `${link}: ${edge.words}${count}${edge.broken ? ', broken' : ''}`;
 }
 
+const TROUBLE_GLYPH: Record<GraphEdge['tone'], string> = {
+  ok: '',
+  unknown: '\u{2715}',
+  warn: '\u{26A0}',
+  danger: '\u{2715}',
+};
+
 /**
- * What an edge's label draws. A line that is in step is a short chip, its exact count where it has one (the words are in
- * the list a screen reader reads and in the panel); a line in trouble says its words, which are the news.
+ * What an edge's chip draws, always short so chips neither overlap nor cover a box: a line in step is its count (or its
+ * one word), a line in trouble is a warning or failure sign with its count. The words are in the panel, the list a
+ * screen reader reads, and the chip's title.
  */
 export function edgeLabel(edge: GraphEdge): string {
-  if (edge.tone !== 'ok' || edge.count === null || edge.count === undefined) return edge.words;
-  return COUNT.format(edge.count);
+  const count = edge.count === null || edge.count === undefined ? '' : COUNT.format(edge.count);
+  if (edge.tone === 'ok' && !edge.broken) return count || edge.words;
+  const glyph = TROUBLE_GLYPH[edge.tone] || '\u{2715}';
+  return `${glyph} ${count}`.trim();
 }
 
 /** The facts the panel and the table already state in their own rows, so a server fact with one of them is not shown twice. */

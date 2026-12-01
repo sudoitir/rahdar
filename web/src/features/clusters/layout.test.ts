@@ -169,7 +169,8 @@ describe('drawEdges', () => {
     expect(ok.markerEnd).toBeDefined();
     const [behind] = drawEdges(ARTEMIS_BEHIND, layout(ARTEMIS_BEHIND), null);
     expect(behind.style?.strokeDasharray).toBe('6 4');
-    expect(behind.data?.label).toBe('not caught up');
+    expect(behind.data?.label).toBe(String.fromCodePoint(0x26a0));
+    expect(behind.data?.title).toBe('alpha to alpha-backup: not caught up, broken');
   });
 
   it('joins boxes in different columns side to side, and boxes in one column non-adjacently round the side', () => {
@@ -211,6 +212,42 @@ describe('drawEdges', () => {
     expect(labelled(null)).toBe(1);
     expect(labelled('kafka:broker:1')).toBe(LABEL_EDGE_LIMIT + 1);
     expect(drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null).every((e) => e.data?.label)).toBe(true);
+  });
+
+  it('spreads the chips of lines through one gap, so none sits on another', () => {
+    const crowded = {
+      ...KAFKA_RACKS,
+      edges: [
+        edge({
+          from: 'kafka:broker:1',
+          to: 'kafka:broker:3',
+          kind: 'co-replication',
+          id: 'x1',
+          tone: 'warn',
+          words: 'out of sync',
+          count: 3,
+        }),
+        edge({
+          from: 'kafka:broker:2',
+          to: 'kafka:broker:3',
+          kind: 'co-replication',
+          id: 'x2',
+          tone: 'danger',
+          words: 'offline',
+          count: 2,
+        }),
+      ],
+    };
+    const [a, b] = drawEdges(crowded, layout(crowded), null);
+    expect([a.data?.slot, b.data?.slot]).toEqual([0, 1]);
+    expect(a.data?.slots).toBe(2);
+  });
+
+  it('says how many columns a line crosses, so its chip is not put over a box in between', () => {
+    const [far] = drawEdges(RABBIT_SPLIT, layout(RABBIT_SPLIT), null).filter((e) => e.id.startsWith('partition'));
+    const [near] = drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null);
+    expect(far.data?.span).toBe(2);
+    expect(near.data?.span).toBe(0);
   });
 
   it('draws no edge to a node the read did not include', () => {

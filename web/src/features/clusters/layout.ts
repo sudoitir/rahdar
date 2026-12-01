@@ -1,7 +1,7 @@
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 
 import type { GraphEdge, GraphGroup, GraphNode, TopologyGraph } from './api.ts';
-import { edgeLabel, nodeSentence, voterWords } from './graphFacts.ts';
+import { edgeLabel, edgeSentence, nodeSentence, voterWords } from './graphFacts.ts';
 
 /**
  * The neutral layout: deterministic columns, no solver, so a refresh never moves a box. Where a box goes
@@ -19,14 +19,15 @@ import { edgeLabel, nodeSentence, voterWords } from './graphFacts.ts';
 
 /** Box geometry, absolute pixels the canvas cannot negotiate with: the box is exactly this tall whatever it holds. */
 export const NODE_W = 264;
-export const NODE_H = 208;
+export const NODE_H = 228;
 /** The reduced box above {@link DENSE_THRESHOLD}: name, state and role only. */
 export const DENSE_NODE_H = 88;
 const FRAME_PAD = 20;
 const FRAME_HEAD = 100;
 const FRAME_GAP = 64;
-const COL_GAP = 24;
-const ROW_GAP = 20;
+// Wide enough that an edge's chip (a count, or a sign and a count) sits in the gap and covers no box.
+const COL_GAP = 52;
+const ROW_GAP = 36;
 const CLUSTER_PER_ROW = 3;
 const DENSE_CLUSTER_PER_ROW = 4;
 const DENSE_COLUMN_ROWS = 8;
@@ -321,7 +322,9 @@ function sides(from: Slot, to: Slot): { source: string; target: string } {
 /** The edges, drawn between the slots by tone, dashed when broken, with an arrowhead when directed. */
 export function drawEdges(graph: TopologyGraph, placed: TopologyLayout, chosenId: string | null): Edge[] {
   const labelAll = graph.edges.length <= LABEL_EDGE_LIMIT;
-  return graph.edges.flatMap((edge) => {
+  const sentences = new Map(graph.edges.map((e) => [e.id, edgeSentence(graph, e)]));
+  const labelled = new Map<string, number>();
+  const drawn = graph.edges.flatMap((edge) => {
     const from = placed.slots.get(edge.from);
     const to = placed.slots.get(edge.to);
     if (!from || !to) return [];
@@ -352,8 +355,29 @@ export function drawEdges(graph: TopologyGraph, placed: TopologyLayout, chosenId
         },
         markerStart: edge.directed && flip ? { type: MarkerType.ArrowClosed, color: stroke } : undefined,
         markerEnd: edge.directed && !flip ? { type: MarkerType.ArrowClosed, color: stroke } : undefined,
-        data: { tone: edge.tone, label: marked ? edgeLabel(edge) : null },
+        data: {
+          tone: edge.tone,
+          label: marked ? edgeLabel(edge) : null,
+          title: sentences.get(edge.id),
+          slot: 0,
+          slots: 1,
+          span: Math.abs(from.column - to.column),
+        },
       } satisfies Edge,
     ];
+  });
+  // Chips on lines between the same two columns are spread along the gap, so they do not sit on one another.
+  const place = new Map<string, number>();
+  for (const e of drawn) {
+    if (!e.data?.label) continue;
+    const key = `${e.sourceHandle}${e.targetHandle}:${placed.slots.get(e.source)?.column}>${placed.slots.get(e.target)?.column}`;
+    labelled.set(key, (labelled.get(key) ?? 0) + 1);
+  }
+  return drawn.map((e) => {
+    if (!e.data?.label) return e;
+    const key = `${e.sourceHandle}${e.targetHandle}:${placed.slots.get(e.source)?.column}>${placed.slots.get(e.target)?.column}`;
+    const slot = place.get(key) ?? 0;
+    place.set(key, slot + 1);
+    return { ...e, data: { ...e.data, slot, slots: labelled.get(key) ?? 1 } };
   });
 }

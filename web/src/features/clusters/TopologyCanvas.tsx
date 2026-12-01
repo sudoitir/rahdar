@@ -39,6 +39,7 @@ import {
   layout,
 } from './layout.ts';
 import { CanvasContext, type CanvasValue } from './canvasContext.ts';
+import { readableView } from './readableView.ts';
 import { useGeometry } from './useGeometry.ts';
 import { LinkEdge } from './TopologyEdge.tsx';
 import { BoxNode, FrameNode, QuorumNode } from './TopologyBoxes.tsx';
@@ -46,30 +47,6 @@ import styles from './TopologyCanvas.module.css';
 
 /** What the fit button does: the whole diagram in the frame, never magnified past natural size. */
 const FIT_ALL = { padding: 0.15, maxZoom: 1 };
-
-/**
- * The least scale the diagram opens at: below it the text of a box is too small to read at a glance. A diagram
- * larger than its frame opens at this scale from its start, says so, and is panned; `Fit` shows all of it.
- */
-const READABLE = 0.85;
-const FIT_PAD = 24;
-
-/** Where and how large the diagram opens in a frame: at least READABLE, centred when it all fits, else from its start. */
-function readableView(width: number, height: number, bounds: { width: number; height: number }) {
-  const room = { width: width - 2 * FIT_PAD, height: height - 2 * FIT_PAD };
-  const fitAll = Math.min(room.width / bounds.width, room.height / bounds.height, 1);
-  const zoom = Math.max(fitAll, READABLE);
-  const fits = bounds.width * zoom <= room.width && bounds.height * zoom <= room.height;
-  return {
-    zoom,
-    x: fits ? (width - bounds.width * zoom) / 2 : FIT_PAD,
-    y: fits ? (height - bounds.height * zoom) / 2 : FIT_PAD,
-    cropped: fitAll < READABLE,
-  };
-}
-
-/** The overview map needs a frame this wide, or it would cover the boxes it overviews. */
-const MINIMAP_MIN_WIDTH = 720;
 
 /** Past this many nodes an overview map earns its place. */
 const MINIMAP_FROM = 8;
@@ -149,6 +126,9 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
             <span>broken or failed</span>
           </span>
           <span className={styles.legendItem}>an arrow points from source to destination</span>
+          <span className={styles.legendItem}>
+            a chip is the count; ✕ is a failure and ⚠ a warning, their words are in the panel
+          </span>
         </>
       ) : null}
       {graph.edges.length > LABEL_EDGE_LIMIT ? (
@@ -217,7 +197,7 @@ function Flow({
   const operatorMoved = useRef(false);
   // The frame has its size once React Flow has measured its pane; the fit needs that and nothing of the boxes.
   const sized = useStore((state) => state.width > 0 && state.height > 0);
-  const roomy = useStore((state) => state.width >= MINIMAP_MIN_WIDTH);
+  const frameSize = useStore((state) => `${state.width}x${state.height}`);
   const tabStop = [focused, selectedId].find((id) => id && order.includes(id)) ?? order[0] ?? null;
   const boxH = placed.dense ? DENSE_NODE_H : NODE_H;
 
@@ -268,7 +248,7 @@ function Flow({
   useLayoutEffect(() => {
     const frame = wrapper.current;
     if (frame) setCropped(readableView(frame.clientWidth, frame.clientHeight, bounds).cropped);
-  }, [bounds]);
+  }, [bounds, frameSize]);
 
   /** The canvas's keyboard model, on the box that has focus (a button, so the listener is on a control). */
   const onKeyDown = useCallback(
@@ -345,16 +325,6 @@ function Flow({
             proOptions={proOptions}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} />
-            {roomy && (graph.nodes.length > MINIMAP_FROM || cropped) ? (
-              <MiniMap
-                style={{ width: 160, height: 104 }}
-                pannable
-                zoomable
-                className={styles.minimap}
-                ariaLabel="Overview of the topology"
-                bgColor="transparent"
-              />
-            ) : null}
           </ReactFlow>
         </CanvasContext.Provider>
         <ViewControls
@@ -365,6 +335,18 @@ function Flow({
           }}
         />
       </div>
+      {graph.nodes.length > MINIMAP_FROM || cropped ? (
+        <div className={styles.overview}>
+          <MiniMap
+            style={{ width: 160, height: 104 }}
+            pannable
+            zoomable
+            className={styles.minimap}
+            ariaLabel="Overview of the topology"
+            bgColor="transparent"
+          />
+        </div>
+      ) : null}
       <VisuallyHidden id={keysId}>
         Arrow keys move between nodes, Home and End go to the first and the last, Enter chooses one and opens its panel,
         and Escape closes the panel and keeps focus on the node.

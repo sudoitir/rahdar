@@ -1,6 +1,8 @@
 import { Button, ColorSwatch, Stack, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
+import { timesInWords } from '../../kernel/time/time.ts';
+import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useDismissedNotice } from '../../kernel/useDismissedNotice.ts';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -54,6 +56,8 @@ function clusterMeta({ topology, health, system }: ClusterDetail): string {
 export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   const { data, isPending, isError, error, refetch } = useCluster(clusterId);
   const environments = useEnvironments();
+  // Times in the notes are shown in the display zone, and repainted when it changes.
+  useDisplayZone();
   // The cluster's name, for the shell's title and breadcrumb (ADR-0109).
   useTitlePart('cluster', data?.name);
 
@@ -114,7 +118,7 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
           <Stack gap="xs">
             {data.health.notes.map((n) => (
               <Text key={n} size="sm">
-                {n}
+                {timesInWords(n)}
               </Text>
             ))}
           </Stack>

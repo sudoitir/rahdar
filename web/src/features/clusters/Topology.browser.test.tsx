@@ -298,4 +298,21 @@ describe('Topology keyboard, in a real browser', () => {
     await settle(() => String(box().getBoundingClientRect().top));
     expect(box().getBoundingClientRect().top).toBe(before);
   });
+
+  it('says "shown at reading size" and shows the overview below the diagram only when the diagram does not fit', async () => {
+    mount('artemisSplit', '', 'light');
+    await screen.findByRole('button', { name: /^alpha\s*Live, split brain/ });
+    await settle(() => String(document.body.scrollHeight));
+    expect(screen.queryByText(/Shown at reading size/)).toBeNull();
+    expect(screen.queryByLabelText('Overview of the topology')).toBeNull();
+  });
+
+  it('never lets the overview cover a box: it sits below the diagram frame', async () => {
+    mount('rabbitSplit', '', 'light');
+    await screen.findByRole('button', { name: /^rabbit@r1\s/ });
+    await screen.findByText(/Shown at reading size/);
+    const map = await screen.findByLabelText('Overview of the topology');
+    const frame = screen.getByRole('group', { name: 'Cluster topology' }).getBoundingClientRect();
+    expect(map.getBoundingClientRect().top).toBeGreaterThanOrEqual(frame.bottom - 1);
+  });
 });

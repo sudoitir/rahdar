@@ -22,9 +22,17 @@
   fill: var(--as-graph-node-bg);
 }
 
+/* The overview map has its own row below the diagram, so it never covers a box. */
+.overview {
+  position: relative;
+  block-size: 6.75rem;
+  margin-block-start: var(--mantine-spacing-xs);
+}
+
 .minimap {
-  inset-inline-end: var(--mantine-spacing-sm);
-  inset-block-end: var(--mantine-spacing-sm);
+  inset-inline-start: 0;
+  inset-block-end: 0;
+  margin: 0;
 }
 
 /* A group's frame: the nodes of one pair, rack, quorum, cluster or the outside. */
@@ -175,10 +183,14 @@
   font-size: var(--mantine-font-size-sm);
 }
 
+/* A box's reason may take two lines; the whole reason is in its text, its title and the panel. */
 .detail {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   flex: none;
-  min-block-size: var(--mantine-line-height-xs);
+  min-block-size: calc(2 * 1.25 * var(--mantine-font-size-sm));
+  white-space: normal;
   color: var(--as-text-dimmed);
 }
 
@@ -303,7 +315,8 @@
 .edgeLabel {
   position: absolute;
   z-index: 1000;
-  pointer-events: none;
+  /* The chip is short and has the line's words as its title, so it takes the pointer for a tooltip. */
+  pointer-events: all;
   padding-block: 0.0625rem;
   padding-inline: var(--mantine-spacing-xs);
   border: 1px solid var(--as-border-strong);

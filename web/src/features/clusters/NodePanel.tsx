@@ -8,7 +8,15 @@ import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import type { GraphNode, TopologyGraph } from './api.ts';
-import { clusterTarget, factWords, isOwnFact, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
+import {
+  clusterTarget,
+  edgeSentence,
+  factWords,
+  isOwnFact,
+  otherGroups,
+  placingGroup,
+  toneBadge,
+} from './graphFacts.ts';
 import { MeasureRow } from './Measures.tsx';
 import canvas from './TopologyCanvas.module.css';
 import classes from './Topology.module.css';
@@ -80,6 +88,8 @@ export function NodePanel({
   onClose: () => void;
 }>) {
   const section = useRef<HTMLElement>(null);
+  // The lines that join this node to others, in full words: the diagram's chips are short.
+  const lines = graph.edges.filter((e) => e.from === node.id || e.to === node.id);
   useEffect(() => {
     if (focusOnOpen) section.current?.focus({ preventScroll: true });
   }, [focusOnOpen]);
@@ -121,6 +131,15 @@ export function NodePanel({
               <MeasureRow key={m.key} measure={m} full />
             ))}
           </div>
+        </Section>
+      ) : null}
+      {lines.length > 0 ? (
+        <Section title="Lines" headingLevel={3}>
+          <ul className={classes.links}>
+            {lines.map((line) => (
+              <li key={line.id}>{edgeSentence(graph, line)}</li>
+            ))}
+          </ul>
         </Section>
       ) : null}
       {node.links.length > 0 ? (

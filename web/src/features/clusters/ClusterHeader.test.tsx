@@ -87,6 +87,22 @@ describe('ClusterHeader', () => {
     expect(strip).not.toHaveTextContent('Production');
   });
 
+  it('writes a timestamp in a note the way the console writes a time, not as the server sent it', async () => {
+    mockCluster({
+      health: {
+        level: 'DEGRADED',
+        splitBrain: 'NONE',
+        notes: ['artemis-primary has not answered since 2026-12-01T03:04:05.123456789Z.'],
+        credentialRejections: [],
+      },
+    });
+    renderWithProviders(<ClusterHeader clusterId="c1" />);
+
+    expect(await screen.findByText(/has not answered since/)).toBeInTheDocument();
+    expect(screen.getByText(/has not answered since/)).not.toHaveTextContent('T03:04:05.123456789Z');
+    expect(screen.getByText(/has not answered since/)).toHaveTextContent(/2026-12-01 \d\d:04:05|01\/12\/2026|2026/);
+  });
+
   it('announces a split brain as an alert and lists what is wrong', async () => {
     mockCluster({
       health: {
