@@ -5,11 +5,11 @@ import { edgeLabel, nodeSentence, voterWords } from './graphFacts.ts';
 
 /**
  * The neutral layout: deterministic columns, no solver, so a refresh never moves a box. Where a box goes
- * depends only on the node ids, the groups that place them and the node's mark, never on a measure, a word
+ * depends only on the node ids, the groups that place them and the node's role, never on a mark, a measure, a word
  * or a tone, which change on every read. Frames are drawn for the group that places a node (`groupIds[0]`).
  *
- *   - a pair stacks its serving boxes above the rest, a split brain's two serving boxes side by side,
- *     and a standby that is behind set off to the inline end
+ *   - a pair stacks its members in a fixed order, the primary first, whatever serves: a failover or a lagging backup
+ *     changes a box's words and mark, never its place
  *   - a cluster is a grid of boxes in rows
  *   - a rack or any other group is a column
  *   - outside nodes are the last frame, on the far side
@@ -27,8 +27,6 @@ const FRAME_HEAD = 100;
 const FRAME_GAP = 64;
 const COL_GAP = 24;
 const ROW_GAP = 20;
-/** How far a standby that is behind sits to the inline end of its slot; within the frame's padding. */
-export const OFFSET_DX = 18;
 const CLUSTER_PER_ROW = 3;
 const DENSE_CLUSTER_PER_ROW = 4;
 const DENSE_COLUMN_ROWS = 8;
@@ -104,13 +102,15 @@ export const NODE_MARKS: ReadonlyArray<{ kind: NonNullable<GraphNode['mark']>; l
 const NO_GROUP: GraphGroup = { id: 'none', kind: 'cluster', label: 'Nodes', tone: 'unknown', words: null };
 
 const byName = (a: GraphNode, b: GraphNode) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-const isServing = (n: GraphNode) => n.mark === 'live' || n.mark === 'split';
+
+/** A pair's static order: the primary first, then by id. Never by state, so a failover moves no box. */
+const byRole = (a: GraphNode, b: GraphNode) =>
+  Number(a.role !== 'Primary') - Number(b.role !== 'Primary') || a.id.localeCompare(b.id);
 
 interface Cell {
-  node: GraphNode;
+  id: string;
   col: number;
   row: number;
-  dx: number;
 }
 
 interface FrameMeta {
@@ -126,26 +126,18 @@ function arrange(
   members: GraphNode[],
   dense: boolean,
 ): { cells: Cell[]; cols: number; rows: number } {
-  const sorted = [...members].sort(byName);
   let cells: Cell[];
   if (group.kind === 'pair') {
-    const above = sorted.filter(isServing);
-    const below = sorted.filter((n) => !isServing(n));
-    cells = [
-      ...above.map((node, col) => ({ node, col, row: 0, dx: 0 })),
-      ...below.map((node, col) => ({
-        node,
-        col,
-        row: above.length > 0 ? 1 : 0,
-        dx: node.mark === 'behind' ? OFFSET_DX : 0,
-      })),
-    ];
-  } else if (group.kind === 'cluster') {
-    const perRow = Math.min(sorted.length, dense ? DENSE_CLUSTER_PER_ROW : CLUSTER_PER_ROW);
-    cells = sorted.map((node, i) => ({ node, col: i % perRow, row: Math.floor(i / perRow), dx: 0 }));
+    cells = [...members].sort(byRole).map((node, row) => ({ id: node.id, col: 0, row }));
   } else {
-    const perColumn = dense ? DENSE_COLUMN_ROWS : sorted.length;
-    cells = sorted.map((node, i) => ({ node, col: Math.floor(i / perColumn), row: i % perColumn, dx: 0 }));
+    const sorted = [...members].sort(byName);
+    if (group.kind === 'cluster') {
+      const perRow = Math.min(sorted.length, dense ? DENSE_CLUSTER_PER_ROW : CLUSTER_PER_ROW);
+      cells = sorted.map((node, i) => ({ id: node.id, col: i % perRow, row: Math.floor(i / perRow) }));
+    } else {
+      const perColumn = dense ? DENSE_COLUMN_ROWS : sorted.length;
+      cells = sorted.map((node, i) => ({ id: node.id, col: Math.floor(i / perColumn), row: i % perColumn }));
+    }
   }
   return { cells, cols: Math.max(...cells.map((c) => c.col)) + 1, rows: Math.max(...cells.map((c) => c.row)) + 1 };
 }
@@ -178,16 +170,32 @@ function votersOf(graph: TopologyGraph, group: GraphGroup): Voter[] {
     }));
 }
 
-export function layout(graph: TopologyGraph): TopologyLayout {
+/** Where everything is: a function of the node ids, groups and roles only, so it is the same on every read of one shape. */
+export interface Geometry {
+  bands: Array<{ id: string; groupId: string; y: number; width: number; height: number }>;
+  frames: Array<{ id: string; groupId: string; x: number; y: number; width: number; height: number }>;
+  boxes: Array<{ id: string; frameId: string; x: number; y: number }>;
+  slots: ReadonlyMap<string, Slot>;
+  columns: string[][];
+  dense: boolean;
+  /** The size of the whole drawing, for fitting it. */
+  bounds: { width: number; height: number };
+}
+
+/** The shape of a graph: what a refresh that changes only a figure, a word or a state leaves alone. */
+export function shapeOf(graph: TopologyGraph): string {
+  return `${graph.signature}|${graph.nodes.map((n) => n.id).join(',')}`;
+}
+
+export function placeGeometry(graph: TopologyGraph): Geometry {
   const dense = graph.nodes.length > DENSE_THRESHOLD;
   const boxH = dense ? DENSE_NODE_H : NODE_H;
   const metas: FrameMeta[] = orderedFrames(graph).map(({ group, members }) => {
     const { cells, cols, rows } = arrange(group, members, dense);
-    const offset = cells.some((c) => c.dx > 0) ? OFFSET_DX : 0;
     return {
       group,
       cells,
-      width: 2 * FRAME_PAD + cols * NODE_W + (cols - 1) * COL_GAP + offset,
+      width: 2 * FRAME_PAD + cols * NODE_W + (cols - 1) * COL_GAP,
       height: FRAME_HEAD + rows * boxH + (rows - 1) * ROW_GAP + FRAME_PAD,
     };
   });
@@ -196,76 +204,100 @@ export function layout(graph: TopologyGraph): TopologyLayout {
   // The quorum bands go first, above the frames, as wide as the drawing.
   const bandW = Math.max(framesW, BAND_MIN_W);
   const perRow = Math.max(1, Math.floor((bandW - 2 * FRAME_PAD) / VOTER_W));
-  const nodes: LayoutNode[] = [];
+  const bands: Geometry['bands'] = [];
   let top = 0;
   for (const group of graph.groups.filter((g) => g.kind === 'quorum')) {
-    const voters = votersOf(graph, group);
-    const height = BAND_HEAD + Math.ceil(voters.length / perRow) * VOTER_H + FRAME_PAD;
-    nodes.push({
-      id: `band:${group.id}`,
-      type: 'quorum',
-      position: { x: 0, y: top },
-      width: bandW,
-      height,
-      draggable: false,
-      connectable: false,
-      selectable: false,
-      focusable: false,
-      data: { group, voters },
-    });
+    const voters = graph.nodes.filter((n) => n.groupIds.includes(group.id)).length;
+    const height = BAND_HEAD + Math.ceil(voters / perRow) * VOTER_H + FRAME_PAD;
+    bands.push({ id: `band:${group.id}`, groupId: group.id, y: top, width: bandW, height });
     top += height + BAND_GAP;
   }
 
+  const frames: Geometry['frames'] = [];
+  const boxes: Geometry['boxes'] = [];
   const slots = new Map<string, Slot>();
   const columns: string[][] = [];
   let x = 0;
   let framesH = 0;
   for (const { group, cells, width, height } of metas) {
     const frameId = `frame:${group.id}`;
-    nodes.push({
-      id: frameId,
-      type: 'frame',
-      position: { x, y: top },
-      width,
-      height,
-      draggable: false,
-      connectable: false,
-      selectable: false,
-      focusable: false,
-      data: { group },
-    });
+    frames.push({ id: frameId, groupId: group.id, x, y: top, width, height });
     framesH = Math.max(framesH, height);
     const cols = Math.max(...cells.map((c) => c.col)) + 1;
     const first = columns.length;
     for (let c = 0; c < cols; c += 1) columns.push([]);
-    for (const { node, col, row, dx } of [...cells].sort((a, b) => a.row - b.row)) {
-      const px = FRAME_PAD + col * (NODE_W + COL_GAP) + dx;
+    for (const { id, col, row } of [...cells].sort((p, q) => p.row - q.row)) {
+      const px = FRAME_PAD + col * (NODE_W + COL_GAP);
       const py = FRAME_HEAD + row * (boxH + ROW_GAP);
-      slots.set(node.id, { x: x + px, y: top + py, column: first + col, row });
-      columns[first + col].push(node.id);
+      slots.set(id, { x: x + px, y: top + py, column: first + col, row });
+      columns[first + col].push(id);
+      boxes.push({ id, frameId, x: px, y: py });
+    }
+    x += width + FRAME_GAP;
+  }
+  return {
+    bands,
+    frames,
+    boxes,
+    slots,
+    columns,
+    dense,
+    bounds: { width: Math.max(framesW, bands.length ? bandW : 0), height: top + framesH },
+  };
+}
+
+/** The nodes React Flow draws: the geometry with this read's words and figures put into it. */
+export function layout(graph: TopologyGraph, geometry: Geometry = placeGeometry(graph)): TopologyLayout {
+  const groups = new Map(graph.groups.map((g) => [g.id, g]));
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const boxH = geometry.dense ? DENSE_NODE_H : NODE_H;
+  const nodes: LayoutNode[] = [];
+  for (const band of geometry.bands) {
+    const group = groups.get(band.groupId)!;
+    nodes.push({
+      id: band.id,
+      type: 'quorum',
+      position: { x: 0, y: band.y },
+      width: band.width,
+      height: band.height,
+      draggable: false,
+      connectable: false,
+      selectable: false,
+      focusable: false,
+      data: { group, voters: votersOf(graph, group) },
+    });
+  }
+  for (const frame of geometry.frames) {
+    nodes.push({
+      id: frame.id,
+      type: 'frame',
+      position: { x: frame.x, y: frame.y },
+      width: frame.width,
+      height: frame.height,
+      draggable: false,
+      connectable: false,
+      selectable: false,
+      focusable: false,
+      data: { group: groups.get(frame.groupId) ?? NO_GROUP },
+    });
+    for (const box of geometry.boxes.filter((b) => b.frameId === frame.id)) {
+      const node = byId.get(box.id)!;
       nodes.push({
-        id: node.id,
+        id: box.id,
         type: 'box',
-        parentId: frameId,
+        parentId: frame.id,
         extent: 'parent',
-        position: { x: px, y: py },
+        position: { x: box.x, y: box.y },
         // Sized up front, so React Flow places the box inside its frame on the first pass.
         width: NODE_W,
         height: boxH,
         draggable: false,
         connectable: false,
-        data: { node, sentence: nodeSentence(graph, node), dense },
+        data: { node, sentence: nodeSentence(graph, node), dense: geometry.dense },
       });
     }
-    x += width + FRAME_GAP;
   }
-  return {
-    nodes,
-    slots,
-    columns,
-    dense,
-    bounds: { width: Math.max(framesW, nodes.length ? bandW : 0), height: top + framesH },
-  };
+  return { nodes, slots: geometry.slots, columns: geometry.columns, dense: geometry.dense, bounds: geometry.bounds };
 }
 
 const STROKE: Record<GraphEdge['tone'], string> = {

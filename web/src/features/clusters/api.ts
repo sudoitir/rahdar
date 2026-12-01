@@ -131,7 +131,10 @@ export function useTopologyGraph(id: string, enabled = true): UseQueryResult<Top
     queryKey: keys.topologyGraph(id),
     queryFn: () => request<TopologyGraph>(`/clusters/${id}/topology/graph`),
     enabled,
-    refetchInterval: 5_000,
+    // No polling: the read is a full partition walk on Kafka. The `topology` stream topic invalidates it when the shape
+    // changes, and a tab that comes back to the foreground or a connection that returns reads it again.
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 }
 

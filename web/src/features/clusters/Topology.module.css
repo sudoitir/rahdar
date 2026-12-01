@@ -64,3 +64,8 @@
   flex-direction: column;
   gap: var(--mantine-spacing-md);
 }
+
+/* A wrapper that only holds a reference: it lays out as if it were not there. */
+.contents {
+  display: contents;
+}

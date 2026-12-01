@@ -39,6 +39,7 @@ import {
   layout,
 } from './layout.ts';
 import { CanvasContext, type CanvasValue } from './canvasContext.ts';
+import { useGeometry } from './useGeometry.ts';
 import { LinkEdge } from './TopologyEdge.tsx';
 import { BoxNode, FrameNode, QuorumNode } from './TopologyBoxes.tsx';
 import styles from './TopologyCanvas.module.css';
@@ -202,7 +203,8 @@ function Flow({
   const store = useStoreApi();
   const colorMode = useComputedColorScheme('dark', { getInitialValueInEffect: false });
   const proOptions = useMemo(() => ({ hideAttribution: true }), []);
-  const placed = useMemo(() => layout(graph), [graph]);
+  const geometry = useGeometry(graph);
+  const placed = useMemo(() => layout(graph, geometry), [graph, geometry]);
   const edges = useMemo(() => drawEdges(graph, placed, selectedId), [graph, placed, selectedId]);
   const order = useMemo(() => placed.columns.flat(), [placed.columns]);
   const [focused, setFocused] = useState<string | null>(null);
@@ -253,7 +255,7 @@ function Flow({
 
   // Open at a readable size when the set of boxes changes, unless the operator has moved the view since.
   const fitKey = `${graph.signature}|${graph.nodes.length}`;
-  const { bounds } = placed;
+  const { bounds } = geometry;
   useEffect(() => {
     if (!sized || operatorMoved.current) return;
     const { width, height } = store.getState();

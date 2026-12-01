@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TopologyGraph } from './api.ts';
-import { DENSE_THRESHOLD, LABEL_EDGE_LIMIT, drawEdges, layout, NODE_W, OFFSET_DX } from './layout.ts';
+import type { GraphNode, TopologyGraph } from './api.ts';
+import { DENSE_THRESHOLD, LABEL_EDGE_LIMIT, drawEdges, layout, NODE_W, placeGeometry, shapeOf } from './layout.ts';
 import {
   ARTEMIS_BEHIND,
   ARTEMIS_HEALTHY,
@@ -47,27 +47,36 @@ describe('layout', () => {
     expect([...layout(reversed).slots].sort()).toEqual([...layout(KAFKA_RACKS).slots].sort());
   });
 
-  it('stacks a pair with the serving box above its standby, and draws one frame per pair', () => {
-    const live = slot(ARTEMIS_HEALTHY, 'artemis:broker:a1');
-    const standby = slot(ARTEMIS_HEALTHY, 'artemis:broker:a2');
-    expect(live.x).toBe(standby.x);
-    expect(live.y).toBeLessThan(standby.y);
+  it('stacks a pair in a fixed order, the primary above its backup, and draws one frame per pair', () => {
+    const primary = slot(ARTEMIS_HEALTHY, 'artemis:broker:a1');
+    const backup = slot(ARTEMIS_HEALTHY, 'artemis:broker:a2');
+    expect(primary.x).toBe(backup.x);
+    expect(primary.y).toBeLessThan(backup.y);
     expect(frames(ARTEMIS_HEALTHY).map((f) => f.id)).toEqual(['frame:pair:NID-A', 'frame:pair:NID-B']);
   });
 
-  it('sets a standby that is behind off to the inline end, and keeps it in its column', () => {
-    const healthy = slot(ARTEMIS_HEALTHY, 'artemis:broker:a2');
-    const behind = slot(ARTEMIS_BEHIND, 'artemis:broker:a2');
-    expect(behind.x - healthy.x).toBe(OFFSET_DX);
-    expect(behind.column).toBe(healthy.column);
-  });
-
-  it('puts the two serving boxes of a split brain side by side in one frame', () => {
-    const a = slot(ARTEMIS_SPLIT, 'artemis:broker:a1');
-    const b = slot(ARTEMIS_SPLIT, 'artemis:broker:a2');
-    expect(a.y).toBe(b.y);
-    expect(b.x).toBeGreaterThan(a.x + NODE_W - 1);
-    expect(frames(ARTEMIS_SPLIT)).toHaveLength(1);
+  it('moves no box in a failover, a lagging backup or a split brain: marks change words and styling, not places', () => {
+    const marks = (g: TopologyGraph, a: GraphNode['mark'], b: GraphNode['mark']): TopologyGraph => ({
+      ...g,
+      nodes: g.nodes.map((n) =>
+        n.id === 'artemis:broker:a1' ? { ...n, mark: a } : n.id === 'artemis:broker:a2' ? { ...n, mark: b } : n,
+      ),
+    });
+    const before = [...layout(ARTEMIS_HEALTHY).slots];
+    for (const [a, b] of [
+      ['standby', 'live'],
+      ['live', 'behind'],
+      ['split', 'split'],
+      ['down', 'unmanaged'],
+    ] as const) {
+      expect([...layout(marks(ARTEMIS_HEALTHY, a, b)).slots]).toEqual(before);
+    }
+    expect([...layout(ARTEMIS_SPLIT).slots].map(([id, s]) => [id, s.x, s.y].join())).toEqual(
+      [...layout(ARTEMIS_HEALTHY).slots]
+        .filter(([id]) => id.endsWith(':a1') || id.endsWith(':a2'))
+        .map(([id, s]) => [id, s.x, s.y].join()),
+    );
+    expect(NODE_W).toBeGreaterThan(0);
   });
 
   it('makes each rack and the quorum a column, and a cluster a row of boxes', () => {
@@ -92,6 +101,17 @@ describe('layout', () => {
       ['kafka:broker:3'],
       ['kafka:controller:10', 'kafka:controller:11', 'kafka:controller:9'],
     ]);
+  });
+
+  it('keeps one geometry for reads of one shape, however their figures and words differ', () => {
+    const reread = {
+      ...KAFKA_RACKS,
+      observedAt: 'later',
+      nodes: KAFKA_RACKS.nodes.map((n) => ({ ...n, state: 'Busy', tone: 'warn' as const })),
+    };
+    expect(shapeOf(reread)).toBe(shapeOf(KAFKA_RACKS));
+    expect(placeGeometry(reread)).toEqual(placeGeometry(KAFKA_RACKS));
+    expect(shapeOf({ ...KAFKA_RACKS, signature: 'other' })).not.toBe(shapeOf(KAFKA_RACKS));
   });
 
   it('puts a quorum above the frames as a band that lists its voters, and never frames them', () => {

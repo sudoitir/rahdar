@@ -115,6 +115,22 @@ describe('TopologyView', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
+  it('states the API problem for a system without a topology source, and offers no retry', async () => {
+    server.use(
+      http.get('*/api/v1/clusters/c1/topology/graph', () =>
+        HttpResponse.json(
+          { title: 'Not available', detail: 'ActiveMQ Classic has no topology source yet.', status: 409 },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    renderWithProviders(<TopologyView />);
+    expect(await screen.findByText(/ActiveMQ Classic has no topology source yet\./)).toBeInTheDocument();
+    expect(screen.getByText("This cluster's system does not provide a topology.")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Cluster topology' })).toBeNull();
+  });
+
   it('says no node answered, and why, with a retry that reads again, never an empty diagram', async () => {
     let reads = 0;
     server.use(
@@ -320,6 +336,18 @@ describe('TopologyView', () => {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.getByRole('button', { name: /^alpha-backup\s/ })).toHaveFocus());
       expect(await screen.findByRole('heading', { level: 2, name: 'Node details' })).toBeInTheDocument();
+    });
+
+    it('returns focus to the chosen row when the panel is closed in the table view', async () => {
+      routerState.search = { view: 'table', node: 'artemis:broker:a2' };
+      serve(ARTEMIS_HEALTHY);
+      const user = userEvent.setup();
+      renderWithProviders(<TopologyView />);
+      const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
+      await user.click(await within(panel).findByRole('button', { name: 'Close' }));
+      const grid = await screen.findByRole('grid', { name: 'Nodes' });
+      await waitFor(() => expect(grid.contains(document.activeElement)).toBe(true));
+      expect(within(grid).getAllByRole('row')[2]).toContainElement(document.activeElement as HTMLElement);
     });
 
     it('closes the panel from its Close button too', async () => {

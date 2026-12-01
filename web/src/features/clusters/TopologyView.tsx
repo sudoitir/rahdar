@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, SegmentedControl } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
+import { ApiError } from '../../kernel/api/request.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -16,7 +17,7 @@ import { HealthStrip } from './HealthStrip.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
 import { TopologyCanvas, type CanvasHandle } from './TopologyCanvas.tsx';
 import { TopologyNotices } from './TopologyNotices.tsx';
-import { TopologyTable } from './TopologyTable.tsx';
+import { TopologyTable, type TableHandle } from './TopologyTable.tsx';
 import type { TopologySearch } from './topologySearch.ts';
 import styles from './Topology.module.css';
 
@@ -63,7 +64,10 @@ export function TopologyView() {
   }
 
   let body;
-  if (failure) {
+  if (failure instanceof ApiError && failure.status === 409) {
+    // This system has no topology source: say so with the server's reason; trying again cannot help.
+    body = <ErrorState error={failure} next="This cluster's system does not provide a topology." />;
+  } else if (failure) {
     body = <ErrorState error={failure} onRetry={() => void topology.refetch()} />;
   } else if (graph === undefined) {
     body = (
@@ -123,6 +127,7 @@ function TopologyBody({
 }: Readonly<{ clusterId: string; graph: TopologyGraph; search: TopologySearch; setSearch: SetSearch }>) {
   useDisplayZone();
   const canvas = useRef<CanvasHandle>(null);
+  const table = useRef<TableHandle>(null);
   const [addingFor, setAddingFor] = useState<string | null>(null);
   // The node whose panel was opened by a key, so focus moves into it; a pointer leaves focus where it is.
   const [byKeyboard, setByKeyboard] = useState<string | null>(null);
@@ -137,7 +142,10 @@ function TopologyBody({
   const close = () => {
     const id = selectedId;
     select(null);
-    if (id) canvas.current?.focusNode(id);
+    // Focus goes back to where the node was chosen: its box in the graph, its row in the table.
+    if (!id) return;
+    if (search.view === 'table') table.current?.focusRow(id);
+    else canvas.current?.focusNode(id);
   };
 
   let panel;
@@ -169,6 +177,7 @@ function TopologyBody({
                 sort={search.sort}
                 onSortChange={(sort) => setSearch({ sort })}
                 onSelect={(id) => select(id)}
+                handle={table}
               />
             </div>
           ) : (
