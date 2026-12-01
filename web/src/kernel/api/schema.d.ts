@@ -3140,6 +3140,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/topology/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["topologyGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/subscriptions/{kind}/{path}/backlog": {
         parameters: {
             query?: never;
@@ -8592,6 +8608,174 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+        };
+        TopologyAction: {
+            /** @enum {string} */
+            key: "addManagementUrl";
+            label: string;
+        };
+        TopologyAttention: {
+            id: string;
+            subject: string;
+            words: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            path?: string | null;
+        };
+        TopologyColumn: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            kind: "text" | "identifier" | "code" | "time" | "status";
+            /** @enum {string} */
+            priority: "essential" | "high" | "normal" | "low";
+        };
+        TopologyEdge: {
+            /** @description <kind>:<from>|<to>, endpoints sorted when not directed */
+            id: string;
+            from: string;
+            to: string;
+            /** @enum {string} */
+            kind: "replication" | "co-replication" | "partition" | "federation" | "shovel";
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            words: string;
+            /**
+             * Format: int32
+             * @description Exact
+             */
+            count?: number | null;
+            broken: boolean;
+            directed: boolean;
+        };
+        TopologyFact: {
+            key: string;
+            label: string;
+            value?: string | null;
+            /** @description A string or a number the table sorts on, such as a raw timestamp */
+            sort?: string | number | null;
+            /** @enum {string} */
+            kind: "text" | "identifier" | "code" | "time" | "status";
+            hint?: string | null;
+        };
+        TopologyGraphView: {
+            /** @description The broker system: artemis, kafka or rabbitmq */
+            system: string;
+            /** Format: date-time */
+            observedAt: string;
+            /** @description A hash of node ids, states and edge tones; equal means the canvas skips a re-layout */
+            signature: string;
+            /** @description False when a cap or an unreachable node limits what was read */
+            complete: boolean;
+            incompleteReason?: string | null;
+            notes: string[];
+            withheld: components["schemas"]["TopologyWithheld"][];
+            strip: components["schemas"]["TopologyStrip"];
+            /** @description The fact columns of the table twin */
+            columns: components["schemas"]["TopologyColumn"][];
+            groups: components["schemas"]["TopologyGroup"][];
+            nodes: components["schemas"]["TopologyNode"][];
+            edges: components["schemas"]["TopologyEdge"][];
+            /**
+             * Format: int32
+             * @description Edges left out by a cap; exact
+             */
+            omittedEdges: number;
+            attention: components["schemas"]["TopologyAttention"][];
+        };
+        TopologyGroup: {
+            /** @description <kind>:<name> */
+            id: string;
+            /** @enum {string} */
+            kind: "pair" | "rack" | "quorum" | "cluster" | "external";
+            label: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            words?: string | null;
+            quorum?: components["schemas"]["TopologyQuorum"] | null;
+        };
+        TopologyLink: {
+            label: string;
+            /** @description Relative to the cluster, such as kafka/brokers/2/config */
+            path: string;
+        };
+        TopologyMeasure: {
+            /** @enum {string} */
+            key: "memory" | "disk" | "fds" | "connections" | "uptime" | "leaders" | "replicas" | "outOfSync" | "voterLag";
+            label: string;
+            /** Format: double */
+            value?: number | null;
+            /** Format: double */
+            limit?: number | null;
+            /** @enum {string} */
+            unit: "bytes" | "count" | "ratio" | "seconds" | "records";
+            atLeast: boolean;
+            /** @description Why the value is null */
+            reason?: string | null;
+        };
+        TopologyNode: {
+            /** @description <system>:<kind>:<native id>, unique in the graph */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "broker" | "controller" | "broker+controller" | "external";
+            role: string;
+            /** @description The first places the node in a column; the others only draw frames */
+            groupIds: string[];
+            /** @enum {string|null} */
+            mark?: "live" | "standby" | "behind" | "down" | "unmanaged" | "split" | null;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            /** @description Words, always set */
+            state: string;
+            reason?: string | null;
+            /** @description In order of importance; a box shows the first three */
+            measures: components["schemas"]["TopologyMeasure"][];
+            facts: components["schemas"]["TopologyFact"][];
+            /** @description Paths relative to the cluster */
+            links: components["schemas"]["TopologyLink"][];
+            actions: components["schemas"]["TopologyAction"][];
+            /** @description The node ids the marks slot is given; empty for Kafka, RabbitMQ and externals */
+            endpointIds: string[];
+        };
+        TopologyQuorum: {
+            leader?: string | null;
+            majority?: boolean | null;
+            reason?: string | null;
+        };
+        TopologyStrip: {
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            /**
+             * Format: int32
+             * @description Nodes that answered
+             */
+            answered: number;
+            /**
+             * Format: int32
+             * @description Nodes the cluster is known to have
+             */
+            total: number;
+            items: components["schemas"]["TopologyStripItem"][];
+        };
+        TopologyStripItem: {
+            key: string;
+            label: string;
+            /** Format: double */
+            value?: number | null;
+            /** @enum {string|null} */
+            unit?: "bytes" | "count" | "ratio" | "seconds" | "records" | null;
+            /** @description True when the value is a floor, such as at least 2,000 topics */
+            atLeast: boolean;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            reason?: string | null;
+        };
+        TopologyWithheld: {
+            /** @enum {string} */
+            what: "topicNames";
+            permission: string;
+            words: string;
         };
         ResourceQuery: {
             q?: string;
@@ -26726,6 +26910,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TopologyView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    topologyGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TopologyGraphView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

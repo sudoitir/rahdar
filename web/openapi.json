@@ -26576,6 +26576,93 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/topology/graph" : {
+      "get" : {
+        "tags" : [ "cluster-controller" ],
+        "operationId" : "topologyGraph",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TopologyGraphView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/subscriptions/{kind}/{path}/backlog" : {
       "get" : {
         "tags" : [ "cluster-resource-controller" ],
@@ -46365,6 +46452,439 @@
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "TopologyAction" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "enum" : [ "addManagementUrl" ]
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "label" ]
+      },
+      "TopologyAttention" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "ok", "warn", "danger", "unknown" ]
+          },
+          "path" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "subject", "tone", "words" ]
+      },
+      "TopologyColumn" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "text", "identifier", "code", "time", "status" ]
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "essential", "high", "normal", "low" ]
+          }
+        },
+        "required" : [ "key", "kind", "label", "priority" ]
+      },
+      "TopologyEdge" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "<kind>:<from>|<to>, endpoints sorted when not directed"
+          },
+          "from" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "replication", "co-replication", "partition", "federation", "shovel" ]
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "ok", "warn", "danger", "unknown" ]
+          },
+          "words" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Exact"
+          },
+          "broken" : {
+            "type" : "boolean"
+          },
+          "directed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "broken", "directed", "from", "id", "kind", "to", "tone", "words" ]
+      },
+      "TopologyFact" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "string", "null" ]
+          },
+          "sort" : {
+            "type" : [ "string", "number", "null" ],
+            "description" : "A string or a number the table sorts on, such as a raw timestamp"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "text", "identifier", "code", "time", "status" ]
+          },
+          "hint" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "key", "kind", "label" ]
+      },
+      "TopologyGraphView" : {
+        "type" : "object",
+        "properties" : {
+          "system" : {
+            "type" : "string",
+            "description" : "The broker system: artemis, kafka or rabbitmq"
+          },
+          "observedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "signature" : {
+            "type" : "string",
+            "description" : "A hash of node ids, states and edge tones; equal means the canvas skips a re-layout"
+          },
+          "complete" : {
+            "type" : "boolean",
+            "description" : "False when a cap or an unreachable node limits what was read"
+          },
+          "incompleteReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "withheld" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyWithheld"
+            }
+          },
+          "strip" : {
+            "$ref" : "#/components/schemas/TopologyStrip"
+          },
+          "columns" : {
+            "type" : "array",
+            "description" : "The fact columns of the table twin",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyColumn"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyGroup"
+            }
+          },
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyNode"
+            }
+          },
+          "edges" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyEdge"
+            }
+          },
+          "omittedEdges" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Edges left out by a cap; exact"
+          },
+          "attention" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyAttention"
+            }
+          }
+        },
+        "required" : [ "attention", "columns", "complete", "edges", "groups", "nodes", "notes", "observedAt", "omittedEdges", "signature", "strip", "system", "withheld" ]
+      },
+      "TopologyGroup" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "<kind>:<name>"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "pair", "rack", "quorum", "cluster", "external" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "ok", "warn", "danger", "unknown" ]
+          },
+          "words" : {
+            "type" : [ "string", "null" ]
+          },
+          "quorum" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/TopologyQuorum"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "id", "kind", "label", "tone" ]
+      },
+      "TopologyLink" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Relative to the cluster, such as kafka/brokers/2/config"
+          }
+        },
+        "required" : [ "label", "path" ]
+      },
+      "TopologyMeasure" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "enum" : [ "memory", "disk", "fds", "connections", "uptime", "leaders", "replicas", "outOfSync", "voterLag" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "limit" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "bytes", "count", "ratio", "seconds", "records" ]
+          },
+          "atLeast" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the value is null"
+          }
+        },
+        "required" : [ "atLeast", "key", "label", "unit" ]
+      },
+      "TopologyNode" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "<system>:<kind>:<native id>, unique in the graph"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "broker", "controller", "broker+controller", "external" ]
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "groupIds" : {
+            "type" : "array",
+            "description" : "The first places the node in a column; the others only draw frames",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "mark" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "live", "standby", "behind", "down", "unmanaged", "split", null ]
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "ok", "warn", "danger", "unknown" ]
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "Words, always set"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "measures" : {
+            "type" : "array",
+            "description" : "In order of importance; a box shows the first three",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyMeasure"
+            }
+          },
+          "facts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyFact"
+            }
+          },
+          "links" : {
+            "type" : "array",
+            "description" : "Paths relative to the cluster",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyLink"
+            }
+          },
+          "actions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyAction"
+            }
+          },
+          "endpointIds" : {
+            "type" : "array",
+            "description" : "The node ids the marks slot is given; empty for Kafka, RabbitMQ and externals",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "actions", "endpointIds", "facts", "groupIds", "id", "kind", "links", "measures", "name", "role", "state", "tone" ]
+      },
+      "TopologyQuorum" : {
+        "type" : "object",
+        "properties" : {
+          "leader" : {
+            "type" : [ "string", "null" ]
+          },
+          "majority" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "TopologyStrip" : {
+        "type" : "object",
+        "properties" : {
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "ok", "warn", "danger", "unknown" ]
+          },
+          "answered" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Nodes that answered"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Nodes the cluster is known to have"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopologyStripItem"
+            }
+          }
+        },
+        "required" : [ "answered", "items", "tone", "total" ]
+      },
+      "TopologyStripItem" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "unit" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "bytes", "count", "ratio", "seconds", "records", null ]
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "True when the value is a floor, such as at least 2,000 topics"
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "ok", "warn", "danger", "unknown" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "atLeast", "key", "label", "tone" ]
+      },
+      "TopologyWithheld" : {
+        "type" : "object",
+        "properties" : {
+          "what" : {
+            "type" : "string",
+            "enum" : [ "topicNames" ]
+          },
+          "permission" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "permission", "what", "words" ]
       },
       "ResourceQuery" : {
         "type" : "object",

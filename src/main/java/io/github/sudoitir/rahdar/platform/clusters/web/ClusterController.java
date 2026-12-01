@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerAccount;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphService;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.NodeOverrideRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
@@ -52,6 +53,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClusterController {
 
     private final ClusterService service;
+    private final TopologyGraphService topologyGraphs;
     private final HeavyRequests heavy;
     private final ActorResolver actors;
 
@@ -105,6 +107,12 @@ public class ClusterController {
     @GetMapping("/{clusterId}/topology")
     public TopologyView topology(@PathVariable UUID clusterId) {
         return heavy.run(TOPOLOGY, actors.resolve().displayName(), _ -> service.topology(clusterId));
+    }
+
+    /** One neutral picture of the cluster, whatever system it runs. */
+    @GetMapping("/{clusterId}/topology/graph")
+    public TopologyGraphView topologyGraph(@PathVariable UUID clusterId) {
+        return topologyGraphs.graph(clusterId);
     }
 
     @GetMapping("/{clusterId}/health")
