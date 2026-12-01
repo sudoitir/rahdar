@@ -2,6 +2,9 @@ package io.github.sudoitir.rahdar.system.artemis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
@@ -18,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.Topolog
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -588,6 +592,30 @@ class ArtemisTopologyGraphTest {
         assertThat(g.strip().tone()).isEqualTo(TopologyTone.UNKNOWN);
         assertThat(g.complete()).isFalse();
         assertThat(g.incompleteReason()).isEqualTo("No node is registered.");
+    }
+
+    @Test
+    void measuresAreTheDriversLoadByEndpointAndNotReportedWhereAbsent() {
+        Ep a = Ep.primary();
+        TopologyView view = new TopologyView(
+                UUID.randomUUID(),
+                List.of(new LogicalNodeView(
+                        "NID", "NONE", false, List.of(a.view(), Ep.backup().view()))));
+        Map<String, Attributes> loads = Map.of(
+                a.view().id().toString(),
+                Attributes.builder()
+                        .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(100))
+                        .put(MetricKeys.NODE_MEMORY_LIMIT, MetricValue.exact(400))
+                        .build());
+        TopologyGraphView g = ArtemisTopologyGraph.build(view, SEEN, loads);
+        TopologyNode served = node(g, "broker-a");
+        assertThat(served.measures().get(0).value()).isEqualTo(100.0);
+        assertThat(served.measures().get(0).limit()).isEqualTo(400.0);
+        assertThat(served.measures().get(1).reason()).isEqualTo("Not reported");
+        assertThat(node(g, "broker-b").measures())
+                .allSatisfy(m -> assertThat(m.reason()).isEqualTo("Node not reached"));
+        assertThat(ArtemisTopologyGraph.build(view, SEEN, null).nodes().get(0).measures())
+                .allSatisfy(m -> assertThat(m.reason()).isEqualTo("Load was not read"));
     }
 
     @Test

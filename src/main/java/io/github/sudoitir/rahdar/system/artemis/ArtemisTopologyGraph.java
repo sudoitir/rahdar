@@ -1,10 +1,16 @@
 package io.github.sudoitir.rahdar.system.artemis;
 
+import io.github.sudoitir.openbroker.Partial;
+import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.NodeDescription;
+import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.NodeMeasures;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphSource;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphSupport;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.LogicalNodeView;
@@ -33,7 +39,9 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +62,8 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     /** Looked up when asked: the cluster service reaches the system extensions, which list this bean. */
     private final ObjectProvider<ClusterService> clusters;
 
+    private final BrokerGateway gateway;
+
     @Override
     public String system() {
         return ArtemisModule.SYSTEM;
@@ -61,11 +71,26 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
 
     @Override
     public TopologyGraphView graph(UUID clusterId, Viewer viewer) {
-        return build(clusters.getObject().topology(clusterId), Instant.now());
+        TopologyView topology = clusters.getObject().topology(clusterId);
+        Partial<List<NodeDescription>> described;
+        try {
+            described = gateway.cluster(clusterId).nodes().describe(Scope.whole());
+        } catch (RuntimeException e) {
+            // The load is a bonus on the picture: a cluster whose read failed is still drawn, with it not reported.
+            return build(topology, Instant.now(), null);
+        }
+        Map<String, Attributes> loads = new HashMap<>();
+        described.value().forEach(n -> loads.put(n.node().value(), n.attributes()));
+        return build(topology, Instant.now(), loads);
+    }
+
+    static TopologyGraphView build(TopologyView topology, Instant observedAt) {
+        return build(topology, observedAt, Map.of());
     }
 
     /** The picture of a topology the caller may read whole, including where each node is reached. */
-    static TopologyGraphView build(TopologyView topology, Instant observedAt) {
+    /** @param loads each endpoint's reported load, by the endpoint's id; an endpoint not in it did not answer; null when no load was read */
+    static TopologyGraphView build(TopologyView topology, Instant observedAt, Map<String, Attributes> loads) {
         List<LogicalNodeView> pairs = topology.nodes().stream()
                 .sorted(Comparator.comparing(p -> p.artemisNodeId() == null ? "" : p.artemisNodeId()))
                 .toList();
@@ -98,7 +123,13 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                     .toList();
             for (NodeEndpointView endpoint : ordered) {
                 Liveness liveness = livenessOf(endpoint, pair);
-                nodes.add(node(endpoint, pair, groupId, liveness));
+                nodes.add(node(
+                        endpoint,
+                        pair,
+                        groupId,
+                        liveness,
+                        loads == null ? null : loads.get(endpoint.id().toString()),
+                        loads == null ? "Load was not read" : "Node not reached"));
                 if (isServing(endpoint)) {
                     serving++;
                 }
@@ -190,7 +221,12 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     }
 
     private static TopologyNode node(
-            NodeEndpointView endpoint, LogicalNodeView pair, String groupId, Liveness liveness) {
+            NodeEndpointView endpoint,
+            LogicalNodeView pair,
+            String groupId,
+            Liveness liveness,
+            Attributes load,
+            String unreached) {
         String role = roleOf(endpoint);
         String address = address(endpoint);
         String nodeId = endpoint.artemisNodeId() != null ? endpoint.artemisNodeId() : pair.artemisNodeId();
@@ -254,7 +290,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                         : liveness.tone(),
                 liveness.label(),
                 liveness.reason(),
-                List.of(),
+                NodeMeasures.of(load, unreached),
                 facts,
                 List.of(),
                 actions,
