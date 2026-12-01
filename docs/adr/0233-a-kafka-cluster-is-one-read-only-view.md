@@ -1,6 +1,6 @@
 # ADR-0233: A Kafka cluster is one read-only view with a co-replication graph
 
-- **Status**: accepted
+- **Status**: superseded by [ADR-0234](0234-one-topology-screen-for-every-system-read-as-one-neutral-model.md)
 - **Date**: 2026-11-27
 - **Deciders**: Mahdi Amirabdollahi
 
