@@ -110,29 +110,31 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
       {marks.map((m) => (
         <span key={m.kind} className={styles.legendItem}>
           <span className={styles.mark} data-kind={m.kind} aria-hidden="true" />
-          {m.label}
+          <span>{m.label}</span>
         </span>
       ))}
       {graph.nodes.some((n) => n.kind === 'external') ? (
         <span className={styles.legendItem}>
           <span className={styles.legendBox} aria-hidden="true" />
-          dashed box: outside this cluster, named by host and port; "Not linked" means no link or shovel of this cluster
-          reports a state for it
+          <span>
+            dashed box: outside this cluster, named by host and port; "Not linked" means no link or shovel of this
+            cluster reports a state for it
+          </span>
         </span>
       ) : null}
       {hasEdges ? (
         <>
           <span className={styles.legendItem}>
             <span className={styles.legendEdge} data-tone="ok" aria-hidden="true" />
-            in step
+            <span>in step</span>
           </span>
           <span className={styles.legendItem}>
             <span className={styles.legendEdge} data-tone="warn" aria-hidden="true" />
-            needs attention
+            <span>needs attention</span>
           </span>
           <span className={styles.legendItem}>
             <span className={styles.legendEdge} data-tone="danger" data-broken aria-hidden="true" />
-            broken or failed
+            <span>broken or failed</span>
           </span>
           <span className={styles.legendItem}>an arrow points from source to destination</span>
         </>
@@ -254,6 +256,22 @@ function Flow({
     if (frame) setCropped(readableView(frame.clientWidth, frame.clientHeight, bounds).cropped);
   }, [bounds]);
 
+  /** The canvas's keyboard model, on the box that has focus (a button, so the listener is on a control). */
+  const onKeyDown = useCallback(
+    (current: string, event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === 'Escape') {
+        if (selectedId) event.preventDefault();
+        if (selectedId) onSelect(null, false);
+        return;
+      }
+      const next = moveTo(placed.columns, event.key, current);
+      if (!next) return;
+      event.preventDefault();
+      elements.current.get(next)?.focus({ preventScroll: true });
+    },
+    [placed.columns, selectedId, onSelect],
+  );
+
   const value = useMemo<CanvasValue>(
     () => ({
       clusterId,
@@ -267,27 +285,10 @@ function Flow({
         setFocused(id);
         if (fromKeyboard) keepInView(id);
       },
+      keyDown: onKeyDown,
     }),
-    [clusterId, tabStop, selectedId, keepInView],
+    [clusterId, tabStop, selectedId, keepInView, onKeyDown],
   );
-
-  const clear = () => {
-    if (selectedId) onSelect(null, false);
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const current = [...elements.current].find(([, element]) => element === event.target)?.[0];
-    if (!current) return;
-    if (event.key === 'Escape') {
-      if (selectedId) event.preventDefault();
-      clear();
-      return;
-    }
-    const next = moveTo(placed.columns, event.key, current);
-    if (!next) return;
-    event.preventDefault();
-    elements.current.get(next)?.focus({ preventScroll: true });
-  };
 
   return (
     <>
@@ -298,7 +299,6 @@ function Flow({
         role="group"
         aria-label="Cluster topology"
         aria-describedby={keysId}
-        onKeyDown={onKeyDown}
       >
         <CanvasContext.Provider value={value}>
           <ReactFlow
@@ -320,7 +320,9 @@ function Flow({
             onNodeClick={(event, node) => {
               if (node.type === 'box') onSelect(node.id, event.detail === 0);
             }}
-            onPaneClick={clear}
+            onPaneClick={() => {
+              if (selectedId) onSelect(null, false);
+            }}
             onMoveStart={(event) => {
               if (event) operatorMoved.current = true;
             }}

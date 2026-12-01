@@ -172,15 +172,7 @@ function TopologyBody({
             />
           )}
         </div>
-        <aside
-          className={styles.aside}
-          aria-label="Chosen node"
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape' || !selectedId) return;
-            event.preventDefault();
-            close();
-          }}
-        >
+        <aside className={styles.aside} aria-label="Chosen node">
           {panel}
         </aside>
       </div>

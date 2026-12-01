@@ -77,6 +77,17 @@ export function NodePanel({
   useEffect(() => {
     if (focusOnOpen) section.current?.focus({ preventScroll: true });
   }, [focusOnOpen]);
+  // Escape anywhere in the panel closes it, as in the diagram: a native listener, since the panel is not a control.
+  useEffect(() => {
+    const panel = section.current;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onClose();
+    };
+    panel?.addEventListener('keydown', onKey);
+    return () => panel?.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <Section
       ref={section}

@@ -10,7 +10,7 @@ import { urlProblemWords } from './connectionWords.ts';
 
 /** What the flow needs of a node: where to send the URL, and what the node reported about itself. */
 export type ManagementUrlTarget = Pick<NodeEndpointView, 'id' | 'name' | 'coreUrl'> & {
-  urlProblem?: NodeEndpointView['urlProblem'];
+  urlProblem?: Exclude<NodeEndpointView['urlProblem'], undefined>;
 };
 
 const UPDATE: ActionVerb = { verb: 'Update', past: 'Updated', progressive: 'Updating' };

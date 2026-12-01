@@ -2,6 +2,7 @@ import { useContext, type FocusEvent } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 
 import { useSlot } from '../../kernel/slots.ts';
+import type { GraphGroup } from './api.ts';
 import { CanvasContext } from './canvasContext.ts';
 import { toneWords } from './graphFacts.ts';
 import type { BandData, BoxData, FrameData } from './layout.ts';
@@ -31,11 +32,18 @@ function NodeMarks({ nodeIds }: Readonly<{ nodeIds: string[] }>) {
   );
 }
 
+/** What a frame says under its label: the group's own words, else its tone when it is not ok. */
+function frameWords(group: GraphGroup): string | null {
+  // A quorum's words, leader and majority are the band's; its frame, where controllers are placed, only names them.
+  if (group.kind === 'quorum') return null;
+  if (group.words) return group.words;
+  return group.tone === 'ok' ? null : toneWords(group.tone);
+}
+
 /** A frame around the nodes of one group: its label, and its words. */
 export function FrameNode({ data }: NodeProps) {
   const { group } = data as FrameData;
-  // A quorum's words, leader and majority are the band's; its frame, where controllers are placed, only names them.
-  const words = group.kind === 'quorum' ? null : (group.words ?? (group.tone === 'ok' ? null : toneWords(group.tone)));
+  const words = frameWords(group);
   return (
     <div className={styles.frame} data-tone={group.tone} data-kind={group.kind}>
       <span className={styles.frameLabel} title={group.label}>
@@ -123,7 +131,7 @@ const SIDES = [
 /** One node's box: a button, so it is a control, with a handle on each side for the edges that join it. */
 export function BoxNode({ id, data }: NodeProps) {
   const d = data as BoxData;
-  const { tabStop, selectedId, register, focus } = useContext(CanvasContext);
+  const { tabStop, selectedId, register, focus, keyDown } = useContext(CanvasContext);
   const selected = selectedId === id;
   return (
     <>
@@ -157,6 +165,7 @@ export function BoxNode({ id, data }: NodeProps) {
         aria-pressed={selected}
         title={d.sentence}
         onFocus={(event) => focus(id, isKeyboardFocus(event))}
+        onKeyDown={(event) => keyDown(id, event)}
       >
         <BoxLines d={d} />
       </button>

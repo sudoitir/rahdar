@@ -121,7 +121,7 @@ export function nodeSentence(graph: TopologyGraph, node: GraphNode): string {
 /** A quorum voter's lag behind the leader, in words. */
 export function voterWords(node: GraphNode): string {
   const lag = node.measures.find((m) => m.key === 'voterLag');
-  if (!lag || lag.value === null || lag.value === undefined) return 'lag not reported';
+  if (lag?.value == null) return 'lag not reported';
   return lag.value === 0 ? 'caught up' : `${unitWords('records', lag.value)} behind`;
 }
 
