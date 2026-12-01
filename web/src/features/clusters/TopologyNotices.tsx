@@ -2,7 +2,7 @@ import { Notice } from '../../ui/Notice.tsx';
 import type { TopologyGraph } from './api.ts';
 
 /**
- * What limits the read, in words, above the diagram: a part that did not answer, edges left out by the cap,
+ * What limits the read, in words, below the diagram, where a notice that comes or goes cannot move a box: a part that did not answer, edges left out by the cap,
  * names held back from the caller, and the system's own notes. A read that is not whole is never drawn as if it were.
  */
 export function TopologyNotices({ graph }: Readonly<{ graph: TopologyGraph }>) {
@@ -26,11 +26,13 @@ export function TopologyNotices({ graph }: Readonly<{ graph: TopologyGraph }>) {
           {w.words}
         </Notice>
       ))}
-      {graph.notes.map((note) => (
-        <Notice key={note} tone="info" title="Note">
-          {note}
-        </Notice>
-      ))}
+      {graph.notes
+        .filter((note) => note.trim() !== graph.incompleteReason?.trim())
+        .map((note) => (
+          <Notice key={note} tone="info" title="Note">
+            {note}
+          </Notice>
+        ))}
     </>
   );
 }

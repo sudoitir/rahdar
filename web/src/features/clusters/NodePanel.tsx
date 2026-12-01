@@ -8,7 +8,7 @@ import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import type { GraphNode, TopologyGraph } from './api.ts';
-import { clusterTarget, factWords, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
+import { clusterTarget, factWords, isOwnFact, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
 import { MeasureRow } from './Measures.tsx';
 import canvas from './TopologyCanvas.module.css';
 import classes from './Topology.module.css';
@@ -18,7 +18,13 @@ function items(graph: TopologyGraph, node: GraphNode): DescriptionItem[] {
   return [
     { term: 'Role', value: node.role },
     ...(groups.length > 0 ? [{ term: 'Group', value: groups.join(', ') }] : []),
-    ...node.facts.map((f) => ({ term: f.label, value: factWords(f), hint: f.hint ?? undefined })),
+    ...node.facts
+      .filter((f) => !isOwnFact(f))
+      .map((f) => ({
+        term: f.label,
+        value: factWords(f),
+        hint: f.hint && f.hint !== factWords(f) ? f.hint : undefined,
+      })),
   ];
 }
 
@@ -94,14 +100,16 @@ export function NodePanel({
       tabIndex={-1}
       title={node.name}
       variant="card"
-      actions={
+      description={
         <span className={canvas.panelState}>
           <span className={canvas.mark} data-kind={node.mark ?? 'none'} aria-hidden="true" />
           <StatusBadge tone={toneBadge(node.tone)}>{node.state}</StatusBadge>
-          <Button size="xs" variant="default" onClick={onClose}>
-            Close
-          </Button>
         </span>
+      }
+      actions={
+        <Button size="xs" variant="default" onClick={onClose}>
+          Close
+        </Button>
       }
     >
       {node.reason ? <Text size="sm">{node.reason}</Text> : null}

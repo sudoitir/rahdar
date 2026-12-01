@@ -75,6 +75,27 @@ describe('measures', () => {
     expect(beyondLimit(measure({ key: 'fds', label: 'FDs', value: 5 }))).toBe(false);
   });
 
+  it('says a floor as a minimum, with no bar toward it, and below it in words', () => {
+    const free = measure({
+      key: 'disk',
+      label: 'Disk free',
+      value: 41 * GIB,
+      limit: 48 * 1024 ** 2,
+      limitKind: 'floor',
+      unit: 'bytes',
+    });
+    expect(measureWords(free)).toBe('41 GiB, minimum 48 MiB');
+    expect(measureValueWords(free)).toBe('41 GiB, minimum 48 MiB');
+    expect(measureFraction(free)).toBeNull();
+    expect(beyondLimit(free)).toBe(false);
+  });
+
+  it('says a reason once: not when it only repeats the value', () => {
+    expect(measureWords(measure({ key: 'connections', label: 'Connections', reason: 'Not reported' }))).toBe(
+      'Not reported',
+    );
+  });
+
   it('has a scale from a limit, or from a ratio itself, and none otherwise', () => {
     expect(measureFraction(measure({ key: 'fds', label: 'FDs', value: 256, limit: 1024 }))).toBe(0.25);
     expect(measureFraction(measure({ key: 'disk', label: 'Disk', value: 0.4, unit: 'ratio' }))).toBe(0.4);
@@ -89,10 +110,13 @@ describe('words', () => {
     );
   });
 
-  it('labels an edge with its words and its exact count', () => {
-    expect(edgeLabel(edge({ from: 'a', to: 'b', kind: 'co-replication', words: 'out of sync', count: 3 }))).toBe(
-      'out of sync · 3',
-    );
+  it('labels a line in step with its short count, and a line in trouble with its words', () => {
+    expect(
+      edgeLabel(edge({ from: 'a', to: 'b', kind: 'co-replication', words: '179 shared partitions', count: 179 })),
+    ).toBe('179');
+    expect(
+      edgeLabel(edge({ from: 'a', to: 'b', kind: 'co-replication', words: 'out of sync', tone: 'warn', count: 3 })),
+    ).toBe('out of sync');
     expect(edgeLabel(edge({ from: 'a', to: 'b', kind: 'shovel', words: 'shovel running' }))).toBe('shovel running');
   });
 

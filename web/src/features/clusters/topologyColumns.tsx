@@ -1,7 +1,7 @@
 import { Ago } from '../../kernel/time/Ago.tsx';
 import type { Column, ColumnKind, ColumnPriority } from '../../ui/table/index.ts';
 import type { GraphColumn, GraphFact, GraphMeasure, GraphNode, TopologyGraph } from './api.ts';
-import { factOf, factWords, measureValueWords, NOT_REPORTED, placingGroup } from './graphFacts.ts';
+import { factOf, factWords, isOwnFact, measureValueWords, NOT_REPORTED, placingGroup } from './graphFacts.ts';
 
 /** The table's priorities have three steps; the topology's four fold the middle two together. */
 const PRIORITY: Record<GraphColumn['priority'], ColumnPriority> = {
@@ -63,10 +63,6 @@ const measureOf = (row: TopologyRow, key: string) => row.node.measures.find((m) 
  * The node identifies a row and is never hidden; `now` ages a time fact, so a view builds its columns again
  * when its clock ticks.
  */
-/** The keys the table already states in its own columns: a server fact column with one of them would repeat it. */
-const OWN_KEYS = new Set(['node', 'name', 'state', 'role', 'group']);
-const OWN_LABELS = new Set(['node', 'name', 'state', 'role', 'group']);
-
 /** The width, in characters, that shows every value whole: what tells two rows apart is never shortened. */
 const whole = (rows: TopologyRow[], text: (row: TopologyRow) => string, cap: number) =>
   Math.min(cap, Math.max(8, ...rows.map((r) => text(r).length)));
@@ -133,9 +129,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       priority: 'low',
       sortKey: `measure${m.key}`,
     })),
-    ...graph.columns
-      .filter((c) => !OWN_KEYS.has(c.key) && !OWN_LABELS.has(c.label.toLowerCase()))
-      .map((c) => factColumn(c, now)),
+    ...graph.columns.filter((c) => !isOwnFact(c)).map((c) => factColumn(c, now)),
   ];
 }
 

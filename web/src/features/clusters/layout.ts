@@ -23,7 +23,7 @@ export const NODE_H = 208;
 /** The reduced box above {@link DENSE_THRESHOLD}: name, state and role only. */
 export const DENSE_NODE_H = 88;
 const FRAME_PAD = 20;
-const FRAME_HEAD = 76;
+const FRAME_HEAD = 100;
 const FRAME_GAP = 64;
 const COL_GAP = 24;
 const ROW_GAP = 20;

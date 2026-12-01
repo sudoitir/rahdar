@@ -14,7 +14,7 @@ import classes from './Measures.module.css';
 export function MeasureRow({ measure, full = false }: Readonly<{ measure: GraphMeasure; full?: boolean }>) {
   const fraction = measureFraction(measure);
   const over = beyondLimit(measure);
-  const side = measure.limitKind === 'floor' ? 'under' : 'over';
+  const side = measure.limitKind === 'floor' ? 'below its minimum' : 'over its limit';
   const unreported = measure.value === null || measure.value === undefined;
   const words = full ? measureWords(measure) : measureValueWords(measure);
   return (
@@ -26,8 +26,8 @@ export function MeasureRow({ measure, full = false }: Readonly<{ measure: GraphM
       <span className={classes.label}>{measure.label}</span>{' '}
       <span className={classes.value} title={measure.reason ?? undefined}>
         {words}
-        {over ? <VisuallyHidden> ({side} its limit)</VisuallyHidden> : null}
-        {over && full ? `, ${side} its limit` : null}
+        {over ? <VisuallyHidden> ({side})</VisuallyHidden> : null}
+        {over && full ? `, ${side}` : null}
       </span>{' '}
       {fraction === null ? null : (
         <span

@@ -9,7 +9,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { AddManagementUrl } from './AddManagementUrl.tsx';
-import { useTopologyGraph, type TopologyGraph } from './api.ts';
+import { useCluster, useTopologyGraph, type TopologyGraph } from './api.ts';
 import { AttentionSection } from './AttentionSection.tsx';
 import { factOf } from './graphFacts.ts';
 import { HealthStrip } from './HealthStrip.tsx';
@@ -43,6 +43,9 @@ export function TopologyView() {
   const search = useSearch({ strict: false }) as TopologySearch;
   const navigate = useNavigate();
   const topology = useTopologyGraph(clusterId);
+  // The cluster's header above this page says whether it needs attention once the cluster has been read. The page waits
+  // for the same read (one request, shared), so the banner is there when the page appears and pushes nothing down.
+  const cluster = useCluster(clusterId);
 
   const setSearch: SetSearch = (patch) => {
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
@@ -50,6 +53,14 @@ export function TopologyView() {
   const failure = failureOf(topology);
   const view = search.view ?? 'graph';
   const graph = topology.data;
+
+  if (cluster.isPending) {
+    return (
+      <Page>
+        <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />
+      </Page>
+    );
+  }
 
   let body;
   if (failure) {
@@ -148,7 +159,6 @@ function TopologyBody({
   return (
     <div className={styles.stack}>
       <HealthStrip strip={graph.strip} />
-      <TopologyNotices graph={graph} />
       <div className={styles.body}>
         <div className={styles.main}>
           {search.view === 'table' ? (
@@ -176,6 +186,7 @@ function TopologyBody({
           {panel}
         </aside>
       </div>
+      <TopologyNotices graph={graph} />
       <AttentionSection graph={graph} clusterId={clusterId} />
       <AddManagementUrl
         clusterId={clusterId}

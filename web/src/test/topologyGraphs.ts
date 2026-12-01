@@ -523,7 +523,14 @@ function rabbitNode(name: string, over: Partial<GraphNode> = {}): GraphNode {
     groupIds: ['cluster:rabbit'],
     measures: [
       measure({ key: 'memory', label: 'Memory', value: 0.8 * GIB, limit: 3.2 * GIB, unit: 'bytes' }),
-      measure({ key: 'disk', label: 'Disk used', value: 0.31, unit: 'ratio' }),
+      measure({
+        key: 'disk',
+        label: 'Disk free',
+        value: 41 * GIB,
+        limit: 48 * 1024 ** 2,
+        limitKind: 'floor',
+        unit: 'bytes',
+      }),
       measure({ key: 'fds', label: 'File descriptors', value: 120, limit: 1024, unit: 'count' }),
       measure({ key: 'uptime', label: 'Uptime', value: 864_000, unit: 'seconds' }),
     ],
@@ -548,7 +555,14 @@ export const RABBIT_ALARM = graph({
       reason: 'Publishers are blocked until memory falls below the limit',
       measures: [
         measure({ key: 'memory', label: 'Memory', value: 3.5 * GIB, limit: 3.2 * GIB, unit: 'bytes' }),
-        measure({ key: 'disk', label: 'Disk used', value: 0.31, unit: 'ratio' }),
+        measure({
+          key: 'disk',
+          label: 'Disk free',
+          value: 41 * GIB,
+          limit: 48 * 1024 ** 2,
+          limitKind: 'floor',
+          unit: 'bytes',
+        }),
         measure({ key: 'fds', label: 'File descriptors', value: 120, limit: 1024, unit: 'count' }),
       ],
     }),

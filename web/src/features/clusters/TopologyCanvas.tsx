@@ -23,6 +23,7 @@ import {
 } from '@xyflow/react';
 import { Button, Text, VisuallyHidden, useComputedColorScheme } from '@mantine/core';
 
+import { useSlot } from '../../kernel/slots.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { ViewControls } from '../../ui/graph/ViewControls.tsx';
 import type { TopologyGraph } from './api.ts';
@@ -66,6 +67,9 @@ function readableView(width: number, height: number, bounds: { width: number; he
   };
 }
 
+/** The overview map needs a frame this wide, or it would cover the boxes it overviews. */
+const MINIMAP_MIN_WIDTH = 720;
+
 /** Past this many nodes an overview map earns its place. */
 const MINIMAP_FROM = 8;
 
@@ -103,6 +107,7 @@ function moveTo(columns: string[][], key: string, id: string): string | null {
 }
 
 function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
+  const featureMarks = useSlot('topology.node.marks');
   const marks = NODE_MARKS.filter((m) => graph.nodes.some((n) => n.mark === m.kind));
   const hasEdges = graph.edges.length > 0;
   return (
@@ -113,6 +118,12 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
           <span>{m.label}</span>
         </span>
       ))}
+      {featureMarks.length > 0 && graph.nodes.some((n) => n.endpointIds.length > 0) ? (
+        <span className={styles.legendItem}>
+          <span className={styles.alertDot} aria-hidden="true" />
+          <span>an alert is firing on the node</span>
+        </span>
+      ) : null}
       {graph.nodes.some((n) => n.kind === 'external') ? (
         <span className={styles.legendItem}>
           <span className={styles.legendBox} aria-hidden="true" />
@@ -204,6 +215,7 @@ function Flow({
   const operatorMoved = useRef(false);
   // The frame has its size once React Flow has measured its pane; the fit needs that and nothing of the boxes.
   const sized = useStore((state) => state.width > 0 && state.height > 0);
+  const roomy = useStore((state) => state.width >= MINIMAP_MIN_WIDTH);
   const tabStop = [focused, selectedId].find((id) => id && order.includes(id)) ?? order[0] ?? null;
   const boxH = placed.dense ? DENSE_NODE_H : NODE_H;
 
@@ -331,7 +343,7 @@ function Flow({
             proOptions={proOptions}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} />
-            {graph.nodes.length > MINIMAP_FROM || cropped ? (
+            {roomy && (graph.nodes.length > MINIMAP_FROM || cropped) ? (
               <MiniMap
                 style={{ width: 160, height: 104 }}
                 pannable

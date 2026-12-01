@@ -58,9 +58,12 @@
   font-size: var(--mantine-font-size-sm);
   font-weight: 600;
   color: var(--as-text);
+  /* Two lines, then an ellipsis; the whole title is the element's title. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .frameWords {
@@ -401,4 +404,12 @@
   block-size: 0.75rem;
   border: 1px dashed var(--as-border-strong);
   border-radius: 0.125rem;
+}
+
+/* The dot a feature draws on a box while an alert is firing, in the legend. */
+.alertDot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--as-alert-dot);
 }

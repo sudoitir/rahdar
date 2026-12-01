@@ -29,7 +29,7 @@ import {
   graph,
   node,
 } from '../../test/topologyGraphs.ts';
-import { keys, type TopologyGraph } from './api.ts';
+import { keys, type ClusterDetail, type TopologyGraph } from './api.ts';
 import { DENSE_THRESHOLD } from './layout.ts';
 import { TopologyView as Page } from './TopologyView.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
@@ -85,6 +85,8 @@ function seeded(seed: Seed): QueryClient {
     mustChangePassword: false,
     grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }],
   });
+  // The page waits for the cluster's own read, which its header shares: every state but a missing cluster has it.
+  client.setQueryData(keys.detail('c1'), { id: 'c1', name: 'c1' } as ClusterDetail);
   if (seed === 'loading') return client;
   if (seed === 'error') {
     client
@@ -115,9 +117,15 @@ function page(search: string) {
   });
 }
 
-function mount(seed: Seed, search: string, scheme: (typeof SCHEMES)[number], router = page(search)) {
+function mount(
+  seed: Seed,
+  search: string,
+  scheme: (typeof SCHEMES)[number],
+  router = page(search),
+  client = seeded(seed),
+) {
   return renderThemed(
-    <QueryClientProvider client={seeded(seed)}>
+    <QueryClientProvider client={client}>
       <FeatureProvider features={[]}>
         <Frame width={contentWidth(1280)} height={1600}>
           <RouterProvider router={router} />
@@ -268,5 +276,26 @@ describe('Topology keyboard, in a real browser', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     expect(box(/^alpha-backup\s/)).toHaveFocus();
+  });
+
+  it('does not move a box when a refresh takes notices away', async () => {
+    const client = seeded('rabbitSplit');
+    mount('rabbitSplit', '', 'light', page(''), client);
+    const box = () => screen.getByRole('button', { name: /^rabbit@r1\s/ });
+    await screen.findByText('Partial read');
+    await settle(() => String(box().getBoundingClientRect().top));
+    const before = box().getBoundingClientRect().top;
+
+    client.setQueryData(keys.topologyGraph('c1'), {
+      ...RABBIT_SPLIT,
+      complete: true,
+      incompleteReason: null,
+      notes: [],
+      withheld: [],
+      omittedEdges: 0,
+    });
+    await waitFor(() => expect(screen.queryByText('Partial read')).toBeNull());
+    await settle(() => String(box().getBoundingClientRect().top));
+    expect(box().getBoundingClientRect().top).toBe(before);
   });
 });

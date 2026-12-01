@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -81,7 +81,7 @@ describe('TopologyView', () => {
   it('is one h1, a Graph and Table choice, a health strip, the boxes and what needs attention', async () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /^alpha\s*Live, serving\s*Primary/ })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Graph' })).toBeChecked();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
@@ -90,6 +90,20 @@ describe('TopologyView', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Needs attention' })).toBeInTheDocument();
     expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument();
     expect(screen.queryByText('Partial read')).toBeNull();
+  });
+
+  it('shows only a loading frame until the cluster has been read, so its header pushes nothing down', async () => {
+    serve(ARTEMIS_HEALTHY);
+    server.use(
+      http.get('*/api/v1/clusters/c1', async () => {
+        await delay(150);
+        return HttpResponse.json({ id: 'c1', name: 'c1', system: { id: 'artemis', name: 'Artemis' }, kinds: [] });
+      }),
+    );
+    renderWithProviders(<TopologyView />);
+    expect(screen.getByText('Loading the topology')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
   });
 
   it('holds the place of the graph while it loads, then settles', async () => {
@@ -213,6 +227,16 @@ describe('TopologyView', () => {
     const facts = within(panel).getByRole('group', { name: 'Node facts' });
     expect(within(facts).getByText('Role').nextElementSibling).toHaveTextContent('Cluster node');
     expect(within(facts).getByText('Version').nextElementSibling).toHaveTextContent('4.0.2');
+  });
+
+  it('says a floor as a minimum with no bar toward it, and lists a fact the header already states once', async () => {
+    routerState.search = { node: 'rabbitmq:broker:rabbit@r1' };
+    serve(RABBIT_ALARM);
+    renderWithProviders(<TopologyView />);
+    const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
+    expect(await within(panel).findByText('41 GiB, minimum 48 MiB')).toBeInTheDocument();
+    expect(within(panel).queryByText(/of 48 MiB/)).toBeNull();
+    expect(within(panel).getAllByText('Role')).toHaveLength(1);
   });
 
   it('states a figure the system does not report, with its reason, in the panel', async () => {

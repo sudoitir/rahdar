@@ -55,18 +55,23 @@ export function unitWords(unit: Unit, value: number): string {
 /** A measure's value as the box states it; a value the system did not report is "Not reported", never zero. */
 export function measureValueWords(measure: GraphMeasure): string {
   if (measure.value === null || measure.value === undefined) return NOT_REPORTED;
-  const floor = measure.atLeast ? 'at least ' : '';
-  return `${floor}${unitWords(measure.unit, measure.value)}`;
+  const atLeast = measure.atLeast ? 'at least ' : '';
+  const value = `${atLeast}${unitWords(measure.unit, measure.value)}`;
+  // A floor is a minimum the value should stay above: it is said as one, never as a share of a limit.
+  return measure.limitKind === 'floor' && measure.limit != null
+    ? `${value}, minimum ${unitWords(measure.unit, measure.limit)}`
+    : value;
 }
 
 /** The panel's sentence: the value, and its limit where it has one. */
 export function measureWords(measure: GraphMeasure): string {
   const value = measureValueWords(measure);
-  if (measure.value === null || measure.value === undefined)
-    return measure.reason ? `${value}: ${measure.reason}` : value;
-  return measure.limit === null || measure.limit === undefined
-    ? value
-    : `${value} of ${unitWords(measure.unit, measure.limit)}`;
+  if (measure.value === null || measure.value === undefined) {
+    // The reason is said once: where it only repeats the value it is left out.
+    return measure.reason && measure.reason !== value ? `${value}: ${measure.reason}` : value;
+  }
+  if (measure.limit === null || measure.limit === undefined || measure.limitKind === 'floor') return value;
+  return `${value} of ${unitWords(measure.unit, measure.limit)}`;
 }
 
 /** Whether a value is on the wrong side of its limit: above a ceiling, or below a floor. */
@@ -79,7 +84,8 @@ export function beyondLimit(measure: GraphMeasure): boolean {
 
 /** How full a measure is, as a fraction of its limit (a ratio is its own fraction), or null when it has no scale. May exceed 1. */
 export function measureFraction(measure: GraphMeasure): number | null {
-  if (measure.value === null || measure.value === undefined) return null;
+  // A floor has no fill toward its limit: more of it is better, so a bar would read as danger.
+  if (measure.value === null || measure.value === undefined || measure.limitKind === 'floor') return null;
   if (measure.limit !== null && measure.limit !== undefined && measure.limit > 0) return measure.value / measure.limit;
   return measure.unit === 'ratio' ? measure.value : null;
 }
@@ -132,10 +138,20 @@ export function edgeSentence(graph: TopologyGraph, edge: GraphEdge): string {
   return `${link}: ${edge.words}${count}${edge.broken ? ', broken' : ''}`;
 }
 
-/** What an edge's label draws: its words, and its exact count. */
+/**
+ * What an edge's label draws. A line that is in step is a short chip, its exact count where it has one (the words are in
+ * the list a screen reader reads and in the panel); a line in trouble says its words, which are the news.
+ */
 export function edgeLabel(edge: GraphEdge): string {
-  return edge.count === null || edge.count === undefined ? edge.words : `${edge.words} · ${COUNT.format(edge.count)}`;
+  if (edge.tone !== 'ok' || edge.count === null || edge.count === undefined) return edge.words;
+  return COUNT.format(edge.count);
 }
+
+/** The facts the panel and the table already state in their own rows, so a server fact with one of them is not shown twice. */
+export const OWN_FACT_KEYS: ReadonlySet<string> = new Set(['node', 'name', 'state', 'role', 'group']);
+
+export const isOwnFact = (fact: Pick<GraphFact, 'key' | 'label'>): boolean =>
+  OWN_FACT_KEYS.has(fact.key) || OWN_FACT_KEYS.has(fact.label.toLowerCase());
 
 export const factWords = (fact: GraphFact | undefined): string => fact?.value ?? NOT_REPORTED;
 
