@@ -53,7 +53,7 @@ describe('ClusterHeader', () => {
     // The breadcrumb beside it already names the cluster.
     expect(strip).not.toHaveTextContent('prod-eu');
     await waitFor(() => expect(strip).toHaveTextContent('Production'));
-    expect(strip).toHaveTextContent('2 nodes · replication · reachable');
+    expect(strip).toHaveTextContent('2 nodes · replication · healthy');
     // Each view's page header is the page's one h1.
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
@@ -66,8 +66,17 @@ describe('ClusterHeader', () => {
     renderWithProviders(<ClusterHeader clusterId="c1" />);
 
     const strip = await screen.findByRole('group', { name: 'Cluster prod-eu' });
-    await waitFor(() => expect(strip).toHaveTextContent('3 nodes · reachable'));
+    await waitFor(() => expect(strip).toHaveTextContent('3 nodes · healthy'));
     expect(strip).not.toHaveTextContent('standalone');
+  });
+
+  it("states the cluster's health in words, never that everything is reachable", async () => {
+    mockCluster({ health: { level: 'DEGRADED', splitBrain: 'NONE', notes: [], credentialRejections: [] } });
+    renderWithProviders(<ClusterHeader clusterId="c1" />);
+
+    const strip = await screen.findByRole('group', { name: 'Cluster prod-eu' });
+    await waitFor(() => expect(strip).toHaveTextContent('2 nodes · replication · degraded'));
+    expect(strip).not.toHaveTextContent('reachable');
   });
 
   it('leaves the environment out for a cluster that has none', async () => {

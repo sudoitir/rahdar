@@ -9,6 +9,7 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
 import { useCluster, useEnvironments, type CapabilitiesView, type ClusterDetail } from './api.ts';
 import { CapabilityLedger } from './CapabilityLedger.tsx';
+import { HEALTH_WORD } from './clusterHealth.ts';
 import styles from './ClusterHeader.module.css';
 
 /** The capabilities the connection reports as unavailable. */
@@ -20,7 +21,8 @@ function capabilityGaps(caps: CapabilitiesView | undefined): string[] {
 }
 
 /**
- * The line's summary: how many nodes, whether they replicate, and whether they were reached. Replication in live and
+ * The line's summary: how many nodes, whether they replicate, and the cluster's health in words (the same level the
+ * switcher and the Topology strip state), never a claim that everything is reachable. Replication in live and
  * backup pairs is Artemis's: a Kafka cluster replicates per partition, so its line does not call it standalone.
  */
 function clusterMeta({ topology, health, system }: ClusterDetail): string {
@@ -30,7 +32,9 @@ function clusterMeta({ topology, health, system }: ClusterDetail): string {
   return [
     `${nodeCount} node${nodeCount === 1 ? '' : 's'}`,
     system?.id === 'artemis' ? pairs : null,
-    health.level === 'UNKNOWN' ? 'not yet contacted' : 'reachable',
+    health.level === 'UNKNOWN'
+      ? 'not yet contacted'
+      : (HEALTH_WORD[health.level as keyof typeof HEALTH_WORD] ?? health.level).toLowerCase(),
   ]
     .filter((part) => part !== null)
     .join(' · ');
