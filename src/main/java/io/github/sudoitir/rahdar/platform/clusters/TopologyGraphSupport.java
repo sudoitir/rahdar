@@ -72,6 +72,11 @@ public final class TopologyGraphSupport {
         return degraded && worst == TopologyTone.OK ? TopologyTone.WARN : worst;
     }
 
+    /** The notes without the one that only repeats why the read is incomplete: each fact is stated once. */
+    public static List<String> notesWithout(List<String> notes, String reason) {
+        return notes.stream().filter(note -> !note.equals(reason)).distinct().toList();
+    }
+
     /** The most severe tone: danger, then warn, then unknown, then ok. Nothing to judge is unknown, never ok. */
     public static TopologyTone worst(Collection<TopologyTone> tones) {
         if (tones.isEmpty()) {

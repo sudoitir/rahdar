@@ -32,11 +32,13 @@ class NodeMeasuresTest {
     }
 
     @Test
-    void anUnreportedFigureIsNullWithAReasonNeverZero() {
+    void anUnreportedFigureIsNullNeverZero() {
         List<TopologyMeasure> measures = NodeMeasures.of(Attributes.empty(), "Node not reached", DiskStyle.USED_RATIO);
         assertThat(measures).allSatisfy(m -> {
             assertThat(m.value()).isNull();
-            assertThat(m.reason()).isEqualTo("Not reported");
+            assertThat(m.reason())
+                    .as("a figure simply not reported needs no reason")
+                    .isNull();
         });
     }
 

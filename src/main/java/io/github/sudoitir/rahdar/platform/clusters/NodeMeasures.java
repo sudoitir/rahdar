@@ -17,8 +17,6 @@ import java.util.Optional;
  */
 public final class NodeMeasures {
 
-    public static final String NOT_REPORTED = "Not reported";
-
     private NodeMeasures() {}
 
     /**
@@ -26,7 +24,8 @@ public final class NodeMeasures {
      * @param unreached the reason to give when {@code attributes} is null
      */
     public static List<TopologyMeasure> of(Attributes attributes, String unreached, DiskStyle style) {
-        String missing = attributes == null ? unreached : NOT_REPORTED;
+        // A node that answered without a figure says nothing more than "not reported", which the null value already is.
+        String missing = attributes == null ? unreached : null;
         Attributes held = attributes == null ? Attributes.empty() : attributes;
         return List.of(
                 memory(held, missing),

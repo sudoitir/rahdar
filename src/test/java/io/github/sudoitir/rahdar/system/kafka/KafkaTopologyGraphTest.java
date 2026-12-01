@@ -159,7 +159,7 @@ class KafkaTopologyGraphTest {
         assertThat(graph.strip().tone()).isEqualTo(TopologyTone.WARN);
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo("1 of 3 brokers did not answer.");
-        assertThat(graph.notes()).contains("1 of 3 brokers did not answer.");
+        assertThat(graph.notes()).doesNotContain("1 of 3 brokers did not answer.");
         assertThat(graph.groups().getLast().quorum().majority()).isTrue();
         // The stopped voter is not counted as caught up, whatever lag it last reported.
         assertThat(graph.groups().getLast().tone()).isEqualTo(TopologyTone.WARN);
@@ -176,6 +176,14 @@ class KafkaTopologyGraphTest {
                         edge -> edge.id().equals("co-replication:kafka:broker+controller:1|kafka:broker+controller:2"))
                 .allMatch(edge -> edge.tone() == TopologyTone.OK);
         assertThat(graph.attention()).extracting(TopologyAttention::id).contains("broker:3", "topic:orders");
+        assertThat(graph.attention())
+                .filteredOn(row -> row.id().equals("broker:3"))
+                .singleElement()
+                .satisfies(row -> {
+                    assertThat(row.tone()).isEqualTo(TopologyTone.WARN);
+                    assertThat(row.words()).startsWith("Not reached");
+                    assertThat(row.words()).contains("fenced");
+                });
     }
 
     @Test
@@ -353,7 +361,8 @@ class KafkaTopologyGraphTest {
 
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo(KafkaTopologyGraph.TOPIC_CAP_REASON);
-        assertThat(graph.notes()).contains(KafkaTopologyGraph.TOPIC_CAP_REASON);
+        // The reason is stated once: the notes do not repeat it.
+        assertThat(graph.notes()).doesNotContain(KafkaTopologyGraph.TOPIC_CAP_REASON);
         assertThat(item(graph, "topics").atLeast()).isTrue();
         assertThat(item(graph, "topics").value()).isEqualTo((double) KafkaTopologyGraph.TOPIC_CAP);
         assertThat(item(graph, "partitions").atLeast()).isTrue();
@@ -516,7 +525,7 @@ class KafkaTopologyGraphTest {
         assertThat(graph.omittedEdges()).isEqualTo(435 - KafkaTopologyGraph.EDGE_CAP);
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo(KafkaTopologyGraph.EDGES_CAPPED);
-        assertThat(graph.notes()).contains(KafkaTopologyGraph.EDGES_CAPPED);
+        assertThat(graph.notes()).doesNotContain(KafkaTopologyGraph.EDGES_CAPPED);
         assertThat(graph.edges()).anyMatch(edge -> edge.tone() == TopologyTone.WARN);
     }
 

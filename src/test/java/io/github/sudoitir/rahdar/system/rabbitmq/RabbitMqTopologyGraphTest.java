@@ -111,7 +111,7 @@ class RabbitMqTopologyGraphTest {
         assertThat(measure(a, TopologyMeasureKey.UPTIME).value()).isEqualTo(3600.0);
         // The driver does not report connections for a node: not reported, never zero.
         assertThat(measure(a, TopologyMeasureKey.CONNECTIONS).value()).isNull();
-        assertThat(measure(a, TopologyMeasureKey.CONNECTIONS).reason()).isEqualTo("Not reported");
+        assertThat(measure(a, TopologyMeasureKey.CONNECTIONS).reason()).isNull();
         assertThat(fact(a, "listeners")).isEqualTo("amqp 5672, amqps 5671");
         assertThat(fact(a, "version")).isEqualTo("4.4.0");
         assertThat(graph.strip().tone()).isEqualTo(TopologyTone.OK);
@@ -183,10 +183,43 @@ class RabbitMqTopologyGraphTest {
 
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo("1 of 3 nodes is not running or did not answer.");
-        assertThat(graph.notes()).contains("1 of 3 nodes is not running or did not answer.");
+        assertThat(graph.notes()).doesNotContain("1 of 3 nodes is not running or did not answer.");
         assertThat(graph.strip().answered()).isEqualTo(2);
         assertThat(graph.strip().total()).isEqualTo(3);
+        // A majority still runs: a warning, like the cluster's own health, not a critical state.
+        assertThat(node(graph, "rabbitmq:broker:rabbit@b").tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.WARN);
+    }
+
+    @Test
+    void fewerThanAMajorityOfNodesRunningIsDanger() {
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", true, false, "", Attributes.empty()),
+                node("rabbit@b", false, false, "", Attributes.empty()),
+                node("rabbit@c", false, false, "", Attributes.empty())));
+
+        assertThat(node(graph, "rabbitmq:broker:rabbit@b").tone()).isEqualTo(TopologyTone.DANGER);
         assertThat(graph.strip().tone()).isEqualTo(TopologyTone.DANGER);
+    }
+
+    @Test
+    void aLinkToAnotherBrokerWhoseStateIsNotReadDoesNotLowerTheClusterStrip() {
+        Resource unread = resource(
+                SHOVEL_PREFIX + "a",
+                Map.of(
+                        StandardAttributes.ROUTE_SOURCE.name(),
+                        local("x"),
+                        StandardAttributes.ROUTE_TARGET.name(),
+                        new RouteEndpoint.Remote(URI.create("amqp://localhost:5672"), "")),
+                List.of());
+
+        TopologyGraphView graph = RabbitMqTopologyGraph.build(
+                cluster(), links(TopologyEdgeKind.SHOVEL, unread), none(TopologyEdgeKind.FEDERATION), NOW);
+
+        assertThat(node(graph, "ext:localhost:5672").tone()).isEqualTo(TopologyTone.UNKNOWN);
+        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.OK);
+        assertThat(graph.complete()).isTrue();
+        assertThat(graph.attention()).isEmpty();
     }
 
     @Test
@@ -433,7 +466,7 @@ class RabbitMqTopologyGraphTest {
         assertThat(graph.omittedEdges()).isEqualTo(37);
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo(RabbitMqTopologyGraph.LINKS_CAPPED);
-        assertThat(graph.notes()).contains(RabbitMqTopologyGraph.LINKS_CAPPED);
+        assertThat(graph.notes()).doesNotContain(RabbitMqTopologyGraph.LINKS_CAPPED);
         assertThat(graph.edges())
                 .singleElement()
                 .satisfies(e -> assertThat(e.count()).isEqualTo(RabbitMqTopologyGraph.LINK_CAP));

@@ -40,10 +40,12 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -181,7 +183,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 TopologyGraphSupport.signature(nodes, edges),
                 completeness.complete(),
                 completeness.reason(),
-                List.copyOf(notes),
+                TopologyGraphSupport.notesWithout(notes, completeness.reason()),
                 List.of(),
                 strip,
                 columns(),
@@ -192,7 +194,27 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 attention(nodes, edges));
     }
 
+    /**
+     * How a node that is not running reads: a warning while a majority of the nodes still runs, danger once fewer than
+     * a majority does, which is when the cluster cannot keep its replicated queues.
+     */
+    private static TopologyTone downTone(Partial<List<NodeDescription>> described) {
+        Set<String> names = new HashSet<>();
+        long running = described.value().stream()
+                .filter(description -> {
+                    names.add(description.nativeId());
+                    return RabbitMqNodes.view(description).running();
+                })
+                .count();
+        long failed = described.failures().keySet().stream()
+                .filter(id -> !names.contains(id.value()))
+                .count();
+        long total = described.value().size() + failed;
+        return running * 2 > total ? TopologyTone.WARN : TopologyTone.DANGER;
+    }
+
     private static Cluster cluster(Partial<List<NodeDescription>> described) {
+        TopologyTone down = downTone(described);
         List<TopologyNode> nodes = new ArrayList<>();
         Map<String, NodeView> views = new TreeMap<>();
         String clusterName = null;
@@ -202,11 +224,11 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
             if (clusterName == null) {
                 clusterName = description.membership().group().orElse(null);
             }
-            nodes.add(node(view, description.attributes(), description.nativeId()));
+            nodes.add(node(view, description.attributes(), description.nativeId(), down));
         }
         described.failures().forEach((id, failure) -> {
             if (!views.containsKey(id.value())) {
-                nodes.add(unreached(id.value(), failure.getMessage()));
+                nodes.add(unreached(id.value(), failure.getMessage(), down));
             }
         });
         nodes.sort(Comparator.comparing(TopologyNode::id));
@@ -319,12 +341,18 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
             List<TopologyGroup> groups,
             List<TopologyStripItem> items,
             Completeness completeness) {
+        // Another broker's link whose state is not read says nothing of this cluster, so it does not lower its strip.
+        List<TopologyNode> clusterNodes = nodes.stream()
+                .filter(n -> n.kind() != TopologyNodeKind.EXTERNAL)
+                .toList();
         List<TopologyTone> tones = new ArrayList<>();
-        nodes.forEach(n -> tones.add(n.tone()));
-        groups.forEach(g -> tones.add(g.tone()));
+        clusterNodes.forEach(n -> tones.add(n.tone()));
+        groups.stream()
+                .filter(g -> g.kind() != TopologyGroupKind.EXTERNAL || g.tone() != TopologyTone.UNKNOWN)
+                .forEach(g -> tones.add(g.tone()));
         items.forEach(i -> tones.add(i.tone()));
         TopologyTone tone = TopologyGraphSupport.stripTone(
-                tones, nodes, completeness.answered(), completeness.total(), completeness.complete());
+                tones, clusterNodes, completeness.answered(), completeness.total(), completeness.complete());
         return new TopologyStrip(tone, completeness.answered(), completeness.total(), items);
     }
 
@@ -336,12 +364,12 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 new TopologyColumn("listeners", "Listeners", TopologyFactKind.CODE, TopologyPriority.LOW));
     }
 
-    private static TopologyNode node(NodeView view, Attributes attributes, String nativeId) {
+    private static TopologyNode node(NodeView view, Attributes attributes, String nativeId, TopologyTone down) {
         TopologyTone tone;
         TopologyMark mark;
         List<String> parts = new ArrayList<>();
         if (!view.running()) {
-            tone = TopologyTone.DANGER;
+            tone = down;
             mark = TopologyMark.DOWN;
             parts.add(NOT_RUNNING);
         } else if (!view.partitions().isEmpty()) {
@@ -369,14 +397,14 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                         view.version(),
                         view.version() == null ? "" : view.version(),
                         TopologyFactKind.STATUS,
-                        view.version() == null ? NodeMeasures.NOT_REPORTED : null),
+                        null),
                 new TopologyFact(
                         "listeners",
                         "Listeners",
                         listeners.isEmpty() ? null : listeners,
                         listeners,
                         TopologyFactKind.CODE,
-                        listeners.isEmpty() ? NodeMeasures.NOT_REPORTED : null));
+                        null));
         return new TopologyNode(
                 BROKER_PREFIX + nativeId,
                 view.name(),
@@ -398,7 +426,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         return listener.port() == 0 ? listener.protocol() : listener.protocol() + " " + listener.port();
     }
 
-    private static TopologyNode unreached(String name, String why) {
+    private static TopologyNode unreached(String name, String why, TopologyTone down) {
         return new TopologyNode(
                 BROKER_PREFIX + name,
                 name,
@@ -406,7 +434,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 "Cluster node",
                 List.of(CLUSTER_GROUP),
                 TopologyMark.DOWN,
-                TopologyTone.DANGER,
+                down,
                 NOT_REACHED,
                 why,
                 NodeMeasures.of(null, NODE_NOT_REACHED, NodeMeasures.DiskStyle.FREE_BYTES),

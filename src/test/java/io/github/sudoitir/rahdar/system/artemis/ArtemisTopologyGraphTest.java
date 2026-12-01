@@ -253,6 +253,26 @@ class ArtemisTopologyGraphTest {
                     nodeId);
         }
 
+        Ep serving() {
+            return new Ep(
+                    name,
+                    jolokiaUrl,
+                    coreUrl,
+                    haRole,
+                    state,
+                    true,
+                    true,
+                    version,
+                    support,
+                    lastError,
+                    errorKind,
+                    seen,
+                    source,
+                    problem,
+                    manageable,
+                    nodeId);
+        }
+
         Ep unmanaged() {
             return new Ep(
                     name,
@@ -611,11 +631,27 @@ class ArtemisTopologyGraphTest {
         TopologyNode served = node(g, "broker-a");
         assertThat(served.measures().get(0).value()).isEqualTo(100.0);
         assertThat(served.measures().get(0).limit()).isEqualTo(400.0);
-        assertThat(served.measures().get(1).reason()).isEqualTo("Not reported");
+        assertThat(served.measures().get(1).value()).isNull();
+        assertThat(served.measures().get(1).reason()).isNull();
         assertThat(node(g, "broker-b").measures())
                 .allSatisfy(m -> assertThat(m.reason()).isEqualTo("Node not reached"));
         assertThat(ArtemisTopologyGraph.build(view, SEEN, null).nodes().get(0).measures())
                 .allSatisfy(m -> assertThat(m.reason()).isEqualTo("Load was not read"));
+    }
+
+    @Test
+    void aPrimaryDownWithItsBackupServingIsAWarningNotCritical() {
+        Ep backupServing = Ep.backup().role("BACKUP");
+        TopologyGraphView g =
+                graph("NONE", false, Ep.primary().error("connection refused"), activeBackup(backupServing));
+
+        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.OK);
+        assertThat(node(g, "broker-a").tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(g.strip().tone()).isEqualTo(TopologyTone.WARN);
+    }
+
+    private static Ep activeBackup(Ep backup) {
+        return backup.serving();
     }
 
     @Test

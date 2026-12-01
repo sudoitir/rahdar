@@ -118,7 +118,6 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     /** What a cluster that did not answer signs as, so a viewer refetches and sees it. */
     static final String UNREACHABLE_SIGNAL = "unreachable";
 
-    private static final String NOT_REPORTED = "Not reported";
     private static final String NOT_REACHED = "Not reached";
     private static final String UNKNOWN_MODE = "Unknown";
     private static final String ZOOKEEPER_MODE = "ZooKeeper";
@@ -246,7 +245,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 TopologyGraphSupport.signature(boxes.nodes(), edges.drawn()),
                 completeness.complete(),
                 completeness.reason(),
-                List.copyOf(notes),
+                TopologyGraphSupport.notesWithout(notes, completeness.reason()),
                 withheld(names, read.placement().read(), derived),
                 strip,
                 columns(),
@@ -459,8 +458,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
 
     /** A fact that may not have been reported: "Not reported" in its hint when it is absent. */
     private static TopologyFact optionalFact(String key, String label, String value, TopologyFactKind kind) {
-        return new TopologyFact(
-                key, label, value, value == null ? "" : value, kind, value == null ? NOT_REPORTED : null);
+        return new TopologyFact(key, label, value, value == null ? "" : value, kind, null);
     }
 
     private static String quorumFact(Described broker) {
@@ -501,10 +499,10 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 new TopologyFact(KEY_LEADERS, LABEL_LEADERS, null, null, TopologyFactKind.TEXT, NOT_A_BROKER),
                 new TopologyFact(KEY_REPLICAS, LABEL_REPLICAS, null, null, TopologyFactKind.TEXT, NOT_A_BROKER),
                 new TopologyFact(KEY_OUT_OF_SYNC, LABEL_OUT_OF_SYNC, null, null, TopologyFactKind.TEXT, NOT_A_BROKER),
-                new TopologyFact(KEY_RACK, LABEL_RACK, null, "", TopologyFactKind.TEXT, NOT_REPORTED),
+                new TopologyFact(KEY_RACK, LABEL_RACK, null, "", TopologyFactKind.TEXT, null),
                 new TopologyFact(
                         KEY_QUORUM, LABEL_QUORUM, controllerQuorumFact(controller), null, TopologyFactKind.TEXT, null),
-                new TopologyFact(KEY_ADDRESS, LABEL_ADDRESS, null, "", TopologyFactKind.CODE, NOT_REPORTED));
+                new TopologyFact(KEY_ADDRESS, LABEL_ADDRESS, null, "", TopologyFactKind.CODE, null));
         return new TopologyNode(
                 "kafka:controller:" + controller.id(),
                 controller.id(),
@@ -541,7 +539,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 null,
                 TopologyUnit.RECORDS,
                 false,
-                lag == null ? NOT_REPORTED : null);
+                null);
     }
 
     private static TopologyFact numberFact(String key, String label, Long value, String unread) {
@@ -773,7 +771,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 "broker:" + broker.nativeId(),
                 "Broker " + broker.nativeId(),
                 NOT_REACHED + why,
-                TopologyTone.UNKNOWN,
+                TopologyTone.WARN,
                 BROKER_PATH + broker.nativeId() + "/config");
     }
 

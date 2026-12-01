@@ -375,7 +375,9 @@ public record TopologyGraphView(
             @Schema(requiredMode = REQUIRED) TopologyUnit unit,
             @Schema(requiredMode = REQUIRED) boolean atLeast,
 
-            @Schema(nullable = true, description = "Why the value is null")
+            @Schema(
+                    nullable = true,
+                    description = "Why the value is null; absent when the value is simply not reported")
             String reason) {
 
         /** A measure whose limit, when it has one, is a ceiling. */

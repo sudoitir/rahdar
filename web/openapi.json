@@ -46550,7 +46550,7 @@
           },
           "reason" : {
             "type" : [ "string", "null" ],
-            "description" : "Why the value is null"
+            "description" : "Why the value is null; absent when the value is simply not reported"
           }
         },
         "required" : [ "atLeast", "key", "label", "limitKind", "unit" ]

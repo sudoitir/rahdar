@@ -8683,7 +8683,7 @@ export interface components {
             /** @enum {string} */
             unit: "bytes" | "count" | "ratio" | "seconds" | "records";
             atLeast: boolean;
-            /** @description Why the value is null */
+            /** @description Why the value is null; absent when the value is simply not reported */
             reason?: string | null;
         };
         TopologyNode: {
