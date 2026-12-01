@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
@@ -36,6 +37,20 @@ class StreamSignalsTest {
         signals.afterQueueScrape(cluster, List.of(row(null, 1)));
 
         verify(hub).publishAbout(eq(cluster), eq("subscriptions"), eq(Set.of("orders")), any());
+    }
+
+    @Test
+    void theTopologyIsPublishedOnlyWhenItsSignatureMoves() {
+        signals.afterTopology(cluster, "a");
+        signals.afterTopology(cluster, "a");
+        verify(hub, times(1)).publish(cluster, "topology");
+
+        signals.afterTopology(cluster, "b");
+
+        verify(hub, times(2)).publish(cluster, "topology");
+        signals.forget(cluster);
+        signals.afterTopology(cluster, "b");
+        verify(hub, times(3)).publish(cluster, "topology");
     }
 
     @Test

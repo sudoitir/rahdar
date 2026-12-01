@@ -27,6 +27,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
+import io.github.sudoitir.rahdar.platform.scrape.StreamSignals;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
 import io.micrometer.core.instrument.Counter;
@@ -87,6 +88,7 @@ class RabbitMqScrape implements ClusterScrape {
     private final RabbitMqHealthStore healthStore;
     private final RabbitMqConnectionRepository connections;
     private final AmqpProbe amqpProbe;
+    private final StreamSignals signals;
 
     /** What the scrape last wrote of each cluster's health and when, so an unchanged verdict is rewritten only now and then. */
     private final Map<UUID, Written> written = new ConcurrentHashMap<>();
@@ -128,6 +130,7 @@ class RabbitMqScrape implements ClusterScrape {
         adoptUnstored(clusterId, described, byNode);
         described.failures().forEach((node, failure) -> record(byNode.get(node.value()), failure));
         retireUnlisted(clusterId, stored, described, answered);
+        signals.afterTopology(clusterId, RabbitMqTopologyGraph.signal(described));
         publish(RabbitMqHealth.judge(clusterId, described, queues.get(clusterId), unreachableDataPlane(clusterId)));
     }
 
@@ -138,6 +141,7 @@ class RabbitMqScrape implements ClusterScrape {
             String message =
                     e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             stored.forEach(node -> recorder.recordNodeError(node.getId(), message, kind));
+            signals.afterTopology(clusterId, RabbitMqTopologyGraph.UNREACHABLE_SIGNAL);
             publish(RabbitMqHealth.unreachable(clusterId, message));
         }
         return e;

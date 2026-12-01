@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
+import io.github.sudoitir.rahdar.platform.scrape.StreamSignals;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -67,6 +68,7 @@ class KafkaScrape implements ClusterScrape {
     private final Clock clock;
     private final KafkaHealthStore healthStore;
     private final KafkaThrottleRestore throttles;
+    private final StreamSignals signals;
 
     /** What the scrape last wrote of each cluster's health and when, so an unchanged verdict is rewritten only now and then. */
     private final Map<UUID, Written> written = new ConcurrentHashMap<>();
@@ -105,6 +107,7 @@ class KafkaScrape implements ClusterScrape {
             partitions.refresh(clusterId);
             throttles.restore(clusterId);
         }
+        signals.afterTopology(clusterId, KafkaTopologyGraph.signal(described, partitions.offline(clusterId)));
         publish(KafkaHealth.judge(clusterId, described, partitions.offline(clusterId), partitions.tried(clusterId)));
     }
 
@@ -115,6 +118,7 @@ class KafkaScrape implements ClusterScrape {
             String message =
                     e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             stored.forEach(node -> recorder.recordNodeError(node.getId(), message, kind));
+            signals.afterTopology(clusterId, KafkaTopologyGraph.UNREACHABLE_SIGNAL);
             publish(KafkaHealth.unreachable(clusterId, message));
         }
         return e;

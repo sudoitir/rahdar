@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
+import io.github.sudoitir.rahdar.platform.scrape.StreamSignals;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
@@ -28,7 +29,8 @@ class RabbitMqClusterDeletedTest {
             Clock.systemUTC(),
             mock(RabbitMqHealthStore.class),
             mock(RabbitMqConnectionRepository.class),
-            mock(AmqpProbe.class));
+            mock(AmqpProbe.class),
+            mock(StreamSignals.class));
     private final RabbitMqClusterDeleted deleted = new RabbitMqClusterDeleted(scrape);
 
     @Test

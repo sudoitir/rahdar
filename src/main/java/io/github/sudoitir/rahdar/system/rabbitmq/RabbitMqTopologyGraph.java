@@ -71,7 +71,31 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     static final String EXTERNAL_GROUP = "external:brokers";
 
+    /** What a cluster that did not answer signs as, so a viewer refetches and sees it. */
+    static final String UNREACHABLE_SIGNAL = "unreachable";
+
     private final BrokerGateway gateway;
+
+    /** What the scrape reads of the picture: each node's name and whether it runs, is in alarm or is partitioned. */
+    static String signal(Partial<List<NodeDescription>> described) {
+        StringBuilder text = new StringBuilder();
+        described.value().stream()
+                .map(RabbitMqNodes::view)
+                .sorted(Comparator.comparing(NodeView::name))
+                .forEach(v -> text.append(v.name())
+                        .append('|')
+                        .append(v.running())
+                        .append('|')
+                        .append(v.alarms())
+                        .append('|')
+                        .append(v.partitions())
+                        .append(';'));
+        described.failures().keySet().stream()
+                .map(NodeId::value)
+                .sorted()
+                .forEach(n -> text.append(n).append("|down;"));
+        return text.toString();
+    }
 
     @Override
     public String system() {

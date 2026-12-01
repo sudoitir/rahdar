@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -110,7 +111,40 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     private static final Set<String> PLACEMENT =
             Set.of(KafkaKinds.LEADER, KafkaKinds.REPLICAS, KafkaKinds.IN_SYNC_REPLICAS);
 
+    /** What a cluster that did not answer signs as, so a viewer refetches and sees it. */
+    static final String UNREACHABLE_SIGNAL = "unreachable";
+
     private final BrokerGateway gateway;
+
+    /**
+     * What the scrape can tell of the picture without the partition walk: each broker's and controller's state, and
+     * the count of partitions without a leader. Equal means the boxes and the edges that matter have not moved.
+     */
+    static String signal(Partial<List<NodeDescription>> described, OptionalLong offline) {
+        Nodes read = nodes(described);
+        StringBuilder text = new StringBuilder();
+        read.brokers().stream()
+                .sorted(Comparator.comparing(Described::nativeId))
+                .forEach(b -> text.append("b|")
+                        .append(b.nativeId())
+                        .append('|')
+                        .append(b.rack())
+                        .append('|')
+                        .append(b.reachable())
+                        .append('|')
+                        .append(b.voter() == null ? "-" : b.voter().caughtUp())
+                        .append(';'));
+        read.controllers().stream()
+                .sorted(Comparator.comparing(Controller::id))
+                .forEach(c -> text.append("c|")
+                        .append(c.id())
+                        .append('|')
+                        .append(c.caughtUp())
+                        .append(';'));
+        return text.append("offline=")
+                .append(offline.isPresent() ? offline.getAsLong() : "unread")
+                .toString();
+    }
 
     @Override
     public String system() {

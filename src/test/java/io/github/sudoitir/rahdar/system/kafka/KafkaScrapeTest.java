@@ -13,13 +13,20 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.Endpoint;
+import io.github.sudoitir.openbroker.ErrorInfo;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.kafka.KafkaOptions;
 import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.Condition;
+import io.github.sudoitir.openbroker.model.ConditionStatus;
+import io.github.sudoitir.openbroker.model.ConditionTypes;
 import io.github.sudoitir.openbroker.model.Designation;
 import io.github.sudoitir.openbroker.model.Membership;
 import io.github.sudoitir.openbroker.model.NodeDescription;
@@ -35,6 +42,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
+import io.github.sudoitir.rahdar.platform.scrape.StreamSignals;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -63,9 +71,10 @@ class KafkaScrapeTest {
     private final ActorResolver actors = mock(ActorResolver.class);
     private final KafkaHealthStore healthStore = mock(KafkaHealthStore.class);
     private final KafkaThrottleRestore throttles = mock(KafkaThrottleRestore.class);
+    private final StreamSignals signals = mock(StreamSignals.class);
     private final MutableClock clock = new MutableClock();
     private final KafkaScrape scrape = new KafkaScrape(
-            gateway, clusters, recorder, partitions, meters, audit, actors, clock, healthStore, throttles);
+            gateway, clusters, recorder, partitions, meters, audit, actors, clock, healthStore, throttles, signals);
 
     /** A clock the test moves. */
     private static final class MutableClock extends Clock {
@@ -149,6 +158,74 @@ class KafkaScrapeTest {
         verify(recorder).applyTierA(eq(one.getId()), any(), eq(7L));
         verify(recorder)
                 .adopt(CLUSTER, "broker-2", "2", List.of(Endpoint.of(Plane.DATA, KafkaOptions.PROTOCOL, "k2:9092")));
+    }
+
+    @Test
+    void theTopologySignalMovesWhenABrokerJoinsAndNotWhenTheClusterIsTheSame() {
+        ClusterNode one = stored("1");
+        when(clusters.nodes(CLUSTER)).thenReturn(List.of(one));
+        clusterReports(broker("1"));
+        scrape.nodes(CLUSTER, 1);
+        scrape.nodes(CLUSTER, 2);
+        clusterReports(broker("1"), broker("2"));
+        scrape.nodes(CLUSTER, 3);
+
+        ArgumentCaptor<String> signature = ArgumentCaptor.forClass(String.class);
+        verify(signals, times(3)).afterTopology(eq(CLUSTER), signature.capture());
+        assertThat(signature.getAllValues().get(1))
+                .isEqualTo(signature.getAllValues().get(0));
+        assertThat(signature.getAllValues().get(2))
+                .isNotEqualTo(signature.getAllValues().get(0));
+    }
+
+    @Test
+    void theTopologySignalMovesWhenABrokerStopsServing() {
+        ClusterNode one = stored("1");
+        when(clusters.nodes(CLUSTER)).thenReturn(List.of(one));
+        clusterReports(broker("1"));
+        scrape.nodes(CLUSTER, 1);
+        clusterReports(fenced(broker("1")));
+        scrape.nodes(CLUSTER, 2);
+
+        ArgumentCaptor<String> signature = ArgumentCaptor.forClass(String.class);
+        verify(signals, times(2)).afterTopology(eq(CLUSTER), signature.capture());
+        assertThat(signature.getAllValues().get(1))
+                .isNotEqualTo(signature.getAllValues().get(0));
+    }
+
+    @Test
+    void aClusterThatCannotBeReadSignsAsUnreachable() {
+        ClusterNode one = stored("1");
+        when(clusters.nodes(CLUSTER)).thenReturn(List.of(one));
+        ClusterConnection connection = mock(ClusterConnection.class);
+        Nodes nodes = mock(Nodes.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.nodes()).thenReturn(nodes);
+        when(nodes.describe(Scope.whole()))
+                .thenThrow(new BrokerException(
+                        Status.UNAVAILABLE,
+                        ErrorInfo.of("UNAVAILABLE"),
+                        Dispatch.NOT_SENT,
+                        NodeId.of("1"),
+                        "connection refused"));
+
+        assertThatThrownBy(() -> scrape.nodes(CLUSTER, 1)).isInstanceOf(RuntimeException.class);
+
+        verify(signals).afterTopology(CLUSTER, KafkaTopologyGraph.UNREACHABLE_SIGNAL);
+    }
+
+    private static NodeDescription fenced(NodeDescription node) {
+        return new NodeDescription(
+                node.node(),
+                node.nativeId(),
+                node.membership(),
+                node.functions(),
+                node.endpoints(),
+                node.version(),
+                List.of(new Condition(
+                        ConditionTypes.SERVING, ConditionStatus.FALSE, "FENCED", "fenced", Optional.empty())),
+                node.attributes(),
+                node.serverTime());
     }
 
     @Test
