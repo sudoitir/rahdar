@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { VisuallyHidden } from '@mantine/core';
 
 import type { GraphMeasure } from './api.ts';
-import { measureFraction, measureValueWords, measureWords } from './graphFacts.ts';
+import { beyondLimit, measureFraction, measureValueWords, measureWords } from './graphFacts.ts';
 import classes from './Measures.module.css';
 
 /**
@@ -13,7 +13,8 @@ import classes from './Measures.module.css';
  */
 export function MeasureRow({ measure, full = false }: Readonly<{ measure: GraphMeasure; full?: boolean }>) {
   const fraction = measureFraction(measure);
-  const over = fraction !== null && fraction > 1;
+  const over = beyondLimit(measure);
+  const side = measure.limitKind === 'floor' ? 'under' : 'over';
   const unreported = measure.value === null || measure.value === undefined;
   const words = full ? measureWords(measure) : measureValueWords(measure);
   return (
@@ -25,8 +26,8 @@ export function MeasureRow({ measure, full = false }: Readonly<{ measure: GraphM
       <span className={classes.label}>{measure.label}</span>{' '}
       <span className={classes.value} title={measure.reason ?? undefined}>
         {words}
-        {over ? <VisuallyHidden> (over its limit)</VisuallyHidden> : null}
-        {over && full ? ', over its limit' : null}
+        {over ? <VisuallyHidden> ({side} its limit)</VisuallyHidden> : null}
+        {over && full ? `, ${side} its limit` : null}
       </span>{' '}
       {fraction === null ? null : (
         <span

@@ -69,6 +69,14 @@ export function measureWords(measure: GraphMeasure): string {
     : `${value} of ${unitWords(measure.unit, measure.limit)}`;
 }
 
+/** Whether a value is on the wrong side of its limit: above a ceiling, or below a floor. */
+export function beyondLimit(measure: GraphMeasure): boolean {
+  if (measure.value === null || measure.value === undefined || measure.limit === null || measure.limit === undefined) {
+    return false;
+  }
+  return measure.limitKind === 'floor' ? measure.value < measure.limit : measure.value > measure.limit;
+}
+
 /** How full a measure is, as a fraction of its limit (a ratio is its own fraction), or null when it has no scale. May exceed 1. */
 export function measureFraction(measure: GraphMeasure): number | null {
   if (measure.value === null || measure.value === undefined) return null;

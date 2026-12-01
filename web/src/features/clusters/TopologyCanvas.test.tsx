@@ -122,6 +122,7 @@ describe('TopologyCanvas', () => {
                 label: 'Memory',
                 value: 3.5 * 1024 ** 3,
                 limit: 3.2 * 1024 ** 3,
+                limitKind: 'ceiling',
                 unit: 'bytes',
                 atLeast: false,
                 reason: null,

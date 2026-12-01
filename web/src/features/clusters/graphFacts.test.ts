@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  beyondLimit,
   clusterTarget,
   edgeLabel,
   measureFraction,
@@ -57,6 +58,21 @@ describe('measures', () => {
     const over = measure({ key: 'memory', label: 'Memory', value: 3.5 * GIB, limit: 3.2 * GIB, unit: 'bytes' });
     expect(measureWords(over)).toBe('3.5 GiB of 3.2 GiB');
     expect(measureFraction(over)).toBeGreaterThan(1);
+  });
+
+  it('is beyond a ceiling above it and beyond a floor below it', () => {
+    const free = measure({
+      key: 'disk',
+      label: 'Disk free',
+      value: 1 * GIB,
+      limit: 2 * GIB,
+      limitKind: 'floor',
+      unit: 'bytes',
+    });
+    expect(beyondLimit(free)).toBe(true);
+    expect(beyondLimit({ ...free, value: 40 * GIB })).toBe(false);
+    expect(beyondLimit(measure({ key: 'fds', label: 'FDs', value: 5, limit: 4 }))).toBe(true);
+    expect(beyondLimit(measure({ key: 'fds', label: 'FDs', value: 5 }))).toBe(false);
   });
 
   it('has a scale from a limit, or from a ratio itself, and none otherwise', () => {

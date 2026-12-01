@@ -10,7 +10,7 @@ const GIB = 1024 ** 3;
 const AT = '2026-12-01T03:00:00Z';
 
 export function measure(over: Partial<GraphMeasure> & Pick<GraphMeasure, 'key' | 'label'>): GraphMeasure {
-  return { value: null, limit: null, unit: 'count', atLeast: false, reason: null, ...over };
+  return { value: null, limit: null, limitKind: 'ceiling', unit: 'count', atLeast: false, reason: null, ...over };
 }
 
 export function node(over: Partial<GraphNode> & Pick<GraphNode, 'id' | 'name'>): GraphNode {
