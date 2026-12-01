@@ -107,7 +107,10 @@ export const NODE_MARKS: ReadonlyArray<{ kind: NonNullable<GraphNode['mark']>; l
 const NO_GROUP: GraphGroup = { id: 'none', kind: 'cluster', label: 'Nodes', tone: 'unknown', words: null };
 
 /** A plain code-unit comparison: where a box goes must not depend on the browser's locale. */
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+function compare(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
 
 const byName = (a: GraphNode, b: GraphNode) => compare(a.name, b.name) || compare(a.id, b.id);
 
