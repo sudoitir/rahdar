@@ -97,7 +97,8 @@ async function chooseFirstNode(page: Page) {
 async function showTable(page: Page) {
   await drawn(page);
   await page.locator('label', { hasText: 'Table' }).first().click();
-  await page.getByRole('grid', { name: 'Nodes' }).waitFor();
+  // The grid's first row, not the grid: the grid is there before its rows are drawn.
+  await page.getByRole('grid', { name: 'Nodes' }).getByRole('gridcell').first().waitFor({ timeout: 30_000 });
   await settle(page);
 }
 
