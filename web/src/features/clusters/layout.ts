@@ -1,58 +1,77 @@
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
 
 import type { GraphEdge, GraphGroup, GraphNode, TopologyGraph } from './api.ts';
-import { edgeLabel, nodeSentence, otherGroups } from './graphFacts.ts';
+import { edgeLabel, nodeSentence, voterWords } from './graphFacts.ts';
 
 /**
  * The neutral layout: deterministic columns, no solver, so a refresh never moves a box. Where a box goes
  * depends only on the node ids, the groups that place them and the node's mark, never on a measure, a word
- * or a tone, which change on every read. Frames are drawn for the group that places a node (`groupIds[0]`);
- * a node's other groups are stated on its box, since a frame around members spread over several columns
- * would enclose boxes that are not members.
+ * or a tone, which change on every read. Frames are drawn for the group that places a node (`groupIds[0]`).
  *
  *   - a pair stacks its serving boxes above the rest, a split brain's two serving boxes side by side,
  *     and a standby that is behind set off to the inline end
  *   - a cluster is a grid of boxes in rows
- *   - a rack, a quorum or any other group is a column
+ *   - a rack or any other group is a column
  *   - outside nodes are the last frame, on the far side
+ *   - a controller quorum is a band above the frames, never a frame: its voters are often brokers that a
+ *     rack or the cluster already frames, so the band names them, the leader and the lag instead
  */
 
 /** Box geometry, absolute pixels the canvas cannot negotiate with: the box is exactly this tall whatever it holds. */
-export const NODE_W = 260;
-export const NODE_H = 176;
+export const NODE_W = 264;
+export const NODE_H = 208;
 /** The reduced box above {@link DENSE_THRESHOLD}: name, state and role only. */
-export const DENSE_NODE_H = 76;
+export const DENSE_NODE_H = 88;
 const FRAME_PAD = 20;
-const FRAME_HEAD = 56;
-const FRAME_GAP = 44;
-const COL_GAP = 20;
-const ROW_GAP = 16;
+const FRAME_HEAD = 76;
+const FRAME_GAP = 64;
+const COL_GAP = 24;
+const ROW_GAP = 20;
 /** How far a standby that is behind sits to the inline end of its slot; within the frame's padding. */
 export const OFFSET_DX = 18;
 const CLUSTER_PER_ROW = 3;
 const DENSE_CLUSTER_PER_ROW = 4;
 const DENSE_COLUMN_ROWS = 8;
 
+const BAND_GAP = 28;
+const BAND_HEAD = 72;
+const BAND_MIN_W = 560;
+const VOTER_W = 248;
+const VOTER_H = 44;
+
 /**
  * Above this many nodes the boxes are reduced (ADR-0056): the load figures and the reason leave the box and
- * stay in the panel and the table, and the canvas says so.
+ * stay in the panel and the table, and the canvas says so. At or below it the diagram opens at a size whose
+ * text can be read.
  */
-export const DENSE_THRESHOLD = 24;
+export const DENSE_THRESHOLD = 12;
 
 export interface BoxData extends Record<string, unknown> {
   node: GraphNode;
-  /** The box's accessible name. */
+  /** The box's sentence: who it is, where, and how it is. It is the box's description. */
   sentence: string;
   dense: boolean;
-  /** The groups the node is in, by label, the one that places it first. */
-  groups: string[];
 }
 
 export interface FrameData extends Record<string, unknown> {
   group: GraphGroup;
 }
 
-export type LayoutNode = Node<BoxData, 'box'> | Node<FrameData, 'frame'>;
+/** One voter of a quorum, as the band lists it. */
+export interface Voter {
+  id: string;
+  name: string;
+  leader: boolean;
+  /** Its lag behind the leader, in words. */
+  lag: string;
+}
+
+export interface BandData extends Record<string, unknown> {
+  group: GraphGroup;
+  voters: Voter[];
+}
+
+export type LayoutNode = Node<BoxData, 'box'> | Node<FrameData, 'frame'> | Node<BandData, 'quorum'>;
 
 /** Where a box sits: its place in the pane, and in the keyboard's columns and rows. */
 export interface Slot {
@@ -68,6 +87,8 @@ export interface TopologyLayout {
   /** The boxes in their keyboard columns, left to right, top to bottom within a column. */
   columns: string[][];
   dense: boolean;
+  /** The size of the whole drawing, for fitting it. */
+  bounds: { width: number; height: number };
 }
 
 /** The mark vocabulary, exported so the legend and the boxes cannot drift apart. */
@@ -90,6 +111,13 @@ interface Cell {
   col: number;
   row: number;
   dx: number;
+}
+
+interface FrameMeta {
+  group: GraphGroup;
+  cells: Cell[];
+  width: number;
+  height: number;
 }
 
 /** The cells of one frame, and how many columns and rows it holds. */
@@ -122,7 +150,7 @@ function arrange(
   return { cells, cols: Math.max(...cells.map((c) => c.col)) + 1, rows: Math.max(...cells.map((c) => c.row)) + 1 };
 }
 
-/** Where each kind of frame goes, left to right: the brokers' groups first, the quorum after them, the outside last. */
+/** Where each kind of frame goes, left to right: the brokers' groups first, the quorum's controllers after them, the outside last. */
 const KIND_ORDER: Record<GraphGroup['kind'], number> = { pair: 0, cluster: 1, rack: 2, quorum: 3, external: 4 };
 
 /** Frames in a fixed order: by kind, then by id. */
@@ -135,28 +163,69 @@ function orderedFrames(graph: TopologyGraph): Array<{ group: GraphGroup; members
   }
   return [...members]
     .map(([id, nodes]) => ({ group: known.get(id) ?? NO_GROUP, members: nodes }))
-    .sort((a, b) => {
-      return KIND_ORDER[a.group.kind] - KIND_ORDER[b.group.kind] || a.group.id.localeCompare(b.group.id);
-    });
+    .sort((a, b) => KIND_ORDER[a.group.kind] - KIND_ORDER[b.group.kind] || a.group.id.localeCompare(b.group.id));
+}
+
+function votersOf(graph: TopologyGraph, group: GraphGroup): Voter[] {
+  return graph.nodes
+    .filter((n) => n.groupIds.includes(group.id))
+    .sort(byName)
+    .map((n) => ({
+      id: n.id,
+      name: n.name,
+      leader: n.name === group.quorum?.leader || n.id === group.quorum?.leader,
+      lag: voterWords(n),
+    }));
 }
 
 export function layout(graph: TopologyGraph): TopologyLayout {
   const dense = graph.nodes.length > DENSE_THRESHOLD;
   const boxH = dense ? DENSE_NODE_H : NODE_H;
+  const metas: FrameMeta[] = orderedFrames(graph).map(({ group, members }) => {
+    const { cells, cols, rows } = arrange(group, members, dense);
+    const offset = cells.some((c) => c.dx > 0) ? OFFSET_DX : 0;
+    return {
+      group,
+      cells,
+      width: 2 * FRAME_PAD + cols * NODE_W + (cols - 1) * COL_GAP + offset,
+      height: FRAME_HEAD + rows * boxH + (rows - 1) * ROW_GAP + FRAME_PAD,
+    };
+  });
+  const framesW = metas.reduce((w, m) => w + m.width, 0) + Math.max(0, metas.length - 1) * FRAME_GAP;
+
+  // The quorum bands go first, above the frames, as wide as the drawing.
+  const bandW = Math.max(framesW, BAND_MIN_W);
+  const perRow = Math.max(1, Math.floor((bandW - 2 * FRAME_PAD) / VOTER_W));
   const nodes: LayoutNode[] = [];
+  let top = 0;
+  for (const group of graph.groups.filter((g) => g.kind === 'quorum')) {
+    const voters = votersOf(graph, group);
+    const height = BAND_HEAD + Math.ceil(voters.length / perRow) * VOTER_H + FRAME_PAD;
+    nodes.push({
+      id: `band:${group.id}`,
+      type: 'quorum',
+      position: { x: 0, y: top },
+      width: bandW,
+      height,
+      draggable: false,
+      connectable: false,
+      selectable: false,
+      focusable: false,
+      data: { group, voters },
+    });
+    top += height + BAND_GAP;
+  }
+
   const slots = new Map<string, Slot>();
   const columns: string[][] = [];
   let x = 0;
-  for (const { group, members } of orderedFrames(graph)) {
-    const { cells, cols, rows } = arrange(group, members, dense);
-    const offset = cells.some((c) => c.dx > 0) ? OFFSET_DX : 0;
-    const width = 2 * FRAME_PAD + cols * NODE_W + (cols - 1) * COL_GAP + offset;
-    const height = FRAME_HEAD + rows * boxH + (rows - 1) * ROW_GAP + FRAME_PAD;
+  let framesH = 0;
+  for (const { group, cells, width, height } of metas) {
     const frameId = `frame:${group.id}`;
     nodes.push({
       id: frameId,
       type: 'frame',
-      position: { x, y: 0 },
+      position: { x, y: top },
       width,
       height,
       draggable: false,
@@ -165,12 +234,14 @@ export function layout(graph: TopologyGraph): TopologyLayout {
       focusable: false,
       data: { group },
     });
+    framesH = Math.max(framesH, height);
+    const cols = Math.max(...cells.map((c) => c.col)) + 1;
     const first = columns.length;
     for (let c = 0; c < cols; c += 1) columns.push([]);
     for (const { node, col, row, dx } of [...cells].sort((a, b) => a.row - b.row)) {
       const px = FRAME_PAD + col * (NODE_W + COL_GAP) + dx;
       const py = FRAME_HEAD + row * (boxH + ROW_GAP);
-      slots.set(node.id, { x: x + px, y: py, column: first + col, row });
+      slots.set(node.id, { x: x + px, y: top + py, column: first + col, row });
       columns[first + col].push(node.id);
       nodes.push({
         id: node.id,
@@ -183,17 +254,18 @@ export function layout(graph: TopologyGraph): TopologyLayout {
         height: boxH,
         draggable: false,
         connectable: false,
-        data: {
-          node,
-          sentence: nodeSentence(graph, node),
-          dense,
-          groups: [...(group.id === NO_GROUP.id ? [] : [group.label]), ...otherGroups(graph, node)],
-        },
+        data: { node, sentence: nodeSentence(graph, node), dense },
       });
     }
     x += width + FRAME_GAP;
   }
-  return { nodes, slots, columns, dense };
+  return {
+    nodes,
+    slots,
+    columns,
+    dense,
+    bounds: { width: Math.max(framesW, nodes.length ? bandW : 0), height: top + framesH },
+  };
 }
 
 const STROKE: Record<GraphEdge['tone'], string> = {
@@ -235,11 +307,11 @@ export function drawEdges(graph: TopologyGraph, placed: TopologyLayout, chosenId
     return [
       {
         id: edge.id,
+        type: 'link',
         source: flip ? edge.to : edge.from,
         target: flip ? edge.from : edge.to,
         sourceHandle: source,
         targetHandle: target,
-        label: marked ? edgeLabel(edge) : undefined,
         interactionWidth: 0,
         style: {
           stroke,
@@ -248,7 +320,7 @@ export function drawEdges(graph: TopologyGraph, placed: TopologyLayout, chosenId
         },
         markerStart: edge.directed && flip ? { type: MarkerType.ArrowClosed, color: stroke } : undefined,
         markerEnd: edge.directed && !flip ? { type: MarkerType.ArrowClosed, color: stroke } : undefined,
-        data: { tone: edge.tone },
+        data: { tone: edge.tone, label: marked ? edgeLabel(edge) : null },
       } satisfies Edge,
     ];
   });

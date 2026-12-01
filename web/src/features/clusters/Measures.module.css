@@ -1,10 +1,10 @@
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr) 3rem;
+  grid-template-columns: minmax(0, 6.25rem) minmax(0, 1fr) 2.5rem;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .panel {

@@ -6,6 +6,8 @@ import {
   ARTEMIS_BEHIND,
   ARTEMIS_HEALTHY,
   ARTEMIS_SPLIT,
+  KAFKA_COMBINED,
+  KAFKA_NOTES,
   KAFKA_RACKS,
   RABBIT_ALARM,
   RABBIT_SPLIT,
@@ -73,7 +75,7 @@ describe('layout', () => {
     expect(slot(KAFKA_RACKS, 'kafka:broker:2').x).toBe(rackA.x);
     expect(slot(KAFKA_RACKS, 'kafka:broker:3').x).toBeGreaterThan(rackA.x);
     expect(slot(KAFKA_RACKS, 'kafka:controller:9').x).toBeGreaterThan(slot(KAFKA_RACKS, 'kafka:broker:3').x);
-    const row = [1, 2, 3].map((i) => slot(RABBIT_ALARM, `rabbitmq:node:rabbit@r${i}`));
+    const row = [1, 2, 3].map((i) => slot(RABBIT_ALARM, `rabbitmq:broker:rabbit@r${i}`));
     expect(new Set(row.map((s) => s.y)).size).toBe(1);
     expect(row[0].x).toBeLessThan(row[1].x);
   });
@@ -90,6 +92,31 @@ describe('layout', () => {
       ['kafka:broker:3'],
       ['kafka:controller:10', 'kafka:controller:11', 'kafka:controller:9'],
     ]);
+  });
+
+  it('puts a quorum above the frames as a band that lists its voters, and never frames them', () => {
+    const placed = layout(KAFKA_COMBINED);
+    const band = placed.nodes.find((n) => n.type === 'quorum')!;
+    expect(band.data).toMatchObject({
+      voters: [
+        { name: 'broker-1' },
+        { name: 'broker-2', leader: true },
+        { name: 'broker-3', lag: '14 records behind' },
+      ],
+    });
+    expect(placed.nodes.filter((n) => n.type === 'frame').map((n) => n.id)).toEqual(['frame:cluster:brokers']);
+    const frame = placed.nodes.find((n) => n.type === 'frame')!;
+    expect(frame.position.y).toBeGreaterThanOrEqual(band.position.y + (band.height ?? 0));
+    expect(placed.bounds.height).toBeGreaterThan(frame.height ?? 0);
+  });
+
+  it('draws no band for a cluster without a quorum group', () => {
+    expect(layout(KAFKA_NOTES).nodes.some((n) => n.type === 'quorum')).toBe(false);
+  });
+
+  it('keeps a diagram of up to twelve nodes in readable boxes, and reduces them above', () => {
+    expect(DENSE_THRESHOLD).toBe(12);
+    expect(layout(KAFKA_RACKS).dense).toBe(false);
   });
 
   it('reduces the boxes above the bound and wraps their columns', () => {
@@ -118,11 +145,11 @@ describe('layout', () => {
 describe('drawEdges', () => {
   it("draws a pair's replication down the middle, with an arrowhead, and a broken one dashed", () => {
     const [ok] = drawEdges(ARTEMIS_HEALTHY, layout(ARTEMIS_HEALTHY), null);
-    expect(ok).toMatchObject({ sourceHandle: 'b', targetHandle: 't', label: 'replicating' });
+    expect(ok).toMatchObject({ sourceHandle: 'b', targetHandle: 't', data: { label: 'replicating' } });
     expect(ok.markerEnd).toBeDefined();
     const [behind] = drawEdges(ARTEMIS_BEHIND, layout(ARTEMIS_BEHIND), null);
     expect(behind.style?.strokeDasharray).toBe('6 4');
-    expect(behind.label).toBe('not caught up');
+    expect(behind.data?.label).toBe('not caught up');
   });
 
   it('joins boxes in different columns side to side, and boxes in one column non-adjacently round the side', () => {
@@ -160,10 +187,10 @@ describe('drawEdges', () => {
       ),
     };
     const labelled = (chosen: string | null) =>
-      drawEdges(many, layout(many), chosen).filter((e) => e.label !== undefined).length;
+      drawEdges(many, layout(many), chosen).filter((e) => e.data?.label).length;
     expect(labelled(null)).toBe(1);
     expect(labelled('kafka:broker:1')).toBe(LABEL_EDGE_LIMIT + 1);
-    expect(drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null).every((e) => e.label !== undefined)).toBe(true);
+    expect(drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null).every((e) => e.data?.label)).toBe(true);
   });
 
   it('draws no edge to a node the read did not include', () => {

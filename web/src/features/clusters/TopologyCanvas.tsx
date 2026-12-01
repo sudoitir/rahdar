@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,11 +17,11 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
-  useNodesInitialized,
+  useStore,
   useReactFlow,
   useStoreApi,
 } from '@xyflow/react';
-import { Button, VisuallyHidden, useComputedColorScheme } from '@mantine/core';
+import { Button, Text, VisuallyHidden, useComputedColorScheme } from '@mantine/core';
 
 import { Notice } from '../../ui/Notice.tsx';
 import { ViewControls } from '../../ui/graph/ViewControls.tsx';
@@ -37,16 +38,39 @@ import {
   layout,
 } from './layout.ts';
 import { CanvasContext, type CanvasValue } from './canvasContext.ts';
-import { BoxNode, FrameNode } from './TopologyBoxes.tsx';
+import { LinkEdge } from './TopologyEdge.tsx';
+import { BoxNode, FrameNode, QuorumNode } from './TopologyBoxes.tsx';
 import styles from './TopologyCanvas.module.css';
 
-/** How the canvas fits itself, and what its fit button does: never magnified past natural size. */
-const FIT = { padding: 0.15, maxZoom: 1 };
+/** What the fit button does: the whole diagram in the frame, never magnified past natural size. */
+const FIT_ALL = { padding: 0.15, maxZoom: 1 };
+
+/**
+ * The least scale the diagram opens at: below it the text of a box is too small to read at a glance. A diagram
+ * larger than its frame opens at this scale from its start, says so, and is panned; `Fit` shows all of it.
+ */
+const READABLE = 0.85;
+const FIT_PAD = 24;
+
+/** Where and how large the diagram opens in a frame: at least READABLE, centred when it all fits, else from its start. */
+function readableView(width: number, height: number, bounds: { width: number; height: number }) {
+  const room = { width: width - 2 * FIT_PAD, height: height - 2 * FIT_PAD };
+  const fitAll = Math.min(room.width / bounds.width, room.height / bounds.height, 1);
+  const zoom = Math.max(fitAll, READABLE);
+  const fits = bounds.width * zoom <= room.width && bounds.height * zoom <= room.height;
+  return {
+    zoom,
+    x: fits ? (width - bounds.width * zoom) / 2 : FIT_PAD,
+    y: fits ? (height - bounds.height * zoom) / 2 : FIT_PAD,
+    cropped: fitAll < READABLE,
+  };
+}
 
 /** Past this many nodes an overview map earns its place. */
 const MINIMAP_FROM = 8;
 
-const nodeTypes = { box: BoxNode, frame: FrameNode };
+const nodeTypes = { box: BoxNode, frame: FrameNode, quorum: QuorumNode };
+const edgeTypes = { link: LinkEdge };
 
 /** What a parent can ask of the canvas: put the keyboard focus back on a node's box. */
 export interface CanvasHandle {
@@ -89,6 +113,13 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
           {m.label}
         </span>
       ))}
+      {graph.nodes.some((n) => n.kind === 'external') ? (
+        <span className={styles.legendItem}>
+          <span className={styles.legendBox} aria-hidden="true" />
+          dashed box: outside this cluster, named by host and port; "Not linked" means no link or shovel of this cluster
+          reports a state for it
+        </span>
+      ) : null}
       {hasEdges ? (
         <>
           <span className={styles.legendItem}>
@@ -162,11 +193,15 @@ function Flow({
   const edges = useMemo(() => drawEdges(graph, placed, selectedId), [graph, placed, selectedId]);
   const order = useMemo(() => placed.columns.flat(), [placed.columns]);
   const [focused, setFocused] = useState<string | null>(null);
+  // Whether the diagram opened larger than its frame, at a size that can be read.
+  const [cropped, setCropped] = useState(false);
   const keysId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<string, HTMLButtonElement>());
   // Whether the operator has moved the view since the canvas last fitted itself, which a refit would undo.
   const operatorMoved = useRef(false);
-  const measured = useNodesInitialized();
+  // The frame has its size once React Flow has measured its pane; the fit needs that and nothing of the boxes.
+  const sized = useStore((state) => state.width > 0 && state.height > 0);
   const tabStop = [focused, selectedId].find((id) => id && order.includes(id)) ?? order[0] ?? null;
   const boxH = placed.dense ? DENSE_NODE_H : NODE_H;
 
@@ -202,12 +237,22 @@ function Flow({
     [flow, store, boxH],
   );
 
-  // Re-fit when the set of boxes changes, unless the operator has moved the view since. Only once React Flow has
-  // measured the boxes: fitting unmeasured ones drew a frame at the wrong zoom.
+  // Open at a readable size when the set of boxes changes, unless the operator has moved the view since.
   const fitKey = `${graph.signature}|${graph.nodes.length}`;
+  const { bounds } = placed;
   useEffect(() => {
-    if (measured && !operatorMoved.current) void flow.fitView(FIT);
-  }, [flow, fitKey, measured]);
+    if (!sized || operatorMoved.current) return;
+    const { width, height } = store.getState();
+    const { x, y, zoom } = readableView(width, height, bounds);
+    void flow.setViewport({ x, y, zoom }, { duration: 0 });
+  }, [flow, store, fitKey, sized, bounds]);
+
+  // Whether it is cropped is known before the first paint, from the frame's own size, so the line that says so
+  // is there from the first frame and moves nothing below it when it appears.
+  useLayoutEffect(() => {
+    const frame = wrapper.current;
+    if (frame) setCropped(readableView(frame.clientWidth, frame.clientHeight, bounds).cropped);
+  }, [bounds]);
 
   const value = useMemo<CanvasValue>(
     () => ({
@@ -247,6 +292,7 @@ function Flow({
   return (
     <>
       <div
+        ref={wrapper}
         className={styles.wrapper}
         style={{ '--topology-node-w': `${NODE_W}px`, '--topology-node-h': `${boxH}px` } as CSSProperties}
         role="group"
@@ -259,9 +305,8 @@ function Flow({
             nodes={placed.nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             colorMode={colorMode}
-            fitView
-            fitViewOptions={FIT}
             // React Flow's own floor is 0.5, below which a wide topology could not be fitted at all.
             minZoom={0.1}
             nodesDraggable={false}
@@ -284,8 +329,9 @@ function Flow({
             proOptions={proOptions}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} />
-            {graph.nodes.length > MINIMAP_FROM ? (
+            {graph.nodes.length > MINIMAP_FROM || cropped ? (
               <MiniMap
+                style={{ width: 160, height: 104 }}
                 pannable
                 zoomable
                 className={styles.minimap}
@@ -296,7 +342,7 @@ function Flow({
           </ReactFlow>
         </CanvasContext.Provider>
         <ViewControls
-          fit={FIT}
+          fit={FIT_ALL}
           subject="topology"
           onViewChange={(change) => {
             operatorMoved.current = change === 'zoom';
@@ -307,6 +353,12 @@ function Flow({
         Arrow keys move between nodes, Home and End go to the first and the last, Enter chooses one and opens its panel,
         and Escape closes the panel and keeps focus on the node.
       </VisuallyHidden>
+      {cropped ? (
+        <Text size="xs" c="dimmed" className={styles.cropped}>
+          Shown at reading size: the diagram is larger than this frame. Drag to move around, use the overview map, or
+          press Fit to see all of it. The table lists every node.
+        </Text>
+      ) : null}
       {placed.dense ? <ReducedDetail count={graph.nodes.length} onShowTable={onShowTable} /> : null}
       <Legend graph={graph} />
       <VisuallyHidden role="status">{seen.message}</VisuallyHidden>

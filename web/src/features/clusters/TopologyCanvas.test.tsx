@@ -7,6 +7,8 @@ import {
   ARTEMIS_BEHIND,
   ARTEMIS_HEALTHY,
   ARTEMIS_SPLIT,
+  KAFKA_COMBINED,
+  KAFKA_NOTES,
   KAFKA_RACKS,
   KAFKA_TROUBLE,
   RABBIT_SPLIT,
@@ -66,44 +68,71 @@ const transforms = () =>
 describe('TopologyCanvas', () => {
   it('draws every node as a box named in words, with its state, role, group and reason', () => {
     draw(KAFKA_TROUBLE);
-    expect(box(/^broker-3\s*Not reached\s*Broker · Rack b\s*Connection refused on broker-3:9092/)).toBeInTheDocument();
-    expect(box(/^controller-9\s*Serving\s*Controller · Controller quorum/)).toBeInTheDocument();
+    expect(box(/^broker-3\s*Not reached\s*Broker\s*Connection refused on broker-3:9092/)).toBeInTheDocument();
+    expect(box(/^controller-9\s*Serving\s*Controller\s/)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Cluster topology' })).toBeInTheDocument();
   });
 
-  it('frames each group with its label and its words', () => {
+  it('frames each group with its label, and the nodes a quorum places', () => {
     draw(KAFKA_RACKS);
     expect(screen.getByText('Rack a')).toBeInTheDocument();
-    expect(screen.getByText('Controller quorum')).toBeInTheDocument();
-    expect(screen.getByText('Leader controller-9 with majority')).toBeInTheDocument();
+    // The quorum is a band naming its voters, and a frame where dedicated controllers are placed.
+    expect(screen.getAllByText('Controller quorum')).toHaveLength(2);
   });
 
-  it('says a quorum has no majority even when its words do not', () => {
+  it('draws a quorum of brokers as a band, not a frame: its leader, majority and each voter with its lag', () => {
+    draw(KAFKA_COMBINED);
+    expect(screen.getAllByText('Controller quorum')).toHaveLength(1);
+    expect(screen.getByText('Leader broker-2')).toBeInTheDocument();
+    expect(screen.getByText('Majority: yes')).toBeInTheDocument();
+    const voters = within(screen.getByRole('list', { name: 'Controller quorum voters' })).getAllByRole('listitem');
+    expect(voters.map((v) => v.textContent)).toEqual([
+      'broker-1caught up',
+      'broker-2leader, caught up',
+      'broker-3' + '14 records behind',
+    ]);
+    expect(screen.getByText('Brokers')).toBeInTheDocument();
+  });
+
+  it('says a quorum has no leader and no majority, and why, in the band', () => {
     const lost = {
-      ...KAFKA_RACKS,
-      groups: KAFKA_RACKS.groups.map((g) =>
+      ...KAFKA_COMBINED,
+      groups: KAFKA_COMBINED.groups.map((g) =>
         g.kind === 'quorum'
           ? {
               ...g,
               tone: 'danger' as const,
-              words: 'No leader',
               quorum: { leader: null, majority: false, reason: '1 of 3 voters answered' },
             }
           : g,
       ),
     };
     draw(lost);
-    expect(screen.getByText('No majority: 1 of 3 voters answered')).toBeInTheDocument();
+    expect(screen.getByText('No leader')).toBeInTheDocument();
+    expect(screen.getByText('No majority')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 voters answered')).toBeInTheDocument();
   });
 
-  it('writes up to three load figures in a box, and "Not reported" for one the system does not report', () => {
+  it('draws no band when the cluster has no quorum to read', () => {
+    draw(KAFKA_NOTES);
+    expect(screen.queryByText('Controller quorum')).toBeNull();
+  });
+
+  it('writes up to three load figures in a box', () => {
     draw(KAFKA_RACKS);
     const first = box(/^broker-1\s/);
-    expect(within(first).getByText('Memory')).toBeInTheDocument();
-    expect(within(first).getByText('Not reported')).toBeInTheDocument();
+    expect(within(first).getByText('Leaders')).toBeInTheDocument();
     expect(within(first).getByText('121')).toBeInTheDocument();
-    // The fourth figure is the panel's.
-    expect(within(first).queryByText('Copies held')).toBeNull();
+    expect(within(first).getByText('Out of sync')).toBeInTheDocument();
+  });
+
+  it('writes "Not reported" for a figure a node that is not serving does not report, never zero', () => {
+    draw(ARTEMIS_HEALTHY);
+    const standby = box(/^alpha-backup\s/);
+    expect(within(standby).getByText('Memory')).toBeInTheDocument();
+    expect(within(standby).getAllByText('Not reported')).toHaveLength(3);
+    expect(within(standby).queryByText('0 B')).toBeNull();
+    expect(within(box(/^alpha\s/)).getByText('2.1 GiB')).toBeInTheDocument();
   });
 
   it('states a value past its limit as it is, and in words', () => {
@@ -208,7 +237,7 @@ describe('TopologyCanvas', () => {
         measures: n.measures.map((m) => ({ ...m, value: m.value == null ? null : m.value + 5 })),
       })),
     });
-    expect(box(/^broker-1\s*Serving, busy\s*Broker · Rack a/)).toBeInTheDocument();
+    expect(box(/^broker-1\s*Serving, busy\s*Broker\s/)).toBeInTheDocument();
     expect(transforms()).toEqual(before);
   });
 
@@ -238,7 +267,7 @@ describe('TopologyCanvas', () => {
     });
     const { onShowTable } = draw(many);
     expect(screen.getByText('Reduced boxes')).toBeInTheDocument();
-    expect(screen.getByText(/more than the 24 drawn in full/)).toBeInTheDocument();
+    expect(screen.getByText(/more than the 12 drawn in full/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Show as table' }));
     expect(onShowTable).toHaveBeenCalled();
     expect(within(box(/^b0\s/)).queryByText('Memory')).toBeNull();

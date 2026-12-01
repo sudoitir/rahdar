@@ -2,7 +2,7 @@
    frame, the graph and the table share it, so switching views moves nothing below. */
 .body,
 .loading {
-  --topology-frame-block: clamp(26rem, 60vh, 45rem);
+  --topology-frame-block: clamp(30rem, 66vh, 52rem);
 }
 
 .body {
@@ -19,8 +19,11 @@
 }
 
 .aside {
-  flex: 0 1 22rem;
+  flex: 0 1 20rem;
   min-inline-size: min(100%, 17.5rem);
+  /* The panel is as tall as the diagram at most and scrolls inside, so opening it moves nothing below. */
+  max-block-size: var(--topology-frame-block);
+  overflow-y: auto;
 }
 
 .tableFrame {
@@ -50,9 +53,10 @@
 }
 
 /* The panel takes the focus from the keyboard, and shows it. */
+/* Inside the panel's own scroll box, so the ring is not clipped. */
 .aside > section:focus-visible {
   outline: var(--as-focus-ring);
-  outline-offset: var(--as-focus-offset);
+  outline-offset: -0.125rem;
 }
 
 .stack {

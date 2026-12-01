@@ -82,9 +82,7 @@ describe('TopologyView', () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
     expect(screen.getByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
-    expect(
-      await screen.findByRole('button', { name: /^alpha\s*Live, serving\s*Primary · Node NID-A/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^alpha\s*Live, serving\s*Primary/ })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Graph' })).toBeChecked();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
     expect(within(strip).getByText('Healthy')).toBeInTheDocument();
@@ -136,9 +134,7 @@ describe('TopologyView', () => {
   it('says how many answered, names the node that did not and why, and does not call the cluster healthy', async () => {
     serve(KAFKA_TROUBLE);
     renderWithProviders(<TopologyView />);
-    expect(
-      await screen.findByRole('button', { name: /^broker-3\s*Not reached\s*Broker · Rack b/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^broker-3\s*Not reached\s*Broker/ })).toBeInTheDocument();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
     expect(within(strip).getByText('5 of 6 nodes answered')).toBeInTheDocument();
     expect(within(strip).getByText('Critical')).toBeInTheDocument();
@@ -187,11 +183,11 @@ describe('TopologyView', () => {
     expect(within(strip).getByText('(ZooKeeper mode)')).toBeInTheDocument();
   });
 
-  it('writes "Not reported" for a figure the system does not report, never zero', async () => {
-    serve(KAFKA_RACKS);
+  it('writes "Not reported" for a figure a standby does not report, never zero', async () => {
+    serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
-    const box = await screen.findByRole('button', { name: /^broker-1\s/ });
-    expect(within(box).getByText('Not reported')).toBeInTheDocument();
+    const box = await screen.findByRole('button', { name: /^alpha-backup\s/ });
+    expect(within(box).getAllByText('Not reported')).toHaveLength(3);
   });
 
   it('puts the chosen node in the address by click, and the table, leaving the graph out of it', async () => {
@@ -205,7 +201,7 @@ describe('TopologyView', () => {
   });
 
   it('shows the chosen node in a panel: state, reason, every load figure with its limit, facts and links', async () => {
-    routerState.search = { node: 'rabbitmq:node:rabbit@r2' };
+    routerState.search = { node: 'rabbitmq:broker:rabbit@r2' };
     serve(RABBIT_ALARM);
     renderWithProviders(<TopologyView />);
     const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
@@ -220,14 +216,19 @@ describe('TopologyView', () => {
   });
 
   it('states a figure the system does not report, with its reason, in the panel', async () => {
+    routerState.search = { node: 'artemis:broker:a2' };
+    serve(ARTEMIS_HEALTHY);
+    renderWithProviders(<TopologyView />);
+    const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
+    expect(await within(panel).findAllByText('Not reported: Standby: not serving')).toHaveLength(3);
+  });
+
+  it('links a node to where to go next, relative to its cluster', async () => {
     routerState.search = { node: 'kafka:broker:1' };
     serve(KAFKA_RACKS);
     renderWithProviders(<TopologyView />);
     const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
-    expect(
-      await within(panel).findByText('Not reported: The system does not report broker memory'),
-    ).toBeInTheDocument();
-    expect(within(panel).getByRole('link', { name: 'Configuration' })).toHaveAttribute(
+    expect(await within(panel).findByRole('link', { name: 'Configuration' })).toHaveAttribute(
       'href',
       '/clusters/c1/kafka/brokers/1/config',
     );

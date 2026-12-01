@@ -38,6 +38,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
+  overflow: hidden;
   border: 1px dashed var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
   pointer-events: none;
@@ -57,11 +58,18 @@
   font-size: var(--mantine-font-size-sm);
   font-weight: 600;
   color: var(--as-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .frameWords {
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   color: var(--as-text-dimmed);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .frame[data-tone='danger'] .frameWords {
@@ -151,16 +159,7 @@
   min-inline-size: 0;
 }
 
-.name {
-  min-inline-size: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  font-size: var(--mantine-font-size-sm);
-}
-
+/* Text in a box is 14px: the diagram opens no smaller than 0.85 (layout.ts), so it reads at about 12px. */
 .line,
 .detail {
   display: flex;
@@ -170,7 +169,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .detail {
@@ -284,4 +283,122 @@
 
 .legendEdge[data-broken] {
   border-block-start-style: dashed;
+}
+
+/* A box's name is shortened to one line; the whole name is its title and the panel's heading. */
+.name {
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--mantine-font-size-md);
+}
+
+/* An edge's words on a chip above the boxes, in React Flow's label layer. */
+.edgeLabel {
+  position: absolute;
+  z-index: 1000;
+  pointer-events: none;
+  padding-block: 0.0625rem;
+  padding-inline: var(--mantine-spacing-xs);
+  border: 1px solid var(--as-border-strong);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--as-surface-raised);
+  color: var(--as-text);
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}
+
+.edgeLabel[data-tone='danger'] {
+  border-color: var(--as-danger);
+  color: var(--as-danger);
+}
+
+.edgeLabel[data-tone='warn'] {
+  border-color: var(--as-warning);
+}
+
+/* The controller quorum: a card above the frames, not a frame around boxes that a rack or the cluster already frames. */
+.band {
+  box-sizing: border-box;
+  block-size: 100%;
+  inline-size: 100%;
+  padding-block: var(--mantine-spacing-xs);
+  padding-inline: var(--mantine-spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow: hidden;
+  border: 1px solid var(--as-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--as-surface-raised);
+  pointer-events: none;
+}
+
+.band[data-tone='danger'] {
+  border-color: var(--as-danger);
+}
+
+.band[data-tone='warn'] {
+  border-color: var(--as-warning);
+}
+
+.bandHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.bandFacts {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--as-text);
+}
+
+.bandFacts[data-tone='danger'] {
+  font-weight: 600;
+  color: var(--as-danger);
+}
+
+.voters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.voter {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  inline-size: 14.5rem;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.voterName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.voterLag {
+  color: var(--as-text-dimmed);
+}
+
+.cropped {
+  padding-block-start: var(--mantine-spacing-xs);
+}
+
+/* An outside node's box in miniature, in the legend. */
+.legendBox {
+  box-sizing: border-box;
+  inline-size: 1.125rem;
+  block-size: 0.75rem;
+  border: 1px dashed var(--as-border-strong);
+  border-radius: 0.125rem;
 }

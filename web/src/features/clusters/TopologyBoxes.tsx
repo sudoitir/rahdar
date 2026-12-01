@@ -4,7 +4,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useSlot } from '../../kernel/slots.ts';
 import { CanvasContext } from './canvasContext.ts';
 import { toneWords } from './graphFacts.ts';
-import type { BoxData, FrameData } from './layout.ts';
+import type { BandData, BoxData, FrameData } from './layout.ts';
 import { MeasureRow } from './Measures.tsx';
 import styles from './TopologyCanvas.module.css';
 
@@ -34,22 +34,57 @@ function NodeMarks({ nodeIds }: Readonly<{ nodeIds: string[] }>) {
 /** A frame around the nodes of one group: its label, and its words. */
 export function FrameNode({ data }: NodeProps) {
   const { group } = data as FrameData;
-  const words = group.words ?? (group.tone === 'ok' ? null : toneWords(group.tone));
-  const noMajority = group.quorum?.majority === false && !/majority/i.test(words ?? '');
+  // A quorum's words, leader and majority are the band's; its frame, where controllers are placed, only names them.
+  const words = group.kind === 'quorum' ? null : (group.words ?? (group.tone === 'ok' ? null : toneWords(group.tone)));
   return (
     <div className={styles.frame} data-tone={group.tone} data-kind={group.kind}>
-      <span className={styles.frameLabel}>{group.label}</span>
-      {words ? <span className={styles.frameWords}>{words}</span> : null}
-      {noMajority ? (
-        <span className={styles.frameWords}>No majority{group.quorum?.reason ? `: ${group.quorum.reason}` : ''}</span>
+      <span className={styles.frameLabel} title={group.label}>
+        {group.label}
+      </span>
+      {words ? (
+        <span className={styles.frameWords} title={words}>
+          {words}
+        </span>
       ) : null}
+    </div>
+  );
+}
+
+/** A controller quorum: whether it has a majority, who leads it, why when it cannot be read, and each voter's lag. */
+export function QuorumNode({ data }: NodeProps) {
+  const { group, voters } = data as BandData;
+  const quorum = group.quorum;
+  let majority = 'Majority not reported';
+  if (quorum?.majority === true) majority = 'Majority: yes';
+  else if (quorum?.majority === false) majority = 'No majority';
+  const leader = quorum?.leader ? `Leader ${quorum.leader}` : 'No leader';
+  return (
+    <div className={styles.band} data-tone={group.tone}>
+      <span className={styles.bandHead}>
+        <span className={styles.frameLabel}>{group.label}</span>
+        <span className={styles.bandFacts}>{leader}</span>
+        <span className={styles.bandFacts} data-tone={quorum?.majority === false ? 'danger' : undefined}>
+          {majority}
+        </span>
+      </span>
+      {quorum?.reason ? <span className={styles.frameWords}>{quorum.reason}</span> : null}
+      <ul className={styles.voters} aria-label={`${group.label} voters`}>
+        {voters.map((v) => (
+          <li key={v.id} className={styles.voter}>
+            <span className={styles.voterName}>{v.name}</span>
+            <span className={styles.voterLag}>
+              {v.leader ? 'leader, ' : ''}
+              {v.lag}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 function BoxLines({ d }: Readonly<{ d: BoxData }>) {
   const { node } = d;
-  const role = [node.role, ...d.groups].join(' · ');
   // The spaces keep the box's accessible name, which is made of its text, readable as words in every environment.
   return (
     <>
@@ -63,7 +98,7 @@ function BoxLines({ d }: Readonly<{ d: BoxData }>) {
           {node.state}
         </span>
       </span>{' '}
-      <span className={styles.line}>{role}</span>{' '}
+      <span className={styles.line}>{node.role}</span>{' '}
       {d.dense ? null : (
         <>
           <span className={styles.detail}>{node.reason}</span>{' '}

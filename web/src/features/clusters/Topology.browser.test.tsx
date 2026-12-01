@@ -19,6 +19,7 @@ import {
   ARTEMIS_HEALTHY,
   ARTEMIS_SPLIT,
   KAFKA_CAPPED,
+  KAFKA_COMBINED,
   KAFKA_NOTES,
   KAFKA_RACKS,
   KAFKA_TROUBLE,
@@ -62,6 +63,7 @@ const SEEDS = {
   artemisBehind: ARTEMIS_BEHIND,
   artemisSplit: ARTEMIS_SPLIT,
   kafka: KAFKA_RACKS,
+  kafkaCombined: KAFKA_COMBINED,
   kafkaTrouble: KAFKA_TROUBLE,
   kafkaNotes: KAFKA_NOTES,
   kafkaCapped: KAFKA_CAPPED,
@@ -126,7 +128,7 @@ function mount(seed: Seed, search: string, scheme: (typeof SCHEMES)[number], rou
   );
 }
 
-const ALPHA = /^alpha\s*Live, serving\s*Primary · Node NID-A/;
+const ALPHA = /^alpha\s*Live, serving\s*Primary/;
 const BROKER_1 = /^broker-1\s/;
 
 /** Every state the page reaches, each a capture for the visual pass: the seed it is drawn from and the address. */
@@ -146,6 +148,12 @@ const LAYOUTS = [
   },
   { name: 'Artemis as a table', seed: 'artemis', search: '?view=table', ready: null },
   { name: 'Kafka, brokers by rack with a controller quorum', seed: 'kafka', search: '', ready: BROKER_1 },
+  {
+    name: 'Kafka, brokers that are also the quorum: the band with its leader and lag',
+    seed: 'kafkaCombined',
+    search: '?node=kafka:broker:3',
+    ready: BROKER_1,
+  },
   {
     name: 'Kafka, a broker chosen: figures not reported',
     seed: 'kafka',
@@ -170,7 +178,7 @@ const LAYOUTS = [
   {
     name: 'RabbitMQ, a node over its memory limit',
     seed: 'rabbitAlarm',
-    search: '?node=rabbitmq:node:rabbit@r2',
+    search: '?node=rabbitmq:broker:rabbit@r2',
     ready: /^rabbit@r1\s/,
   },
   {

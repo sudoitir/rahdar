@@ -88,16 +88,32 @@ const ARTEMIS_COLUMNS: TopologyGraph['columns'] = [
   { key: 'nodeId', label: 'Node ID', kind: 'identifier', priority: 'low' },
 ];
 
+/** A node that answered and is not serving reports no memory, disk or connections: the system says why. */
+const STANDBY = 'Standby: not serving';
+
 function artemisNode(id: string, name: string, over: Partial<GraphNode>): GraphNode {
+  const idle = over.mark === 'standby' || over.mark === 'behind';
   return node({
     id: `artemis:broker:${id}`,
     name,
     groupIds: ['pair:NID-A'],
     endpointIds: [id],
     measures: [
-      measure({ key: 'memory', label: 'Memory', value: 2.1 * GIB, limit: 4 * GIB, unit: 'bytes' }),
-      measure({ key: 'disk', label: 'Disk used', value: 0.42, unit: 'ratio' }),
-      measure({ key: 'connections', label: 'Connections', value: 128, unit: 'count' }),
+      measure(
+        idle
+          ? { key: 'memory', label: 'Memory', limit: 4 * GIB, unit: 'bytes', reason: STANDBY }
+          : { key: 'memory', label: 'Memory', value: 2.1 * GIB, limit: 4 * GIB, unit: 'bytes' },
+      ),
+      measure(
+        idle
+          ? { key: 'disk', label: 'Disk used', unit: 'ratio', reason: STANDBY }
+          : { key: 'disk', label: 'Disk used', value: 0.42, unit: 'ratio' },
+      ),
+      measure(
+        idle
+          ? { key: 'connections', label: 'Connections', reason: STANDBY }
+          : { key: 'connections', label: 'Connections', value: 128, unit: 'count' },
+      ),
       measure({ key: 'uptime', label: 'Uptime', value: 190_000, unit: 'seconds' }),
     ],
     facts: [
@@ -242,12 +258,9 @@ function kafkaBroker(id: number, rack: string, over: Partial<GraphNode> = {}): G
     groupIds: [`rack:${rack}`],
     state: 'Serving',
     measures: [
-      measure({ key: 'memory', label: 'Memory', reason: 'The system does not report broker memory' }),
       measure({ key: 'leaders', label: 'Leaders', value: 120 + id, unit: 'count' }),
       measure({ key: 'outOfSync', label: 'Out of sync', value: 0, unit: 'count' }),
       measure({ key: 'replicas', label: 'Copies held', value: 360, unit: 'count' }),
-      measure({ key: 'disk', label: 'Disk', reason: 'The system does not report broker disk' }),
-      measure({ key: 'fds', label: 'File descriptors', reason: 'The system does not report file descriptors' }),
     ],
     facts: [
       fact('version', 'Version', '4.0.0', { kind: 'status' }),
@@ -323,6 +336,42 @@ export const KAFKA_RACKS = graph({
       { key: 'topics', label: 'Topics', value: 2000, unit: 'count', atLeast: true, tone: 'ok', reason: null },
     ],
   },
+});
+
+const BROKERS = group({ id: 'cluster:brokers', kind: 'cluster', label: 'Brokers' });
+
+/** A broker that is also a controller: framed with the brokers, and a voter of the quorum. */
+function combined(id: number, lag: number, leader = false): GraphNode {
+  return kafkaBroker(id, 'a', {
+    role: leader ? 'Broker and controller (leader)' : 'Broker and controller',
+    groupIds: ['cluster:brokers', 'quorum:controllers'],
+    measures: [
+      measure({ key: 'leaders', label: 'Leaders', value: 55, unit: 'count' }),
+      measure({ key: 'replicas', label: 'Copies held', value: 167, unit: 'count' }),
+      measure({ key: 'outOfSync', label: 'Out of sync', value: 0, unit: 'count' }),
+      measure({ key: 'voterLag', label: 'Quorum lag', value: lag, unit: 'records' }),
+    ],
+  });
+}
+
+/** Brokers that are also the controllers: one frame of brokers, and the quorum as a band naming its voters and their lag. */
+export const KAFKA_COMBINED = graph({
+  system: 'kafka',
+  columns: KAFKA_COLUMNS,
+  groups: [
+    BROKERS,
+    {
+      ...QUORUM,
+      words: 'Leader broker-2 with majority',
+      quorum: { leader: 'broker-2', majority: true, reason: null },
+    },
+  ],
+  nodes: [combined(1, 0), combined(2, 0, true), combined(3, 14)],
+  edges: [
+    edge({ from: 'kafka:broker:1', to: 'kafka:broker:2', kind: 'co-replication', words: 'in sync', count: 40 }),
+    edge({ from: 'kafka:broker:2', to: 'kafka:broker:3', kind: 'co-replication', words: 'in sync', count: 40 }),
+  ],
+  strip: { tone: 'ok', answered: 3, total: 3, items: [] },
 });
 
 /** One copy out of sync (warn) and a partition with no leader (danger); one broker did not answer. */
@@ -468,7 +517,7 @@ const RABBIT_GROUP = group({ id: 'cluster:rabbit', kind: 'cluster', label: 'Clus
 
 function rabbitNode(name: string, over: Partial<GraphNode> = {}): GraphNode {
   return node({
-    id: `rabbitmq:node:rabbit@${name}`,
+    id: `rabbitmq:broker:rabbit@${name}`,
     name: `rabbit@${name}`,
     role: 'Cluster node',
     groupIds: ['cluster:rabbit'],
@@ -555,8 +604,8 @@ export const RABBIT_SPLIT = graph({
   ],
   edges: [
     edge({
-      from: 'rabbitmq:node:rabbit@r1',
-      to: 'rabbitmq:node:rabbit@r3',
+      from: 'rabbitmq:broker:rabbit@r1',
+      to: 'rabbitmq:broker:rabbit@r3',
       kind: 'partition',
       words: 'partitioned from each other',
       tone: 'danger',
@@ -564,14 +613,14 @@ export const RABBIT_SPLIT = graph({
     }),
     edge({
       from: 'ext:eu.example.com:5672',
-      to: 'rabbitmq:node:rabbit@r2',
+      to: 'rabbitmq:broker:rabbit@r2',
       kind: 'federation',
       words: 'federation running',
       directed: true,
       count: 2,
     }),
     edge({
-      from: 'rabbitmq:node:rabbit@r2',
+      from: 'rabbitmq:broker:rabbit@r2',
       to: 'ext:dr.example.com:5671',
       kind: 'shovel',
       words: 'shovel running',

@@ -118,6 +118,13 @@ export function nodeSentence(graph: TopologyGraph, node: GraphNode): string {
   return `${node.name}, ${node.role}.${place} ${node.state}.${reason}`;
 }
 
+/** A quorum voter's lag behind the leader, in words. */
+export function voterWords(node: GraphNode): string {
+  const lag = node.measures.find((m) => m.key === 'voterLag');
+  if (!lag || lag.value === null || lag.value === undefined) return 'lag not reported';
+  return lag.value === 0 ? 'caught up' : `${unitWords('records', lag.value)} behind`;
+}
+
 export function edgeSentence(graph: TopologyGraph, edge: GraphEdge): string {
   const name = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
   const count = edge.count === null || edge.count === undefined ? '' : ` (${COUNT.format(edge.count)})`;
