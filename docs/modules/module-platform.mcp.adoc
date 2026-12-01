@@ -19,6 +19,7 @@ _Others_
 * `i.g.s.r.p.m.McpRunbookPrompts`
 * `i.g.s.r.p.m.McpSettings`
 * `i.g.s.r.p.m.SettingsMcpTools`
+* `i.g.s.r.p.m.TopologyMcpTools`
 |Bean references
 |* `i.g.s.r.p.c.ClusterService` (in Clusters)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
@@ -31,4 +32,5 @@ _Others_
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.BrokerSystems` (in Broker connectivity)
 * `i.g.s.r.k.s.SettingsService` (in Settings)
+* `i.g.s.r.p.c.TopologyGraphService` (in Clusters)
 |===

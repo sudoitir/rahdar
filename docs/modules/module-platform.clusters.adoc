@@ -13,6 +13,7 @@ _Services_
 * `i.g.s.r.p.c.CapabilityLedger`
 * `i.g.s.r.p.c.ClusterService`
 * `i.g.s.r.p.c.EnvironmentService`
+* `i.g.s.r.p.c.TopologyGraphService`
 
 _Event listeners_
 
