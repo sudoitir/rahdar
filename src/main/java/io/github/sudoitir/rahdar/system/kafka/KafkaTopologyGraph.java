@@ -279,7 +279,8 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         String state;
         String why = broker.reason();
         if (!broker.reachable()) {
-            tone = TopologyTone.DANGER;
+            // A broker that did not answer is not known to be down; one the cluster says is fenced is.
+            tone = broker.failed() ? TopologyTone.UNKNOWN : TopologyTone.DANGER;
             mark = TopologyMark.DOWN;
             state = broker.failed() ? "Not reached" : "Not serving";
         } else if (offline != null && offline > 0) {
@@ -601,7 +602,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                         "Broker " + broker.nativeId(),
                         (broker.failed() ? "Not reached" : "Not serving")
                                 + (broker.reason() == null ? "" : ": " + broker.reason()),
-                        TopologyTone.DANGER,
+                        broker.failed() ? TopologyTone.UNKNOWN : TopologyTone.DANGER,
                         "kafka/brokers/" + broker.nativeId() + "/config"));
             }
         }

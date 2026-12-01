@@ -408,6 +408,8 @@ class KafkaTopologyGraphTest {
         assertThat(broker.id()).isEqualTo("kafka:broker:broker-a");
         assertThat(broker.state()).isEqualTo("Not reached");
         assertThat(broker.mark()).isEqualTo(TopologyMark.DOWN);
+        // Nobody said it is down: unknown, never ok and not asserted as danger.
+        assertThat(broker.tone()).isEqualTo(TopologyTone.UNKNOWN);
         assertThat(measure(broker, TopologyMeasureKey.LEADERS).value()).isNull();
         assertThat(measure(broker, TopologyMeasureKey.LEADERS).reason()).isEqualTo(KafkaTopologyGraph.ID_NOT_A_NUMBER);
         assertThat(measure(broker, TopologyMeasureKey.REPLICAS).value()).isNull();
