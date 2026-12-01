@@ -91,7 +91,7 @@ can be run again.
 | Tool | `artemis_config_change` | declare a configuration, or apply it canary-first with hazards acknowledged by id |
 | Tool | `connection_action` | close a connection, channel, consumer or a destination's consumers |
 | Tool | `send_message` | enqueue one message |
-| Tool | `kafka_describe_cluster` | the cluster as the screen shows it: brokers, the quorum, co-replication and the same totals; needs `cluster:read` |
+| Tool | `describe_topology` | a cluster of any system as **Observe → Topology** shows it: groups, nodes with their state and load (a figure the broker does not report is null with a reason), edges, the health strip and what needs attention; needs `cluster:read` |
 | Tool | `kafka_list_groups`, `kafka_describe_group` | consumer groups with state, members and lag, and one group's partitions and members |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | what a reset would move, and the reset itself, run against the preview |
 | Tool | `kafka_topic_config`, `kafka_set_topic_config` | a topic's settings and where each comes from, and changing them |

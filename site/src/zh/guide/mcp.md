@@ -64,7 +64,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `artemis_config_change` | 声明一份配置，或以金丝雀优先、按 id 确认危害的方式应用它 |
 | Tool | `connection_action` | 关闭连接、通道、消费者或某个目的地的全部消费者 |
 | Tool | `send_message` | 投递一条消息 |
-| Tool | `kafka_describe_cluster` | 与页面相同的集群读：broker、控制器仲裁、共同持有副本的边，以及相同的合计；需要 `cluster:read` |
+| Tool | `describe_topology` | 与页面相同的集群读：broker、控制器仲裁、共同持有副本的边，以及相同的合计；需要 `cluster:read` |
 | Tool | `kafka_list_groups`、`kafka_describe_group` | 消费组及其状态、成员与滞后；单个消费组的分区与成员 |
 | Tool | `kafka_preview_offset_reset`、`kafka_reset_offsets` | 一次重置会移动什么，以及按预览执行的重置本身 |
 | Tool | `kafka_topic_config`、`kafka_set_topic_config` | 主题的各项设置及其来源，以及修改它们 |

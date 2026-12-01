@@ -21,7 +21,7 @@ nothing here starts a broker.
 
 | | |
 |---|---|
-| **Topology** | Live/backup pairs, replication state, shared-NodeID grouping, on one canvas. HA role is polled from every node on every cycle — never inferred from configuration. Two live in a pair is a critical split-brain alert. |
+| **Topology** | One screen for every system: a health strip, a diagram, a panel and a table that state the same facts, and a list of what needs attention. Artemis draws live/backup pairs, replication state and shared-NodeID grouping; Kafka draws racks, the controller quorum and which brokers share replicas; RabbitMQ draws the cluster's nodes, their alarms and partitions, and the shovels and federation links to other brokers. Each node shows the load its broker reports, or **Not reported**. For Artemis, the HA role is polled from every node on every cycle — never inferred from configuration. Two live in a pair is a critical split-brain alert. |
 | **Cross-node resources** | Subscriptions, destinations, consumers, channels, connections and producers across every node in one virtualised table, attributed per node, updating over SSE. |
 | **Message operations** | Browse, send, move, retry, expire, delete, purge — with a dry run that answers with the affected count without acting, a server-enforced bulk cap, and per-node outcome reporting. |
 | **[SQL Console](/guide/sql-console)** | A restricted read-only SQL dialect over the messages in a cluster, including the body, with an optional retention-bounded index and a live tail. |
