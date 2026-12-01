@@ -72,6 +72,11 @@ export interface RouteSpec {
    * stale link asks for a run nothing has. The browser logs them, and they are not findings.
    */
   expectedStatus?: number[];
+  /**
+   * Waits for what the route draws once its data has arrived (a diagram, a grid), before a default capture or a scene,
+   * for a view whose content is drawn after the shell stops reporting that it is busy.
+   */
+  ready?: (page: Page) => Promise<void>;
   /** The states reached by acting on the page. */
   scenes?: Scene[];
 }
