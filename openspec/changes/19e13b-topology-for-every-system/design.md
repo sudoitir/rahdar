@@ -49,7 +49,7 @@ TopologyGraphView {
     state: string                      // words, always set: "Serving", "Not reached", "Alarm: memory" ...
     reason: string | null
     measures: { key: "memory"|"disk"|"fds"|"connections"|"uptime"|"leaders"|"replicas"|"outOfSync"|"voterLag",
-                label, value: number|null, limit: number|null, unit: Unit, atLeast: boolean, reason: string|null }[]
+                label, value: number|null, limit: number|null, limitKind: "ceiling"|"floor", unit: Unit, atLeast: boolean, reason: string|null }[]
     facts: { key, label, value: string|null, sort: string|number|null, kind: Kind, hint: string|null }[]
     links: { label, path }[]           // path relative to the cluster, e.g. "kafka/brokers/2/config"
     actions: { key: "addManagementUrl", label }[]
@@ -67,6 +67,7 @@ Rules:
 
 - `tone` is `ok` only when the system said so; a state nobody read is `unknown`, never `ok`. A group's tone is sent, not worked out by the web (an Artemis split brain is a `danger` pair whose boxes carry `mark` `split`; the Kafka quorum's majority is on the group).
 - The box shows the first three `measures`, which are ordered by importance; the panel shows all of them with their limits. The web formats by `unit` alone (bytes in IEC, a ratio as a percent, seconds as a duration). A measure the system does not report has `value` `null` and a `reason` and renders "Not reported". `atLeast` marks a floor ("at least 2,000 topics").
+- `limitKind` says which way a limit bites: `ceiling` (memory, file descriptors, disk used as a ratio) is bad when the value goes above it, `floor` (disk free in bytes, against the broker's minimum) is bad when it falls below it. The web never assumes a limit is a ceiling.
 - `facts` are the panel's rows and the table twin's cells; `columns` declares which keys are columns, so the table sorts on `sort` (a raw timestamp for "Last seen") and renders by `kind`. RabbitMQ listeners are one joined `code` fact.
 - An `external` node has no measures; its facts hold the address with credentials removed and the vhost, its links point to the shovel or federation row, and its tone is `unknown` unless the link state says otherwise.
 - Kafka problem totals (under-replicated, offline, preferred-leader mismatches, topic names omitted) are strip items with `atLeast`; the attention rows carry up to 20 topic names, and `withheld` says when names were held back.

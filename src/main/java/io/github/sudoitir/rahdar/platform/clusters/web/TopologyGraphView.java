@@ -204,6 +204,23 @@ public record TopologyGraphView(
         }
     }
 
+    /** Which way a measure's limit bites. */
+    public enum TopologyLimitKind {
+        CEILING("ceiling"),
+        FLOOR("floor");
+
+        private final String wire;
+
+        TopologyLimitKind(String wire) {
+            this.wire = wire;
+        }
+
+        @JsonValue
+        public String wire() {
+            return wire;
+        }
+    }
+
     public enum TopologyActionKey {
         ADD_MANAGEMENT_URL("addManagementUrl");
 
@@ -348,11 +365,31 @@ public record TopologyGraphView(
             @Schema(requiredMode = REQUIRED) String label,
             @Schema(nullable = true) Double value,
             @Schema(nullable = true) Double limit,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Which way the limit bites: a ceiling is bad when the value goes above it, a floor"
+                            + " when it falls below it")
+            TopologyLimitKind limitKind,
+
             @Schema(requiredMode = REQUIRED) TopologyUnit unit,
             @Schema(requiredMode = REQUIRED) boolean atLeast,
 
             @Schema(nullable = true, description = "Why the value is null")
-            String reason) {}
+            String reason) {
+
+        /** A measure whose limit, when it has one, is a ceiling. */
+        public TopologyMeasure(
+                TopologyMeasureKey key,
+                String label,
+                Double value,
+                Double limit,
+                TopologyUnit unit,
+                boolean atLeast,
+                String reason) {
+            this(key, label, value, limit, TopologyLimitKind.CEILING, unit, atLeast, reason);
+        }
+    }
 
     public record TopologyFact(
             @Schema(requiredMode = REQUIRED) String key,

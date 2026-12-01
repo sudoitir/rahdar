@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.AttributeKey;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyLimitKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasure;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasureKey;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyUnit;
@@ -67,6 +68,8 @@ public final class NodeMeasures {
                     "Disk free",
                     free.get(),
                     limit(held, MetricKeys.NODE_DISK_FREE_LIMIT),
+                    // Free space is bad when it falls below the minimum, not above it.
+                    TopologyLimitKind.FLOOR,
                     TopologyUnit.BYTES,
                     false,
                     null);

@@ -46623,6 +46623,11 @@
             "type" : [ "number", "null" ],
             "format" : "double"
           },
+          "limitKind" : {
+            "type" : "string",
+            "description" : "Which way the limit bites: a ceiling is bad when the value goes above it, a floor when it falls below it",
+            "enum" : [ "ceiling", "floor" ]
+          },
           "unit" : {
             "type" : "string",
             "enum" : [ "bytes", "count", "ratio", "seconds", "records" ]
@@ -46635,7 +46640,7 @@
             "description" : "Why the value is null"
           }
         },
-        "required" : [ "atLeast", "key", "label", "unit" ]
+        "required" : [ "atLeast", "key", "label", "limitKind", "unit" ]
       },
       "TopologyNode" : {
         "type" : "object",

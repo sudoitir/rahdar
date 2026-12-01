@@ -8691,6 +8691,11 @@ export interface components {
             value?: number | null;
             /** Format: double */
             limit?: number | null;
+            /**
+             * @description Which way the limit bites: a ceiling is bad when the value goes above it, a floor when it falls below it
+             * @enum {string}
+             */
+            limitKind: "ceiling" | "floor";
             /** @enum {string} */
             unit: "bytes" | "count" | "ratio" | "seconds" | "records";
             atLeast: boolean;

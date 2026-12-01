@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyLimitKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasure;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasureKey;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyUnit;
@@ -62,6 +63,9 @@ class NodeMeasuresTest {
         assertThat(of(measures, TopologyMeasureKey.MEMORY).limit()).isEqualTo(400.0);
         assertThat(of(measures, TopologyMeasureKey.DISK).unit()).isEqualTo(TopologyUnit.RATIO);
         assertThat(of(measures, TopologyMeasureKey.DISK).limit()).isEqualTo(0.9);
+        assertThat(measures)
+                .filteredOn(m -> m.key() != TopologyMeasureKey.DISK || m.unit() == TopologyUnit.RATIO)
+                .allMatch(m -> m.limitKind() == TopologyLimitKind.CEILING);
         assertThat(of(measures, TopologyMeasureKey.FDS).limit()).isEqualTo(1024.0);
         // A reported zero is a real zero, not a missing figure.
         assertThat(of(measures, TopologyMeasureKey.CONNECTIONS).value()).isEqualTo(0.0);
@@ -79,6 +83,8 @@ class NodeMeasuresTest {
         assertThat(disk.unit()).isEqualTo(TopologyUnit.BYTES);
         assertThat(disk.label()).isEqualTo("Disk free");
         assertThat(disk.limit()).isEqualTo(1000.0);
+        // Bad when free space falls below the minimum.
+        assertThat(disk.limitKind()).isEqualTo(TopologyLimitKind.FLOOR);
     }
 
     @Test
