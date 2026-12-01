@@ -6,7 +6,7 @@ import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
-import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
+import io.github.sudoitir.rahdar.platform.broker.BrokerVersion.Support;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
@@ -62,6 +62,10 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
 
     static final String STANDBY = "Standby: not serving";
 
+    private static final String CRITICAL = "CRITICAL";
+    private static final String SUSPECTED = "SUSPECTED";
+    private static final String BACKUP = "BACKUP";
+
     /** Looked up when asked: the cluster service reaches the system extensions, which list this bean. */
     private final ObjectProvider<ClusterService> clusters;
 
@@ -78,7 +82,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         Partial<List<NodeDescription>> described;
         try {
             described = gateway.cluster(clusterId).nodes().describe(Scope.whole());
-        } catch (RuntimeException e) {
+        } catch (RuntimeException _) {
             // The load is a bonus on the picture: a cluster whose read failed is still drawn, with it not reported.
             return build(topology, Instant.now(), null);
         }
@@ -91,32 +95,75 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         return build(topology, observedAt, Map.of());
     }
 
-    /** The picture of a topology the caller may read whole, including where each node is reached. */
-    /** @param loads each endpoint's reported load, by the endpoint's id; an endpoint not in it did not answer; null when no load was read */
+    /**
+     * The picture of a topology the caller may read whole, including where each node is reached.
+     *
+     * @param loads each endpoint's reported load, by the endpoint's id; an endpoint not in it did not answer; null
+     *     when no load was read
+     */
     static TopologyGraphView build(TopologyView topology, Instant observedAt, Map<String, Attributes> loads) {
-        List<LogicalNodeView> pairs = topology.nodes().stream()
+        Drawing drawing = new Drawing(loads);
+        topology.nodes().stream()
                 .sorted(Comparator.comparing(p -> p.artemisNodeId() == null ? "" : p.artemisNodeId()))
-                .toList();
-        List<TopologyGroup> groups = new ArrayList<>();
-        List<TopologyNode> nodes = new ArrayList<>();
-        List<TopologyEdge> edges = new ArrayList<>();
-        List<TopologyAttention> attention = new ArrayList<>();
-        int serving = 0;
-        int answered = 0;
-        int unmanaged = 0;
-        int split = 0;
-        int behind = 0;
-        for (LogicalNodeView pair : pairs) {
+                .forEach(drawing::pair);
+        int total = drawing.nodes.size();
+        int answered = drawing.answered;
+        List<TopologyStripItem> items = drawing.stripItems();
+        boolean complete = total > 0 && answered == total;
+        List<TopologyTone> tones = new ArrayList<>();
+        drawing.nodes.forEach(n -> tones.add(n.tone()));
+        drawing.groups.forEach(g -> tones.add(g.tone()));
+        items.forEach(i -> tones.add(i.tone()));
+        TopologyTone stripTone = TopologyGraphSupport.stripTone(tones, drawing.nodes, answered, total, complete);
+        return new TopologyGraphView(
+                ArtemisModule.SYSTEM,
+                observedAt,
+                TopologyGraphSupport.signature(drawing.nodes, drawing.edges),
+                complete,
+                complete ? null : incompleteReason(total, answered),
+                List.of(),
+                List.of(),
+                new TopologyStrip(stripTone, answered, total, items),
+                columns(),
+                drawing.groups,
+                drawing.nodes,
+                drawing.edges,
+                0,
+                drawing.attention);
+    }
+
+    private static String incompleteReason(int total, int answered) {
+        if (total == 0) {
+            return "No node is registered.";
+        }
+        return answered + " of " + total + " nodes answered.";
+    }
+
+    /** The pairs drawn one at a time, with what the strip counts of them. */
+    private static final class Drawing {
+
+        private final Map<String, Attributes> loads;
+        private final List<TopologyGroup> groups = new ArrayList<>();
+        private final List<TopologyNode> nodes = new ArrayList<>();
+        private final List<TopologyEdge> edges = new ArrayList<>();
+        private final List<TopologyAttention> attention = new ArrayList<>();
+        private int serving;
+        private int answered;
+        private int unmanaged;
+        private int split;
+        private int behind;
+
+        Drawing(Map<String, Attributes> loads) {
+            this.loads = loads;
+        }
+
+        void pair(LogicalNodeView pair) {
             String groupId = "pair:" + groupName(pair);
             Verdict verdict = verdictOf(pair);
             groups.add(new TopologyGroup(
                     groupId, TopologyGroupKind.PAIR, groupLabel(pair), verdict.tone(), verdict.words(), null));
-            if ("CRITICAL".equals(pair.splitBrain())) {
-                split++;
-            }
-            if (pair.replicationBehind()) {
-                behind++;
-            }
+            split += CRITICAL.equals(pair.splitBrain()) ? 1 : 0;
+            behind += pair.replicationBehind() ? 1 : 0;
             if (verdict.tone() != TopologyTone.OK) {
                 attention.add(new TopologyAttention(groupId, groupLabel(pair), verdict.words(), verdict.tone(), null));
             }
@@ -124,94 +171,66 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                     .sorted(Comparator.comparing((NodeEndpointView e) -> !isServing(e))
                             .thenComparing(NodeEndpointView::name))
                     .toList();
-            for (NodeEndpointView endpoint : ordered) {
-                Liveness liveness = livenessOf(endpoint, pair);
-                nodes.add(node(
-                        endpoint,
-                        pair,
-                        groupId,
-                        liveness,
-                        loads == null ? null : loads.get(endpoint.id().toString()),
-                        loads == null ? "Load was not read" : "Node not reached"));
-                if (isServing(endpoint)) {
-                    serving++;
-                }
-                if (endpoint.manageable() && endpoint.lastError() == null && endpoint.lastSeenAt() != null) {
-                    answered++;
-                }
-                if (!endpoint.manageable()) {
-                    unmanaged++;
-                }
-                if (liveness.kind() == LivenessKind.UNREACHABLE
-                        || liveness.kind() == LivenessKind.STOPPED
-                        || liveness.kind() == LivenessKind.NOT_POLLED) {
-                    attention.add(new TopologyAttention(
-                            nodeId(endpoint),
-                            endpoint.name(),
-                            liveness.text(),
-                            liveness.tone() == null ? TopologyTone.UNKNOWN : liveness.tone(),
-                            null));
-                }
-            }
+            ordered.forEach(endpoint -> endpoint(endpoint, pair, groupId));
             replication(pair, ordered).ifPresent(edges::add);
         }
-        int total = nodes.size();
-        List<TopologyStripItem> items = List.of(
-                new TopologyStripItem(
-                        "serving",
-                        "Serving",
-                        (double) serving,
-                        TopologyUnit.COUNT,
-                        false,
-                        serving == 0 && total > 0 ? TopologyTone.DANGER : TopologyTone.OK,
-                        null),
-                new TopologyStripItem(
-                        "splitBrain",
-                        "Split brain",
-                        (double) split,
-                        TopologyUnit.COUNT,
-                        false,
-                        split > 0 ? TopologyTone.DANGER : TopologyTone.OK,
-                        null),
-                new TopologyStripItem(
-                        "replicationBehind",
-                        "Replication behind",
-                        (double) behind,
-                        TopologyUnit.COUNT,
-                        false,
-                        behind > 0 ? TopologyTone.WARN : TopologyTone.OK,
-                        null),
-                new TopologyStripItem(
-                        "unmanaged",
-                        "Without a management URL",
-                        (double) unmanaged,
-                        TopologyUnit.COUNT,
-                        false,
-                        unmanaged > 0 ? TopologyTone.WARN : TopologyTone.OK,
-                        null));
-        boolean complete = total > 0 && answered == total;
-        List<TopologyTone> tones = new ArrayList<>();
-        nodes.forEach(n -> tones.add(n.tone()));
-        groups.forEach(g -> tones.add(g.tone()));
-        items.forEach(i -> tones.add(i.tone()));
-        TopologyTone stripTone = TopologyGraphSupport.stripTone(tones, nodes, answered, total, complete);
-        return new TopologyGraphView(
-                ArtemisModule.SYSTEM,
-                observedAt,
-                TopologyGraphSupport.signature(nodes, edges),
-                complete,
-                complete
-                        ? null
-                        : total == 0 ? "No node is registered." : answered + " of " + total + " nodes answered.",
-                List.of(),
-                List.of(),
-                new TopologyStrip(stripTone, answered, total, items),
-                columns(),
-                groups,
-                nodes,
-                edges,
-                0,
-                attention);
+
+        private void endpoint(NodeEndpointView endpoint, LogicalNodeView pair, String groupId) {
+            Liveness liveness = livenessOf(endpoint, pair);
+            Attributes load = loads == null ? null : loads.get(endpoint.id().toString());
+            String unreached = loads == null ? "Load was not read" : "Node not reached";
+            nodes.add(node(endpoint, pair, groupId, liveness, load, unreached));
+            serving += isServing(endpoint) ? 1 : 0;
+            answered += endpoint.manageable() && endpoint.lastError() == null && endpoint.lastSeenAt() != null ? 1 : 0;
+            unmanaged += endpoint.manageable() ? 0 : 1;
+            if (needsAttention(liveness)) {
+                attention.add(new TopologyAttention(
+                        nodeId(endpoint), endpoint.name(), liveness.text(), toneOrUnknown(liveness), null));
+            }
+        }
+
+        private static boolean needsAttention(Liveness liveness) {
+            return liveness.kind() == LivenessKind.UNREACHABLE
+                    || liveness.kind() == LivenessKind.STOPPED
+                    || liveness.kind() == LivenessKind.NOT_POLLED;
+        }
+
+        List<TopologyStripItem> stripItems() {
+            return List.of(
+                    count(
+                            "serving",
+                            "Serving",
+                            serving,
+                            serving == 0 && !nodes.isEmpty() ? TopologyTone.DANGER : TopologyTone.OK),
+                    count("splitBrain", "Split brain", split, split > 0 ? TopologyTone.DANGER : TopologyTone.OK),
+                    count(
+                            "replicationBehind",
+                            "Replication behind",
+                            behind,
+                            behind > 0 ? TopologyTone.WARN : TopologyTone.OK),
+                    count(
+                            "unmanaged",
+                            "Without a management URL",
+                            unmanaged,
+                            unmanaged > 0 ? TopologyTone.WARN : TopologyTone.OK));
+        }
+
+        private static TopologyStripItem count(String key, String label, int value, TopologyTone tone) {
+            return new TopologyStripItem(key, label, (double) value, TopologyUnit.COUNT, false, tone, null);
+        }
+    }
+
+    /** The tone a liveness carries, or unknown when it says none. */
+    private static TopologyTone toneOrUnknown(Liveness liveness) {
+        return liveness.tone() == null ? TopologyTone.UNKNOWN : liveness.tone();
+    }
+
+    /** The tone of the box: what the liveness says, or ok for a node that answers, or unknown when it is not polled. */
+    private static TopologyTone nodeTone(Liveness liveness) {
+        if (liveness.tone() != null) {
+            return liveness.tone();
+        }
+        return liveness.kind() == LivenessKind.NOT_POLLED ? TopologyTone.UNKNOWN : TopologyTone.OK;
     }
 
     private static List<TopologyColumn> columns() {
@@ -234,53 +253,6 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             Attributes load,
             String unreached) {
         String role = roleOf(endpoint);
-        String address = address(endpoint);
-        String nodeId = endpoint.artemisNodeId() != null ? endpoint.artemisNodeId() : pair.artemisNodeId();
-        String versionFlag = versionFlag(endpoint);
-        String version = endpoint.version() == null
-                ? "Unknown"
-                : versionFlag == null ? endpoint.version() : endpoint.version() + " (" + versionFlag + ")";
-        List<TopologyFact> facts = new ArrayList<>();
-        facts.add(
-                new TopologyFact("node", "Node", endpoint.name(), endpoint.name(), TopologyFactKind.IDENTIFIER, null));
-        facts.add(new TopologyFact("role", "Role", role, role, TopologyFactKind.STATUS, null));
-        facts.add(new TopologyFact("pair", "Pair", pairOf(endpoint, pair, role), null, TopologyFactKind.TEXT, null));
-        facts.add(new TopologyFact("liveness", "Liveness", liveness.text(), null, TopologyFactKind.TEXT, null));
-        facts.add(new TopologyFact(
-                "version",
-                "Version",
-                version,
-                endpoint.version() == null ? "" : endpoint.version(),
-                TopologyFactKind.STATUS,
-                versionNote(endpoint)));
-        facts.add(new TopologyFact(
-                "address",
-                "Address",
-                address == null ? NOT_REPORTED : address,
-                address == null ? "" : address,
-                TopologyFactKind.CODE,
-                null));
-        facts.add(new TopologyFact(
-                "seen",
-                "Last seen",
-                endpoint.lastSeenAt() == null ? null : endpoint.lastSeenAt().toString(),
-                endpoint.lastSeenAt() == null
-                        ? Long.valueOf(0)
-                        : Long.valueOf(endpoint.lastSeenAt().toEpochMilli()),
-                TopologyFactKind.TIME,
-                endpoint.lastSeenAt() == null ? "Never answered" : null));
-        facts.add(new TopologyFact(
-                "nodeId",
-                "Node ID",
-                nodeId == null ? NOT_REPORTED : nodeId,
-                nodeId == null ? "" : nodeId,
-                TopologyFactKind.IDENTIFIER,
-                null));
-        facts.add(new TopologyFact("origin", "Management URL", originOf(endpoint), null, TopologyFactKind.TEXT, null));
-        facts.add(new TopologyFact(
-                "jolokiaUrl", "Jolokia URL", endpoint.jolokiaUrl(), null, TopologyFactKind.CODE, null));
-        facts.add(new TopologyFact("coreUrl", "Core URL", endpoint.coreUrl(), null, TopologyFactKind.CODE, null));
-        facts.add(new TopologyFact("lastError", "Last error", endpoint.lastError(), null, TopologyFactKind.TEXT, null));
         List<TopologyAction> actions = endpoint.manageable()
                 ? List.of()
                 : List.of(new TopologyAction(TopologyActionKey.ADD_MANAGEMENT_URL, "Add management URL"));
@@ -291,16 +263,63 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                 role,
                 List.of(groupId),
                 liveness.mark(),
-                liveness.tone() == null
-                        ? (liveness.kind() == LivenessKind.NOT_POLLED ? TopologyTone.UNKNOWN : TopologyTone.OK)
-                        : liveness.tone(),
+                nodeTone(liveness),
                 liveness.label(),
                 liveness.reason(),
                 measures(endpoint, load, unreached),
-                facts,
+                facts(endpoint, pair, role, liveness),
                 List.of(),
                 actions,
                 List.of(endpoint.id().toString()));
+    }
+
+    private static String versionLabel(NodeEndpointView endpoint) {
+        if (endpoint.version() == null) {
+            return "Unknown";
+        }
+        String flag = versionFlag(endpoint);
+        return flag == null ? endpoint.version() : endpoint.version() + " (" + flag + ")";
+    }
+
+    private static List<TopologyFact> facts(
+            NodeEndpointView endpoint, LogicalNodeView pair, String role, Liveness liveness) {
+        String address = address(endpoint);
+        String nodeId = endpoint.artemisNodeId() != null ? endpoint.artemisNodeId() : pair.artemisNodeId();
+        Instant seen = endpoint.lastSeenAt();
+        List<TopologyFact> facts = new ArrayList<>();
+        facts.add(
+                new TopologyFact("node", "Node", endpoint.name(), endpoint.name(), TopologyFactKind.IDENTIFIER, null));
+        facts.add(new TopologyFact("role", "Role", role, role, TopologyFactKind.STATUS, null));
+        facts.add(new TopologyFact("pair", "Pair", pairOf(endpoint, pair, role), null, TopologyFactKind.TEXT, null));
+        facts.add(new TopologyFact("liveness", "Liveness", liveness.text(), null, TopologyFactKind.TEXT, null));
+        facts.add(new TopologyFact(
+                "version",
+                "Version",
+                versionLabel(endpoint),
+                endpoint.version() == null ? "" : endpoint.version(),
+                TopologyFactKind.STATUS,
+                versionNote(endpoint)));
+        facts.add(reported("address", "Address", address, TopologyFactKind.CODE));
+        facts.add(new TopologyFact(
+                "seen",
+                "Last seen",
+                seen == null ? null : seen.toString(),
+                seen == null ? Long.valueOf(0) : Long.valueOf(seen.toEpochMilli()),
+                TopologyFactKind.TIME,
+                seen == null ? "Never answered" : null));
+        facts.add(reported("nodeId", "Node ID", nodeId, TopologyFactKind.IDENTIFIER));
+        facts.add(new TopologyFact("origin", "Management URL", originOf(endpoint), null, TopologyFactKind.TEXT, null));
+        facts.add(new TopologyFact(
+                "jolokiaUrl", "Jolokia URL", endpoint.jolokiaUrl(), null, TopologyFactKind.CODE, null));
+        facts.add(new TopologyFact("coreUrl", "Core URL", endpoint.coreUrl(), null, TopologyFactKind.CODE, null));
+        facts.add(new TopologyFact("lastError", "Last error", endpoint.lastError(), null, TopologyFactKind.TEXT, null));
+        return facts;
+    }
+
+    /** A fact the broker may not have reported: it then reads "Not reported" and sorts first. */
+    private static TopologyFact reported(String key, String label, String value, TopologyFactKind kind) {
+        return new TopologyFact(
+                key, label, value == null ? NOT_REPORTED : value, value == null ? "" : value, kind, null);
     }
 
     /**
@@ -339,7 +358,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                 .findFirst()
                 .orElse(null);
         NodeEndpointView backup = ordered.stream()
-                .filter(e -> "BACKUP".equals(e.haRole()))
+                .filter(e -> BACKUP.equals(e.haRole()))
                 .findFirst()
                 .orElse(null);
         boolean directed = primary != null && backup != null;
@@ -352,7 +371,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             fromId = toId;
             toId = swap;
         }
-        boolean critical = "CRITICAL".equals(pair.splitBrain());
+        boolean critical = CRITICAL.equals(pair.splitBrain());
         TopologyTone tone;
         String words;
         if (critical) {
@@ -388,25 +407,32 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     private static String roleOf(NodeEndpointView endpoint) {
         return switch (endpoint.haRole()) {
             case "PRIMARY" -> "Primary";
-            case "BACKUP" -> "Backup";
+            case BACKUP -> "Backup";
             case "NONE" -> "Standalone";
             default -> "Unknown";
         };
     }
 
+    /** Where the node's release stands against the supported range; unknown when no verdict was given. */
+    private static Support support(NodeEndpointView endpoint) {
+        return endpoint.versionSupport() == null ? Support.UNKNOWN : endpoint.versionSupport();
+    }
+
     /** The supported-range verdict as words. */
     static String versionNote(NodeEndpointView endpoint) {
-        return endpoint.versionSupport() == BrokerVersion.Support.BELOW_MINIMUM
-                ? "unsupported release: older than Rahdar supports"
-                : endpoint.versionSupport() == BrokerVersion.Support.NEWER_THAN_TESTED
-                        ? "newer release than Rahdar has tested"
-                        : null;
+        return switch (support(endpoint)) {
+            case BELOW_MINIMUM -> "unsupported release: older than Rahdar supports";
+            case NEWER_THAN_TESTED -> "newer release than Rahdar has tested";
+            default -> null;
+        };
     }
 
     private static String versionFlag(NodeEndpointView endpoint) {
-        return endpoint.versionSupport() == BrokerVersion.Support.BELOW_MINIMUM
-                ? "unsupported"
-                : endpoint.versionSupport() == BrokerVersion.Support.NEWER_THAN_TESTED ? "untested" : null;
+        return switch (support(endpoint)) {
+            case BELOW_MINIMUM -> "unsupported";
+            case NEWER_THAN_TESTED -> "untested";
+            default -> null;
+        };
     }
 
     /** The management host and port, falling back to the Core URL; null when neither is known. */
@@ -486,7 +512,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     }
 
     private static Liveness active(NodeEndpointView endpoint, LogicalNodeView pair) {
-        if ("CRITICAL".equals(pair.splitBrain())) {
+        if (CRITICAL.equals(pair.splitBrain())) {
             List<String> others = servingAlongside(endpoint, pair).stream()
                     .map(NodeEndpointView::name)
                     .toList();
@@ -499,7 +525,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                     TopologyTone.DANGER,
                     null);
         }
-        if ("SUSPECTED".equals(pair.splitBrain())) {
+        if (SUSPECTED.equals(pair.splitBrain())) {
             return new Liveness(
                     LivenessKind.LIVE,
                     "Live, split brain suspected",
@@ -515,7 +541,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             return new Liveness(
                     LivenessKind.BEHIND, "Backup, not caught up", "Backup, not caught up", TopologyTone.WARN, null);
         }
-        if ("BACKUP".equals(endpoint.haRole()) && Boolean.TRUE.equals(endpoint.replicaSync())) {
+        if (BACKUP.equals(endpoint.haRole()) && Boolean.TRUE.equals(endpoint.replicaSync())) {
             return new Liveness(
                     LivenessKind.IN_SYNC, "Backup, replicating, in sync", "Backup, replicating, in sync", null, null);
         }
@@ -526,10 +552,10 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     record Verdict(String words, TopologyTone tone) {}
 
     static Verdict verdictOf(LogicalNodeView pair) {
-        if ("CRITICAL".equals(pair.splitBrain())) {
+        if (CRITICAL.equals(pair.splitBrain())) {
             return new Verdict("Split brain: two nodes are serving", TopologyTone.DANGER);
         }
-        if ("SUSPECTED".equals(pair.splitBrain())) {
+        if (SUSPECTED.equals(pair.splitBrain())) {
             return new Verdict("Split brain suspected: two nodes report active", TopologyTone.WARN);
         }
         if (pair.replicationBehind()) {
@@ -548,10 +574,10 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     }
 
     private static String pairStateOf(LogicalNodeView pair) {
-        if ("CRITICAL".equals(pair.splitBrain())) {
+        if (CRITICAL.equals(pair.splitBrain())) {
             return "split brain: both serving";
         }
-        if ("SUSPECTED".equals(pair.splitBrain())) {
+        if (SUSPECTED.equals(pair.splitBrain())) {
             return "split brain suspected";
         }
         if (pair.replicationBehind()) {
