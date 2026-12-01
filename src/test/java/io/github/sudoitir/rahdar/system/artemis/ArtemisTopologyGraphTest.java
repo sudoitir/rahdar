@@ -641,17 +641,93 @@ class ArtemisTopologyGraphTest {
 
     @Test
     void aPrimaryDownWithItsBackupServingIsAWarningNotCritical() {
-        Ep backupServing = Ep.backup().role("BACKUP");
-        TopologyGraphView g =
-                graph("NONE", false, Ep.primary().error("connection refused"), activeBackup(backupServing));
+        TopologyGraphView g = graph(
+                "NONE",
+                false,
+                Ep.primary().error("connection refused"),
+                Ep.backup().serving());
 
-        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.OK);
+        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(g.groups().getFirst().words())
+                .isEqualTo("1 of 2 nodes serving; replication state unknown: broker-a not reached");
         assertThat(node(g, "broker-a").tone()).isEqualTo(TopologyTone.WARN);
         assertThat(g.strip().tone()).isEqualTo(TopologyTone.WARN);
     }
 
-    private static Ep activeBackup(Ep backup) {
-        return backup.serving();
+    @Test
+    void withThePrimaryDownNothingClaimsTheReplicationIsInSync() {
+        // The backup's last ReplicaSync says true, but the primary it follows is not read now.
+        TopologyGraphView g = graph("NONE", false, Ep.primary().error("connection refused"), Ep.backup());
+
+        assertThat(g.edges()).singleElement().satisfies(edge -> {
+            assertThat(edge.tone()).isEqualTo(TopologyTone.UNKNOWN);
+            assertThat(edge.words()).isEqualTo("Replication state unknown: broker-a not reached");
+            assertThat(edge.broken()).isFalse();
+        });
+        assertThat(g.groups().getFirst().words()).doesNotContain("in sync");
+        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
+        TopologyNode backup = node(g, "broker-b");
+        assertThat(fact(backup, "pair"))
+                .isEqualTo("paired with broker-a, replication state unknown (broker-a not reached)");
+        assertThat(fact(backup, "liveness")).isEqualTo("Standby, replication state unknown: broker-a not reached");
+        assertThat(backup.mark()).isEqualTo(TopologyMark.STANDBY);
+    }
+
+    @Test
+    void withTheBackupDownTheReplicationIsNotClaimedEitherAndThePrimaryStillServes() {
+        TopologyGraphView g = graph("NONE", false, Ep.primary(), Ep.backup().error("connection refused"));
+
+        assertThat(g.edges().getFirst().tone()).isEqualTo(TopologyTone.UNKNOWN);
+        assertThat(g.edges().getFirst().words()).isEqualTo("Replication state unknown: broker-b not reached");
+        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(g.groups().getFirst().words())
+                .isEqualTo("1 of 2 nodes serving; replication state unknown: broker-b not reached");
+        assertThat(fact(node(g, "broker-a"), "pair")).doesNotContain("in sync");
+    }
+
+    @Test
+    void withBothDownThePairIsDangerAndSaysNothingOfReplication() {
+        TopologyGraphView g = graph(
+                "NONE",
+                false,
+                Ep.primary().error("connection refused"),
+                Ep.backup().error("connection refused"));
+
+        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
+        assertThat(g.groups().getFirst().words())
+                .isEqualTo(
+                        "0 of 2 nodes serving; replication state unknown: broker-a not reached, broker-b not reached");
+        assertThat(g.edges().getFirst().tone()).isEqualTo(TopologyTone.UNKNOWN);
+    }
+
+    @Test
+    void aStoppedOrUnpolledMemberIsNamedForWhatItIs() {
+        TopologyGraphView stopped =
+                graph("NONE", false, Ep.primary().state("STOPPED").passive(null), Ep.backup());
+        TopologyGraphView unpolled =
+                graph("NONE", false, Ep.primary(), Ep.backup().unmanaged());
+
+        assertThat(stopped.groups().getFirst().words()).contains("broker-a stopped");
+        assertThat(unpolled.groups().getFirst().words()).contains("broker-b not polled");
+        assertThat(unpolled.edges().getFirst().tone()).isEqualTo(TopologyTone.UNKNOWN);
+    }
+
+    @Test
+    void whenEveryoneAnswersAndTheBackupIsInSyncThePairSaysSoAndIsOk() {
+        TopologyGraphView g = graph("NONE", false, Ep.primary(), Ep.backup());
+
+        assertThat(g.edges().getFirst().words()).isEqualTo("Replicating, in sync");
+        assertThat(g.edges().getFirst().tone()).isEqualTo(TopologyTone.OK);
+        assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.OK);
+        assertThat(fact(node(g, "broker-b"), "pair")).isEqualTo("paired with broker-a, in sync");
+    }
+
+    @Test
+    void aBackupBehindWhileBothAnswerIsStillReportedBehind() {
+        TopologyGraphView g = graph("NONE", true, Ep.primary(), Ep.backup().passive(false));
+
+        assertThat(g.groups().getFirst().words()).isEqualTo("Replication is behind");
+        assertThat(g.edges().getFirst().tone()).isEqualTo(TopologyTone.WARN);
     }
 
     @Test

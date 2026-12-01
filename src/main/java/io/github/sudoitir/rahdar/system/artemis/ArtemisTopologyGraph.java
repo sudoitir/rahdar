@@ -66,6 +66,9 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     private static final String SUSPECTED = "SUSPECTED";
     private static final String BACKUP = "BACKUP";
 
+    private static final String REPLICATION_UNKNOWN = "Replication state unknown";
+    private static final String REPLICATION_UNKNOWN_LOWER = "replication state unknown";
+
     /** Looked up when asked: the cluster service reaches the system extensions, which list this bean. */
     private final ObjectProvider<ClusterService> clusters;
 
@@ -352,6 +355,10 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             if (critical) {
                 tone = TopologyTone.DANGER;
                 words = "Replication broken: both nodes are serving";
+            } else if (!unreadMembers(pair).isEmpty()) {
+                // What the nodes last said of replication is not read now: it is not claimed, in sync or behind.
+                tone = TopologyTone.UNKNOWN;
+                words = REPLICATION_UNKNOWN + ": " + String.join(", ", unreadMembers(pair));
             } else if (pair.replicationBehind()) {
                 tone = TopologyTone.WARN;
                 words = "Replication behind: the backup is not caught up";
@@ -516,7 +523,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         if ("STOPPED".equals(endpoint.state())) {
             return new Liveness(LivenessKind.STOPPED, "Stopped", "Stopped", TopologyTone.WARN, null);
         }
-        return endpoint.active() ? active(endpoint, pair) : passive(endpoint);
+        return endpoint.active() ? active(endpoint, pair) : passive(endpoint, pair);
     }
 
     private static Liveness active(NodeEndpointView endpoint, LogicalNodeView pair) {
@@ -544,7 +551,19 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         return new Liveness(LivenessKind.LIVE, "Live, serving", "Live, serving", null, null);
     }
 
-    private static Liveness passive(NodeEndpointView endpoint) {
+    private static Liveness passive(NodeEndpointView endpoint, LogicalNodeView pair) {
+        List<String> others = unreadMembers(pair).stream()
+                .filter(member -> !member.startsWith(endpoint.name() + " "))
+                .toList();
+        if (!others.isEmpty()) {
+            // What this backup last said of replication follows a primary that is not read now: not claimed.
+            return new Liveness(
+                    LivenessKind.STANDBY,
+                    "Standby",
+                    "Standby, " + REPLICATION_UNKNOWN_LOWER + ": " + String.join(", ", others),
+                    null,
+                    null);
+        }
         if (Boolean.FALSE.equals(endpoint.replicaSync())) {
             return new Liveness(
                     LivenessKind.BEHIND, "Backup, not caught up", "Backup, not caught up", TopologyTone.WARN, null);
@@ -559,6 +578,27 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
     /** How the pair stands as a whole, in one sentence, with the tone that repeats it. */
     record Verdict(String words, TopologyTone tone) {}
 
+    /** Whether a member did not answer its last read, or is not polled or stopped: what it last said is stale. */
+    private static boolean unread(NodeEndpointView endpoint) {
+        return !endpoint.manageable() || endpoint.lastError() != null || "STOPPED".equals(endpoint.state());
+    }
+
+    /** The members whose state is not read now, each with why: "broker-a not reached". */
+    static List<String> unreadMembers(LogicalNodeView pair) {
+        return pair.endpoints().stream()
+                .filter(ArtemisTopologyGraph::unread)
+                .sorted(Comparator.comparing(NodeEndpointView::name))
+                .map(e -> e.name() + " " + unreadWhy(e))
+                .toList();
+    }
+
+    private static String unreadWhy(NodeEndpointView endpoint) {
+        if (!endpoint.manageable()) {
+            return "not polled";
+        }
+        return endpoint.lastError() != null ? "not reached" : "stopped";
+    }
+
     static Verdict verdictOf(LogicalNodeView pair) {
         if (CRITICAL.equals(pair.splitBrain())) {
             return new Verdict("Split brain: two nodes are serving", TopologyTone.DANGER);
@@ -566,19 +606,24 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         if (SUSPECTED.equals(pair.splitBrain())) {
             return new Verdict("Split brain suspected: two nodes report active", TopologyTone.WARN);
         }
-        if (pair.replicationBehind()) {
+        List<String> unread = unreadMembers(pair);
+        if (pair.replicationBehind() && unread.isEmpty()) {
             return new Verdict("Replication is behind", TopologyTone.WARN);
         }
         long serving = pair.endpoints().stream()
                 .filter(ArtemisTopologyGraph::isServing)
                 .count();
         int count = pair.endpoints().size();
-        String words = serving + " of " + count + (count == 1 ? " node" : " nodes") + " serving";
+        String words = serving + " of " + count + (count == 1 ? " node" : " nodes") + " serving"
+                + (unread.isEmpty() ? "" : "; " + REPLICATION_UNKNOWN_LOWER + ": " + String.join(", ", unread));
         boolean polled = pair.endpoints().stream().anyMatch(NodeEndpointView::manageable);
         if (!polled) {
             return new Verdict(words, TopologyTone.UNKNOWN);
         }
-        return new Verdict(words, serving == 0 ? TopologyTone.DANGER : TopologyTone.OK);
+        if (serving == 0) {
+            return new Verdict(words, TopologyTone.DANGER);
+        }
+        return new Verdict(words, unread.isEmpty() ? TopologyTone.OK : TopologyTone.WARN);
     }
 
     private static String pairStateOf(LogicalNodeView pair) {
@@ -587,6 +632,9 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         }
         if (SUSPECTED.equals(pair.splitBrain())) {
             return "split brain suspected";
+        }
+        if (!unreadMembers(pair).isEmpty()) {
+            return REPLICATION_UNKNOWN_LOWER + " (" + String.join(", ", unreadMembers(pair)) + ")";
         }
         if (pair.replicationBehind()) {
             return "replication behind";
