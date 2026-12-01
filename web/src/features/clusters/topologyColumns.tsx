@@ -89,10 +89,11 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       id: 'node',
       header: 'Node',
       accessor: (r) => r.node.name,
-      kind: 'text',
+      // Shortened in the middle when it must be, so the end that tells siblings apart stays visible.
+      kind: 'identifier',
       priority: 'essential',
       sortKey: 'node',
-      ...own((r) => r.node.name, 48),
+      ...own((r) => r.node.name, 32),
     },
     {
       id: 'state',
@@ -101,7 +102,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       kind: 'text',
       priority: 'essential',
       sortKey: 'state',
-      ...own((r) => r.node.state, 36),
+      ...own((r) => r.node.state, 24),
     },
     {
       id: 'role',
@@ -119,7 +120,7 @@ export function topologyColumns(graph: TopologyGraph, now: number): Column<Topol
       kind: 'text',
       priority: 'high',
       sortKey: 'group',
-      ...own((r) => r.group, 32),
+      ...own((r) => r.group, 24),
     },
     ...measureColumns(graph).map((m): Column<TopologyRow> => ({
       id: `measure-${m.key}`,

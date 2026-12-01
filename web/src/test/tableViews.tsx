@@ -944,7 +944,6 @@ export const VIEWS: TableView_[] = [
       'measure-disk',
       'measure-connections',
       'measure-uptime',
-      'fact-version',
     ],
   }),
   ...(
