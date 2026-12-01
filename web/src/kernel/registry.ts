@@ -7,20 +7,12 @@ export interface NavGroup {
   items: NavContribution[];
 }
 
-/** Whether a view applies to a cluster that runs `systemId`: a view for no system applies to every one. */
-export function runsOn(item: NavContribution, systemId?: string): boolean {
-  if (!item.system) return true;
-  return typeof item.system === 'string'
-    ? item.system === systemId
-    : systemId !== undefined && item.system.includes(systemId);
-}
-
 /**
  * Whether a cluster is offered a view: a system-only view only on a cluster that runs that system
  * (`systemId`), and a view of a resource class only where the system has a kind of that class (`classes`).
  */
 export function offeredOn(item: NavContribution, systemId?: string, classes?: readonly string[]): boolean {
-  if (!runsOn(item, systemId)) return false;
+  if (item.system && item.system !== systemId) return false;
   return !item.resourceClass || (classes?.includes(item.resourceClass) ?? false);
 }
 

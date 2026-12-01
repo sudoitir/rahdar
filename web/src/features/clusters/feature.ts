@@ -49,7 +49,6 @@ export const clustersFeature = defineFeature({
       label: 'Topology',
       icon: IconSitemap,
       path: 'topology',
-      system: ['artemis', 'kafka', 'rabbitmq'],
       hotkey: 't',
       permission: 'cluster:read',
     },
