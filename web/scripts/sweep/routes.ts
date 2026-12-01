@@ -26,6 +26,7 @@ import {
 } from './scenes.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
+import { TOPOLOGY_ROUTES } from './topology.ts';
 
 export interface DataCall {
   path: string;
@@ -190,12 +191,8 @@ export const ROUTES: RouteSpec[] = [
   ...RABBITMQ_ROUTES,
 
   // Cluster views
-  {
-    area: 'clusters',
-    id: 'topology',
-    path: cluster('topology'),
-    data: [{ path: cluster('topology'), empty: { clusterId: ':cluster', nodes: [] } }, { path: cluster('health') }],
-  },
+  // The topology of every system's seeded cluster (topology.ts)
+  ...TOPOLOGY_ROUTES,
   listing('subscriptions', 'subscriptions', 'subscriptions'),
   listing('triage', 'consumer-health', 'consumer-health'),
   {

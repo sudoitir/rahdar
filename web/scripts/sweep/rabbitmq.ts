@@ -7,7 +7,7 @@
  * backlog, no consumer), the stream audit-log (200 records) and a quorum queue with a 200-character name; a policy,
  * a read-only permission and a dynamic shovel. `:rabbit` is that cluster's id.
  *
- * Most states are real. A few a live stack cannot hold, a node with an alarm or a partition, a cluster without the
+ * Most states are real. A few a live stack cannot hold, a cluster without the
  * management or the shovel plugin, are the API's own answer put in place of the live one with `page.route`, and the
  * capture says so in its id (`-stub`): the page is the real one, the answer is not.
  */
@@ -180,49 +180,7 @@ async function openPolicyPreview(page: Page) {
 
 // ── The cluster's own screens ─────────────────────────────────────────────────────────────────────────────────────
 
-const node = (over: Record<string, unknown> = {}) => ({
-  name: 'rabbit@rabbitmq',
-  version: '4.4.0',
-  running: true,
-  alarms: [],
-  partitions: [],
-  listeners: [{ protocol: 'amqp', port: 5672 }],
-  ...over,
-});
-const nodes = (...list: Record<string, unknown>[]) => ({ clusterName: 'rabbit@rabbitmq', nodes: list });
-
 const RABBIT_OWN: RouteSpec[] = [
-  {
-    area: 'rabbitmq',
-    id: 'nodes',
-    path: rabbit('rabbitmq/nodes'),
-    data: [{ path: rabbit('rabbitmq/nodes'), empty: nodes() }],
-    forbidden: true,
-    scenes: [
-      {
-        id: 'alarm-stub',
-        act: (page) =>
-          stubGet(
-            page,
-            /\/api\/v1\/clusters\/[^/]+\/rabbitmq\/nodes$/,
-            nodes(node({ alarms: ['memory'] }), node({ name: 'rabbit@rabbitmq-2' })),
-          ),
-      },
-      {
-        id: 'partition-stub',
-        act: (page) =>
-          stubGet(
-            page,
-            /\/api\/v1\/clusters\/[^/]+\/rabbitmq\/nodes$/,
-            nodes(
-              node({ partitions: ['rabbit@rabbitmq-3'] }),
-              node({ name: 'rabbit@rabbitmq-2', partitions: ['rabbit@rabbitmq-3'] }),
-              node({ name: 'rabbit@rabbitmq-3', running: false, alarms: ['disk'] }),
-            ),
-          ),
-      },
-    ],
-  },
   {
     area: 'rabbitmq',
     id: 'vhosts',
