@@ -8,6 +8,11 @@ import { useOverrideNodeUrl, type NodeEndpointView } from './api.ts';
 import classes from './Clusters.module.css';
 import { urlProblemWords } from './connectionWords.ts';
 
+/** What the flow needs of a node: where to send the URL, and what the node reported about itself. */
+export type ManagementUrlTarget = Pick<NodeEndpointView, 'id' | 'name' | 'coreUrl'> & {
+  urlProblem?: NodeEndpointView['urlProblem'];
+};
+
 const UPDATE: ActionVerb = { verb: 'Update', past: 'Updated', progressive: 'Updating' };
 
 /**
@@ -22,7 +27,7 @@ export function AddManagementUrl({
   onClose,
 }: Readonly<{
   clusterId: string;
-  endpoint: NodeEndpointView | null;
+  endpoint: ManagementUrlTarget | null;
   opened: boolean;
   onClose: () => void;
 }>) {

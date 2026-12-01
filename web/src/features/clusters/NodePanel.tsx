@@ -1,42 +1,24 @@
+import { useEffect, useRef } from 'react';
+import { Link } from '@tanstack/react-router';
 import { Button, Text } from '@mantine/core';
 
-import { Ago } from '../../kernel/time/Ago.tsx';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { OutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import type { LogicalNodeView } from './api.ts';
-import { lastSeenWords, nodeFacts, pairVerdict, type NodeFacts } from './nodeFacts.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
+import type { GraphNode, TopologyGraph } from './api.ts';
+import { clusterTarget, factWords, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
+import { MeasureRow } from './Measures.tsx';
 import canvas from './TopologyCanvas.module.css';
+import classes from './Topology.module.css';
 
-const NOT_REPORTED = 'Not reported';
-
-function items(facts: NodeFacts, now: number): DescriptionItem[] {
-  const seen = lastSeenWords(facts.lastSeenAt, now);
+function items(graph: TopologyGraph, node: GraphNode): DescriptionItem[] {
+  const groups = [placingGroup(graph, node)?.label, ...otherGroups(graph, node)].filter((g): g is string => Boolean(g));
   return [
-    { term: 'Role', value: facts.role },
-    {
-      term: 'Liveness',
-      // Colour only where something is wrong: a node that is as it should be is plain words.
-      value: facts.liveness.tone ? (
-        <StatusBadge tone={facts.liveness.tone}>{facts.liveness.text}</StatusBadge>
-      ) : (
-        facts.liveness.text
-      ),
-    },
-    { term: 'Pair', value: facts.pair },
-    { term: 'Version', value: facts.version ?? 'Unknown', hint: facts.versionNote },
-    { term: 'Node ID', value: facts.artemisNodeId ?? NOT_REPORTED },
-    { term: 'Management URL', value: facts.jolokiaUrl ?? 'None set' },
-    { term: 'Core URL', value: facts.coreUrl ?? 'None set' },
-    {
-      term: 'Last seen',
-      value: facts.lastSeenAt ? <Ago at={facts.lastSeenAt} now={now} /> : seen.relative,
-      hint: facts.lastSeenAt ? seen.absolute : undefined,
-    },
-    { term: 'Last error', value: facts.lastError ?? 'None' },
-    { term: 'How found', value: facts.origin },
+    { term: 'Role', value: node.role },
+    ...(groups.length > 0 ? [{ term: 'Group', value: groups.join(', ') }] : []),
+    ...node.facts.map((f) => ({ term: f.label, value: factWords(f), hint: f.hint ?? undefined })),
   ];
 }
 
@@ -45,8 +27,8 @@ export function NodePanelPlaceholder() {
   return (
     <Section title="Node details" variant="card">
       <Text size="sm" c="dimmed">
-        Choose a node, in the graph or in the table, to read its role, liveness, pair and version here, and how Rahdar
-        found it.
+        Choose a node, in the graph or in the table, to read its state, every load figure with its limit, its facts and
+        where to go next.
       </Text>
     </Section>
   );
@@ -71,60 +53,80 @@ export function NodePanelMissing({ onClear }: Readonly<{ onClear: () => void }>)
 }
 
 /**
- * One chosen node: its facts as a list, and the state of its pair per node, so what one endpoint
- * says can be read against the other. A node found but not yet managed carries the way to fix that,
- * which used to sit inside its box.
+ * One chosen node, beside the diagram and not over it: its state with the reason, every load figure with its
+ * limit, its facts, where to go next, and the action a node found but not yet managed carries. A key press
+ * (`focusOnOpen`) moves focus here so a keyboard operator reads it; Escape, handled by the page, closes it.
  */
 export function NodePanel({
-  facts,
-  logical,
-  now,
+  graph,
+  node,
+  clusterId,
+  focusOnOpen,
   onAddManagementUrl,
+  onClose,
 }: Readonly<{
-  facts: NodeFacts;
-  logical: LogicalNodeView;
-  now: number;
+  graph: TopologyGraph;
+  node: GraphNode;
+  clusterId: string;
+  focusOnOpen: boolean;
   /** Opens the add-a-management-URL flow for this node. */
   onAddManagementUrl: () => void;
+  onClose: () => void;
 }>) {
-  const { verdict, tone } = pairVerdict(logical);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusOnOpen) section.current?.focus({ preventScroll: true });
+  }, [focusOnOpen]);
   return (
     <Section
-      title={facts.name}
+      ref={section}
+      tabIndex={-1}
+      title={node.name}
       variant="card"
-      // The node's state beside its name, with the mark its box draws, so the panel opens on the answer.
       actions={
-        <span className={canvas.state}>
-          <span className={canvas.mark} data-kind={facts.mark} aria-hidden="true" />
-          <StatusBadge tone={facts.liveness.tone}>{facts.liveness.label}</StatusBadge>
+        <span className={canvas.panelState}>
+          <span className={canvas.mark} data-kind={node.mark ?? 'none'} aria-hidden="true" />
+          <StatusBadge tone={toneBadge(node.tone)}>{node.state}</StatusBadge>
+          <Button size="xs" variant="default" onClick={onClose}>
+            Close
+          </Button>
         </span>
       }
     >
-      <DescriptionList items={items(facts, now)} label="Node facts" />
-      {facts.manageable ? null : (
-        <div>
+      {node.reason ? <Text size="sm">{node.reason}</Text> : null}
+      <DescriptionList items={items(graph, node)} label="Node facts" />
+      {node.measures.length > 0 ? (
+        <Section title="Load" headingLevel={3}>
+          <div className={classes.measures}>
+            {node.measures.map((m) => (
+              <MeasureRow key={m.key} measure={m} full />
+            ))}
+          </div>
+        </Section>
+      ) : null}
+      {node.links.length > 0 ? (
+        <Section title="Go to" headingLevel={3}>
+          <ul className={classes.links}>
+            {node.links.map((link) => {
+              const target = clusterTarget(clusterId, link.path);
+              return (
+                <li key={link.path}>
+                  <Link to={target.to} search={target.search} className={linkClasses.link}>
+                    {link.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      ) : null}
+      {node.actions.map((action) => (
+        <div key={action.key}>
           <Button size="xs" variant="default" onClick={onAddManagementUrl}>
-            Add a management URL
+            {action.label}
           </Button>
         </div>
-      )}
-      <Section title="Its pair" headingLevel={3}>
-        <OutcomeSummary
-          verdict={verdict}
-          verdictTone={tone}
-          total={`${logical.endpoints.length} ${logical.endpoints.length === 1 ? 'node' : 'nodes'}`}
-          rows={logical.endpoints.map((e) => {
-            const f = nodeFacts(e, logical);
-            return {
-              key: e.id,
-              name: f.name,
-              status: f.liveness.label,
-              tone: f.liveness.tone,
-              detail: f.lastError,
-            };
-          })}
-        />
-      </Section>
+      ))}
     </Section>
   );
 }

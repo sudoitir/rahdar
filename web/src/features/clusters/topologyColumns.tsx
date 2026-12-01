@@ -1,115 +1,125 @@
 import { Ago } from '../../kernel/time/Ago.tsx';
-import type { Column } from '../../ui/table/index.ts';
-import { lastSeenWords, type NodeFacts } from './nodeFacts.ts';
+import type { Column, ColumnKind, ColumnPriority } from '../../ui/table/index.ts';
+import type { GraphColumn, GraphFact, GraphMeasure, GraphNode, TopologyGraph } from './api.ts';
+import { factOf, factWords, measureValueWords, NOT_REPORTED, placingGroup } from './graphFacts.ts';
 
-/** The version, with its flag in brackets when it has one. */
-function versionCell(facts: NodeFacts): string {
-  if (!facts.version) return 'Unknown';
-  const flag = facts.versionFlag ? ` (${facts.versionFlag})` : '';
-  return `${facts.version}${flag}`;
+/** The table's priorities have three steps; the topology's four fold the middle two together. */
+const PRIORITY: Record<GraphColumn['priority'], ColumnPriority> = {
+  essential: 'essential',
+  high: 'high',
+  normal: 'high',
+  low: 'low',
+};
+
+/** One row of the table: a node, with the group that places it. */
+export interface TopologyRow {
+  node: GraphNode;
+  group: string;
 }
 
-const NOT_REPORTED = 'Not reported';
+export function rowsOf(graph: TopologyGraph): TopologyRow[] {
+  return graph.nodes.map((node) => ({ node, group: placingGroup(graph, node)?.label ?? '' }));
+}
+
+const sortValue = (fact: GraphFact | undefined): string | number => fact?.sort ?? fact?.value ?? '';
+
+/** A time fact is aged against `now`; its raw timestamp is what sorts. */
+function factColumn(column: GraphColumn, now: number): Column<TopologyRow> {
+  const sortable = column.key.replaceAll(/[^A-Za-z0-9]/g, '');
+  const timestamp = (row: TopologyRow) => {
+    const value = sortValue(factOf(row.node, column.key));
+    return typeof value === 'number' ? value : Date.parse(String(value));
+  };
+  return {
+    id: `fact-${column.key}`,
+    header: column.label,
+    accessor: (row) => factWords(factOf(row.node, column.key)),
+    cell:
+      column.kind === 'time'
+        ? (row) => {
+            const at = timestamp(row);
+            return Number.isFinite(at) ? <Ago at={new Date(at).toISOString()} now={now} /> : <>{NOT_REPORTED}</>;
+          }
+        : undefined,
+    kind: column.kind as ColumnKind,
+    priority: PRIORITY[column.priority],
+    sortKey: `fact${sortable}`,
+  };
+}
+
+/** The measures any node reports, in the order the nodes first state them. */
+function measureColumns(graph: TopologyGraph): Array<Pick<GraphMeasure, 'key' | 'label'>> {
+  const seen = new Map<string, Pick<GraphMeasure, 'key' | 'label'>>();
+  for (const node of graph.nodes)
+    for (const m of node.measures) if (!seen.has(m.key)) seen.set(m.key, { key: m.key, label: m.label });
+  return [...seen.values()];
+}
+
+const measureOf = (row: TopologyRow, key: string) => row.node.measures.find((m) => m.key === key);
 
 /**
- * The topology table's columns: the same facts the graph's boxes and the side panel state, one row per
- * endpoint. The node identifies a row and is never hidden; the facts that say whether it is well come
- * next, and the version, the address, when it last answered and its NodeID go first when the window is
- * narrow. `now` ages "Last seen", so a view builds its columns again when its clock ticks.
+ * The topology table's columns: the node, its state, its role and group, one column for every load figure
+ * any node reports, then the fact columns the server declares. The same words as the box and the panel.
+ * The node identifies a row and is never hidden; `now` ages a time fact, so a view builds its columns again
+ * when its clock ticks.
  */
-export function topologyColumns(now: number): Column<NodeFacts>[] {
+export function topologyColumns(graph: TopologyGraph, now: number): Column<TopologyRow>[] {
   return [
     {
       id: 'node',
       header: 'Node',
-      accessor: (f) => f.name,
+      accessor: (r) => r.node.name,
       kind: 'identifier',
       priority: 'essential',
       sortKey: 'node',
     },
     {
-      id: 'role',
-      header: 'Role',
-      accessor: (f) => f.role,
-      kind: 'status',
-      priority: 'high',
-      sortKey: 'role',
-    },
-    {
-      id: 'pair',
-      header: 'Pair',
-      accessor: (f) => f.pair,
+      id: 'state',
+      header: 'State',
+      accessor: (r) => r.node.state,
       kind: 'text',
-      priority: 'high',
-      sortKey: 'pair',
+      priority: 'essential',
+      sortKey: 'state',
     },
-    {
-      id: 'liveness',
-      header: 'Liveness',
-      accessor: (f) => f.liveness.text,
+    { id: 'role', header: 'Role', accessor: (r) => r.node.role, kind: 'status', priority: 'high', sortKey: 'role' },
+    { id: 'group', header: 'Group', accessor: (r) => r.group, kind: 'text', priority: 'high', sortKey: 'group' },
+    ...measureColumns(graph).map((m): Column<TopologyRow> => ({
+      id: `measure-${m.key}`,
+      header: m.label,
+      accessor: (r) => {
+        const measure = measureOf(r, m.key);
+        return measure ? measureValueWords(measure) : NOT_REPORTED;
+      },
       kind: 'text',
-      priority: 'high',
-      sortKey: 'liveness',
-    },
-    {
-      id: 'version',
-      header: 'Version',
-      accessor: versionCell,
-      kind: 'status',
       priority: 'low',
-      sortKey: 'version',
-    },
-    {
-      id: 'address',
-      header: 'Address',
-      accessor: (f) => f.address ?? NOT_REPORTED,
-      kind: 'code',
-      priority: 'low',
-      sortKey: 'address',
-    },
-    {
-      id: 'seen',
-      header: 'Last seen',
-      accessor: (f) => lastSeenWords(f.lastSeenAt, now).relative,
-      cell: (f) =>
-        f.lastSeenAt ? <Ago at={f.lastSeenAt} now={now} /> : <>{lastSeenWords(f.lastSeenAt, now).relative}</>,
-      kind: 'time',
-      priority: 'low',
-      sortKey: 'seen',
-    },
-    {
-      id: 'nodeId',
-      header: 'Node ID',
-      accessor: (f) => f.artemisNodeId ?? NOT_REPORTED,
-      kind: 'identifier',
-      priority: 'low',
-      sortKey: 'nodeid',
-    },
+      sortKey: `measure${m.key}`,
+    })),
+    ...graph.columns.map((c) => factColumn(c, now)),
   ];
 }
 
-const SORT: Record<string, (f: NodeFacts) => string | number> = {
-  node: (f) => f.name,
-  role: (f) => f.role,
-  pair: (f) => f.pair,
-  liveness: (f) => f.liveness.text,
-  version: (f) => f.version ?? '',
-  address: (f) => f.address ?? '',
-  // The most recent answer is the largest; a node that never answered sorts as the oldest.
-  seen: (f) => (f.lastSeenAt ? Date.parse(f.lastSeenAt) : 0),
-  nodeid: (f) => f.artemisNodeId ?? '',
-};
-
 /** The rows in the order `sort` asks for (a column's `sortKey`, `-` for descending); the graph's order when there is none. */
-export function sortTopology(rows: NodeFacts[], sort: string | undefined): NodeFacts[] {
+export function sortTopology(rows: TopologyRow[], graph: TopologyGraph, sort: string | undefined): TopologyRow[] {
   const key = sort?.replace(/^-/, '');
-  const by = key ? SORT[key] : undefined;
+  if (!key) return rows;
+  const fact = graph.columns.find((c) => `fact${c.key.replaceAll(/[^A-Za-z0-9]/g, '')}` === key);
+  let by: ((r: TopologyRow) => string | number) | undefined;
+  if (fact) by = (r) => sortValue(factOf(r.node, fact.key));
+  else if (key.startsWith('measure')) by = (r) => measureOf(r, key.slice('measure'.length))?.value ?? -1;
+  else
+    by = {
+      node: (r: TopologyRow) => r.node.name,
+      state: (r: TopologyRow) => r.node.state,
+      role: (r: TopologyRow) => r.node.role,
+      group: (r: TopologyRow) => r.group,
+    }[key];
   if (!by) return rows;
   const dir = sort?.startsWith('-') ? -1 : 1;
+  const value = by;
   return [...rows].sort((a, b) => {
-    const x = by(a);
-    const y = by(b);
+    const x = value(a);
+    const y = value(b);
     const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
-    return dir * order || a.name.localeCompare(b.name);
+    return dir * order || a.node.name.localeCompare(b.node.name);
   });
 }

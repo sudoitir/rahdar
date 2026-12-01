@@ -1,20 +1,21 @@
-import { useMemo, useState } from 'react';
-import { SegmentedControl } from '@mantine/core';
+import { useRef, useState } from 'react';
+import { Button, SegmentedControl } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { useServerNow } from '../../kernel/time/time.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { AddManagementUrl } from './AddManagementUrl.tsx';
-import { useHealth, useTopology, type HealthView, type TopologyView as Topology } from './api.ts';
-import { layout } from './layout.ts';
-import { allNodeFacts } from './nodeFacts.ts';
+import { useTopologyGraph, type TopologyGraph } from './api.ts';
+import { AttentionSection } from './AttentionSection.tsx';
+import { factOf } from './graphFacts.ts';
+import { HealthStrip } from './HealthStrip.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
-import { TopologyCanvas } from './TopologyCanvas.tsx';
+import { TopologyCanvas, type CanvasHandle } from './TopologyCanvas.tsx';
+import { TopologyNotices } from './TopologyNotices.tsx';
 import { TopologyTable } from './TopologyTable.tsx';
 import type { TopologySearch } from './topologySearch.ts';
 import styles from './Topology.module.css';
@@ -32,65 +33,58 @@ function failureOf(query: { data: unknown; error: unknown; failureCount: number;
 }
 
 /**
- * The topology of a cluster: which nodes it has, which is serving, which stands behind it, and whether
- * any pair is in trouble, every state in words. The graph and the table state the same facts
- * (`nodeFacts`); the chosen node and the view live in the address.
+ * The topology of a cluster of any system: a health strip in words, the nodes as boxes in their groups with the
+ * lines between them, the chosen node's panel, a table that states the same facts, and what needs attention.
+ * Everything is read from one neutral model the server derives, so the diagram, the panel and the table cannot
+ * disagree. The chosen node and the view live in the address.
  */
 export function TopologyView() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const search = useSearch({ strict: false }) as TopologySearch;
   const navigate = useNavigate();
-  const topology = useTopology(clusterId);
-  const health = useHealth(clusterId);
+  const topology = useTopologyGraph(clusterId);
 
   const setSearch: SetSearch = (patch) => {
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
   };
-  const failure = failureOf(topology) ?? failureOf(health);
+  const failure = failureOf(topology);
   const view = search.view ?? 'graph';
+  const graph = topology.data;
 
   let body;
   if (failure) {
-    body = (
-      <ErrorState
-        error={failure}
-        onRetry={() => {
-          void topology.refetch();
-          void health.refetch();
-        }}
-      />
-    );
-  } else if (topology.data === undefined || health.data === undefined) {
+    body = <ErrorState error={failure} onRetry={() => void topology.refetch()} />;
+  } else if (graph === undefined) {
     body = (
       <div className={styles.loading}>
         <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />
       </div>
     );
-  } else if (topology.data.nodes.length === 0) {
+  } else if (graph.strip.answered === 0 && graph.nodes.length === 0) {
     body = (
       <EmptyState
         kind="empty"
-        title="No node has answered yet"
-        description="Rahdar learns the topology from the first broker it reaches. Nothing has answered on this cluster's seed address yet, so there is nothing to draw. Rahdar keeps looking and lists the nodes here as they answer."
+        title="No node has answered"
+        description={
+          graph.incompleteReason ??
+          "Nothing has answered on this cluster's address yet, so there is nothing to draw. Rahdar keeps looking and lists the nodes here as they answer."
+        }
+        action={
+          <Button size="xs" variant="default" onClick={() => void topology.refetch()}>
+            Retry
+          </Button>
+        }
       />
     );
   } else {
-    body = (
-      <TopologyBody
-        clusterId={clusterId}
-        topology={topology.data}
-        health={health.data}
-        search={search}
-        setSearch={setSearch}
-      />
-    );
+    body = <TopologyBody clusterId={clusterId} graph={graph} search={search} setSearch={setSearch} />;
   }
 
   return (
     <Page>
       <PageHeader
         title="Topology"
-        description="The nodes of this cluster, which one is serving, which stands behind it, and whether every pair is in step."
+        description="The nodes of this cluster in their groups, how each is, and what needs attention."
         actions={
           <SegmentedControl
             size="xs"
@@ -109,68 +103,100 @@ export function TopologyView() {
   );
 }
 
-/** The graph or the table, beside the panel of the chosen node. */
+/** The strip and notices, the graph or the table beside the panel of the chosen node, and what needs attention. */
 function TopologyBody({
   clusterId,
-  topology,
-  health,
+  graph,
   search,
   setSearch,
-}: Readonly<{
-  clusterId: string;
-  topology: Topology;
-  health: HealthView;
-  search: TopologySearch;
-  setSearch: SetSearch;
-}>) {
+}: Readonly<{ clusterId: string; graph: TopologyGraph; search: TopologySearch; setSearch: SetSearch }>) {
   useDisplayZone();
-  const now = useServerNow(5_000);
+  const canvas = useRef<CanvasHandle>(null);
   const [addingFor, setAddingFor] = useState<string | null>(null);
-  const model = useMemo(() => layout(topology, health), [topology, health]);
-  const nodes = useMemo(() => allNodeFacts(topology), [topology]);
+  // The node whose panel was opened by a key, so focus moves into it; a pointer leaves focus where it is.
+  const [byKeyboard, setByKeyboard] = useState<string | null>(null);
   const selectedId = search.node ?? null;
-  const select = (nodeId: string | null) => setSearch({ node: nodeId ?? undefined });
+  const node = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined;
+  const adding = addingFor ? graph.nodes.find((n) => n.id === addingFor) : undefined;
 
-  const logical = selectedId ? topology.nodes.find((n) => n.endpoints.some((e) => e.id === selectedId)) : undefined;
-  const facts = nodes.find((f) => f.id === selectedId);
-  const endpoint = addingFor ? topology.nodes.flatMap((n) => n.endpoints).find((e) => e.id === addingFor) : undefined;
+  const select = (nodeId: string | null, viaKeyboard = false) => {
+    setByKeyboard(viaKeyboard ? nodeId : null);
+    setSearch({ node: nodeId ?? undefined });
+  };
+  const close = () => {
+    const id = selectedId;
+    select(null);
+    if (id) canvas.current?.focusNode(id);
+  };
 
   let panel;
   if (!selectedId) panel = <NodePanelPlaceholder />;
-  else if (facts && logical) {
-    panel = <NodePanel facts={facts} logical={logical} now={now} onAddManagementUrl={() => setAddingFor(facts.id)} />;
+  else if (node) {
+    panel = (
+      <NodePanel
+        key={node.id}
+        graph={graph}
+        node={node}
+        clusterId={clusterId}
+        focusOnOpen={byKeyboard === node.id}
+        onAddManagementUrl={() => setAddingFor(node.id)}
+        onClose={close}
+      />
+    );
   } else panel = <NodePanelMissing onClear={() => select(null)} />;
 
   return (
-    <div className={styles.body}>
-      <div className={styles.main}>
-        {search.view === 'table' ? (
-          <div className={styles.tableFrame}>
-            <TopologyTable
-              nodes={nodes}
+    <div className={styles.stack}>
+      <HealthStrip strip={graph.strip} />
+      <TopologyNotices graph={graph} />
+      <div className={styles.body}>
+        <div className={styles.main}>
+          {search.view === 'table' ? (
+            <div className={styles.tableFrame}>
+              <TopologyTable
+                graph={graph}
+                selectedId={selectedId}
+                sort={search.sort}
+                onSortChange={(sort) => setSearch({ sort })}
+                onSelect={(id) => select(id)}
+              />
+            </div>
+          ) : (
+            <TopologyCanvas
+              graph={graph}
+              clusterId={clusterId}
               selectedId={selectedId}
-              sort={search.sort}
-              onSortChange={(sort) => setSearch({ sort })}
               onSelect={select}
+              onShowTable={() => setSearch({ view: 'table' })}
+              handle={canvas}
             />
-          </div>
-        ) : (
-          <TopologyCanvas
-            model={model}
-            clusterId={clusterId}
-            selectedId={selectedId}
-            onSelect={select}
-            onShowTable={() => setSearch({ view: 'table' })}
-          />
-        )}
+          )}
+        </div>
+        <aside
+          className={styles.aside}
+          aria-label="Chosen node"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !selectedId) return;
+            event.preventDefault();
+            close();
+          }}
+        >
+          {panel}
+        </aside>
       </div>
-      <aside className={styles.aside} aria-label="Chosen node">
-        {panel}
-      </aside>
+      <AttentionSection graph={graph} clusterId={clusterId} />
       <AddManagementUrl
         clusterId={clusterId}
-        endpoint={endpoint ?? null}
-        opened={addingFor !== null}
+        endpoint={
+          adding
+            ? {
+                id: adding.endpointIds[0] ?? adding.id,
+                name: adding.name,
+                coreUrl: factOf(adding, 'address')?.value ?? null,
+              }
+            : null
+        }
+        opened={adding !== undefined}
         onClose={() => setAddingFor(null)}
       />
     </div>

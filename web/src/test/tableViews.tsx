@@ -3,8 +3,8 @@ import type { ReactElement } from 'react';
 import { DataTable, type Column, type ColumnKind, type ColumnPriority } from '../ui/table/index.ts';
 import { AUTO } from '../kernel/time/timezone.ts';
 import { auditColumns } from '../features/audit/columns.tsx';
-import { nodeFacts, type NodeFacts } from '../features/clusters/nodeFacts.ts';
-import { topologyColumns } from '../features/clusters/topologyColumns.tsx';
+import { topologyColumns, type TopologyRow } from '../features/clusters/topologyColumns.tsx';
+import { ARTEMIS_BEHIND } from './topologyGraphs.ts';
 import { routeColumns } from '../features/routing/columns.ts';
 import { eventColumns } from '../features/events/columns.ts';
 import { healthColumns, storeColumns } from '../features/lifecycle/columns.ts';
@@ -18,7 +18,6 @@ import { resourceColumns } from '../features/resources/columns.tsx';
 import { resultColumns } from '../features/sql/columns.ts';
 import { transferColumns } from '../features/transfer/columns.ts';
 import type { AuditEventView } from '../features/audit/api.ts';
-import type { LogicalNodeView, NodeEndpointView } from '../features/clusters/api.ts';
 import type { BrokerEventView } from '../features/events/api.ts';
 import type { BulkItemView, BulkRunView } from '../features/bulk/api.ts';
 import type { ConsumerHealthView } from '../features/triage/api.ts';
@@ -103,35 +102,23 @@ function num(f: Fixture, value: number): number {
   return f === 'normal' ? value : value * 1_000_003;
 }
 
-/** Six nodes in the states the table words: serving, in step, stopped and not caught up, unreachable, and not polled. */
-const topologyNode = (f: Fixture, i: number): NodeFacts => {
-  const id = ident(f, 'node-id', i);
-  const endpoint: NodeEndpointView = {
-    id: `endpoint-${i}`,
-    name: name(f, 'broker', i),
-    artemisNodeId: id,
-    jolokiaUrl: `http://${name(f, 'broker', i)}:8161/jolokia`,
-    coreUrl: `${name(f, 'broker', i)}:61616`,
-    haRole: i % 2 ? 'BACKUP' : 'PRIMARY',
-    state: i === 3 ? 'STOPPED' : 'STARTED',
-    active: i % 2 === 0,
-    replicaSync: i % 2 ? i !== 3 : null,
-    version: '2.44.0',
-    versionSupport: i === 4 ? 'NEWER_THAN_TESTED' : 'SUPPORTED',
-    lastError: i === 4 ? 'Connection refused: no further information' : null,
-    lastSeenAt: at(i),
-    urlSource: null,
-    urlProblem: null,
-    coreUrlManual: false,
-    manageable: i !== 5,
+/** Six nodes in the states the table words, each from the neutral topology's nodes with its own name and node id. */
+const topologyNode = (f: Fixture, i: number): TopologyRow => {
+  const source = ARTEMIS_BEHIND.nodes[i % ARTEMIS_BEHIND.nodes.length];
+  const label = name(f, 'broker', i);
+  const node = {
+    ...source,
+    id: `node-${i}`,
+    name: label,
+    facts: source.facts.map((fact) =>
+      fact.key === 'nodeId'
+        ? { ...fact, value: ident(f, 'node-id', i) }
+        : fact.key === 'address'
+          ? { ...fact, value: `${label}:61616` }
+          : fact,
+    ),
   };
-  const logical: LogicalNodeView = {
-    artemisNodeId: id,
-    splitBrain: 'NONE',
-    replicationBehind: i === 3,
-    endpoints: [endpoint],
-  };
-  return nodeFacts(endpoint, logical);
+  return { node, group: 'Node ' + ident(f, 'node-id', i >> 1) };
 };
 
 const ROWS = [0, 1, 2, 3, 4, 5];
@@ -944,11 +931,21 @@ export const VIEWS: TableView_[] = [
   view({
     name: 'topology',
     label: 'Nodes',
-    columns: topologyColumns(Date.parse('2026-09-30T14:10:00Z')),
+    columns: topologyColumns(ARTEMIS_BEHIND, Date.parse('2026-09-30T14:10:00Z')),
     rows: (f) => ROWS.map((i) => topologyNode(f, i)),
-    rowKey: (r) => r.id,
-    identifiers: ['node', 'nodeId'],
-    visible1280: ['node', 'role', 'pair', 'liveness', 'version', 'address', 'seen', 'nodeId'],
+    rowKey: (r) => r.node.id,
+    identifiers: ['node'],
+    visible1280: [
+      'node',
+      'state',
+      'role',
+      'group',
+      'measure-memory',
+      'measure-disk',
+      'measure-connections',
+      'measure-uptime',
+      'fact-version',
+    ],
   }),
   ...(
     [

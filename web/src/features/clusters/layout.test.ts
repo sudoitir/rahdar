@@ -1,682 +1,180 @@
 import { describe, expect, it } from 'vitest';
 
+import type { TopologyGraph } from './api.ts';
+import { DENSE_THRESHOLD, LABEL_EDGE_LIMIT, drawEdges, layout, NODE_W, OFFSET_DX } from './layout.ts';
 import {
-  layout,
-  isBrokerNode,
-  LIVE_Y,
-  BACKUP_Y,
-  GROUP_PAD,
-  DENSE_THRESHOLD,
-  COL_W,
-  NODE_H,
-  NODE_W,
-  OFFSET_DX,
-} from './layout.ts';
-import type { Node } from '@xyflow/react';
-import type { BrokerNodeData, TopologyLayout } from './layout.ts';
-import type { HealthView, NodeEndpointView, TopologyView } from './api.ts';
+  ARTEMIS_BEHIND,
+  ARTEMIS_HEALTHY,
+  ARTEMIS_SPLIT,
+  KAFKA_RACKS,
+  RABBIT_ALARM,
+  RABBIT_SPLIT,
+  edge,
+  graph,
+  measure,
+  node,
+} from '../../test/topologyGraphs.ts';
 
-function endpoint(over: Partial<NodeEndpointView>): NodeEndpointView {
-  return {
-    id: over.id ?? crypto.randomUUID(),
-    name: over.name ?? 'node',
-    artemisNodeId: over.artemisNodeId ?? 'NID',
-    jolokiaUrl: over.jolokiaUrl ?? 'http://node:8161/jolokia',
-    coreUrl: over.coreUrl ?? 'node:61616',
-    haRole: over.haRole ?? 'PRIMARY',
-    state: over.state ?? 'STARTED',
-    active: over.active ?? false,
-    replicaSync: over.replicaSync ?? null,
-    version: over.version ?? '2.44.0',
-    versionSupport: over.versionSupport ?? 'SUPPORTED',
-    lastError: over.lastError ?? null,
-    lastSeenAt: over.lastSeenAt ?? new Date().toISOString(),
-    urlSource: 'SEED',
-    urlProblem: null,
-    coreUrlManual: false,
-    manageable: over.manageable ?? true,
-  };
-}
+const slot = (g: TopologyGraph, id: string) => layout(g).slots.get(id)!;
+const frames = (g: TopologyGraph) => layout(g).nodes.filter((n) => n.type === 'frame');
 
-function topo(...nodes: TopologyView['nodes']): TopologyView {
-  return { clusterId: 'c', nodes };
-}
-
-function health(over: Partial<HealthView> = {}): HealthView {
-  return {
-    clusterId: 'c',
-    level: over.level ?? 'OK',
-    liveEndpointNames: over.liveEndpointNames ?? [],
-    splitBrain: over.splitBrain ?? 'NONE',
-    replicationBehind: over.replicationBehind ?? false,
-    notes: over.notes ?? [],
-    credentialRejections: [],
-  };
-}
-
-/** Endpoint boxes only — the pair groups that contain them are filtered out. */
-function boxes(model: TopologyLayout): Node<BrokerNodeData>[] {
-  return model.nodes.filter(isBrokerNode);
-}
-
-function groups(model: TopologyLayout) {
-  return model.nodes.filter((n) => !isBrokerNode(n));
-}
-
-function box(model: TopologyLayout, id: string): Node<BrokerNodeData> {
-  return boxes(model).find((n) => n.id === id)!;
-}
-
-describe('topology layout', () => {
-  it('a healthy pair: live above the axis, standby below, solid edge', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', haRole: 'PRIMARY', active: true }),
-          endpoint({ id: 'b', name: 'backup', haRole: 'BACKUP', active: false, replicaSync: true }),
-        ],
-      }),
-      health(),
-    );
-
-    const live = box(model, 'p');
-    const standby = box(model, 'b');
-    expect(live.position.y).toBe(LIVE_Y);
-    expect(standby.position.y).toBe(BACKUP_Y);
-    expect(model.edges).toHaveLength(1);
-    expect(model.edges[0].style?.strokeDasharray).toBeUndefined();
-    expect(groups(model)).toHaveLength(1);
-    expect(groups(model)[0].data.axisStatus).toBe('ok');
+describe('layout', () => {
+  it('keeps every box where it is when only figures, words and tones change', () => {
+    const changed: TopologyGraph = {
+      ...KAFKA_RACKS,
+      observedAt: '2026-12-01T03:05:00Z',
+      nodes: KAFKA_RACKS.nodes.map((n) => ({
+        ...n,
+        tone: 'warn',
+        state: 'Serving, busy',
+        measures: n.measures.map((m) => ({ ...m, value: m.value == null ? null : m.value + 7 })),
+      })),
+    };
+    const before = layout(KAFKA_RACKS);
+    const after = layout(changed);
+    expect([...after.slots]).toEqual([...before.slots]);
+    expect(after.columns).toEqual(before.columns);
   });
 
-  it('sizes every box and group up front, so nothing is clamped before React Flow measures it', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [endpoint({ id: 'p', active: true }), endpoint({ id: 'b', active: false })],
-      }),
-      health(),
-    );
-    expect(boxes(model).every((n) => n.width === NODE_W && n.height === NODE_H)).toBe(true);
-    expect(groups(model).every((n) => n.width !== undefined && n.height !== undefined)).toBe(true);
+  it('places the same nodes the same whatever order the server lists them in', () => {
+    const reversed = {
+      ...KAFKA_RACKS,
+      nodes: [...KAFKA_RACKS.nodes].reverse(),
+      groups: [...KAFKA_RACKS.groups].reverse(),
+    };
+    expect([...layout(reversed).slots].sort()).toEqual([...layout(KAFKA_RACKS).slots].sort());
   });
 
-  it('keeps the replication edge id when a failover swaps the boxes', () => {
-    const pair = (pActive: boolean) =>
-      layout(
-        topo({
-          artemisNodeId: 'NID',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [endpoint({ id: 'p', active: pActive }), endpoint({ id: 'b', active: !pActive })],
-        }),
-        health(),
-      );
-    const before = pair(true);
-    const after = pair(false);
-    expect(after.edges.map((e) => e.id)).toEqual(before.edges.map((e) => e.id));
-    expect([before.edges[0].source, after.edges[0].source]).toEqual(['p', 'b']);
+  it('stacks a pair with the serving box above its standby, and draws one frame per pair', () => {
+    const live = slot(ARTEMIS_HEALTHY, 'artemis:broker:a1');
+    const standby = slot(ARTEMIS_HEALTHY, 'artemis:broker:a2');
+    expect(live.x).toBe(standby.x);
+    expect(live.y).toBeLessThan(standby.y);
+    expect(frames(ARTEMIS_HEALTHY).map((f) => f.id)).toEqual(['frame:pair:NID-A', 'frame:pair:NID-B']);
   });
 
-  it('replication behind: dashed edge, offset standby, behind axis', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: true,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', haRole: 'PRIMARY', active: true }),
-          endpoint({ id: 'b', name: 'backup', haRole: 'BACKUP', active: false, replicaSync: false }),
-        ],
-      }),
-      health({ level: 'DEGRADED', replicationBehind: true }),
-    );
-
-    expect(model.edges[0].style?.strokeDasharray).toBe('6 4');
-    expect(box(model, 'b').data.offset).toBe(true);
-    // The offset is in the position, so the box's handles and its edge move with it.
-    expect(box(model, 'b').position.x).toBe(box(model, 'p').position.x + OFFSET_DX);
-    expect(box(model, 'b').position.x + NODE_W).toBeLessThanOrEqual(groups(model)[0].width!);
-    expect(box(model, 'b').data.kind).toBe('behind');
-    expect(groups(model)[0].data.axisStatus).toBe('behind');
+  it('sets a standby that is behind off to the inline end, and keeps it in its column', () => {
+    const healthy = slot(ARTEMIS_HEALTHY, 'artemis:broker:a2');
+    const behind = slot(ARTEMIS_BEHIND, 'artemis:broker:a2');
+    expect(behind.x - healthy.x).toBe(OFFSET_DX);
+    expect(behind.column).toBe(healthy.column);
   });
 
-  it('split-brain critical: both boxes above the axis, no edge', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'CRITICAL',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', haRole: 'PRIMARY', active: true }),
-          endpoint({ id: 'b', name: 'backup', haRole: 'PRIMARY', active: true }),
-        ],
-      }),
-      health({ level: 'CRITICAL', splitBrain: 'CRITICAL' }),
-    );
-
-    expect(boxes(model)).toHaveLength(2);
-    expect(boxes(model).every((n) => n.position.y === LIVE_Y)).toBe(true);
-    expect(model.edges).toHaveLength(0);
-    expect(groups(model)).toHaveLength(1);
-    expect(groups(model)[0].data.axisStatus).toBe('critical');
+  it('puts the two serving boxes of a split brain side by side in one frame', () => {
+    const a = slot(ARTEMIS_SPLIT, 'artemis:broker:a1');
+    const b = slot(ARTEMIS_SPLIT, 'artemis:broker:a2');
+    expect(a.y).toBe(b.y);
+    expect(b.x).toBeGreaterThan(a.x + NODE_W - 1);
+    expect(frames(ARTEMIS_SPLIT)).toHaveLength(1);
   });
 
-  it('unmanaged backup: a box like any other, marked as not polled', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', haRole: 'PRIMARY', active: true }),
-          endpoint({
-            id: 'b',
-            name: 'backup:61616',
-            haRole: 'BACKUP',
-            active: false,
-            jolokiaUrl: null,
-            manageable: false,
-          }),
-        ],
-      }),
-      health(),
-    );
-
-    const backup = box(model, 'b');
-    expect(backup.type).toBe('broker');
-    expect(backup.data).toMatchObject({ kind: 'unmanaged', liveness: 'Not polled' });
+  it('makes each rack and the quorum a column, and a cluster a row of boxes', () => {
+    const rackA = slot(KAFKA_RACKS, 'kafka:broker:1');
+    expect(slot(KAFKA_RACKS, 'kafka:broker:2').x).toBe(rackA.x);
+    expect(slot(KAFKA_RACKS, 'kafka:broker:3').x).toBeGreaterThan(rackA.x);
+    expect(slot(KAFKA_RACKS, 'kafka:controller:9').x).toBeGreaterThan(slot(KAFKA_RACKS, 'kafka:broker:3').x);
+    const row = [1, 2, 3].map((i) => slot(RABBIT_ALARM, `rabbitmq:node:rabbit@r${i}`));
+    expect(new Set(row.map((s) => s.y)).size).toBe(1);
+    expect(row[0].x).toBeLessThan(row[1].x);
   });
 
-  it('one group per logical node, and every box is its child', () => {
-    const model = layout(
-      topo(
-        {
-          artemisNodeId: 'NID-A',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [
-            endpoint({ id: 'a1', name: 'a-primary', active: true }),
-            endpoint({ id: 'a2', name: 'a-backup', active: false, replicaSync: true }),
-          ],
-        },
-        {
-          artemisNodeId: 'NID-B',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [endpoint({ id: 'b1', name: 'b-primary', active: true })],
-        },
-      ),
-      health(),
-    );
-
-    expect(groups(model)).toHaveLength(2);
-    expect(groups(model).map((g) => g.id)).toEqual(['pair:NID-A', 'pair:NID-B']);
-    expect(box(model, 'a1').parentId).toBe('pair:NID-A');
-    expect(box(model, 'a2').parentId).toBe('pair:NID-A');
-    expect(box(model, 'b1').parentId).toBe('pair:NID-B');
-    expect(boxes(model).every((n) => n.extent === 'parent')).toBe(true);
+  it('puts outside nodes in the last frame, on the far side', () => {
+    const outside = slot(RABBIT_SPLIT, 'ext:eu.example.com:5672');
+    for (const n of RABBIT_SPLIT.nodes.filter((x) => x.kind !== 'external'))
+      expect(slot(RABBIT_SPLIT, n.id).x).toBeLessThan(outside.x);
   });
 
-  it('a parent always precedes its children in the node array', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', active: true }),
-          endpoint({ id: 'b', name: 'backup', active: false, replicaSync: true }),
-        ],
-      }),
-      health(),
-    );
-
-    const groupIndex = model.nodes.findIndex((n) => n.id === 'pair:NID');
-    const childIndexes = ['p', 'b'].map((id) => model.nodes.findIndex((n) => n.id === id));
-    expect(groupIndex).toBeGreaterThanOrEqual(0);
-    expect(childIndexes.every((i) => i > groupIndex)).toBe(true);
-  });
-
-  it('split-brain: both boxes sit above the group axis, inside one group', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'CRITICAL',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', active: true }),
-          endpoint({ id: 'b', name: 'backup', active: true }),
-        ],
-      }),
-      health({ level: 'CRITICAL', splitBrain: 'CRITICAL' }),
-    );
-
-    expect(groups(model)).toHaveLength(1);
-    expect(boxes(model).every((n) => n.parentId === 'pair:NID')).toBe(true);
-    expect(boxes(model).every((n) => n.position.y === LIVE_Y)).toBe(true);
-    // The group widens to hold both boxes rather than letting one escape it.
-    const width = groups(model)[0].width!;
-    const rightmost = Math.max(...boxes(model).map((n) => n.position.x));
-    expect(width).toBeGreaterThan(rightmost + GROUP_PAD);
-  });
-
-  it('a lone unmanaged endpoint still produces a group', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: null,
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [endpoint({ id: 'x', name: 'broker-2:61616', jolokiaUrl: null, manageable: false })],
-      }),
-      health(),
-    );
-
-    expect(groups(model)).toHaveLength(1);
-    expect(boxes(model)).toHaveLength(1);
-    expect(box(model, 'x').parentId).toBe(groups(model)[0].id);
-    expect(box(model, 'x').data.kind).toBe('unmanaged');
-  });
-
-  it('the screen-reader summary carries the cluster-level roll-up', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: true,
-        endpoints: [
-          endpoint({ id: 'p', name: 'primary', active: true }),
-          endpoint({ id: 'b', name: 'backup', active: false, replicaSync: false }),
-        ],
-      }),
-      health({ level: 'DEGRADED', replicationBehind: true }),
-    );
-
-    expect(model.summary).toContain('Replication is not caught up');
-  });
-
-  it('a node outside the supported range says so in words, to sighted and screen-reader users alike', () => {
-    const model = layout(
-      topo(
-        {
-          artemisNodeId: 'A',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [
-            endpoint({ id: 'old', name: 'old', active: true, version: '2.31.2', versionSupport: 'BELOW_MINIMUM' }),
-          ],
-        },
-        {
-          artemisNodeId: 'B',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [
-            endpoint({ id: 'new', name: 'new', active: true, version: '2.60.0', versionSupport: 'NEWER_THAN_TESTED' }),
-          ],
-        },
-        {
-          artemisNodeId: 'C',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [endpoint({ id: 'ok', name: 'ok', active: true })],
-        },
-      ),
-      health(),
-    );
-
-    expect(box(model, 'old').data.versionFlag).toBe('unsupported');
-    expect(box(model, 'old').data.sentence).toContain('Artemis 2.31.2, unsupported release');
-    expect(box(model, 'new').data.versionFlag).toBe('untested');
-    expect(box(model, 'new').data.sentence).toContain('newer release than Rahdar has tested');
-    expect(box(model, 'ok').data.versionFlag).toBeNull();
-  });
-
-  it('an empty topology lays out nothing', () => {
-    const model = layout(topo(), health());
-    expect(model.nodes).toHaveLength(0);
-    expect(model.edges).toHaveLength(0);
-  });
-});
-
-describe('topology layout: endpoint states', () => {
-  const lone = (e: Partial<NodeEndpointView>, serving = false) =>
-    box(
-      layout(
-        topo({
-          artemisNodeId: 'NID',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [{ ...endpoint({ id: 'e', ...e, active: serving }), ...e }],
-        }),
-        health(),
-      ),
-      'e',
-    );
-
-  it('a stopped endpoint reads stopped, and one with an error reads unreachable with the error on its fourth line', () => {
-    expect(lone({ state: 'STOPPED' }).data).toMatchObject({ kind: 'down', liveness: 'Stopped' });
-    const failing = lone({ lastError: 'connection refused' }, true);
-    expect(failing.data).toMatchObject({
-      kind: 'down',
-      liveness: 'Unreachable',
-      detail: 'connection refused',
-      detailIsError: true,
-    });
-  });
-
-  it('a box has four lines: name and version, liveness, role and pair, address', () => {
-    const live = lone({ name: 'a', version: '2.44.0', haRole: 'PRIMARY' }, true);
-    expect(live.data).toMatchObject({
-      name: 'a',
-      version: '2.44.0',
-      kind: 'live',
-      liveness: 'Live, serving',
-      roleLine: 'Primary · no pair (standalone)',
-      detail: 'node:8161',
-      detailIsError: false,
-    });
-    expect(live.data.sentence).toBe('a: Primary. Live, serving. No pair (standalone). Artemis 2.44.0.');
-    expect(lone({ name: 'a', version: null }, true).data).toMatchObject({ version: null, versionFlag: null });
-  });
-
-  it('a standby whose replica is not in sync is behind, otherwise in sync', () => {
-    expect(lone({ replicaSync: false }).data).toMatchObject({ kind: 'behind', liveness: 'Backup, not caught up' });
-    expect(lone({ replicaSync: true, haRole: 'BACKUP' }).data).toMatchObject({
-      kind: 'standby',
-      liveness: 'Backup, replicating, in sync',
-    });
-  });
-
-  it('a split brain draws its own mark on both boxes', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'CRITICAL',
-        replicationBehind: false,
-        endpoints: [endpoint({ id: 'p', name: 'p', active: true }), endpoint({ id: 'b', name: 'b', active: true })],
-      }),
-      health({ level: 'CRITICAL', splitBrain: 'CRITICAL' }),
-    );
-    expect(box(model, 'p').data).toMatchObject({ kind: 'split', liveness: 'Split brain' });
-    expect(box(model, 'b').data).toMatchObject({ kind: 'split', liveness: 'Split brain' });
-  });
-
-  it('an unmanaged endpoint says it is not polled, and shows its Core URL', () => {
-    expect(lone({ manageable: false, jolokiaUrl: null, coreUrl: 'core:61616' })).toMatchObject({
-      type: 'broker',
-      data: { kind: 'unmanaged', liveness: 'Not polled', detail: 'core:61616' },
-    });
-  });
-
-  it('shows the management host and port, falling back to the raw text, then the core URL', () => {
-    expect(lone({ jolokiaUrl: 'http://broker.example:8161/jolokia' }).data.detail).toBe('broker.example:8161');
-    expect(lone({ jolokiaUrl: 'https://broker.example/jolokia' }).data.detail).toBe('broker.example');
-    expect(lone({ jolokiaUrl: 'not a url' }).data.detail).toBe('not a url');
-    expect(lone({ jolokiaUrl: null, coreUrl: 'core:61616' }).data.detail).toBe('core:61616');
-    expect(lone({ jolokiaUrl: null, coreUrl: null }).data.detail).toBeNull();
-  });
-
-  it('a pair with no serving endpoint still lays out its backup, without an edge', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [endpoint({ id: 'b', active: false })],
-      }),
-      health(),
-    );
-    expect(box(model, 'b').position.y).toBe(BACKUP_Y);
-    expect(model.edges).toHaveLength(0);
-  });
-});
-
-describe('topology layout: every endpoint is drawn', () => {
-  it('a pair with nothing serving draws both its nodes, side by side below the axis', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [endpoint({ id: 'x', lastError: 'refused' }), endpoint({ id: 'y', active: false })],
-      }),
-      health(),
-    );
-    expect(boxes(model).map((b) => b.id)).toEqual(['x', 'y']);
-    expect(boxes(model).every((b) => b.position.y === BACKUP_Y)).toBe(true);
-    expect(box(model, 'y').position.x).toBeGreaterThan(box(model, 'x').position.x);
-    expect(model.columns).toEqual([['x'], ['y']]);
-    const width = groups(model)[0].width!;
-    expect(width).toBeGreaterThan(box(model, 'y').position.x + GROUP_PAD);
-  });
-
-  it('a suspected split brain draws both nodes that report active', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'SUSPECTED',
-        replicationBehind: false,
-        endpoints: [endpoint({ id: 'x', active: true }), endpoint({ id: 'y', active: true })],
-      }),
-      health(),
-    );
-    expect(boxes(model).map((b) => b.id)).toEqual(['x', 'y']);
-    expect(boxes(model).every((b) => b.position.y === LIVE_Y)).toBe(true);
-  });
-
-  it('draws a second backup too, with a replication line to each', () => {
-    const model = layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: 'p', active: true }),
-          endpoint({ id: 'b1', active: false }),
-          endpoint({ id: 'b2', active: false }),
-        ],
-      }),
-      health(),
-    );
-    expect(boxes(model)).toHaveLength(3);
-    expect(model.edges.map((e) => e.target)).toEqual(['b1', 'b2']);
-    expect(model.columns).toEqual([['p', 'b1'], ['b2']]);
-  });
-});
-
-describe('topology layout: axis and summary', () => {
-  const pair = (splitBrain: string, replicationBehind = false) =>
-    layout(
-      topo({
-        artemisNodeId: 'NID',
-        splitBrain,
-        replicationBehind,
-        endpoints: [endpoint({ id: 'p', active: true }), endpoint({ id: 'b', active: false })],
-      }),
-      health(),
-    );
-
-  it('names the axis by what is wrong with the pair', () => {
-    expect(groups(pair('NONE', false))[0].data).toMatchObject({ axisStatus: 'ok', axisNote: 'shared NodeID' });
-    expect(groups(pair('NONE', true))[0].data).toMatchObject({ axisStatus: 'behind', axisNote: 'replication behind' });
-    expect(groups(pair('SUSPECTED'))[0].data).toMatchObject({
-      axisStatus: 'suspected',
-      axisNote: 'checking — two nodes reporting active',
-    });
-    expect(groups(pair('CRITICAL'))[0].data).toMatchObject({
-      axisStatus: 'critical',
-      axisNote: 'two nodes live in one pair',
-    });
-  });
-
-  it('a node with no NodeID is grouped under a placeholder id', () => {
-    const model = layout(
-      topo({ artemisNodeId: null, splitBrain: 'NONE', replicationBehind: false, endpoints: [] }),
-      health(),
-    );
-    expect(groups(model)[0]).toMatchObject({ id: 'pair:—', data: { shortId: '—' } });
-  });
-
-  it('packs pairs left to right in NodeID order, a split brain taking more room', () => {
-    const model = layout(
-      topo(
-        {
-          artemisNodeId: 'B',
-          splitBrain: 'NONE',
-          replicationBehind: false,
-          endpoints: [endpoint({ id: 'b1', active: true })],
-        },
-        {
-          artemisNodeId: 'A',
-          splitBrain: 'CRITICAL',
-          replicationBehind: false,
-          endpoints: [endpoint({ id: 'a1', active: true }), endpoint({ id: 'a2', active: true })],
-        },
-      ),
-      health(),
-    );
-    const [first, second] = groups(model);
-    expect(first.id).toBe('pair:A');
-    expect(second.id).toBe('pair:B');
-    expect(second.position.x).toBeGreaterThan(first.position.x + 2 * (COL_W - 44));
-  });
-
-  it('adds the split-brain sentences and lists standbys in the summary', () => {
-    const t = topo({
-      artemisNodeId: 'NIDNIDNID',
-      splitBrain: 'NONE',
-      replicationBehind: false,
-      endpoints: [endpoint({ id: 'p', name: 'primary', active: true }), endpoint({ id: 'b', name: 'backup' })],
-    });
-    expect(layout(t, health({ level: 'CRITICAL', splitBrain: 'CRITICAL' })).summary).toBe(
-      'Cluster health critical. Split-brain confirmed. node NIDNIDNI: primary live, backup standby.',
-    );
-    expect(layout(t, health({ level: 'DEGRADED', splitBrain: 'SUSPECTED' })).summary).toContain(
-      'Split-brain suspected.',
-    );
-    expect(layout(t, health()).summary).toBe('Cluster health ok. node NIDNIDNI: primary live, backup standby.');
-  });
-
-  it('says none is live when nothing serves, and names an unknown node', () => {
-    const t = topo({
-      artemisNodeId: null,
-      splitBrain: 'NONE',
-      replicationBehind: false,
-      endpoints: [endpoint({ id: 'x', name: 'x' })],
-    });
-    expect(layout(t, health()).summary).toContain('node unknown: none live, x standby');
-  });
-});
-
-describe('topology layout: reduced detail', () => {
-  const logical = (id: string, over: Partial<TopologyView['nodes'][number]> = {}): TopologyView['nodes'][number] => ({
-    artemisNodeId: id,
-    splitBrain: 'NONE',
-    replicationBehind: false,
-    endpoints: [
-      endpoint({ id: `${id}-p`, name: `${id}-primary`, active: true }),
-      endpoint({ id: `${id}-b`, name: `${id}-backup` }),
-    ],
-    ...over,
-  });
-  const many = (n: number) => Array.from({ length: n }, (_, i) => logical(`N${String(i).padStart(3, '0')}`));
-
-  it('keeps the full layout at the threshold and collapses one past it', () => {
-    expect(layout(topo(...many(DENSE_THRESHOLD)), health()).dense).toBe(false);
-    const model = layout(topo(...many(DENSE_THRESHOLD + 1)), health());
-    expect(model.dense).toBe(true);
-    expect(model.edges).toHaveLength(0);
-    expect(model.nodes).toHaveLength(DENSE_THRESHOLD + 1);
-    expect(groups(model)).toHaveLength(0);
-  });
-
-  it('wraps the collapsed boxes into a grid of eight columns', () => {
-    const model = layout(topo(...many(DENSE_THRESHOLD + 1)), health());
-    const at = (i: number) => model.nodes[i].position;
-    expect(at(0)).toEqual({ x: 0, y: 0 });
-    expect(at(7)).toEqual({ x: 7 * COL_W, y: 0 });
-    expect(at(8)).toEqual({ x: 0, y: NODE_H + 16 });
-  });
-
-  it('a collapsed pair says in words what the axis would have shown', () => {
-    const t = (over: Partial<TopologyView['nodes'][number]>) =>
-      layout(topo(...many(DENSE_THRESHOLD), logical('ZZZ', over)), health()).nodes.at(-1) as Node<BrokerNodeData>;
-
-    expect(t({}).data).toMatchObject({
-      kind: 'live',
-      liveness: 'serving · 1 standby',
-      name: 'ZZZ-primary',
-      roleLine: '2 endpoints',
-      detail: 'node ZZZ',
-      nodeIds: ['ZZZ-p', 'ZZZ-b'],
-      sentence: 'Node ZZZ: serving · 1 standby. 2 endpoints.',
-    });
-    expect(t({ replicationBehind: true }).data).toMatchObject({ kind: 'behind', liveness: 'replication behind' });
-    expect(t({ splitBrain: 'SUSPECTED' }).data).toMatchObject({ kind: 'down', liveness: 'split brain suspected' });
-    expect(
-      t({
-        splitBrain: 'CRITICAL',
-        endpoints: [endpoint({ id: 'a', active: true }), endpoint({ id: 'b', active: true })],
-      }).data,
-    ).toMatchObject({ kind: 'split', liveness: 'split brain — 2 serving' });
-    expect(t({ endpoints: [endpoint({ id: 'only', name: 'only' })] }).data).toMatchObject({
-      kind: 'down',
-      liveness: 'nothing serving',
-      name: 'only',
-      sentence: 'Node ZZZ: nothing serving. 1 endpoint.',
-    });
-    const anonymous = layout(
-      topo(logical('ZZZ', { endpoints: [], artemisNodeId: null }), ...many(DENSE_THRESHOLD)),
-      health(),
-    ).nodes[0] as Node<BrokerNodeData>;
-    expect(anonymous.data).toMatchObject({ name: '—', detail: 'node —', nodeIds: [] });
-  });
-});
-
-describe('topology layout: keyboard columns', () => {
-  const pairOf = (id: string, over: Partial<TopologyView['nodes'][number]> = {}): TopologyView['nodes'][number] => ({
-    artemisNodeId: id,
-    splitBrain: 'NONE',
-    replicationBehind: false,
-    endpoints: [
-      endpoint({ id: `${id}-p`, name: `${id}-primary`, active: true }),
-      endpoint({ id: `${id}-b`, name: `${id}-backup`, replicaSync: true }),
-    ],
-    ...over,
-  });
-
-  it('a pair is one column, serving above its backup, and columns follow the NodeID order', () => {
-    const model = layout(topo(pairOf('B'), pairOf('A')), health());
-    expect(model.columns).toEqual([
-      ['A-p', 'A-b'],
-      ['B-p', 'B-b'],
+  it('orders the keyboard columns left to right and top to bottom', () => {
+    expect(layout(KAFKA_RACKS).columns).toEqual([
+      ['kafka:broker:1', 'kafka:broker:2'],
+      ['kafka:broker:3'],
+      ['kafka:controller:10', 'kafka:controller:11', 'kafka:controller:9'],
     ]);
   });
 
-  it('a split brain puts its two serving boxes in two columns, as they stand side by side', () => {
-    const model = layout(
-      topo(
-        pairOf('A', {
-          splitBrain: 'CRITICAL',
-          endpoints: [endpoint({ id: 'x', active: true }), endpoint({ id: 'y', active: true })],
-        }),
+  it('reduces the boxes above the bound and wraps their columns', () => {
+    const many = graph({
+      system: 'kafka',
+      groups: [{ id: 'rack:a', kind: 'rack', label: 'Rack a', tone: 'ok', words: null, quorum: null }],
+      nodes: Array.from({ length: DENSE_THRESHOLD + 1 }, (_, i) =>
+        node({ id: `kafka:broker:${i}`, name: `b${String(i).padStart(2, '0')}`, groupIds: ['rack:a'] }),
       ),
-      health(),
-    );
-    expect(model.columns).toEqual([['x'], ['y']]);
+    });
+    const placed = layout(many);
+    expect(placed.dense).toBe(true);
+    expect(placed.columns.length).toBeGreaterThan(1);
+    expect(layout(KAFKA_RACKS).dense).toBe(false);
   });
 
-  it('the reduced-detail grid has eight columns of boxes, row by row', () => {
-    const many = Array.from({ length: DENSE_THRESHOLD + 1 }, (_, i) => pairOf(`N${String(i).padStart(3, '0')}`));
-    const model = layout(topo(...many), health());
-    expect(model.columns).toHaveLength(8);
-    expect(model.columns[0]).toEqual(['collapsed:N000', 'collapsed:N008', 'collapsed:N016', 'collapsed:N024']);
-    expect(model.columns[1]).toHaveLength(3);
-    expect(model.logicalCount).toBe(DENSE_THRESHOLD + 1);
+  it('puts a node with no known group in a frame of its own', () => {
+    const lone = graph({
+      system: 'kafka',
+      nodes: [node({ id: 'kafka:broker:1', name: 'b1', groupIds: ['rack:gone'] })],
+    });
+    expect(layout(lone).nodes.map((n) => n.id)).toEqual(['frame:none', 'kafka:broker:1']);
+  });
+});
+
+describe('drawEdges', () => {
+  it("draws a pair's replication down the middle, with an arrowhead, and a broken one dashed", () => {
+    const [ok] = drawEdges(ARTEMIS_HEALTHY, layout(ARTEMIS_HEALTHY), null);
+    expect(ok).toMatchObject({ sourceHandle: 'b', targetHandle: 't', label: 'replicating' });
+    expect(ok.markerEnd).toBeDefined();
+    const [behind] = drawEdges(ARTEMIS_BEHIND, layout(ARTEMIS_BEHIND), null);
+    expect(behind.style?.strokeDasharray).toBe('6 4');
+    expect(behind.label).toBe('not caught up');
+  });
+
+  it('joins boxes in different columns side to side, and boxes in one column non-adjacently round the side', () => {
+    const edges = drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null);
+    expect(edges.find((e) => e.id.includes('broker:1|kafka:broker:3'))).toMatchObject({
+      sourceHandle: 'r',
+      targetHandle: 'l',
+    });
+    expect(edges.find((e) => e.id.includes('broker:1|kafka:broker:2'))).toMatchObject({
+      sourceHandle: 'b',
+      targetHandle: 't',
+    });
+  });
+
+  it('keeps an edge that runs against the columns pointing the way it was sent', () => {
+    const [federation] = drawEdges(RABBIT_SPLIT, layout(RABBIT_SPLIT), null).filter((e) =>
+      e.id.startsWith('federation'),
+    );
+    expect(federation.markerEnd).toBeUndefined();
+    expect(federation.markerStart).toBeDefined();
+  });
+
+  it("labels every edge of a small graph, and past the limit only the ones in trouble and the chosen node's", () => {
+    const many = {
+      ...KAFKA_RACKS,
+      edges: Array.from({ length: LABEL_EDGE_LIMIT + 1 }, (_, i) =>
+        edge({
+          from: 'kafka:broker:1',
+          to: 'kafka:broker:2',
+          kind: 'co-replication',
+          id: `e${i}`,
+          tone: i === 0 ? 'warn' : 'ok',
+          words: 'x',
+        }),
+      ),
+    };
+    const labelled = (chosen: string | null) =>
+      drawEdges(many, layout(many), chosen).filter((e) => e.label !== undefined).length;
+    expect(labelled(null)).toBe(1);
+    expect(labelled('kafka:broker:1')).toBe(LABEL_EDGE_LIMIT + 1);
+    expect(drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null).every((e) => e.label !== undefined)).toBe(true);
+  });
+
+  it('draws no edge to a node the read did not include', () => {
+    const lost = {
+      ...KAFKA_RACKS,
+      edges: [edge({ from: 'kafka:broker:1', to: 'kafka:broker:99', kind: 'co-replication' })],
+    };
+    expect(drawEdges(lost, layout(lost), null)).toEqual([]);
+  });
+
+  it('is unaffected by a measure', () => {
+    expect(measure({ key: 'memory', label: 'Memory' }).value).toBeNull();
   });
 });

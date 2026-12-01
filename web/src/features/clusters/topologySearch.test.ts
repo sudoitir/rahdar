@@ -3,20 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { validateTopologySearch } from './topologySearch.ts';
 
 describe('validateTopologySearch', () => {
-  it('keeps a chosen node, the table view and a sort', () => {
-    expect(validateTopologySearch({ node: 'a2', view: 'table', sort: '-seen' })).toEqual({
-      node: 'a2',
+  it('keeps a node, the table view and a sort, including a camel-case fact column', () => {
+    expect(validateTopologySearch({ node: 'kafka:broker:1', view: 'table', sort: '-factlastSeen' })).toEqual({
+      node: 'kafka:broker:1',
       view: 'table',
-      sort: '-seen',
+      sort: '-factlastSeen',
     });
   });
 
-  it('leaves the graph out, since it is the default', () => {
+  it('leaves the graph, the default, out of the address', () => {
     expect(validateTopologySearch({ view: 'graph' })).toEqual({});
   });
 
-  it('drops values of the wrong shape', () => {
-    expect(validateTopologySearch({ node: '', view: 'split', sort: 'a b' })).toEqual({});
-    expect(validateTopologySearch({ node: 3, sort: 4 })).toEqual({});
+  it('drops what it does not know', () => {
+    expect(validateTopologySearch({ node: '', view: 'cards', sort: '../x', other: 1 })).toEqual({});
   });
 });
