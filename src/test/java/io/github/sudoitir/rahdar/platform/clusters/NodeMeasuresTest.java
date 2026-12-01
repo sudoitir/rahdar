@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
+import io.github.sudoitir.rahdar.platform.clusters.NodeMeasures.DiskStyle;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyLimitKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasure;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasureKey;
@@ -20,7 +21,8 @@ class NodeMeasuresTest {
 
     @Test
     void measuresComeInOrderOfImportance() {
-        assertThat(NodeMeasures.of(Attributes.empty(), "x").stream().map(TopologyMeasure::key))
+        assertThat(NodeMeasures.of(Attributes.empty(), "x", DiskStyle.USED_RATIO).stream()
+                        .map(TopologyMeasure::key))
                 .containsExactly(
                         TopologyMeasureKey.MEMORY,
                         TopologyMeasureKey.DISK,
@@ -31,7 +33,7 @@ class NodeMeasuresTest {
 
     @Test
     void anUnreportedFigureIsNullWithAReasonNeverZero() {
-        List<TopologyMeasure> measures = NodeMeasures.of(Attributes.empty(), "Node not reached");
+        List<TopologyMeasure> measures = NodeMeasures.of(Attributes.empty(), "Node not reached", DiskStyle.USED_RATIO);
         assertThat(measures).allSatisfy(m -> {
             assertThat(m.value()).isNull();
             assertThat(m.reason()).isEqualTo("Not reported");
@@ -40,10 +42,11 @@ class NodeMeasuresTest {
 
     @Test
     void aNodeThatWasNotReachedSaysSo() {
-        assertThat(NodeMeasures.of(null, "Node not reached")).allSatisfy(m -> {
-            assertThat(m.value()).isNull();
-            assertThat(m.reason()).isEqualTo("Node not reached");
-        });
+        assertThat(NodeMeasures.of(null, "Node not reached", DiskStyle.USED_RATIO))
+                .allSatisfy(m -> {
+                    assertThat(m.value()).isNull();
+                    assertThat(m.reason()).isEqualTo("Node not reached");
+                });
     }
 
     @Test
@@ -58,7 +61,7 @@ class NodeMeasuresTest {
                 .put(MetricKeys.NODE_CONNECTION_COUNT, MetricValue.exact(0))
                 .put(MetricKeys.NODE_UPTIME, MetricValue.exact(3600))
                 .build();
-        List<TopologyMeasure> measures = NodeMeasures.of(load, "x");
+        List<TopologyMeasure> measures = NodeMeasures.of(load, "x", DiskStyle.USED_RATIO);
         assertThat(of(measures, TopologyMeasureKey.MEMORY).value()).isEqualTo(100.0);
         assertThat(of(measures, TopologyMeasureKey.MEMORY).limit()).isEqualTo(400.0);
         assertThat(of(measures, TopologyMeasureKey.DISK).unit()).isEqualTo(TopologyUnit.RATIO);
@@ -79,7 +82,7 @@ class NodeMeasuresTest {
                 .put(MetricKeys.NODE_DISK_FREE, MetricValue.exact(5_000))
                 .put(MetricKeys.NODE_DISK_FREE_LIMIT, MetricValue.exact(1_000))
                 .build();
-        TopologyMeasure disk = of(NodeMeasures.of(load, "x"), TopologyMeasureKey.DISK);
+        TopologyMeasure disk = of(NodeMeasures.of(load, "x", DiskStyle.USED_RATIO), TopologyMeasureKey.DISK);
         assertThat(disk.unit()).isEqualTo(TopologyUnit.BYTES);
         assertThat(disk.label()).isEqualTo("Disk free");
         assertThat(disk.limit()).isEqualTo(1000.0);
@@ -93,7 +96,48 @@ class NodeMeasuresTest {
                 .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(100))
                 .put(MetricKeys.NODE_MEMORY_LIMIT, MetricValue.exact(-1))
                 .build();
-        assertThat(of(NodeMeasures.of(load, "x"), TopologyMeasureKey.MEMORY).limit())
+        assertThat(of(NodeMeasures.of(load, "x", DiskStyle.USED_RATIO), TopologyMeasureKey.MEMORY)
+                        .limit())
                 .isNull();
+    }
+
+    @Test
+    void aSystemThatReportsDiskFreeSaysSoWhetherTheNodeIsUpOrDown() {
+        TopologyMeasure down =
+                of(NodeMeasures.of(null, "Node not reached", DiskStyle.FREE_BYTES), TopologyMeasureKey.DISK);
+        TopologyMeasure unreported =
+                of(NodeMeasures.of(Attributes.empty(), "x", DiskStyle.FREE_BYTES), TopologyMeasureKey.DISK);
+        Attributes load = Attributes.builder()
+                .put(MetricKeys.NODE_DISK_FREE, MetricValue.exact(5_000))
+                .build();
+        TopologyMeasure live = of(NodeMeasures.of(load, "x", DiskStyle.FREE_BYTES), TopologyMeasureKey.DISK);
+
+        for (TopologyMeasure disk : List.of(down, unreported, live)) {
+            assertThat(disk.label()).isEqualTo("Disk free");
+            assertThat(disk.unit()).isEqualTo(TopologyUnit.BYTES);
+            assertThat(disk.limitKind()).isEqualTo(TopologyLimitKind.FLOOR);
+        }
+        assertThat(down.value()).isNull();
+        assertThat(down.reason()).isEqualTo("Node not reached");
+    }
+
+    @Test
+    void aNodeThatIsNotServingHasNoMemoryDiskOrConnectionFiguresButKeepsItsUptime() {
+        Attributes zeros = Attributes.builder()
+                .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(0))
+                .put(MetricKeys.NODE_DISK_USAGE, MetricValue.exact(0))
+                .put(MetricKeys.NODE_CONNECTION_COUNT, MetricValue.exact(0))
+                .put(MetricKeys.NODE_UPTIME, MetricValue.exact(60))
+                .build();
+
+        List<TopologyMeasure> measures =
+                NodeMeasures.notServing(NodeMeasures.of(zeros, "x", DiskStyle.USED_RATIO), "Standby: not serving");
+
+        for (TopologyMeasureKey key :
+                List.of(TopologyMeasureKey.MEMORY, TopologyMeasureKey.DISK, TopologyMeasureKey.CONNECTIONS)) {
+            assertThat(of(measures, key).value()).isNull();
+            assertThat(of(measures, key).reason()).isEqualTo("Standby: not serving");
+        }
+        assertThat(of(measures, TopologyMeasureKey.UPTIME).value()).isEqualTo(60.0);
     }
 }

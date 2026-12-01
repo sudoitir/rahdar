@@ -28,6 +28,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.Topolog
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyGroup;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyGroupKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasure;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNodeKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyPriority;
@@ -58,6 +59,8 @@ import org.springframework.stereotype.Component;
 public class ArtemisTopologyGraph implements TopologyGraphSource {
 
     static final String NOT_REPORTED = "Not reported";
+
+    static final String STANDBY = "Standby: not serving";
 
     /** Looked up when asked: the cluster service reaches the system extensions, which list this bean. */
     private final ObjectProvider<ClusterService> clusters;
@@ -186,9 +189,12 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                         false,
                         unmanaged > 0 ? TopologyTone.WARN : TopologyTone.OK,
                         null));
-        TopologyTone stripTone = TopologyGraphSupport.worst(
-                groups.stream().map(TopologyGroup::tone).toList());
         boolean complete = total > 0 && answered == total;
+        List<TopologyTone> tones = new ArrayList<>();
+        nodes.forEach(n -> tones.add(n.tone()));
+        groups.forEach(g -> tones.add(g.tone()));
+        items.forEach(i -> tones.add(i.tone()));
+        TopologyTone stripTone = TopologyGraphSupport.stripTone(tones, nodes, answered, total, complete);
         return new TopologyGraphView(
                 ArtemisModule.SYSTEM,
                 observedAt,
@@ -290,11 +296,21 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                         : liveness.tone(),
                 liveness.label(),
                 liveness.reason(),
-                NodeMeasures.of(load, unreached),
+                measures(endpoint, load, unreached),
                 facts,
                 List.of(),
                 actions,
                 List.of(endpoint.id().toString()));
+    }
+
+    /**
+     * A node that answered and is not serving, a standby backup, has no memory, disk or connection figures worth
+     * showing: the broker reports zero for what it does not hold. Those say so; its uptime and descriptors stay.
+     */
+    private static List<TopologyMeasure> measures(NodeEndpointView endpoint, Attributes load, String unreached) {
+        List<TopologyMeasure> measures = NodeMeasures.of(load, unreached, NodeMeasures.DiskStyle.USED_RATIO);
+        boolean standby = load != null && endpoint.manageable() && endpoint.lastError() == null && !endpoint.active();
+        return standby ? NodeMeasures.notServing(measures, STANDBY) : measures;
     }
 
     static String nodeId(NodeEndpointView endpoint) {

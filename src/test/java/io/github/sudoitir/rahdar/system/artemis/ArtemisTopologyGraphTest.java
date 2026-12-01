@@ -619,6 +619,82 @@ class ArtemisTopologyGraphTest {
     }
 
     @Test
+    void aClusterWhereFourOfSixNodesAnswerIsNeverHealthy() {
+        List<LogicalNodeView> pairs = List.of(
+                new LogicalNodeView(
+                        "A",
+                        "NONE",
+                        false,
+                        List.of(
+                                Ep.primary().named("a1").view(),
+                                Ep.backup().named("a2").view())),
+                new LogicalNodeView(
+                        "B",
+                        "NONE",
+                        false,
+                        List.of(
+                                Ep.primary().named("b1").view(),
+                                Ep.backup().named("b2").view())),
+                new LogicalNodeView(
+                        "C",
+                        "NONE",
+                        false,
+                        List.of(
+                                Ep.primary()
+                                        .named("c1")
+                                        .error("connection refused")
+                                        .view(),
+                                Ep.backup()
+                                        .named("c2")
+                                        .error("connection refused")
+                                        .view())));
+
+        TopologyGraphView graph = ArtemisTopologyGraph.build(new TopologyView(UUID.randomUUID(), pairs), SEEN);
+
+        assertThat(graph.strip().answered()).isEqualTo(4);
+        assertThat(graph.strip().total()).isEqualTo(6);
+        assertThat(graph.complete()).isFalse();
+        assertThat(graph.incompleteReason()).isEqualTo("4 of 6 nodes answered.");
+        assertThat(graph.strip().tone()).isNotEqualTo(TopologyTone.OK);
+    }
+
+    @Test
+    void aStandbyBackupHasNoMemoryDiskOrConnectionFiguresAndAServingNodeKeepsThem() {
+        Ep primary = Ep.primary();
+        Ep backup = Ep.backup();
+        TopologyView view = new TopologyView(
+                UUID.randomUUID(),
+                List.of(new LogicalNodeView("NID", "NONE", false, List.of(primary.view(), backup.view()))));
+        Attributes zeros = Attributes.builder()
+                .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(0))
+                .put(MetricKeys.NODE_DISK_USAGE, MetricValue.exact(0))
+                .put(MetricKeys.NODE_CONNECTION_COUNT, MetricValue.exact(0))
+                .put(MetricKeys.NODE_UPTIME, MetricValue.exact(60))
+                .build();
+        Attributes serving = Attributes.builder()
+                .put(MetricKeys.NODE_MEMORY_USED, MetricValue.exact(100))
+                .put(MetricKeys.NODE_UPTIME, MetricValue.exact(60))
+                .build();
+
+        TopologyGraphView graph = ArtemisTopologyGraph.build(
+                view,
+                SEEN,
+                Map.of(
+                        primary.view().id().toString(),
+                        serving,
+                        backup.view().id().toString(),
+                        zeros));
+
+        TopologyNode standby = node(graph, "broker-b");
+        for (int i : new int[] {0, 1, 3}) {
+            assertThat(standby.measures().get(i).value()).isNull();
+            assertThat(standby.measures().get(i).reason()).isEqualTo("Standby: not serving");
+        }
+        assertThat(standby.measures().get(4).value()).isEqualTo(60.0);
+        assertThat(node(graph, "broker-a").measures().get(0).value()).isEqualTo(100.0);
+    }
+
+    @Test
     void theSignatureMovesWithAStateAndNotWithTheClock() {
         TopologyGraphView a = graph("NONE", false, Ep.primary(), Ep.backup());
         TopologyGraphView again = ArtemisTopologyGraph.build(

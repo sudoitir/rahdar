@@ -232,12 +232,16 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         }
 
         List<TopologyAttention> attention = attention(nodes, edges);
-        boolean failedNodes = !described.failures().isEmpty();
         String linkFailure = shovels.failure() != null ? shovels.failure() : federation.failure();
-        boolean complete = !failedNodes && omitted == 0 && !truncated && linkFailure == null;
-        String reason = failedNodes
-                ? described.failures().size() + " of "
-                        + (described.value().size() + described.failures().size()) + " nodes did not answer."
+        int unanswered = clusterTones.size() - (int) running;
+        String nodesReason = unanswered + " of " + clusterTones.size() + " nodes " + (unanswered == 1 ? "is" : "are")
+                + " not running or did not answer.";
+        boolean complete = unanswered == 0 && omitted == 0 && !truncated && linkFailure == null;
+        if (unanswered > 0) {
+            notes.add(nodesReason);
+        }
+        String reason = unanswered > 0
+                ? nodesReason
                 : linkFailure != null
                         ? "Links could not be read: " + linkFailure
                         : (omitted > 0 || truncated) ? LINKS_CAPPED : null;
@@ -247,8 +251,11 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         nodes.forEach(n -> tones.add(n.tone()));
         groups.forEach(g -> tones.add(g.tone()));
         items.forEach(i -> tones.add(i.tone()));
-        TopologyStrip strip =
-                new TopologyStrip(TopologyGraphSupport.worst(tones), (int) running, clusterTones.size(), items);
+        TopologyStrip strip = new TopologyStrip(
+                TopologyGraphSupport.stripTone(tones, nodes, (int) running, clusterTones.size(), complete),
+                (int) running,
+                clusterTones.size(),
+                items);
         if (linkFailure != null) {
             notes.add("Links could not be read: " + linkFailure);
         }
@@ -328,7 +335,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 tone,
                 state,
                 null,
-                NodeMeasures.of(attributes, "Node not reached"),
+                NodeMeasures.of(attributes, "Node not reached", NodeMeasures.DiskStyle.FREE_BYTES),
                 facts,
                 List.of(),
                 List.of(),
@@ -350,7 +357,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 TopologyTone.DANGER,
                 "Not reached",
                 why,
-                NodeMeasures.of(null, "Node not reached"),
+                NodeMeasures.of(null, "Node not reached", NodeMeasures.DiskStyle.FREE_BYTES),
                 List.of(
                         new TopologyFact("node", "Node", name, name, TopologyFactKind.IDENTIFIER, null),
                         new TopologyFact("state", "State", "Not reached", null, TopologyFactKind.TEXT, why)),

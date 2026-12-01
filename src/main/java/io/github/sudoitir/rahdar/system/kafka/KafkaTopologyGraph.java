@@ -219,18 +219,25 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         List<TopologyAttention> attention = attention(nodes, quorum, groups, derived, placement.read(), names);
 
         boolean read = placement.read();
-        String reason = !read ? placement.reason() : capped ? TOPIC_CAP_REASON : omitted > 0 ? EDGES_CAPPED : null;
+        int total = nodes.brokers().size();
+        int answered =
+                (int) nodes.brokers().stream().filter(Described::reachable).count();
+        int unanswered = total - answered;
+        String brokersReason = unanswered + " of " + total + " brokers did not answer.";
+        if (unanswered > 0) {
+            notes.add(brokersReason);
+        }
+        String reason = !read
+                ? placement.reason()
+                : unanswered > 0 ? brokersReason : capped ? TOPIC_CAP_REASON : omitted > 0 ? EDGES_CAPPED : null;
+        boolean complete = read && unanswered == 0 && !capped && omitted == 0;
         List<TopologyStripItem> items = stripItems(derived, read, capped, names, placement.reason());
         List<TopologyTone> tones = new ArrayList<>();
         graphNodes.forEach(n -> tones.add(n.tone()));
         groups.forEach(g -> tones.add(g.tone()));
         items.forEach(i -> tones.add(i.tone()));
-        long reached = nodes.brokers().stream().filter(Described::reachable).count();
         TopologyStrip strip = new TopologyStrip(
-                TopologyGraphSupport.worst(tones),
-                (int) reached,
-                nodes.brokers().size(),
-                items);
+                TopologyGraphSupport.stripTone(tones, graphNodes, answered, total, complete), answered, total, items);
         List<TopologyWithheld> withheld = !names && read && !derived.attention().isEmpty()
                 ? List.of(new TopologyWithheld(
                         TopologyWithheldWhat.TOPIC_NAMES, Permissions.DESTINATION_READ, TOPICS_WITHHELD))
@@ -239,7 +246,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 KafkaModule.SYSTEM,
                 observedAt,
                 TopologyGraphSupport.signature(graphNodes, edges),
-                read && !capped && omitted == 0,
+                complete,
                 reason,
                 List.copyOf(notes),
                 withheld,
@@ -288,10 +295,11 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         String state;
         String why = broker.reason();
         if (!broker.reachable()) {
-            // A broker that did not answer is not known to be down; one the cluster says is fenced is.
-            tone = broker.failed() ? TopologyTone.UNKNOWN : TopologyTone.DANGER;
+            // Rahdar cannot say what state a broker it did not reach is in, whatever the cluster says of it; the
+            // cluster's own words, such as that it is fenced, are the reason.
+            tone = TopologyTone.UNKNOWN;
             mark = TopologyMark.DOWN;
-            state = broker.failed() ? "Not reached" : "Not serving";
+            state = "Not reached";
         } else if (offline != null && offline > 0) {
             tone = TopologyTone.DANGER;
             mark = TopologyMark.LIVE;
@@ -475,18 +483,31 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
             tone = TopologyTone.UNKNOWN;
             words = quorum.reason();
             majority = null;
-        } else if (!quorum.majority()) {
-            tone = TopologyTone.DANGER;
-            words = quorum.leader() == null
-                    ? "No leader was elected, so no majority is counted"
-                    : "Fewer than a majority of the voters are caught up";
-            majority = false;
         } else {
-            boolean behind = quorum.voters().stream().anyMatch(v -> !v.caughtUp());
-            tone = behind ? TopologyTone.WARN : TopologyTone.OK;
-            words = (behind ? "A majority is caught up; some voters are behind" : "All voters are caught up")
-                    + ", leader " + quorum.leader();
-            majority = true;
+            List<Voter> voters = quorum.voters();
+            long caughtUp = voters.stream().filter(Voter::caughtUp).count();
+            String trouble = voters.stream()
+                    .filter(v -> !v.caughtUp())
+                    .map(v -> v.reached()
+                            ? "voter " + v.id() + " behind" + (v.lag() == null ? "" : " by " + v.lag() + " records")
+                            : "voter " + v.id() + " not reached")
+                    .collect(Collectors.joining("; "));
+            String count = caughtUp + " of " + voters.size() + " voters caught up";
+            if (!quorum.majority()) {
+                tone = TopologyTone.DANGER;
+                words = quorum.leader() == null
+                        ? "No leader was elected, so no majority is counted; " + count
+                        : "Fewer than a majority of the voters are caught up: " + count;
+                majority = false;
+            } else {
+                tone = trouble.isEmpty() ? TopologyTone.OK : TopologyTone.WARN;
+                words = (trouble.isEmpty() ? "All " + voters.size() + " voters are caught up" : count) + ", leader "
+                        + quorum.leader();
+                majority = true;
+            }
+            if (!trouble.isEmpty()) {
+                words += " (" + trouble + ")";
+            }
         }
         return new TopologyGroup(
                 QUORUM_GROUP,
@@ -609,9 +630,8 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 rows.add(new TopologyAttention(
                         "broker:" + broker.nativeId(),
                         "Broker " + broker.nativeId(),
-                        (broker.failed() ? "Not reached" : "Not serving")
-                                + (broker.reason() == null ? "" : ": " + broker.reason()),
-                        broker.failed() ? TopologyTone.UNKNOWN : TopologyTone.DANGER,
+                        "Not reached" + (broker.reason() == null ? "" : ": " + broker.reason()),
+                        TopologyTone.UNKNOWN,
                         "kafka/brokers/" + broker.nativeId() + "/config"));
             }
         }
@@ -859,9 +879,11 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                         .map(String::valueOf)
                         .orElse(null);
             }
+            BrokerException unreached = described.failures().get(node.node());
+            boolean up = unreached == null && serving(node);
             Voter voter = null;
             if (isTrue(node, "kafka.quorum_voter")) {
-                voter = new Voter(node.nativeId(), lag(node), !behind(node));
+                voter = new Voter(node.nativeId(), lag(node), up && !behind(node), up);
                 voters.add(voter);
                 if (isTrue(node, "kafka.quorum_leader")) {
                     leader = node.nativeId();
@@ -872,8 +894,8 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
             if (broker) {
                 brokers.add(described(node, described.failures().get(node.node()), voter));
             } else if (controller) {
-                controllers.add(
-                        new Controller(node.nativeId(), lag(node), !behind(node), isTrue(node, "kafka.quorum_leader")));
+                controllers.add(new Controller(
+                        node.nativeId(), lag(node), up && !behind(node), isTrue(node, "kafka.quorum_leader")));
             }
         }
         for (Map.Entry<NodeId, BrokerException> failure : described.failures().entrySet()) {
@@ -899,9 +921,14 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 .anyMatch(c -> c.type().equals(ConditionTypes.OUT_OF_SYNC) && c.status() == ConditionStatus.TRUE);
     }
 
-    private static Described described(NodeDescription node, BrokerException failure, Voter voter) {
-        boolean serving = node.conditions().stream()
+    /** Whether the cluster does not say the node is out of service. */
+    private static boolean serving(NodeDescription node) {
+        return node.conditions().stream()
                 .noneMatch(c -> c.type().equals(ConditionTypes.SERVING) && c.status() == ConditionStatus.FALSE);
+    }
+
+    private static Described described(NodeDescription node, BrokerException failure, Voter voter) {
+        boolean serving = serving(node);
         String reason = failure != null
                 ? failure.getMessage()
                 : node.conditions().stream()
@@ -944,7 +971,8 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         }
     }
 
-    record Voter(String id, Long lag, boolean caughtUp) {}
+    /** {@code caughtUp} is false for a voter whose node is not reached, whatever lag it last reported. */
+    record Voter(String id, Long lag, boolean caughtUp, boolean reached) {}
 
     /** What the quorum can say: unavailable (ZooKeeper, unknown, none reported) is not healthy. */
     record Quorum(boolean available, String reason, String leader, List<Voter> voters, boolean majority) {}

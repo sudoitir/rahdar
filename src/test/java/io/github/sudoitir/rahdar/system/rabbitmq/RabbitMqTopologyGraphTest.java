@@ -40,12 +40,14 @@ import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdgeKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyFact;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyLimitKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasure;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasureKey;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNodeKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyTone;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyUnit;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqTopologyGraph.Links;
 import java.net.URI;
 import java.time.Instant;
@@ -173,6 +175,44 @@ class RabbitMqTopologyGraphTest {
     }
 
     @Test
+    void aStoppedNodeMakesTheReadIncompleteAndTheStripAtLeastWarn() {
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", true, false, "", Attributes.empty()),
+                node("rabbit@b", false, false, "", Attributes.empty()),
+                node("rabbit@c", true, false, "", Attributes.empty())));
+
+        assertThat(graph.complete()).isFalse();
+        assertThat(graph.incompleteReason()).isEqualTo("1 of 3 nodes is not running or did not answer.");
+        assertThat(graph.notes()).contains("1 of 3 nodes is not running or did not answer.");
+        assertThat(graph.strip().answered()).isEqualTo(2);
+        assertThat(graph.strip().total()).isEqualTo(3);
+        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.DANGER);
+    }
+
+    @Test
+    void aNodeSaysDiskFreeInBytesAsAFloorWhetherItIsUpDownOrNotReported() {
+        Attributes load = Attributes.builder()
+                .put(MetricKeys.NODE_DISK_FREE, MetricValue.exact(9_000))
+                .put(MetricKeys.NODE_DISK_FREE_LIMIT, MetricValue.exact(50))
+                .build();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", true, false, "", load), node("rabbit@b", false, false, "", Attributes.empty())));
+
+        for (String id : List.of("rabbitmq:broker:rabbit@a", "rabbitmq:broker:rabbit@b")) {
+            TopologyMeasure disk = measure(node(graph, id), TopologyMeasureKey.DISK);
+            assertThat(disk.label()).as(id).isEqualTo("Disk free");
+            assertThat(disk.unit()).as(id).isEqualTo(TopologyUnit.BYTES);
+            assertThat(disk.limitKind()).as(id).isEqualTo(TopologyLimitKind.FLOOR);
+        }
+        assertThat(measure(node(graph, "rabbitmq:broker:rabbit@a"), TopologyMeasureKey.DISK)
+                        .value())
+                .isEqualTo(9000.0);
+        assertThat(measure(node(graph, "rabbitmq:broker:rabbit@b"), TopologyMeasureKey.DISK)
+                        .value())
+                .isNull();
+    }
+
+    @Test
     void aNodeThatDidNotAnswerIsNotReachedAndTheReadIsIncomplete() {
         Partial<List<NodeDescription>> described = new Partial<>(
                 List.of(node("rabbit@a", true, false, "", Attributes.empty())),
@@ -194,7 +234,7 @@ class RabbitMqTopologyGraphTest {
         assertThat(b.reason()).isEqualTo("did not answer");
         assertThat(b.measures()).allSatisfy(m -> assertThat(m.reason()).isEqualTo("Node not reached"));
         assertThat(graph.complete()).isFalse();
-        assertThat(graph.incompleteReason()).isEqualTo("1 of 2 nodes did not answer.");
+        assertThat(graph.incompleteReason()).isEqualTo("1 of 2 nodes is not running or did not answer.");
     }
 
     // ---- other brokers and the credentials -------------------------------------------------------------------------

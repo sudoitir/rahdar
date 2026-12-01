@@ -147,16 +147,25 @@ class KafkaTopologyGraphTest {
 
         TopologyNode third = node(graph, "kafka:broker+controller:3");
         assertThat(third.mark()).isEqualTo(TopologyMark.DOWN);
-        assertThat(third.tone()).isEqualTo(TopologyTone.DANGER);
-        assertThat(third.state()).isEqualTo("Not serving");
+        assertThat(third.tone()).isEqualTo(TopologyTone.UNKNOWN);
+        assertThat(third.state()).isEqualTo("Not reached");
         assertThat(third.reason()).contains("fenced");
         assertThat(measure(third, TopologyMeasureKey.REPLICAS).value()).isEqualTo(1.0);
         assertThat(measure(third, TopologyMeasureKey.OUT_OF_SYNC).value()).isEqualTo(1.0);
         assertThat(item(graph, "underReplicated").value()).isEqualTo(1.0);
         assertThat(item(graph, "underReplicated").tone()).isEqualTo(TopologyTone.WARN);
         assertThat(graph.strip().answered()).isEqualTo(2);
-        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.DANGER);
+        assertThat(graph.strip().total()).isEqualTo(3);
+        assertThat(graph.strip().tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(graph.complete()).isFalse();
+        assertThat(graph.incompleteReason()).isEqualTo("1 of 3 brokers did not answer.");
+        assertThat(graph.notes()).contains("1 of 3 brokers did not answer.");
         assertThat(graph.groups().getLast().quorum().majority()).isTrue();
+        // The stopped voter is not counted as caught up, whatever lag it last reported.
+        assertThat(graph.groups().getLast().tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(graph.groups().getLast().words())
+                .isEqualTo("2 of 3 voters caught up, leader 1 (voter 3 not reached)");
+        assertThat(measure(third, TopologyMeasureKey.VOTER_LAG).value()).isEqualTo(0.0);
         assertThat(graph.edges())
                 .filteredOn(edge -> edge.id().endsWith("|kafka:broker+controller:3"))
                 .isNotEmpty()
@@ -194,6 +203,46 @@ class KafkaTopologyGraphTest {
         assertThat(graph.notes()).anyMatch(note -> note.contains("broker(s) 3"));
         assertThat(item(graph, "underReplicated").value()).isEqualTo(1.0);
         assertThat(graph.attention()).extracting(TopologyAttention::id).contains("broker:3");
+    }
+
+    @Test
+    void aVoterBehindTheLeaderIsNamedWithItsLagAndTheQuorumIsNeverAllCaughtUp() {
+        describe(kraft("1", true), kraft("2", false), behind(kraft("3", false), 4089L));
+
+        TopologyGroup quorum = read(NAMES).groups().getLast();
+
+        assertThat(quorum.words()).isEqualTo("2 of 3 voters caught up, leader 1 (voter 3 behind by 4089 records)");
+        assertThat(quorum.tone()).isEqualTo(TopologyTone.WARN);
+        assertThat(quorum.quorum().majority()).isTrue();
+    }
+
+    @Test
+    void withoutAMajorityOfCaughtUpVotersTheQuorumIsDangerInWords() {
+        NodeDescription second = serving(kraft("2", false), false, "fenced");
+        NodeDescription third = serving(kraft("3", false), false, "fenced");
+        describe(kraft("1", true), second, third);
+
+        TopologyGroup quorum = read(NAMES).groups().getLast();
+
+        assertThat(quorum.tone()).isEqualTo(TopologyTone.DANGER);
+        assertThat(quorum.quorum().majority()).isFalse();
+        assertThat(quorum.words())
+                .isEqualTo("Fewer than a majority of the voters are caught up: 1 of 3 voters caught up"
+                        + " (voter 2 not reached; voter 3 not reached)");
+    }
+
+    @Test
+    void everyKraftVoterCarriesTheQuorumGroupAndItsLag() {
+        describe(kraft("1", true), kraft("2", false), controller("100"));
+
+        TopologyGraphView graph = read(NAMES);
+
+        assertThat(graph.nodes()).allSatisfy(node -> {
+            assertThat(node.groupIds()).contains("quorum:controllers");
+            assertThat(node.measures()).anyMatch(m -> m.key() == TopologyMeasureKey.VOTER_LAG);
+        });
+        assertThat(graph.groups().getLast().kind()).isEqualTo(TopologyGroupKind.QUORUM);
+        assertThat(graph.groups().getLast().quorum().leader()).isEqualTo("1");
     }
 
     @Test
@@ -500,6 +549,24 @@ class KafkaTopologyGraphTest {
 
     private static TopologyMeasure measure(TopologyNode node, TopologyMeasureKey key) {
         return node.measures().stream().filter(m -> m.key() == key).findFirst().orElseThrow();
+    }
+
+    private static NodeDescription behind(NodeDescription node, long lag) {
+        Attributes merged = node.attributes()
+                .merge(Attributes.builder().putRaw("kafka.quorum_lag", lag).build());
+        List<Condition> conditions = new ArrayList<>(node.conditions());
+        conditions.add(
+                new Condition(ConditionTypes.OUT_OF_SYNC, ConditionStatus.TRUE, "BEHIND", "behind", Optional.empty()));
+        return new NodeDescription(
+                node.node(),
+                node.nativeId(),
+                node.membership(),
+                node.functions(),
+                node.endpoints(),
+                node.version(),
+                conditions,
+                merged,
+                node.serverTime());
     }
 
     private static NodeDescription rack(NodeDescription node, String rack) {

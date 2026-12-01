@@ -25,12 +25,12 @@ public final class NodeMeasures {
      * @param attributes what the node's description carried, or null when the node did not answer
      * @param unreached the reason to give when {@code attributes} is null
      */
-    public static List<TopologyMeasure> of(Attributes attributes, String unreached) {
+    public static List<TopologyMeasure> of(Attributes attributes, String unreached, DiskStyle style) {
         String missing = attributes == null ? unreached : NOT_REPORTED;
         Attributes held = attributes == null ? Attributes.empty() : attributes;
         return List.of(
                 memory(held, missing),
-                disk(held, missing),
+                disk(held, missing, style),
                 fds(held, missing),
                 count(held, MetricKeys.NODE_CONNECTION_COUNT, TopologyMeasureKey.CONNECTIONS, "Connections", missing),
                 uptime(held, missing));
@@ -49,7 +49,7 @@ public final class NodeMeasures {
     }
 
     /** The fraction used when the driver reports one, else the bytes free; the two are not the same measure. */
-    private static TopologyMeasure disk(Attributes held, String missing) {
+    private static TopologyMeasure disk(Attributes held, String missing, DiskStyle style) {
         Optional<Double> usage = value(held, MetricKeys.NODE_DISK_USAGE);
         if (usage.isPresent()) {
             return new TopologyMeasure(
@@ -74,8 +74,39 @@ public final class NodeMeasures {
                     false,
                     null);
         }
-        return new TopologyMeasure(
-                TopologyMeasureKey.DISK, "Disk used", null, null, TopologyUnit.RATIO, false, missing);
+        // Not reported: it still says what the system measures, so a node reads the same up or down.
+        return style == DiskStyle.FREE_BYTES
+                ? new TopologyMeasure(
+                        TopologyMeasureKey.DISK,
+                        "Disk free",
+                        null,
+                        null,
+                        TopologyLimitKind.FLOOR,
+                        TopologyUnit.BYTES,
+                        false,
+                        missing)
+                : new TopologyMeasure(
+                        TopologyMeasureKey.DISK, "Disk used", null, null, TopologyUnit.RATIO, false, missing);
+    }
+
+    /**
+     * The figures of a node that answered but is not serving, such as a standby backup: its memory, disk and
+     * connections say nothing about the cluster, so they are null with the reason, and the rest are kept.
+     */
+    public static List<TopologyMeasure> notServing(List<TopologyMeasure> measures, String reason) {
+        return measures.stream()
+                .map(m -> m.key() == TopologyMeasureKey.MEMORY
+                                || m.key() == TopologyMeasureKey.DISK
+                                || m.key() == TopologyMeasureKey.CONNECTIONS
+                        ? new TopologyMeasure(m.key(), m.label(), null, null, m.limitKind(), m.unit(), false, reason)
+                        : m)
+                .toList();
+    }
+
+    /** How a system reports a node's disk: the fraction used (Artemis), or the bytes free (RabbitMQ). */
+    public enum DiskStyle {
+        USED_RATIO,
+        FREE_BYTES
     }
 
     private static TopologyMeasure fds(Attributes held, String missing) {

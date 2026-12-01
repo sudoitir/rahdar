@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyTone;
 import java.nio.charset.StandardCharsets;
@@ -49,6 +50,26 @@ public final class TopologyGraphSupport {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is always available", e);
         }
+    }
+
+    /**
+     * The health strip's tone for a cluster: the worst of what it draws, and never better than warn when the read is
+     * not whole. A cluster where fewer nodes answered than are known, where a node is down or has no management URL, or
+     * whose read is incomplete is not healthy, however well the nodes that did answer look. A split pair or a quorum
+     * without a majority is already danger in the tones given.
+     *
+     * @param tones the tones of the nodes, groups and strip items
+     */
+    public static TopologyTone stripTone(
+            Collection<TopologyTone> tones, List<TopologyNode> nodes, int answered, int total, boolean complete) {
+        if (nodes.isEmpty()) {
+            return TopologyTone.UNKNOWN;
+        }
+        TopologyTone worst = worst(tones);
+        boolean degraded = answered < total
+                || !complete
+                || nodes.stream().anyMatch(n -> n.mark() == TopologyMark.DOWN || n.mark() == TopologyMark.UNMANAGED);
+        return degraded && worst == TopologyTone.OK ? TopologyTone.WARN : worst;
     }
 
     /** The most severe tone: danger, then warn, then unknown, then ok. Nothing to judge is unknown, never ok. */
