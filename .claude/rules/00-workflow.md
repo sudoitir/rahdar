@@ -12,7 +12,7 @@ from propose to merged PR in one go, with no pause for review (`openspec-git-dis
    deltas into `openspec/specs/`.
 
 `openspec/specs/` is the living source of truth. `openspec/changes/` holds in-flight
-work and the queue of planned work. `/opsx:explore` is for no-stakes thinking first.
+work only. `/opsx:explore` is for no-stakes thinking first.
 
 ## Numbered changes
 
