@@ -49,4 +49,21 @@ describe('navGroups', () => {
     // Until the cluster has said what it has, a view that needs a class is not claimed.
     expect(labels(undefined, undefined)).toEqual(['Alerts']);
   });
+
+  it('lists a view for several systems on each of them, and on no other', () => {
+    const features = [
+      defineFeature({
+        contract: CONTRACT,
+        id: 'clusters',
+        nav: [{ ...view('observe', 5, 'Topology'), system: ['artemis', 'kafka'] }],
+      }),
+    ];
+    const labels = (system: string | undefined) =>
+      navGroups(features, system).flatMap((g) => g.items.map((i) => i.label));
+
+    expect(labels('artemis')).toEqual(['Topology']);
+    expect(labels('kafka')).toEqual(['Topology']);
+    expect(labels('rabbitmq')).toEqual([]);
+    expect(labels(undefined)).toEqual([]);
+  });
 });

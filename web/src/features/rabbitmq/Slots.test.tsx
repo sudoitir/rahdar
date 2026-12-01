@@ -34,7 +34,6 @@ describe('the feature', () => {
   it('has every entry and contribution is for RabbitMQ only', () => {
     expect(rabbitmqFeature.nav?.every((n) => n.system === 'rabbitmq')).toBe(true);
     expect(rabbitmqFeature.nav?.map((n) => n.path)).toEqual([
-      'rabbitmq/nodes',
       'rabbitmq/bindings',
       'rabbitmq/links',
       'rabbitmq/vhosts',

@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
 import { manifestHandler } from '../../test/manifest.ts';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -29,9 +29,15 @@ describe('ClusterLanding', () => {
     expect(await screen.findByText('goes to /clusters/c1/topology')).toBeInTheDocument();
   });
 
-  it("opens a Kafka cluster on a view its system has, never the topology's management URLs", async () => {
+  it('opens the topology of a Kafka cluster', async () => {
     cluster(KAFKA_SYSTEM, KAFKA_KINDS);
     renderWithProviders(<ClusterLanding />);
-    expect(await screen.findByText('goes to /clusters/c1/kafka/cluster')).toBeInTheDocument();
+    expect(await screen.findByText('goes to /clusters/c1/topology')).toBeInTheDocument();
+  });
+
+  it('opens the topology of a RabbitMQ cluster', async () => {
+    cluster(RABBITMQ_SYSTEM, RABBITMQ_KINDS);
+    renderWithProviders(<ClusterLanding />);
+    expect(await screen.findByText('goes to /clusters/c1/topology')).toBeInTheDocument();
   });
 });

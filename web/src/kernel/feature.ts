@@ -81,11 +81,12 @@ export interface NavContribution {
   /** The view's path below `/clusters/$clusterId/`. */
   path: string;
   /**
-   * The id of the broker system the view is for (`artemis`). Without it the view applies to every system; with
-   * it, the navigation lists the view only for a cluster that runs that system, and its route is under
-   * `/clusters/$clusterId/<system>/`, which another system's cluster answers with the not-found page.
+   * The id of the broker system the view is for (`artemis`), or the ids of the systems it is for (a view every
+   * system offers lists them). Without it the view applies to every system; with it, the navigation lists the view
+   * only for a cluster that runs one of them. A view of one system is routed under `/clusters/$clusterId/<system>/`,
+   * which another system's cluster answers with the not-found page.
    */
-  system?: string;
+  system?: string | readonly string[];
   /**
    * The resource class (`CONNECTION`) the view lists. The navigation offers the view only on a cluster whose
    * system has a kind of that class, so a system without connections has no empty Connections page.

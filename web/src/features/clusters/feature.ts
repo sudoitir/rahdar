@@ -25,7 +25,7 @@ const topologyRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'topology',
   validateSearch: validateTopologySearch,
-  component: lazyFeatureView('clusters', () => import('./TopologyView.tsx'), 'TopologyView', 'artemis'),
+  component: lazyFeatureView('clusters', () => import('./TopologyView.tsx'), 'TopologyView'),
 });
 
 /** Registering a cluster: a page of its own outside any cluster, with the chosen system in its address. */
@@ -45,11 +45,11 @@ export const clustersFeature = defineFeature({
   nav: [
     {
       group: 'observe',
-      order: 10,
+      order: 5,
       label: 'Topology',
       icon: IconSitemap,
       path: 'topology',
-      system: 'artemis',
+      system: ['artemis', 'kafka', 'rabbitmq'],
       hotkey: 't',
       permission: 'cluster:read',
     },
@@ -91,7 +91,10 @@ export const clustersFeature = defineFeature({
     ],
   },
   streamTopics: {
-    topology: ({ clusterId, invalidate }) => invalidate(keys.topology(clusterId)),
+    topology: ({ clusterId, invalidate }) => {
+      invalidate(keys.topology(clusterId));
+      invalidate(keys.topologyGraph(clusterId));
+    },
     health: ({ clusterId, invalidate }) => invalidate(keys.health(clusterId)),
   },
 });

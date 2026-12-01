@@ -1,11 +1,4 @@
-import {
-  IconAdjustmentsHorizontal,
-  IconArrowsShuffle,
-  IconBoxMultiple,
-  IconKey,
-  IconLink,
-  IconServer,
-} from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconArrowsShuffle, IconBoxMultiple, IconKey, IconLink } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -19,12 +12,6 @@ import { validateFilterSearch } from './search.ts';
 
 const view = <K extends string>(load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
   lazyFeatureView('rabbitmq', load, name, 'rabbitmq');
-
-const nodesRoute = createRoute({
-  getParentRoute: () => clusterRoute,
-  path: 'rabbitmq/nodes',
-  component: view(() => import('./NodesView.tsx'), 'NodesView'),
-});
 
 const bindingsRoute = createRoute({
   getParentRoute: () => clusterRoute,
@@ -69,17 +56,8 @@ const permissionsRoute = createRoute({
 export const rabbitmqFeature = defineFeature({
   contract: CONTRACT,
   id: 'rabbitmq',
-  routes: { cluster: [nodesRoute, bindingsRoute, linksRoute, vhostsRoute, policiesRoute, permissionsRoute] },
+  routes: { cluster: [bindingsRoute, linksRoute, vhostsRoute, policiesRoute, permissionsRoute] },
   nav: [
-    {
-      group: 'observe',
-      order: 10,
-      label: 'Nodes',
-      icon: IconServer,
-      path: 'rabbitmq/nodes',
-      system: 'rabbitmq',
-      permission: 'cluster:read',
-    },
     {
       group: 'messaging',
       order: 30,

@@ -136,13 +136,14 @@ describe('ClusterViewNav', () => {
     );
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
 
-    await screen.findByRole('link', { name: 'Cluster' });
+    await screen.findByRole('link', { name: 'Consumer groups' });
     // A Kafka cluster is reached by bootstrap servers: no Artemis-shaped view is listed for it.
-    for (const name of ['Topology', 'Routes', 'Requests', 'Dead letters', 'Connections']) {
+    for (const name of ['Routes', 'Requests', 'Dead letters', 'Connections']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
     // What the Kafka system does have is listed.
     for (const name of [
+      'Topology',
       'Destinations',
       'Consumers',
       'Channels',
@@ -173,14 +174,21 @@ describe('ClusterViewNav', () => {
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
 
     await screen.findByRole('link', { name: 'Channels' });
-    for (const name of ['Subscriptions', 'Destinations', 'Consumers', 'Channels', 'Connections', 'SQL Console']) {
+    for (const name of [
+      'Topology',
+      'Subscriptions',
+      'Destinations',
+      'Consumers',
+      'Channels',
+      'Connections',
+      'SQL Console',
+    ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     // A RabbitMQ cluster has no producers, and none of the views that read one other system.
     for (const name of [
       'Producers',
       'Routes',
-      'Topology',
       'Requests',
       'Dead letters',
       'Configuration',

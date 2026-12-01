@@ -3,6 +3,7 @@ import { useLocation } from '@tanstack/react-router';
 
 import type { NavContribution, RahdarFeature } from '../feature.ts';
 import { useFeatures } from '../features.ts';
+import { runsOn } from '../registry.ts';
 import { NAV_GROUPS } from './groups.ts';
 
 export interface CurrentView {
@@ -54,6 +55,6 @@ export function useCurrentView(): CurrentView | null {
  */
 export function sameViewOn(clusterId: string, view: CurrentView | null, system?: string): string {
   const item = view?.item;
-  if (!item || (item.system && item.system !== system)) return `/clusters/${clusterId}`;
+  if (!item || !runsOn(item, system)) return `/clusters/${clusterId}`;
   return `/clusters/${clusterId}/${item.path}`;
 }

@@ -57,11 +57,14 @@ vi.mock('./api.ts', () => ({
     error: null,
     reset: () => undefined,
   }),
-  useKafkaCluster: () => ({
+}));
+
+vi.mock('../clusters/index.ts', () => ({
+  useTopologyGraph: () => ({
     data:
       calls.brokers == null
         ? undefined
-        : { totals: { brokers: calls.brokers, brokersReached: calls.brokersReached ?? 0 } },
+        : { nodes: [...Array.from({ length: calls.brokers }, () => ({ kind: 'broker' })), { kind: 'controller' }] },
     isPending: false,
     isError: false,
     error: null,

@@ -6,9 +6,8 @@ import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 
 /**
- * A cluster's own address: it opens the first view its system offers (Observe comes first), so an Artemis cluster
- * lands on its topology and a Kafka cluster on its brokers, never on a view that means nothing for it. It waits for
- * the cluster to say which system it runs.
+ * A cluster's own address: it opens the first view its system offers (Observe comes first), which for every system
+ * is its topology, never a view that means nothing for it. It waits for the cluster to say which system it runs.
  */
 export function ClusterLanding() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };

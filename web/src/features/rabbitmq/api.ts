@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
@@ -26,8 +26,6 @@ export const keys = {
 
 // ── Reads ────────────────────────────────────────────────────────────────────
 
-export type Nodes = Schemas['NodesView'];
-export type NodeView = Schemas['NodeView'];
 export type Vhost = Schemas['Vhost'];
 export type Binding = Schemas['Binding'];
 export type Shovel = Schemas['Shovel'];
@@ -38,14 +36,6 @@ export type User = Schemas['User'];
 export type RabbitMqPreview = Schemas['RabbitMqChangePreview'];
 export type PolicyPreview = Schemas['PolicyPreview'];
 export type RabbitMqDiff = Schemas['RabbitMqDiff'];
-
-export function useNodes(clusterId: string): UseQueryResult<Nodes, ApiError> {
-  return useQuery({
-    queryKey: keys.list(clusterId, 'nodes', {}),
-    queryFn: () => request<Nodes>(`${base(clusterId)}/nodes`),
-    refetchInterval: 15_000,
-  });
-}
 
 /** One of the paged lists, read a page at a time by opaque cursor; `fetchNextPage` reads the next. */
 function usePaged<P extends { next?: string | null }>(
