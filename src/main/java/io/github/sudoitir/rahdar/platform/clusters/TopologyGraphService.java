@@ -141,7 +141,9 @@ public class TopologyGraphService {
             TopologyGraphView view = read.get();
             entry.view().complete(view);
             return view;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // An Error too (out of memory on a huge read): the future must always complete, or every later caller
+            // would wait for it until the replica restarts.
             shared.remove(key, entry);
             entry.view().completeExceptionally(e);
             throw e;

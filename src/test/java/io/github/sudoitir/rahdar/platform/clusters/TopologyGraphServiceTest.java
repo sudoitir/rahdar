@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -201,6 +202,24 @@ class TopologyGraphServiceTest {
 
         assertThat(second.get(10, TimeUnit.SECONDS)).isSameAs(first.get(10, TimeUnit.SECONDS));
         assertThat(reads.get()).isEqualTo(1);
+    }
+
+    @Test
+    void aReadThatEndsInAnErrorIsNotKeptAndTheNextCallReadsAtOnce() {
+        AtomicInteger calls = new AtomicInteger();
+        when(source.graph(eq(CLUSTER), any())).thenAnswer(call -> {
+            if (calls.incrementAndGet() == 1) {
+                throw new StackOverflowError("huge read");
+            }
+            return view("after the error");
+        });
+
+        assertThatThrownBy(() -> service.graph(CLUSTER)).isInstanceOf(StackOverflowError.class);
+
+        // Not the 40 s a stuck entry would cost: the failed entry is gone and this call makes its own read.
+        TopologyGraphView next = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> service.graph(CLUSTER));
+        assertThat(next.signature()).isEqualTo("after the error");
+        assertThat(calls.get()).isEqualTo(2);
     }
 
     @Test
