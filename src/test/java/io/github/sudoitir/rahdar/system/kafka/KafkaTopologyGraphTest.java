@@ -170,6 +170,33 @@ class KafkaTopologyGraphTest {
     }
 
     @Test
+    void aStoppedBrokerTheClusterNoLongerListsStaysAsABoxWithItsWarningEdges() {
+        // Kafka before 4.0 does not list a fenced broker, but the partitions still keep a replica on it.
+        describe(kraft("1", true, "3.9"), kraft("2", false, "3.9"));
+        partitions(partition("shared", 0, 1, List.of(1, 2, 3), List.of(1, 2)));
+
+        TopologyGraphView graph = read(NAMES);
+
+        TopologyNode third = node(graph, "kafka:broker:3");
+        assertThat(third.mark()).isEqualTo(TopologyMark.DOWN);
+        assertThat(third.tone()).isEqualTo(TopologyTone.UNKNOWN);
+        assertThat(third.state()).isEqualTo("Not reached");
+        assertThat(third.reason()).isEqualTo(KafkaTopologyGraph.UNLISTED);
+        assertThat(measure(third, TopologyMeasureKey.REPLICAS).value()).isEqualTo(1.0);
+        assertThat(measure(third, TopologyMeasureKey.OUT_OF_SYNC).value()).isEqualTo(1.0);
+        assertThat(graph.edges())
+                .filteredOn(edge -> edge.from().endsWith(":3") || edge.to().endsWith(":3"))
+                .hasSize(2)
+                .allMatch(edge -> edge.tone() == TopologyTone.WARN
+                        && edge.words().equals("1 shared partition, 1 with a copy out of sync"));
+        assertThat(graph.strip().total()).isEqualTo(3);
+        assertThat(graph.strip().answered()).isEqualTo(2);
+        assertThat(graph.notes()).anyMatch(note -> note.contains("broker(s) 3"));
+        assertThat(item(graph, "underReplicated").value()).isEqualTo(1.0);
+        assertThat(graph.attention()).extracting(TopologyAttention::id).contains("broker:3");
+    }
+
+    @Test
     void aPartitionWithoutALeaderMakesItsEdgesAndBoxesDanger() {
         describe(kraft("1", true), kraft("2", false));
         partitions(partition("orders", 0, null, List.of(1, 2), List.of()));

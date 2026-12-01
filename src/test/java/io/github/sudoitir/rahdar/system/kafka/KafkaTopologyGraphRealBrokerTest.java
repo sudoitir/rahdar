@@ -137,14 +137,16 @@ class KafkaTopologyGraphRealBrokerTest extends PostgresIntegrationTest {
                         // Kafka before 4.0 does not list fenced brokers, so a stopped one is absent from
                         // the nodes; its replicas still count and its edges still dash.
                         view.nodes().stream()
-                                .filter(node -> node.id().equals("kafka:broker:3"))
+                                .filter(node -> node.name().equals("3"))
                                 .findFirst()
                                 .ifPresentOrElse(
                                         down -> assertThat(down.mark()).isEqualTo(TopologyMark.DOWN),
                                         () -> assertThat(view.notes()).contains(KafkaTopologyGraph.FENCE_GAP));
                         assertThat(view.edges().stream()
-                                        .filter(edge -> edge.from().equals("kafka:broker:3")
-                                                || edge.to().equals("kafka:broker:3")))
+                                        // A broker that votes is "broker+controller", and one the cluster
+                                        // does not list is "broker": either way its id ends in :3.
+                                        .filter(edge -> edge.from().endsWith(":3")
+                                                || edge.to().endsWith(":3")))
                                 .isNotEmpty()
                                 .allMatch(edge -> edge.tone() != TopologyTone.OK);
                     });

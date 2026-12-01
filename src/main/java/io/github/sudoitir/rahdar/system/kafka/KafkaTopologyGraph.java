@@ -54,7 +54,9 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -106,6 +108,11 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     static final String NO_QUORUM_REPORTED = "The cluster did not report its controller quorum.";
 
     static final String QUORUM_GROUP = "quorum:controllers";
+
+    static final String UNLISTED = "The cluster does not list this broker, but partitions still keep replicas on it.";
+
+    static final String UNLISTED_NOTE =
+            "Replicas are kept on broker(s) %s, which the cluster does not list: they are" + " shown as not reached.";
 
     /** Leader, replicas and the in-sync set. Offsets and log dirs would wait on a broker that is down. */
     private static final Set<String> PLACEMENT =
@@ -159,12 +166,14 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     private TopologyGraphView assemble(ClusterConnection connection, boolean names, Instant observedAt) {
         Partial<List<NodeDescription>> described =
                 KafkaFailures.call(() -> connection.nodes().describe(Scope.whole()));
+        Placement placement;
         Nodes nodes = nodes(described);
         List<String> notes = new ArrayList<>();
         String mode = viewMode(nodes.rawMode());
         Quorum quorum = quorum(mode, nodes.voters(), nodes.leader(), notes);
         fenceNote(mode, nodes.version()).ifPresent(notes::add);
-        Placement placement = placement(connection, notes);
+        placement = placement(connection, notes);
+        nodes = withUnlisted(nodes, placement.partitions(), notes);
         Derived derived = derive(nodes, placement.partitions(), placement.read());
         boolean capped = placement.read() && derived.topics() >= TOPIC_CAP;
         if (capped) {
@@ -705,6 +714,38 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
             notes.add(reason);
             return new Placement(List.of(), false, reason);
         }
+    }
+
+    /**
+     * A broker that holds replicas but that the cluster does not list, such as a stopped one on Kafka before 4.0, is
+     * still a box, not a reached one, so the edges to it and the copies it holds stay in the picture.
+     */
+    private static Nodes withUnlisted(Nodes nodes, List<Resource> partitions, List<String> notes) {
+        Set<Integer> listed = new HashSet<>();
+        nodes.brokers().forEach(b -> {
+            if (b.id() != null) {
+                listed.add(b.id());
+            }
+        });
+        Set<Integer> unlisted = new TreeSet<>();
+        for (Resource partition : partitions) {
+            for (int replica : KafkaPlacement.ints(
+                    partition.attributes().raw(KafkaKinds.REPLICAS).orElse(null))) {
+                if (!listed.contains(replica)) {
+                    unlisted.add(replica);
+                }
+            }
+        }
+        if (unlisted.isEmpty()) {
+            return nodes;
+        }
+        List<Described> brokers = new ArrayList<>(nodes.brokers());
+        for (int id : unlisted) {
+            brokers.add(new Described(Integer.toString(id), null, null, false, true, UNLISTED, false, id, null));
+        }
+        notes.add(UNLISTED_NOTE.formatted(unlisted.stream().map(String::valueOf).collect(Collectors.joining(", "))));
+        return new Nodes(
+                nodes.rawMode(), nodes.version(), brokers, nodes.controllers(), nodes.voters(), nodes.leader());
     }
 
     private static Derived derive(Nodes nodes, List<Resource> partitions, boolean placementRead) {
