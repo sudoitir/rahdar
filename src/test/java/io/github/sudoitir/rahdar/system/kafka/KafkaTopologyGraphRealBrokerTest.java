@@ -6,14 +6,18 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphSource.Viewer;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyStripItem;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyTone;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ClusterView;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.CoReplication;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,12 +40,12 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.kafka.KafkaContainer;
 
 /**
- * The cluster read against a real broker: three KRaft brokers sharing one topic, one of them stopped, and a ZooKeeper
+ * The topology read against a real broker: three KRaft brokers sharing one topic, one of them stopped, and a ZooKeeper
  * cluster whose quorum cannot be read.
  */
 @ExtendWith(AdminAuthenticationExtension.class)
 @Timeout(value = 8, unit = TimeUnit.MINUTES)
-class KafkaClusterViewRealBrokerTest extends PostgresIntegrationTest {
+class KafkaTopologyGraphRealBrokerTest extends PostgresIntegrationTest {
 
     private static final String IMAGE = System.getProperty("kafka.image", "apache/kafka:4.4.0");
 
@@ -57,7 +61,7 @@ class KafkaClusterViewRealBrokerTest extends PostgresIntegrationTest {
     private static final List<KafkaContainer> brokers = new ArrayList<>();
 
     @Autowired
-    KafkaClusterView clusterView;
+    KafkaTopologyGraph graphSource;
 
     @Autowired
     ClusterService clusters;
@@ -116,10 +120,9 @@ class KafkaClusterViewRealBrokerTest extends PostgresIntegrationTest {
                     .all()
                     .get();
             await().pollInSameThread().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
-                ClusterView view = clusterView.read(cluster);
-                long shared = view.edges().stream()
-                        .mapToLong(CoReplication::sharedPartitions)
-                        .sum();
+                TopologyGraphView view = read(cluster);
+                long shared =
+                        view.edges().stream().mapToLong(TopologyEdge::count).sum();
                 assertThat(shared).isEqualTo(PARTITIONS * combinations(BROKERS));
             });
             brokers.get(2).stop();
@@ -127,23 +130,23 @@ class KafkaClusterViewRealBrokerTest extends PostgresIntegrationTest {
                     .atMost(Duration.ofMinutes(2))
                     .pollInterval(Duration.ofSeconds(2))
                     .untilAsserted(() -> {
-                        ClusterView view = readRetrying(cluster);
-                        assertThat(view.totals().underReplicated())
-                                .as(view.notes() + " " + view.brokers())
+                        TopologyGraphView view = read(cluster);
+                        assertThat(item(view, "underReplicated").value())
+                                .as(view.notes() + " " + view.nodes())
                                 .isPositive();
                         // Kafka before 4.0 does not list fenced brokers, so a stopped one is absent from
                         // the nodes; its replicas still count and its edges still dash.
-                        view.brokers().stream()
-                                .filter(broker -> broker.id().equals("3"))
+                        view.nodes().stream()
+                                .filter(node -> node.id().equals("kafka:broker:3"))
                                 .findFirst()
                                 .ifPresentOrElse(
-                                        down -> assertThat(down.reachable()).isFalse(),
-                                        () -> assertThat(view.notes()).contains(KafkaClusterView.FENCE_GAP));
+                                        down -> assertThat(down.mark()).isEqualTo(TopologyMark.DOWN),
+                                        () -> assertThat(view.notes()).contains(KafkaTopologyGraph.FENCE_GAP));
                         assertThat(view.edges().stream()
-                                        .filter(edge ->
-                                                edge.a().equals("3") || edge.b().equals("3")))
+                                        .filter(edge -> edge.from().equals("kafka:broker:3")
+                                                || edge.to().equals("kafka:broker:3")))
                                 .isNotEmpty()
-                                .allMatch(edge -> edge.outOfSyncReplicas() > 0);
+                                .allMatch(edge -> edge.tone() != TopologyTone.OK);
                     });
         } finally {
             repository.deleteById(cluster);
@@ -155,19 +158,27 @@ class KafkaClusterViewRealBrokerTest extends PostgresIntegrationTest {
         try (ZooKeeperCluster kafka = new ZooKeeperCluster(ZOOKEEPER_IMAGE).start()) {
             UUID cluster = register(List.of(kafka.bootstrapServers()));
             try {
-                ClusterView view = clusterView.read(cluster);
-                assertThat(view.mode()).isEqualTo("ZooKeeper");
-                assertThat(view.quorum().available()).isFalse();
-                assertThat(view.quorum().reason()).isEqualTo(KafkaClusterView.ZOOKEEPER_QUORUM);
+                TopologyGraphView view = read(cluster);
+                assertThat(view.notes()).contains(KafkaTopologyGraph.ZOOKEEPER_QUORUM);
+                assertThat(view.groups().getLast().quorum().majority()).isNull();
+                assertThat(view.groups().getLast().quorum().reason()).isEqualTo(KafkaTopologyGraph.ZOOKEEPER_QUORUM);
+                assertThat(view.groups().getLast().tone()).isEqualTo(TopologyTone.UNKNOWN);
             } finally {
                 repository.deleteById(cluster);
             }
         }
     }
 
-    private ClusterView readRetrying(UUID cluster) {
+    private static TopologyStripItem item(TopologyGraphView view, String key) {
+        return view.strip().items().stream()
+                .filter(item -> item.key().equals(key))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private TopologyGraphView read(UUID cluster) {
         try {
-            return clusterView.read(cluster);
+            return graphSource.graph(cluster, new Viewer(true));
         } catch (RuntimeException e) {
             fail(e.getMessage());
             throw e;
