@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -34,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -187,8 +189,14 @@ class TopologyGraphServiceTest {
 
         Future<TopologyGraphView> first = pool.submit(() -> service.graph(CLUSTER));
         assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
-        Future<TopologyGraphView> second = pool.submit(() -> service.graph(CLUSTER));
-        Thread.sleep(200);
+        AtomicReference<Thread> waiter = new AtomicReference<>();
+        Future<TopologyGraphView> second = pool.submit(() -> {
+            waiter.set(Thread.currentThread());
+            return service.graph(CLUSTER);
+        });
+        // The second caller is waiting for the read in progress once its thread is parked on it: no sleeping.
+        await().atMost(10, TimeUnit.SECONDS)
+                .until(() -> waiter.get() != null && waiter.get().getState() == Thread.State.TIMED_WAITING);
         release.countDown();
 
         assertThat(second.get(10, TimeUnit.SECONDS)).isSameAs(first.get(10, TimeUnit.SECONDS));
@@ -211,8 +219,14 @@ class TopologyGraphServiceTest {
 
         Future<TopologyGraphView> first = pool.submit(() -> service.graph(CLUSTER));
         assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
-        Future<TopologyGraphView> second = pool.submit(() -> service.graph(CLUSTER));
-        Thread.sleep(200);
+        AtomicReference<Thread> waiter = new AtomicReference<>();
+        Future<TopologyGraphView> second = pool.submit(() -> {
+            waiter.set(Thread.currentThread());
+            return service.graph(CLUSTER);
+        });
+        // The second caller is waiting for the read in progress once its thread is parked on it: no sleeping.
+        await().atMost(10, TimeUnit.SECONDS)
+                .until(() -> waiter.get() != null && waiter.get().getState() == Thread.State.TIMED_WAITING);
         release.countDown();
 
         assertThatThrownBy(() -> first.get(10, TimeUnit.SECONDS)).hasRootCauseInstanceOf(IllegalStateException.class);

@@ -1209,6 +1209,22 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                     .findFirst()
                     .orElse(null);
         }
+
+        private static Long lag(NodeDescription node) {
+            return node.attributes()
+                    .raw(ATTR_QUORUM_LAG)
+                    .map(v -> ((Number) v).longValue())
+                    .orElse(null);
+        }
+
+        /** Null when the native id is not a broker number, so its partitions cannot be counted. */
+        private static Integer id(String nativeId) {
+            try {
+                return Integer.valueOf(nativeId);
+            } catch (NumberFormatException _) {
+                return null;
+            }
+        }
     }
 
     private static Nodes nodes(Partial<List<NodeDescription>> described) {
@@ -1222,22 +1238,6 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 .filter(failure -> !seen.contains(failure.getKey()))
                 .forEach(failure -> roster.addUnlisted(failure.getKey(), failure.getValue()));
         return roster.nodes(reportedVersion(described));
-    }
-
-    private static Long lag(NodeDescription node) {
-        return node.attributes()
-                .raw(ATTR_QUORUM_LAG)
-                .map(v -> ((Number) v).longValue())
-                .orElse(null);
-    }
-
-    /** Null when the native id is not a broker number, so its partitions cannot be counted. */
-    private static Integer id(String nativeId) {
-        try {
-            return Integer.valueOf(nativeId);
-        } catch (NumberFormatException _) {
-            return null;
-        }
     }
 
     /**
