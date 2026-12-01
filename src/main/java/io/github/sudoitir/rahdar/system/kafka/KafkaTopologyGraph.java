@@ -50,6 +50,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -112,14 +113,53 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     static final String UNLISTED = "The cluster does not list this broker, but partitions still keep replicas on it.";
 
     static final String UNLISTED_NOTE =
-            "Replicas are kept on broker(s) %s, which the cluster does not list: they are" + " shown as not reached.";
+            "Replicas are kept on broker(s) %s, which the cluster does not list: they are shown as not reached.";
+
+    /** What a cluster that did not answer signs as, so a viewer refetches and sees it. */
+    static final String UNREACHABLE_SIGNAL = "unreachable";
+
+    private static final String NOT_REPORTED = "Not reported";
+    private static final String NOT_REACHED = "Not reached";
+    private static final String UNKNOWN_MODE = "Unknown";
+    private static final String ZOOKEEPER_MODE = "ZooKeeper";
+    private static final String BROKERS_GROUP = "cluster:brokers";
+
+    private static final String KEY_NODE = "node";
+    private static final String LABEL_NODE = "Node";
+    private static final String KEY_ROLE = "role";
+    private static final String LABEL_ROLE = "Role";
+    private static final String KEY_STATE = "state";
+    private static final String LABEL_STATE = "State";
+    private static final String KEY_LEADERS = "leaders";
+    private static final String LABEL_LEADERS = "Leaders";
+    private static final String KEY_REPLICAS = "replicas";
+    private static final String LABEL_REPLICAS = "Replicas held";
+    private static final String KEY_OUT_OF_SYNC = "outOfSync";
+    private static final String LABEL_OUT_OF_SYNC = "Out of sync";
+    private static final String KEY_RACK = "rack";
+    private static final String LABEL_RACK = "Rack";
+    private static final String KEY_QUORUM = "quorum";
+    private static final String LABEL_QUORUM = "Controller quorum";
+    private static final String KEY_ADDRESS = "address";
+    private static final String LABEL_ADDRESS = "Address";
+
+    private static final String VOTER_LEADER = "Voter, leader";
+    private static final String VOTER_BEHIND = "Voter, behind";
+    private static final String VOTER_CAUGHT_UP = "Voter, caught up";
+    private static final String NOT_A_BROKER = "Not a broker";
+
+    private static final String ATTR_QUORUM_LEADER = "kafka.quorum_leader";
+    private static final String ATTR_QUORUM_VOTER = "kafka.quorum_voter";
+    private static final String ATTR_QUORUM_LAG = "kafka.quorum_lag";
+    private static final String ATTR_CLUSTER_MODE = "kafka.cluster_mode";
+    private static final String ATTR_CLUSTER_VERSION = "kafka.cluster_version";
+    private static final String ATTR_RACK = "kafka.rack";
+
+    private static final String BROKER_PATH = "kafka/brokers/";
 
     /** Leader, replicas and the in-sync set. Offsets and log dirs would wait on a broker that is down. */
     private static final Set<String> PLACEMENT =
             Set.of(KafkaKinds.LEADER, KafkaKinds.REPLICAS, KafkaKinds.IN_SYNC_REPLICAS);
-
-    /** What a cluster that did not answer signs as, so a viewer refetches and sees it. */
-    static final String UNREACHABLE_SIGNAL = "unreachable";
 
     private final BrokerGateway gateway;
 
@@ -166,239 +206,305 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     private TopologyGraphView assemble(ClusterConnection connection, boolean names, Instant observedAt) {
         Partial<List<NodeDescription>> described =
                 KafkaFailures.call(() -> connection.nodes().describe(Scope.whole()));
-        Placement placement;
-        Nodes nodes = nodes(described);
+        Nodes listed = nodes(described);
         List<String> notes = new ArrayList<>();
-        String mode = viewMode(nodes.rawMode());
-        Quorum quorum = quorum(mode, nodes.voters(), nodes.leader(), notes);
-        fenceNote(mode, nodes.version()).ifPresent(notes::add);
-        placement = placement(connection, notes);
-        nodes = withUnlisted(nodes, placement.partitions(), notes);
+        String mode = viewMode(listed.rawMode());
+        Quorum quorum = quorum(mode, listed.voters(), listed.leader(), notes);
+        fenceNote(mode, listed.version()).ifPresent(notes::add);
+        Placement placement = placement(connection, notes);
+        Nodes nodes = withUnlisted(listed, placement.partitions(), notes);
         Derived derived = derive(nodes, placement.partitions(), placement.read());
         boolean capped = placement.read() && derived.topics() >= TOPIC_CAP;
         if (capped) {
             notes.add(TOPIC_CAP_REASON);
         }
-        return draw(nodes, quorum, placement, derived, capped, names, notes, observedAt);
+        return draw(new Read(nodes, quorum, placement, derived, capped), names, notes, observedAt);
     }
 
     // ---- the picture --------------------------------------------------------------------------------------------
 
-    private static TopologyGraphView draw(
-            Nodes nodes,
-            Quorum quorum,
-            Placement placement,
-            Derived derived,
-            boolean capped,
-            boolean names,
-            List<String> notes,
-            Instant observedAt) {
+    private static TopologyGraphView draw(Read read, boolean names, List<String> notes, Instant observedAt) {
+        Nodes nodes = read.nodes();
+        Derived derived = read.derived();
         boolean racked = nodes.brokers().stream().anyMatch(b -> b.rack() != null);
-        List<TopologyNode> graphNodes = new ArrayList<>();
-        Map<Integer, String> brokerNodeIds = new HashMap<>();
-        for (Described broker : nodes.brokers()) {
-            Counts counts = derived.counts().get(broker.nativeId());
-            TopologyNode node = brokerNode(broker, counts, placement, groupOf(broker, racked));
-            graphNodes.add(node);
-            if (broker.id() != null) {
-                brokerNodeIds.put(broker.id(), node.id());
-            }
-        }
-        for (Controller controller : nodes.controllers()) {
-            graphNodes.add(controllerNode(controller));
-        }
-
-        List<TopologyEdge> allEdges = edges(derived.pairs(), brokerNodeIds);
-        List<TopologyEdge> edges = allEdges.size() > EDGE_CAP ? capEdges(allEdges) : allEdges;
-        int omitted = allEdges.size() - edges.size();
-        if (omitted > 0) {
+        Boxes boxes = boxes(read, racked);
+        Edges edges = edges(derived.pairs(), boxes.brokerIds());
+        if (edges.omitted() > 0) {
             notes.add(EDGES_CAPPED);
         }
-
-        List<TopologyGroup> groups = groups(nodes, quorum, graphNodes, racked);
-        List<TopologyAttention> attention = attention(nodes, quorum, groups, derived, placement.read(), names);
-
-        boolean read = placement.read();
-        int total = nodes.brokers().size();
-        int answered =
-                (int) nodes.brokers().stream().filter(Described::reachable).count();
-        int unanswered = total - answered;
-        String brokersReason = unanswered + " of " + total + " brokers did not answer.";
-        if (unanswered > 0) {
-            notes.add(brokersReason);
+        List<TopologyGroup> groups = groups(nodes, read.quorum(), boxes.nodes(), racked);
+        List<TopologyAttention> attention =
+                attention(nodes, groups, derived, read.placement().read(), names);
+        Completeness completeness = completeness(read, edges.omitted());
+        if (completeness.unanswered() > 0) {
+            notes.add(completeness.brokersReason());
         }
-        String reason = !read
-                ? placement.reason()
-                : unanswered > 0 ? brokersReason : capped ? TOPIC_CAP_REASON : omitted > 0 ? EDGES_CAPPED : null;
-        boolean complete = read && unanswered == 0 && !capped && omitted == 0;
-        List<TopologyStripItem> items = stripItems(derived, read, capped, names, placement.reason());
-        List<TopologyTone> tones = new ArrayList<>();
-        graphNodes.forEach(n -> tones.add(n.tone()));
-        groups.forEach(g -> tones.add(g.tone()));
-        items.forEach(i -> tones.add(i.tone()));
-        TopologyStrip strip = new TopologyStrip(
-                TopologyGraphSupport.stripTone(tones, graphNodes, answered, total, complete), answered, total, items);
-        List<TopologyWithheld> withheld = !names && read && !derived.attention().isEmpty()
-                ? List.of(new TopologyWithheld(
-                        TopologyWithheldWhat.TOPIC_NAMES, Permissions.DESTINATION_READ, TOPICS_WITHHELD))
-                : List.of();
+        TopologyStrip strip = strip(read, boxes.nodes(), groups, completeness, names);
         return new TopologyGraphView(
                 KafkaModule.SYSTEM,
                 observedAt,
-                TopologyGraphSupport.signature(graphNodes, edges),
-                complete,
-                reason,
+                TopologyGraphSupport.signature(boxes.nodes(), edges.drawn()),
+                completeness.complete(),
+                completeness.reason(),
                 List.copyOf(notes),
-                withheld,
+                withheld(names, read.placement().read(), derived),
                 strip,
                 columns(),
                 groups,
-                graphNodes,
-                edges,
-                omitted,
+                boxes.nodes(),
+                edges.drawn(),
+                edges.omitted(),
                 attention);
+    }
+
+    /** What the read found, with whether the topic cap stopped it. */
+    private record Read(Nodes nodes, Quorum quorum, Placement placement, Derived derived, boolean capped) {}
+
+    private record Boxes(List<TopologyNode> nodes, Map<Integer, String> brokerIds) {}
+
+    private record Edges(List<TopologyEdge> drawn, int omitted) {}
+
+    /** Whether the picture is whole, and when it is not, why. */
+    private record Completeness(boolean complete, String reason, int answered, int total, String brokersReason) {
+
+        int unanswered() {
+            return total - answered;
+        }
+    }
+
+    private static Boxes boxes(Read read, boolean racked) {
+        List<TopologyNode> graphNodes = new ArrayList<>();
+        Map<Integer, String> brokerIds = new HashMap<>();
+        for (Described broker : read.nodes().brokers()) {
+            Counts counts = read.derived().counts().get(broker.nativeId());
+            TopologyNode node = brokerNode(broker, counts, read.placement(), groupOf(broker, racked));
+            graphNodes.add(node);
+            if (broker.id() != null) {
+                brokerIds.put(broker.id(), node.id());
+            }
+        }
+        read.nodes().controllers().forEach(controller -> graphNodes.add(controllerNode(controller)));
+        return new Boxes(graphNodes, brokerIds);
+    }
+
+    private static Completeness completeness(Read read, int omittedEdges) {
+        int total = read.nodes().brokers().size();
+        int answered = (int)
+                read.nodes().brokers().stream().filter(Described::reachable).count();
+        int unanswered = total - answered;
+        String brokersReason = unanswered + " of " + total + " brokers did not answer.";
+        boolean placementRead = read.placement().read();
+        String reason;
+        if (!placementRead) {
+            reason = read.placement().reason();
+        } else if (unanswered > 0) {
+            reason = brokersReason;
+        } else if (read.capped()) {
+            reason = TOPIC_CAP_REASON;
+        } else {
+            reason = omittedEdges > 0 ? EDGES_CAPPED : null;
+        }
+        boolean complete = placementRead && unanswered == 0 && !read.capped() && omittedEdges == 0;
+        return new Completeness(complete, reason, answered, total, brokersReason);
+    }
+
+    private static TopologyStrip strip(
+            Read read, List<TopologyNode> nodes, List<TopologyGroup> groups, Completeness completeness, boolean names) {
+        List<TopologyStripItem> items = stripItems(
+                read.derived(),
+                read.placement().read(),
+                read.capped(),
+                names,
+                read.placement().reason());
+        List<TopologyTone> tones = new ArrayList<>();
+        nodes.forEach(n -> tones.add(n.tone()));
+        groups.forEach(g -> tones.add(g.tone()));
+        items.forEach(i -> tones.add(i.tone()));
+        TopologyTone tone = TopologyGraphSupport.stripTone(
+                tones, nodes, completeness.answered(), completeness.total(), completeness.complete());
+        return new TopologyStrip(tone, completeness.answered(), completeness.total(), items);
+    }
+
+    private static List<TopologyWithheld> withheld(boolean names, boolean placementRead, Derived derived) {
+        if (names || !placementRead || derived.attention().isEmpty()) {
+            return List.of();
+        }
+        return List.of(
+                new TopologyWithheld(TopologyWithheldWhat.TOPIC_NAMES, Permissions.DESTINATION_READ, TOPICS_WITHHELD));
     }
 
     private static List<TopologyColumn> columns() {
         return List.of(
-                new TopologyColumn("node", "Node", TopologyFactKind.IDENTIFIER, TopologyPriority.ESSENTIAL),
-                new TopologyColumn("role", "Role", TopologyFactKind.STATUS, TopologyPriority.HIGH),
-                new TopologyColumn("state", "State", TopologyFactKind.TEXT, TopologyPriority.HIGH),
-                new TopologyColumn("leaders", "Leaders", TopologyFactKind.TEXT, TopologyPriority.NORMAL),
-                new TopologyColumn("replicas", "Replicas held", TopologyFactKind.TEXT, TopologyPriority.NORMAL),
-                new TopologyColumn("outOfSync", "Out of sync", TopologyFactKind.TEXT, TopologyPriority.NORMAL),
-                new TopologyColumn("rack", "Rack", TopologyFactKind.TEXT, TopologyPriority.LOW),
-                new TopologyColumn("quorum", "Controller quorum", TopologyFactKind.TEXT, TopologyPriority.LOW),
-                new TopologyColumn("address", "Address", TopologyFactKind.CODE, TopologyPriority.LOW));
+                new TopologyColumn(KEY_NODE, LABEL_NODE, TopologyFactKind.IDENTIFIER, TopologyPriority.ESSENTIAL),
+                new TopologyColumn(KEY_ROLE, LABEL_ROLE, TopologyFactKind.STATUS, TopologyPriority.HIGH),
+                new TopologyColumn(KEY_STATE, LABEL_STATE, TopologyFactKind.TEXT, TopologyPriority.HIGH),
+                new TopologyColumn(KEY_LEADERS, LABEL_LEADERS, TopologyFactKind.TEXT, TopologyPriority.NORMAL),
+                new TopologyColumn(KEY_REPLICAS, LABEL_REPLICAS, TopologyFactKind.TEXT, TopologyPriority.NORMAL),
+                new TopologyColumn(KEY_OUT_OF_SYNC, LABEL_OUT_OF_SYNC, TopologyFactKind.TEXT, TopologyPriority.NORMAL),
+                new TopologyColumn(KEY_RACK, LABEL_RACK, TopologyFactKind.TEXT, TopologyPriority.LOW),
+                new TopologyColumn(KEY_QUORUM, LABEL_QUORUM, TopologyFactKind.TEXT, TopologyPriority.LOW),
+                new TopologyColumn(KEY_ADDRESS, LABEL_ADDRESS, TopologyFactKind.CODE, TopologyPriority.LOW));
     }
 
     private static String groupOf(Described broker, boolean racked) {
         if (!racked) {
-            return "cluster:brokers";
+            return BROKERS_GROUP;
         }
         return broker.rack() == null ? "rack:unassigned" : "rack:" + broker.rack();
+    }
+
+    /** What the placement read says of one broker, or why it says nothing. */
+    private record Figures(Long leaders, Long replicas, Long outOfSync, Long offline, String unread) {
+
+        static Figures of(Counts counts, Placement placement) {
+            if (counts == null || !placement.read()) {
+                return new Figures(null, null, null, null, unreadReason(placement));
+            }
+            return new Figures(counts.leaders(), counts.replicas(), counts.outOfSync(), counts.offline(), null);
+        }
+
+        private static String unreadReason(Placement placement) {
+            return placement.read() ? ID_NOT_A_NUMBER : placement.reason();
+        }
+    }
+
+    /** How a box stands: its tone, its mark and its state in words. */
+    private record Standing(TopologyTone tone, TopologyMark mark, String state) {}
+
+    private static boolean positive(Long count) {
+        return count != null && count > 0;
+    }
+
+    private static Standing standing(Described broker, Figures figures) {
+        if (!broker.reachable()) {
+            // Rahdar cannot say what state a broker it did not reach is in, whatever the cluster says of it; the
+            // cluster's own words, such as that it is fenced, are the reason.
+            return new Standing(TopologyTone.UNKNOWN, TopologyMark.DOWN, NOT_REACHED);
+        }
+        if (positive(figures.offline())) {
+            long offline = figures.offline();
+            String partitions = offline == 1 ? " partition it holds has" : " partitions it holds have";
+            return new Standing(
+                    TopologyTone.DANGER, TopologyMark.LIVE, "Serving, " + offline + partitions + " no leader");
+        }
+        if (positive(figures.outOfSync())) {
+            long outOfSync = figures.outOfSync();
+            String replicas = outOfSync == 1 ? " replica" : " replicas";
+            return new Standing(
+                    TopologyTone.WARN, TopologyMark.LIVE, "Serving, " + outOfSync + replicas + " out of sync");
+        }
+        if (broker.voter() != null && !broker.voter().caughtUp()) {
+            return new Standing(TopologyTone.WARN, TopologyMark.BEHIND, "Serving, behind the controller quorum");
+        }
+        return new Standing(TopologyTone.OK, TopologyMark.LIVE, "Serving");
+    }
+
+    private static String brokerRole(Described broker) {
+        if (broker.voter() == null) {
+            return "Broker";
+        }
+        return broker.quorumLeader() ? "Broker and controller (leader)" : "Broker and controller";
     }
 
     private static TopologyNode brokerNode(Described broker, Counts counts, Placement placement, String rackGroup) {
         boolean voter = broker.voter() != null;
         TopologyNodeKind kind = voter ? TopologyNodeKind.BROKER_CONTROLLER : TopologyNodeKind.BROKER;
-        String role =
-                voter ? (broker.quorumLeader() ? "Broker and controller (leader)" : "Broker and controller") : "Broker";
-        Long leaders = counts == null || !placement.read() ? null : counts.leaders();
-        Long replicas = counts == null || !placement.read() ? null : counts.replicas();
-        Long outOfSync = counts == null || !placement.read() ? null : counts.outOfSync();
-        Long offline = counts == null || !placement.read() ? null : counts.offline();
-        String unread = !placement.read() ? placement.reason() : ID_NOT_A_NUMBER;
-
-        TopologyTone tone;
-        TopologyMark mark;
-        String state;
-        String why = broker.reason();
-        if (!broker.reachable()) {
-            // Rahdar cannot say what state a broker it did not reach is in, whatever the cluster says of it; the
-            // cluster's own words, such as that it is fenced, are the reason.
-            tone = TopologyTone.UNKNOWN;
-            mark = TopologyMark.DOWN;
-            state = "Not reached";
-        } else if (offline != null && offline > 0) {
-            tone = TopologyTone.DANGER;
-            mark = TopologyMark.LIVE;
-            state = "Serving, " + offline + (offline == 1 ? " partition it holds has" : " partitions it holds have")
-                    + " no leader";
-        } else if (outOfSync != null && outOfSync > 0) {
-            tone = TopologyTone.WARN;
-            mark = TopologyMark.LIVE;
-            state = "Serving, " + outOfSync + (outOfSync == 1 ? " replica" : " replicas") + " out of sync";
-        } else if (voter && !broker.voter().caughtUp()) {
-            tone = TopologyTone.WARN;
-            mark = TopologyMark.BEHIND;
-            state = "Serving, behind the controller quorum";
-        } else {
-            tone = TopologyTone.OK;
-            mark = TopologyMark.LIVE;
-            state = "Serving";
-        }
-        List<TopologyMeasure> measures = new ArrayList<>();
-        measures.add(count(TopologyMeasureKey.LEADERS, "Leaders", leaders, unread));
-        measures.add(count(TopologyMeasureKey.REPLICAS, "Replicas held", replicas, unread));
-        measures.add(count(TopologyMeasureKey.OUT_OF_SYNC, "Out of sync", outOfSync, unread));
-        if (voter) {
-            measures.add(lag(broker.voter().lag()));
-        }
+        String role = brokerRole(broker);
+        Figures figures = Figures.of(counts, placement);
+        Standing standing = standing(broker, figures);
         List<String> groupIds = voter ? List.of(rackGroup, QUORUM_GROUP) : List.of(rackGroup);
-        List<TopologyFact> facts = List.of(
-                new TopologyFact(
-                        "node", "Node", broker.nativeId(), broker.nativeId(), TopologyFactKind.IDENTIFIER, null),
-                new TopologyFact("role", "Role", role, role, TopologyFactKind.STATUS, null),
-                new TopologyFact("state", "State", state, null, TopologyFactKind.TEXT, why),
-                numberFact("leaders", "Leaders", leaders, unread),
-                numberFact("replicas", "Replicas held", replicas, unread),
-                numberFact("outOfSync", "Out of sync", outOfSync, unread),
-                new TopologyFact(
-                        "rack",
-                        "Rack",
-                        broker.rack(),
-                        broker.rack() == null ? "" : broker.rack(),
-                        TopologyFactKind.TEXT,
-                        broker.rack() == null ? "Not reported" : null),
-                new TopologyFact("quorum", "Controller quorum", quorumFact(broker), null, TopologyFactKind.TEXT, null),
-                new TopologyFact(
-                        "address",
-                        "Address",
-                        broker.address(),
-                        broker.address() == null ? "" : broker.address(),
-                        TopologyFactKind.CODE,
-                        broker.address() == null ? "Not reported" : null));
         return new TopologyNode(
                 "kafka:" + kind.wire() + ":" + broker.nativeId(),
                 broker.nativeId(),
                 kind,
                 role,
                 groupIds,
-                mark,
-                tone,
-                state,
-                why,
-                measures,
-                facts,
-                List.of(new TopologyLink("Broker configuration", "kafka/brokers/" + broker.nativeId() + "/config")),
+                standing.mark(),
+                standing.tone(),
+                standing.state(),
+                broker.reason(),
+                brokerMeasures(broker, figures),
+                brokerFacts(broker, role, standing.state(), figures),
+                List.of(new TopologyLink("Broker configuration", BROKER_PATH + broker.nativeId() + "/config")),
                 List.of(),
                 List.of());
+    }
+
+    private static List<TopologyMeasure> brokerMeasures(Described broker, Figures figures) {
+        List<TopologyMeasure> measures = new ArrayList<>();
+        measures.add(count(TopologyMeasureKey.LEADERS, LABEL_LEADERS, figures.leaders(), figures.unread()));
+        measures.add(count(TopologyMeasureKey.REPLICAS, LABEL_REPLICAS, figures.replicas(), figures.unread()));
+        measures.add(count(TopologyMeasureKey.OUT_OF_SYNC, LABEL_OUT_OF_SYNC, figures.outOfSync(), figures.unread()));
+        if (broker.voter() != null) {
+            measures.add(lag(broker.voter().lag()));
+        }
+        return measures;
+    }
+
+    private static List<TopologyFact> brokerFacts(Described broker, String role, String state, Figures figures) {
+        String rack = broker.rack();
+        String address = broker.address();
+        return List.of(
+                new TopologyFact(
+                        KEY_NODE, LABEL_NODE, broker.nativeId(), broker.nativeId(), TopologyFactKind.IDENTIFIER, null),
+                new TopologyFact(KEY_ROLE, LABEL_ROLE, role, role, TopologyFactKind.STATUS, null),
+                new TopologyFact(KEY_STATE, LABEL_STATE, state, null, TopologyFactKind.TEXT, broker.reason()),
+                numberFact(KEY_LEADERS, LABEL_LEADERS, figures.leaders(), figures.unread()),
+                numberFact(KEY_REPLICAS, LABEL_REPLICAS, figures.replicas(), figures.unread()),
+                numberFact(KEY_OUT_OF_SYNC, LABEL_OUT_OF_SYNC, figures.outOfSync(), figures.unread()),
+                optionalFact(KEY_RACK, LABEL_RACK, rack, TopologyFactKind.TEXT),
+                new TopologyFact(KEY_QUORUM, LABEL_QUORUM, quorumFact(broker), null, TopologyFactKind.TEXT, null),
+                optionalFact(KEY_ADDRESS, LABEL_ADDRESS, address, TopologyFactKind.CODE));
+    }
+
+    /** A fact that may not have been reported: "Not reported" in its hint when it is absent. */
+    private static TopologyFact optionalFact(String key, String label, String value, TopologyFactKind kind) {
+        return new TopologyFact(
+                key, label, value, value == null ? "" : value, kind, value == null ? NOT_REPORTED : null);
     }
 
     private static String quorumFact(Described broker) {
         if (broker.voter() == null) {
             return "Not a voter";
         }
-        return broker.quorumLeader()
-                ? "Voter, leader"
-                : broker.voter().caughtUp() ? "Voter, caught up" : "Voter, behind";
+        if (broker.quorumLeader()) {
+            return VOTER_LEADER;
+        }
+        return broker.voter().caughtUp() ? VOTER_CAUGHT_UP : VOTER_BEHIND;
+    }
+
+    private static String controllerState(Controller controller) {
+        if (controller.caughtUp()) {
+            return VOTER_CAUGHT_UP;
+        }
+        return controller.lag() == null
+                ? "Behind the quorum leader"
+                : "Behind the quorum leader by " + controller.lag() + " records";
+    }
+
+    private static String controllerQuorumFact(Controller controller) {
+        if (controller.leader()) {
+            return VOTER_LEADER;
+        }
+        return controller.caughtUp() ? VOTER_CAUGHT_UP : VOTER_BEHIND;
     }
 
     private static TopologyNode controllerNode(Controller controller) {
         boolean behind = !controller.caughtUp();
         String role = controller.leader() ? "Controller (leader)" : "Controller";
-        String state = behind
-                ? (controller.lag() == null
-                        ? "Behind the quorum leader"
-                        : "Behind the quorum leader by " + controller.lag() + " records")
-                : "Voter, caught up";
+        String state = controllerState(controller);
         List<TopologyFact> facts = List.of(
-                new TopologyFact("node", "Node", controller.id(), controller.id(), TopologyFactKind.IDENTIFIER, null),
-                new TopologyFact("role", "Role", role, role, TopologyFactKind.STATUS, null),
-                new TopologyFact("state", "State", state, null, TopologyFactKind.TEXT, null),
-                new TopologyFact("leaders", "Leaders", null, null, TopologyFactKind.TEXT, "Not a broker"),
-                new TopologyFact("replicas", "Replicas held", null, null, TopologyFactKind.TEXT, "Not a broker"),
-                new TopologyFact("outOfSync", "Out of sync", null, null, TopologyFactKind.TEXT, "Not a broker"),
-                new TopologyFact("rack", "Rack", null, "", TopologyFactKind.TEXT, "Not reported"),
                 new TopologyFact(
-                        "quorum",
-                        "Controller quorum",
-                        controller.leader() ? "Voter, leader" : behind ? "Voter, behind" : "Voter, caught up",
-                        null,
-                        TopologyFactKind.TEXT,
-                        null),
-                new TopologyFact("address", "Address", null, "", TopologyFactKind.CODE, "Not reported"));
+                        KEY_NODE, LABEL_NODE, controller.id(), controller.id(), TopologyFactKind.IDENTIFIER, null),
+                new TopologyFact(KEY_ROLE, LABEL_ROLE, role, role, TopologyFactKind.STATUS, null),
+                new TopologyFact(KEY_STATE, LABEL_STATE, state, null, TopologyFactKind.TEXT, null),
+                new TopologyFact(KEY_LEADERS, LABEL_LEADERS, null, null, TopologyFactKind.TEXT, NOT_A_BROKER),
+                new TopologyFact(KEY_REPLICAS, LABEL_REPLICAS, null, null, TopologyFactKind.TEXT, NOT_A_BROKER),
+                new TopologyFact(KEY_OUT_OF_SYNC, LABEL_OUT_OF_SYNC, null, null, TopologyFactKind.TEXT, NOT_A_BROKER),
+                new TopologyFact(KEY_RACK, LABEL_RACK, null, "", TopologyFactKind.TEXT, NOT_REPORTED),
+                new TopologyFact(
+                        KEY_QUORUM, LABEL_QUORUM, controllerQuorumFact(controller), null, TopologyFactKind.TEXT, null),
+                new TopologyFact(KEY_ADDRESS, LABEL_ADDRESS, null, "", TopologyFactKind.CODE, NOT_REPORTED));
         return new TopologyNode(
                 "kafka:controller:" + controller.id(),
                 controller.id(),
@@ -435,7 +541,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 null,
                 TopologyUnit.RECORDS,
                 false,
-                lag == null ? "Not reported" : null);
+                lag == null ? NOT_REPORTED : null);
     }
 
     private static TopologyFact numberFact(String key, String label, Long value, String unread) {
@@ -448,6 +554,13 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 value == null ? unread : null);
     }
 
+    private static String groupLabel(Described broker, boolean racked) {
+        if (!racked) {
+            return "Brokers";
+        }
+        return broker.rack() == null ? "No rack reported" : "Rack " + broker.rack();
+    }
+
     private static List<TopologyGroup> groups(
             Nodes nodes, Quorum quorum, List<TopologyNode> graphNodes, boolean racked) {
         Map<String, List<TopologyTone>> toneOf = new LinkedHashMap<>();
@@ -457,7 +570,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
             String id = groupOf(broker, racked);
             toneOf.computeIfAbsent(id, _ -> new ArrayList<>());
             kindOf.put(id, racked ? TopologyGroupKind.RACK : TopologyGroupKind.CLUSTER);
-            labelOf.put(id, !racked ? "Brokers" : broker.rack() == null ? "No rack reported" : "Rack " + broker.rack());
+            labelOf.put(id, groupLabel(broker, racked));
         }
         for (TopologyNode node : graphNodes) {
             String first = node.groupIds().getFirst();
@@ -466,90 +579,100 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
             }
         }
         List<TopologyGroup> groups = new ArrayList<>();
-        toneOf.forEach((id, tones) -> {
-            TopologyTone tone = TopologyGraphSupport.worst(tones);
-            groups.add(new TopologyGroup(id, kindOf.get(id), labelOf.get(id), tone, null, null));
-        });
+        toneOf.forEach((id, tones) -> groups.add(
+                new TopologyGroup(id, kindOf.get(id), labelOf.get(id), TopologyGraphSupport.worst(tones), null, null)));
         groups.sort(Comparator.comparing(TopologyGroup::id));
         groups.add(quorumGroup(quorum));
         return groups;
     }
 
-    private static TopologyGroup quorumGroup(Quorum quorum) {
-        TopologyTone tone;
-        String words;
-        Boolean majority;
-        if (!quorum.available()) {
-            tone = TopologyTone.UNKNOWN;
-            words = quorum.reason();
-            majority = null;
-        } else {
-            List<Voter> voters = quorum.voters();
-            long caughtUp = voters.stream().filter(Voter::caughtUp).count();
-            String trouble = voters.stream()
-                    .filter(v -> !v.caughtUp())
-                    .map(v -> v.reached()
-                            ? "voter " + v.id() + " behind" + (v.lag() == null ? "" : " by " + v.lag() + " records")
-                            : "voter " + v.id() + " not reached")
-                    .collect(Collectors.joining("; "));
-            String count = caughtUp + " of " + voters.size() + " voters caught up";
-            if (!quorum.majority()) {
-                tone = TopologyTone.DANGER;
-                words = quorum.leader() == null
-                        ? "No leader was elected, so no majority is counted; " + count
-                        : "Fewer than a majority of the voters are caught up: " + count;
-                majority = false;
-            } else {
-                tone = trouble.isEmpty() ? TopologyTone.OK : TopologyTone.WARN;
-                words = (trouble.isEmpty() ? "All " + voters.size() + " voters are caught up" : count) + ", leader "
-                        + quorum.leader();
-                majority = true;
-            }
-            if (!trouble.isEmpty()) {
-                words += " (" + trouble + ")";
-            }
+    private static String voterTrouble(Voter voter) {
+        if (!voter.reached()) {
+            return "voter " + voter.id() + " not reached";
         }
+        String lag = voter.lag() == null ? "" : " by " + voter.lag() + " records";
+        return "voter " + voter.id() + " behind" + lag;
+    }
+
+    private static TopologyGroup quorumGroup(Quorum quorum) {
+        if (!quorum.available()) {
+            return quorumGroup(quorum, TopologyTone.UNKNOWN, quorum.reason(), null);
+        }
+        List<Voter> voters = quorum.voters();
+        long caughtUp = voters.stream().filter(Voter::caughtUp).count();
+        String trouble = voters.stream()
+                .filter(v -> !v.caughtUp())
+                .map(KafkaTopologyGraph::voterTrouble)
+                .collect(Collectors.joining("; "));
+        String count = caughtUp + " of " + voters.size() + " voters caught up";
+        String suffix = trouble.isEmpty() ? "" : " (" + trouble + ")";
+        if (!quorum.majority()) {
+            String words = quorum.leader() == null
+                    ? "No leader was elected, so no majority is counted; " + count
+                    : "Fewer than a majority of the voters are caught up: " + count;
+            return quorumGroup(quorum, TopologyTone.DANGER, words + suffix, false);
+        }
+        String summary = trouble.isEmpty() ? "All " + voters.size() + " voters are caught up" : count;
+        TopologyTone tone = trouble.isEmpty() ? TopologyTone.OK : TopologyTone.WARN;
+        return quorumGroup(quorum, tone, summary + ", leader " + quorum.leader() + suffix, true);
+    }
+
+    private static TopologyGroup quorumGroup(Quorum quorum, TopologyTone tone, String words, Boolean majority) {
         return new TopologyGroup(
                 QUORUM_GROUP,
                 TopologyGroupKind.QUORUM,
-                "Controller quorum",
+                LABEL_QUORUM,
                 tone,
                 words,
                 new TopologyQuorum(quorum.leader(), majority, quorum.reason()));
     }
 
-    private static List<TopologyEdge> edges(Map<Pair, long[]> pairs, Map<Integer, String> brokerNodeIds) {
-        List<TopologyEdge> edges = new ArrayList<>();
+    private static TopologyTone edgeTone(long outOfSync, long offline) {
+        if (offline > 0) {
+            return TopologyTone.DANGER;
+        }
+        return outOfSync > 0 ? TopologyTone.WARN : TopologyTone.OK;
+    }
+
+    private static String edgeWords(long shared, long outOfSync, long offline) {
+        StringBuilder words =
+                new StringBuilder().append(shared).append(shared == 1 ? " shared partition" : " shared partitions");
+        if (outOfSync > 0) {
+            words.append(", ").append(outOfSync).append(" with a copy out of sync");
+        }
+        if (offline > 0) {
+            words.append(", ").append(offline).append(" without a leader");
+        }
+        return words.toString();
+    }
+
+    private static Edges edges(Map<Pair, long[]> pairs, Map<Integer, String> brokerNodeIds) {
+        List<TopologyEdge> all = new ArrayList<>();
         pairs.forEach((pair, count) -> {
             String from = brokerNodeIds.get(pair.a());
             String to = brokerNodeIds.get(pair.b());
-            if (from == null || to == null) {
-                return;
+            if (from != null && to != null) {
+                all.add(edge(from, to, count));
             }
-            long shared = count[0];
-            long outOfSync = count[1];
-            long offline = count[2];
-            TopologyTone tone = offline > 0 ? TopologyTone.DANGER : outOfSync > 0 ? TopologyTone.WARN : TopologyTone.OK;
-            StringBuilder words =
-                    new StringBuilder().append(shared).append(shared == 1 ? " shared partition" : " shared partitions");
-            if (outOfSync > 0) {
-                words.append(", ").append(outOfSync).append(" with a copy out of sync");
-            }
-            if (offline > 0) {
-                words.append(", ").append(offline).append(" without a leader");
-            }
-            edges.add(new TopologyEdge(
-                    "co-replication:" + from + "|" + to,
-                    from,
-                    to,
-                    TopologyEdgeKind.CO_REPLICATION,
-                    tone,
-                    words.toString(),
-                    (int) Math.min(shared, Integer.MAX_VALUE),
-                    offline > 0,
-                    false));
         });
-        return edges;
+        List<TopologyEdge> drawn = all.size() > EDGE_CAP ? capEdges(all) : all;
+        return new Edges(drawn, all.size() - drawn.size());
+    }
+
+    private static TopologyEdge edge(String from, String to, long[] count) {
+        long shared = count[0];
+        long outOfSync = count[1];
+        long offline = count[2];
+        return new TopologyEdge(
+                "co-replication:" + from + "|" + to,
+                from,
+                to,
+                TopologyEdgeKind.CO_REPLICATION,
+                edgeTone(outOfSync, offline),
+                edgeWords(shared, outOfSync, offline),
+                (int) Math.min(shared, Integer.MAX_VALUE),
+                offline > 0,
+                false);
     }
 
     /** The pairs with the most trouble first: offline, then out of sync, then the most shared partitions. */
@@ -563,101 +686,116 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 .toList();
     }
 
+    /** What the placement read counted, and whether it was read, whether a cap stopped it, and why not. */
+    private record Counted(boolean read, boolean capped, String unread) {}
+
     private static List<TopologyStripItem> stripItems(
             Derived derived, boolean read, boolean capped, boolean names, String unread) {
+        Counted counted = new Counted(read, capped, unread);
         List<TopologyStripItem> items = new ArrayList<>();
+        items.add(problem("offline", "Offline partitions", derived.offline(), TopologyTone.DANGER, counted));
         items.add(
-                problem("offline", "Offline partitions", derived.offline(), read, capped, TopologyTone.DANGER, unread));
-        items.add(problem(
-                "underReplicated",
-                "Under-replicated partitions",
-                derived.under(),
-                read,
-                capped,
-                TopologyTone.WARN,
-                unread));
+                problem("underReplicated", "Under-replicated partitions", derived.under(), TopologyTone.WARN, counted));
         items.add(problem(
                 "preferredLeaderMismatches",
                 "Preferred leader mismatches",
                 derived.preferred(),
-                read,
-                capped,
                 TopologyTone.WARN,
-                unread));
-        items.add(inventory("topics", "Topics", (long) derived.topics(), read, capped, unread));
-        items.add(inventory("partitions", "Partitions", (long) derived.partitions(), read, capped, unread));
+                counted));
+        items.add(inventory("topics", "Topics", derived.topics(), counted));
+        items.add(inventory("partitions", "Partitions", derived.partitions(), counted));
+        items.add(namesOmitted(derived, names, counted));
+        return items;
+    }
+
+    private static TopologyStripItem namesOmitted(Derived derived, boolean names, Counted counted) {
         long listed = Math.min(derived.attention().size(), TOP);
         long left = names
                 ? derived.attention().size() - listed
                 : derived.attention().size();
-        items.add(new TopologyStripItem(
-                "topicNamesOmitted",
-                "Topic names not listed",
-                read ? (double) left : null,
-                read ? TopologyUnit.COUNT : null,
-                false,
-                read ? TopologyTone.OK : TopologyTone.UNKNOWN,
-                !read ? unread : !names && left > 0 ? TOPICS_WITHHELD : null));
-        return items;
-    }
-
-    private static TopologyStripItem problem(
-            String key, String label, long value, boolean read, boolean capped, TopologyTone tone, String unread) {
-        if (!read) {
-            return new TopologyStripItem(key, label, null, null, false, TopologyTone.UNKNOWN, unread);
+        String reason = null;
+        if (!counted.read()) {
+            reason = counted.unread();
+        } else if (!names && left > 0) {
+            reason = TOPICS_WITHHELD;
         }
         return new TopologyStripItem(
-                key, label, (double) value, TopologyUnit.COUNT, capped, value > 0 ? tone : TopologyTone.OK, null);
+                "topicNamesOmitted",
+                "Topic names not listed",
+                counted.read() ? (double) left : null,
+                counted.read() ? TopologyUnit.COUNT : null,
+                false,
+                counted.read() ? TopologyTone.OK : TopologyTone.UNKNOWN,
+                reason);
     }
 
-    private static TopologyStripItem inventory(
-            String key, String label, long value, boolean read, boolean capped, String unread) {
-        return read
-                ? new TopologyStripItem(key, label, (double) value, TopologyUnit.COUNT, capped, TopologyTone.OK, null)
-                : new TopologyStripItem(key, label, null, null, false, TopologyTone.UNKNOWN, unread);
+    private static TopologyStripItem problem(String key, String label, long value, TopologyTone tone, Counted counted) {
+        if (!counted.read()) {
+            return new TopologyStripItem(key, label, null, null, false, TopologyTone.UNKNOWN, counted.unread());
+        }
+        return new TopologyStripItem(
+                key,
+                label,
+                (double) value,
+                TopologyUnit.COUNT,
+                counted.capped(),
+                value > 0 ? tone : TopologyTone.OK,
+                null);
+    }
+
+    private static TopologyStripItem inventory(String key, String label, long value, Counted counted) {
+        if (!counted.read()) {
+            return new TopologyStripItem(key, label, null, null, false, TopologyTone.UNKNOWN, counted.unread());
+        }
+        return new TopologyStripItem(
+                key, label, (double) value, TopologyUnit.COUNT, counted.capped(), TopologyTone.OK, null);
     }
 
     private static List<TopologyAttention> attention(
-            Nodes nodes, Quorum quorum, List<TopologyGroup> groups, Derived derived, boolean read, boolean names) {
+            Nodes nodes, List<TopologyGroup> groups, Derived derived, boolean read, boolean names) {
         List<TopologyAttention> rows = new ArrayList<>();
         TopologyGroup quorumGroup = groups.getLast();
         if (quorumGroup.tone() != TopologyTone.OK) {
-            rows.add(new TopologyAttention(
-                    QUORUM_GROUP, "Controller quorum", quorumGroup.words(), quorumGroup.tone(), null));
+            rows.add(new TopologyAttention(QUORUM_GROUP, LABEL_QUORUM, quorumGroup.words(), quorumGroup.tone(), null));
         }
-        for (Described broker : nodes.brokers()) {
-            if (!broker.reachable()) {
-                rows.add(new TopologyAttention(
-                        "broker:" + broker.nativeId(),
-                        "Broker " + broker.nativeId(),
-                        "Not reached" + (broker.reason() == null ? "" : ": " + broker.reason()),
-                        TopologyTone.UNKNOWN,
-                        "kafka/brokers/" + broker.nativeId() + "/config"));
-            }
-        }
+        nodes.brokers().stream()
+                .filter(broker -> !broker.reachable())
+                .forEach(broker -> rows.add(unreachedRow(broker)));
         if (read && names) {
-            derived.attention().entrySet().stream().limit(TOP).forEach(entry -> {
-                long[] counts = entry.getValue();
-                List<String> parts = new ArrayList<>();
-                if (counts[0] > 0) {
-                    parts.add(counts[0]
-                            + (counts[0] == 1 ? " partition without a leader" : " partitions without a leader"));
-                }
-                if (counts[1] > 0) {
-                    parts.add(counts[1] + " under-replicated");
-                }
-                if (counts[2] > 0) {
-                    parts.add(counts[2] + " not on the preferred leader");
-                }
-                rows.add(new TopologyAttention(
-                        "topic:" + entry.getKey(),
-                        entry.getKey(),
-                        String.join(", ", parts),
-                        counts[0] > 0 ? TopologyTone.DANGER : TopologyTone.WARN,
-                        "kafka/topics/" + entry.getKey()));
-            });
+            derived.attention().entrySet().stream().limit(TOP).forEach(entry -> rows.add(topicRow(entry)));
         }
         return rows;
+    }
+
+    private static TopologyAttention unreachedRow(Described broker) {
+        String why = broker.reason() == null ? "" : ": " + broker.reason();
+        return new TopologyAttention(
+                "broker:" + broker.nativeId(),
+                "Broker " + broker.nativeId(),
+                NOT_REACHED + why,
+                TopologyTone.UNKNOWN,
+                BROKER_PATH + broker.nativeId() + "/config");
+    }
+
+    private static TopologyAttention topicRow(Map.Entry<String, long[]> entry) {
+        long[] counts = entry.getValue();
+        List<String> parts = new ArrayList<>();
+        if (counts[0] > 0) {
+            String partitions = counts[0] == 1 ? " partition without a leader" : " partitions without a leader";
+            parts.add(counts[0] + partitions);
+        }
+        if (counts[1] > 0) {
+            parts.add(counts[1] + " under-replicated");
+        }
+        if (counts[2] > 0) {
+            parts.add(counts[2] + " not on the preferred leader");
+        }
+        return new TopologyAttention(
+                "topic:" + entry.getKey(),
+                entry.getKey(),
+                String.join(", ", parts),
+                counts[0] > 0 ? TopologyTone.DANGER : TopologyTone.WARN,
+                "kafka/topics/" + entry.getKey());
     }
 
     // ---- the read -----------------------------------------------------------------------------------------------
@@ -665,21 +803,21 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     /** kraft, zookeeper, or unknown. Absent is unknown: it is not ZooKeeper and it is not healthy. */
     static String viewMode(String raw) {
         if (raw == null) {
-            return "Unknown";
+            return UNKNOWN_MODE;
         }
         return switch (raw.toLowerCase(Locale.ROOT)) {
             case "kraft" -> "KRaft";
-            case "zookeeper" -> "ZooKeeper";
-            default -> "Unknown";
+            case "zookeeper" -> ZOOKEEPER_MODE;
+            default -> UNKNOWN_MODE;
         };
     }
 
     private static Quorum quorum(String mode, List<Voter> voters, String leader, List<String> notes) {
-        if ("ZooKeeper".equals(mode)) {
+        if (ZOOKEEPER_MODE.equals(mode)) {
             notes.add(ZOOKEEPER_QUORUM);
             return quorum(false, List.of(), null);
         }
-        if ("Unknown".equals(mode)) {
+        if (UNKNOWN_MODE.equals(mode)) {
             notes.add(UNKNOWN_QUORUM);
             return new Quorum(false, UNKNOWN_QUORUM, null, List.copyOf(voters), false);
         }
@@ -736,26 +874,24 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         }
     }
 
+    private static List<Integer> replicasOf(Resource partition) {
+        return KafkaPlacement.ints(
+                partition.attributes().raw(KafkaKinds.REPLICAS).orElse(null));
+    }
+
     /**
      * A broker that holds replicas but that the cluster does not list, such as a stopped one on Kafka before 4.0, is
      * still a box, not a reached one, so the edges to it and the copies it holds stay in the picture.
      */
     private static Nodes withUnlisted(Nodes nodes, List<Resource> partitions, List<String> notes) {
         Set<Integer> listed = new HashSet<>();
-        nodes.brokers().forEach(b -> {
-            if (b.id() != null) {
-                listed.add(b.id());
+        nodes.brokers().stream().map(Described::id).filter(Objects::nonNull).forEach(listed::add);
+        Set<Integer> unlisted = new TreeSet<>();
+        partitions.stream().flatMap(partition -> replicasOf(partition).stream()).forEach(replica -> {
+            if (!listed.contains(replica)) {
+                unlisted.add(replica);
             }
         });
-        Set<Integer> unlisted = new TreeSet<>();
-        for (Resource partition : partitions) {
-            for (int replica : KafkaPlacement.ints(
-                    partition.attributes().raw(KafkaKinds.REPLICAS).orElse(null))) {
-                if (!listed.contains(replica)) {
-                    unlisted.add(replica);
-                }
-            }
-        }
         if (unlisted.isEmpty()) {
             return nodes;
         }
@@ -768,152 +904,220 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 nodes.rawMode(), nodes.version(), brokers, nodes.controllers(), nodes.voters(), nodes.leader());
     }
 
-    private static Derived derive(Nodes nodes, List<Resource> partitions, boolean placementRead) {
-        Map<Integer, long[]> counts = new HashMap<>();
-        for (Described broker : nodes.brokers()) {
-            if (broker.id() != null) {
-                counts.put(broker.id(), new long[4]);
-            }
-        }
-        Map<Pair, long[]> pairs = new TreeMap<>();
-        long under = 0;
-        long offline = 0;
-        long preferred = 0;
-        Set<String> topics = new HashSet<>();
-        Map<String, long[]> attention = new TreeMap<>();
-        for (Resource partition : partitions) {
+    /** One partition as the placement read gives it. */
+    private record Placed(String topic, Integer leader, List<Integer> replicas, List<Integer> offlineReplicas) {
+
+        static Placed of(Resource partition) {
             Integer leader = KafkaPlacement.integer(
                     partition.attributes().raw(KafkaKinds.LEADER).orElse(null));
-            List<Integer> replicas = KafkaPlacement.ints(
-                    partition.attributes().raw(KafkaKinds.REPLICAS).orElse(null));
+            List<Integer> replicas = replicasOf(partition);
             List<Integer> inSync = KafkaPlacement.ints(
                     partition.attributes().raw(KafkaKinds.IN_SYNC_REPLICAS).orElse(null));
-            List<Integer> offlineReplicas = KafkaPlacement.offline(leader, replicas, inSync);
-            String topic = KafkaPlacement.topic(partition);
-            topics.add(topic);
-            boolean noLeader = leader == null;
-            boolean isUnder = !noLeader && !offlineReplicas.isEmpty();
-            boolean mismatch = !noLeader && !KafkaPlacement.preferred(leader, replicas);
-            if (noLeader) {
+            return new Placed(
+                    KafkaPlacement.topic(partition),
+                    leader,
+                    replicas,
+                    KafkaPlacement.offline(leader, replicas, inSync));
+        }
+
+        boolean noLeader() {
+            return leader == null;
+        }
+
+        boolean underReplicated() {
+            return !noLeader() && !offlineReplicas.isEmpty();
+        }
+
+        boolean mismatch() {
+            return !noLeader() && !KafkaPlacement.preferred(leader, replicas);
+        }
+    }
+
+    /** The running counts of one pass over the partitions. */
+    private static final class Tally {
+
+        private final Map<Integer, long[]> counts = new HashMap<>();
+        private final Map<Pair, long[]> pairs = new TreeMap<>();
+        private final Set<String> topics = new HashSet<>();
+        private final Map<String, long[]> attention = new TreeMap<>();
+        private long under;
+        private long offline;
+        private long preferred;
+
+        Tally(Nodes nodes) {
+            nodes.brokers().stream()
+                    .map(Described::id)
+                    .filter(Objects::nonNull)
+                    .forEach(id -> counts.put(id, new long[4]));
+        }
+
+        void add(Resource partition) {
+            Placed placed = Placed.of(partition);
+            topics.add(placed.topic());
+            countProblems(placed);
+            if (KafkaPlacement.needsAttention(partition)) {
+                countAttention(placed);
+            }
+            placed.replicas().forEach(replica -> countReplica(placed, replica));
+            countPairs(placed);
+        }
+
+        private void countProblems(Placed placed) {
+            if (placed.noLeader()) {
                 offline++;
-            } else if (isUnder) {
+            } else if (placed.underReplicated()) {
                 under++;
             }
-            if (mismatch) {
+            if (placed.mismatch()) {
                 preferred++;
             }
-            if (KafkaPlacement.needsAttention(partition)) {
-                long[] topicCounts = attention.computeIfAbsent(topic, _ -> new long[3]);
-                topicCounts[0] += noLeader ? 1 : 0;
-                topicCounts[1] += isUnder ? 1 : 0;
-                topicCounts[2] += mismatch ? 1 : 0;
+        }
+
+        private void countAttention(Placed placed) {
+            long[] topicCounts = attention.computeIfAbsent(placed.topic(), _ -> new long[3]);
+            topicCounts[0] += placed.noLeader() ? 1 : 0;
+            topicCounts[1] += placed.underReplicated() ? 1 : 0;
+            topicCounts[2] += placed.mismatch() ? 1 : 0;
+        }
+
+        private void countReplica(Placed placed, int replica) {
+            long[] count = counts.get(replica);
+            if (count == null) {
+                return;
             }
-            for (int replica : replicas) {
-                long[] count = counts.get(replica);
-                if (count == null) {
-                    continue;
-                }
-                count[1]++;
-                if (leader != null && leader == replica) {
-                    count[0]++;
-                }
-                if (offlineReplicas.contains(replica)) {
-                    count[2]++;
-                }
-                if (leader == null) {
-                    count[3]++;
-                }
+            count[1]++;
+            if (placed.leader() != null && placed.leader() == replica) {
+                count[0]++;
             }
-            List<Integer> ordered = replicas.stream().distinct().sorted().toList();
+            if (placed.offlineReplicas().contains(replica)) {
+                count[2]++;
+            }
+            if (placed.noLeader()) {
+                count[3]++;
+            }
+        }
+
+        private void countPairs(Placed placed) {
+            List<Integer> ordered =
+                    placed.replicas().stream().distinct().sorted().toList();
             for (int i = 0; i < ordered.size(); i++) {
                 for (int j = i + 1; j < ordered.size(); j++) {
-                    long[] pair = pairs.computeIfAbsent(new Pair(ordered.get(i), ordered.get(j)), _ -> new long[3]);
-                    pair[0]++;
-                    if (offlineReplicas.contains(ordered.get(i)) || offlineReplicas.contains(ordered.get(j))) {
-                        pair[1]++;
-                    }
-                    if (noLeader) {
-                        pair[2]++;
-                    }
+                    countPair(placed, ordered.get(i), ordered.get(j));
                 }
             }
         }
-        Map<String, Counts> byBroker = new HashMap<>();
-        for (Described broker : nodes.brokers()) {
-            long[] count = !placementRead || broker.id() == null ? null : counts.get(broker.id());
-            if (count != null) {
-                byBroker.put(broker.nativeId(), new Counts(count[0], count[1], count[2], count[3]));
+
+        private void countPair(Placed placed, int a, int b) {
+            long[] pair = pairs.computeIfAbsent(new Pair(a, b), _ -> new long[3]);
+            pair[0]++;
+            if (placed.offlineReplicas().contains(a) || placed.offlineReplicas().contains(b)) {
+                pair[1]++;
+            }
+            if (placed.noLeader()) {
+                pair[2]++;
             }
         }
-        return new Derived(byBroker, pairs, topics.size(), partitions.size(), under, offline, preferred, attention);
+
+        Derived result(Nodes nodes, int partitions, boolean placementRead) {
+            Map<String, Counts> byBroker = new HashMap<>();
+            if (placementRead) {
+                nodes.brokers().stream().filter(broker -> broker.id() != null).forEach(broker -> {
+                    long[] count = counts.get(broker.id());
+                    if (count != null) {
+                        byBroker.put(broker.nativeId(), new Counts(count[0], count[1], count[2], count[3]));
+                    }
+                });
+            }
+            return new Derived(byBroker, pairs, topics.size(), partitions, under, offline, preferred, attention);
+        }
+    }
+
+    private static Derived derive(Nodes nodes, List<Resource> partitions, boolean placementRead) {
+        Tally tally = new Tally(nodes);
+        partitions.forEach(tally::add);
+        return tally.result(nodes, partitions.size(), placementRead);
     }
 
     /** The first release a node actually reported. One with none does not hide a later one. */
     private static String reportedVersion(Partial<List<NodeDescription>> described) {
-        for (NodeDescription node : described.value()) {
-            String reported = node.attributes()
-                    .raw("kafka.cluster_version")
-                    .map(String::valueOf)
-                    .filter(value -> !value.isBlank())
-                    .orElse(null);
-            if (reported != null) {
-                return reported;
-            }
-        }
-        return null;
+        return described.value().stream()
+                .map(node -> node.attributes()
+                        .raw(ATTR_CLUSTER_VERSION)
+                        .map(String::valueOf)
+                        .filter(value -> !value.isBlank()))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElse(null);
     }
 
-    private static Nodes nodes(Partial<List<NodeDescription>> described) {
-        List<Described> brokers = new ArrayList<>();
-        List<Controller> controllers = new ArrayList<>();
-        List<Voter> voters = new ArrayList<>();
-        String leader = null;
-        String rawMode = null;
-        String version = reportedVersion(described);
-        Set<NodeId> seen = new HashSet<>();
-        for (NodeDescription node : described.value()) {
-            seen.add(node.node());
+    /** The nodes as they are read, collected one at a time. */
+    private static final class Roster {
+
+        private final List<Described> brokers = new ArrayList<>();
+        private final List<Controller> controllers = new ArrayList<>();
+        private final List<Voter> voters = new ArrayList<>();
+        private String leader;
+        private String rawMode;
+
+        void add(NodeDescription node, BrokerException unreached) {
             if (rawMode == null) {
                 rawMode = node.attributes()
-                        .raw("kafka.cluster_mode")
+                        .raw(ATTR_CLUSTER_MODE)
                         .map(String::valueOf)
                         .orElse(null);
             }
-            BrokerException unreached = described.failures().get(node.node());
             boolean up = unreached == null && serving(node);
-            Voter voter = null;
-            if (isTrue(node, "kafka.quorum_voter")) {
-                voter = new Voter(node.nativeId(), lag(node), up && !behind(node), up);
-                voters.add(voter);
-                if (isTrue(node, "kafka.quorum_leader")) {
-                    leader = node.nativeId();
-                }
-            }
-            boolean broker = node.functions().contains(NodeFunction.BROKER);
-            boolean controller = node.functions().contains(NodeFunction.CONTROLLER);
-            if (broker) {
-                brokers.add(described(node, described.failures().get(node.node()), voter));
-            } else if (controller) {
+            Voter voter = voter(node, up);
+            if (node.functions().contains(NodeFunction.BROKER)) {
+                brokers.add(described(node, unreached, voter));
+            } else if (node.functions().contains(NodeFunction.CONTROLLER)) {
                 controllers.add(new Controller(
-                        node.nativeId(), lag(node), up && !behind(node), isTrue(node, "kafka.quorum_leader")));
+                        node.nativeId(), lag(node), up && !behind(node), isTrue(node, ATTR_QUORUM_LEADER)));
             }
         }
-        for (Map.Entry<NodeId, BrokerException> failure : described.failures().entrySet()) {
-            if (seen.contains(failure.getKey())) {
-                continue;
+
+        private Voter voter(NodeDescription node, boolean up) {
+            if (!isTrue(node, ATTR_QUORUM_VOTER)) {
+                return null;
             }
+            Voter voter = new Voter(node.nativeId(), lag(node), up && !behind(node), up);
+            voters.add(voter);
+            if (isTrue(node, ATTR_QUORUM_LEADER)) {
+                leader = node.nativeId();
+            }
+            return voter;
+        }
+
+        /** A broker that failed and was not listed at all is still a box. */
+        void addUnlisted(NodeId id, BrokerException failure) {
             brokers.add(new Described(
-                    failure.getKey().value(),
+                    id.value(),
                     null,
-                    failure.getValue().info().metadata().get("kafka.endpoint"),
+                    failure.info().metadata().get("kafka.endpoint"),
                     false,
                     true,
-                    failure.getValue().getMessage(),
+                    failure.getMessage(),
                     false,
-                    id(failure.getKey().value()),
+                    id(id.value()),
                     null));
         }
-        return new Nodes(rawMode, version, brokers, controllers, voters, leader);
+
+        Nodes nodes(String version) {
+            return new Nodes(rawMode, version, brokers, controllers, voters, leader);
+        }
+    }
+
+    private static Nodes nodes(Partial<List<NodeDescription>> described) {
+        Roster roster = new Roster();
+        Set<NodeId> seen = new HashSet<>();
+        for (NodeDescription node : described.value()) {
+            seen.add(node.node());
+            roster.add(node, described.failures().get(node.node()));
+        }
+        described.failures().entrySet().stream()
+                .filter(failure -> !seen.contains(failure.getKey()))
+                .forEach(failure -> roster.addUnlisted(failure.getKey(), failure.getValue()));
+        return roster.nodes(reportedVersion(described));
     }
 
     private static boolean behind(NodeDescription node) {
@@ -928,7 +1132,6 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     }
 
     private static Described described(NodeDescription node, BrokerException failure, Voter voter) {
-        boolean serving = serving(node);
         String reason = failure != null
                 ? failure.getMessage()
                 : node.conditions().stream()
@@ -938,19 +1141,19 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                         .orElse(null);
         return new Described(
                 node.nativeId(),
-                node.attributes().raw("kafka.rack").map(String::valueOf).orElse(null),
+                node.attributes().raw(ATTR_RACK).map(String::valueOf).orElse(null),
                 node.endpoints().stream().map(Endpoint::address).findFirst().orElse(null),
-                failure == null && serving,
+                failure == null && serving(node),
                 failure != null,
                 reason,
-                isTrue(node, "kafka.quorum_leader"),
+                isTrue(node, ATTR_QUORUM_LEADER),
                 id(node.nativeId()),
                 voter);
     }
 
     private static Long lag(NodeDescription node) {
         return node.attributes()
-                .raw("kafka.quorum_lag")
+                .raw(ATTR_QUORUM_LAG)
                 .map(v -> ((Number) v).longValue())
                 .orElse(null);
     }
