@@ -131,8 +131,10 @@ export function useTopologyGraph(id: string, enabled = true): UseQueryResult<Top
     queryKey: keys.topologyGraph(id),
     queryFn: () => request<TopologyGraph>(`/clusters/${id}/topology/graph`),
     enabled,
-    // No polling: the read is a full partition walk on Kafka. The `topology` stream topic invalidates it when the shape
-    // changes, and a tab that comes back to the foreground or a connection that returns reads it again.
+    // The stream refreshes it when a node or a line changes; Kafka cannot signal a copy moving in or out of sync, so a
+    // slow read backs it up, only while the tab is visible (TanStack's default). A tab that returns, or a connection that
+    // returns, reads at once.
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

@@ -21,14 +21,16 @@ export function rowsOf(graph: TopologyGraph): TopologyRow[] {
   return graph.nodes.map((node) => ({ node, group: placingGroup(graph, node)?.label ?? '' }));
 }
 
-const sortValue = (fact: GraphFact | undefined): string | number => fact?.sort ?? fact?.value ?? '';
+/** What a fact sorts on; null when it has nothing, which sorts after every value whichever way the column runs. */
+const sortValue = (fact: GraphFact | undefined): string | number | null => fact?.sort ?? fact?.value ?? null;
 
 /** A time fact is aged against `now`; its raw timestamp is what sorts. */
 function factColumn(column: GraphColumn, now: number): Column<TopologyRow> {
   const sortable = column.key.replaceAll(/[^A-Za-z0-9]/g, '');
   const timestamp = (row: TopologyRow) => {
     const value = sortValue(factOf(row.node, column.key));
-    return typeof value === 'number' ? value : Date.parse(String(value));
+    if (value === null) return Number.NaN;
+    return typeof value === 'number' ? value : Date.parse(value);
   };
   return {
     id: `fact-${column.key}`,
@@ -138,9 +140,9 @@ export function sortTopology(rows: TopologyRow[], graph: TopologyGraph, sort: st
   const key = sort?.replace(/^-/, '');
   if (!key) return rows;
   const fact = graph.columns.find((c) => `fact${c.key.replaceAll(/[^A-Za-z0-9]/g, '')}` === key);
-  let by: ((r: TopologyRow) => string | number) | undefined;
+  let by: ((r: TopologyRow) => string | number | null) | undefined;
   if (fact) by = (r) => sortValue(factOf(r.node, fact.key));
-  else if (key.startsWith('measure')) by = (r) => measureOf(r, key.slice('measure'.length))?.value ?? -1;
+  else if (key.startsWith('measure')) by = (r) => measureOf(r, key.slice('measure'.length))?.value ?? null;
   else
     by = {
       node: (r: TopologyRow) => r.node.name,
@@ -154,6 +156,9 @@ export function sortTopology(rows: TopologyRow[], graph: TopologyGraph, sort: st
   return [...rows].sort((a, b) => {
     const x = value(a);
     const y = value(b);
+    // A row with nothing to sort on is last, ascending or descending.
+    if (x === null || y === null)
+      return Number(x === null) - Number(y === null) || a.node.name.localeCompare(b.node.name);
     const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
     return dir * order || a.node.name.localeCompare(b.node.name);
   });

@@ -57,10 +57,12 @@ describe('sortTopology', () => {
     expect(names(sortTopology(rows, KAFKA_TROUBLE, 'state'))[0]).toBe('broker-3');
   });
 
-  it('sorts a load figure by its number, with a figure not reported first', () => {
-    const lag = names(sortTopology(rows, KAFKA_TROUBLE, 'measurevoterLag'));
-    expect(lag.at(-1)).toBe('controller-10');
-    expect(lag[0]).not.toBe('controller-10');
+  it('sorts a load figure by its number, with a figure not reported last whichever way it runs', () => {
+    const ascending = names(sortTopology(rows, KAFKA_TROUBLE, 'measurevoterLag'));
+    expect(ascending.slice(0, 3)).toEqual(['controller-11', 'controller-9', 'controller-10']);
+    const descending = names(sortTopology(rows, KAFKA_TROUBLE, '-measurevoterLag'));
+    expect(descending[0]).toBe('controller-10');
+    expect(descending.slice(3).sort()).toEqual(['broker-1', 'broker-2', 'broker-3']);
   });
 
   it('sorts a fact on the value the server gives to sort on', () => {
