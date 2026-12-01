@@ -67,6 +67,17 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     static final String NOT_RUNNING = "Not running";
 
+    private static final String NOT_REACHED = "Not reached";
+    private static final String NODE_NOT_REACHED = "Node not reached";
+    private static final String BROKER_PREFIX = "rabbitmq:broker:";
+    private static final String RUNNING = "running";
+    private static final String LINKS_UNREAD = "Links could not be read: ";
+    private static final String KEY_NODE = "node";
+    private static final String LABEL_NODE = "Node";
+    private static final String KEY_STATE = "state";
+    private static final String LABEL_STATE = "State";
+    private static final String LINKS_PATH = "rabbitmq/links";
+
     static final String CLUSTER_GROUP = "cluster:nodes";
 
     /** What a host name or address may hold; anything else is shown as unknown rather than echoed. */
@@ -134,9 +145,54 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     // ---- the picture --------------------------------------------------------------------------------------------
 
+    /** The cluster's own nodes as read: their boxes, their views by name, and the cluster's name. */
+    private record Cluster(List<TopologyNode> nodes, Map<String, NodeView> views, String name) {}
+
+    /** What the links drew: the other brokers, and how many links the cap and the unreadable ones left out. */
+    private record Drawn(Externals externals, int omitted, boolean truncated) {}
+
+    /** Whether the picture is whole, and when it is not, why. */
+    private record Completeness(boolean complete, String reason, int answered, int total) {}
+
     static TopologyGraphView build(
             Partial<List<NodeDescription>> described, Links shovels, Links federation, Instant observedAt) {
         List<String> notes = new ArrayList<>();
+        Cluster cluster = cluster(described);
+        List<TopologyNode> nodes = new ArrayList<>(cluster.nodes());
+        List<TopologyEdge> edges = new ArrayList<>(partitionEdges(cluster.views()));
+        String anchor = nodes.isEmpty() ? null : nodes.getFirst().id();
+        Drawn drawn = drawLinks(List.of(shovels, federation), anchor, edges, notes);
+        List<TopologyNode> externalNodes = drawn.externals().nodes(edges);
+        nodes.addAll(externalNodes);
+
+        long running =
+                cluster.views().values().stream().filter(NodeView::running).count();
+        List<TopologyGroup> groups = groups(cluster, nodes, externalNodes, running);
+        String linkFailure = shovels.failure() != null ? shovels.failure() : federation.failure();
+        Completeness completeness = completeness(cluster, (int) running, drawn, linkFailure, notes);
+        List<TopologyStripItem> items = stripItems(cluster.views(), shovels, federation);
+        TopologyStrip strip = strip(nodes, groups, items, completeness);
+        if (linkFailure != null) {
+            notes.add(LINKS_UNREAD + linkFailure);
+        }
+        return new TopologyGraphView(
+                RabbitMqModule.SYSTEM,
+                observedAt,
+                TopologyGraphSupport.signature(nodes, edges),
+                completeness.complete(),
+                completeness.reason(),
+                List.copyOf(notes),
+                List.of(),
+                strip,
+                columns(),
+                groups,
+                nodes,
+                edges,
+                drawn.omitted(),
+                attention(nodes, edges));
+    }
+
+    private static Cluster cluster(Partial<List<NodeDescription>> described) {
         List<TopologyNode> nodes = new ArrayList<>();
         Map<String, NodeView> views = new TreeMap<>();
         String clusterName = null;
@@ -148,33 +204,31 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
             }
             nodes.add(node(view, description.attributes(), description.nativeId()));
         }
-        for (Map.Entry<NodeId, BrokerException> failure : described.failures().entrySet()) {
-            String name = failure.getKey().value();
-            if (!views.containsKey(name)) {
-                nodes.add(unreached(name, failure.getValue().getMessage()));
+        described.failures().forEach((id, failure) -> {
+            if (!views.containsKey(id.value())) {
+                nodes.add(unreached(id.value(), failure.getMessage()));
             }
-        }
+        });
         nodes.sort(Comparator.comparing(TopologyNode::id));
-        List<TopologyEdge> edges = new ArrayList<>(partitionEdges(views));
+        return new Cluster(nodes, views, clusterName);
+    }
 
-        Externals externals = new Externals();
-        String anchor = nodes.isEmpty() ? null : nodes.getFirst().id();
+    /** The links as edges to the other brokers, in the notes what could not be drawn. */
+    private static Drawn drawLinks(List<Links> kinds, String anchor, List<TopologyEdge> edges, List<String> notes) {
         List<LinkRow> rows = new ArrayList<>();
-        for (Links links : List.of(shovels, federation)) {
+        for (Links links : kinds) {
             if (links.remedy() != null) {
                 notes.add(links.remedy());
             }
-            for (Resource resource : links.items()) {
-                rows.add(row(links.kind(), resource));
-            }
+            links.items().forEach(resource -> rows.add(row(links.kind(), resource)));
         }
-        int total = rows.size();
-        boolean truncated = shovels.truncated() || federation.truncated();
+        boolean truncated = kinds.stream().anyMatch(Links::truncated);
         List<LinkRow> kept = rows.size() > LINK_CAP ? rows.subList(0, LINK_CAP) : rows;
-        int omitted = total - kept.size();
+        int omitted = rows.size() - kept.size();
+        Externals externals = new Externals();
+        Map<String, List<LinkRow>> byEdge = new LinkedHashMap<>();
         int inCluster = 0;
         int unreadable = 0;
-        Map<String, List<LinkRow>> byEdge = new LinkedHashMap<>();
         for (LinkRow row : kept) {
             // A federation link's own end is this cluster: its upstream is the source and it feeds the cluster.
             String from = endpointId(row.source(), anchor, externals, row.kind());
@@ -183,42 +237,43 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                     : endpointId(row.target(), anchor, externals, row.kind());
             if (from == null || to == null) {
                 unreadable++;
-                continue;
-            }
-            if (from.equals(to)) {
+            } else if (from.equals(to)) {
                 inCluster++;
-                continue;
+            } else {
+                byEdge.computeIfAbsent(row.kind().wire() + ":" + from + "|" + to, _ -> new ArrayList<>())
+                        .add(row);
             }
-            byEdge.computeIfAbsent(row.kind().wire() + ":" + from + "|" + to, _ -> new ArrayList<>())
-                    .add(row);
         }
         byEdge.forEach((id, group) -> edges.add(linkEdge(id, group)));
-        if (inCluster > 0) {
-            notes.add(inCluster + (inCluster == 1 ? " link joins" : " links join")
-                    + " queues or exchanges of this cluster, so no edge is drawn.");
-        }
-        if (unreadable > 0) {
-            notes.add(unreadable + (unreadable == 1 ? " link names" : " links name")
-                    + " no readable end, so no edge is drawn.");
-        }
+        addCountNote(notes, inCluster, " link joins", " links join", " queues or exchanges of this cluster");
+        addCountNote(notes, unreadable, " link names", " links name", " no readable end");
         if (omitted > 0 || truncated) {
             notes.add(LINKS_CAPPED);
         }
-        List<TopologyNode> externalNodes = externals.nodes(edges);
-        nodes.addAll(externalNodes);
+        return new Drawn(externals, omitted, truncated);
+    }
 
-        List<TopologyGroup> groups = new ArrayList<>();
+    private static void addCountNote(List<String> notes, int count, String one, String many, String what) {
+        if (count > 0) {
+            notes.add(count + (count == 1 ? one : many) + what + ", so no edge is drawn.");
+        }
+    }
+
+    private static List<TopologyGroup> groups(
+            Cluster cluster, List<TopologyNode> nodes, List<TopologyNode> externalNodes, long running) {
         List<TopologyTone> clusterTones = nodes.stream()
                 .filter(n -> n.kind() != TopologyNodeKind.EXTERNAL)
                 .map(TopologyNode::tone)
                 .toList();
-        long running = views.values().stream().filter(NodeView::running).count();
+        String label = cluster.name() == null ? "RabbitMQ cluster" : "RabbitMQ cluster " + cluster.name();
+        String count = clusterTones.size() == 1 ? " node" : " nodes";
+        List<TopologyGroup> groups = new ArrayList<>();
         groups.add(new TopologyGroup(
                 CLUSTER_GROUP,
                 TopologyGroupKind.CLUSTER,
-                clusterName == null ? "RabbitMQ cluster" : "RabbitMQ cluster " + clusterName,
+                label,
                 TopologyGraphSupport.worst(clusterTones),
-                running + " of " + clusterTones.size() + (clusterTones.size() == 1 ? " node" : " nodes") + " running",
+                running + " of " + clusterTones.size() + count + " running",
                 null));
         if (!externalNodes.isEmpty()) {
             groups.add(new TopologyGroup(
@@ -230,56 +285,53 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                     null,
                     null));
         }
+        return groups;
+    }
 
-        List<TopologyAttention> attention = attention(nodes, edges);
-        String linkFailure = shovels.failure() != null ? shovels.failure() : federation.failure();
-        int unanswered = clusterTones.size() - (int) running;
-        String nodesReason = unanswered + " of " + clusterTones.size() + " nodes " + (unanswered == 1 ? "is" : "are")
+    private static Completeness completeness(
+            Cluster cluster, int running, Drawn drawn, String linkFailure, List<String> notes) {
+        int total = (int) cluster.nodes().stream()
+                .filter(n -> n.kind() != TopologyNodeKind.EXTERNAL)
+                .count();
+        int unanswered = total - running;
+        String nodesReason = unanswered + " of " + total + " nodes " + (unanswered == 1 ? "is" : "are")
                 + " not running or did not answer.";
-        boolean complete = unanswered == 0 && omitted == 0 && !truncated && linkFailure == null;
+        boolean capped = drawn.omitted() > 0 || drawn.truncated();
+        boolean complete = unanswered == 0 && !capped && linkFailure == null;
         if (unanswered > 0) {
             notes.add(nodesReason);
         }
-        String reason = unanswered > 0
-                ? nodesReason
-                : linkFailure != null
-                        ? "Links could not be read: " + linkFailure
-                        : (omitted > 0 || truncated) ? LINKS_CAPPED : null;
+        return new Completeness(complete, reason(unanswered > 0, nodesReason, linkFailure, capped), running, total);
+    }
 
-        List<TopologyStripItem> items = stripItems(views, shovels, federation);
+    private static String reason(boolean nodesDown, String nodesReason, String linkFailure, boolean capped) {
+        if (nodesDown) {
+            return nodesReason;
+        }
+        if (linkFailure != null) {
+            return LINKS_UNREAD + linkFailure;
+        }
+        return capped ? LINKS_CAPPED : null;
+    }
+
+    private static TopologyStrip strip(
+            List<TopologyNode> nodes,
+            List<TopologyGroup> groups,
+            List<TopologyStripItem> items,
+            Completeness completeness) {
         List<TopologyTone> tones = new ArrayList<>();
         nodes.forEach(n -> tones.add(n.tone()));
         groups.forEach(g -> tones.add(g.tone()));
         items.forEach(i -> tones.add(i.tone()));
-        TopologyStrip strip = new TopologyStrip(
-                TopologyGraphSupport.stripTone(tones, nodes, (int) running, clusterTones.size(), complete),
-                (int) running,
-                clusterTones.size(),
-                items);
-        if (linkFailure != null) {
-            notes.add("Links could not be read: " + linkFailure);
-        }
-        return new TopologyGraphView(
-                RabbitMqModule.SYSTEM,
-                observedAt,
-                TopologyGraphSupport.signature(nodes, edges),
-                complete,
-                reason,
-                List.copyOf(notes),
-                List.of(),
-                strip,
-                columns(),
-                groups,
-                nodes,
-                edges,
-                omitted,
-                attention);
+        TopologyTone tone = TopologyGraphSupport.stripTone(
+                tones, nodes, completeness.answered(), completeness.total(), completeness.complete());
+        return new TopologyStrip(tone, completeness.answered(), completeness.total(), items);
     }
 
     private static List<TopologyColumn> columns() {
         return List.of(
-                new TopologyColumn("node", "Node", TopologyFactKind.IDENTIFIER, TopologyPriority.ESSENTIAL),
-                new TopologyColumn("state", "State", TopologyFactKind.TEXT, TopologyPriority.HIGH),
+                new TopologyColumn(KEY_NODE, LABEL_NODE, TopologyFactKind.IDENTIFIER, TopologyPriority.ESSENTIAL),
+                new TopologyColumn(KEY_STATE, LABEL_STATE, TopologyFactKind.TEXT, TopologyPriority.HIGH),
                 new TopologyColumn("version", "Version", TopologyFactKind.STATUS, TopologyPriority.NORMAL),
                 new TopologyColumn("listeners", "Listeners", TopologyFactKind.CODE, TopologyPriority.LOW));
     }
@@ -309,8 +361,8 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         String listeners =
                 view.listeners().stream().map(RabbitMqTopologyGraph::listener).collect(Collectors.joining(", "));
         List<TopologyFact> facts = List.of(
-                new TopologyFact("node", "Node", view.name(), view.name(), TopologyFactKind.IDENTIFIER, null),
-                new TopologyFact("state", "State", state, null, TopologyFactKind.TEXT, null),
+                new TopologyFact(KEY_NODE, LABEL_NODE, view.name(), view.name(), TopologyFactKind.IDENTIFIER, null),
+                new TopologyFact(KEY_STATE, LABEL_STATE, state, null, TopologyFactKind.TEXT, null),
                 new TopologyFact(
                         "version",
                         "Version",
@@ -326,7 +378,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                         TopologyFactKind.CODE,
                         listeners.isEmpty() ? NodeMeasures.NOT_REPORTED : null));
         return new TopologyNode(
-                "rabbitmq:broker:" + nativeId,
+                BROKER_PREFIX + nativeId,
                 view.name(),
                 TopologyNodeKind.BROKER,
                 "Cluster node",
@@ -335,7 +387,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 tone,
                 state,
                 null,
-                NodeMeasures.of(attributes, "Node not reached", NodeMeasures.DiskStyle.FREE_BYTES),
+                NodeMeasures.of(attributes, NODE_NOT_REACHED, NodeMeasures.DiskStyle.FREE_BYTES),
                 facts,
                 List.of(),
                 List.of(),
@@ -348,19 +400,19 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     private static TopologyNode unreached(String name, String why) {
         return new TopologyNode(
-                "rabbitmq:broker:" + name,
+                BROKER_PREFIX + name,
                 name,
                 TopologyNodeKind.BROKER,
                 "Cluster node",
                 List.of(CLUSTER_GROUP),
                 TopologyMark.DOWN,
                 TopologyTone.DANGER,
-                "Not reached",
+                NOT_REACHED,
                 why,
-                NodeMeasures.of(null, "Node not reached", NodeMeasures.DiskStyle.FREE_BYTES),
+                NodeMeasures.of(null, NODE_NOT_REACHED, NodeMeasures.DiskStyle.FREE_BYTES),
                 List.of(
-                        new TopologyFact("node", "Node", name, name, TopologyFactKind.IDENTIFIER, null),
-                        new TopologyFact("state", "State", "Not reached", null, TopologyFactKind.TEXT, why)),
+                        new TopologyFact(KEY_NODE, LABEL_NODE, name, name, TopologyFactKind.IDENTIFIER, null),
+                        new TopologyFact(KEY_STATE, LABEL_STATE, NOT_REACHED, null, TopologyFactKind.TEXT, why)),
                 List.of(),
                 List.of(),
                 List.of());
@@ -374,8 +426,8 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 if (!views.containsKey(other)) {
                     continue;
                 }
-                String a = "rabbitmq:broker:" + view.name();
-                String b = "rabbitmq:broker:" + other;
+                String a = BROKER_PREFIX + view.name();
+                String b = BROKER_PREFIX + other;
                 String from = a.compareTo(b) <= 0 ? a : b;
                 String to = a.compareTo(b) <= 0 ? b : a;
                 edges.putIfAbsent(
@@ -410,7 +462,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         String state = resource.conditions().stream()
                 .filter(c -> c.type().equals(ConditionTypes.CONNECTED))
                 .findFirst()
-                .map(c -> c.status() == ConditionStatus.TRUE ? "running" : c.reason())
+                .map(c -> c.status() == ConditionStatus.TRUE ? RUNNING : c.reason())
                 .orElse(null);
         RouteEndpoint source = end(resource, StandardAttributes.ROUTE_SOURCE.name());
         RouteEndpoint target = end(resource, StandardAttributes.ROUTE_TARGET.name());
@@ -467,7 +519,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
             return TopologyTone.UNKNOWN;
         }
         String lower = state.toLowerCase(Locale.ROOT);
-        if (lower.equals("running")) {
+        if (lower.equals(RUNNING)) {
             return TopologyTone.OK;
         }
         return lower.contains("start") || lower.contains("connecting") ? TopologyTone.WARN : TopologyTone.DANGER;
@@ -482,60 +534,72 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         /** The external node of an address, with no user, password or query. */
         String node(URI uri, TopologyEdgeKind kind) {
             String host = uri.getHost() != null && uri.getHost().matches(HOST) ? uri.getHost() : "unknown";
-            int port = uri.getPort() >= 0 ? uri.getPort() : "amqps".equals(RabbitMqShovels.scheme(uri)) ? 5671 : 5672;
-            String id = "ext:" + host + ":" + port;
+            String id = "ext:" + host + ":" + port(uri);
             uris.putIfAbsent(id, uri);
             kinds.merge(id, kind, (a, b) -> a == TopologyEdgeKind.FEDERATION ? a : b);
             return id;
         }
 
+        private static int port(URI uri) {
+            if (uri.getPort() >= 0) {
+                return uri.getPort();
+            }
+            return "amqps".equals(RabbitMqShovels.scheme(uri)) ? 5671 : 5672;
+        }
+
         List<TopologyNode> nodes(List<TopologyEdge> edges) {
             List<TopologyNode> out = new ArrayList<>();
-            uris.forEach((id, uri) -> {
-                List<TopologyEdge> touching = edges.stream()
-                        .filter(e -> e.from().equals(id) || e.to().equals(id))
-                        .toList();
-                TopologyTone tone = touching.isEmpty()
-                        ? TopologyTone.UNKNOWN
-                        : TopologyGraphSupport.worst(
-                                touching.stream().map(TopologyEdge::tone).toList());
-                String address = RabbitMqShovels.withoutCredentials(uri);
-                String role = kinds.get(id) == TopologyEdgeKind.FEDERATION ? "Upstream" : "Remote broker";
-                String state = touching.isEmpty()
-                        ? "Not linked"
-                        : touching.stream()
-                                        .mapToInt(e -> e.count() == null ? 0 : e.count())
-                                        .sum()
-                                + " link(s), "
-                                + (tone == TopologyTone.OK
-                                        ? "running"
-                                        : tone == TopologyTone.UNKNOWN ? "state not reported" : "not all running");
-                String vhost = uri.getRawPath() == null || uri.getRawPath().length() <= 1
-                        ? null
-                        : uri.getRawPath().substring(1);
-                String host = id.substring("ext:".length());
-                out.add(new TopologyNode(
-                        id,
-                        host,
-                        TopologyNodeKind.EXTERNAL,
-                        role,
-                        List.of(EXTERNAL_GROUP),
-                        null,
-                        tone,
-                        state,
-                        null,
-                        List.of(),
-                        List.of(
-                                new TopologyFact("node", "Node", host, host, TopologyFactKind.IDENTIFIER, null),
-                                new TopologyFact("state", "State", state, null, TopologyFactKind.TEXT, null),
-                                new TopologyFact("address", "Address", address, address, TopologyFactKind.CODE, null),
-                                new TopologyFact("vhost", "Virtual host", vhost, null, TopologyFactKind.TEXT, null)),
-                        List.of(new TopologyLink("Links", "rabbitmq/links")),
-                        List.of(),
-                        List.of()));
-            });
+            uris.forEach((id, uri) -> out.add(externalNode(id, uri, edges)));
             out.sort(Comparator.comparing(TopologyNode::id));
             return out;
+        }
+
+        private TopologyNode externalNode(String id, URI uri, List<TopologyEdge> edges) {
+            List<TopologyEdge> touching = edges.stream()
+                    .filter(e -> e.from().equals(id) || e.to().equals(id))
+                    .toList();
+            TopologyTone tone = touching.isEmpty()
+                    ? TopologyTone.UNKNOWN
+                    : TopologyGraphSupport.worst(
+                            touching.stream().map(TopologyEdge::tone).toList());
+            String state = touching.isEmpty() ? "Not linked" : linkState(touching, tone);
+            String address = RabbitMqShovels.withoutCredentials(uri);
+            String role = kinds.get(id) == TopologyEdgeKind.FEDERATION ? "Upstream" : "Remote broker";
+            String path = uri.getRawPath();
+            String vhost = path == null || path.length() <= 1 ? null : path.substring(1);
+            String host = id.substring("ext:".length());
+            return new TopologyNode(
+                    id,
+                    host,
+                    TopologyNodeKind.EXTERNAL,
+                    role,
+                    List.of(EXTERNAL_GROUP),
+                    null,
+                    tone,
+                    state,
+                    null,
+                    List.of(),
+                    List.of(
+                            new TopologyFact(KEY_NODE, LABEL_NODE, host, host, TopologyFactKind.IDENTIFIER, null),
+                            new TopologyFact(KEY_STATE, LABEL_STATE, state, null, TopologyFactKind.TEXT, null),
+                            new TopologyFact("address", "Address", address, address, TopologyFactKind.CODE, null),
+                            new TopologyFact("vhost", "Virtual host", vhost, null, TopologyFactKind.TEXT, null)),
+                    List.of(new TopologyLink("Links", LINKS_PATH)),
+                    List.of(),
+                    List.of());
+        }
+
+        private static String linkState(List<TopologyEdge> touching, TopologyTone tone) {
+            int links = touching.stream()
+                    .mapToInt(e -> e.count() == null ? 0 : e.count())
+                    .sum();
+            String words = "not all running";
+            if (tone == TopologyTone.OK) {
+                words = RUNNING;
+            } else if (tone == TopologyTone.UNKNOWN) {
+                words = "state not reported";
+            }
+            return links + " link(s), " + words;
         }
     }
 
