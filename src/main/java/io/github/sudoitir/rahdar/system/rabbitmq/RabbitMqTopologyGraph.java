@@ -687,7 +687,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                         edge.kind().wire(),
                         edge.words(),
                         edge.tone(),
-                        edge.kind() == TopologyEdgeKind.PARTITION ? null : "rabbitmq/links"));
+                        edge.kind() == TopologyEdgeKind.PARTITION ? null : LINKS_PATH));
             }
         }
         return rows;

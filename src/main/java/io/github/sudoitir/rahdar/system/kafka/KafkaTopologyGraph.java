@@ -622,14 +622,15 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     }
 
     private static String voterTrouble(Voter voter) {
+        String who = "voter " + voter.id();
         if (!voter.reached()) {
-            return "voter " + voter.id() + " not reached";
+            return who + " not reached";
         }
         if (!voter.serving()) {
-            return "voter " + voter.id() + " not serving";
+            return who + " not serving";
         }
         String lag = voter.lag() == null ? "" : " by " + voter.lag() + " records";
-        return "voter " + voter.id() + " behind" + lag;
+        return who + " behind" + lag;
     }
 
     private static TopologyGroup quorumGroup(Quorum quorum) {
@@ -1164,6 +1165,50 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         Nodes nodes(String version) {
             return new Nodes(rawMode, version, brokers, controllers, voters, leader);
         }
+
+        private static boolean behind(NodeDescription node) {
+            return node.conditions().stream()
+                    .anyMatch(c -> c.type().equals(ConditionTypes.OUT_OF_SYNC) && c.status() == ConditionStatus.TRUE);
+        }
+
+        private static Described described(NodeDescription node, BrokerException failure, Voter voter) {
+            String reason = reasonOf(node, failure);
+            return new Described(
+                    node.nativeId(),
+                    node.attributes().raw(ATTR_RACK).map(String::valueOf).orElse(null),
+                    node.endpoints().stream().map(Endpoint::address).findFirst().orElse(null),
+                    failure == null && serving(node),
+                    failure != null,
+                    reason,
+                    isTrue(node, ATTR_QUORUM_LEADER),
+                    id(node.nativeId()),
+                    voter);
+        }
+
+        private static boolean isTrue(NodeDescription node, String key) {
+            return node.attributes()
+                    .raw(key)
+                    .map(v -> Boolean.parseBoolean(String.valueOf(v)))
+                    .orElse(false);
+        }
+
+        /** Whether the cluster does not say the node is out of service. */
+        private static boolean serving(NodeDescription node) {
+            return node.conditions().stream()
+                    .noneMatch(c -> c.type().equals(ConditionTypes.SERVING) && c.status() == ConditionStatus.FALSE);
+        }
+
+        /** Why a node is not reached: fixed words for a failed call, the cluster's own words when it says it is fenced. */
+        private static String reasonOf(NodeDescription node, BrokerException failure) {
+            if (failure != null) {
+                return TopologyGraphSupport.failureWords(failure);
+            }
+            return node.conditions().stream()
+                    .filter(c -> c.type().equals(ConditionTypes.SERVING) && c.status() == ConditionStatus.FALSE)
+                    .map(Condition::message)
+                    .findFirst()
+                    .orElse(null);
+        }
     }
 
     private static Nodes nodes(Partial<List<NodeDescription>> described) {
@@ -1179,55 +1224,11 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
         return roster.nodes(reportedVersion(described));
     }
 
-    private static boolean behind(NodeDescription node) {
-        return node.conditions().stream()
-                .anyMatch(c -> c.type().equals(ConditionTypes.OUT_OF_SYNC) && c.status() == ConditionStatus.TRUE);
-    }
-
-    /** Whether the cluster does not say the node is out of service. */
-    private static boolean serving(NodeDescription node) {
-        return node.conditions().stream()
-                .noneMatch(c -> c.type().equals(ConditionTypes.SERVING) && c.status() == ConditionStatus.FALSE);
-    }
-
-    /** Why a node is not reached: fixed words for a failed call, the cluster's own words when it says it is fenced. */
-    private static String reasonOf(NodeDescription node, BrokerException failure) {
-        if (failure != null) {
-            return TopologyGraphSupport.failureWords(failure);
-        }
-        return node.conditions().stream()
-                .filter(c -> c.type().equals(ConditionTypes.SERVING) && c.status() == ConditionStatus.FALSE)
-                .map(Condition::message)
-                .findFirst()
-                .orElse(null);
-    }
-
-    private static Described described(NodeDescription node, BrokerException failure, Voter voter) {
-        String reason = reasonOf(node, failure);
-        return new Described(
-                node.nativeId(),
-                node.attributes().raw(ATTR_RACK).map(String::valueOf).orElse(null),
-                node.endpoints().stream().map(Endpoint::address).findFirst().orElse(null),
-                failure == null && serving(node),
-                failure != null,
-                reason,
-                isTrue(node, ATTR_QUORUM_LEADER),
-                id(node.nativeId()),
-                voter);
-    }
-
     private static Long lag(NodeDescription node) {
         return node.attributes()
                 .raw(ATTR_QUORUM_LAG)
                 .map(v -> ((Number) v).longValue())
                 .orElse(null);
-    }
-
-    private static boolean isTrue(NodeDescription node, String key) {
-        return node.attributes()
-                .raw(key)
-                .map(v -> Boolean.parseBoolean(String.valueOf(v)))
-                .orElse(false);
     }
 
     /** Null when the native id is not a broker number, so its partitions cannot be counted. */
