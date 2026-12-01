@@ -16,13 +16,12 @@ work and the queue of planned work. `/opsx:explore` is for no-stakes thinking fi
 
 ## Numbered changes
 
-Planned work is queued in `openspec/changes/` as **numbered, requirements-only** changes,
-`NN-<slug>`. The number is the run order. A change added between two existing ones takes a
-letter suffix (`08b-<slug>`), so numbers never shift. A queued change states what and why,
-not how. Each one runs in its own fresh session, following the "How to run this change"
-block in its proposal: brainstorm, `/opsx:update` (design, sharpened specs, real tasks),
-`/opsx:apply` with the harness its **Execution** line names, verify, merge, archive.
-Unplanned work (a bug fix that grows into a feature, for example) gets a plain `<slug>` name.
+Planned work is tracked outside this repo, and `openspec/changes/` holds only work that has
+started. A change is named `NN-<slug>`: the number is the planned issue's, shared across repos
+(a letter suffix when it was inserted between two, so numbers never shift). It is written when
+its work starts: `/opsx:propose` from the issue's requirements, then brainstorm, `/opsx:apply`,
+verify, merge, archive. Unplanned work (a bug fix that grows into a feature, for example) gets a
+plain `<slug>` name.
 
 ## One git worktree per change
 
