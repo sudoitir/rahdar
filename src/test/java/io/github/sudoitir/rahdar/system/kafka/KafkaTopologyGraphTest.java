@@ -41,6 +41,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyAttention;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdgeKind;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyFact;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyGroup;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyGroupKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
@@ -164,7 +165,7 @@ class KafkaTopologyGraphTest {
         // The stopped voter is not counted as caught up, whatever lag it last reported.
         assertThat(graph.groups().getLast().tone()).isEqualTo(TopologyTone.WARN);
         assertThat(graph.groups().getLast().words())
-                .isEqualTo("2 of 3 voters caught up, leader 1 (voter 3 not reached)");
+                .isEqualTo("2 of 3 voters caught up, leader 1 (voter 3 not serving)");
         assertThat(measure(third, TopologyMeasureKey.VOTER_LAG).value()).isEqualTo(0.0);
         assertThat(graph.edges())
                 .filteredOn(edge -> edge.id().endsWith("|kafka:broker+controller:3"))
@@ -236,7 +237,7 @@ class KafkaTopologyGraphTest {
         assertThat(quorum.quorum().majority()).isFalse();
         assertThat(quorum.words())
                 .isEqualTo("Fewer than a majority of the voters are caught up: 1 of 3 voters caught up"
-                        + " (voter 2 not reached; voter 3 not reached)");
+                        + " (voter 2 not serving; voter 3 not serving)");
     }
 
     @Test
@@ -336,13 +337,15 @@ class KafkaTopologyGraphTest {
         assertThat(controller.groupIds()).containsExactly("quorum:controllers");
         assertThat(controller.mark()).isEqualTo(TopologyMark.BEHIND);
         assertThat(controller.tone()).isEqualTo(TopologyTone.WARN);
-        assertThat(controller.state()).isEqualTo("Behind the quorum leader by 4 records");
+        // A stable word: the lag is in the measure, so the signature does not move with it.
+        assertThat(controller.state()).isEqualTo("Behind the quorum leader");
         assertThat(controller.measures()).singleElement().satisfies(m -> {
             assertThat(m.key()).isEqualTo(TopologyMeasureKey.VOTER_LAG);
             assertThat(m.value()).isEqualTo(4.0);
         });
         assertThat(graph.edges()).isEmpty();
-        assertThat(graph.strip().total()).isEqualTo(1);
+        assertThat(graph.strip().total()).isEqualTo(2);
+        assertThat(graph.strip().answered()).isEqualTo(2);
         // Two voters, one caught up and no majority of them: the quorum says so.
         assertThat(graph.groups().getLast().tone()).isEqualTo(TopologyTone.DANGER);
         assertThat(graph.groups().getLast().quorum().majority()).isFalse();
@@ -474,31 +477,142 @@ class KafkaTopologyGraphTest {
         assertThat(read(NAMES).notes()).doesNotContain(KafkaTopologyGraph.FENCE_GAP);
     }
 
+    private static BrokerException failed(String id) {
+        return new BrokerException(
+                Status.UNAVAILABLE,
+                ErrorInfo.of("UNAVAILABLE"),
+                Dispatch.NOT_SENT,
+                NodeId.of(id),
+                "connect to amqp://user:pass@host:9092 failed");
+    }
+
     @Test
-    void aBrokerIdThatIsNotANumberKeepsThatIdAndNoCounters() {
+    void aNodeThatDidNotAnswerAndIsNotListedIsNotClaimedToBeABroker() {
+        when(nodes.describe(Scope.whole()))
+                .thenReturn(new Partial<>(List.of(), Map.of(), Map.of(NodeId.of("broker-a"), failed("broker-a"))));
+
+        TopologyGraphView graph = read(NAMES);
+
+        TopologyNode unknown = graph.nodes().getFirst();
+        assertThat(unknown.id()).isEqualTo("kafka:controller:broker-a");
+        assertThat(unknown.role()).isEqualTo("Node (role not read)");
+        assertThat(unknown.state()).isEqualTo("Not reached");
+        assertThat(unknown.mark()).isEqualTo(TopologyMark.DOWN);
+        // Nobody said it is down: unknown, never ok and not asserted as danger.
+        assertThat(unknown.tone()).isEqualTo(TopologyTone.UNKNOWN);
+        assertThat(unknown.links()).isEmpty();
+        assertThat(unknown.reason()).isEqualTo("the broker could not be reached");
+        // The driver's own text can carry an address: it is never sent.
+        assertThat(graph.toString()).doesNotContain("user:pass").doesNotContain("amqp://");
+        assertThat(graph.strip().total()).isEqualTo(1);
+        assertThat(graph.strip().answered()).isZero();
+        assertThat(graph.complete()).isFalse();
+    }
+
+    @Test
+    void aNodeThatDidNotAnswerAndHoldsReplicasIsABrokerWithItsBrokerConfiguration() {
         when(nodes.describe(Scope.whole()))
                 .thenReturn(new Partial<>(
-                        List.of(),
+                        List.of(kraft("1", true), kraft("2", false)), Map.of(), Map.of(NodeId.of("3"), failed("3"))));
+        partitions(partition("orders", 0, 1, List.of(1, 2, 3), List.of(1, 2)));
+
+        TopologyGraphView graph = read(NAMES);
+
+        TopologyNode third = node(graph, "kafka:broker:3");
+        assertThat(third.kind()).isEqualTo(TopologyNodeKind.BROKER);
+        assertThat(third.links())
+                .singleElement()
+                .satisfies(link -> assertThat(link.path()).isEqualTo("kafka/brokers/3/config"));
+        assertThat(graph.nodes()).noneMatch(n -> n.id().equals("kafka:controller:3"));
+        assertThat(measure(third, TopologyMeasureKey.REPLICAS).value()).isEqualTo(1.0);
+    }
+
+    @Test
+    void aControllerOnlyNodeThatDidNotAnswerIsNotReachedNotBehind() {
+        when(nodes.describe(Scope.whole()))
+                .thenReturn(new Partial<>(
+                        List.of(kraft("1", true), controller("100")),
                         Map.of(),
-                        Map.of(
-                                NodeId.of("broker-a"),
-                                new BrokerException(
-                                        Status.UNAVAILABLE,
-                                        ErrorInfo.of("UNAVAILABLE"),
-                                        Dispatch.NOT_SENT,
-                                        NodeId.of("broker-a"),
-                                        "did not answer"))));
+                        Map.of(NodeId.of("100"), failed("100"))));
+        partitions(partition("orders", 0, 1, List.of(1), List.of(1)));
 
-        TopologyNode broker = read(NAMES).nodes().getFirst();
+        TopologyGraphView graph = read(NAMES);
 
-        assertThat(broker.id()).isEqualTo("kafka:broker:broker-a");
-        assertThat(broker.state()).isEqualTo("Not reached");
-        assertThat(broker.mark()).isEqualTo(TopologyMark.DOWN);
-        // Nobody said it is down: unknown, never ok and not asserted as danger.
-        assertThat(broker.tone()).isEqualTo(TopologyTone.UNKNOWN);
-        assertThat(measure(broker, TopologyMeasureKey.LEADERS).value()).isNull();
-        assertThat(measure(broker, TopologyMeasureKey.LEADERS).reason()).isEqualTo(KafkaTopologyGraph.ID_NOT_A_NUMBER);
-        assertThat(measure(broker, TopologyMeasureKey.REPLICAS).value()).isNull();
+        TopologyNode controller = node(graph, "kafka:controller:100");
+        assertThat(controller.mark()).isEqualTo(TopologyMark.DOWN);
+        assertThat(controller.tone()).isEqualTo(TopologyTone.UNKNOWN);
+        assertThat(controller.state()).isEqualTo("Not reached");
+        assertThat(controller.reason()).isEqualTo("the broker could not be reached");
+        assertThat(graph.strip().total()).isEqualTo(2);
+        assertThat(graph.strip().answered()).isEqualTo(1);
+        assertThat(graph.complete()).isFalse();
+        assertThat(graph.incompleteReason()).isEqualTo("1 of 2 nodes did not answer.");
+        assertThat(graph.attention())
+                .filteredOn(row -> row.id().equals("controller:100"))
+                .singleElement()
+                .satisfies(row -> assertThat(row.tone()).isEqualTo(TopologyTone.WARN));
+    }
+
+    @Test
+    void aVoterThatAnsweredButIsFencedIsNamedNotServingNotNotReached() {
+        describe(kraft("1", true), kraft("2", false), serving(kraft("3", false), false, "fenced"));
+
+        assertThat(read(NAMES).groups().getLast().words())
+                .contains("voter 3 not serving")
+                .doesNotContain("not reached");
+    }
+
+    @Test
+    void everyNodeSaysOnceThatKafkaReportsNoMemoryDiskOrDescriptors() {
+        describe(kraft("1", true), controller("100"));
+
+        TopologyGraphView graph = read(NAMES);
+
+        assertThat(graph.nodes())
+                .allSatisfy(node -> assertThat(node.facts())
+                        .filteredOn(f -> f.key().equals("resources"))
+                        .singleElement()
+                        .satisfies(f -> {
+                            assertThat(f.label()).isEqualTo("Memory, disk, file descriptors");
+                            assertThat(f.value()).isEqualTo("Not reported");
+                            assertThat(f.hint()).isEqualTo("Kafka's administration API does not report them");
+                        }));
+        assertThat(graph.columns()).anyMatch(c -> c.key().equals("resources"));
+    }
+
+    @Test
+    void aMissingRackHasNoHintAndNoSortKey() {
+        describe(kraft("1", true));
+
+        TopologyFact rack = node(read(NAMES), "kafka:broker+controller:1").facts().stream()
+                .filter(f -> f.key().equals("rack"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(rack.value()).isNull();
+        assertThat(rack.hint()).isNull();
+        assertThat(rack.sort()).isNull();
+    }
+
+    @Test
+    void theSignatureIgnoresLagAndCountsAndMovesOnARealChange() {
+        describe(kraft("1", true), behind(kraft("2", false), 4L));
+        partitions(partition("orders", 0, 1, List.of(1, 2), List.of(1)));
+        String before = read(NAMES).signature();
+
+        // Another lag, and more copies out of sync: figures only, the same tones and states.
+        describe(kraft("1", true), behind(kraft("2", false), 9000L));
+        partitions(
+                partition("orders", 0, 1, List.of(1, 2), List.of(1)),
+                partition("orders", 1, 1, List.of(1, 2), List.of(1)));
+        assertThat(read(NAMES).signature()).isEqualTo(before);
+
+        // A broker that stops is a real change; so is a node that appears.
+        describe(kraft("1", true), serving(behind(kraft("2", false), 9000L), false, "fenced"));
+        String stopped = read(NAMES).signature();
+        assertThat(stopped).isNotEqualTo(before);
+        describe(kraft("1", true), behind(kraft("2", false), 4L), kraft("3", false));
+        assertThat(read(NAMES).signature()).isNotEqualTo(before).isNotEqualTo(stopped);
     }
 
     @Test

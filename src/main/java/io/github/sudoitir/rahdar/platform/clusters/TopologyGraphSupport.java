@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNode;
@@ -71,6 +72,24 @@ public final class TopologyGraphSupport {
                 || nodes.stream().anyMatch(n -> n.mark() == TopologyMark.DOWN || n.mark() == TopologyMark.UNMANAGED);
         boolean unsure = worst == TopologyTone.OK || worst == TopologyTone.UNKNOWN;
         return degraded && unsure ? TopologyTone.WARN : worst;
+    }
+
+    /**
+     * Fixed words for why a call to a broker failed, by its status. The exception's own message is never sent to a
+     * client: a driver's text can carry the address it called, and an address can carry a credential.
+     */
+    public static String failureWords(Throwable failure) {
+        if (!(failure instanceof BrokerException broker)) {
+            return "the read failed";
+        }
+        return switch (broker.status()) {
+            case UNAVAILABLE, ABORTED, CANCELLED -> "the broker could not be reached";
+            case DEADLINE_EXCEEDED -> "the broker did not answer in time";
+            case PERMISSION_DENIED -> "the broker does not allow the account to read it";
+            case UNAUTHENTICATED -> "the broker rejected the account's credentials";
+            case NOT_FOUND, UNIMPLEMENTED -> "the broker does not offer this read";
+            default -> "the broker refused the read";
+        };
     }
 
     /** The notes without the one that only repeats why the read is incomplete: each fact is stated once. */

@@ -2,6 +2,11 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.NodeId;
+import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNodeKind;
@@ -31,6 +36,20 @@ class TopologyGraphSupportTest {
     }
 
     private static final List<TopologyTone> ALL_OK = List.of(TopologyTone.OK, TopologyTone.OK);
+
+    @Test
+    void aFailureIsSaidInFixedWordsAndNeverByItsOwnText() {
+        BrokerException failure = new BrokerException(
+                Status.UNAVAILABLE,
+                ErrorInfo.of("UNAVAILABLE"),
+                Dispatch.NOT_SENT,
+                NodeId.of("n"),
+                "connect to amqp://user:pass@host failed");
+
+        assertThat(TopologyGraphSupport.failureWords(failure)).isEqualTo("the broker could not be reached");
+        assertThat(TopologyGraphSupport.failureWords(new IllegalStateException("amqp://user:pass@host")))
+                .isEqualTo("the read failed");
+    }
 
     @Test
     void aWholeHealthyReadIsOk() {
