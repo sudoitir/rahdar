@@ -106,7 +106,10 @@ export const NODE_MARKS: ReadonlyArray<{ kind: NonNullable<GraphNode['mark']>; l
 
 const NO_GROUP: GraphGroup = { id: 'none', kind: 'cluster', label: 'Nodes', tone: 'unknown', words: null };
 
-const byName = (a: GraphNode, b: GraphNode) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+/** A plain code-unit comparison: where a box goes must not depend on the browser's locale. */
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+const byName = (a: GraphNode, b: GraphNode) => compare(a.name, b.name) || compare(a.id, b.id);
 
 /**
  * A pair's static order: by the node's own name and id, which no failover changes. Never by role, mark or what serves:
@@ -162,7 +165,7 @@ function orderedFrames(graph: TopologyGraph): Array<{ group: GraphGroup; members
   }
   return [...members]
     .map(([id, nodes]) => ({ group: known.get(id) ?? NO_GROUP, members: nodes }))
-    .sort((a, b) => KIND_ORDER[a.group.kind] - KIND_ORDER[b.group.kind] || a.group.id.localeCompare(b.group.id));
+    .sort((a, b) => KIND_ORDER[a.group.kind] - KIND_ORDER[b.group.kind] || compare(a.group.id, b.group.id));
 }
 
 function votersOf(graph: TopologyGraph, group: GraphGroup): Voter[] {
@@ -358,11 +361,11 @@ interface Joined {
 function joinParallel(graph: TopologyGraph): Joined[] {
   const groups = new Map<string, GraphEdge[]>();
   for (const edge of graph.edges) {
-    const key = [edge.from, edge.to].sort().join('|');
+    const key = [edge.from, edge.to].sort(compare).join('|');
     groups.set(key, [...(groups.get(key) ?? []), edge]);
   }
   return [...groups.values()].map((edges) => {
-    const worst = edges.reduce((w, e) => (TONE_RANK[e.tone] > TONE_RANK[w.tone] ? e : w));
+    const worst = edges.reduce((w, e) => (TONE_RANK[e.tone] > TONE_RANK[w.tone] ? e : w), edges[0]);
     return {
       edge:
         edges.length === 1

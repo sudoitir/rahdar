@@ -62,7 +62,7 @@ describe('sortTopology', () => {
     expect(ascending.slice(0, 3)).toEqual(['controller-11', 'controller-9', 'controller-10']);
     const descending = names(sortTopology(rows, KAFKA_TROUBLE, '-measurevoterLag'));
     expect(descending[0]).toBe('controller-10');
-    expect(descending.slice(3).sort()).toEqual(['broker-1', 'broker-2', 'broker-3']);
+    expect(descending.slice(3).sort((a, b) => a.localeCompare(b))).toEqual(['broker-1', 'broker-2', 'broker-3']);
   });
 
   it('sorts a fact on the value the server gives to sort on', () => {

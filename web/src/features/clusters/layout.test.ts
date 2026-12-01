@@ -54,7 +54,8 @@ describe('layout', () => {
       nodes: [...KAFKA_RACKS.nodes].reverse(),
       groups: [...KAFKA_RACKS.groups].reverse(),
     };
-    expect([...layout(reversed).slots].sort()).toEqual([...layout(KAFKA_RACKS).slots].sort());
+    const byId = ([a]: [string, unknown], [b]: [string, unknown]) => a.localeCompare(b);
+    expect([...layout(reversed).slots].sort(byId)).toEqual([...layout(KAFKA_RACKS).slots].sort(byId));
   });
 
   it("stacks a pair in a fixed order by the nodes' names, and draws one frame per pair", () => {
@@ -315,7 +316,7 @@ describe('drawEdges', () => {
     const [federation] = drawEdges(RABBIT_SPLIT, layout(RABBIT_SPLIT), null).filter((e) =>
       e.id.startsWith('federation'),
     );
-    expect([federation.sourceHandle, federation.targetHandle].sort()).toEqual(['b', 't']);
+    expect([federation.sourceHandle, federation.targetHandle].sort((a, b) => a!.localeCompare(b!))).toEqual(['b', 't']);
     expect(federation.data?.span).toBe(0);
   });
 
