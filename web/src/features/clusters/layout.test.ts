@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GraphNode, TopologyGraph } from './api.ts';
-import { DENSE_THRESHOLD, LABEL_EDGE_LIMIT, drawEdges, layout, NODE_W, placeGeometry, shapeOf } from './layout.ts';
+import { readableView } from './readableView.ts';
+import {
+  DENSE_NODE_H,
+  DENSE_THRESHOLD,
+  LABEL_EDGE_LIMIT,
+  drawEdges,
+  layout,
+  NODE_W,
+  placeGeometry,
+  shapeOf,
+} from './layout.ts';
 import {
   ARTEMIS_BEHIND,
   ARTEMIS_HEALTHY,
@@ -47,7 +57,7 @@ describe('layout', () => {
     expect([...layout(reversed).slots].sort()).toEqual([...layout(KAFKA_RACKS).slots].sort());
   });
 
-  it('stacks a pair in a fixed order, the primary above its backup, and draws one frame per pair', () => {
+  it("stacks a pair in a fixed order by the nodes' names, and draws one frame per pair", () => {
     const primary = slot(ARTEMIS_HEALTHY, 'artemis:broker:a1');
     const backup = slot(ARTEMIS_HEALTHY, 'artemis:broker:a2');
     expect(primary.x).toBe(backup.x);
@@ -79,6 +89,21 @@ describe('layout', () => {
     expect(NODE_W).toBeGreaterThan(0);
   });
 
+  it('moves no box when a failover swaps what the two nodes call themselves as well as which one serves', () => {
+    const flipped: TopologyGraph = {
+      ...ARTEMIS_HEALTHY,
+      nodes: ARTEMIS_HEALTHY.nodes.map((n) => {
+        if (n.id === 'artemis:broker:a1')
+          return { ...n, role: 'Backup', mark: 'standby' as const, state: 'Standby, in sync' };
+        if (n.id === 'artemis:broker:a2')
+          return { ...n, role: 'Primary', mark: 'live' as const, state: 'Live, serving' };
+        return n;
+      }),
+    };
+    expect([...layout(flipped).slots]).toEqual([...layout(ARTEMIS_HEALTHY).slots]);
+    expect(layout(flipped).columns).toEqual(layout(ARTEMIS_HEALTHY).columns);
+  });
+
   it('makes each rack and the quorum a column, and a cluster a row of boxes', () => {
     const rackA = slot(KAFKA_RACKS, 'kafka:broker:1');
     expect(slot(KAFKA_RACKS, 'kafka:broker:2').x).toBe(rackA.x);
@@ -89,10 +114,19 @@ describe('layout', () => {
     expect(row[0].x).toBeLessThan(row[1].x);
   });
 
-  it('puts outside nodes in the last frame, on the far side', () => {
+  it('puts outside nodes in a row beneath the cluster, in short boxes, so the diagram is no wider for them', () => {
+    const placed = layout(RABBIT_SPLIT);
     const outside = slot(RABBIT_SPLIT, 'ext:eu.example.com:5672');
-    for (const n of RABBIT_SPLIT.nodes.filter((x) => x.kind !== 'external'))
-      expect(slot(RABBIT_SPLIT, n.id).x).toBeLessThan(outside.x);
+    const cluster = RABBIT_SPLIT.nodes.filter((x) => x.kind !== 'external').map((x) => slot(RABBIT_SPLIT, x.id));
+    expect(outside.tier).toBe(1);
+    expect(outside.y).toBeGreaterThan(Math.max(...cluster.map((c) => c.y)) + 1);
+    expect(outside.x).toBeLessThan(Math.max(...cluster.map((c) => c.x)) + 1);
+    expect(placed.bounds.width).toBe(
+      layout({ ...RABBIT_SPLIT, nodes: RABBIT_SPLIT.nodes.filter((x) => x.kind !== 'external'), edges: [] }).bounds
+        .width,
+    );
+    const box = placed.nodes.find((x) => x.id === 'ext:eu.example.com:5672');
+    expect(box?.height).toBe(DENSE_NODE_H);
   });
 
   it('orders the keyboard columns left to right and top to bottom', () => {
@@ -194,23 +228,20 @@ describe('drawEdges', () => {
   });
 
   it("labels every edge of a small graph, and past the limit only the ones in trouble and the chosen node's", () => {
+    const ids = KAFKA_RACKS.nodes.map((n) => n.id);
+    const pairs = ids.flatMap((from, i) => ids.slice(i + 1).map((to) => [from, to] as const));
     const many = {
       ...KAFKA_RACKS,
-      edges: Array.from({ length: LABEL_EDGE_LIMIT + 1 }, (_, i) =>
-        edge({
-          from: 'kafka:broker:1',
-          to: 'kafka:broker:2',
-          kind: 'co-replication',
-          id: `e${i}`,
-          tone: i === 0 ? 'warn' : 'ok',
-          words: 'x',
-        }),
-      ),
+      edges: pairs
+        .slice(0, LABEL_EDGE_LIMIT + 1)
+        .map(([from, to], i) =>
+          edge({ from, to, kind: 'co-replication', id: `e${i}`, tone: i === 0 ? 'warn' : 'ok', words: 'x', count: i }),
+        ),
     };
     const labelled = (chosen: string | null) =>
       drawEdges(many, layout(many), chosen).filter((e) => e.data?.label).length;
     expect(labelled(null)).toBe(1);
-    expect(labelled('kafka:broker:1')).toBe(LABEL_EDGE_LIMIT + 1);
+    expect(labelled(pairs[0][0])).toBeGreaterThan(1);
     expect(drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null).every((e) => e.data?.label)).toBe(true);
   });
 
@@ -248,6 +279,50 @@ describe('drawEdges', () => {
     const [near] = drawEdges(KAFKA_RACKS, layout(KAFKA_RACKS), null);
     expect(far.data?.span).toBe(2);
     expect(near.data?.span).toBe(0);
+  });
+
+  it('draws parallel lines between the same two nodes as one line and one chip, worst tone first', () => {
+    const pair = {
+      ...KAFKA_RACKS,
+      edges: [
+        edge({
+          from: 'kafka:broker:1',
+          to: 'kafka:broker:2',
+          kind: 'co-replication',
+          id: 'p1',
+          words: '179 shared partitions',
+          count: 179,
+        }),
+        edge({
+          from: 'kafka:broker:2',
+          to: 'kafka:broker:1',
+          kind: 'partition',
+          id: 'p2',
+          tone: 'warn',
+          words: '179 with a copy out of sync',
+          count: 179,
+        }),
+      ],
+    };
+    const edges = drawEdges(pair, layout(pair), null);
+    expect(edges).toHaveLength(1);
+    expect(edges[0].data).toMatchObject({ tone: 'warn', label: String.fromCodePoint(0x26a0) + ' 179' });
+    expect(edges[0].data?.title).toContain('179 shared partitions');
+    expect(edges[0].data?.title).toContain('179 with a copy out of sync');
+  });
+
+  it('joins a node to an outside endpoint beneath it top to bottom, with its chip at the middle', () => {
+    const [federation] = drawEdges(RABBIT_SPLIT, layout(RABBIT_SPLIT), null).filter((e) =>
+      e.id.startsWith('federation'),
+    );
+    expect([federation.sourceHandle, federation.targetHandle].sort()).toEqual(['b', 't']);
+    expect(federation.data?.span).toBe(0);
+  });
+
+  it('draws a three-node cluster with outside endpoints within a frame like the one at 1440, so it opens uncropped', () => {
+    // The canvas at 1440 wide beside the panel, about 800 by 590.
+    expect(readableView(800, 590, layout(RABBIT_SPLIT).bounds).cropped).toBe(false);
+    expect(readableView(800, 590, layout(KAFKA_COMBINED).bounds).cropped).toBe(false);
   });
 
   it('draws no edge to a node the read did not include', () => {
