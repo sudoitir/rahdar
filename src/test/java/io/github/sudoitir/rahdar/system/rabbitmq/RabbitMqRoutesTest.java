@@ -18,7 +18,6 @@ import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.Endpoint;
 import io.github.sudoitir.openbroker.ErrorInfo;
 import io.github.sudoitir.openbroker.NodeId;
-import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.model.Attributes;
@@ -29,12 +28,10 @@ import io.github.sudoitir.openbroker.model.Designation;
 import io.github.sudoitir.openbroker.model.Membership;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
-import io.github.sudoitir.openbroker.model.Nodes;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
-import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
@@ -49,7 +46,6 @@ import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodeView;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodesView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangePreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ShovelPage;
 import java.net.URI;
@@ -255,18 +251,9 @@ class RabbitMqRoutesTest {
 
     @Test
     void nodesShowTheirAlarmsPartitionsAndListeners() {
-        Nodes nodes = mock(Nodes.class);
-        when(connection.nodes()).thenReturn(nodes);
-        when(nodes.describe(Scope.whole()))
-                .thenReturn(Partial.complete(
-                        List.of(node("rabbit@a", true, true, false), node("rabbit@b", false, false, true)), List.of()));
+        NodeView a = RabbitMqNodes.view(node("rabbit@a", true, true, false));
+        NodeView b = RabbitMqNodes.view(node("rabbit@b", false, false, true));
 
-        NodesView view = new RabbitMqNodes(gateway, access).list(CLUSTER);
-
-        verify(access).requireCluster(CLUSTER, Permissions.CLUSTER_READ);
-        assertThat(view.clusterName()).isEqualTo("prod");
-        NodeView a = view.nodes().get(0);
-        NodeView b = view.nodes().get(1);
         assertThat(a.name()).isEqualTo("rabbit@a");
         assertThat(a.version()).isEqualTo("4.4.0");
         assertThat(a.running()).isTrue();

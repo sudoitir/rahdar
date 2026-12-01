@@ -3364,22 +3364,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/clusters/{clusterId}/rabbitmq/nodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["nodes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/clusters/{clusterId}/rabbitmq/federation-links": {
         parameters: {
             query?: never;
@@ -9556,26 +9540,6 @@ export interface components {
             exchange: string;
             write: string;
             read: string;
-        };
-        Listener: {
-            protocol: string;
-            /** Format: int32 */
-            port: number;
-        };
-        NodeView: {
-            name: string;
-            /** @description The RabbitMQ release the node runs. */
-            version?: string | null;
-            running: boolean;
-            /** @description memory and disk. */
-            alarms: string[];
-            /** @description The nodes this one is partitioned from. */
-            partitions: string[];
-            listeners: components["schemas"]["Listener"][];
-        };
-        NodesView: {
-            clusterName?: string | null;
-            nodes: components["schemas"]["NodeView"][];
         };
         FederationLink: {
             vhost: string;
@@ -27593,63 +27557,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PermissionPage"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    nodes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NodesView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

@@ -14,14 +14,12 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqAccessRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqBindings;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqFederation;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqModule;
-import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqNodes;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqPolicies;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqShovels;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqVhosts;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationLink;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodesView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Shovel;
@@ -37,7 +35,6 @@ class RabbitMqMcpViewsTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();
 
-    private final RabbitMqNodes nodes = mock(RabbitMqNodes.class);
     private final RabbitMqVhosts vhosts = mock(RabbitMqVhosts.class);
     private final RabbitMqBindings bindings = mock(RabbitMqBindings.class);
     private final RabbitMqPolicies policies = mock(RabbitMqPolicies.class);
@@ -45,7 +42,7 @@ class RabbitMqMcpViewsTest {
     private final RabbitMqShovels shovels = mock(RabbitMqShovels.class);
     private final RabbitMqFederation federation = mock(RabbitMqFederation.class);
     private final RabbitMqMcpReadTools tools =
-            new RabbitMqMcpReadTools(nodes, vhosts, bindings, policies, permissions, shovels, federation);
+            new RabbitMqMcpReadTools(vhosts, bindings, policies, permissions, shovels, federation);
 
     private static ShovelPage shovelPage() {
         return new ShovelPage(
@@ -131,18 +128,15 @@ class RabbitMqMcpViewsTest {
 
     @Test
     void everyReadToolPassesItsArgumentsToTheService() {
-        when(nodes.list(CLUSTER)).thenReturn(new NodesView(null, List.of()));
         when(vhosts.list(CLUSTER, "c", 3)).thenReturn(new VhostPage(List.of(), true, null));
         when(bindings.list(CLUSTER, "/", "src", "dst", "c", 4)).thenReturn(new BindingPage(List.of(), null));
         when(policies.list(CLUSTER, "/", "c", 5)).thenReturn(new PolicyPage(List.of(), null));
         when(permissions.list(CLUSTER, "/", "guest", "c", 6)).thenReturn(new PermissionPage(List.of(), null));
-        tools.rabbitmqNodes(CLUSTER.toString());
         tools.rabbitmqListVhosts(CLUSTER.toString(), "c", 3);
         tools.rabbitmqListBindings(CLUSTER.toString(), "/", "src", "dst", "c", 4);
         tools.rabbitmqListPolicies(CLUSTER.toString(), "/", "c", 5);
         tools.rabbitmqListPermissions(CLUSTER.toString(), "/", "guest", "c", 6);
 
-        verify(nodes).list(CLUSTER);
         verify(vhosts).list(CLUSTER, "c", 3);
         verify(bindings).list(CLUSTER, "/", "src", "dst", "c", 4);
         verify(policies).list(CLUSTER, "/", "c", 5);
@@ -151,7 +145,7 @@ class RabbitMqMcpViewsTest {
 
     @Test
     void everyToolIsAReadForRabbitMqOnly() {
-        assertThat(RabbitMqMcpToolDefs.ALL).hasSize(6).allSatisfy(def -> {
+        assertThat(RabbitMqMcpToolDefs.ALL).hasSize(5).allSatisfy(def -> {
             assertThat(def.posture()).isEqualTo(McpToolDef.Posture.READ);
             assertThat(def.system()).isEqualTo(RabbitMqModule.SYSTEM);
             assertThat(def.name()).startsWith("rabbitmq_");

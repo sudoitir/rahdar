@@ -5,7 +5,6 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqAccessRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqBindings;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqExchanges;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqFederation;
-import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqNodes;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqPolicies;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqQueues;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqShovels;
@@ -15,7 +14,6 @@ import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingReques
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.CreatedView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ExchangeRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodesView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPage;
@@ -54,7 +52,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class RabbitMqController {
 
-    private final RabbitMqNodes nodes;
     private final RabbitMqVhosts vhosts;
     private final RabbitMqQueues queues;
     private final RabbitMqExchanges exchanges;
@@ -63,11 +60,6 @@ public class RabbitMqController {
     private final RabbitMqAccessRules permissions;
     private final RabbitMqShovels shovels;
     private final RabbitMqFederation federation;
-
-    @GetMapping("/nodes")
-    public NodesView nodes(@PathVariable UUID clusterId) {
-        return nodes.list(clusterId);
-    }
 
     // ---- virtual hosts ------------------------------------------------------------------------------------------
 

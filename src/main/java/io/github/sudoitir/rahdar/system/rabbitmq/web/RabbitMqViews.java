@@ -89,10 +89,6 @@ public final class RabbitMqViews {
 
             @Schema(requiredMode = REQUIRED) List<Listener> listeners) {}
 
-    public record NodesView(
-            @Schema(nullable = true) String clusterName,
-            @Schema(requiredMode = REQUIRED) List<NodeView> nodes) {}
-
     // ---- virtual hosts ------------------------------------------------------------------------------------------
 
     public record Vhost(
