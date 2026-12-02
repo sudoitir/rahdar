@@ -46,7 +46,10 @@ export function EstateAlertsView() {
       search: (prev: Record<string, unknown>) => ({ ...prev, page: undefined, ...patch }),
     });
 
-  const forbidden = firing.isError && firing.error.status === 403;
+  const refused = firing.isError && firing.error.status === 403;
+  // Refused with no filter: the viewer reads alerts nowhere. Refused for a named cluster (a shared link, a grant
+  // taken away): only that cluster is closed to them, and the filter is how they get back to the rest.
+  const forbidden = refused && !search.cluster;
   const readable = alerting.length;
 
   return (
@@ -86,7 +89,16 @@ export function EstateAlertsView() {
             rowKey={rowKey}
             loading={firing.isPending}
             error={
-              firing.isError ? <ErrorState error={firing.error} onRetry={() => void firing.refetch()} /> : undefined
+              refused ? (
+                <EmptyState
+                  kind="filtered"
+                  title={`You may not read alerts on ${names.get(search.cluster ?? '') ?? 'this cluster'}`}
+                  description="Reading a cluster's alerts needs the alert:read permission on it. Clear the filter to see the clusters whose alerts you may read."
+                  onClearFilters={() => write({ cluster: undefined })}
+                />
+              ) : firing.isError ? (
+                <ErrorState error={firing.error} onRetry={() => void firing.refetch()} />
+              ) : undefined
             }
             toolbar={{
               end: firing.data ? (

@@ -126,4 +126,24 @@ describe('the estate Alerts page', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Consumers gone')).toBeInTheDocument();
   });
+
+  it('keeps the filter for a linked cluster the viewer may not read, and leads back to the rest', async () => {
+    let refuse = true;
+    server.use(
+      http.get('*/api/v1/alerts/firing', () =>
+        refuse
+          ? HttpResponse.json({ title: 'Forbidden', status: 403 }, { status: 403 })
+          : HttpResponse.json(paged([firing(4, 'c1', 'Backlog high')])),
+      ),
+    );
+    const user = userEvent.setup();
+    const { router } = renderAppAt('/alerts?cluster=c2');
+
+    expect(await screen.findByText('You may not read alerts on prod-us')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Alert filters' })).toBeInTheDocument();
+    refuse = false;
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(await screen.findByText('Backlog high')).toBeInTheDocument();
+  });
 });
