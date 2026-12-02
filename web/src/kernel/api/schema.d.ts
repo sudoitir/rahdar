@@ -8598,8 +8598,8 @@ export interface components {
             value: number;
         };
         RecentChange: {
-            /** Format: uuid */
-            id: string;
+            /** Format: int64 */
+            id: number;
             /** Format: date-time */
             ts: string;
             /** Format: uuid */

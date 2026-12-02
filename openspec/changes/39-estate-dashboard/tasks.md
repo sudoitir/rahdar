@@ -4,19 +4,19 @@
 
 ## 2. Discovery caches and the dead-letter view
 
-- [ ] 2.1 Add `dead_letter_destination` and `destination_name` to `platform/scrape`'s baseline changeset, following the column order, primary keys and storage parameters. `SchemaLintTest` must pass.
-- [ ] 2.2 On the discovery tier, record dead-letter destinations through `DeadLetterDestinations` and destination names through the gateway's batched listing, under the rate limiter. Remove names that are gone, and keep the last rows on a failed read. Expose `DeadLetterCache` and `DestinationNames`. Tests: `DeadLetterCacheTest`, `DestinationNamesTest`.
-- [ ] 2.3 Make `DlqService` read the cache, and remove its live settings read. The never-read case reads unavailable. Test: `DlqServiceTest`.
-- [ ] 2.4 Make `CrossNodeAggregator.rollUp` take its kind ids from `ClusterKinds`, with no gateway call. Run the existing roll-up and triage tests.
+- [x] 2.1 Add `dead_letter_destination` and `destination_name` to `platform/scrape`'s baseline changeset, following the column order, primary keys and storage parameters. `SchemaLintTest` must pass.
+- [x] 2.2 On the discovery tier, record dead-letter destinations through `DeadLetterDestinations` and destination names through the gateway's batched listing, under the rate limiter. Remove names that are gone, and keep the last rows on a failed read. Expose `DeadLetterCache` and `DestinationNames`. Tests: `DeadLetterCacheTest`, `DestinationNamesTest`.
+- [x] 2.3 Make `DlqService` read the cache, and remove its live settings read. The never-read case reads unavailable. Test: `DlqServiceTest`.
+- [x] 2.4 Make `CrossNodeAggregator.rollUp` take its kind ids from `ClusterKinds`, with no gateway call. Run the existing roll-up and triage tests.
 
 ## 3. Estate overview
 
 - [x] 3.1 Add the `feature.estate` module: `package-info` with allowed dependencies, the module and feature descriptors, and registration in `RahdarFeatures`. Test: `ModularityTest`.
-- [ ] 3.2 `EstateDigests`: a per-cluster digest with a 15 s TTL, built single-flight with no security context, from unguarded cache reads only, and never touching the gateway.
-- [ ] 3.3 `EstateOverviewService`: filter per caller, sum the totals with their accuracy, apply the cluster row cap, and build the rate states. Test `EstateOverviewServiceTest` with one cluster, many, stale, unreachable (never zero), a partial reader, a restricted caller then an administrator, and the gateway mocked to throw.
-- [ ] 3.4 Merge the attention items (alerts, unreachable, degraded, approvals), top backlogs, stalled subscriptions, and `AuditQueryService.recent` with its restricted state. Tests: `EstateOverviewServiceTest`, `AuditQueryServiceTest`.
-- [ ] 3.5 `EstateFindService`: a minimum of 2 characters, a limit of 20 by default and 50 at most, prefix matches ranked first, resource filters applied, and a topic with no group found. Test: `EstateFindServiceTest`.
-- [ ] 3.6 `EstateController` serving `GET /estate/overview` and `GET /estate/find`, with the `query-too-short` problem. Test `EstateControllerTest` as a user granted one cluster of three. Regenerate `web/openapi.json` and `schema.d.ts`.
+- [x] 3.2 `EstateDigests`: a per-cluster digest with a 15 s TTL, built single-flight with no security context, from unguarded cache reads only, and never touching the gateway.
+- [x] 3.3 `EstateOverviewService`: filter per caller, sum the totals with their accuracy, apply the cluster row cap, and build the rate states. Test `EstateOverviewServiceTest` with one cluster, many, stale, unreachable (never zero), a partial reader, a restricted caller then an administrator, and the gateway mocked to throw.
+- [x] 3.4 Merge the attention items (alerts, unreachable, degraded, approvals), top backlogs, stalled subscriptions, and `AuditQueryService.recent` with its restricted state. Tests: `EstateOverviewServiceTest`, `AuditQueryServiceTest`.
+- [x] 3.5 `EstateFindService`: a minimum of 2 characters, a limit of 20 by default and 50 at most, prefix matches ranked first, resource filters applied, and a topic with no group found. Test: `EstateFindServiceTest`.
+- [x] 3.6 `EstateController` serving `GET /estate/overview` and `GET /estate/find`, with the `query-too-short` problem. Test `EstateControllerTest` as a user granted one cluster of three. Regenerate `web/openapi.json` and `schema.d.ts`.
 - [ ] 3.7 The MCP read tool `estate_overview`. Tests: `McpToolSchemaBudgetTest` and the tool's test.
 
 ## 4. QA seed

@@ -208,7 +208,7 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) int truncated) {}
 
     public record RecentChange(
-            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) long id,
             @Schema(requiredMode = REQUIRED) Instant ts,
             @Schema(requiredMode = REQUIRED) UUID clusterId,
             @Schema(requiredMode = REQUIRED) String clusterName,

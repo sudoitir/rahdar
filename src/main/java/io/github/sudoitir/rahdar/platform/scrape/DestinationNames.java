@@ -1,0 +1,99 @@
+package io.github.sudoitir.rahdar.platform.scrape;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The names of each cluster's destinations (topics, addresses, exchanges) as the discovery tier last listed them
+ * (ADR-0239), for a search that must not read the brokers. A failed read keeps the last names.
+ */
+@Component
+@RequiredArgsConstructor
+public class DestinationNames {
+
+    /** One destination of a cluster, with its kind's id and its name for people. */
+    public record Name(UUID clusterId, String kind, String kindLabel, String name) {}
+
+    private static final String MATCHING = """
+            SELECT cluster_id, kind, kind_label, name FROM destination_name
+            WHERE cluster_id IN (:clusterIds) AND lower(name) LIKE :pattern ESCAPE '\\'
+            ORDER BY name, cluster_id LIMIT :limit
+            """;
+
+    private static final String UPSERT_ROW = """
+            INSERT INTO destination_name (read_at, name, kind, kind_label, cluster_id)
+            VALUES (now(), :name, :kind, :kindLabel, :clusterId)
+            ON CONFLICT (cluster_id, kind, name) DO UPDATE SET read_at = now(), kind_label = EXCLUDED.kind_label
+            """;
+
+    private static final String REAP = "DELETE FROM destination_name WHERE cluster_id = :clusterId AND read_at < now()";
+
+    private static final String MARK_READ = """
+            INSERT INTO discovery_status (destinations_read_at, destinations_failure, cluster_id)
+            VALUES (now(), NULL, :clusterId)
+            ON CONFLICT (cluster_id) DO UPDATE SET destinations_read_at = now(), destinations_failure = NULL
+            """;
+
+    private static final String MARK_FAILED = """
+            INSERT INTO discovery_status (destinations_failure, cluster_id)
+            VALUES (:failure, :clusterId)
+            ON CONFLICT (cluster_id) DO UPDATE SET destinations_failure = EXCLUDED.destinations_failure
+            """;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    /**
+     * The names that contain the text, case-insensitively, on the given clusters, by name; at most {@code limit}.
+     * The text is matched literally, never as a pattern.
+     */
+    @Transactional(readOnly = true)
+    public List<Name> matching(Collection<UUID> clusterIds, String text, int limit) {
+        if (clusterIds.isEmpty()) {
+            return List.of();
+        }
+        String escaped = text.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return jdbc.query(
+                MATCHING,
+                Map.of("clusterIds", clusterIds, "pattern", "%" + escaped + "%", "limit", limit),
+                (rs, row) -> new Name(
+                        rs.getObject("cluster_id", UUID.class),
+                        rs.getString("kind"),
+                        rs.getString("kind_label"),
+                        rs.getString("name")));
+    }
+
+    /** Replaces the cluster's names with what was just listed, and records the read. */
+    @Transactional
+    void replace(UUID clusterId, List<Name> names) {
+        SqlParameterSource[] rows = names.stream()
+                .map(n -> new MapSqlParameterSource()
+                        .addValue("clusterId", clusterId)
+                        .addValue("name", n.name())
+                        .addValue("kind", n.kind())
+                        .addValue("kindLabel", n.kindLabel()))
+                .toArray(SqlParameterSource[]::new);
+        if (rows.length > 0) {
+            jdbc.batchUpdate(UPSERT_ROW, rows);
+        }
+        jdbc.update(REAP, Map.of("clusterId", clusterId));
+        jdbc.update(MARK_READ, Map.of("clusterId", clusterId));
+    }
+
+    /** Keeps the last names and records why the read failed. */
+    @Transactional
+    void failed(UUID clusterId, String failure) {
+        jdbc.update(MARK_FAILED, Map.of("clusterId", clusterId, "failure", failure));
+    }
+}

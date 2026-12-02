@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.WeakHashMap;
 
 /** Rahdar's way into the SDK's resource model: a system's kind for a class, ids, and attribute values. */
@@ -49,6 +50,41 @@ public final class ResourceIds {
                 .orElseThrow(() -> new BrokerConnectionException(
                         BrokerConnectionException.Kind.BAD_RESPONSE,
                         "This broker has no " + resourceClass.name().toLowerCase() + " resources."));
+    }
+
+    /** The first kind of this class among these kinds, or empty when the system has none. */
+    public static Optional<KindId> firstKind(List<Kind> kinds, ResourceClass resourceClass) {
+        return kinds.stream()
+                .filter(k -> k.resourceClass() == resourceClass)
+                .map(Kind::id)
+                .findFirst();
+    }
+
+    /**
+     * The kind's name for people from a kind list, or the kind's own id as its name when the list does not hold it
+     * (a list that was never loaded), so a view built from cached state is never refused for a label.
+     */
+    public static KindName labelOrId(List<Kind> kinds, KindId kind) {
+        return kinds.stream()
+                .filter(k -> k.id().equals(kind))
+                .findFirst()
+                .map(k -> name(k.label()))
+                .orElseGet(() -> new KindName(kind.value(), kind.value()));
+    }
+
+    /**
+     * Whether the id's first segment names a container of the resource, as {@link #inNamespace(ClusterConnection,
+     * ResourceId)} does, from a kind list; false for a kind the list does not hold.
+     */
+    public static boolean inNamespace(List<Kind> kinds, ResourceId id) {
+        return kinds.stream()
+                .filter(k -> k.id().equals(id.kind()))
+                .findFirst()
+                .flatMap(Kind::parent)
+                .flatMap(parent ->
+                        kinds.stream().filter(k -> k.id().equals(parent)).findFirst())
+                .map(k -> k.resourceClass() == ResourceClass.NAMESPACE)
+                .orElse(false);
     }
 
     /** The id of a resource of this class named by these segments, outermost first. */
