@@ -21,6 +21,12 @@ export function RecentChanges({ overview, now }: Readonly<{ overview: EstateOver
         {reason ?? 'You may read the audit of none of these clusters, so their recent changes are not shown.'}
       </Notice>
     );
+  } else if (state === 'UNAVAILABLE') {
+    body = (
+      <Notice tone="info" title="Unavailable">
+        {reason ?? 'The recent changes could not be read.'}
+      </Notice>
+    );
   } else if (items.length === 0) {
     body = <Text size="sm">No change has been audited recently.</Text>;
   } else {

@@ -60,7 +60,7 @@ function Reasoned({ words, reason }: Readonly<{ words: string; reason?: string |
 }
 
 /** The clusters of one system side by side, every figure either read or said to be unavailable. */
-export function estateClusterColumns(now: number): Column<ClusterTableRow>[] {
+export function estateClusterColumns(now: number, alertingEnabled = true): Column<ClusterTableRow>[] {
   return [
     {
       id: 'name',
@@ -146,9 +146,12 @@ export function estateClusterColumns(now: number): Column<ClusterTableRow>[] {
       id: 'alerts',
       header: 'Alerts',
       description: 'Alerts firing now. Withheld without the alert:read permission on the cluster',
-      accessor: (c) => (c.firingAlerts == null ? 'Withheld' : c.firingAlerts.toLocaleString()),
+      accessor: (c) =>
+        !alertingEnabled ? 'Off' : c.firingAlerts == null ? 'Withheld' : c.firingAlerts.toLocaleString(),
       cell: (c) =>
-        c.firingAlerts == null ? (
+        !alertingEnabled ? (
+          <Reasoned words="Off" reason="Alerting is turned off in this installation." />
+        ) : c.firingAlerts == null ? (
           <Reasoned words="Withheld" reason="Reading a cluster’s alerts needs the alert:read permission on it." />
         ) : (
           c.firingAlerts.toLocaleString()

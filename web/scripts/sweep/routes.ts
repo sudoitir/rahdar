@@ -106,6 +106,8 @@ const EMPTY_OVERVIEW = {
   topBacklogs: { items: [], truncated: 0 },
   stalled: { items: [], truncated: 0 },
   recentChanges: { state: 'OK', reason: null, items: [] },
+  alertingEnabled: true,
+  consumerHealthEnabled: true,
 };
 
 const NO_MATCH = 'zz-nothing-matches-this';
