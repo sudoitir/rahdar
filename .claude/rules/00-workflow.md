@@ -79,16 +79,19 @@ Max 3 calls per question. One concept per `docs` call. Training data on versions
 and API signatures is stale; this project has already been bitten by it
 (Testcontainers 2.x artifact rename, Boot 4 per-module auto-configuration).
 
-## SonarQube Cloud before merge
+## SonarQube Cloud: the gate and the real defects
 
-Every change resolves its SonarQube Cloud issues before its PR merges (ADR-0140). CI's `sonar`
-job fails `ci-ok` on a red quality gate, but the gate only looks at new code, so check the PR's
-issues too once CI has analysed it: `search_sonar_issues_in_projects` with the PR's `pullRequest`
-key (from `list_pull_requests`) and `issueStatuses` OPEN and CONFIRMED, and
-`get_project_quality_gate_status`. The PR is done when that list is empty and the gate is green.
+Sonar reports defects, not style (ADR-0236, amending ADR-0140). A change is done, as far as Sonar goes, when `ci-ok`
+is green (its `sonar` job waits for the quality gate) and the PR adds no issue Sonar types as a bug or a
+vulnerability. Check it once CI has analysed the PR: `search_sonar_issues_in_projects` with the PR's
+`pullRequest` key (from `list_pull_requests`), `issueStatuses` OPEN and CONFIRMED and
+`impactSoftwareQualities` RELIABILITY and SECURITY, and `get_project_quality_gate_status`.
 
-- Fix an issue in code whenever the rule is right.
-- A genuine false positive is marked false positive in SonarQube Cloud with a comment saying why.
-- A rule that conflicts with a recorded convention is scoped out in `pom.xml`
-  (`sonar.issue.ignore.multicriteria`, rule and path) and its reason added to ADR-0140. Never a
-  repo-wide exclusion without a reason, and never "accept" to make the list shorter.
+- Fix a bug or a vulnerability in code. Fix a code smell only when it points at a real defect.
+- Do not chase the rest. The size, style and taste rules are scoped out in `pom.xml` (`smell<number>` entries),
+  so a smell that still appears is one that can hide a defect (a dead store, an unused parameter); read it, and
+  fix it if it is one.
+- A genuine false positive among the rules that stay is marked false positive in SonarQube Cloud with a comment
+  saying why. A rule that conflicts with a recorded convention is scoped out in `pom.xml`
+  (`sonar.issue.ignore.multicriteria`, rule and path) with its reason in an ADR. Never "accept" to make a list
+  shorter.
