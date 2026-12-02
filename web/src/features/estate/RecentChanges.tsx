@@ -36,8 +36,10 @@ export function RecentChanges({ overview, now }: Readonly<{ overview: EstateOver
                   to={`/clusters/${change.clusterId}/audit`}
                   search={{ event: change.id }}
                   className={linkClasses.link}
+                  title={what}
+                  aria-label={what}
                 >
-                  {what}
+                  <span className={classes.target}>{what}</span>
                 </Link>{' '}
                 <span className={classes.dimmed}>
                   on {change.clusterName} · {change.outcome}

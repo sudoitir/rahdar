@@ -8,6 +8,9 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { EstateClusterRow } from './api.ts';
+
+/** A cluster's row with the name of its system, so one table holds every system. */
+export type ClusterTableRow = EstateClusterRow & { systemName: string };
 import { RateSparkline } from './RateSparkline.tsx';
 
 type Tone = 'neutral' | 'warning' | 'danger';
@@ -45,7 +48,7 @@ function Reasoned({ words, reason }: Readonly<{ words: string; reason?: string |
 }
 
 /** The clusters of one system side by side, every figure either read or said to be unavailable. */
-export function estateClusterColumns(now: number): Column<EstateClusterRow>[] {
+export function estateClusterColumns(now: number): Column<ClusterTableRow>[] {
   return [
     {
       id: 'name',
@@ -59,6 +62,7 @@ export function estateClusterColumns(now: number): Column<EstateClusterRow>[] {
       kind: 'identifier',
       priority: 'essential',
     },
+    { id: 'system', header: 'System', accessor: (c) => c.systemName, kind: 'text', priority: 'high', max: 28 },
     {
       id: 'health',
       header: 'Health',
@@ -146,6 +150,9 @@ export function estateClusterColumns(now: number): Column<EstateClusterRow>[] {
       accessor: (c) => c.rate.state,
       cell: (c) => <RateSparkline rate={c.rate} />,
       kind: 'status',
+      // Wide enough for the sparkline (96px), whatever the words in the cell measure.
+      min: 13,
+      max: 13,
       priority: 'low',
     },
     {

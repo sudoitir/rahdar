@@ -7,6 +7,10 @@ import classes from './RateSparkline.module.css';
 /** Fewer samples than this draw no line: one point is a value, not a trend. */
 const MIN_SAMPLES = 2;
 
+/** The sparkline's size in px: one line of a table row. */
+export const SPARK_WIDTH = 96;
+export const SPARK_HEIGHT = 24;
+
 /**
  * The rate's buckets laid on the window's grid, anchored on the newest sample. A bucket with no data is `null`, so the
  * line breaks there: a missing sample is never drawn as zero.
@@ -70,6 +74,7 @@ export function RateSparkline({ rate }: Readonly<{ rate: EstateRate }>) {
   return (
     <Sparkline
       className={classes.line}
+      style={{ width: SPARK_WIDTH, height: SPARK_HEIGHT }}
       data={series}
       role="img"
       aria-label={rateDescription(series)}

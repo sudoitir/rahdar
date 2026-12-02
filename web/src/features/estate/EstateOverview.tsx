@@ -16,7 +16,7 @@ import { Totals } from './Totals.tsx';
 import { TopLists } from './TopLists.tsx';
 import classes from './Overview.module.css';
 
-/** The clock the "Updated … ago" line reads: the age of a read moves on between reads. */
+/** The clock the figures' ages read: the age of a read moves on between reads. */
 function useNow(everyMs = 5_000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -47,9 +47,6 @@ export function EstateOverview() {
   return (
     <>
       <div className={classes.bar}>
-        <span className={classes.updated}>
-          Updated <Ago at={overview.asOf} now={now} />
-        </span>
         <Button variant="default" leftSection={<IconSearch size={16} aria-hidden />} onClick={() => spotlight.open()}>
           Find across clusters
         </Button>

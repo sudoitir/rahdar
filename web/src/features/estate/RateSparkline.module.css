@@ -1,5 +1,5 @@
-/* A sparkline the size of a table cell's line. */
+/* A sparkline the size of one table line; the chart fills its box. */
 .line {
-  inline-size: 6rem;
-  block-size: 1.5rem;
+  display: block;
+  flex: none;
 }
