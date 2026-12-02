@@ -153,7 +153,8 @@ export const ROUTES: RouteSpec[] = [
     id: 'alerts',
     path: '/alerts',
     data: [paged('/alerts/firing')],
-    filter: '?cluster=00000000-0000-0000-0000-000000000000',
+    // A seeded cluster the sweep's admin may read, narrowed to: unknown ids are refused as not found (alerting spec).
+    filter: '?cluster=:rabbit',
     forbidden: true,
   },
   { area: 'estate', id: 'admin', path: '/admin', forbidden: true },

@@ -272,9 +272,12 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
   const { route, width, scheme, state, auth, scene } = job;
   const file = `${width === 'zoom' ? 'zoom200' : width}-${scheme}-${state}.png`;
   const png = resolve(OUT, route.area, route.id, file);
-  const path =
-    ids(route.path, clusterId).replaceAll(/:held:([A-Z]+)/g, (_, held: string) => heldIds.get(held) ?? held) +
-    (state === 'filtered-empty' ? (route.filter ?? '') : '');
+  // The filter may name a seeded cluster too (`?cluster=:rabbit`), so the ids are put in after it is added.
+  const path = ids(
+    route.path.replaceAll(/:held:([A-Z]+)/g, (_, held: string) => heldIds.get(held) ?? held) +
+      (state === 'filtered-empty' ? (route.filter ?? '') : ''),
+    clusterId,
+  );
   const result: Capture = {
     area: route.area,
     id: route.id,

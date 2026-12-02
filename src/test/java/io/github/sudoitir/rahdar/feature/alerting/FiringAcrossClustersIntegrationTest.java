@@ -163,9 +163,11 @@ class FiringAcrossClustersIntegrationTest extends PostgresIntegrationTest {
 
         signInWith(Set.of(alertRead(eu)));
 
-        // "Nothing fires on us" would be a claim the caller has no right to; a cluster nobody registered has none.
+        // "Nothing fires on us" would be a claim the caller has no right to, and a different answer for an id nobody
+        // registered would say which clusters exist: both are not found.
         assertThatThrownBy(() -> alertService.firingAcrossClusters(us)).isInstanceOf(NotFoundException.class);
-        assertThat(alertService.firingAcrossClusters(UUID.randomUUID())).isEmpty();
+        assertThatThrownBy(() -> alertService.firingAcrossClusters(UUID.randomUUID()))
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
