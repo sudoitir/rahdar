@@ -450,11 +450,13 @@ async function main() {
   const cluster = await clusterId(browser);
   kafkaCluster = await idNamed(browser, 'events');
   rabbitCluster = await idNamed(browser, 'rabbit');
+  // A seeded cluster can be named in the address or in the filter-empty query.
+  const names = (job: Job, id: string) => `${job.route.path}${job.route.filter ?? ''}`.includes(id);
   const needing = jobs.find(
     (job) =>
-      (!cluster && job.route.path.includes(':cluster')) ||
-      (!kafkaCluster && job.route.path.includes(':kafka')) ||
-      (!rabbitCluster && job.route.path.includes(':rabbit')),
+      (!cluster && names(job, ':cluster')) ||
+      (!kafkaCluster && names(job, ':kafka')) ||
+      (!rabbitCluster && names(job, ':rabbit')),
   );
   if (needing) throw new Error(`${needing.route.id} needs a registered cluster at ${BASE}`);
   if (jobs.some((job) => job.route.path.includes(':held:'))) await loadHeldIds(browser);
