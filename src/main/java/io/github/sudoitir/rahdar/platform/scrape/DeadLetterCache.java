@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -28,8 +30,10 @@ public class DeadLetterCache {
      * @param destinations the destinations by name, each with its purpose ({@code dead-letter} or {@code expiry})
      * @param readAt when the settings were last read; null when they never were, which is not the same as having none
      * @param failure why the last read failed, or null when it did not
+     * @param applicable whether the cluster's system keeps default dead-letter destinations at all; a system that does
+     *     not has nothing to read
      */
-    public record Entry(Map<String, String> destinations, Instant readAt, String failure) {
+    public record Entry(Map<String, String> destinations, Instant readAt, String failure, boolean applicable) {
 
         /** Whether the settings were ever read. */
         public boolean read() {
@@ -66,6 +70,7 @@ public class DeadLetterCache {
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final SystemExtensions extensions;
 
     /** The cluster's entry; an entry that was never read when nothing is stored. */
     public Entry of(UUID clusterId) {
@@ -95,7 +100,9 @@ public class DeadLetterCache {
             failures.put(id, rs.getString("dead_letters_failure"));
         });
         for (UUID id : clusterIds) {
-            out.put(id, new Entry(rows.getOrDefault(id, Map.of()), readAt.get(id), failures.get(id)));
+            boolean applicable =
+                    extensions.forCluster(id, DeadLetterDestinations.class).isPresent();
+            out.put(id, new Entry(rows.getOrDefault(id, Map.of()), readAt.get(id), failures.get(id), applicable));
         }
         return out;
     }

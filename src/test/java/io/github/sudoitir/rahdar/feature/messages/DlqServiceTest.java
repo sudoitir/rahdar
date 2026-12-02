@@ -19,7 +19,6 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
-import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
@@ -27,7 +26,6 @@ import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +38,6 @@ class DlqServiceTest {
     private final ClusterDirectory nodes = mock(ClusterDirectory.class);
     private final DeadLetterCache cache = mock(DeadLetterCache.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
-    private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final DeadLetterDestinations own = mock(DeadLetterDestinations.class);
     private final PermissionResolver permissions = mock(PermissionResolver.class);
     private DlqService service;
@@ -55,8 +52,7 @@ class DlqServiceTest {
 
     @BeforeEach
     void setUp() {
-        service =
-                new DlqService(snapshots, nodes, cache, kinds, mock(ClusterAccessGuard.class), permissions, extensions);
+        service = new DlqService(snapshots, nodes, cache, kinds, mock(ClusterAccessGuard.class), permissions);
         ResourceFilter everything = mock(ResourceFilter.class);
         when(everything.readable(any())).thenReturn(true);
         when(permissions.filter(eq(clusterId), any(ResourceType.class))).thenReturn(everything);
@@ -69,9 +65,8 @@ class DlqServiceTest {
 
     @Test
     void theAddressesComeFromTheCacheAndNoSettingsAreReadFromABroker() {
-        when(extensions.forCluster(clusterId, DeadLetterDestinations.class)).thenReturn(Optional.of(own));
         when(cache.of(clusterId))
-                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null));
+                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
 
         DeadLetterView view = service.view(clusterId);
 
@@ -86,8 +81,7 @@ class DlqServiceTest {
 
     @Test
     void settingsThatWereNeverReadAreUnavailableAndNothingIsInferredFromNames() {
-        when(extensions.forCluster(clusterId, DeadLetterDestinations.class)).thenReturn(Optional.of(own));
-        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, "No node answers."));
+        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, "No node answers.", true));
 
         DeadLetterView view = service.view(clusterId);
 
@@ -97,13 +91,13 @@ class DlqServiceTest {
     }
 
     @Test
-    void aSystemWithoutDeadLetterDestinationsHasNothingToShowAndTheCacheIsNotAsked() {
-        when(extensions.forCluster(clusterId, DeadLetterDestinations.class)).thenReturn(Optional.empty());
+    void aSystemWithoutDeadLetterDestinationsHasNothingToShow() {
+        when(cache.of(clusterId)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, false));
 
         DeadLetterView view = service.view(clusterId);
 
         assertThat(view.settingsAvailable()).isFalse();
         assertThat(view.destinations()).isEmpty();
-        verifyNoInteractions(cache);
+        verifyNoInteractions(own);
     }
 }

@@ -14,9 +14,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
-import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
-import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
@@ -50,16 +48,12 @@ public class DlqService {
     private final ClusterKinds clusterKinds;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
-    private final SystemExtensions extensions;
 
     public DeadLetterView view(UUID clusterId) {
         clusterAccess.requireVisible(clusterId);
-        // A system that keeps no default dead-letter destinations in its brokers' configuration has none to show.
-        if (extensions.forCluster(clusterId, DeadLetterDestinations.class).isEmpty()) {
-            return new DeadLetterView(List.of(), false);
-        }
         DeadLetterCache.Entry cached = deadLetters.of(clusterId);
-        if (!cached.read()) {
+        // A system that keeps no default dead-letter destinations in its brokers' configuration has none to show.
+        if (!cached.applicable() || !cached.read()) {
             return new DeadLetterView(List.of(), false);
         }
         ResourceFilter readableQueues = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
