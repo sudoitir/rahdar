@@ -37,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -64,7 +65,7 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
     QueueSnapshotUpsert upsert;
 
     @Autowired
-    org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc;
+    NamedParameterJdbcTemplate jdbc;
 
     @Autowired
     TeamService teamService;

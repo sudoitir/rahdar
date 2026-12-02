@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -127,8 +128,7 @@ class EstateControllerTest extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totals.clusters").value(1))
                 .andExpect(jsonPath("$.systems[*].clusters[*].id", contains(mine.toString())))
-                .andExpect(jsonPath(
-                        "$.systems[*].clusters[*].name", not(hasItem(org.hamcrest.Matchers.startsWith("other")))))
+                .andExpect(jsonPath("$.systems[*].clusters[*].name", not(hasItem(startsWith("other")))))
                 .andExpect(jsonPath("$.totals.backlog.value").value(5))
                 .andExpect(jsonPath("$.attention.items[?(@.clusterId == '" + other + "')]", empty()))
                 .andExpect(jsonPath("$.attention.items[?(@.clusterId == '" + third + "')]", empty()))

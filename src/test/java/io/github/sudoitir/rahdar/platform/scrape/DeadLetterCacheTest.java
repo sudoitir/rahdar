@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -87,7 +88,7 @@ class DeadLetterCacheTest extends PostgresIntegrationTest {
         try {
             cache.replace(clusterId, Map.of("DLQ", "dead-letter"));
 
-            Map<UUID, DeadLetterCache.Entry> both = cache.ofClusters(java.util.List.of(clusterId, other));
+            Map<UUID, DeadLetterCache.Entry> both = cache.ofClusters(List.of(clusterId, other));
 
             assertThat(both.get(clusterId).destinations()).containsOnlyKeys("DLQ");
             assertThat(both.get(other).read()).isFalse();
