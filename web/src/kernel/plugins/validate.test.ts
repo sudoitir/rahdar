@@ -132,6 +132,47 @@ describe('checkPlugin', () => {
     });
   });
 
+  it('accepts an estate entry gated by a global permission, its own or one of the installation', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({
+        estateNav: [
+          {
+            group: 'plugins',
+            order: 1,
+            label: 'Notes',
+            icon: Panel,
+            path: 'p/acme-notes',
+            access: [{ permission: 'acme-notes:overview' }, { permission: 'settings:read' }],
+          },
+        ],
+        slots: { 'estate.dashboard': [{ id: 'acme-notes.summary', order: 1, Component: Panel }] },
+      }),
+      new Set(['acme-notes:overview', 'settings:read']),
+    );
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+    expect(checked.feature.slots?.['estate.dashboard']?.[0]?.id).toBe('acme-notes.summary');
+  });
+
+  it('refuses an estate entry gated by a cluster permission or one the installation does not know', () => {
+    for (const permission of ['acme-notes:count', 'acme-notes:nothing']) {
+      const checked = checkPlugin(
+        entry,
+        plugin({
+          estateNav: [
+            { group: 'plugins', order: 1, label: 'Notes', icon: Panel, path: 'p/acme-notes', access: [{ permission }] },
+          ],
+        }),
+        new Set(['acme-notes:overview']),
+      );
+      expect(checked).toEqual({
+        ok: false,
+        reason: `its estate navigation entry "Notes" is gated by "${permission}", which is not a global permission`,
+      });
+    }
+  });
+
   it('refuses an estate settings section scoped to one broker system', () => {
     const checked = checkPlugin(
       entry,

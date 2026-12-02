@@ -47,10 +47,19 @@ public final class ManifestViews {
     public record ManifestPluginUiView(
             @Schema(requiredMode = REQUIRED) String entry) {}
 
+    /**
+     * @param scope {@code global}, {@code cluster} or {@code resource}: where the permission takes effect, so the
+     *     console can refuse a plugin's estate entry gated by one that is not global (ADR-0237)
+     */
     public record ManifestPermissionView(
             @Schema(requiredMode = REQUIRED) String action,
             @Schema(requiredMode = REQUIRED) String label,
-            @Schema(requiredMode = REQUIRED) String featureId) {}
+            @Schema(requiredMode = REQUIRED) String featureId,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"global", "cluster", "resource"})
+            String scope) {}
 
     /**
      * @param kind {@code CREDENTIAL} or {@code REDIRECT}
