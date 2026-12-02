@@ -1,0 +1,5 @@
+/* A sparkline the size of one table line; the chart fills its box. */
+.line {
+  display: block;
+  flex: none;
+}

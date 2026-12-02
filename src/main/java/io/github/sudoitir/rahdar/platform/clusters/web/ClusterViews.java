@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -66,6 +67,18 @@ public interface ClusterViews {
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(nullable = true) String description,
             @Schema(requiredMode = REQUIRED) ClusterHealth.Level health,
+
+            @Schema(nullable = true, description = "The first cause of a health that is not OK, in words.")
+            String healthCause,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether the brokers answer: NEVER_CONTACTED, UNREACHABLE, PARTIAL or REACHABLE.")
+            ClusterReach.ReachState reachability,
+
+            @Schema(nullable = true, description = "When an answering node was last read; null while no node answers.")
+            Instant lastSeenAt,
+
             @Schema(requiredMode = REQUIRED) int nodeCount,
             @Schema(requiredMode = REQUIRED) Instant updatedAt,
             @Schema(nullable = true) UUID environmentId,

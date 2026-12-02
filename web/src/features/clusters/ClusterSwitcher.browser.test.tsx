@@ -38,6 +38,7 @@ function clusters(count: number): ClusterSummary[] {
     id: `c${i}`,
     name: i === 0 ? 'prod-emea-with-a-name-long-enough-to-need-clipping' : `cluster-${String(i).padStart(2, '0')}`,
     health: HEALTHS[i % HEALTHS.length],
+    reachability: 'REACHABLE',
     nodeCount: 2,
     updatedAt: '2026-01-01T00:00:00Z',
     environmentId: i % 3 === 2 ? null : ENVIRONMENTS[i % 3].id,

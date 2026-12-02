@@ -165,7 +165,8 @@ class ScrapeSchedulerTest {
                 notifications,
                 eventPublisher,
                 List.of(systemScrape),
-                systems);
+                systems,
+                Mockito.mock(DiscoveryReads.class));
     }
 
     @AfterEach

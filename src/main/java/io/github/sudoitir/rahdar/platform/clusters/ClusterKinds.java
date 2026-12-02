@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
@@ -16,8 +17,10 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +36,61 @@ public class ClusterKinds {
     private final BrokerGateway gateway;
     private final SystemExtensions extensions;
     private final ClusterDirectory nodes;
+
+    /** Each cluster's kinds as this replica last knew them. A system's kinds do not change while Rahdar runs. */
+    private final Map<UUID, List<KindInfo>> known = new ConcurrentHashMap<>();
+
+    /** Each cluster's kinds as this replica's driver connection gave them, so the scrape asks a driver only once. */
+    private final Map<UUID, List<Kind>> loaded = new ConcurrentHashMap<>();
+
+    /** One load per cluster at a time, so the scrape's parallel tasks ask the driver once. */
+    private final Map<UUID, Object> loading = new ConcurrentHashMap<>();
+
+    private final ClusterKindStore store;
+
+    /**
+     * The cluster's kinds from its driver, loaded through its connection and kept in the database for every replica.
+     * Asked of the driver once per replica: a system's kinds do not change while Rahdar runs. Only a request path with
+     * a caller to wait for and the scrape tier use this; a reader that must never reach a broker uses
+     * {@link #registered}.
+     */
+    public List<Kind> catalogue(UUID clusterId) {
+        List<Kind> held = loaded.get(clusterId);
+        if (held != null) {
+            return held;
+        }
+        synchronized (loading.computeIfAbsent(clusterId, id -> new Object())) {
+            List<Kind> raced = loaded.get(clusterId);
+            return raced != null ? raced : load(clusterId);
+        }
+    }
+
+    private List<Kind> load(UUID clusterId) {
+        List<Kind> fresh = List.copyOf(gateway.cluster(clusterId).resources().kinds());
+        List<KindInfo> infos = fresh.stream().map(KindInfo::of).toList();
+        if (!infos.equals(known.get(clusterId))) {
+            store.replace(clusterId, infos);
+            known.put(clusterId, infos);
+        }
+        loaded.put(clusterId, fresh);
+        return fresh;
+    }
+
+    /**
+     * The kinds some replica loaded for the cluster, empty before any did. From the database on first use, so a replica
+     * that holds no connection to the cluster has them too. Never touches a broker connection.
+     */
+    public List<KindInfo> registered(UUID clusterId) {
+        List<KindInfo> cached = known.get(clusterId);
+        if (cached != null) {
+            return cached;
+        }
+        List<KindInfo> stored = store.load(clusterId);
+        if (!stored.isEmpty()) {
+            known.put(clusterId, stored);
+        }
+        return stored;
+    }
 
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */
     public boolean partitioned(UUID clusterId, String kind) {
@@ -93,7 +151,7 @@ public class ClusterKinds {
                 extensions.forCluster(clusterId, QueueCounters.class).isPresent();
         boolean expire = extensions.forCluster(clusterId, MessageExpiry.class).isPresent();
         try {
-            List<Kind> all = gateway.cluster(clusterId).resources().kinds();
+            List<Kind> all = catalogue(clusterId);
             Set<KindId> logs = all.stream()
                     .filter(k -> k.resourceClass() == ResourceClass.PARTITION)
                     .flatMap(k -> k.parent().stream())

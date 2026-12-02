@@ -28,6 +28,8 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -111,6 +113,86 @@ public class AuditQueryService {
                 next,
                 routed.fromReplica());
     }
+
+    /** An event of one of the clusters asked about, as the caller may read it. */
+    public record RecentEvent(UUID clusterId, AuditEventView event) {}
+
+    /**
+     * What the caller may read of the latest events of several clusters at once.
+     *
+     * @param events the newest first
+     * @param restricted true when the caller reads nothing of any of the clusters' trails, which is not the same as
+     *     their trails having no events
+     */
+    public record Recent(List<RecentEvent> events, boolean restricted) {}
+
+    /**
+     * The newest non-preview events across the given clusters, in one query, each cluster's part chosen by the rule
+     * {@link #page} applies: all of a trail for a caller who reads the cluster, and for any other the events about the
+     * queues and addresses they may read. A cluster the caller cannot see is left out without a word.
+     */
+    public Recent recent(Collection<UUID> clusterIds, int limit) {
+        List<UUID> full = new ArrayList<>();
+        Map<UUID, Scope> partial = new LinkedHashMap<>();
+        Map<UUID, Scope> scopes = new LinkedHashMap<>();
+        boolean readsSome = false;
+        for (UUID clusterId : clusterIds) {
+            if (!permissions.canSeeCluster(clusterId)) {
+                continue;
+            }
+            Scope scope = scope(clusterId);
+            scopes.put(clusterId, scope);
+            if (scope.everything()) {
+                full.add(clusterId);
+                readsSome = true;
+            } else if (!scope.queues().equals(NOTHING) || !scope.addresses().equals(NOTHING)) {
+                partial.put(clusterId, scope);
+                readsSome = true;
+            }
+        }
+        if (!readsSome) {
+            return new Recent(List.of(), !scopes.isEmpty());
+        }
+        StringBuilder sql = new StringBuilder("dry_run = false AND (");
+        Map<String, Object> params = new LinkedHashMap<>();
+        List<String> clauses = new ArrayList<>();
+        if (!full.isEmpty()) {
+            clauses.add("cluster_id IN (:full)");
+            params.put("full", full);
+        }
+        int i = 0;
+        for (Map.Entry<UUID, Scope> e : partial.entrySet()) {
+            clauses.add("(cluster_id = :c" + i + " AND ((target_type = 'SUBSCRIPTION' AND target_name IN (:q" + i
+                    + ")) OR (target_type = 'DESTINATION' AND target_name IN (:a" + i + "))))");
+            params.put("c" + i, e.getKey());
+            params.put("q" + i, e.getValue().queues());
+            params.put("a" + i, e.getValue().addresses());
+            i++;
+        }
+        sql.append(String.join(" OR ", clauses)).append(")");
+        String statement = "SELECT " + COLUMNS + ", cluster_id FROM audit_event WHERE " + sql
+                + " ORDER BY ts DESC, id DESC LIMIT :limit";
+        Routed<List<RecentRow>> routed = heavy.run(
+                HISTORY,
+                owner(),
+                run -> run.read(
+                        routing,
+                        client -> client.sql(statement)
+                                .params(params)
+                                .param("limit", limit)
+                                .query((rs, n) -> new RecentRow(rs.getObject("cluster_id", UUID.class), row(rs, n)))
+                                .list()));
+        List<RecentEvent> events = routed.value().stream()
+                .map(r -> new RecentEvent(
+                        r.clusterId(), toView(r.row(), scopes.get(r.clusterId()).redaction())))
+                .toList();
+        return new Recent(events, false);
+    }
+
+    private record RecentRow(UUID clusterId, AuditRow row) {}
+
+    /** What {@link #readable} answers for a caller who may read none, which cannot be bound as an empty list. */
+    private static final List<String> NOTHING = List.of("");
 
     private String owner() {
         return actors.resolve().displayName();

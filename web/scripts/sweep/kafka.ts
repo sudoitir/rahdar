@@ -32,29 +32,70 @@ export const dialogOf = (page: Page) => page.getByRole('dialog');
 /** The seeded subscriptions the browse and purge captures open: a group on a topic is addressed by its whole id. */
 const subscription = (group: string, topic: string) => encodeURIComponent(`kafka.group-topic/${group}/${topic}`);
 
-/** The estate with a second Kafka cluster nobody answers for, put into the cluster list on the real page. */
+/** The estate with a second Kafka cluster nobody answers for, put into the overview on the real page. */
 export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
   {
     id: 'unreachable-kafka-cluster-stub',
     act: async (page) => {
       await page.route(
-        (url) => url.pathname === '/api/v1/clusters',
+        (url) => url.pathname === '/api/v1/estate/overview',
         async (route) => {
           if (route.request().method() !== 'GET') return route.fallback();
           const response = await route.fetch();
-          const body = (await response.json()) as { data: Record<string, unknown>[]; count?: number };
-          const kafkaRow = body.data.find((c) => (c.system as { id?: string } | undefined)?.id === 'kafka');
+          const body = (await response.json()) as {
+            totals: { clusters: number };
+            systems: { system: { id: string; name: string }; clusters: Record<string, unknown>[] }[];
+            partial: boolean;
+            partialReasons: string[];
+            attention: { items: Record<string, unknown>[]; truncated: number };
+          };
           const down = {
-            ...(kafkaRow ?? {}),
             id: '00000000-0000-0000-0000-0000000000d4',
             name: 'events-dr',
-            description: 'Kafka disaster-recovery cluster',
+            environmentId: null,
             health: 'UNKNOWN',
-            nodeCount: 0,
+            healthCause: 'No broker has answered.',
+            reachability: 'NEVER_CONTACTED',
+            lastSeenAt: null,
+            freshness: { asOf: null, state: 'UNAVAILABLE', reason: 'Nothing has been read from this cluster.' },
+            nodes: { total: 3, reachable: 0 },
+            backlog: { value: null, accuracy: 'UNAVAILABLE', reason: 'The cluster has never answered.' },
+            inFlight: null,
+            consumers: null,
+            subscriptions: 0,
+            rate: {
+              state: 'UNAVAILABLE',
+              reason: 'The cluster has never answered.',
+              windowSeconds: 3600,
+              stepSeconds: 300,
+              points: [],
+            },
+            deadLetters: { state: 'NOT_APPLICABLE', count: null, reason: 'Kafka has no dead-letter destinations.' },
+            firingAlerts: 0,
           };
+          // What the server says of a cluster that has never answered: an attention entry, as well as the row.
+          const unreachable = {
+            kind: 'CLUSTER_UNREACHABLE',
+            severity: 'critical',
+            clusterId: down.id,
+            clusterName: down.name,
+            subject: down.name,
+            words: 'Unreachable: no broker has answered yet.',
+            since: null,
+            target: { view: 'cluster', id: down.id },
+          };
+          const kafka = body.systems.find((s) => s.system.id === 'kafka');
+          if (kafka) kafka.clusters.push(down);
+          else body.systems.push({ system: { id: 'kafka', name: 'Apache Kafka' }, clusters: [down] });
           return route.fulfill({
             response,
-            json: { ...body, data: [...body.data, down], count: (body.count ?? body.data.length) + 1 },
+            json: {
+              ...body,
+              totals: { ...body.totals, clusters: body.totals.clusters + 1 },
+              partial: true,
+              partialReasons: [...body.partialReasons, 'events-dr has never answered.'],
+              attention: { ...body.attention, items: [unreachable, ...body.attention.items] },
+            },
           });
         },
       );
@@ -63,7 +104,6 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
     },
   },
 ];
-
 /** The 200-character names `kafka-seed.sh` builds. */
 const LONG_GROUP = `qa.${Array.from({ length: 8 }, (_, i) => `consumer-group-segment-${String(i + 1).padStart(2, '0')}.`).join('')}terminal`;
 

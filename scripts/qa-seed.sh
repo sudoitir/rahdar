@@ -22,6 +22,7 @@
 #     ones on one order queue, for a query with many rows;
 #   - an environment, channels, alert rules, masking rules, API tokens, a role and a user with long names;
 #   - `qa-reader`, a read-only account whose password is known, for the permission-denied captures;
+#   - `qa-one`, an account granted the one cluster the sweep opens and no other, with the same password;
 #   - three teams: one owning patterns with members and a share, one with a long name, and one with nothing.
 #
 # Not built: a signed plugin. Installing one needs a step-up and a trusted publisher key, which is
@@ -35,7 +36,7 @@ ADMIN_USER=${ADMIN_USER:-admin}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD to the admin password}
 # The built-in ADMIN role requires a second factor (ADR-0143): the secret `just qa-up` enrolled.
 ADMIN_TOTP_SECRET=${ADMIN_TOTP_SECRET:-}
-# What qa-reader's password becomes; the sweep signs in with it.
+# What qa-reader's and qa-one's password becomes; the sweep signs in with it.
 QA_USER_PASSWORD=${QA_USER_PASSWORD:?set QA_USER_PASSWORD to the password qa-reader should have}
 
 COOKIES=$(mktemp)
@@ -232,6 +233,21 @@ if [ -z "$(find_id /users username qa-reader)" ]; then
 fi
 reader_id=$(find_id /users username qa-reader)
 api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$cluster\"}" -o /dev/null || true
+
+# qa-one: a user granted exactly one cluster (the one the sweep opens) and nothing on the others, for the Dashboard's
+# captures of an estate that is larger than what its viewer may see. It signs in with the same password as qa-reader.
+if [ -z "$(find_id /users username qa-one)" ]; then
+  initial=$(openssl rand -hex 16)
+  api POST /users -d "{\"username\":\"qa-one\",\"email\":\"qa-one@example.com\",\"password\":\"$initial\"}" >/dev/null
+  (
+    COOKIES=$(mktemp)
+    trap 'rm -f "$COOKIES"' EXIT
+    ADMIN_USER=qa-one ADMIN_PASSWORD=$initial
+    rahdar_sign_in "$QA_USER_PASSWORD" QA_USER_PASSWORD
+  ) || failed=$((failed + 1))
+fi
+one_id=$(find_id /users username qa-one)
+api POST "/users/$one_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$cluster\"}" -o /dev/null || true
 
 say "creating teams"
 # One team that owns several patterns on the cluster, with members and a share; one with a long name that is

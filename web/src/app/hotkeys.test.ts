@@ -26,6 +26,6 @@ describe('view letters (ADR-0109)', () => {
       n.hotkey ? [n.hotkey] : [],
     );
     expect(new Set(letters).size).toBe(letters.length);
-    expect([...estateHotkeys(FEATURES).keys()].sort()).toEqual(['c', 'i', 'l']);
+    expect([...estateHotkeys(FEATURES).keys()].sort()).toEqual(['c', 'i', 'l', 's']);
   });
 });

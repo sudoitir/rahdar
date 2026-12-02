@@ -1,0 +1,212 @@
+package io.github.sudoitir.rahdar.feature.estate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator;
+import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth;
+import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
+import io.github.sudoitir.rahdar.feature.triage.ConsumerHealthService;
+import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
+import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+
+/** Digests are kept and shared, never left hanging by a build that fails, and dropped with their cluster. */
+class EstateDigestsTest {
+
+    private final CrossNodeAggregator aggregator = mock(CrossNodeAggregator.class);
+    private final RegisteredCluster cluster = mock(RegisteredCluster.class);
+    private final UUID id = UUID.randomUUID();
+    private final ClusterDirectory directory = mock(ClusterDirectory.class);
+    private final ClusterService clusterService = mock(ClusterService.class);
+    private final MetricSamples samples = mock(MetricSamples.class);
+    private final ConsumerHealthService healthService = mock(ConsumerHealthService.class);
+
+    @SuppressWarnings("unchecked")
+    private ObjectProvider<ConsumerHealthService> healthProvider = emptyProvider();
+
+    private EstateDigests digests;
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<ConsumerHealthService> emptyProvider() {
+        return mock(ObjectProvider.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<ConsumerHealthService> provider(ConsumerHealthService service) {
+        ObjectProvider<ConsumerHealthService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(service);
+        return provider;
+    }
+
+    private void build() {
+        ScrapeProperties scrape = mock(ScrapeProperties.class);
+        when(scrape.tierCInterval()).thenReturn(Duration.ofMinutes(5));
+        when(cluster.getId()).thenReturn(id);
+        when(cluster.getName()).thenReturn("prod");
+        digests = new EstateDigests(
+                directory,
+                mock(ClusterKinds.class),
+                clusterService,
+                aggregator,
+                healthProvider,
+                samples,
+                mock(DeadLetterCache.class),
+                mock(ScopeHierarchy.class),
+                scrape);
+    }
+
+    private static ConsumerHealth verdict(String name, Verdict verdict, long depth) {
+        return new ConsumerHealth(
+                null,
+                name,
+                "artemis.queue/" + name,
+                verdict,
+                "cause",
+                ConsumerHealth.Source.DERIVED,
+                null,
+                depth,
+                1,
+                0,
+                0,
+                false,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                1,
+                1);
+    }
+
+    private ClusterNode answeringNode() {
+        ClusterNode node = mock(ClusterNode.class);
+        when(node.getObservedCycle()).thenReturn(1L);
+        when(node.getLastSeenAt()).thenReturn(Instant.now());
+        return node;
+    }
+
+    @Test
+    void aBuildThatFailsWithAnExceptionIsAnUnavailableDigestNotAnError() {
+        build();
+        when(aggregator.rollUp(id)).thenThrow(new IllegalStateException("cache unreadable"));
+
+        EstateDigests.Digest digest = digests.of(cluster);
+
+        assertThat(digest.readable()).isFalse();
+        assertThat(digest.failure()).isNotBlank();
+        assertThat(digest.subscriptions()).isEmpty();
+    }
+
+    @Test
+    void healthThatCannotBeJudgedLeavesItUnknownAndARateThatCannotBeReadIsAbsent() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        when(clusterService.healthFor(id)).thenThrow(new IllegalStateException("no judge"));
+        when(samples.rateSeries(any(), any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("db"));
+
+        EstateDigests.Digest digest = digests.of(cluster);
+
+        assertThat(digest.readable()).isTrue();
+        assertThat(digest.health()).isEqualTo(ClusterHealth.Level.UNKNOWN);
+        assertThat(digest.rate()).isNull();
+    }
+
+    @Test
+    void anOldReachableClusterWithNoSubscriptionIsKnownToBeEmptyAndANewOneIsNot() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        ClusterNode answering = answeringNode();
+        when(directory.nodes(id)).thenReturn(List.of(answering));
+        when(cluster.getCreatedAt()).thenReturn(Instant.now().minus(Duration.ofHours(1)));
+        assertThat(digests.of(cluster).emptyIsKnown()).isTrue();
+
+        digests.retainOnly(List.of());
+        when(cluster.getCreatedAt()).thenReturn(Instant.now());
+        assertThat(digests.of(cluster).emptyIsKnown()).isFalse();
+    }
+
+    @Test
+    void onlySubscriptionsWhoseConsumersStoppedWithMessagesWaitingAreKeptAsStalled() {
+        healthProvider = provider(healthService);
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        ConsumerHealth stalled = verdict("orders", Verdict.STALLED, 5);
+        ConsumerHealth idle = verdict("idle", Verdict.NO_CONSUMERS, 0);
+        ConsumerHealth healthy = verdict("ok", Verdict.HEALTHY, 9);
+        ConsumerHealth none = verdict("nobody", Verdict.NO_CONSUMERS, 3);
+        when(healthService.evaluate(id)).thenReturn(List.of(stalled, idle, healthy, none));
+
+        EstateDigests.Digest digest = digests.of(cluster);
+
+        assertThat(digest.stalled()).extracting(EstateDigests.StalledRow::name).containsExactly("orders", "nobody");
+    }
+
+    @Test
+    void verdictsThatCannotBeJudgedLeaveNoStalledRows() {
+        healthProvider = provider(healthService);
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        when(healthService.evaluate(id)).thenThrow(new IllegalStateException("no samples"));
+
+        assertThat(digests.of(cluster).stalled()).isEmpty();
+    }
+
+    @Test
+    void aDigestIsBuiltOnceWithinItsTtl() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+
+        EstateDigests.Digest first = digests.of(cluster);
+        EstateDigests.Digest second = digests.of(cluster);
+
+        assertThat(second).isSameAs(first);
+        verify(aggregator, times(1)).rollUp(id);
+    }
+
+    @Test
+    void aBuildThatFailsWithAnErrorReleasesTheCallerAndTheNextRequestBuildsAgain() {
+        build();
+        when(aggregator.rollUp(id)).thenThrow(new LinkageError("broken")).thenReturn(List.of());
+
+        assertThatThrownBy(() -> digests.of(cluster)).isInstanceOf(LinkageError.class);
+        EstateDigests.Digest again = digests.of(cluster);
+
+        assertThat(again.readable()).isTrue();
+        verify(aggregator, times(2)).rollUp(id);
+    }
+
+    @Test
+    void aClusterThatIsNoLongerRegisteredIsDropped() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        digests.of(cluster);
+
+        digests.retainOnly(List.of());
+        digests.of(cluster);
+
+        verify(aggregator, times(2)).rollUp(id);
+    }
+}

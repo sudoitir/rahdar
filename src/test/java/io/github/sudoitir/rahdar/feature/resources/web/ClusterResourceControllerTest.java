@@ -8,9 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
+import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -59,6 +64,9 @@ class ClusterResourceControllerTest extends PostgresIntegrationTest {
 
     @Autowired
     QueueSnapshotUpsert upsert;
+
+    @Autowired
+    ClusterKindStore kindStore;
 
     @MockitoBean
     BrokerConnections connections;
@@ -143,6 +151,20 @@ class ClusterResourceControllerTest extends PostgresIntegrationTest {
 
     @Test
     void queuesAggregatesTheSnapshotCacheAcrossNodes() throws Exception {
+        // The roll-up names kinds from what a replica stored, never from a broker connection.
+        kindStore.replace(
+                clusterId,
+                List.of(
+                        new KindInfo(
+                                KindId.of("artemis.address"),
+                                new KindName("Address", "Addresses"),
+                                ResourceClass.DESTINATION,
+                                null),
+                        new KindInfo(
+                                KindId.of("artemis.queue"),
+                                new KindName("Queue", "Queues"),
+                                ResourceClass.SUBSCRIPTION,
+                                null)));
         upsert.upsertBatch(List.of(row(nodeAId, "ORDERS", 10), row(nodeBId, "ORDERS", 5)));
         serving(client(), client());
 

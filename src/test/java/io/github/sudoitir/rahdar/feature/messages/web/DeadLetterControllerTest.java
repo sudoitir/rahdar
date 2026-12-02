@@ -1,30 +1,24 @@
 package io.github.sudoitir.rahdar.feature.messages.web;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
-import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
+import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
-import io.github.sudoitir.rahdar.support.FixtureJolokia;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
-import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
-import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,18 +28,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
-/** {@code GET .../dead-letters} — addresses from broker settings, per-node depth from the cache, honest unavailable path. */
+/**
+ * {@code GET .../dead-letters}: the addresses the discovery tier last read, the per-node depth from the cache, and the
+ * honest unavailable path. Nothing here reads a broker.
+ */
 @ExtendWith(AdminAuthenticationExtension.class)
 class DeadLetterControllerTest extends PostgresIntegrationTest {
-
-    private static final String URL = "http://a:8161/console/jolokia";
 
     MockMvc mvc;
 
@@ -61,11 +53,11 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
     @Autowired
     QueueSnapshotUpsert upsert;
 
-    @MockitoBean
-    BrokerConnections connections;
+    @Autowired
+    ClusterKindStore kindStore;
 
-    @MockitoBean
-    ArtemisNodes artemisNodes;
+    @Autowired
+    NamedParameterJdbcTemplate jdbc;
 
     private UUID clusterId;
     private UUID nodeId;
@@ -77,9 +69,29 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
                 .getId();
         BrokerNodeEntity a = BrokerNodeEntity.fromSeed(
                 clusterId, "node-a", "PRIMARY", UUID.randomUUID().toString());
-        a.attachSeedUrl(URL);
         nodeId = nodes.save(a).getId();
-        // DLQ fixture reports deadLetterAddress "DLQ"; seed a queue on it.
+        kindStore.replace(
+                clusterId,
+                List.of(
+                        new KindInfo(
+                                KindId.of("artemis.address"),
+                                new KindName("address", "addresses"),
+                                ResourceClass.DESTINATION,
+                                null),
+                        new KindInfo(
+                                KindId.of("artemis.queue"),
+                                new KindName("queue", "queues"),
+                                ResourceClass.SUBSCRIPTION,
+                                null)));
+        seedQueue(7L);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        clusters.deleteById(clusterId);
+    }
+
+    private void seedQueue(Long depth) {
         upsert.upsertBatch(List.of(new QueueRow(
                 clusterId,
                 nodeId,
@@ -87,7 +99,7 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
                 "DLQ",
                 "ANYCAST",
                 true,
-                7L,
+                depth,
                 0,
                 0,
                 0,
@@ -99,40 +111,19 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
                 Map.of())));
     }
 
-    @AfterEach
-    void cleanUp() {
-        clusters.deleteById(clusterId);
-    }
-
-    private ArtemisNode client(String... bodies) {
-        FixtureJolokia server = new FixtureJolokia();
-        for (String b : bodies) {
-            server.expect().andRespond(withSuccess(b, MediaType.APPLICATION_JSON));
-        }
-        return server.node();
-    }
-
-    private ArtemisNode unauthorized() {
-        FixtureJolokia server = new FixtureJolokia();
-        server.expect().andRespond(withStatus(HttpStatus.UNAUTHORIZED));
-        return server.node();
-    }
-
-    private static final String SEARCH =
-            "{\"value\":[\"org.apache.activemq.artemis:broker=\\\"primary\\\"\"],\"status\":200}";
-
-    private static String fixture(String name) {
-        try {
-            return new String(new ClassPathResource("jolokia/" + name).getContentAsByteArray(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+    /** What the discovery tier records after it reads the broker's address settings. */
+    private void discoveryReadSettings() {
+        jdbc.update(
+                "INSERT INTO dead_letter_destination (name, purpose, cluster_id) VALUES ('DLQ', 'dead-letter', :c)",
+                Map.of("c", clusterId));
+        jdbc.update(
+                "INSERT INTO discovery_status (dead_letters_read_at, cluster_id) VALUES (now(), :c)",
+                Map.of("c", clusterId));
     }
 
     @Test
-    void listsTheDlaFromSettingsWithItsQueuesAndPerNodeDepth() throws Exception {
-        when(artemisNodes.on(eq(clusterId), any(UUID.class)))
-                .thenReturn(client(SEARCH, fixture("address-settings.json")));
+    void listsTheDlaFromTheDiscoveryReadWithItsQueuesAndPerNodeDepth() throws Exception {
+        discoveryReadSettings();
 
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters", clusterId))
                 .andExpect(status().isOk())
@@ -145,25 +136,8 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
 
     @Test
     void aDeadLetterQueueWithNoDepthIsUnknownAndLeftOutOfTheTotalNotCountedAsZero() throws Exception {
-        upsert.upsertBatch(List.of(new QueueRow(
-                clusterId,
-                nodeId,
-                "DLQ",
-                "DLQ",
-                "ANYCAST",
-                true,
-                null,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                false,
-                "artemis.queue",
-                Map.of())));
-        when(artemisNodes.on(eq(clusterId), any(UUID.class)))
-                .thenReturn(client(SEARCH, fixture("address-settings.json")));
+        discoveryReadSettings();
+        seedQueue(null);
 
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters", clusterId))
                 .andExpect(status().isOk())
@@ -174,9 +148,7 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void whenTheSettingsReadFailsItSaysSoAndInfersNothing() throws Exception {
-        when(artemisNodes.on(eq(clusterId), any(UUID.class))).thenReturn(unauthorized());
-
+    void whenTheSettingsWereNeverReadItSaysSoAndInfersNothing() throws Exception {
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters", clusterId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.settingsAvailable").value(false))

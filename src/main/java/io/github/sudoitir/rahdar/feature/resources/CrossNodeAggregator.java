@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
-import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
@@ -14,9 +13,10 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
-import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
@@ -49,7 +49,7 @@ public class CrossNodeAggregator {
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
     private final TeamIndex teams;
-    private final BrokerGateway gateway;
+    private final ClusterKinds clusterKinds;
 
     public PagedView<SubscriptionView> subscriptions(UUID clusterId, ResourceQuery query) {
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
@@ -110,9 +110,13 @@ public class CrossNodeAggregator {
                 .count();
         Instant staleBefore = Instant.now().minus(properties.tierCInterval().multipliedBy(2));
 
-        ClusterConnection connection = gateway.cluster(clusterId);
-        KindId subscriptionKind = ResourceIds.kind(connection, ResourceClass.SUBSCRIPTION);
-        KindId destinationKind = ResourceIds.kind(connection, ResourceClass.DESTINATION);
+        // The kinds come from what the cluster registered, never from a broker connection, so this works for a reader
+        // that has no caller and for a cluster nobody can reach.
+        List<KindInfo> kinds = clusterKinds.registered(clusterId);
+        KindId subscriptionKind =
+                ResourceIds.firstKind(kinds, ResourceClass.SUBSCRIPTION).orElse(null);
+        KindId destinationKind =
+                ResourceIds.firstKind(kinds, ResourceClass.DESTINATION).orElse(null);
         Map<SubscriptionKey, List<QueueSnapshot>> byKey = snapshots.forCluster(clusterId).stream()
                 .collect(Collectors.groupingBy(
                         s -> new SubscriptionKey(s.address(), s.queueName(), s.routingType()),
@@ -122,7 +126,7 @@ public class CrossNodeAggregator {
         return byKey.entrySet().stream()
                 .map(e -> mapper.subscription(
                         e.getKey(),
-                        connection,
+                        kinds,
                         new SubscriptionKinds(subscriptionKind, destinationKind),
                         e.getValue(),
                         nodeNames,

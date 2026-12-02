@@ -29,6 +29,18 @@ class StoreCoverageTest extends PostgresIntegrationTest {
     /** Tables that do not grow with use, and why. */
     private static final Map<String, String> BOUNDED_BY_DESIGN = Map.ofEntries(
             Map.entry("app_user", "configuration: one row per user"),
+            Map.entry(
+                    "cluster_kind",
+                    "configuration: the kinds of the cluster's system, a few rows per cluster, removed with its cluster"),
+            Map.entry(
+                    "dead_letter_destination",
+                    "current state: the cluster's dead-letter and expiry addresses, rewritten each discovery tick and removed with its cluster"),
+            Map.entry(
+                    "destination_name",
+                    "current state: the names of the cluster's destinations, rewritten each discovery tick and removed with its cluster"),
+            Map.entry(
+                    "discovery_status",
+                    "current state: one row per cluster, rewritten in place and removed with its cluster"),
             Map.entry("kafka_connection", "configuration: one row per Kafka cluster, removed with its cluster"),
             Map.entry(
                     "kafka_health",

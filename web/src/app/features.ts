@@ -5,6 +5,7 @@ import { bulkFeature } from '../features/bulk/feature.ts';
 import { brokerconfigFeature } from '../features/brokerconfig/feature.ts';
 import { clustersFeature } from '../features/clusters/feature.ts';
 import { diagnosticsFeature } from '../features/diagnostics/feature.ts';
+import { estateFeature } from '../features/estate/feature.ts';
 import { eventsFeature } from '../features/events/feature.ts';
 import { flowFeature } from '../features/flow/feature.ts';
 import { governanceFeature } from '../features/governance/feature.ts';
@@ -34,6 +35,7 @@ import type { RahdarFeature } from '../kernel/feature.ts';
  */
 export const FEATURES: RahdarFeature[] = [
   clustersFeature,
+  estateFeature,
   metricsFeature,
   alertingFeature,
   flowFeature,

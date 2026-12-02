@@ -44,6 +44,10 @@
     "kind" : "FEATURE",
     "required" : false
   }, {
+    "id" : "estate",
+    "kind" : "FEATURE",
+    "required" : false
+  }, {
     "id" : "events",
     "kind" : "FEATURE",
     "required" : false

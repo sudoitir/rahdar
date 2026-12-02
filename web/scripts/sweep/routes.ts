@@ -58,9 +58,10 @@ export interface RouteSpec {
   path: string;
   /**
    * Who is signed in: the administrator unless named. `none` for the login screen, which is only shown to a
-   * signed-out browser; `requester` for the held-request screens, as `sweep/approval-provider/install.sh` sets up.
+   * signed-out browser; `requester` for the held-request screens, as `sweep/approval-provider/install.sh` sets up;
+   * `one` for the user `scripts/qa-seed.sh` granted one cluster of the three.
    */
-  auth?: 'admin' | 'requester' | 'none';
+  auth?: 'admin' | 'requester' | 'one' | 'none';
   /** The calls that fill the route. Without any, the loading, error and empty states are skipped. */
   data?: DataCall[];
   /** A query string that matches nothing the seed made, for the filtered-empty state. */
@@ -87,6 +88,27 @@ const paged = (path: string): DataCall => ({ path, empty: page });
 
 /** The 200-character address qa-seed.sh creates a queue on. */
 export const LONG_ADDRESS = `qa.long-address.${Array.from({ length: 16 }, (_, i) => `segment-${String(i + 1).padStart(2, '0')}.`).join('')}terminal`;
+
+/** The overview of an estate with no cluster: every list empty, every total zero and exact. */
+const EMPTY_OVERVIEW = {
+  asOf: '2026-01-01T00:00:00Z',
+  partial: false,
+  partialReasons: [],
+  totals: {
+    clusters: 0,
+    backlog: { value: 0, accuracy: 'EXACT', reason: null },
+    inFlight: { value: 0, accuracy: 'EXACT', reason: null },
+    consumers: { value: 0, accuracy: 'EXACT', reason: null },
+  },
+  systems: [],
+  clustersTruncated: 0,
+  attention: { items: [], truncated: 0 },
+  topBacklogs: { items: [], truncated: 0 },
+  stalled: { items: [], truncated: 0 },
+  recentChanges: { state: 'OK', reason: null, items: [] },
+  alertingEnabled: true,
+  consumerHealthEnabled: true,
+};
 
 const NO_MATCH = 'zz-nothing-matches-this';
 const cluster = (rest: string) => `/clusters/:cluster/${rest}`;
@@ -142,11 +164,26 @@ export const ROUTES: RouteSpec[] = [
     area: 'shell',
     id: 'home',
     path: '/',
-    data: [paged('/clusters'), paged('/subscriptions')],
-    filter: `?q=${NO_MATCH}`,
+    data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
     scenes: ESTATE_UNREACHABLE_SCENES,
   },
+  // The Dashboard as a user granted one cluster of the three: only that cluster, its totals and its attention.
+  {
+    area: 'shell',
+    id: 'home-one-cluster',
+    path: '/',
+    auth: 'one',
+    data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
+  },
   // The estate's own pages (ADR-0235).
+  {
+    area: 'estate',
+    id: 'subscriptions',
+    path: '/subscriptions',
+    data: [paged('/clusters'), paged('/subscriptions')],
+    filter: `?q=${NO_MATCH}`,
+    forbidden: true,
+  },
   { area: 'estate', id: 'clusters', path: '/clusters', data: [paged('/clusters')], forbidden: true },
   {
     area: 'estate',

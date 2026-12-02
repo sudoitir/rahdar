@@ -26,6 +26,7 @@ _Others_
 * `i.g.s.r.p.c.BrokerCommands`
 * `i.g.s.r.p.c.BrokerNodeMapper` (via `i.g.s.r.p.c.BrokerNodeMapperImpl`)
 * `i.g.s.r.p.c.ClusterDirectory`
+* `i.g.s.r.p.c.ClusterKindStore`
 * `i.g.s.r.p.c.ClusterKinds`
 * `i.g.s.r.p.c.ClusterLock`
 * `i.g.s.r.p.c.ClusterSecrets`

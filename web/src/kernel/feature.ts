@@ -22,6 +22,7 @@ export const FEATURE_IDS = [
   'approvals',
   'broker',
   'clusters',
+  'estate',
   'governance',
   'scrape',
   'artemis',

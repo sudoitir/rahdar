@@ -66,6 +66,7 @@ export default defineConfig({
               { text: 'What Rahdar is', link: '/guide/' },
               { text: 'Quickstart', link: '/guide/quickstart' },
               { text: 'Configuration', link: '/guide/configuration' },
+              { text: 'The Dashboard', link: '/guide/dashboard' },
               { text: 'Teams and permissions', link: '/guide/teams-and-permissions' },
               { text: 'Supported broker versions', link: '/guide/supported-versions' },
               { text: 'Apache Kafka', link: '/guide/kafka' },
