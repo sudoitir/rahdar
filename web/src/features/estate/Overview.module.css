@@ -98,3 +98,21 @@
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+/* Words that carry a reason: the words are the control that opens it, like the backlog cell's figure. */
+.explain {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+.explain:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}

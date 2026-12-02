@@ -21,7 +21,7 @@
 
 ## 4. QA seed
 
-- [ ] 4.1 `scripts/qa-seed.sh` adds a user granted one cluster, and `scripts/sweep/auth.ts` saves that user's session.
+- [x] 4.1 `scripts/qa-seed.sh` adds a user granted one cluster, and `scripts/sweep/auth.ts` saves that user's session.
 
 ## 5. Web
 
@@ -33,8 +33,8 @@
 
 ## 6. Docs
 
-- [ ] 6.1 Add ADR-0238 and ADR-0239 to the ADR index.
-- [ ] 6.2 Update the slot map in `docs/architecture.md`, add a site guide page for the Dashboard, and add the glossary terms.
+- [x] 6.1 Add ADR-0238 and ADR-0239 to the ADR index.
+- [x] 6.2 Update the slot map in `docs/architecture.md`, add a site guide page for the Dashboard, and add the glossary terms.
 
 ## 7. Verification
 

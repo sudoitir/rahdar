@@ -218,7 +218,8 @@ public class EstateOverviewService {
                 causes.add(count(estimates, "subscription") + (estimates == 1 ? " reports" : " report")
                         + " an estimated backlog");
             }
-            note = String.join("; ", causes);
+            // A cluster's causes are joined with commas, so the estate total can separate clusters with semicolons.
+            note = String.join(", ", causes);
             backlogMeasure = new Measure(backlog, Accuracy.ESTIMATE, capitalised(note) + ".");
         } else {
             backlogMeasure = new Measure(backlog, Accuracy.EXACT, null);
@@ -308,6 +309,11 @@ public class EstateOverviewService {
         }
         Set<String> all = d.deadLetters().destinations().keySet();
         Set<String> names = all.stream().filter(destinations::readable).collect(Collectors.toSet());
+        if (names.isEmpty() && !all.isEmpty()) {
+            // A count over nothing the caller may read would read as "no dead letters".
+            return new DeadLetters(
+                    DeadLetterState.UNAVAILABLE, null, "You may read none of this cluster's dead-letter destinations.");
+        }
         long count = readable.stream()
                 .filter(r -> r.destinationName() != null && names.contains(r.destinationName()))
                 .filter(r -> r.backlog().value() != null)
@@ -375,10 +381,11 @@ public class EstateOverviewService {
                         : new Measure(
                                 backlog,
                                 Accuracy.ESTIMATE,
-                                capitalised(String.join(
+                                // Each cause starts with a cluster's name, which keeps its own case.
+                                String.join(
                                                 "; ",
                                                 Stream.concat(leftCauses.stream(), inexact.stream())
-                                                        .toList()))
+                                                        .toList())
                                         + ".");
         boolean staleAny = readable.stream().anyMatch(s -> s.row().freshness().state() == FreshnessState.STALE);
         Measure inFlightTotal = plain(inFlight, leftOut, staleAny);

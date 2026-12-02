@@ -47,6 +47,7 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
             systems: { system: { id: string; name: string }; clusters: Record<string, unknown>[] }[];
             partial: boolean;
             partialReasons: string[];
+            attention: { items: Record<string, unknown>[]; truncated: number };
           };
           const down = {
             id: '00000000-0000-0000-0000-0000000000d4',
@@ -70,7 +71,18 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
               points: [],
             },
             deadLetters: { state: 'NOT_APPLICABLE', count: null, reason: 'Kafka has no dead-letter destinations.' },
-            firingAlerts: null,
+            firingAlerts: 0,
+          };
+          // What the server says of a cluster that has never answered: an attention entry, as well as the row.
+          const unreachable = {
+            kind: 'CLUSTER_UNREACHABLE',
+            severity: 'critical',
+            clusterId: down.id,
+            clusterName: down.name,
+            subject: down.name,
+            words: 'Unreachable: no broker has answered yet.',
+            since: null,
+            target: { view: 'cluster', id: down.id },
           };
           const kafka = body.systems.find((s) => s.system.id === 'kafka');
           if (kafka) kafka.clusters.push(down);
@@ -82,6 +94,7 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
               totals: { ...body.totals, clusters: body.totals.clusters + 1 },
               partial: true,
               partialReasons: [...body.partialReasons, 'events-dr has never answered.'],
+              attention: { ...body.attention, items: [unreachable, ...body.attention.items] },
             },
           });
         },

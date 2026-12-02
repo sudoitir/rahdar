@@ -190,7 +190,8 @@ describe('the Dashboard', () => {
     expect(within(table).queryByText('0')).not.toBeInTheDocument();
     expect(within(table).getAllByText('Unavailable').length).toBeGreaterThanOrEqual(3);
     expect(within(table).getByText('Not applicable')).toBeInTheDocument();
-    expect(within(table).getByText('Withheld', { exact: false, selector: 'span' })).toBeInTheDocument();
+    // The withheld figure is the control that explains itself, reachable by keyboard.
+    expect(within(table).getByRole('button', { name: /^Withheld: .*alert:read/ })).toBeInTheDocument();
     expect(within(table).getByText(/Stale, 10m old/)).toBeInTheDocument();
     const totals = screen.getByRole('region', { name: 'Totals' });
     expect(within(totals).getAllByText('Unavailable')).toHaveLength(3);

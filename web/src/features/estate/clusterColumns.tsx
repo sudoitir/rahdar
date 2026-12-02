@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { VisuallyHidden } from '@mantine/core';
+import { Popover, Text, VisuallyHidden } from '@mantine/core';
 
 import { elapsedLabel } from '../../kernel/time/time.ts';
 import { BacklogCell } from '../../ui/BacklogCell.tsx';
@@ -8,10 +8,11 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { EstateClusterRow } from './api.ts';
+import classes from './Overview.module.css';
+import { RateSparkline } from './RateSparkline.tsx';
 
 /** A cluster's row with the name of its system, so one table holds every system. */
 export type ClusterTableRow = EstateClusterRow & { systemName: string };
-import { RateSparkline } from './RateSparkline.tsx';
 
 type Tone = 'neutral' | 'warning' | 'danger';
 
@@ -37,13 +38,24 @@ function stateOf(c: EstateClusterRow): { word: string; tone: Tone } {
 /** A figure that may be unknown: unknown reads "Unavailable", never 0. */
 const figure = (value: number | null | undefined) => (value == null ? 'Unavailable' : value.toLocaleString());
 
-/** Words with a reason a keyboard and a screen reader both reach: the reason is text, hidden visually. */
+/**
+ * Words with their reason. The words are the control that explains them, as the backlog cell's figure is: a keyboard
+ * reaches it, a pointer clicks it, and a screen reader hears the reason with the words.
+ */
 function Reasoned({ words, reason }: Readonly<{ words: string; reason?: string | null }>) {
+  if (!reason) return <span>{words}</span>;
   return (
-    <span title={reason ?? undefined}>
-      {words}
-      {reason ? <VisuallyHidden component="span">: {reason}</VisuallyHidden> : null}
-    </span>
+    <Popover width="18rem" position="bottom" withArrow shadow="md">
+      <Popover.Target>
+        <button type="button" className={classes.explain}>
+          {words}
+          <VisuallyHidden component="span">: {reason}</VisuallyHidden>
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Text size="xs">{reason}</Text>
+      </Popover.Dropdown>
+    </Popover>
   );
 }
 
@@ -124,7 +136,8 @@ export function estateClusterColumns(now: number): Column<ClusterTableRow>[] {
         const { state, count, reason } = c.deadLetters;
         if (state === 'NOT_APPLICABLE') return <Reasoned words="Not applicable" reason={reason} />;
         if (state === 'UNAVAILABLE') return <Reasoned words="Unavailable" reason={reason} />;
-        return figure(count);
+        // A count over only the destinations the caller may read says so.
+        return reason ? <Reasoned words={figure(count)} reason={reason} /> : figure(count);
       },
       kind: 'number',
       priority: 'high',
