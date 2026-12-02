@@ -3012,6 +3012,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/estate/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/estate/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/diagnostics/summary": {
         parameters: {
             query?: never;
@@ -8442,6 +8474,214 @@ export interface components {
             /** @description Every operation type the gate covers, ordered by type. */
             items: components["schemas"]["GatedOperationInfo"][];
         };
+        Attention: {
+            items: components["schemas"]["AttentionItem"][];
+            /**
+             * Format: int32
+             * @description How many more there were than the list holds.
+             */
+            truncated: number;
+        };
+        AttentionItem: {
+            /** @enum {string} */
+            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "APPROVAL";
+            /** @enum {string} */
+            severity: "critical" | "warning" | "info";
+            /** Format: uuid */
+            clusterId?: string | null;
+            clusterName?: string | null;
+            subject: string;
+            /** @description The state and its cause, in words. */
+            words: string;
+            /** Format: date-time */
+            since?: string | null;
+            target: components["schemas"]["Target"];
+        };
+        ClusterRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            environmentId?: string | null;
+            /** @enum {string} */
+            health: "OK" | "DEGRADED" | "CRITICAL" | "UNKNOWN";
+            healthCause?: string | null;
+            /** @enum {string} */
+            reachability: "NEVER_CONTACTED" | "UNREACHABLE" | "PARTIAL" | "REACHABLE";
+            /** Format: date-time */
+            lastSeenAt?: string | null;
+            freshness: components["schemas"]["Freshness"];
+            nodes: components["schemas"]["NodeCount"];
+            backlog: components["schemas"]["Measure"];
+            /** Format: int64 */
+            inFlight?: number | null;
+            /** Format: int64 */
+            consumers?: number | null;
+            /**
+             * Format: int32
+             * @description The subscriptions the caller may read.
+             */
+            subscriptions: number;
+            rate: components["schemas"]["Rate"];
+            deadLetters: components["schemas"]["DeadLetters"];
+            /**
+             * Format: int32
+             * @description Null without alert:read on the cluster.
+             */
+            firingAlerts?: number | null;
+        };
+        DeadLetters: {
+            /** @enum {string} */
+            state: "OK" | "NOT_APPLICABLE" | "UNAVAILABLE";
+            /** Format: int64 */
+            count?: number | null;
+            reason?: string | null;
+        };
+        Freshness: {
+            /**
+             * Format: date-time
+             * @description When the cache was last written.
+             */
+            asOf?: string | null;
+            /** @enum {string} */
+            state: "LIVE" | "STALE" | "UNAVAILABLE";
+            reason?: string | null;
+        };
+        Measure: {
+            /** Format: int64 */
+            value?: number | null;
+            /** @enum {string} */
+            accuracy: "EXACT" | "ESTIMATE" | "UNAVAILABLE";
+            /** @description Why the figure is an estimate or unavailable. */
+            reason?: string | null;
+        };
+        NodeCount: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            reachable: number;
+        };
+        Overview: {
+            /** Format: date-time */
+            asOf: string;
+            /** @description True when part of the estate could not be read. */
+            partial: boolean;
+            /** @description What could not be read, in words. */
+            partialReasons: string[];
+            totals: components["schemas"]["Totals"];
+            systems: components["schemas"]["SystemGroup"][];
+            /**
+             * Format: int32
+             * @description Clusters beyond the 200 rows.
+             */
+            clustersTruncated: number;
+            attention: components["schemas"]["Attention"];
+            topBacklogs: components["schemas"]["TopBacklogs"];
+            stalled: components["schemas"]["Stalled"];
+            recentChanges: components["schemas"]["RecentChanges"];
+        };
+        Rate: {
+            /** @enum {string} */
+            state: "OK" | "INSUFFICIENT" | "RESTRICTED" | "UNAVAILABLE";
+            reason?: string | null;
+            /** Format: int32 */
+            windowSeconds: number;
+            /** Format: int32 */
+            stepSeconds: number;
+            /** @description Buckets with data; a missing bucket is a gap, never zero. */
+            points: components["schemas"]["RatePoint"][];
+        };
+        RatePoint: {
+            /** Format: date-time */
+            ts: string;
+            /** Format: double */
+            value: number;
+        };
+        RecentChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            ts: string;
+            /** Format: uuid */
+            clusterId: string;
+            clusterName: string;
+            username: string;
+            action: string;
+            targetName?: string | null;
+            outcome: string;
+        };
+        RecentChanges: {
+            /** @enum {string} */
+            state: "OK" | "RESTRICTED";
+            reason?: string | null;
+            items: components["schemas"]["RecentChange"][];
+        };
+        Stalled: {
+            items: components["schemas"]["StalledSubscription"][];
+            /** Format: int32 */
+            truncated: number;
+        };
+        StalledSubscription: {
+            cluster: components["schemas"]["ClusterRef"];
+            subscriptionId: string;
+            name: string;
+            verdict: string;
+            cause: string;
+            /** Format: int64 */
+            depth?: number | null;
+            /** Format: int64 */
+            consumers?: number | null;
+        };
+        SystemGroup: {
+            system: components["schemas"]["SystemView"];
+            clusters: components["schemas"]["ClusterRow"][];
+        };
+        Target: {
+            /** @enum {string} */
+            view: "alerts" | "cluster" | "approval";
+            /** @description The cluster's or the held operation's id. */
+            id: string;
+        };
+        TopBacklog: {
+            cluster: components["schemas"]["ClusterRef"];
+            subscriptionId: string;
+            name: string;
+            destination?: string | null;
+            backlog: components["schemas"]["Measure"];
+        };
+        TopBacklogs: {
+            items: components["schemas"]["TopBacklog"][];
+            /** Format: int32 */
+            truncated: number;
+        };
+        Totals: {
+            /**
+             * Format: int32
+             * @description The clusters the caller may see.
+             */
+            clusters: number;
+            backlog: components["schemas"]["Measure"];
+            inFlight: components["schemas"]["Measure"];
+            consumers: components["schemas"]["Measure"];
+        };
+        FindItem: {
+            /** @enum {string} */
+            kind: "destination" | "subscription";
+            /** @description The kind's name for people, such as topic or queue. */
+            kindLabel: string;
+            name: string;
+            /** @description The destination a subscription reads. */
+            destination?: string | null;
+            cluster: components["schemas"]["ClusterRef"];
+        };
+        FindResult: {
+            items: components["schemas"]["FindItem"][];
+            /**
+             * Format: int32
+             * @description How many more matched than the list holds.
+             */
+            truncated: number;
+        };
         PagedViewEnvironmentView: {
             data: components["schemas"]["EnvironmentView"][];
             /** Format: int32 */
@@ -8523,6 +8763,18 @@ export interface components {
             description?: string | null;
             /** @enum {string} */
             health: "OK" | "DEGRADED" | "CRITICAL" | "UNKNOWN";
+            /** @description The first cause of a health that is not OK, in words. */
+            healthCause?: string | null;
+            /**
+             * @description Whether the brokers answer: NEVER_CONTACTED, UNREACHABLE, PARTIAL or REACHABLE.
+             * @enum {string}
+             */
+            reachability: "NEVER_CONTACTED" | "UNREACHABLE" | "PARTIAL" | "REACHABLE";
+            /**
+             * Format: date-time
+             * @description When an answering node was last read; null while no node answers.
+             */
+            lastSeenAt?: string | null;
             /** Format: int32 */
             nodeCount: number;
             /** Format: date-time */
@@ -26273,6 +26525,120 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GatedOperationListView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    find: {
+        parameters: {
+            query?: {
+                q?: string;
+                kinds?: string[];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FindResult"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

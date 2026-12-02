@@ -10,6 +10,8 @@ import io.github.sudoitir.rahdar.feature.bulk.BulkFeature;
 import io.github.sudoitir.rahdar.feature.bulk.BulkModule;
 import io.github.sudoitir.rahdar.feature.diagnostics.DiagnosticsFeature;
 import io.github.sudoitir.rahdar.feature.diagnostics.DiagnosticsModule;
+import io.github.sudoitir.rahdar.feature.estate.EstateFeature;
+import io.github.sudoitir.rahdar.feature.estate.EstateModule;
 import io.github.sudoitir.rahdar.feature.events.EventsFeature;
 import io.github.sudoitir.rahdar.feature.events.EventsModule;
 import io.github.sudoitir.rahdar.feature.flow.FlowFeature;
@@ -79,6 +81,7 @@ import org.springframework.context.annotation.Import;
     BrokerConfigFeature.class,
     FlowFeature.class,
     TriageFeature.class,
+    EstateFeature.class,
     BulkFeature.class,
     TransferFeature.class,
     SetupReviewFeature.class,
@@ -120,6 +123,7 @@ public class RahdarFeatures {
                 BrokerConfigModule.DESCRIPTOR,
                 FlowModule.DESCRIPTOR,
                 TriageModule.DESCRIPTOR,
+                EstateModule.DESCRIPTOR,
                 BulkModule.DESCRIPTOR,
                 TransferModule.DESCRIPTOR,
                 SetupReviewModule.DESCRIPTOR,
