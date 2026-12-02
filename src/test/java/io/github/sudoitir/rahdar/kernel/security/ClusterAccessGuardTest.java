@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard.ClusterRequirement;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard.Requirement;
 import java.util.List;
 import java.util.UUID;
@@ -254,5 +255,90 @@ class ClusterAccessGuardTest {
         guard.requireResource(cluster, ORDERS, "subscription:purge");
 
         verify(events, never()).publishEvent(ArgumentMatchers.any(AccessRefused.class));
+    }
+
+    // --- requireClusters (ADR-0237) ---
+
+    private final UUID other = UUID.randomUUID();
+
+    @Test
+    void clustersThatAreAllHeldPass() {
+        when(perm.can(cluster, "acme:count")).thenReturn(true);
+        when(perm.can(other, "acme:count")).thenReturn(true);
+
+        assertThatCode(() -> guard.requireClusters(List.of(
+                        ClusterRequirement.onCluster(cluster, "acme:count"),
+                        ClusterRequirement.onCluster(other, "acme:count"))))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void oneDeniedClusterOfTwoIsNotFoundNamingNeitherAndRecordsTheDeniedOne() {
+        when(perm.can(cluster, "acme:count")).thenReturn(true);
+
+        assertThatThrownBy(() -> guard.requireClusters(List.of(
+                        ClusterRequirement.onCluster(cluster, "acme:count"),
+                        ClusterRequirement.onCluster(other, "acme:count"))))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageNotContaining(cluster.toString())
+                .hasMessageNotContaining(other.toString());
+        verify(events).publishEvent(new AccessRefused(other, "acme:count", null, true));
+    }
+
+    @Test
+    void oneDeniedClusterAloneAnswersAsRequireClusterDoes() {
+        assertThatThrownBy(() -> guard.requireClusters(List.of(ClusterRequirement.onCluster(cluster, "acme:count"))))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage(new NotFoundException("cluster", cluster).getMessage());
+    }
+
+    @Test
+    void theSameClusterIsCheckedForEachPermission() {
+        when(perm.can(cluster, "acme:read")).thenReturn(true);
+
+        assertThatThrownBy(() -> guard.requireClusters(List.of(
+                        ClusterRequirement.onCluster(cluster, "acme:read"),
+                        ClusterRequirement.onCluster(cluster, "acme:write"))))
+                .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void visibilityIsCheckedOnEveryClusterBeforeAnyResourcePermission() {
+        canRead(ORDERS);
+        when(perm.canSeeCluster(cluster)).thenReturn(true);
+
+        // ORDERS is readable without send, and the other cluster is denied: the hidden cluster wins.
+        assertThatThrownBy(() -> guard.requireClusters(List.of(
+                        ClusterRequirement.on(cluster, ORDERS, "message:send"),
+                        ClusterRequirement.onCluster(other, "acme:count"))))
+                .isInstanceOf(NotFoundException.class);
+        verify(events, never()).publishEvent(new AccessRefused(cluster, "message:send", ORDERS, false));
+    }
+
+    @Test
+    void aReadableResourceWithoutItsPermissionIsForbiddenNamingIt() {
+        canRead(ORDERS);
+        when(perm.can(other, "acme:count")).thenReturn(true);
+
+        assertThatThrownBy(() -> guard.requireClusters(List.of(
+                        ClusterRequirement.on(cluster, ORDERS, "message:send"),
+                        ClusterRequirement.onCluster(other, "acme:count"))))
+                .isInstanceOfSatisfying(ResourceForbiddenException.class, e -> {
+                    assertThat(e.permission()).isEqualTo("message:send");
+                    assertThat(e.name()).isEqualTo("orders.in");
+                });
+    }
+
+    @Test
+    void anUnreadableResourceOfTwoClustersNamesNeitherCluster() {
+        when(perm.can(other, "acme:count")).thenReturn(true);
+        when(perm.canSeeCluster(cluster)).thenReturn(true);
+
+        assertThatThrownBy(() -> guard.requireClusters(List.of(
+                        ClusterRequirement.on(cluster, BILLING, "message:send"),
+                        ClusterRequirement.onCluster(other, "acme:count"))))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageNotContaining("billing.in")
+                .hasMessageNotContaining(cluster.toString());
     }
 }
