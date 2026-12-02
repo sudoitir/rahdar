@@ -138,6 +138,28 @@ public final class EstateViews {
             @Schema(nullable = true, description = "Null without alert:read on the cluster.")
             Integer firingAlerts) {}
 
+    /** The same row without its rate points, for a reader that has no use for a series. */
+    public static ClusterRow withoutPoints(ClusterRow r) {
+        Rate rate = r.rate();
+        return new ClusterRow(
+                r.id(),
+                r.name(),
+                r.environmentId(),
+                r.health(),
+                r.healthCause(),
+                r.reachability(),
+                r.lastSeenAt(),
+                r.freshness(),
+                r.nodes(),
+                r.backlog(),
+                r.inFlight(),
+                r.consumers(),
+                r.subscriptions(),
+                new Rate(rate.state(), rate.reason(), rate.windowSeconds(), rate.stepSeconds(), List.of()),
+                r.deadLetters(),
+                r.firingAlerts());
+    }
+
     public record SystemGroup(
             @Schema(requiredMode = REQUIRED) SystemView system,
             @Schema(requiredMode = REQUIRED) List<ClusterRow> clusters) {}

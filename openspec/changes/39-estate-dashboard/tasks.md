@@ -17,7 +17,7 @@
 - [x] 3.4 Merge the attention items (alerts, unreachable, degraded, approvals), top backlogs, stalled subscriptions, and `AuditQueryService.recent` with its restricted state. Tests: `EstateOverviewServiceTest`, `AuditQueryServiceTest`.
 - [x] 3.5 `EstateFindService`: a minimum of 2 characters, a limit of 20 by default and 50 at most, prefix matches ranked first, resource filters applied, and a topic with no group found. Test: `EstateFindServiceTest`.
 - [x] 3.6 `EstateController` serving `GET /estate/overview` and `GET /estate/find`, with the `query-too-short` problem. Test `EstateControllerTest` as a user granted one cluster of three. Regenerate `web/openapi.json` and `schema.d.ts`.
-- [ ] 3.7 The MCP read tool `estate_overview`. Tests: `McpToolSchemaBudgetTest` and the tool's test.
+- [x] 3.7 The MCP read tool `estate_overview`. Tests: `McpToolSchemaBudgetTest` and the tool's test.
 
 ## 4. QA seed
 
