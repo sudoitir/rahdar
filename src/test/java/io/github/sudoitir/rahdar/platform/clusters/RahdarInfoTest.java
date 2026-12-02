@@ -95,6 +95,34 @@ class RahdarInfoTest {
         assertThat(info(null).clusters()).containsExactly(Map.entry(other, "Orders"), Map.entry(CLUSTER, "payments"));
     }
 
+    @Test
+    void listsTheClustersHoldingAPermissionByName() {
+        UUID beta = UUID.randomUUID();
+        UUID alpha = UUID.randomUUID();
+        UUID gamma = UUID.randomUUID();
+        List<RegisteredCluster> all = List.of(cluster(beta, "Beta"), cluster(alpha, "alpha"), cluster(gamma, "Gamma"));
+        when(clusters.clusters()).thenReturn(all);
+        when(perm.can(beta, "acme:count")).thenReturn(true);
+        when(perm.can(alpha, "acme:count")).thenReturn(true);
+
+        assertThat(info(null).clustersHolding("acme:count"))
+                .containsExactly(Map.entry(alpha, "alpha"), Map.entry(beta, "Beta"));
+    }
+
+    @Test
+    void aClusterTheCallerOnlySeesIsNotListedForAPermissionTheyLackThere() {
+        List<RegisteredCluster> all = List.of(cluster(CLUSTER, "payments"));
+        when(clusters.clusters()).thenReturn(all);
+        when(perm.canSeeCluster(CLUSTER)).thenReturn(true);
+
+        assertThat(info(null).clustersHolding("message:send")).isEmpty();
+    }
+
+    @Test
+    void aBlankPermissionListsNone() {
+        assertThat(info(null).clustersHolding(" ")).isEmpty();
+    }
+
     private static RegisteredCluster cluster(UUID id, String name) {
         RegisteredCluster cluster = mock(RegisteredCluster.class);
         when(cluster.getId()).thenReturn(id);

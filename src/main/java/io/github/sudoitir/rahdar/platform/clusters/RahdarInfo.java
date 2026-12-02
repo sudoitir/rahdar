@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -56,9 +57,28 @@ public class RahdarInfo {
      * it matches more than one cluster.
      */
     public Map<UUID, String> clusters() {
+        return ordered(perm::canSeeCluster);
+    }
+
+    /**
+     * The clusters on which the current caller holds {@code permission}, by id, with their display names,
+     * ordered by name (ADR-0237), so a plugin never filters the cluster list by hand. For a permission that
+     * acts on queues or addresses, a cluster is listed only where a grant reaches the whole cluster, never for
+     * what a team's patterns or shares give on some of its queues: every cluster listed may be acted on as a
+     * whole. Ask {@code ClusterAccessGuard} about one queue or address. A permission no module declares lists
+     * none.
+     */
+    public Map<UUID, String> clustersHolding(String permission) {
+        if (permission == null || permission.isBlank()) {
+            return Map.of();
+        }
+        return ordered(id -> perm.can(id, permission));
+    }
+
+    private Map<UUID, String> ordered(Predicate<UUID> admits) {
         Map<UUID, String> visible = new LinkedHashMap<>();
         clusters.clusters().stream()
-                .filter(c -> perm.canSeeCluster(c.getId()))
+                .filter(c -> admits.test(c.getId()))
                 .sorted(Comparator.comparing(RegisteredCluster::getName, String.CASE_INSENSITIVE_ORDER))
                 .forEach(c -> visible.put(c.getId(), c.getName()));
         return visible;
