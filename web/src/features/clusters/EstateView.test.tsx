@@ -40,6 +40,7 @@ function cluster(id: string, name: string, over: Partial<ClusterSummary> = {}): 
     id,
     name,
     health: 'OK',
+    reachability: 'REACHABLE',
     nodeCount: 2,
     updatedAt: '2026-01-01T00:00:00Z',
     environmentId: null,

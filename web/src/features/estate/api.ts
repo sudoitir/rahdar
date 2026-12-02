@@ -32,3 +32,43 @@ export function useEstateSubscriptions(params: EstateParams): UseQueryResult<Pag
     placeholderData: (prev) => prev,
   });
 }
+
+export type EstateOverview = Schemas['Overview'];
+export type EstateClusterRow = Schemas['ClusterRow'];
+export type EstateMeasure = Schemas['Measure'];
+export type EstateRate = Schemas['Rate'];
+export type EstateAttentionItem = Schemas['AttentionItem'];
+export type EstateTopBacklog = Schemas['TopBacklog'];
+export type EstateStalled = Schemas['StalledSubscription'];
+export type EstateRecentChange = Schemas['RecentChange'];
+export type EstateFindResult = Schemas['FindResult'];
+export type EstateFindItem = Schemas['FindItem'];
+
+/** How often the overview is read: the server builds each cluster's digest once per 15 s, so asking faster adds nothing. */
+export const OVERVIEW_REFRESH_MS = 15_000;
+
+export const keys = {
+  overview: ['estate', 'overview'] as const,
+  find: (q: string) => ['estate', 'find', q] as const,
+};
+
+/** The Dashboard's one read: every cluster the viewer may see, the attention list, the top lists and recent changes. */
+export function useEstateOverview(): UseQueryResult<EstateOverview, ApiError> {
+  return useQuery({
+    queryKey: keys.overview,
+    queryFn: () => request<EstateOverview>('/estate/overview'),
+    refetchInterval: OVERVIEW_REFRESH_MS,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** Destinations and subscriptions matching a name across every cluster the viewer may read; two characters at least. */
+export function useEstateFind(q: string, enabled: boolean): UseQueryResult<EstateFindResult, ApiError> {
+  return useQuery({
+    queryKey: keys.find(q),
+    queryFn: () => request<EstateFindResult>(`/estate/find?q=${encodeURIComponent(q)}&limit=8`),
+    enabled: enabled && q.length >= 2,
+    placeholderData: (prev) => prev,
+  });
+}
