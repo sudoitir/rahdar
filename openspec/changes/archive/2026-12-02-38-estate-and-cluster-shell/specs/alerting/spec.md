@@ -31,7 +31,7 @@ The estate SHALL have a read-only Alerts page listing every open firing, newest 
 
 ### Requirement: The API lists firing alerts across clusters
 
-`GET /api/v1/alerts/firing` SHALL return the same list as the Alerts page, paged and optionally narrowed to one cluster, and `GET /api/v1/alerts/firing/counts` SHALL return the per-cluster open-firing counts. A caller who may read alerts on no cluster and not installation-wide SHALL be refused with 403.
+`GET /api/v1/alerts/firing` SHALL return the same list as the Alerts page, paged and optionally narrowed to one cluster, and `GET /api/v1/alerts/firing/counts` SHALL return the per-cluster open-firing counts. A caller who may read alerts on no cluster and not installation-wide SHALL be refused with 403, and so SHALL a list narrowed to a registered cluster the caller may not read alerts on: it is never answered as empty.
 
 #### Scenario: No permission anywhere
 

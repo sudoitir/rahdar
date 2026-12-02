@@ -155,14 +155,16 @@ class FiringAcrossClustersIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aClusterNarrowsTheListAndAnUnreadableOneIsEmpty() {
+    void aClusterNarrowsTheListAndAnUnreadableOneIsRefusedNotEmpty() {
         assertThat(alertService.firingAcrossClusters(us))
                 .extracting(AlertFiringView::subjectKey)
                 .containsExactly("b");
 
         signInWith(Set.of(alertRead(eu)));
 
-        assertThat(alertService.firingAcrossClusters(us)).isEmpty();
+        // "Nothing fires on us" would be a claim the caller has no right to; a cluster nobody registered has none.
+        assertThatThrownBy(() -> alertService.firingAcrossClusters(us)).isInstanceOf(AccessDeniedException.class);
+        assertThat(alertService.firingAcrossClusters(UUID.randomUUID())).isEmpty();
     }
 
     @Test

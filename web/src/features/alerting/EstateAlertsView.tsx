@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Select } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -32,6 +33,10 @@ export function EstateAlertsView() {
   const zone = useDisplayZone();
   const clusters = useClusters();
   const firing = useFiringAcross(search.cluster, page, PAGE_SIZE);
+  const { reach } = useCan();
+  // Only the clusters whose alerts the viewer may read are offered and counted: a filter to another would claim
+  // something about it the viewer has no right to be told. Until the answer arrives, a cluster is offered.
+  const alerting = (clusters.data ?? []).filter((c) => reach('alert:read', c.id) !== 'none');
   const names = useMemo(() => new Map((clusters.data ?? []).map((c) => [c.id, c.name])), [clusters.data]);
   const columns = useMemo(() => estateFiringColumns(zone, names), [zone, names]);
 
@@ -42,7 +47,7 @@ export function EstateAlertsView() {
     });
 
   const forbidden = firing.isError && firing.error.status === 403;
-  const readable = clusters.data?.length ?? 0;
+  const readable = alerting.length;
 
   return (
     <Page>
@@ -62,7 +67,7 @@ export function EstateAlertsView() {
             start={
               <Select
                 label="Cluster"
-                data={(clusters.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                data={alerting.map((c) => ({ value: c.id, label: c.name }))}
                 value={search.cluster ?? null}
                 onChange={(cluster) => write({ cluster: cluster ?? undefined })}
                 placeholder="All clusters"

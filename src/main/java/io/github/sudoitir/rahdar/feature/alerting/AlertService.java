@@ -67,8 +67,8 @@ public class AlertService {
     /**
      * Every open firing, newest first, of each cluster the caller may read alerts on, filtered as that
      * cluster's own list is, and the installation's for a caller with the global grant. {@code clusterId}
-     * narrows it to one cluster (and leaves the installation's out). A caller who may read alerts nowhere is
-     * refused.
+     * narrows it to one cluster (and leaves the installation's out); a registered cluster the caller may not read
+     * alerts on is refused, never answered as empty. A caller who may read alerts nowhere is refused.
      */
     @Transactional(readOnly = true)
     public List<AlertFiringView> firingAcrossClusters(UUID clusterId) {
@@ -89,6 +89,10 @@ public class AlertService {
             }
         } else if (readable.contains(clusterId)) {
             open.addAll(openOf(clusterId, false));
+        } else if (directory.clusters().stream().anyMatch(c -> c.getId().equals(clusterId))) {
+            // An empty list would read as "nothing fires there", which the caller has no right to be told.
+            throw new AccessDeniedException("Listing that cluster's firing alerts needs the "
+                    + AlertPermissions.ALERT_READ + " permission on it.");
         }
         open.sort(Comparator.comparing(AlertFiringEntity::getStartedAt).reversed());
         return views(open);
