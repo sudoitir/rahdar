@@ -65,6 +65,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -470,6 +471,9 @@ public class EstateOverviewService {
                                 new Target("approval", h.id().toString()));
                     })
                     .toList();
+        } catch (AccessDeniedException _) {
+            // A caller with no account to decide as, such as an API key, may decide nothing.
+            return List.of();
         } catch (RuntimeException e) {
             log.warn("Held operations could not be read: {}", e.toString());
             partial.add("Held operations could not be read.");
