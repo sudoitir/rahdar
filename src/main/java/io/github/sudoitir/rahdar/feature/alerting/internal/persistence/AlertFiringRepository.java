@@ -23,6 +23,8 @@ public interface AlertFiringRepository extends JpaRepository<AlertFiringEntity, 
             @Param("everything") boolean everything,
             @Param("ruleIds") Collection<UUID> ruleIds);
 
+    List<AlertFiringEntity> findByClusterIdIsNullAndResolvedAtIsNullOrderByStartedAtDesc();
+
     long countByClusterIdAndResolvedAtIsNullAndRuleIdIn(UUID clusterId, Collection<UUID> ruleIds);
 
     Optional<AlertFiringEntity> findFirstByRuleIdAndSubjectKeyAndResolvedAtIsNull(UUID ruleId, String subjectKey);
