@@ -28,6 +28,16 @@
       "scope": "resource",
       "resourceTypes": ["subscription"],
       "requires": ["acme-notes:read"]
+    },
+    {
+      "action": "acme-notes:overview",
+      "description": "Open Notes across clusters, the estate page",
+      "scope": "global"
+    },
+    {
+      "action": "acme-notes:count",
+      "description": "Count the notes on a cluster",
+      "scope": "cluster"
     }
   ],
   "settingKeys": ["acme-notes.max-length"],
@@ -41,6 +51,12 @@
       "resourceArg": "subscription",
       "resourceType": "subscription",
       "description": "Lists the notes on a subscription."
+    },
+    {
+      "name": "acme_notes_count",
+      "posture": "read",
+      "clusters": [{ "arg": "clusterIds", "permission": "acme-notes:count" }],
+      "description": "Counts the notes on each of several clusters."
     }
   ],
   "metrics": [

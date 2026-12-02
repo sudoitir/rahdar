@@ -9,10 +9,12 @@ It shows every kind of contribution a plugin can make:
 | Its own database schema, migrated on activation, with rollbacks | `src/main/resources/db/changelog/plugin/acme-notes/` |
 | A JPA entity and an audited service | `Note.java`, `NotesService.java` |
 | An API behind Rahdar's permissions (`acme-notes:read`, `acme-notes:write`) | `NotesController.java` |
-| An assistant (MCP) tool | `NotesTools.java` |
+| Assistant (MCP) tools: one on a subscription, one that names several clusters | `NotesTools.java` |
+| An estate API listing the clusters the caller may count notes on, checked per cluster | `NotesEstateController.java` |
 | A setting on Rahdar's Settings page | `NotesSettings.java` |
 | Its table under Rahdar's data retention, quotas and purge (Administration → Data) | `NotesStore.java` |
 | A page in each cluster, a navigation entry, a panel in every subscription's details, live updates | `web/src/` |
+| An estate page outside any cluster, in the estate sidebar under Plugins, gated by a global permission | `web/src/NotesEstateView.tsx` |
 
 ## Build
 

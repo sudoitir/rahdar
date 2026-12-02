@@ -188,6 +188,15 @@ async function main() {
   )) as unknown[];
   if (notes.length !== 1) throw new Error(`expected 1 note, got ${notes.length}`);
 
+  step('its estate API lists the clusters the caller may count notes on, and checks each one it is asked about');
+  const estate = (await expectStatus(await call(api, 'GET', `/p/${ID}/clusters`), 200, 'estate clusters')) as unknown[];
+  if (!Array.isArray(estate)) throw new Error(`the estate API answered ${JSON.stringify(estate)}`);
+  await expectStatus(
+    await call(api, 'GET', `/p/${ID}/clusters?ids=${cluster},${randomUUID()}`),
+    200,
+    'estate clusters by id, as a global administrator',
+  );
+
   step('its UI bundle is served where the manifest says');
   const manifest = (await call(api, 'GET', '/manifest')).body as { features: { id: string; ui?: { entry: string } }[] };
   const entry = manifest.features.find((f) => f.id === ID)?.ui?.entry;
@@ -211,6 +220,12 @@ async function main() {
   if (await page.getByText(/could not show (its|their) screens/).count()) throw new Error('the plugin UI did not load');
   if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);
 
+  step('its estate page is in the estate sidebar under Plugins, and opens');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Notes', exact: true }).first().click();
+  await page.getByRole('heading', { level: 1, name: 'Notes across clusters' }).waitFor({ timeout: 30_000 });
+  if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);
+
   step("the role editor offers the plugin's permissions, and a role saves them");
   const roleName = `e2e-notes-${randomUUID().slice(0, 8)}`;
   await page.goto('/admin?tab=roles');
@@ -224,7 +239,8 @@ async function main() {
   const roles = await list<{ id: string; name: string; permissions: string[] }>(api, '/roles');
   const role = roles.find((r) => r.name === roleName);
   // The editor adds what the plugin's permissions require (`subscription:read`), so a role is never saved half-usable.
-  if (!role || [...role.permissions].sort().join() !== `${ID}:read,${ID}:write,subscription:read`) {
+  const expected = [`${ID}:count`, `${ID}:overview`, `${ID}:read`, `${ID}:write`, 'subscription:read'].join();
+  if (!role || [...role.permissions].sort().join() !== expected) {
     throw new Error(`role saved with ${JSON.stringify(role?.permissions)}`);
   }
   await browser.close();
@@ -254,7 +270,7 @@ async function main() {
   if (catalogue.some((p) => p.action.startsWith(`${ID}:`)))
     throw new Error('a disabled plugin is still in the catalogue');
   const kept2 = (await list<{ id: string; permissions: string[] }>(api, '/roles')).find((r) => r.id === role.id);
-  if (kept2?.permissions.length !== 3) throw new Error(`the role lost its permissions: ${JSON.stringify(kept2)}`);
+  if (kept2?.permissions.length !== 5) throw new Error(`the role lost its permissions: ${JSON.stringify(kept2)}`);
   await expectStatus(await call(api, 'DELETE', `/roles/${role.id}`), 204, 'delete role');
 
   step('uninstall, then purge after a dry run');
