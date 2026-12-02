@@ -11,7 +11,7 @@
 
 ## 3. Estate overview
 
-- [ ] 3.1 Add the `feature.estate` module: `package-info` with allowed dependencies, the module and feature descriptors, and registration in `RahdarFeatures`. Test: `ModularityTest`.
+- [x] 3.1 Add the `feature.estate` module: `package-info` with allowed dependencies, the module and feature descriptors, and registration in `RahdarFeatures`. Test: `ModularityTest`.
 - [ ] 3.2 `EstateDigests`: a per-cluster digest with a 15 s TTL, built single-flight with no security context, from unguarded cache reads only, and never touching the gateway.
 - [ ] 3.3 `EstateOverviewService`: filter per caller, sum the totals with their accuracy, apply the cluster row cap, and build the rate states. Test `EstateOverviewServiceTest` with one cluster, many, stale, unreachable (never zero), a partial reader, a restricted caller then an administrator, and the gateway mocked to throw.
 - [ ] 3.4 Merge the attention items (alerts, unreachable, degraded, approvals), top backlogs, stalled subscriptions, and `AuditQueryService.recent` with its restricted state. Tests: `EstateOverviewServiceTest`, `AuditQueryServiceTest`.
