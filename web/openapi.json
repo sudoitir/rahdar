@@ -46321,6 +46321,23 @@
         },
         "required" : [ "state" ]
       },
+      "EstateClusterRef" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "system" : {
+            "type" : "string",
+            "description" : "The name of the system the cluster runs."
+          }
+        },
+        "required" : [ "id", "name", "system" ]
+      },
       "Freshness" : {
         "type" : "object",
         "properties" : {
@@ -46414,9 +46431,17 @@
           },
           "recentChanges" : {
             "$ref" : "#/components/schemas/RecentChanges"
+          },
+          "alertingEnabled" : {
+            "type" : "boolean",
+            "description" : "False when alerting is turned off in this installation: no alert figure is given."
+          },
+          "consumerHealthEnabled" : {
+            "type" : "boolean",
+            "description" : "False when consumer health is turned off: no stalled subscription is listed."
           }
         },
-        "required" : [ "asOf", "attention", "clustersTruncated", "partial", "partialReasons", "recentChanges", "stalled", "systems", "topBacklogs", "totals" ]
+        "required" : [ "alertingEnabled", "asOf", "attention", "clustersTruncated", "consumerHealthEnabled", "partial", "partialReasons", "recentChanges", "stalled", "systems", "topBacklogs", "totals" ]
       },
       "Rate" : {
         "type" : "object",
@@ -46532,7 +46557,7 @@
         "type" : "object",
         "properties" : {
           "cluster" : {
-            "$ref" : "#/components/schemas/ClusterRef"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           },
           "subscriptionId" : {
             "type" : "string"
@@ -46590,7 +46615,7 @@
         "type" : "object",
         "properties" : {
           "cluster" : {
-            "$ref" : "#/components/schemas/ClusterRef"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           },
           "subscriptionId" : {
             "type" : "string"
@@ -46662,7 +46687,7 @@
             "description" : "The destination a subscription reads."
           },
           "cluster" : {
-            "$ref" : "#/components/schemas/ClusterRef"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           }
         },
         "required" : [ "cluster", "kind", "kindLabel", "name" ]

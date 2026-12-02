@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Accuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ChangesState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
@@ -151,11 +151,11 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         ClusterRow row = rowOf(o, id);
         assertThat(row.subscriptions()).isEqualTo(3);
         assertThat(row.backlog().value()).isEqualTo(30);
-        assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.EXACT);
+        assertThat(row.backlog().accuracy()).isEqualTo(EstateAccuracy.EXACT);
         assertThat(row.inFlight()).isEqualTo(6);
         assertThat(row.consumers()).isEqualTo(3);
         assertThat(row.freshness().state()).isEqualTo(FreshnessState.LIVE);
-        assertThat(row.reachability()).isEqualTo(ClusterReach.State.REACHABLE);
+        assertThat(row.reachability()).isEqualTo(ClusterReach.ReachState.REACHABLE);
         assertThat(row.deadLetters().state()).isNotEqualTo(DeadLetterState.OK);
         assertThat(o.totals().clusters()).isGreaterThanOrEqualTo(1);
     }
@@ -186,12 +186,12 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         ClusterRow row = rowOf(o, id);
         assertThat(row.freshness().state()).isEqualTo(FreshnessState.STALE);
         assertThat(row.backlog().value()).isEqualTo(14);
-        assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.ESTIMATE);
+        assertThat(row.backlog().accuracy()).isEqualTo(EstateAccuracy.ESTIMATE);
         assertThat(row.backlog().reason()).isEqualTo("Last read 2 h ago.");
         assertThat(o.totals().backlog().reason()).doesNotContain("Estimated:", "..");
         assertThat(o.partial()).isTrue();
         assertThat(o.partialReasons()).anyMatch(r -> r.contains("stale") || r.contains("Last read"));
-        assertThat(o.totals().backlog().accuracy()).isEqualTo(Accuracy.ESTIMATE);
+        assertThat(o.totals().backlog().accuracy()).isEqualTo(EstateAccuracy.ESTIMATE);
     }
 
     @Test
@@ -201,9 +201,9 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         Overview o = service.overview();
 
         ClusterRow row = rowOf(o, id);
-        assertThat(row.reachability()).isEqualTo(ClusterReach.State.NEVER_CONTACTED);
+        assertThat(row.reachability()).isEqualTo(ClusterReach.ReachState.NEVER_CONTACTED);
         assertThat(row.backlog().value()).isNull();
-        assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.UNAVAILABLE);
+        assertThat(row.backlog().accuracy()).isEqualTo(EstateAccuracy.UNAVAILABLE);
         assertThat(row.backlog().reason()).isNotBlank();
         assertThat(row.inFlight()).isNull();
         assertThat(row.consumers()).isNull();
@@ -224,9 +224,9 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
 
         ClusterRow row = rowOf(o, id);
         assertThat(row.backlog().value()).isNull();
-        assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.UNAVAILABLE);
+        assertThat(row.backlog().accuracy()).isEqualTo(EstateAccuracy.UNAVAILABLE);
         assertThat(row.backlog().reason()).isEqualTo("2 subscriptions report no backlog.");
-        assertThat(o.totals().backlog().accuracy()).isIn(Accuracy.UNAVAILABLE, Accuracy.ESTIMATE);
+        assertThat(o.totals().backlog().accuracy()).isIn(EstateAccuracy.UNAVAILABLE, EstateAccuracy.ESTIMATE);
         assertThat(o.totals().backlog().reason()).doesNotContain("Estimated:", "..");
     }
 

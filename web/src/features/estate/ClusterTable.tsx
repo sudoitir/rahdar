@@ -19,7 +19,7 @@ export function clusterRows(overview: EstateOverview): ClusterTableRow[] {
  * across systems, and it stays monochrome while everything is healthy.
  */
 export function ClusterTable({ overview, now }: Readonly<{ overview: EstateOverview; now: number }>) {
-  const columns = useMemo(() => estateClusterColumns(now), [now]);
+  const columns = useMemo(() => estateClusterColumns(now, overview.alertingEnabled), [now, overview.alertingEnabled]);
   const rows = useMemo(() => clusterRows(overview), [overview]);
   return (
     <Section title="Clusters">

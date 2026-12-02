@@ -2,7 +2,7 @@ package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.SubscriptionRow;
-import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRef;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateClusterRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FindItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FindResult;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -134,7 +134,8 @@ public class EstateFindService {
             String kind, String kindLabel, String name, String destination, RegisteredCluster cluster, String needle) {
         boolean prefix = name.toLowerCase(Locale.ROOT).startsWith(needle)
                 || (destination != null && destination.toLowerCase(Locale.ROOT).startsWith(needle));
-        ClusterRef ref = new ClusterRef(cluster.getId(), cluster.getName(), kinds.systemName(cluster.getId()));
+        EstateClusterRef ref =
+                new EstateClusterRef(cluster.getId(), cluster.getName(), kinds.systemName(cluster.getId()));
         return new Match(new FindItem(kind, kindLabel, name, destination, ref), prefix ? 0 : 1);
     }
 

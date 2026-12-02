@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
 import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpResources;
+import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
@@ -49,6 +50,10 @@ class BulkModuleTest extends ModuleIntegrationTest {
     /** Queue lifecycle, a direct dependency, locates queues through the scrape module. */
     @MockitoBean
     QueueLocator queueLocator;
+
+    /** The dead-letter view, in a direct dependency, answers from the scrape's discovery cache. */
+    @MockitoBean
+    DeadLetterCache deadLetterCache;
 
     /** And drops a destroyed queue's snapshot rows through it. */
     @MockitoBean

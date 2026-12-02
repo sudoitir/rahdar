@@ -13,8 +13,6 @@ public final class EstateModule {
             .kind(FeatureDescriptor.Kind.FEATURE)
             .apiPrefix("/api/v1/estate")
             .require("resources")
-            .require("triage")
-            .require("alerting")
             .mcpTool(new McpToolDef(
                     "estate_overview",
                     McpToolDef.Posture.READ,

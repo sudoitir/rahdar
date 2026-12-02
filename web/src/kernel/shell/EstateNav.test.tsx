@@ -59,11 +59,20 @@ describe('the estate sidebar', () => {
     renderAppAt('/');
 
     const nav = await estate();
-    expect(headings(nav)).toEqual(['Overview', 'Activity', 'Administration']);
+    expect(headings(nav)).toEqual(['Overview', 'Messaging', 'Activity', 'Administration']);
     const links = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(links).toEqual(['Dashboard', 'Clusters', 'Alerts', 'Inbox', 'Approvals', 'Administration', 'Settings']);
+    expect(links).toEqual([
+      'Dashboard',
+      'Clusters',
+      'Alerts',
+      'Subscriptions',
+      'Inbox',
+      'Approvals',
+      'Administration',
+      'Settings',
+    ]);
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Clusters' })).not.toHaveAttribute('aria-current');
   });

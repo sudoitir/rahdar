@@ -74,7 +74,7 @@ public interface ClusterViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description = "Whether the brokers answer: NEVER_CONTACTED, UNREACHABLE, PARTIAL or REACHABLE.")
-            ClusterReach.State reachability,
+            ClusterReach.ReachState reachability,
 
             @Schema(nullable = true, description = "When an answering node was last read; null while no node answers.")
             Instant lastSeenAt,

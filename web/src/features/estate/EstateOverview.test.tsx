@@ -80,6 +80,8 @@ function overview(over: Partial<Overview> = {}): Overview {
     topBacklogs: { items: [], truncated: 0 },
     stalled: { items: [], truncated: 0 },
     recentChanges: { state: 'OK', reason: null, items: [] },
+    alertingEnabled: true,
+    consumerHealthEnabled: true,
     ...over,
   };
 }
@@ -347,6 +349,33 @@ describe('the Dashboard', () => {
     renderWithProviders(<EstateOverview />);
 
     expect(await screen.findByText('You may read no cluster’s audit.')).toBeInTheDocument();
+    expect(screen.queryByText(/No change has been audited/)).not.toBeInTheDocument();
+  });
+
+  it('says the Alerts cell is off, with the reason, when alerting is turned off', async () => {
+    mockOverview(() => overview({ alertingEnabled: false }));
+    renderWithProviders(<EstateOverview />);
+
+    expect(
+      await screen.findByRole('button', { name: /Off: Alerting is turned off in this installation\./ }),
+    ).toBeInTheDocument();
+  });
+
+  it('says consumer health is off instead of listing stalled subscriptions', async () => {
+    mockOverview(() => overview({ consumerHealthEnabled: false }));
+    renderWithProviders(<EstateOverview />);
+
+    expect(await screen.findByText('Consumer health is turned off in this installation.')).toBeInTheDocument();
+    expect(screen.queryByText('No subscription is stalled.')).not.toBeInTheDocument();
+  });
+
+  it('says recent changes could not be read rather than showing none', async () => {
+    mockOverview(() =>
+      overview({ recentChanges: { state: 'UNAVAILABLE', reason: 'The recent changes could not be read.', items: [] } }),
+    );
+    renderWithProviders(<EstateOverview />);
+
+    expect(await screen.findByText('The recent changes could not be read.')).toBeInTheDocument();
     expect(screen.queryByText(/No change has been audited/)).not.toBeInTheDocument();
   });
 

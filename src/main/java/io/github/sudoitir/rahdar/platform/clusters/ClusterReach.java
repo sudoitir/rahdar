@@ -15,10 +15,10 @@ import java.util.Objects;
  * @param nodes how many nodes are registered
  * @param reachable how many of them answer now
  */
-public record ClusterReach(State state, Instant lastSeenAt, int nodes, int reachable) {
+public record ClusterReach(ReachState state, Instant lastSeenAt, int nodes, int reachable) {
 
     /** What a cluster's nodes add up to. */
-    public enum State {
+    public enum ReachState {
         /** No node was ever seen. */
         NEVER_CONTACTED,
         /** Nodes were seen, and none answers now. */
@@ -33,7 +33,7 @@ public record ClusterReach(State state, Instant lastSeenAt, int nodes, int reach
     public static ClusterReach of(List<? extends ClusterNode> nodes) {
         boolean contacted = nodes.stream().anyMatch(n -> n.getObservedCycle() != null);
         if (!contacted) {
-            return new ClusterReach(State.NEVER_CONTACTED, null, nodes.size(), 0);
+            return new ClusterReach(ReachState.NEVER_CONTACTED, null, nodes.size(), 0);
         }
         List<? extends ClusterNode> answering =
                 nodes.stream().filter(ClusterReach::answers).toList();
@@ -42,9 +42,9 @@ public record ClusterReach(State state, Instant lastSeenAt, int nodes, int reach
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder())
                 .orElse(null);
-        State state = answering.isEmpty()
-                ? State.UNREACHABLE
-                : answering.size() < nodes.size() ? State.PARTIAL : State.REACHABLE;
+        ReachState state = answering.isEmpty()
+                ? ReachState.UNREACHABLE
+                : answering.size() < nodes.size() ? ReachState.PARTIAL : ReachState.REACHABLE;
         return new ClusterReach(state, seen, nodes.size(), answering.size());
     }
 

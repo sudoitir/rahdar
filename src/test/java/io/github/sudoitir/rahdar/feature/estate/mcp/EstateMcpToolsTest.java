@@ -6,12 +6,12 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.mcp.EstateMcpTools.EstateOverviewResult;
-import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Accuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Attention;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ChangesState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetters;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Measure;
@@ -47,11 +47,11 @@ class EstateMcpToolsTest {
                 null,
                 ClusterHealth.Level.OK,
                 null,
-                ClusterReach.State.REACHABLE,
+                ClusterReach.ReachState.REACHABLE,
                 AT,
                 new Freshness(AT, FreshnessState.LIVE, null),
                 new NodeCount(2, 2),
-                new Measure(10L, Accuracy.EXACT, null),
+                new Measure(10L, EstateAccuracy.EXACT, null),
                 1L,
                 2L,
                 3,
@@ -61,7 +61,7 @@ class EstateMcpToolsTest {
     }
 
     private static Overview overview() {
-        Measure m = new Measure(10L, Accuracy.EXACT, null);
+        Measure m = new Measure(10L, EstateAccuracy.EXACT, null);
         return new Overview(
                 AT,
                 false,
@@ -72,7 +72,9 @@ class EstateMcpToolsTest {
                 new Attention(List.of(), 0),
                 new TopBacklogs(List.of(), 0),
                 new Stalled(List.of(), 0),
-                new RecentChanges(ChangesState.OK, null, List.of()));
+                new RecentChanges(ChangesState.OK, null, List.of()),
+                true,
+                true);
     }
 
     @Test

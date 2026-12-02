@@ -23,7 +23,7 @@ public final class EstateViews {
     private EstateViews() {}
 
     /** How far a figure can be trusted. */
-    public enum Accuracy {
+    public enum EstateAccuracy {
         /** Every reading behind it is current and exact. */
         EXACT,
         /** A reading is missing, stale or itself an estimate; the reason says which. */
@@ -75,7 +75,7 @@ public final class EstateViews {
     /** A figure with its accuracy. {@code value} is null unless {@code accuracy} says something was read. */
     public record Measure(
             @Schema(nullable = true) Long value,
-            @Schema(requiredMode = REQUIRED) Accuracy accuracy,
+            @Schema(requiredMode = REQUIRED) EstateAccuracy accuracy,
 
             @Schema(nullable = true, description = "Why the figure is an estimate or unavailable.")
             String reason) {}
@@ -123,7 +123,7 @@ public final class EstateViews {
             @Schema(nullable = true) UUID environmentId,
             @Schema(requiredMode = REQUIRED) ClusterHealth.Level health,
             @Schema(nullable = true) String healthCause,
-            @Schema(requiredMode = REQUIRED) ClusterReach.State reachability,
+            @Schema(requiredMode = REQUIRED) ClusterReach.ReachState reachability,
             @Schema(nullable = true) Instant lastSeenAt,
             @Schema(requiredMode = REQUIRED) Freshness freshness,
             @Schema(requiredMode = REQUIRED) NodeCount nodes,
@@ -200,7 +200,7 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED, description = "How many more there were than the list holds.")
             int truncated) {}
 
-    public record ClusterRef(
+    public record EstateClusterRef(
             @Schema(requiredMode = REQUIRED) UUID id,
             @Schema(requiredMode = REQUIRED) String name,
 
@@ -208,7 +208,7 @@ public final class EstateViews {
             String system) {}
 
     public record TopBacklog(
-            @Schema(requiredMode = REQUIRED) ClusterRef cluster,
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
             @Schema(requiredMode = REQUIRED) String subscriptionId,
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(nullable = true) String destination,
@@ -219,7 +219,7 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) int truncated) {}
 
     public record StalledSubscription(
-            @Schema(requiredMode = REQUIRED) ClusterRef cluster,
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
             @Schema(requiredMode = REQUIRED) String subscriptionId,
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) String verdict,
@@ -264,7 +264,17 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) Attention attention,
             @Schema(requiredMode = REQUIRED) TopBacklogs topBacklogs,
             @Schema(requiredMode = REQUIRED) Stalled stalled,
-            @Schema(requiredMode = REQUIRED) RecentChanges recentChanges) {}
+            @Schema(requiredMode = REQUIRED) RecentChanges recentChanges,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when alerting is turned off in this installation: no alert figure is given.")
+            boolean alertingEnabled,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when consumer health is turned off: no stalled subscription is listed.")
+            boolean consumerHealthEnabled) {}
 
     public record FindItem(
             @Schema(
@@ -280,7 +290,7 @@ public final class EstateViews {
             @Schema(nullable = true, description = "The destination a subscription reads.")
             String destination,
 
-            @Schema(requiredMode = REQUIRED) ClusterRef cluster) {}
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster) {}
 
     public record FindResult(
             @Schema(requiredMode = REQUIRED) List<FindItem> items,

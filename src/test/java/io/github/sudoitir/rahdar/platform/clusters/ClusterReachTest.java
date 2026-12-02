@@ -23,14 +23,14 @@ class ClusterReachTest {
 
     @Test
     void aClusterWithNoNodeRowWasNeverContacted() {
-        assertThat(ClusterReach.of(List.of()).state()).isEqualTo(ClusterReach.State.NEVER_CONTACTED);
+        assertThat(ClusterReach.of(List.of()).state()).isEqualTo(ClusterReach.ReachState.NEVER_CONTACTED);
     }
 
     @Test
     void nodesThatNeverAnsweredAreNeverContacted() {
         ClusterReach reach = ClusterReach.of(List.of(node(null, "refused", T1), node(null, null, null)));
 
-        assertThat(reach.state()).isEqualTo(ClusterReach.State.NEVER_CONTACTED);
+        assertThat(reach.state()).isEqualTo(ClusterReach.ReachState.NEVER_CONTACTED);
         assertThat(reach.lastSeenAt()).isNull();
         assertThat(reach.reachable()).isZero();
     }
@@ -39,7 +39,7 @@ class ClusterReachTest {
     void nodesSeenOnceThatFailNowAreUnreachable() {
         ClusterReach reach = ClusterReach.of(List.of(node(3L, "refused", T2), node(3L, "timeout", T2)));
 
-        assertThat(reach.state()).isEqualTo(ClusterReach.State.UNREACHABLE);
+        assertThat(reach.state()).isEqualTo(ClusterReach.ReachState.UNREACHABLE);
         assertThat(reach.nodes()).isEqualTo(2);
         assertThat(reach.reachable()).isZero();
     }
@@ -48,7 +48,7 @@ class ClusterReachTest {
     void someNodesAnsweringIsPartialAndTheLatestAnswerIsLastSeen() {
         ClusterReach reach = ClusterReach.of(List.of(node(3L, null, T1), node(3L, "refused", T2)));
 
-        assertThat(reach.state()).isEqualTo(ClusterReach.State.PARTIAL);
+        assertThat(reach.state()).isEqualTo(ClusterReach.ReachState.PARTIAL);
         assertThat(reach.reachable()).isEqualTo(1);
         assertThat(reach.lastSeenAt()).isEqualTo(T1);
     }
@@ -57,7 +57,7 @@ class ClusterReachTest {
     void everyNodeAnsweringIsReachable() {
         ClusterReach reach = ClusterReach.of(List.of(node(3L, null, T1), node(4L, null, T2)));
 
-        assertThat(reach.state()).isEqualTo(ClusterReach.State.REACHABLE);
+        assertThat(reach.state()).isEqualTo(ClusterReach.ReachState.REACHABLE);
         assertThat(reach.lastSeenAt()).isEqualTo(T2);
     }
 }

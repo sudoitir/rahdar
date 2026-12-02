@@ -64,7 +64,9 @@ export function TopLists({ overview }: Readonly<{ overview: EstateOverview }>) {
         title="Stalled subscriptions"
         description="Consumers that stopped taking messages, or none with messages waiting."
       >
-        {stalled.items.length === 0 ? (
+        {!overview.consumerHealthEnabled ? (
+          <Text size="sm">Consumer health is turned off in this installation.</Text>
+        ) : stalled.items.length === 0 ? (
           <Text size="sm">No subscription is stalled.{incomplete}</Text>
         ) : (
           <ul className={classes.list}>
@@ -80,7 +82,7 @@ export function TopLists({ overview }: Readonly<{ overview: EstateOverview }>) {
             ))}
           </ul>
         )}
-        <More truncated={stalled.truncated} />
+        {overview.consumerHealthEnabled ? <More truncated={stalled.truncated} /> : null}
       </Section>
     </div>
   );
