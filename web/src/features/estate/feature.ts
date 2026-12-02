@@ -2,7 +2,7 @@ import { IconListDetails } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
-import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { lazyFeatureView, lazySlot } from '../../kernel/routing/lazy.tsx';
 import { rootRoute } from '../../kernel/routing/roots.ts';
 import { validateEstateSearch } from './search.ts';
 
@@ -19,6 +19,15 @@ export const estateFeature = defineFeature({
   contract: CONTRACT,
   id: 'estate',
   routes: { root: [subscriptionsRoute] },
+  slots: {
+    'estate.dashboard': [
+      {
+        id: 'estate-overview',
+        order: 10,
+        Component: lazySlot(() => import('./EstateOverview.tsx'), 'EstateOverview', '24rem'),
+      },
+    ],
+  },
   estateNav: [
     {
       group: 'messaging',
