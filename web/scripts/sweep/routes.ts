@@ -58,9 +58,10 @@ export interface RouteSpec {
   path: string;
   /**
    * Who is signed in: the administrator unless named. `none` for the login screen, which is only shown to a
-   * signed-out browser; `requester` for the held-request screens, as `sweep/approval-provider/install.sh` sets up.
+   * signed-out browser; `requester` for the held-request screens, as `sweep/approval-provider/install.sh` sets up;
+   * `one` for the user `scripts/qa-seed.sh` granted one cluster of the three.
    */
-  auth?: 'admin' | 'requester' | 'none';
+  auth?: 'admin' | 'requester' | 'one' | 'none';
   /** The calls that fill the route. Without any, the loading, error and empty states are skipped. */
   data?: DataCall[];
   /** A query string that matches nothing the seed made, for the filtered-empty state. */
@@ -163,6 +164,14 @@ export const ROUTES: RouteSpec[] = [
     path: '/',
     data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
     scenes: ESTATE_UNREACHABLE_SCENES,
+  },
+  // The Dashboard as a user granted one cluster of the three: only that cluster, its totals and its attention.
+  {
+    area: 'shell',
+    id: 'home-one-cluster',
+    path: '/',
+    auth: 'one',
+    data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
   },
   // The estate's own pages (ADR-0235).
   {

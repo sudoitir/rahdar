@@ -94,7 +94,7 @@ for (const wanted of askedStates ?? []) {
 }
 for (const wanted of wantedWidths) if (!(wanted in VIEWPORTS)) throw new Error(`unknown width: ${wanted}`);
 
-type Auth = 'admin' | 'reader' | 'requester' | 'none';
+type Auth = 'admin' | 'reader' | 'requester' | 'one' | 'none';
 interface Job {
   route: RouteSpec;
   width: Width;
