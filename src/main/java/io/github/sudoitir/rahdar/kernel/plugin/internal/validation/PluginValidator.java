@@ -633,6 +633,17 @@ public class PluginValidator {
                     "Take several clusters in one array argument."));
         }
         Set<String> args = new HashSet<>();
+        tool.clusters().forEach(entry -> args.add(entry.arg()));
+        tool.clusters().stream()
+                .map(PluginDescriptor.ClusterArg::resourceArg)
+                .filter(args::contains)
+                .findFirst()
+                .ifPresent(clash -> violations.add(new Violation(
+                        MCP_TOOL_CLUSTERS,
+                        "Assistant tool \"%s\" reads \"%s\" as both a cluster and a resource."
+                                .formatted(tool.name(), clash),
+                        "Name the subscription or destination in an argument of its own.")));
+        args.clear();
         for (PluginDescriptor.ClusterArg entry : tool.clusters()) {
             if (entry.arg() == null || entry.arg().isBlank() || !args.add(entry.arg())) {
                 violations.add(new Violation(

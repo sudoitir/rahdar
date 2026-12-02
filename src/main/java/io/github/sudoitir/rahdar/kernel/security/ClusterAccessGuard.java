@@ -134,8 +134,14 @@ public class ClusterAccessGuard {
      * caller may not use. Only then is each resource's permission checked, and the first one missing is a 403
      * naming it and the resource, which the caller can already read. Every refusal is published as an
      * {@link AccessRefused}, naming the cluster.
+     *
+     * @throws IllegalArgumentException when the list is empty: an operation that names no cluster is a caller's bug
      */
     public void requireClusters(List<ClusterRequirement> requirements) {
+        if (requirements.isEmpty()) {
+            // An operation that names no cluster has nothing to be checked on, and must not pass as if it had.
+            throw new IllegalArgumentException("An operation that names clusters names at least one.");
+        }
         List<ClusterRequirement> distinct = requirements.stream().distinct().toList();
         boolean severalClusters =
                 distinct.stream().map(ClusterRequirement::clusterId).distinct().count() > 1;

@@ -545,6 +545,22 @@ class PluginValidatorTest {
     }
 
     @Test
+    void aResourceArgumentThatIsAlsoAClusterArgumentIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(
+                List.of(Map.of(
+                        "arg",
+                        "targetClusterId",
+                        "permission",
+                        "acme-notes:send",
+                        "resourceArg",
+                        "targetClusterId",
+                        "resourceType",
+                        "destination")),
+                Map.of()));
+        assertThat(has(violations, "mcp-tool-clusters")).isTrue();
+    }
+
+    @Test
     void aClustersEntryGuardedByAnUndeclaredPermissionIsRefused() throws Exception {
         var violations = validate(clustersPlugin(List.of(entry("clusterIds", "acme-notes:other")), Map.of()));
         assertThat(has(violations, "mcp-tool-permission")).isTrue();

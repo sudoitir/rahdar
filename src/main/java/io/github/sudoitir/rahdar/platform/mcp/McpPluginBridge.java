@@ -225,7 +225,7 @@ class McpPluginBridge implements PluginBridge {
             }
             return null;
         }
-        List<ClusterRequirement> requirements = requirements(entries, request);
+        List<ClusterRequirement> requirements = requirements(declaration, request);
         Set<UUID> clusters =
                 requirements.stream().map(ClusterRequirement::clusterId).collect(Collectors.toSet());
         try {
@@ -237,22 +237,28 @@ class McpPluginBridge implements PluginBridge {
                 return McpErrors.error(McpErrors.CLUSTERS_DENIED);
             }
             // Whether the cluster or the resource is what the key may not see, the answer names neither.
+            // A cluster entry refused is the cluster hidden; otherwise a queue or address the key may not read is.
             UUID only = clusters.iterator().next();
-            boolean resource = requirements.stream().anyMatch(r -> r.resource() != null);
+            boolean clusterRefused = requirements.stream()
+                    .anyMatch(r -> r.resource() == null && !permissions.can(r.clusterId(), r.permission()));
             return McpErrors.error(
-                    resource && permissions.canSeeCluster(only) ? McpErrors.RESOURCE_DENIED : McpErrors.CLUSTER_DENIED);
+                    !clusterRefused && permissions.canSeeCluster(only)
+                            ? McpErrors.RESOURCE_DENIED
+                            : McpErrors.CLUSTER_DENIED);
         }
         return null;
     }
 
     /** Each cluster the call names, with the permission its entry needs there and the entry's resource, if any. */
     private static List<ClusterRequirement> requirements(
-            List<PluginDescriptor.ClusterArg> entries, CallToolRequest request) {
+            PluginDescriptor.McpTool declaration, CallToolRequest request) {
         Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+        // Only a tool that declares clusters takes an array; a one-cluster tool's clusterId is one id, as before.
+        boolean several = !declaration.clusters().isEmpty();
         List<ClusterRequirement> requirements = new ArrayList<>();
-        for (PluginDescriptor.ClusterArg entry : entries) {
+        for (PluginDescriptor.ClusterArg entry : declaration.clusterEntries()) {
             ResourceRef resource = resourceOf(entry, arguments);
-            for (UUID clusterId : clusterIdsOf(entry.arg(), arguments.get(entry.arg()))) {
+            for (UUID clusterId : clusterIdsOf(entry.arg(), arguments.get(entry.arg()), several)) {
                 requirements.add(new ClusterRequirement(clusterId, entry.permission(), resource));
             }
         }
@@ -267,8 +273,18 @@ class McpPluginBridge implements PluginBridge {
         return requirements;
     }
 
-    /** A cluster argument holds one cluster id, or a non-empty array of them. */
-    private static List<UUID> clusterIdsOf(String argument, Object raw) {
+    /**
+     * A cluster argument holds one cluster id; for a tool that names several clusters, also a non-empty array of
+     * them. A one-cluster tool keeps its message for a missing or malformed {@code clusterId}.
+     */
+    private static List<UUID> clusterIdsOf(String argument, Object raw, boolean several) {
+        if (!several) {
+            try {
+                return List.of(UUID.fromString(String.valueOf(raw)));
+            } catch (IllegalArgumentException _) {
+                throw McpErrors.invalidParams(argument + " must be a cluster id; read rahdar://clusters for them.");
+            }
+        }
         List<?> values = raw instanceof List<?> list ? list : Collections.singletonList(raw);
         if (values.isEmpty()) {
             throw McpErrors.invalidParams(

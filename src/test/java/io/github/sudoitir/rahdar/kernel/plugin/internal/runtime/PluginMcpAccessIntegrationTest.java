@@ -393,6 +393,25 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aOneClusterToolRefusesAnArrayOfClusters() throws Exception {
+        String id = activate(accessJar(newId()));
+        var key = key(Grant.ScopeType.GLOBAL, null, Set.of(id + ":read"));
+
+        JsonNode called = McpFixture.callTool(
+                mvc,
+                key,
+                snake(id) + "_cluster",
+                Map.of(
+                        "clusterId",
+                        List.of(UUID.randomUUID().toString(), UUID.randomUUID().toString())));
+
+        // The tool's schema refuses an array before Rahdar's check; either way the call is refused and never runs.
+        assertThat(called.has("error") || called.path("result").path("isError").asBoolean(false))
+                .isTrue();
+        assertThat(System.getProperty(CALLS)).isEqualTo("0");
+    }
+
+    @Test
     void helpListsEachClusterArgumentWithItsPermission() throws Exception {
         String id = activate(accessJar(newId()));
         var key = key(Grant.ScopeType.GLOBAL, null, Set.of(id + ":read"));
@@ -546,6 +565,7 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                         """)
                 .source(pkg + ".AccessTools", """
                         package com.acme.access;
+                        import java.util.List;
                         import org.springframework.ai.mcp.annotation.McpTool;
                         import org.springframework.ai.mcp.annotation.McpToolParam;
                         import org.springframework.stereotype.Component;
@@ -572,7 +592,7 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                             @McpTool(name = "%2$s_many", description = "Counts across clusters.",
                                     annotations = @McpTool.McpAnnotations(readOnlyHint = true))
                             public String many(
-                                    @McpToolParam(required = true, description = "x") java.util.List<String> clusterIds) {
+                                    @McpToolParam(required = true, description = "x") List<String> clusterIds) {
                                 count();
                                 return "reached " + clusterIds.size();
                             }

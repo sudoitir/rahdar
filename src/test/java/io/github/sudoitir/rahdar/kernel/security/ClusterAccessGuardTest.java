@@ -262,6 +262,11 @@ class ClusterAccessGuardTest {
     private final UUID other = UUID.randomUUID();
 
     @Test
+    void anEmptyListIsRefusedRatherThanPassed() {
+        assertThatThrownBy(() -> guard.requireClusters(List.of())).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void clustersThatAreAllHeldPass() {
         when(perm.can(cluster, "acme:count")).thenReturn(true);
         when(perm.can(other, "acme:count")).thenReturn(true);
