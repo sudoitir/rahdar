@@ -6,15 +6,20 @@
         displayName = "Estate",
         allowedDependencies = {
             "feature.alerting",
+            "feature.alerting :: web",
             "feature.resources",
+            "feature.resources :: web",
             "feature.triage",
             "kernel.approval",
             "kernel.audit",
+            "kernel.audit :: web",
+            "kernel.gate",
             "kernel.core",
             "kernel.plugin",
             "kernel.security",
             "platform.clusters",
             "platform.clusters :: web",
+            "platform.broker",
             "platform.mcp",
             "platform.scrape"
         })
