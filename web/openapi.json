@@ -46498,7 +46498,7 @@
         "properties" : {
           "state" : {
             "type" : "string",
-            "enum" : [ "OK", "RESTRICTED" ]
+            "enum" : [ "OK", "RESTRICTED", "UNAVAILABLE" ]
           },
           "reason" : {
             "type" : [ "string", "null" ]

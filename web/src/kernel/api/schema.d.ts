@@ -8612,7 +8612,7 @@ export interface components {
         };
         RecentChanges: {
             /** @enum {string} */
-            state: "OK" | "RESTRICTED";
+            state: "OK" | "RESTRICTED" | "UNAVAILABLE";
             reason?: string | null;
             items: components["schemas"]["RecentChange"][];
         };
