@@ -26,7 +26,7 @@ public class DestinationNames {
     private static final String MATCHING = """
             SELECT cluster_id, kind, kind_label, name FROM destination_name
             WHERE cluster_id IN (:clusterIds) AND lower(name) LIKE :pattern ESCAPE '\\'
-            ORDER BY name, cluster_id LIMIT :limit
+            ORDER BY name, cluster_id, kind LIMIT :limit OFFSET :offset
             """;
 
     private static final String UPSERT_ROW = """
@@ -55,8 +55,13 @@ public class DestinationNames {
      * The names that contain the text, case-insensitively, on the given clusters, by name; at most {@code limit}.
      * The text is matched literally, never as a pattern.
      */
-    @Transactional(readOnly = true)
     public List<Name> matching(Collection<UUID> clusterIds, String text, int limit) {
+        return matching(clusterIds, text, limit, 0);
+    }
+
+    /** {@link #matching(Collection, String, int)} from the given row on, so a caller can read every match in pages. */
+    @Transactional(readOnly = true)
+    public List<Name> matching(Collection<UUID> clusterIds, String text, int limit, int offset) {
         if (clusterIds.isEmpty()) {
             return List.of();
         }
@@ -66,7 +71,7 @@ public class DestinationNames {
                 .replace("_", "\\_");
         return jdbc.query(
                 MATCHING,
-                Map.of("clusterIds", clusterIds, "pattern", "%" + escaped + "%", "limit", limit),
+                Map.of("clusterIds", clusterIds, "pattern", "%" + escaped + "%", "limit", limit, "offset", offset),
                 (rs, row) -> new Name(
                         rs.getObject("cluster_id", UUID.class),
                         rs.getString("kind"),
@@ -89,6 +94,25 @@ public class DestinationNames {
         }
         jdbc.update(REAP, Map.of("clusterId", clusterId));
         jdbc.update(MARK_READ, Map.of("clusterId", clusterId));
+    }
+
+    /**
+     * Adds the names a read that reached only some of the nodes found, removes none, and records the failure: a node that
+     * did not answer may hold destinations the others do not.
+     */
+    @Transactional
+    void partial(UUID clusterId, List<Name> names, String failure) {
+        SqlParameterSource[] rows = names.stream()
+                .map(n -> new MapSqlParameterSource()
+                        .addValue("clusterId", clusterId)
+                        .addValue("name", n.name())
+                        .addValue("kind", n.kind())
+                        .addValue("kindLabel", n.kindLabel()))
+                .toArray(SqlParameterSource[]::new);
+        if (rows.length > 0) {
+            jdbc.batchUpdate(UPSERT_ROW, rows);
+        }
+        jdbc.update(MARK_FAILED, Map.of("clusterId", clusterId, "failure", failure));
     }
 
     /** Keeps the last names and records why the read failed. */

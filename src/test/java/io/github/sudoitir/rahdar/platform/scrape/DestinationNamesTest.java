@@ -58,6 +58,17 @@ class DestinationNamesTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aReadThatReachedOnlySomeNodesAddsWhatItFoundAndRemovesNothing() {
+        names.replace(clusterId, List.of(topic("orders"), topic("payments")));
+
+        names.partial(clusterId, List.of(topic("refunds")), "One node did not answer.");
+
+        assertThat(names.matching(List.of(clusterId), "s", 10))
+                .extracting(Name::name)
+                .containsExactlyInAnyOrder("orders", "payments", "refunds");
+    }
+
+    @Test
     void aFailedReadKeepsTheLastNames() {
         names.replace(clusterId, List.of(topic("orders")));
 
