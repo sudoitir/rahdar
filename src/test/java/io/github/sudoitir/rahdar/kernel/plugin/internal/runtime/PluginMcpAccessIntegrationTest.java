@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.jar.JarFile;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -204,6 +205,8 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                         List.of(
                                 clusterTool(id, "read"),
                                 resourceTool(id, "address"),
+                                manyTool(id),
+                                copyTool(id),
                                 Map.of(
                                         "name",
                                         snake(id) + "_global",
@@ -304,6 +307,101 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> activate(jar)).hasStackTraceContaining("declares");
     }
 
+    // --- tools that name several clusters (ADR-0237) ---
+
+    @Test
+    void aToolNamingTwoHeldClustersReachesThePlugin() throws Exception {
+        String id = activate(accessJar(newId()));
+        var key = key(Grant.ScopeType.GLOBAL, null, Set.of(id + ":read"));
+
+        JsonNode called = McpFixture.callTool(
+                mvc,
+                key,
+                snake(id) + "_many",
+                Map.of(
+                        "clusterIds",
+                        List.of(UUID.randomUUID().toString(), UUID.randomUUID().toString())));
+
+        assertThat(text(called)).isEqualTo("reached 2");
+        assertThat(System.getProperty(CALLS)).isEqualTo("1");
+    }
+
+    @Test
+    void aTwoClusterCallIsRefusedWhenOneClusterIsDeniedAndNamesNeither() throws Exception {
+        String id = activate(accessJar(newId()));
+        UUID held = UUID.randomUUID();
+        UUID denied = UUID.randomUUID();
+        var key = key(Grant.ScopeType.CLUSTER, held, Set.of(id + ":read"));
+
+        JsonNode called = McpFixture.callTool(
+                mvc, key, snake(id) + "_many", Map.of("clusterIds", List.of(held.toString(), denied.toString())));
+
+        assertThat(called.path("result").path("isError").asBoolean(false)).isTrue();
+        assertThat(text(called))
+                .isEqualTo(McpErrors.CLUSTERS_DENIED)
+                .doesNotContain(held.toString())
+                .doesNotContain(denied.toString());
+        assertThat(System.getProperty(CALLS)).isEqualTo("0");
+    }
+
+    @Test
+    void eachClusterArgumentIsCheckedWithItsOwnPermission() throws Exception {
+        String id = activate(accessJar(newId()));
+        UUID cluster = UUID.randomUUID();
+        // Read on the cluster, and no write anywhere: the target is refused though the source passes.
+        var key = key(Grant.ScopeType.CLUSTER, cluster, Set.of(id + ":read"));
+
+        JsonNode called = McpFixture.callTool(
+                mvc,
+                key,
+                snake(id) + "_copy",
+                Map.of("sourceClusterId", cluster.toString(), "targetClusterId", cluster.toString()));
+
+        assertThat(text(called)).isEqualTo(McpErrors.CLUSTER_DENIED);
+        assertThat(System.getProperty(CALLS)).isEqualTo("0");
+    }
+
+    @Test
+    void aToolWithAPermissionPerClusterRunsWhenBothAreHeld() throws Exception {
+        String id = activate(accessJar(newId()));
+        var key = key(Grant.ScopeType.GLOBAL, null, Set.of(id + ":read", id + ":write"));
+
+        JsonNode called = McpFixture.callTool(
+                mvc,
+                key,
+                snake(id) + "_copy",
+                Map.of(
+                        "sourceClusterId", UUID.randomUUID().toString(),
+                        "targetClusterId", UUID.randomUUID().toString()));
+
+        assertThat(text(called)).isEqualTo("copied");
+        assertThat(System.getProperty(CALLS)).isEqualTo("1");
+    }
+
+    @Test
+    void anEmptyMalformedOrOversizedClusterListIsAMalformedCall() throws Exception {
+        String id = activate(accessJar(newId()));
+        var key = key(Grant.ScopeType.GLOBAL, null, Set.of(id + ":read"));
+        List<String> seventeen =
+                Stream.generate(() -> UUID.randomUUID().toString()).limit(17).toList();
+
+        for (Object clusterIds : List.of(List.of(), List.of("not-an-id"), seventeen)) {
+            JsonNode called = McpFixture.callTool(mvc, key, snake(id) + "_many", Map.of("clusterIds", clusterIds));
+            assertThat(called.path("error").path("code").asInt()).isEqualTo(-32602);
+        }
+        assertThat(System.getProperty(CALLS)).isEqualTo("0");
+    }
+
+    @Test
+    void helpListsEachClusterArgumentWithItsPermission() throws Exception {
+        String id = activate(accessJar(newId()));
+        var key = key(Grant.ScopeType.GLOBAL, null, Set.of(id + ":read"));
+
+        String index = McpFixture.callTool(mvc, key, "rahdar_help", Map.of()).toString();
+
+        assertThat(index).contains("sourceClusterId: " + id + ":read").contains("targetClusterId: " + id + ":write");
+    }
+
     private String activate(PluginJarBuilder builder) throws Exception {
         Path jar = builder.build();
         PluginDescriptor descriptor;
@@ -364,6 +462,33 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                 "Reads one queue.");
     }
 
+    private static Map<String, Object> manyTool(String id) {
+        return Map.of(
+                "name",
+                snake(id) + "_many",
+                "posture",
+                "read",
+                "clusters",
+                List.of(Map.of("arg", "clusterIds", "permission", id + ":read")),
+                "description",
+                "Counts across clusters.");
+    }
+
+    /** Reads its source cluster and writes its target: a permission each. */
+    private static Map<String, Object> copyTool(String id) {
+        return Map.of(
+                "name",
+                snake(id) + "_copy",
+                "posture",
+                "write",
+                "clusters",
+                List.of(
+                        Map.of("arg", "sourceClusterId", "permission", id + ":read"),
+                        Map.of("arg", "targetClusterId", "permission", id + ":write")),
+                "description",
+                "Copies from one cluster to another.");
+    }
+
     private static PluginJarBuilder accessJar(String id) {
         return accessJar(id, "read", "true", "String clusterId");
     }
@@ -378,6 +503,7 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                         "permissions",
                         List.of(
                                 Map.of("action", id + ":read", "scope", "cluster"),
+                                Map.of("action", id + ":write", "scope", "cluster"),
                                 Map.of("action", id + ":admin", "scope", "global"),
                                 Map.of(
                                         "action",
@@ -393,6 +519,8 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                         List.of(
                                 clusterTool(id, posture),
                                 resourceTool(id, "queue"),
+                                manyTool(id),
+                                copyTool(id),
                                 Map.of(
                                         "name",
                                         snake(id) + "_global",
@@ -440,6 +568,21 @@ class PluginMcpAccessIntegrationTest extends PostgresIntegrationTest {
                                     @McpToolParam(required = true, description = "x") String queue) {
                                 count();
                                 return "reached " + queue;
+                            }
+                            @McpTool(name = "%2$s_many", description = "Counts across clusters.",
+                                    annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+                            public String many(
+                                    @McpToolParam(required = true, description = "x") java.util.List<String> clusterIds) {
+                                count();
+                                return "reached " + clusterIds.size();
+                            }
+                            @McpTool(name = "%2$s_copy", description = "Copies from one cluster to another.",
+                                    annotations = @McpTool.McpAnnotations(readOnlyHint = false))
+                            public String copy(
+                                    @McpToolParam(required = true, description = "x") String sourceClusterId,
+                                    @McpToolParam(required = true, description = "x") String targetClusterId) {
+                                count();
+                                return "copied";
                             }
                             @McpTool(name = "%2$s_global", description = "Changes a global thing.",
                                     annotations = @McpTool.McpAnnotations(readOnlyHint = false))

@@ -115,13 +115,17 @@ public record PluginDescriptor(
      * An assistant tool the plugin registers. Rahdar checks {@code permission} before the tool runs:
      * on the queue or address named by its {@code resourceArg} on the cluster named by its
      * {@code clusterId} argument when {@code scope} is {@code resource}, on that cluster when it is
-     * {@code cluster}, otherwise globally.
+     * {@code cluster}, otherwise globally. A tool that names several clusters declares {@code clusters}
+     * instead of {@code scope} and {@code permission}, and Rahdar checks each entry on every cluster it names
+     * (ADR-0237).
      *
      * @param posture {@code read} or {@code write}
      * @param scope {@code resource}, {@code cluster} or {@code global}; it matches the scope of the permission
      * @param permission one of the plugin's declared permission actions
      * @param resourceArg a {@code resource} tool's required string argument holding the queue or address name
      * @param resourceType {@code subscription} or {@code destination}: what that argument names
+     * @param clusters the clusters a tool names, each checked with its own permission; empty for a tool of one
+     *     cluster or none
      * @param params the detail the tool's schema leaves out, shown by {@code rahdar_help}
      */
     public record McpTool(
@@ -131,11 +135,31 @@ public record PluginDescriptor(
             String permission,
             String resourceArg,
             String resourceType,
+            List<ClusterArg> clusters,
             String description,
             List<McpParam> params) {
 
+        /** The argument a one-cluster tool names its cluster in. */
+        public static final String CLUSTER_ID = "clusterId";
+
         public McpTool {
+            clusters = clusters == null ? List.of() : List.copyOf(clusters);
             params = params == null ? List.of() : List.copyOf(params);
+        }
+
+        /**
+         * Every cluster argument Rahdar checks before the tool runs, with the permission it needs there: the
+         * declared {@code clusters}, or for a {@code cluster} or {@code resource} tool its {@code clusterId}
+         * with the tool's permission. Empty for a global tool.
+         */
+        public List<ClusterArg> clusterEntries() {
+            if (!clusters.isEmpty()) {
+                return clusters;
+            }
+            if ("cluster".equals(scope) || "resource".equals(scope)) {
+                return List.of(new ClusterArg(CLUSTER_ID, permission, resourceArg, resourceType));
+            }
+            return List.of();
         }
 
         /** This tool as the MCP catalogue lists it: {@code write} is the catalogue's {@code MUTATE}. */
@@ -147,10 +171,31 @@ public record PluginDescriptor(
                     params.stream()
                             .map(p -> new McpToolDef.Param(p.name(), p.values(), p.shape(), p.note()))
                             .toList(),
-                    new McpToolDef.Access(permission, scope, resourceArg, resourceType),
+                    clusters.isEmpty()
+                            ? new McpToolDef.Access(permission, scope, resourceArg, resourceType, null)
+                            : new McpToolDef.Access(
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    clusters.stream()
+                                            .map(c -> new McpToolDef.ClusterAccess(
+                                                    c.arg(), c.permission(), c.resourceArg(), c.resourceType()))
+                                            .toList()),
                     null);
         }
     }
+
+    /**
+     * One cluster argument of a tool that names several clusters (ADR-0237).
+     *
+     * @param arg the tool's argument holding a cluster id, or an array of them
+     * @param permission one of the plugin's declared permissions, of scope {@code cluster} or {@code resource}
+     * @param resourceArg for a {@code resource} permission, the tool's string argument holding the queue or
+     *     address name, checked on every cluster {@code arg} names
+     * @param resourceType {@code subscription} or {@code destination}: what that argument names
+     */
+    public record ClusterArg(String arg, String permission, String resourceArg, String resourceType) {}
 
     /**
      * @param values the values a discriminator accepts

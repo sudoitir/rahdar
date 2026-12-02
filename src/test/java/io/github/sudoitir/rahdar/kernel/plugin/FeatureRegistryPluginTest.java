@@ -46,7 +46,8 @@ class FeatureRegistryPluginTest {
                 settingKeys,
                 topics,
                 tools.stream()
-                        .map(t -> new PluginDescriptor.McpTool(t, "read", "global", t, null, null, t, List.of()))
+                        .map(t -> new PluginDescriptor.McpTool(
+                                t, "read", "global", t, null, null, List.of(), t, List.of()))
                         .toList(),
                 List.of(),
                 List.of(),
