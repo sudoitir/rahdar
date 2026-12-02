@@ -7,7 +7,7 @@ import { useFeatures } from '../features.ts';
 import { NAV_GROUPS } from '../nav/groups.ts';
 import { setShortcutsHelpOpen, useShortcutsHelpOpen, useSingleKeyShortcuts } from './shortcuts.ts';
 import classes from './ShortcutsHelp.module.css';
-import { viewHotkeys } from './useKeySequences.ts';
+import { ESTATE_KEY, estateHotkeys, viewHotkeys } from './useKeySequences.ts';
 
 interface Row {
   keys: string[][];
@@ -66,7 +66,12 @@ function Shortcuts({ title, rows, note }: Readonly<{ title: string; rows: Row[];
 export function ShortcutsHelp() {
   const opened = useShortcutsHelpOpen();
   const [enabled, setEnabled] = useSingleKeyShortcuts();
-  const hotkeys = viewHotkeys(useFeatures());
+  const features = useFeatures();
+  const hotkeys = viewHotkeys(features);
+  const estateRows = [...estateHotkeys(features).entries()].map(([key, item]) => ({
+    keys: [['g', key]],
+    what: `Go to ${item.label}`,
+  }));
   const byGroup = NAV_GROUPS.map((group) => ({
     group,
     rows: [...hotkeys.entries()]
@@ -139,6 +144,7 @@ export function ShortcutsHelp() {
                   },
                   ...(enabled
                     ? [
+                        { keys: [['g', ESTATE_KEY]], what: 'Go to the estate' },
                         { keys: [['?']], what: 'Show this list' },
                         { keys: [['/']], what: "Focus the view's filter" },
                       ]
@@ -147,9 +153,12 @@ export function ShortcutsHelp() {
               />
 
               {enabled ? (
-                byGroup.map(({ group, rows }) => (
-                  <Shortcuts key={group.id} title={`Go to — ${group.label}`} rows={rows} />
-                ))
+                <>
+                  <Shortcuts title="Go to — on estate pages" rows={estateRows} />
+                  {byGroup.map(({ group, rows }) => (
+                    <Shortcuts key={group.id} title={`Go to — ${group.label}`} rows={rows} />
+                  ))}
+                </>
               ) : (
                 <Text size="sm" c="dimmed">
                   Single-key shortcuts are off. Turn them on above to go to views with <Kbd size="xs">g</Kbd> and a

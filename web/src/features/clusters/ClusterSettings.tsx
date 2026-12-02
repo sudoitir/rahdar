@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button, Group, Text } from '@mantine/core';
-import { Link } from '@tanstack/react-router';
+import { Text } from '@mantine/core';
 
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -11,24 +10,6 @@ import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
 import { storedKafka } from './kafkaConnection.ts';
 import { RabbitMqConnectionForm } from './RabbitMqConnectionSettings.tsx';
 import classes from './Clusters.module.css';
-
-/** Settings section: register another cluster. */
-export function RegisterSection() {
-  return (
-    <>
-      <Text size="sm" c="dimmed" mb="sm" className={classes.intro}>
-        Register another cluster; remove this one under This cluster → Remove cluster. Rahdar finds brokers that join a
-        registered cluster on its own.
-      </Text>
-      {/* A button is as wide as its words, not the section's. */}
-      <Group>
-        <Button component={Link} to="/clusters/new" variant="default" size="xs">
-          Register cluster
-        </Button>
-      </Group>
-    </>
-  );
-}
 
 /** A section's content once the cluster has loaded; until then a frame of its size, so nothing below moves. */
 function SectionBody({

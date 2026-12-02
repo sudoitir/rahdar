@@ -856,6 +856,26 @@ React, Mantine and the SDK's components work as they are. A library of your own 
 (a rich-text editor, a Markdown renderer) is what to check: it stops working here. Pick one that renders
 through React, or show the text as text.
 
+### Moving a plugin from contract 18 to 19
+
+Contract 19 gives the estate, the level above the clusters, its own sidebar and Settings page. Rahdar
+refuses a plugin built for contract 18, so rebuild it and set `<rahdar.contract>19</rahdar.contract>` in its
+`pom.xml`:
+
+- **Settings sections.** `settings.sections` is a cluster's Settings only, and receives the cluster's id. A
+  section about the whole installation moves to `estate.settings.sections`, which receives no props and
+  may not name a `system`. Either is listed under Plugins.
+- **Headings.** `SETTINGS_GROUPS` is gone: a cluster's sections are under `CLUSTER_SETTINGS_GROUPS`
+  (`cluster`, `plugins`) and the estate's under `ESTATE_SETTINGS_GROUPS` (`rahdar`, `plugins`).
+- **The landing page.** The `home.estate` slot is now `estate.dashboard`.
+- **Estate pages.** A plugin may list a page under `p/<id>/` in the estate sidebar with `estateNav`
+  (`group`, `order`, `label`, `icon`, `path`, and optionally `access` and `Badge`). It is always
+  listed under Plugins and takes no keyboard letter:
+
+```ts
+estateNav: [{ group: 'plugins', order: 10, label: 'Notes', icon: IconNotes, path: 'p/acme-notes/notes' }],
+```
+
 ### Moving a plugin from contract 17 to 18
 
 Contract 18 lets a plugin read a Kafka consumer group. Rahdar refuses a plugin built for contract 17, so

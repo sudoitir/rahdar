@@ -2,36 +2,37 @@ import { IconSettings } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
-import { clusterRoute } from '../../kernel/routing/roots.ts';
+import { rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { DisplaySection, EncryptionKeysPanel, RahdarHealthPanel } from './sections.tsx';
 import { settingsSearch } from './SettingsPage.tsx';
 
 const settingsRoute = createRoute({
-  getParentRoute: () => clusterRoute,
+  getParentRoute: () => rootRoute,
   path: 'settings',
   component: lazyFeatureView('settings', () => import('./SettingsPage.tsx'), 'SettingsPage'),
-  // The open tab is a category's or a `settings.sections` contribution's id; the page falls back to the first
-  // tab for any other. `q` is the search and `modified` the "Modified only" filter.
+  // The open tab is a category's or an `estate.settings.sections` contribution's id; the page falls back to the
+  // first tab for any other. `q` is the search and `modified` the "Modified only" filter.
   validateSearch: settingsSearch,
 });
 
 /**
- * A cluster's Settings page, behind `settings:read`: Rahdar's settings by category. What is not a cluster's lives
- * elsewhere: display preferences on the account page, encryption keys and Rahdar's health under Administration.
+ * The estate's Settings page, behind `settings:read`: Rahdar's settings by category, which apply to the whole
+ * installation (ADR-0235). What is not installation configuration lives elsewhere: a cluster's own settings on its
+ * Settings page, display preferences on the account page, encryption keys and Rahdar's health under Administration.
  */
 export const settingsFeature = defineFeature({
   contract: CONTRACT,
   id: 'settings',
-  routes: { cluster: [settingsRoute] },
-  nav: [
+  routes: { root: [settingsRoute] },
+  estateNav: [
     {
-      group: 'configuration',
-      order: 30,
+      group: 'administration',
+      order: 20,
       label: 'Settings',
       icon: IconSettings,
       path: 'settings',
-      permission: 'settings:read',
+      access: [{ permission: 'settings:read' }],
     },
   ],
   slots: {

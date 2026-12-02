@@ -10,6 +10,7 @@ import type { ModuleId, PaletteSource } from '../feature.ts';
 import { useFeatures } from '../features.ts';
 import { useClusterKinds } from './useClusterSystem.ts';
 import { navGroups } from '../registry.ts';
+import { estateAccess, estateNavGroups } from '../nav/estateNav.ts';
 import { densityToggleLabel, useDensity } from '../../ui/table/density.ts';
 import { useColorSchemeToggle } from './useColorSchemeToggle.ts';
 import { readRecents } from './recents.ts';
@@ -61,7 +62,7 @@ export function CommandPalette() {
   const cluster = useClusterKinds(clusterId);
   const systemId = cluster?.system?.id;
   const classes = useMemo(() => cluster?.kinds?.map((k) => k.resourceClass), [cluster?.kinds]);
-  const { canAnywhere, loading: grantsLoading } = useCan();
+  const { can, canAnywhere, loading: grantsLoading } = useCan();
   const [query, setQuery] = useState('');
   const [debounced] = useDebouncedValue(query.trim(), 200);
   const [opened, setOpened] = useState(false);
@@ -93,25 +94,44 @@ export function CommandPalette() {
       });
     }
 
-    out.push({
-      group: 'Console',
-      actions: [
-        {
-          id: 'toggle-auto-refresh',
-          label: paused ? 'Resume auto-refresh' : 'Pause auto-refresh',
-          description: paused
-            ? 'Start refetching on the usual interval again'
-            : 'Stop refetching until you resume; does not survive a reload',
-          onClick: () => setPollingPaused(!isPollingPaused()),
-        },
-        { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
-        {
-          id: 'toggle-table-density',
-          label: densityToggleLabel(density),
-          onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),
-        },
-      ],
-    });
+    out.push(
+      {
+        group: 'Console',
+        actions: [
+          {
+            id: 'toggle-auto-refresh',
+            label: paused ? 'Resume auto-refresh' : 'Pause auto-refresh',
+            description: paused
+              ? 'Start refetching on the usual interval again'
+              : 'Stop refetching until you resume; does not survive a reload',
+            onClick: () => setPollingPaused(!isPollingPaused()),
+          },
+          { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
+          {
+            id: 'toggle-table-density',
+            label: densityToggleLabel(density),
+            onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),
+          },
+        ],
+      },
+      // The estate's pages, from any page: an operator in a cluster reaches Settings or Approvals without leaving
+      // through the switcher first (ADR-0235).
+      {
+        group: 'Estate',
+        actions: estateNavGroups(features).flatMap((group) =>
+          group.items.map((item): SpotlightActionData => {
+            const { search, disabledReason } = estateAccess(item, (permission) => can(permission), grantsLoading);
+            return {
+              id: `estate-${item.path || 'dashboard'}`,
+              label: item.label,
+              description: disabledReason ? `Unavailable: ${disabledReason}` : undefined,
+              disabled: Boolean(disabledReason),
+              onClick: () => navigate({ to: `/${item.path}`, search: search as never }),
+            };
+          }),
+        ),
+      },
+    );
 
     // The views under the rail's own groups, so a view is found where the rail shows it.
     if (clusterId) {
@@ -148,6 +168,7 @@ export function CommandPalette() {
     classes,
     contributed,
     recents,
+    can,
     canAnywhere,
     grantsLoading,
   ]);

@@ -35,8 +35,8 @@ export interface SlotProps {
   'shell.header': object;
   /** In the sidebar, above the open cluster's views: how the operator moves between clusters. */
   'shell.navbar': { collapsed: boolean };
-  /** The landing page, when no cluster is open. */
-  'home.estate': object;
+  /** The estate's Dashboard, the landing page (ADR-0235). */
+  'estate.dashboard': object;
   /** Above every view of a cluster: what identifies it, and what needs saying about its state. */
   'cluster.header': { clusterId: string };
   /** Below a passing registration check: what the enabled features added to it, by feature id. */
@@ -77,8 +77,10 @@ export interface SlotProps {
   'flow.selection.panels': { clusterId: string; subscription: ResourceRef; range: MetricRange };
   /** Inside a box on the topology graph, after its name. `nodeIds` are the broker endpoints the box stands for. */
   'topology.node.marks': { clusterId: string; nodeIds: string[] };
-  /** A section of a cluster's Settings page, under the contribution's title. */
+  /** A section of a cluster's Settings page, under the contribution's title: only what is about that cluster (ADR-0235). */
   'settings.sections': { clusterId: string };
+  /** A section of the estate's Settings page, under the contribution's title: what applies to the whole installation. */
+  'estate.settings.sections': object;
   /** A tab of a cluster's Routes page, after Routes, labelled with the contribution's title; its id is the tab's `?tab=`. */
   'routes.tabs': { clusterId: string };
   /**
@@ -128,18 +130,26 @@ export interface SlotProps {
 export type SlotName = keyof SlotProps;
 
 /**
- * The closed, ordered headings a Settings page groups its tabs under, in the order an operator's
- * reach widens: their own preferences, then what is shared across Rahdar, then this cluster, then
- * what plugins added. Adding one is a kernel change, like a navigation group (ADR-0070).
+ * The closed, ordered headings a cluster's Settings page groups its sections under: what is about this cluster,
+ * then what plugins added. Adding one is a kernel change, like a navigation group (ADR-0070, ADR-0235).
  */
-export const SETTINGS_GROUPS = [
-  { id: 'personal', label: 'Yours' },
-  { id: 'rahdar', label: 'Rahdar' },
+export const CLUSTER_SETTINGS_GROUPS = [
   { id: 'cluster', label: 'This cluster' },
   { id: 'plugins', label: 'Plugins' },
 ] as const;
 
-export type SettingsGroupId = (typeof SETTINGS_GROUPS)[number]['id'];
+export type ClusterSettingsGroupId = (typeof CLUSTER_SETTINGS_GROUPS)[number]['id'];
+
+/**
+ * The closed, ordered headings the estate's Settings page groups its sections under: what Rahdar shares across
+ * the installation, then what plugins added (ADR-0235).
+ */
+export const ESTATE_SETTINGS_GROUPS = [
+  { id: 'rahdar', label: 'Rahdar' },
+  { id: 'plugins', label: 'Plugins' },
+] as const;
+
+export type EstateSettingsGroupId = (typeof ESTATE_SETTINGS_GROUPS)[number]['id'];
 
 /**
  * The closed, ordered headings the Administration page groups its tabs under: who may do what, what
@@ -164,8 +174,9 @@ export interface SlotContribution<P> {
   /** The heading or tab label, in the slots that show one. */
   title?: string;
   /**
-   * The heading its tab sits under, in the grouped slots: a `SettingsGroupId` for `settings.sections`
-   * (listed under Plugins without one), and an `AdminGroupId`, required, for `admin.tabs`.
+   * The heading its tab sits under, in the grouped slots: a `ClusterSettingsGroupId` for `settings.sections` and an
+   * `EstateSettingsGroupId` for `estate.settings.sections` (each listed under Plugins without one), and an
+   * `AdminGroupId`, required, for `admin.tabs`.
    */
   group?: string;
   /**
@@ -182,8 +193,10 @@ export interface SlotContribution<P> {
 type SlotGroup<K extends SlotName> = K extends 'admin.tabs'
   ? { group: AdminGroupId }
   : K extends 'settings.sections'
-    ? { group?: SettingsGroupId }
-    : object;
+    ? { group?: ClusterSettingsGroupId }
+    : K extends 'estate.settings.sections'
+      ? { group?: EstateSettingsGroupId }
+      : object;
 
 /** One contribution to the named slot, with the heading that slot groups it under. */
 export type SlotEntry<K extends SlotName> = SlotContribution<SlotProps[K]> & SlotGroup<K>;

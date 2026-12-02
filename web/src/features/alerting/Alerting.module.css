@@ -74,3 +74,15 @@
 .start {
   align-self: flex-start;
 }
+
+/* The header's firing total is a way to the estate's Alerts: the badge is the link, with the focus ring around it. */
+.firingTotal {
+  display: inline-flex;
+  border-radius: var(--mantine-radius-sm);
+  text-decoration: none;
+}
+
+.firingTotal:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}

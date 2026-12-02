@@ -48,7 +48,7 @@ function mockEmptySubscriptions() {
     http.get(/\/api\/v1\/clusters\/.*\/subscriptions/, () =>
       HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 50 }),
     ),
-    http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     // The cluster switcher groups clusters by environment (authorization spec).
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
     // The command palette lists the views of the installation's enabled features.
@@ -151,7 +151,7 @@ describe('RootLayout in a narrow window', () => {
 describe('RootLayout user menu', () => {
   afterEach(() => navigate.mockClear());
 
-  it('shows the username, an Administration link for an admin, and logs out', async () => {
+  it('shows the username and logs out', async () => {
     mockAuthenticated();
     mockEmptySubscriptions();
     server.use(
@@ -163,7 +163,6 @@ describe('RootLayout user menu', () => {
 
     await user.click(await screen.findByRole('button', { name: 'User menu' }));
     expect(await screen.findByText('test-user')).toBeInTheDocument();
-    expect(await screen.findByText('Administration')).toBeInTheDocument();
 
     await user.click(await screen.findByText('Log out'));
 
@@ -259,7 +258,7 @@ describe('RootLayout break-glass banner', () => {
   });
 });
 
-describe('RootLayout outside any cluster', () => {
+describe('RootLayout on an estate page', () => {
   afterEach(() => {
     place.pathname = '/clusters/c1/subscriptions';
     place.clusterId = 'c1';
@@ -274,18 +273,21 @@ describe('RootLayout outside any cluster', () => {
     server.use(http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))));
   }
 
-  it('has no sidebar, and offers to open a cluster when there is no place to go back to', async () => {
+  it('shows the estate sidebar, with no cluster views, and the trail from the estate', async () => {
     outside('/inbox');
     renderWithProviders(<RootLayout />);
 
-    const where = await screen.findByRole('navigation', { name: 'Where you are' });
-    expect(screen.queryByRole('button', { name: 'Collapse sidebar' })).not.toBeInTheDocument();
+    const estate = await screen.findByRole('navigation', { name: 'Estate' });
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Cluster views' })).not.toBeInTheDocument();
-    expect(within(where).getByRole('link', { name: 'Open a cluster' })).toHaveAttribute('href', '/');
-    expect(within(where).getByText('Inbox')).toHaveAttribute('aria-current', 'page');
+    expect(within(estate).getByRole('group', { name: 'Activity' })).toBeInTheDocument();
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Estate' })).toHaveAttribute('href', '/');
+    expect(within(trail).getByText('Inbox')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Where you are' })).not.toBeInTheDocument();
   });
 
-  it('leads straight back to the cluster view the operator came from', async () => {
+  it('takes the brand to the estate, wherever the operator last was', async () => {
     localStorage.setItem(
       'as:last-place',
       JSON.stringify({
@@ -299,17 +301,17 @@ describe('RootLayout outside any cluster', () => {
     outside('/admin');
     renderWithProviders(<RootLayout />);
 
-    const back = await screen.findByRole('link', { name: 'Back to prod-emea · Subscriptions' });
-    expect(back).toHaveAttribute('href', '/clusters/c1/subscriptions');
+    await screen.findByRole('navigation', { name: 'Estate' });
+    expect(screen.getByRole('banner').querySelector('a')).toHaveAttribute('href', '/');
   });
 
-  it('keeps the sidebar on a cluster page, with no line above it', async () => {
+  it('keeps the cluster sidebar on a cluster page, with no estate entries', async () => {
     mockAuthenticated();
     mockEmptySubscriptions();
     server.use(http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))));
     renderWithProviders(<RootLayout />);
 
     expect(await screen.findByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Where you are' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Estate' })).not.toBeInTheDocument();
   });
 });

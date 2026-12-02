@@ -48,15 +48,14 @@ const features: RahdarFeature[] = [
     id: 'settings',
     routes: { root: [route, elsewhere] },
     slots: {
-      'settings.sections': [
+      'estate.settings.sections': [
         {
           id: 'credentials',
           order: 40,
-          group: 'cluster',
+          group: 'rahdar',
           title: 'Broker credentials',
           Component: section('Rotate them'),
         },
-        { id: 'display', order: 10, group: 'personal', title: 'Display', Component: section('Yours alone') },
         { id: 'health', order: 30, group: 'rahdar', title: 'Rahdar health', Component: section('Watching itself') },
         { id: 'from-a-plugin', order: 5, title: 'Plugin notes', Component: section('A plugin section') },
       ],
@@ -184,7 +183,7 @@ describe('the Settings page', () => {
       ),
       http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-      http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/manifest', () =>
         HttpResponse.json(manifestView([], { plugins: [pluginEntry('acme', { title: 'Acme notes' })] })),
       ),
@@ -200,10 +199,10 @@ describe('the Settings page', () => {
     const list = await screen.findByRole('navigation', { name: 'Settings sections' });
     await waitFor(() =>
       expect(list.textContent).toBe(
-        'YoursDisplayRahdarAuditMCP serverScrapeRahdar healthThis clusterBroker credentialsPluginsAcme notesPlugin notes',
+        'RahdarAuditMCP serverScrapeRahdar healthBroker credentialsPluginsAcme notesPlugin notes',
       ),
     );
-    expect(screen.getByText('Yours alone')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Batch size')).toBeInTheDocument();
   });
 
   it('is one page: a single h1, and each open section is an h2', async () => {
@@ -243,7 +242,7 @@ describe('the Settings page', () => {
     serve();
     renderAppAt('/settings-under-test?tab=gone', features);
 
-    expect(await screen.findByText('Yours alone')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Batch size')).toBeInTheDocument();
   });
 
   it('is reached with Tab and opens a section with Enter, focusing its section', async () => {
@@ -251,17 +250,17 @@ describe('the Settings page', () => {
     renderAppAt('/settings-under-test', features);
     const user = userEvent.setup();
 
-    const first = await screen.findByRole('link', { name: 'Display' });
-    await screen.findByRole('link', { name: 'Audit' });
+    const first = await screen.findByRole('link', { name: 'Audit' });
+    await screen.findByRole('link', { name: 'MCP server' });
     first.focus();
     await user.tab();
-    expect(screen.getByRole('link', { name: 'Audit' })).toHaveFocus();
-    expect(screen.getByText('Yours alone')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'MCP server' })).toHaveFocus();
+    expect(screen.getByLabelText('Batch size')).toBeInTheDocument();
 
     await user.keyboard('{Enter}');
-    const panel = await screen.findByRole('group', { name: 'Audit' });
+    const panel = await screen.findByRole('group', { name: 'MCP server' });
     await waitFor(() => expect(panel).toHaveFocus());
-    expect(within(panel).getByRole('heading', { level: 2, name: 'Audit' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { level: 2, name: 'MCP server' })).toBeInTheDocument();
   });
 
   it('searches every category, lists only those that match with their counts, and keeps the search in the address', async () => {
@@ -296,7 +295,7 @@ describe('the Settings page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     await waitFor(() => expect(router.state.location.search).toEqual({}));
-    expect(await screen.findByRole('link', { name: 'Display' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Broker credentials' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('');
   });
 
@@ -600,7 +599,7 @@ describe('the Settings page', () => {
 
     const panel = await screen.findByRole('group', { name: 'Configuration' });
     expect(await within(panel).findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Display' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Broker credentials' })).toBeInTheDocument();
   });
 });
 

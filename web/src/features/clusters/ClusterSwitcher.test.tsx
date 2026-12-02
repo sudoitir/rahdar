@@ -97,7 +97,7 @@ function mockApi(clusters: ClusterSummary[] = SMALL, { latency = 0 }: { latency?
       return HttpResponse.json(paged(clusters));
     }),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged(ENVIRONMENTS))),
-    http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     // Whatever a view of the open cluster asks for: the switcher is what is under test, not the view.
     http.all('*/api/v1/clusters/*', () =>
       HttpResponse.json({ status: 404, title: 'Not found', detail: 'Not stubbed' }, { status: 404 }),
@@ -109,13 +109,35 @@ describe('ClusterSwitcher', () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('says "Choose a cluster" outside a cluster, in the same row it shows one in', async () => {
+  it('says "All clusters" on an estate page, in the same row it shows a cluster in', async () => {
     mockApi();
-    // A cluster address that names no cluster: the shell has no sidebar outside clusters, so this is the way to one with no cluster chosen.
-    renderAppAt('/clusters/unknown-id/topology');
+    renderAppAt('/inbox');
 
-    const trigger = await screen.findByRole('button', { name: 'Choose a cluster' });
+    const trigger = await screen.findByRole('button', { name: /All clusters/ });
+    expect(trigger).toHaveTextContent('All clusters');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens a cluster from the estate where the operator last left it', async () => {
+    mockApi();
+    localStorage.setItem(
+      'as:last-place',
+      JSON.stringify({
+        clusterId: 'c1',
+        clusterName: 'prod-emea',
+        label: 'Subscriptions',
+        to: '/clusters/c1/subscriptions',
+        search: { q: 'orders' },
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderAppAt('/inbox', [QUEUES]);
+
+    await user.click(await screen.findByRole('button', { name: /All clusters/ }));
+    await user.click(await screen.findByRole('option', { name: /prod-emea/ }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/clusters/c1/subscriptions'));
+    expect(router.state.location.search).toEqual({ q: 'orders' });
   });
 
   it('shows the open cluster with its environment, its health in words and its node count', async () => {

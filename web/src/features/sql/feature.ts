@@ -54,7 +54,7 @@ export const sqlFeature = defineFeature({
       {
         id: 'sql-index',
         order: 60,
-        group: 'rahdar',
+        group: 'cluster',
         system: 'artemis',
         title: 'Message index',
         Component: IndexSection,

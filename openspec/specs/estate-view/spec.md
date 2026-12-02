@@ -6,11 +6,11 @@ TBD - created by archiving change 19d-broker-neutral-surface. Update Purpose aft
 ## Requirements
 
 ### Requirement: An estate view across systems
-The UI SHALL show clusters of every connected system side by side on its landing page, with comparable health, and a list of subscriptions across them. Shared screens SHALL use role nouns, with each row's native kind label, except that a Kafka cluster's subscriptions page SHALL be headed by the driver's plural "Groups on topics". The estate table, which lists every system together, SHALL keep the role noun "Subscriptions". An action a system cannot perform SHALL appear disabled with the reason from the capability model, never hidden without explanation and never failing after the click. System-only screens SHALL appear only for clusters of that system.
+The UI SHALL list clusters of every connected system side by side on the estate's Clusters page with comparable health, and their subscriptions together on the Dashboard, the landing page, headed "Subscriptions" with each row's native kind. A Kafka cluster's own subscriptions page SHALL be headed "Groups on topics". An action a system cannot perform SHALL appear disabled with the capability model's reason. System-only screens SHALL appear only for clusters of that system.
 
 #### Scenario: A mixed estate
-- **WHEN** an operator opens the estate view with an Artemis cluster and a cluster of another system
-- **THEN** both are listed with comparable health from their conditions, and the subscriptions table shows rows from both with their native kinds
+- **WHEN** an operator opens the Clusters page with an Artemis cluster and a cluster of another system registered
+- **THEN** both are listed with comparable health from their conditions, and the Dashboard's subscriptions table shows rows from both with their native kinds
 
 #### Scenario: An action the system cannot perform
 - **WHEN** an operator selects a message on a system that cannot move messages
@@ -21,19 +21,19 @@ The UI SHALL show clusters of every connected system side by side on its landing
 - **THEN** the shown reason is the first of: the kind lacks the verb, a capability is unavailable, a permission is missing, and a missing permission names the permission
 
 #### Scenario: An empty estate
-- **WHEN** an operator with no registered cluster opens the estate view
-- **THEN** it explains that a cluster is a set of brokers of one system and offers to register one
+- **WHEN** an operator with no registered cluster opens the Dashboard or the Clusters page
+- **THEN** each explains that a cluster is a set of brokers of one system and offers to register one
 
 #### Scenario: A cluster that cannot be reached
 - **WHEN** one cluster of the estate cannot be reached
-- **THEN** its row states that in words and the rest of the estate is shown, and its subscriptions are noted as unavailable rather than the page failing
+- **THEN** its row on the Clusters page states that in words and the rest of the estate is shown, and its subscriptions on the Dashboard are noted as unavailable rather than the page failing
 
 #### Scenario: A filter that matches nothing
 - **WHEN** an operator filters the subscriptions so that none match
 - **THEN** the table states that no subscriptions match the filter and offers to clear it, distinct from an estate that has none
 
 #### Scenario: Only what the caller may read
-- **WHEN** a team member opens the estate view
+- **WHEN** a team member opens the Dashboard and the Clusters page
 - **THEN** the clusters and subscriptions listed are only those the member may read
 
 #### Scenario: A system-only screen is absent elsewhere

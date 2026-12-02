@@ -1,27 +1,38 @@
 import { Anchor, Breadcrumbs, Text } from '@mantine/core';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 
 import { useCurrentView } from '../nav/currentView.ts';
+import { useEstateView } from '../nav/estateNav.ts';
 import { useTitleParts } from './pageTitle.ts';
 import classes from './Breadcrumb.module.css';
 
 /**
- * Where the operator is inside a cluster (ADR-0109): cluster › group › view › open resource. The
- * last crumb is the current page, at text colour; the ones before it that are places are dimmed links
- * back to them, and a group, which is not a place, is dimmed text.
+ * Where the operator is (ADR-0109, ADR-0235), starting at the estate: Estate › cluster › group › view › open
+ * resource inside a cluster, and Estate › group › page › open resource everywhere else. The last crumb is the
+ * current page, at text colour; the ones before it that are places are dimmed links back to them, and a group,
+ * which is not a place, is dimmed text.
  */
 export function Breadcrumb() {
   const view = useCurrentView();
+  const estate = useEstateView();
   const { cluster, resource } = useTitleParts();
-  if (!view) return null;
-  // Until the cluster's name arrives the line keeps its height and stays empty, so the trail appears
-  // whole instead of sliding when a placeholder name is replaced.
-  if (!cluster) return <div className={classes.line} aria-hidden="true" />;
-
-  const crumbs: { label: string; to?: string }[] = [{ label: cluster, to: `/clusters/${view.clusterId}` }];
-  if (view.item) {
-    if (view.groupLabel) crumbs.push({ label: view.groupLabel });
-    crumbs.push({ label: view.item.label, to: `/clusters/${view.clusterId}/${view.item.path}` });
+  const { pathname } = useLocation();
+  const crumbs: { label: string; to?: string }[] = [{ label: 'Estate', to: '/' }];
+  if (view) {
+    // Until the cluster's name arrives the line keeps its height and stays empty, so the trail appears
+    // whole instead of sliding when a placeholder name is replaced.
+    if (!cluster) return <div className={classes.line} aria-hidden="true" />;
+    crumbs.push({ label: cluster, to: `/clusters/${view.clusterId}` });
+    if (view.item) {
+      if (view.groupLabel) crumbs.push({ label: view.groupLabel });
+      crumbs.push({ label: view.item.label, to: `/clusters/${view.clusterId}/${view.item.path}` });
+    }
+  } else if (estate?.item) {
+    if (estate.groupLabel) crumbs.push({ label: estate.groupLabel });
+    crumbs.push({ label: estate.item.label, to: `/${estate.item.path}` });
+  } else if (pathname === '/account') {
+    // The account is reached from the user menu, not the sidebar, but is still a place in the estate.
+    crumbs.push({ label: 'Account', to: '/account' });
   }
   if (resource) crumbs.push({ label: resource });
 

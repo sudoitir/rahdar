@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { paged } from '../../kernel/api/paging.ts';
@@ -22,7 +22,7 @@ describe('RegisterClusterPage', () => {
       ),
       http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-      http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     );
   });
 
@@ -34,8 +34,11 @@ describe('RegisterClusterPage', () => {
     expect(screen.queryByLabelText(/Broker management URL/)).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Apache Kafka/ })).toBeChecked();
     expect(router.state.location.pathname).toBe('/clusters/new');
-    // The way back, not a sidebar for a cluster that is not open.
-    expect(screen.getByRole('navigation', { name: 'Where you are' })).toBeInTheDocument();
+    // An estate page, under Clusters: the estate's sidebar and its trail, not a cluster's views.
+    const estate = screen.getByRole('navigation', { name: 'Estate' });
+    expect(within(estate).getByRole('link', { name: 'Clusters' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Cluster views' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Clusters')).toBeInTheDocument();
   });
 
   it('shows the Artemis form for Artemis, with no bootstrap field', async () => {

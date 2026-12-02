@@ -10,16 +10,21 @@ import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
 import io.github.sudoitir.rahdar.kernel.core.HistoryPage;
 import io.github.sudoitir.rahdar.kernel.core.ReadRouting;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.core.Routed;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,6 +52,7 @@ public class AlertService {
     private final ActorResolver actors;
     private final HeavyRequests heavy;
     private final ReadRouting routing;
+    private final ClusterDirectory directory;
 
     /** A page of the history: a few at once per user, the page size at most, and the database's 30 s. */
     static final HeavyRequests.Endpoint HISTORY =
@@ -55,9 +61,54 @@ public class AlertService {
     @Transactional(readOnly = true)
     public List<AlertFiringView> firingNow(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_READ);
+        return views(openOf(clusterId, perm.can(AlertPermissions.ALERT_READ)));
+    }
+
+    /**
+     * Every open firing, newest first, of each cluster the caller may read alerts on, filtered as that
+     * cluster's own list is, and the installation's for a caller with the global grant. {@code clusterId}
+     * narrows it to one cluster (and leaves the installation's out); a cluster the caller may not read alerts on,
+     * registered or not, is refused as not found, never answered as empty. A caller who may read alerts nowhere is refused.
+     */
+    @Transactional(readOnly = true)
+    public List<AlertFiringView> firingAcrossClusters(UUID clusterId) {
+        boolean installation = perm.can(AlertPermissions.ALERT_READ);
+        List<UUID> readable = directory.clusters().stream()
+                .map(RegisteredCluster::getId)
+                .filter(id -> perm.can(id, AlertPermissions.ALERT_READ))
+                .toList();
+        if (readable.isEmpty() && !installation) {
+            throw new ResourceForbiddenException(
+                    AlertPermissions.ALERT_READ,
+                    "cluster",
+                    "any",
+                    "Listing firing alerts needs the " + AlertPermissions.ALERT_READ
+                            + " permission on a cluster or installation-wide.");
+        }
+        List<AlertFiringEntity> open = new ArrayList<>();
+        if (clusterId == null) {
+            readable.forEach(id -> open.addAll(openOf(id, false)));
+            if (installation) {
+                open.addAll(firingRepo.findByClusterIdIsNullAndResolvedAtIsNullOrderByStartedAtDesc());
+            }
+        } else if (readable.contains(clusterId)) {
+            open.addAll(openOf(clusterId, false));
+        } else {
+            // Refused as the cluster's own alerts screen refuses it, and the same for an id nobody registered: an
+            // empty list would say nothing fires there, and two different answers would say which clusters exist.
+            clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_READ);
+        }
+        open.sort(Comparator.comparing(AlertFiringEntity::getStartedAt).reversed());
+        return views(open);
+    }
+
+    /** A cluster's open firings the caller may see, and the installation's too when {@code installation}. */
+    private List<AlertFiringEntity> openOf(UUID clusterId, boolean installation) {
         boolean everything = clusterAccess.holds(clusterId, Permissions.SUBSCRIPTION_READ);
-        List<AlertFiringEntity> open = firingRepo.findOpenVisible(
-                clusterId, perm.can(AlertPermissions.ALERT_READ), everything, visibleRuleIds(clusterId, everything));
+        return firingRepo.findOpenVisible(clusterId, installation, everything, visibleRuleIds(clusterId, everything));
+    }
+
+    private List<AlertFiringView> views(List<AlertFiringEntity> open) {
         Map<UUID, String> names = ruleNames(open);
         return open.stream()
                 .map(f -> mapper.firing(f, names.get(f.getRuleId())))

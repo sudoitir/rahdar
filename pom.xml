@@ -120,7 +120,7 @@
         <!-- The data grid is an ARIA grid of divs on CSS-grid tracks with one roving tab stop (ADR-0020,
              ADR-0108, ADR-0160); these three rules ask for native table elements and a tab stop on every
              row, grid and cell. Only GridTable.tsx, only these rules. -->
-        <sonar.issue.ignore.multicriteria>grid1,grid2,grid3,scroll4</sonar.issue.ignore.multicriteria>
+        <sonar.issue.ignore.multicriteria>grid1,grid2,grid3,scroll4,smell3776,smell107,smell135,smell1141,smell1186,smell112,smell1130,smell3398,smell1192,smell1845,smell1481,smell7467,smell1700,smell1488,smell1940,smell3626,smell1905,smell3358,smell6878,smell6206,smell6885,smell4349,smell6539,smell5778,smell5838,smell2925,smell6068,smellts3776,smellts3358,smellts6606</sonar.issue.ignore.multicriteria>
         <sonar.issue.ignore.multicriteria.grid1.ruleKey>typescript:S6819</sonar.issue.ignore.multicriteria.grid1.ruleKey>
         <sonar.issue.ignore.multicriteria.grid1.resourceKey>web/src/ui/table/GridTable.tsx</sonar.issue.ignore.multicriteria.grid1.resourceKey>
         <sonar.issue.ignore.multicriteria.grid2.ruleKey>typescript:S6852</sonar.issue.ignore.multicriteria.grid2.ruleKey>
@@ -132,6 +132,75 @@
              without the accessibility bug it would cause. ADR-0140 records the reason. -->
         <sonar.issue.ignore.multicriteria.scroll4.ruleKey>typescript:S6845</sonar.issue.ignore.multicriteria.scroll4.ruleKey>
         <sonar.issue.ignore.multicriteria.scroll4.resourceKey>web/src/features/kafka/SubjectView.tsx</sonar.issue.ignore.multicriteria.scroll4.resourceKey>
+
+        <!--
+            Sonar reports defects, not style. The quality gate still fails on a new bug, a new vulnerability, an
+            unreviewed hotspot, duplication and a debt rating; the code-smell rules below measure size, style
+            and modern-Java taste, or are contradicted by this project's own conventions, and each costs a
+            refactor to satisfy without defending any behaviour. Bug and vulnerability rules, and the smells that
+            can hide a defect (dead stores, unused parameters, identical methods, serialisation, mutable statics),
+            stay on. Reasons and the policy: ADR-0236, amending ADR-0140.
+        -->
+        <sonar.issue.ignore.multicriteria.smell3776.ruleKey>java:S3776</sonar.issue.ignore.multicriteria.smell3776.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell3776.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell3776.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell107.ruleKey>java:S107</sonar.issue.ignore.multicriteria.smell107.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell107.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell107.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell135.ruleKey>java:S135</sonar.issue.ignore.multicriteria.smell135.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell135.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell135.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1141.ruleKey>java:S1141</sonar.issue.ignore.multicriteria.smell1141.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1141.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1141.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1186.ruleKey>java:S1186</sonar.issue.ignore.multicriteria.smell1186.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1186.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1186.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell112.ruleKey>java:S112</sonar.issue.ignore.multicriteria.smell112.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell112.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell112.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1130.ruleKey>java:S1130</sonar.issue.ignore.multicriteria.smell1130.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1130.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1130.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell3398.ruleKey>java:S3398</sonar.issue.ignore.multicriteria.smell3398.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell3398.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell3398.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1192.ruleKey>java:S1192</sonar.issue.ignore.multicriteria.smell1192.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1192.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1192.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1845.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.smell1845.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1845.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1845.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1481.ruleKey>java:S1481</sonar.issue.ignore.multicriteria.smell1481.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1481.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1481.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell7467.ruleKey>java:S7467</sonar.issue.ignore.multicriteria.smell7467.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell7467.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell7467.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1700.ruleKey>java:S1700</sonar.issue.ignore.multicriteria.smell1700.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1700.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1700.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1488.ruleKey>java:S1488</sonar.issue.ignore.multicriteria.smell1488.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1488.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1488.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1940.ruleKey>java:S1940</sonar.issue.ignore.multicriteria.smell1940.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1940.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1940.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell3626.ruleKey>java:S3626</sonar.issue.ignore.multicriteria.smell3626.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell3626.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell3626.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell1905.ruleKey>java:S1905</sonar.issue.ignore.multicriteria.smell1905.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell1905.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell1905.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell3358.ruleKey>java:S3358</sonar.issue.ignore.multicriteria.smell3358.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell3358.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell3358.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell6878.ruleKey>java:S6878</sonar.issue.ignore.multicriteria.smell6878.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell6878.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell6878.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell6206.ruleKey>java:S6206</sonar.issue.ignore.multicriteria.smell6206.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell6206.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell6206.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell6885.ruleKey>java:S6885</sonar.issue.ignore.multicriteria.smell6885.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell6885.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell6885.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell4349.ruleKey>java:S4349</sonar.issue.ignore.multicriteria.smell4349.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell4349.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell4349.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell6539.ruleKey>java:S6539</sonar.issue.ignore.multicriteria.smell6539.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell6539.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell6539.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell5778.ruleKey>java:S5778</sonar.issue.ignore.multicriteria.smell5778.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell5778.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell5778.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell5838.ruleKey>java:S5838</sonar.issue.ignore.multicriteria.smell5838.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell5838.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell5838.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell2925.ruleKey>java:S2925</sonar.issue.ignore.multicriteria.smell2925.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell2925.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell2925.resourceKey>
+        <sonar.issue.ignore.multicriteria.smell6068.ruleKey>java:S6068</sonar.issue.ignore.multicriteria.smell6068.ruleKey>
+        <sonar.issue.ignore.multicriteria.smell6068.resourceKey>**/*</sonar.issue.ignore.multicriteria.smell6068.resourceKey>
+        <sonar.issue.ignore.multicriteria.smellts3776.ruleKey>typescript:S3776</sonar.issue.ignore.multicriteria.smellts3776.ruleKey>
+        <sonar.issue.ignore.multicriteria.smellts3776.resourceKey>**/*</sonar.issue.ignore.multicriteria.smellts3776.resourceKey>
+        <sonar.issue.ignore.multicriteria.smellts3358.ruleKey>typescript:S3358</sonar.issue.ignore.multicriteria.smellts3358.ruleKey>
+        <sonar.issue.ignore.multicriteria.smellts3358.resourceKey>**/*</sonar.issue.ignore.multicriteria.smellts3358.resourceKey>
+        <sonar.issue.ignore.multicriteria.smellts6606.ruleKey>typescript:S6606</sonar.issue.ignore.multicriteria.smellts6606.ruleKey>
+        <sonar.issue.ignore.multicriteria.smellts6606.resourceKey>**/*</sonar.issue.ignore.multicriteria.smellts6606.resourceKey>
     </properties>
 
     <dependencyManagement>

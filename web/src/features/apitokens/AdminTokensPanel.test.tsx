@@ -106,7 +106,7 @@ describe('AdminTokensPanel', () => {
       http.get('*/api/v1/admin/tokens', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-      http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     );
     // The app's router, so the link to the account page is a real one.
     renderAppAt('/admin?tab=api-keys');

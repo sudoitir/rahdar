@@ -104,9 +104,9 @@
 }
 
 /* The strip above a page outside any cluster, level with that page's own padding. */
+/* The estate's trail sits where a cluster's does: on the page's start edge, a page gap above the page's h1. */
 .global {
-  padding-inline: var(--mantine-spacing-lg);
-  padding-block-start: var(--mantine-spacing-xs);
+  padding-block-end: var(--mantine-spacing-lg);
 }
 
 /* The palette's trigger reads as a search field, at the height of every other header control (28px,

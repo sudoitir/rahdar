@@ -13,6 +13,7 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 
 import { sameViewOn, useCurrentView } from '../../kernel/nav/currentView.ts';
+import { useLastPlace } from '../../kernel/shell/lastPlace.ts';
 import { useClusters, useEnvironments, type ClusterSummary, type EnvironmentView } from './api.ts';
 import { HEALTH_WORD } from './clusterHealth.ts';
 import styles from './ClusterSwitcher.module.css';
@@ -118,7 +119,7 @@ function Face({
     ) : (
       <>
         <span className={styles.text}>
-          <span className={styles.name}>Choose a cluster</span>
+          <span className={styles.name}>All clusters</span>
         </span>
         <IconSelector className={styles.icon} aria-hidden />
       </>
@@ -156,8 +157,9 @@ function Face({
 /**
  * The way between clusters (`shell.navbar`): one row of constant height showing the cluster the address
  * is under, opening a searchable list of every cluster, grouped by environment, with registration at its
- * end. Outside a cluster it says "Choose a cluster". Choosing one keeps the view (ADR-0109): comparing
- * Subscriptions on two clusters is a choice and a click.
+ * end. Outside a cluster it says "All clusters", and choosing a cluster opens the view and filters last left on it
+ * (ADR-0235). Inside one, choosing another keeps the view (ADR-0109): comparing Subscriptions on two clusters is
+ * a choice and a click.
  *
  * Collapsed to the rail it is the cluster's monogram, bordered in its environment's colour.
  */
@@ -165,6 +167,8 @@ export function ClusterSwitcher({ collapsed }: Readonly<{ collapsed: boolean }>)
   const clusters = useClusters();
   const environments = useEnvironments();
   const view = useCurrentView();
+  // From the estate, a cluster opens where the operator last left it.
+  const place = useLastPlace();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const combobox = useCombobox({
@@ -195,7 +199,7 @@ export function ClusterSwitcher({ collapsed }: Readonly<{ collapsed: boolean }>)
     cluster: current,
     environment: environments.data?.find((environment) => environment.id === current.environmentId) ?? null,
   };
-  let label = 'Choose a cluster';
+  let label = 'Switch cluster, now all clusters';
   if (entry) {
     const environment = entry.environment ? `${entry.environment.name}, ` : '';
     label = `Switch cluster, now ${entry.cluster.name}, ${environment}${HEALTH[entry.cluster.health].word}`;
@@ -210,6 +214,7 @@ export function ClusterSwitcher({ collapsed }: Readonly<{ collapsed: boolean }>)
     if (value === REGISTER) void navigate({ to: '/clusters/new' });
     else if (value === RETRY) void clusters.refetch();
     else if (value === ALL) void navigate({ to: '/' });
+    else if (!view && place?.clusterId === value) void navigate({ to: place.to, search: place.search as never });
     else void navigate({ to: sameViewOn(value, view, all.find((c) => c.id === value)?.system.id) });
   }
 

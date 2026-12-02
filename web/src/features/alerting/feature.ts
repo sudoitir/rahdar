@@ -3,10 +3,11 @@ import { createRoute } from '@tanstack/react-router';
 
 import { clusterKey } from '../../kernel/api/request.ts';
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
-import { clusterRoute } from '../../kernel/routing/roots.ts';
+import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
-import { FiringBadge } from './FiringBadge.tsx';
+import { estateAlertsSearch } from './estateAlertsSearch.ts';
+import { EstateFiringBadge, FiringBadge } from './FiringBadge.tsx';
 import { FiringNodeMark } from './FiringNodeMark.tsx';
 import { FiringTotal } from './FiringTotal.tsx';
 import { ChannelsSection } from './sections.tsx';
@@ -19,11 +20,30 @@ const alertsRoute = createRoute({
     raw.tab === 'firing' || raw.tab === 'history' || raw.tab === 'rules' ? { tab: raw.tab } : {},
 });
 
+/** The estate's Alerts: what is firing across every cluster the viewer may read (ADR-0235). */
+const estateAlertsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'alerts',
+  component: lazyFeatureView('alerting', () => import('./EstateAlertsView.tsx'), 'EstateAlertsView'),
+  validateSearch: estateAlertsSearch,
+});
+
 /** Alert rules, what is firing and its history, and the channels a firing is sent to. */
 export const alertingFeature = defineFeature({
   contract: CONTRACT,
   id: 'alerting',
-  routes: { cluster: [alertsRoute] },
+  routes: { root: [estateAlertsRoute], cluster: [alertsRoute] },
+  estateNav: [
+    {
+      group: 'overview',
+      order: 20,
+      label: 'Alerts',
+      icon: IconBell,
+      path: 'alerts',
+      hotkey: 'l',
+      Badge: EstateFiringBadge,
+    },
+  ],
   nav: [
     {
       group: 'observe',
@@ -39,7 +59,7 @@ export const alertingFeature = defineFeature({
   slots: {
     'shell.header': [{ id: 'alerting-firing-total', order: 10, Component: FiringTotal }],
     'topology.node.marks': [{ id: 'alerting-firing', order: 10, Component: FiringNodeMark }],
-    'settings.sections': [
+    'estate.settings.sections': [
       {
         id: 'alerting-channels',
         order: 70,

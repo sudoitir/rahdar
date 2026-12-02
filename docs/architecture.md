@@ -128,18 +128,22 @@ Every page is built from the shared page parts in `ui/` and every table is the o
 release.
 
 A feature's `feature.ts` calls `defineFeature` with what it contributes: routes under
-a kernel root, navigation entries in one of the kernel's fixed groups (observe,
-messaging, resources, configuration, activity), palette groups, stream topic
-handlers, and slot contributions. Slots are kernel-owned places another feature's
-component appears: `shell.header`, `shell.navbar`, `home.estate`, `cluster.header`,
+a kernel root, a cluster's navigation entries in one of the kernel's fixed groups (observe,
+messaging, resources, configuration, activity), the estate's navigation entries (`estateNav`) under
+its fixed headings (overview, messaging, activity, plugins, administration; ADR-0235), palette groups,
+stream topic handlers, and slot contributions. The shell shows the estate's sidebar on every page
+that is not about one cluster and the cluster's sidebar on a cluster's pages; an entry belongs to one
+of them. Slots are kernel-owned places another feature's
+component appears: `shell.header`, `shell.navbar`, `estate.dashboard`, `cluster.header`,
 `cluster.registration.afterProbe`, `subscription.detail.panels`, `subscriptions.selection`,
 `messages.selection`, `metrics.panels`, `flow.selection.panels`, `topology.node.marks`,
-`settings.sections`, `routes.tabs`, `admin.tabs`, `account.sections`. Row menus and links
+`settings.sections`, `estate.settings.sections`, `routes.tabs`, `admin.tabs`, `account.sections`. Row menus and links
 are slots too (ADR-0107): `<kind>.actions` for subscription, destination, connection, channel,
 consumer, producer, message, route and client, each item naming its section (Open, Copy,
 Operate, Destroy); and `<kind>.link` for subscription, destination, connection and channel, which
-plugins may not contribute. Two tab slots list their tabs under fixed, kernel-owned group
-headings: `settings.sections` under `SETTINGS_GROUPS` (a plugin's always under Plugins), and
+plugins may not contribute. Three tab slots list their tabs under fixed, kernel-owned group
+headings: a cluster's `settings.sections` under `CLUSTER_SETTINGS_GROUPS` and the estate's
+`estate.settings.sections` under `ESTATE_SETTINGS_GROUPS` (a plugin's always under Plugins), and
 `admin.tabs` under `ADMIN_GROUPS` (Access, Installation, Governance, Support), where every
 contribution, a plugin's included, names its group.
 

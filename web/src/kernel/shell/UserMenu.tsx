@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 
 import { useLogout, type MeView } from '../auth/api.ts';
-import { Can } from '../auth/Can.tsx';
 import { useSlot } from '../slots.ts';
 import { useDensity, type Density } from '../../ui/table/density.ts';
 import classes from './UserMenu.module.css';
@@ -13,7 +12,7 @@ export interface UserMenuProps {
 }
 
 /**
- * The signed-in user's identity, admin entry point, account page, display choices, and logout
+ * The signed-in user's identity, account page, display choices, and logout
  * (identity-and-sessions spec). The colour scheme (ADR-0159) and the table density (ADR-0162) are
  * chosen here, each as one of its values; the command palette offers both as actions too.
  */
@@ -43,21 +42,6 @@ export function UserMenu({ me }: Readonly<UserMenuProps>) {
               {me.username}
             </Text>
           </Menu.Label>
-          {/* A team admin has no use for the rest of Administration, so their entry opens the Teams tab. */}
-          <Can
-            permission="user:admin"
-            fallback={
-              <Can permission="team:admin">
-                <Menu.Item component={Link} to="/admin" search={{ tab: 'teams' } as never}>
-                  Administration
-                </Menu.Item>
-              </Can>
-            }
-          >
-            <Menu.Item component={Link} to="/admin">
-              Administration
-            </Menu.Item>
-          </Can>
           {/* Not wrapped in <Can>: every user has an account, and their own keys
             and password live there. */}
           <Menu.Item component={Link} to="/account">

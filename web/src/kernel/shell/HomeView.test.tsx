@@ -26,11 +26,11 @@ const features: RahdarFeature[] = [
     contract: CONTRACT,
     id: 'clusters',
     routes: { root: [route] },
-    slots: { 'home.estate': [{ id: 'prompt', order: 10, Component: () => <p>Register your first cluster</p> }] },
+    slots: { 'estate.dashboard': [{ id: 'prompt', order: 10, Component: () => <p>Register your first cluster</p> }] },
   }),
 ];
 
-describe('the landing page', () => {
+describe('the Dashboard', () => {
   beforeEach(() => {
     server.use(
       http.get('*/api/v1/auth/me', () =>
@@ -38,14 +38,14 @@ describe('the landing page', () => {
       ),
       http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-      http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     );
   });
 
   it('is one page with a single h1, and shows what the features contribute for it', async () => {
     renderAppAt('/home-under-test', features);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'All clusters' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByText('Register your first cluster')).toBeInTheDocument();
   });

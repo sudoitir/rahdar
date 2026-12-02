@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FEATURES } from './features.ts';
 import { matchView, sameViewOn } from '../kernel/nav/currentView.ts';
+import { matchEstate } from '../kernel/nav/estateNav.ts';
 
 describe('matchView (ADR-0109)', () => {
   it('does not take the registration page for a cluster called new', () => {
@@ -40,5 +41,20 @@ describe('sameViewOn', () => {
 
   it("opens the cluster's landing page when there is no view to keep", () => {
     expect(sameViewOn('c2', null)).toBe('/clusters/c2');
+  });
+});
+
+describe('the estate entry an address is under (ADR-0235)', () => {
+  it('is the Dashboard only at the root, and the longest matching entry elsewhere', () => {
+    expect(matchEstate('/', FEATURES)?.item?.label).toBe('Dashboard');
+    expect(matchEstate('/approvals/0193', FEATURES)?.item?.label).toBe('Approvals');
+    expect(matchEstate('/clusters/new', FEATURES)?.item?.label).toBe('Clusters');
+    expect(matchEstate('/clusters', FEATURES)).toMatchObject({ groupLabel: 'Overview' });
+    expect(matchEstate('/settings', FEATURES)).toMatchObject({ groupLabel: 'Administration' });
+    expect(matchEstate('/account', FEATURES)?.item).toBeUndefined();
+  });
+
+  it('is none inside a cluster', () => {
+    expect(matchEstate('/clusters/c1/settings', FEATURES)).toBeNull();
   });
 });

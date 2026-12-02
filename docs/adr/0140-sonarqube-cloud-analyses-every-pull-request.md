@@ -1,6 +1,6 @@
 # ADR-0140: SonarQube Cloud analyses every pull request
 
-- **Status**: accepted (amended by [ADR-0155](0155-dependabot-pull-requests-skip-the-sonar-analysis.md))
+- **Status**: accepted (amended by [ADR-0155](0155-dependabot-pull-requests-skip-the-sonar-analysis.md) and [ADR-0236](0236-sonar-reports-defects-not-style.md))
 - **Date**: 2026-09-30
 - **Deciders**: Mahdi Amirabdollahi
 

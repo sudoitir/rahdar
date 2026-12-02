@@ -5,6 +5,7 @@
 - **Deciders**: Mahdi Amirabdollahi
 - **Amends**: [ADR-0034](0034-collapsible-sidebar.md) (navigation gains groups)
 - **Depends on**: [ADR-0069](0069-kernel-plugin-modular-monolith.md), [ADR-0019](0019-openapi-generated-frontend-types.md)
+- **Amended by**: [ADR-0235](0235-an-estate-level-above-the-clusters-has-its-own-sidebar.md) (estate navigation headings, `estateNav`, the split settings slots)
 
 ## Context
 

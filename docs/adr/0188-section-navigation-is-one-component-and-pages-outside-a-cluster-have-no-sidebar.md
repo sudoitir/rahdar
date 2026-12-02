@@ -1,6 +1,6 @@
 # ADR-0188: Section navigation is one component, and pages outside a cluster have no sidebar
 
-- **Status**: accepted
+- **Status**: accepted; item 4 superseded by [ADR-0235](0235-an-estate-level-above-the-clusters-has-its-own-sidebar.md)
 - **Date**: 2026-10-09
 - **Deciders**: Mahdi Amirabdollahi
 - **Amends**: [ADR-0034](0034-collapsible-sidebar.md),

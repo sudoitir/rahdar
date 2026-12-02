@@ -17,13 +17,15 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { ClusterViewNav } from './ClusterViewNav.tsx';
 import { CommandPalette } from './CommandPalette.tsx';
 import { FreshnessBar } from './FreshnessBar.tsx';
-import { GlobalContext } from './GlobalContext.tsx';
+import { Breadcrumb } from './Breadcrumb.tsx';
+import { EstateNav } from './EstateNav.tsx';
 import { NavToggle } from './NavToggle.tsx';
 import { UserMenu } from './UserMenu.tsx';
 import { useNavCollapsed } from './useNavCollapsed.ts';
 import { useCurrentView } from '../nav/currentView.ts';
+import { useEstateView } from '../nav/estateNav.ts';
 import { useTitleParts } from './pageTitle.ts';
-import { recordLastPlace, useLastPlace } from './lastPlace.ts';
+import { recordLastPlace } from './lastPlace.ts';
 import { recordRecent } from './recents.ts';
 import { modShortcut } from '../keyboard/keys.ts';
 import { ShortcutsHelp } from '../keyboard/ShortcutsHelp.tsx';
@@ -34,8 +36,9 @@ const MAIN_ID = 'as-main';
 const PUBLIC_PATHS = new Set(['/login', '/change-password', '/enrol-second-factor']);
 
 /**
- * The desktop workspace chrome: a fixed header, the collapsible sidebar (the features' way between
- * clusters, then the open cluster's view nav, ADR-0034), and the routed detail column.
+ * The desktop workspace chrome: a fixed header, the collapsible sidebar, and the routed detail column. The
+ * sidebar is the level the address is on (ADR-0235): the cluster switcher, then the open cluster's views
+ * (ADR-0034) or, on every other page, the estate's entries.
  * Desktop-first: no phone or tablet layout (ADR-0164).
  *
  * The sidebar collapses to an icon rail rather than disappearing: `AppShell`'s
@@ -75,9 +78,15 @@ export function RootLayout() {
   // Every tab says what it holds (ADR-0109): an operator with six Rahdar tabs open finds the one
   // on prod's Subscriptions without opening each.
   const view = useCurrentView();
+  const estate = useEstateView();
   const titleParts = useTitleParts();
   useDocumentTitle(
-    [titleParts.resource, view?.item?.label, view ? titleParts.cluster : undefined, branding.productName]
+    [
+      titleParts.resource,
+      view?.item?.label ?? estate?.item?.label,
+      view ? titleParts.cluster : undefined,
+      branding.productName,
+    ]
       .filter(Boolean)
       .join(' · '),
   );
@@ -101,8 +110,7 @@ export function RootLayout() {
     record();
   }, [recentCluster, recentItem, recentLabel, location.pathname]);
 
-  // The last place in a cluster is what a page outside any cluster leads back to.
-  const lastPlace = useLastPlace();
+  // The last place in a cluster is where choosing that cluster from the estate returns.
   const placeCluster = view?.clusterId;
   const placeName = titleParts.cluster;
   const placeLabel = view?.item?.label ?? 'Topology';
@@ -140,11 +148,7 @@ export function RootLayout() {
   return (
     <AppShell
       header={{ height: 56 }}
-      navbar={
-        // A page outside any cluster has no sidebar: it would hold only a cluster picker, and the space
-        // is the page's. The way back to a cluster is the line above the page (`GlobalContext`).
-        clusterId ? { width: collapsed ? 'var(--as-nav-rail-w)' : 'var(--as-nav-w)', breakpoint: 0 } : undefined
-      }
+      navbar={{ width: collapsed ? 'var(--as-nav-rail-w)' : 'var(--as-nav-w)', breakpoint: 0 }}
       padding="lg"
       transitionDuration={0}
     >
@@ -154,7 +158,7 @@ export function RootLayout() {
       <AppShell.Header>
         <div className={styles.header}>
           <div className={styles.headerStart}>
-            <Link to={lastPlace?.to ?? '/'} search={lastPlace?.search as never} className={styles.brand}>
+            <Link to="/" className={styles.brand}>
               <img src="/favicon.svg" alt="" width={24} height={24} />
               <Text component="span" fw={600} truncate>
                 {branding.productName}
@@ -189,27 +193,30 @@ export function RootLayout() {
         </div>
       </AppShell.Header>
 
-      {clusterId ? (
-        <AppShell.Navbar id={NAVBAR_ID} p="sm">
-          <Tooltip.Group openDelay={350} closeDelay={80}>
-            <AppShell.Section grow component={ScrollArea}>
-              {navbar.map(({ id, Component }) => (
-                <Component key={id} collapsed={collapsed} />
-              ))}
-              {clusterId ? <ClusterViewNav clusterId={clusterId} collapsed={collapsed} /> : null}
-            </AppShell.Section>
-            <AppShell.Section className={styles.navFooter} data-collapsed={collapsed || undefined}>
-              <NavToggle collapsed={collapsed} forced={forced} onToggle={toggle} controls={NAVBAR_ID} />
-            </AppShell.Section>
-          </Tooltip.Group>
-        </AppShell.Navbar>
-      ) : null}
+      <AppShell.Navbar id={NAVBAR_ID} p="sm">
+        <Tooltip.Group openDelay={350} closeDelay={80}>
+          <AppShell.Section grow component={ScrollArea}>
+            {navbar.map(({ id, Component }) => (
+              <Component key={id} collapsed={collapsed} />
+            ))}
+            {clusterId ? (
+              <ClusterViewNav clusterId={clusterId} collapsed={collapsed} />
+            ) : (
+              <EstateNav collapsed={collapsed} />
+            )}
+          </AppShell.Section>
+          <AppShell.Section className={styles.navFooter} data-collapsed={collapsed || undefined}>
+            <NavToggle collapsed={collapsed} forced={forced} onToggle={toggle} controls={NAVBAR_ID} />
+          </AppShell.Section>
+        </Tooltip.Group>
+      </AppShell.Navbar>
 
       <AppShell.Main id={MAIN_ID} className={styles.main}>
         <BreakGlassBanner />
-        {clusterId || location.pathname === '/' ? null : (
+        {/* A cluster's layout draws its own trail beside the cluster's facts. */}
+        {clusterId ? null : (
           <div className={styles.global}>
-            <GlobalContext />
+            <Breadcrumb />
           </div>
         )}
         <Outlet />

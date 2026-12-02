@@ -3,7 +3,7 @@ name: rahdar-navigation-and-layout
 description: >
   Use when adding or changing navigation in Rahdar's web UI: a sidebar row, a group heading,
   a list of a page's sections (Settings, Administration, Configuration), the application shell, the
-  way back from a page outside a cluster, or when a section change makes the page jump, scroll to
+  estate sidebar on pages outside a cluster, or when a section change makes the page jump, scroll to
   the top, blink or show a spinner. Gives the one component to use, the geometry tokens, the scroll
   and focus rules, and the grep traps that found each bug before.
 ---
@@ -22,7 +22,8 @@ mistake below. Check your change against them.
 | A row in the sidebar or a section list | `NavItem` | `web/src/kernel/shell/NavItem.tsx` |
 | A heading over rows | `NavGroup` | `NavGroup.tsx` |
 | A page's sections, one open at a time | `SectionNav` (groups of `{id, title, panel, aside?, preload?}`) | `SectionNav.tsx` |
-| The way back on a page outside a cluster | `GlobalContext`, `lastPlace` | `GlobalContext.tsx`, `lastPlace.ts` |
+| The estate's sidebar (pages outside a cluster) | `EstateNav`, `estateNav` entries | `EstateNav.tsx`, `kernel/nav/estateNav.ts` |
+| Where the operator is, at both levels | `Breadcrumb` (starts at Estate), `lastPlace` for the switcher | `Breadcrumb.tsx`, `lastPlace.ts` |
 
 - **Section list or tabs?** Sections of a page that have their own content, a count or a state, more than
   about four, or that need group headings: `SectionNav`. Two or three views of one thing (Waiting/Mine):
@@ -65,10 +66,15 @@ button in a flex column stretches, so wrap it in a `Group`.
 
 ## The shell
 
-The sidebar exists only under `/clusters/$clusterId`. Every other page (Administration, inbox, account,
-approvals, plugin root pages) has none and shows `GlobalContext`: "Back to <cluster> · <view>" to the exact
-view and filters the operator left, and where they are. The header brand goes to the same place. Do not put
-a section in the sidebar that is not about the open cluster, and do not add a second way to pick a cluster.
+Two levels, one shell (ADR-0235). Under `/clusters/$clusterId` the sidebar is the cluster switcher and that
+cluster's views (`ClusterViewNav`). Every other page (the Dashboard, Clusters, Alerts, Inbox, Approvals,
+Administration, Settings, Account, plugin root pages) has the switcher, reading "All clusters", and the estate's
+entries (`EstateNav`) under the closed headings in `kernel/nav/estateGroups.ts`; a heading with no entry is
+not shown. A feature adds an estate page with `estateNav`; a plugin's are always under Plugins. The breadcrumb
+starts at Estate on every page, the brand goes to the Dashboard, `g e` opens it from anywhere, and choosing a
+cluster in the switcher from the estate reopens the view and filters last left on it (`lastPlace`). Never put
+a cluster's view in the estate sidebar or an estate page in a cluster's, and do not add a second way to pick a
+cluster.
 
 ## Checklist before merging
 
@@ -77,5 +83,5 @@ a section in the sidebar that is not about the open cluster, and do not add a se
 3. `aria-current` is on exactly one link; focus ring is visible; hover is visible.
 4. Ten section switches with the page scrolled halfway: `scrollY` unchanged, no layout shift, no spinner flash.
 5. A long list (many plugin tabs) scrolls inside the nav with the heading sticky.
-6. A page outside a cluster has the back line and no sidebar; a cluster page has the sidebar and no back line.
+6. A page outside a cluster has the estate sidebar and a trail from Estate; a cluster page has its views, never an estate entry.
 7. Tests assert roles, names and `aria-current`, and that `window.scrollTo` was not called.
