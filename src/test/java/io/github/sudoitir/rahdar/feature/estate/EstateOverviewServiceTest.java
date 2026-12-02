@@ -214,6 +214,20 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aClusterWhoseSubscriptionsReportNoBacklogIsUnavailableNotZeroAndSoAreTheTotals() {
+        UUID id = cluster("nobacklog", true, "silent", 2, 0);
+        jdbc.update("UPDATE subscription_snapshot SET backlog = NULL WHERE cluster_id = :c", Map.of("c", id));
+
+        Overview o = service.overview();
+
+        ClusterRow row = rowOf(o, id);
+        assertThat(row.backlog().value()).isNull();
+        assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.UNAVAILABLE);
+        assertThat(row.backlog().reason()).isNotBlank();
+        assertThat(o.totals().backlog().accuracy()).isIn(Accuracy.UNAVAILABLE, Accuracy.ESTIMATE);
+    }
+
+    @Test
     void aReaderOfSomeSubscriptionsSeesOnlyThemAndNoSparkline() {
         UUID id = cluster("shared", true, "orders", 2, 10);
         upsertMore(id, "other", 8, 100);

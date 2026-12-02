@@ -105,11 +105,17 @@ public class EstateFindService {
         for (RegisteredCluster cluster : visible) {
             Digest digest = digests.of(cluster);
             ResourceFilter filter = permissions.filter(cluster.getId(), ResourceType.SUBSCRIPTION);
+            ResourceFilter destinations = permissions.filter(cluster.getId(), ResourceType.DESTINATION);
             for (SubscriptionRow row : digest.subscriptions()) {
-                boolean named = contains(row.name(), needle);
-                boolean reads = contains(row.destinationName(), needle);
-                if ((named || reads) && filter.readable(row.name())) {
-                    out.add(match(SUBSCRIPTION, row.kindLabel(), row.name(), row.destinationName(), cluster, needle));
+                if (!filter.readable(row.name())) {
+                    continue;
+                }
+                // The destination a subscription reads is named, and searched, only for a caller who may read it.
+                String destination = row.destinationName() != null && destinations.readable(row.destinationName())
+                        ? row.destinationName()
+                        : null;
+                if (contains(row.name(), needle) || contains(destination, needle)) {
+                    out.add(match(SUBSCRIPTION, row.kindLabel(), row.name(), destination, cluster, needle));
                 }
             }
         }

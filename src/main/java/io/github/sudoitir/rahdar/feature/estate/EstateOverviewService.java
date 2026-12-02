@@ -170,9 +170,13 @@ public class EstateOverviewService {
     private Seen see(Digest d, Map<UUID, Integer> firing) {
         UUID id = d.clusterId();
         ResourceFilter filter = permissions.filter(id, ResourceType.SUBSCRIPTION);
-        List<SubscriptionRow> readable = d.subscriptions().stream()
+        ResourceFilter destinations = permissions.filter(id, ResourceType.DESTINATION);
+        List<SubscriptionRow> readableRaw = d.subscriptions().stream()
                 .filter(r -> filter.readable(r.name()))
                 .toList();
+        // A subscription names the destination it reads only to a caller who may read that destination.
+        List<SubscriptionRow> readable =
+                readableRaw.stream().map(r -> masked(r, destinations)).toList();
         List<StalledRow> stalled =
                 d.stalled().stream().filter(r -> filter.readable(r.name())).toList();
 
@@ -196,6 +200,9 @@ public class EstateOverviewService {
         String note = null;
         if (!figures) {
             backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, freshness.reason());
+        } else if (!readable.isEmpty() && unknown == readable.size()) {
+            note = "The system reported no backlog for these subscriptions.";
+            backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, note);
         } else if (stale || unknown > 0 || estimates > 0) {
             note = stale
                     ? "Last read " + age(d.asOf()) + " ago."
@@ -225,7 +232,7 @@ public class EstateOverviewService {
                 figures ? consumers : null,
                 figures ? readable.size() : 0,
                 rate(d, filter, figures),
-                deadLetters(d, readable, figures),
+                deadLetters(d, readableRaw, destinations, figures),
                 alertReader ? firing.getOrDefault(id, 0) : null);
         return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
     }
@@ -271,7 +278,16 @@ public class EstateOverviewService {
                 : new Rate(RateState.OK, null, window, step, points);
     }
 
-    private static DeadLetters deadLetters(Digest d, List<SubscriptionRow> readable, boolean figures) {
+    private static SubscriptionRow masked(SubscriptionRow r, ResourceFilter destinations) {
+        if (r.destinationName() == null || destinations.readable(r.destinationName())) {
+            return r;
+        }
+        return new SubscriptionRow(
+                r.id(), r.name(), null, null, r.kindLabel(), r.backlog(), r.consumers(), r.delivering());
+    }
+
+    private static DeadLetters deadLetters(
+            Digest d, List<SubscriptionRow> readable, ResourceFilter destinations, boolean figures) {
         if (!d.deadLetters().applicable()) {
             return new DeadLetters(
                     DeadLetterState.NOT_APPLICABLE, null, "This system keeps no default dead-letter destinations.");
@@ -280,13 +296,17 @@ public class EstateOverviewService {
             return new DeadLetters(
                     DeadLetterState.UNAVAILABLE, null, "The dead-letter settings have not been read yet.");
         }
-        Set<String> names = d.deadLetters().destinations().keySet();
+        Set<String> all = d.deadLetters().destinations().keySet();
+        Set<String> names = all.stream().filter(destinations::readable).collect(Collectors.toSet());
         long count = readable.stream()
                 .filter(r -> r.destinationName() != null && names.contains(r.destinationName()))
                 .filter(r -> r.backlog().value() != null)
                 .mapToLong(r -> r.backlog().value())
                 .sum();
-        return new DeadLetters(DeadLetterState.OK, count, null);
+        return new DeadLetters(
+                DeadLetterState.OK,
+                count,
+                names.size() < all.size() ? "Counts only the dead-letter destinations you may read." : null);
     }
 
     private static String age(Instant at) {
@@ -325,24 +345,30 @@ public class EstateOverviewService {
         long inFlight = 0;
         long consumers = 0;
         List<String> inexact = new ArrayList<>();
+        int withBacklog = 0;
         for (Seen s : readable) {
-            backlog += s.row().backlog().value() == null ? 0 : s.row().backlog().value();
+            if (s.row().backlog().value() != null) {
+                backlog += s.row().backlog().value();
+                withBacklog++;
+            }
             inFlight += s.row().inFlight();
             consumers += s.row().consumers();
             if (!s.backlogExact()) {
                 inexact.add(s.digest().name() + (s.backlogNote() == null ? "" : ": " + s.backlogNote()));
             }
         }
-        Measure backlogTotal = leftOut == null && inexact.isEmpty()
-                ? new Measure(backlog, Accuracy.EXACT, null)
-                : new Measure(
-                        backlog,
-                        Accuracy.ESTIMATE,
-                        String.join(" ", leftOut == null ? List.of() : List.of(leftOut))
-                                + (inexact.isEmpty()
-                                        ? ""
-                                        : (leftOut == null ? "" : " ") + "Estimated: " + String.join("; ", inexact)
-                                                + "."));
+        Measure backlogTotal = withBacklog == 0
+                ? new Measure(null, Accuracy.UNAVAILABLE, "No cluster reported a backlog.")
+                : leftOut == null && inexact.isEmpty()
+                        ? new Measure(backlog, Accuracy.EXACT, null)
+                        : new Measure(
+                                backlog,
+                                Accuracy.ESTIMATE,
+                                String.join(" ", leftOut == null ? List.of() : List.of(leftOut))
+                                        + (inexact.isEmpty()
+                                                ? ""
+                                                : (leftOut == null ? "" : " ") + "Estimated: "
+                                                        + String.join("; ", inexact) + "."));
         boolean staleAny = readable.stream().anyMatch(s -> s.row().freshness().state() == FreshnessState.STALE);
         Measure inFlightTotal = plain(inFlight, leftOut, staleAny);
         Measure consumersTotal = plain(consumers, leftOut, staleAny);
