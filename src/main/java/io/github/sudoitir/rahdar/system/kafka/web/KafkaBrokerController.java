@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * A Kafka broker's settings, under the same {@code /clusters/{id}/kafka/} path as the other Kafka reads. Split from
  * {@link KafkaController} so that class stays within its dependency budget. The document keeps that class's tag.
- * Another system's cluster answers this with {@code 404}. The cluster itself is {@code GET /kafka/cluster}.
+ * Another system's cluster answers this with {@code 404}. The cluster itself is {@code GET /clusters/{id}/topology/graph}.
  */
 @RestController
 @RequestMapping("/clusters/{clusterId}/kafka")

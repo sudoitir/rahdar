@@ -86,12 +86,22 @@ public class RabbitMqShovels {
         };
     }
 
-    /** The address with its user, password and query left out, whatever the driver sent. */
+    /**
+     * The address with its user, password and query left out, whatever the driver sent. Only the host, the port and
+     * the path are read, and only an AMQP scheme is echoed: an address with no scheme, such as {@code user:pass@host},
+     * parses with its user name as the scheme, so any other scheme is shown as {@code amqp}.
+     */
     static String withoutCredentials(URI uri) {
         String host = uri.getHost() == null ? "" : uri.getHost();
         String port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
         String path = uri.getRawPath() == null ? "" : uri.getRawPath();
-        return (uri.getScheme() == null ? "amqp" : uri.getScheme()) + "://" + host + port + path;
+        return scheme(uri) + "://" + host + port + path;
+    }
+
+    /** {@code amqp} or {@code amqps}; whatever else an address carries as its scheme is not shown. */
+    static String scheme(URI uri) {
+        String scheme = uri.getScheme();
+        return "amqps".equalsIgnoreCase(scheme) ? "amqps" : "amqp";
     }
 
     /** Whether the read failed because the plugin that serves it is not enabled. */

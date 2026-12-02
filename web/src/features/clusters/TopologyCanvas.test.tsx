@@ -1,290 +1,280 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
-import type { HealthView, NodeEndpointView, TopologyView } from './api.ts';
-import { DENSE_THRESHOLD, layout } from './layout.ts';
+import {
+  ARTEMIS_BEHIND,
+  ARTEMIS_HEALTHY,
+  ARTEMIS_SPLIT,
+  KAFKA_COMBINED,
+  KAFKA_NOTES,
+  KAFKA_RACKS,
+  KAFKA_TROUBLE,
+  RABBIT_SPLIT,
+  graph,
+  node,
+} from '../../test/topologyGraphs.ts';
+import type { TopologyGraph } from './api.ts';
+import { DENSE_THRESHOLD } from './layout.ts';
 
-const centre = vi.hoisted(() => vi.fn());
-/** Where the box in focus sits in the pane, and the frame it is looked at through, since jsdom lays nothing out. */
-const pane = vi.hoisted(() => ({ x: 0, y: 0 }));
-
+/** jsdom lays nothing out, so a box counts as in view and the pane reports a fixed size. */
 vi.mock('@xyflow/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xyflow/react')>();
   return {
     ...actual,
     useReactFlow: () => ({
       ...actual.useReactFlow(),
-      setCenter: centre,
-      getInternalNode: () => ({ internals: { positionAbsolute: { x: pane.x, y: pane.y } } }),
+      setCenter: vi.fn(),
+      getInternalNode: () => ({ internals: { positionAbsolute: { x: 0, y: 0 } } }),
     }),
-    useStoreApi: () => ({ getState: () => ({ width: 1000, height: 600, transform: [0, 0, 1] }) }),
+    useStoreApi: () => ({ getState: () => ({ width: 100_000, height: 100_000, transform: [0, 0, 1] }) }),
   };
 });
+
+// jsdom has no SVG text metrics, which React Flow reads to put an edge's words on a background.
+Object.defineProperty(SVGElement.prototype, 'getBBox', { value: () => ({ x: 0, y: 0, width: 10, height: 10 }) });
 
 const { TopologyCanvas } = await import('./TopologyCanvas.tsx');
 
-function endpoint(over: Partial<NodeEndpointView>): NodeEndpointView {
-  return {
-    id: 'e',
-    name: 'node',
-    artemisNodeId: 'NID',
-    jolokiaUrl: 'http://node:8161/jolokia',
-    coreUrl: 'node:61616',
-    haRole: 'PRIMARY',
-    state: 'STARTED',
-    active: true,
-    replicaSync: null,
-    version: '2.44.0',
-    versionSupport: 'SUPPORTED',
-    lastError: null,
-    lastSeenAt: '2026-09-30T14:00:00Z',
-    urlSource: null,
-    urlProblem: null,
-    coreUrlManual: false,
-    manageable: true,
-    ...over,
-  };
-}
-
-const HEALTH: HealthView = {
-  clusterId: 'c',
-  level: 'OK',
-  liveEndpointNames: [],
-  splitBrain: 'NONE',
-  replicationBehind: false,
-  notes: [],
-  credentialRejections: [],
-};
-
-/** Two pairs, A (primary above backup) and B (a primary whose second node was found but not given a URL). */
-const TOPOLOGY: TopologyView = {
-  clusterId: 'c',
-  nodes: [
-    {
-      artemisNodeId: 'A',
-      splitBrain: 'NONE',
-      replicationBehind: false,
-      endpoints: [
-        endpoint({ id: 'a1', name: 'alpha', artemisNodeId: 'A' }),
-        endpoint({ id: 'a2', name: 'alpha-backup', haRole: 'BACKUP', active: false, replicaSync: true }),
-      ],
-    },
-    {
-      artemisNodeId: 'B',
-      splitBrain: 'NONE',
-      replicationBehind: false,
-      endpoints: [
-        endpoint({ id: 'b1', name: 'bravo', artemisNodeId: 'B' }),
-        endpoint({ id: 'b2', name: 'bravo:61616', active: false, jolokiaUrl: null, manageable: false }),
-      ],
-    },
-  ],
-};
-
-const model = layout(TOPOLOGY, HEALTH);
-const names = {
-  a1: /^alpha\s*2\.44\.0\s*Live, serving/,
-  a2: /^alpha-backup\s*2\.44\.0\s*Backup, replicating, in sync/,
-  b1: /^bravo\s*2\.44\.0\s*Live, serving/,
-  b2: /^bravo:61616\s*2\.44\.0\s*Not polled/,
-};
-
-function draw(props: Partial<React.ComponentProps<typeof TopologyCanvas>> = {}) {
+function draw(g: TopologyGraph, selectedId: string | null = null) {
   const onSelect = vi.fn();
   const onShowTable = vi.fn();
-  renderWithProviders(<TopologyCanvas model={model} onSelect={onSelect} onShowTable={onShowTable} {...props} />);
-  return { onSelect, onShowTable };
+  const view = renderWithProviders(
+    <TopologyCanvas graph={g} clusterId="c1" selectedId={selectedId} onSelect={onSelect} onShowTable={onShowTable} />,
+  );
+  const again = (next: TopologyGraph, selected: string | null = selectedId) =>
+    view.rerender(
+      <TopologyCanvas
+        graph={next}
+        clusterId="c1"
+        selectedId={selected}
+        onSelect={onSelect}
+        onShowTable={onShowTable}
+      />,
+    );
+  return { onSelect, onShowTable, again };
 }
 
-const box = (name: RegExp) => screen.findByRole('button', { name });
+const box = (name: RegExp | string) => screen.getByRole('button', { name });
+const transforms = () =>
+  Object.fromEntries(
+    [...document.querySelectorAll<HTMLElement>('.react-flow__node-box')].map((el) => [
+      el.dataset.id,
+      el.style.transform,
+    ]),
+  );
 
-beforeEach(() => {
-  centre.mockClear();
-  pane.x = 0;
-  pane.y = 0;
-});
-
-describe('TopologyCanvas boxes', () => {
-  it('are buttons named by their lines, and an unmanaged box holds no second button', async () => {
-    draw();
-    for (const name of Object.values(names)) expect(await box(name)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Add a management URL/ })).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^(alpha|bravo)/ })).toHaveLength(4);
+describe('TopologyCanvas', () => {
+  it('draws every node as a box named in words, with its state, role, group and reason', () => {
+    draw(KAFKA_TROUBLE);
+    expect(box(/^broker-3\s*Not reached\s*Broker\s*Connection refused on broker-3:9092/)).toBeInTheDocument();
+    expect(box(/^controller-9\s*Serving\s*Controller\s/)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Cluster topology' })).toBeInTheDocument();
   });
 
-  it('show four lines: name and version, liveness, role and pair, and the address', async () => {
-    draw();
-    const b = await box(names.a1);
-    expect(b).toHaveTextContent('alpha');
-    expect(b).toHaveTextContent('2.44.0');
-    expect(b).toHaveTextContent('Live, serving');
-    expect(b).toHaveTextContent('Primary · paired with alpha-backup, in sync');
-    expect(b).toHaveTextContent('node:8161');
-    expect(await box(names.b2)).toHaveTextContent('Not polled');
-    expect(await box(names.b2)).toHaveTextContent('node:61616');
+  it('frames each group with its label, and the nodes a quorum places', () => {
+    draw(KAFKA_RACKS);
+    expect(screen.getByText('Rack a')).toBeInTheDocument();
+    // The quorum is a band naming its voters, and a frame where dedicated controllers are placed.
+    expect(screen.getAllByText('Controller quorum')).toHaveLength(2);
   });
 
-  it('mark the chosen node', async () => {
-    draw({ selectedId: 'a2' });
-    expect(await box(names.a2)).toHaveAttribute('aria-pressed', 'true');
-    expect(await box(names.a1)).toHaveAttribute('aria-pressed', 'false');
-  });
-});
-
-describe('TopologyCanvas keyboard', () => {
-  async function ready() {
-    const view = draw();
-    await box(names.a1);
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: /^(alpha|bravo)/ }).filter((b) => b.tabIndex === 0)).toHaveLength(1),
-    );
-    return { ...view, user: userEvent.setup() };
-  }
-
-  it('is one tab stop, landing on the first box', async () => {
-    const { user } = await ready();
-    await user.tab();
-    expect(await box(names.a1)).toHaveFocus();
+  it('draws a quorum of brokers as a band, not a frame: its leader, majority and each voter with its lag', () => {
+    draw(KAFKA_COMBINED);
+    expect(screen.getAllByText('Controller quorum')).toHaveLength(1);
+    expect(screen.getByText('Leader broker-2')).toBeInTheDocument();
+    expect(screen.getByText('Majority: yes')).toBeInTheDocument();
+    const voters = within(screen.getByRole('list', { name: 'Controller quorum voters' })).getAllByRole('listitem');
+    expect(voters.map((v) => v.textContent)).toEqual([
+      'broker-1caught up',
+      'broker-2leader, caught up',
+      'broker-3' + '14 records behind',
+    ]);
+    expect(screen.getByText('Brokers')).toBeInTheDocument();
   });
 
-  it('lands on the chosen box when one is chosen', async () => {
-    draw({ selectedId: 'b1' });
-    await box(names.b1);
-    await waitFor(() => expect(screen.getByRole('button', { name: names.b1 }).tabIndex).toBe(0));
-    expect(screen.getByRole('button', { name: names.a1 }).tabIndex).toBe(-1);
+  it('says a quorum has no leader and no majority, and why, in the band', () => {
+    const lost = {
+      ...KAFKA_COMBINED,
+      groups: KAFKA_COMBINED.groups.map((g) =>
+        g.kind === 'quorum'
+          ? {
+              ...g,
+              tone: 'danger' as const,
+              quorum: { leader: null, majority: false, reason: '1 of 3 voters answered' },
+            }
+          : g,
+      ),
+    };
+    draw(lost);
+    expect(screen.getByText('No leader')).toBeInTheDocument();
+    expect(screen.getByText('No majority')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 voters answered')).toBeInTheDocument();
   });
 
-  it('moves down and up within a column and across columns with the arrows', async () => {
-    const { user } = await ready();
-    await user.tab();
-    await user.keyboard('{ArrowDown}');
-    expect(await box(names.a2)).toHaveFocus();
-    await user.keyboard('{ArrowDown}');
-    expect(await box(names.a2)).toHaveFocus();
-    await user.keyboard('{ArrowRight}');
-    expect(await box(names.b2)).toHaveFocus();
-    await user.keyboard('{ArrowUp}');
-    expect(await box(names.b1)).toHaveFocus();
-    await user.keyboard('{ArrowLeft}');
-    expect(await box(names.a1)).toHaveFocus();
-    await user.keyboard('{ArrowLeft}');
-    expect(await box(names.a1)).toHaveFocus();
+  it('draws no band when the cluster has no quorum to read', () => {
+    draw(KAFKA_NOTES);
+    expect(screen.queryByText('Controller quorum')).toBeNull();
   });
 
-  it('goes to the first and last box with Home and End', async () => {
-    const { user } = await ready();
-    await user.tab();
-    await user.keyboard('{End}');
-    expect(await box(names.b2)).toHaveFocus();
-    await user.keyboard('{Home}');
-    expect(await box(names.a1)).toHaveFocus();
+  it('writes up to three load figures in a box', () => {
+    draw(KAFKA_RACKS);
+    const first = box(/^broker-1\s/);
+    expect(within(first).getByText('Leaders')).toBeInTheDocument();
+    expect(within(first).getByText('121')).toBeInTheDocument();
+    expect(within(first).getByText('Out of sync')).toBeInTheDocument();
   });
 
-  it('selects with Enter and with Space, and announces the node', async () => {
-    const { user, onSelect } = await ready();
-    await user.tab();
-    await user.keyboard('{ArrowDown}{Enter}');
-    expect(onSelect).toHaveBeenLastCalledWith('a2');
-    expect(screen.getByRole('status', { name: '' })).toHaveTextContent(/^Selected alpha-backup: Backup\./);
-    await user.keyboard('{ArrowRight} ');
-    expect(onSelect).toHaveBeenLastCalledWith('b2');
+  it('writes "Not reported" for a figure a node that is not serving does not report, never zero', () => {
+    draw(ARTEMIS_HEALTHY);
+    const standby = box(/^alpha-backup\s/);
+    expect(within(standby).getByText('Memory')).toBeInTheDocument();
+    expect(within(standby).getAllByText('Not reported')).toHaveLength(3);
+    expect(within(standby).queryByText('0 B')).toBeNull();
+    expect(within(box(/^alpha\s/)).getByText('2.1 GiB')).toBeInTheDocument();
   });
 
-  it('clears the selection with Escape and keeps focus on the box', async () => {
-    const { onSelect } = draw({ selectedId: 'a1' });
-    const user = userEvent.setup();
-    const first = await box(names.a1);
-    await waitFor(() => expect(first.tabIndex).toBe(0));
-    await user.tab();
-    expect(first).toHaveFocus();
-    await user.keyboard('{Escape}');
-    expect(onSelect).toHaveBeenCalledWith(null);
-    expect(first).toHaveFocus();
-    expect(screen.getAllByRole('status').some((s) => s.textContent === 'Selection cleared')).toBe(true);
-  });
-
-  it('keeps a box that is out of view in view with setCenter, without animation', async () => {
-    pane.x = 5000;
-    const { user } = await ready();
-    await user.tab();
-    await waitFor(() => expect(centre).toHaveBeenCalled());
-    expect(centre).toHaveBeenLastCalledWith(5000 + 130, 56, { zoom: 1, duration: 0 });
-  });
-
-  it('does not move the view for a box that is already in it', async () => {
-    pane.x = 100;
-    pane.y = 100;
-    const { user } = await ready();
-    await user.tab();
-    await user.keyboard('{ArrowRight}');
-    expect(await box(names.b1)).toHaveFocus();
-    expect(centre).not.toHaveBeenCalled();
-  });
-
-  it('leaves the arrow keys alone on the view controls', async () => {
-    const { user } = await ready();
-    await user.click(await screen.findByRole('button', { name: 'Zoom in' }));
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('button', { name: 'Zoom in' })).toHaveFocus();
-  });
-});
-
-describe('TopologyCanvas preview', () => {
-  it('draws the same boxes as plain elements, with no controls, legend or keyboard model', async () => {
-    draw({ interactive: false });
-    expect(await screen.findByText('alpha')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Cluster topology' })).toBeNull();
-    expect(screen.queryByText(/serving above, standby below/)).toBeNull();
-  });
-});
-
-describe('TopologyCanvas level of detail', () => {
-  const many: TopologyView = {
-    clusterId: 'c',
-    nodes: Array.from({ length: DENSE_THRESHOLD + 1 }, (_, i) => {
-      const id = `N${String(i).padStart(3, '0')}`;
-      return {
-        artemisNodeId: id,
-        splitBrain: 'NONE',
-        replicationBehind: false,
-        endpoints: [
-          endpoint({ id: `${id}-p`, name: `${id}-primary`, artemisNodeId: id }),
-          endpoint({ id: `${id}-b`, name: `${id}-backup`, haRole: 'BACKUP', active: false, replicaSync: true }),
+  it('states a value past its limit as it is, and in words', () => {
+    draw(
+      graph({
+        ...ARTEMIS_HEALTHY,
+        system: 'rabbitmq',
+        groups: [],
+        nodes: [
+          node({
+            id: 'r',
+            name: 'rabbit@r2',
+            measures: [
+              {
+                key: 'memory',
+                label: 'Memory',
+                value: 3.5 * 1024 ** 3,
+                limit: 3.2 * 1024 ** 3,
+                limitKind: 'ceiling',
+                unit: 'bytes',
+                atLeast: false,
+                reason: null,
+              },
+            ],
+          }),
         ],
-      };
-    }),
-  };
+      }),
+    );
+    const memory = within(box(/^rabbit@r2/)).getByText(/3\.5 GiB/);
+    expect(memory).toHaveTextContent('3.5 GiB (over its limit)');
+  });
 
-  it('states the bound with a neutral notice and a way to the table', async () => {
-    const { onShowTable } = draw({ model: layout(many, HEALTH) });
-    expect(await screen.findByText('One box per pair')).toBeInTheDocument();
-    expect(screen.getByText(/25 logical nodes, more than the 24 drawn in full/)).toBeInTheDocument();
+  it('draws the lines between boxes, by their words, in a list a screen reader can read', () => {
+    draw(RABBIT_SPLIT);
+    const list = screen.getByRole('list', { name: 'Links between nodes' });
+    expect(within(list).getByText('rabbit@r1 and rabbit@r3: partitioned from each other, broken')).toBeInTheDocument();
+    expect(within(list).getByText('eu.example.com:5672 to rabbit@r2: federation running (2)')).toBeInTheDocument();
+  });
+
+  it('keeps one tab stop, and moves between boxes with the arrow keys, Home and End', async () => {
+    draw(KAFKA_RACKS);
+    const user = userEvent.setup();
+    const boxes = screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') !== null);
+    expect(boxes.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    box(/^broker-1\s/).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(box(/^broker-2\s/)).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(box(/^broker-3\s/)).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(box(/^controller-10\s/)).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(box(/^controller-9\s/)).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(box(/^broker-1\s/)).toHaveFocus();
+    expect(boxes.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    expect(box(/^broker-1\s/).tabIndex).toBe(0);
+  });
+
+  it('chooses a node with Enter by keyboard and with a click by pointer, and Escape clears the choice', async () => {
+    const { onSelect } = draw(ARTEMIS_HEALTHY, 'artemis:broker:a1');
+    const user = userEvent.setup();
+    box(/^alpha\s/).focus();
+    await user.keyboard('{Enter}');
+    expect(onSelect).toHaveBeenLastCalledWith('artemis:broker:a1', true);
+    fireEvent.click(box(/^alpha-backup\s/), { detail: 1 });
+    expect(onSelect).toHaveBeenLastCalledWith('artemis:broker:a2', false);
+    box(/^alpha\s/).focus();
+    await user.keyboard('{Escape}');
+    expect(onSelect).toHaveBeenLastCalledWith(null, false);
+    expect(box(/^alpha\s/)).toHaveFocus();
+    expect(box(/^alpha\s/)).toHaveAttribute('aria-pressed', 'true');
+    expect(box(/^alpha-backup\s/)).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('marks each kind of node by its shape in the legend, only the kinds the graph has', () => {
+    draw(ARTEMIS_BEHIND);
+    const legend = screen.getByText('serving').parentElement!.parentElement!;
+    for (const word of ['serving', 'replication behind', 'discovered, no management URL', 'broken or failed']) {
+      expect(within(legend).getByText(word)).toBeInTheDocument();
+    }
+    expect(within(legend).queryByText('split brain')).toBeNull();
+  });
+
+  it('draws a split brain as two serving boxes with no line between them', () => {
+    draw(ARTEMIS_SPLIT);
+    expect(screen.getAllByRole('button', { name: /Live, split brain/ })).toHaveLength(2);
+    expect(screen.getByRole('list', { name: 'Links between nodes' })).toBeEmptyDOMElement();
+  });
+
+  it('does not move a box when a refresh changes only a figure, a word or a tone', () => {
+    const { again } = draw(KAFKA_RACKS);
+    const before = transforms();
+    expect(Object.keys(before)).toHaveLength(KAFKA_RACKS.nodes.length);
+    again({
+      ...KAFKA_RACKS,
+      observedAt: '2026-12-01T03:00:05Z',
+      nodes: KAFKA_RACKS.nodes.map((n) => ({
+        ...n,
+        tone: 'warn',
+        state: 'Serving, busy',
+        measures: n.measures.map((m) => ({ ...m, value: m.value == null ? null : m.value + 5 })),
+      })),
+    });
+    expect(box(/^broker-1\s*Serving, busy\s*Broker\s/)).toBeInTheDocument();
+    expect(transforms()).toEqual(before);
+  });
+
+  it('announces a node that disappears or appears, and not the first read', () => {
+    const { again } = draw(RABBIT_SPLIT);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    again({ ...RABBIT_SPLIT, signature: 'fewer', nodes: RABBIT_SPLIT.nodes.filter((n) => n.name !== 'rabbit@r3') });
+    expect(screen.getByRole('status')).toHaveTextContent('rabbit@r3 is gone.');
+    again(RABBIT_SPLIT);
+    expect(screen.getByRole('status')).toHaveTextContent('rabbit@r3 appeared.');
+  });
+
+  it("announces the chosen node's new state", () => {
+    const id = 'kafka:broker:3';
+    const { again } = draw(KAFKA_RACKS, id);
+    again(KAFKA_TROUBLE, id);
+    expect(screen.getByRole('status')).toHaveTextContent('broker-3: Not reached.');
+  });
+
+  it('reduces the boxes above the bound, says so, and offers the table', async () => {
+    const many = graph({
+      system: 'kafka',
+      groups: KAFKA_RACKS.groups,
+      nodes: Array.from({ length: DENSE_THRESHOLD + 1 }, (_, i) =>
+        node({ id: `kafka:broker:${i}`, name: `b${i}`, groupIds: ['rack:a'] }),
+      ),
+    });
+    const { onShowTable } = draw(many);
+    expect(screen.getByText('Reduced boxes')).toBeInTheDocument();
+    expect(screen.getByText(/more than the 12 drawn in full/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Show as table' }));
     expect(onShowTable).toHaveBeenCalled();
+    expect(within(box(/^b0\s/)).queryByText('Memory')).toBeNull();
   });
 
-  it('draws each pair as one box that chooses its serving endpoint', async () => {
-    const { onSelect } = draw({ model: layout(many, HEALTH) });
-    const first = (await screen.findAllByRole('button', { name: /serving · 1 standby\s*2 endpoints/ }))[0];
-    // A bare click: jsdom's pointer events carry no window, which the pane's pan handler reads.
-    fireEvent.click(first);
-    expect(onSelect).toHaveBeenCalledWith('N000-p');
-  });
-
-  it('draws no notice at the bound', async () => {
-    draw({ model: layout({ ...many, nodes: many.nodes.slice(0, DENSE_THRESHOLD) }, HEALTH) });
-    await box(/^N000-primary/);
-    expect(screen.queryByText('One box per pair')).toBeNull();
-  });
-});
-
-describe('TopologyCanvas colour scheme', () => {
-  it('hands React Flow the scheme Mantine resolved', async () => {
-    const { container } = renderWithProviders(<TopologyCanvas model={model} />);
-    await box(names.a1);
-    expect(container.querySelector('.react-flow')).toHaveClass('dark');
+  it('does not offer the table when the boxes are whole', () => {
+    draw(KAFKA_RACKS);
+    expect(screen.queryByText('Reduced boxes')).toBeNull();
   });
 });

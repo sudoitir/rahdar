@@ -53,7 +53,7 @@ describe('ClusterHeader', () => {
     // The breadcrumb beside it already names the cluster.
     expect(strip).not.toHaveTextContent('prod-eu');
     await waitFor(() => expect(strip).toHaveTextContent('Production'));
-    expect(strip).toHaveTextContent('2 nodes · replication · reachable');
+    expect(strip).toHaveTextContent('2 nodes · replication · healthy');
     // Each view's page header is the page's one h1.
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
@@ -66,8 +66,17 @@ describe('ClusterHeader', () => {
     renderWithProviders(<ClusterHeader clusterId="c1" />);
 
     const strip = await screen.findByRole('group', { name: 'Cluster prod-eu' });
-    await waitFor(() => expect(strip).toHaveTextContent('3 nodes · reachable'));
+    await waitFor(() => expect(strip).toHaveTextContent('3 nodes · healthy'));
     expect(strip).not.toHaveTextContent('standalone');
+  });
+
+  it("states the cluster's health in words, never that everything is reachable", async () => {
+    mockCluster({ health: { level: 'DEGRADED', splitBrain: 'NONE', notes: [], credentialRejections: [] } });
+    renderWithProviders(<ClusterHeader clusterId="c1" />);
+
+    const strip = await screen.findByRole('group', { name: 'Cluster prod-eu' });
+    await waitFor(() => expect(strip).toHaveTextContent('2 nodes · replication · degraded'));
+    expect(strip).not.toHaveTextContent('reachable');
   });
 
   it('leaves the environment out for a cluster that has none', async () => {
@@ -76,6 +85,22 @@ describe('ClusterHeader', () => {
 
     const strip = await screen.findByRole('group', { name: 'Cluster prod-eu' });
     expect(strip).not.toHaveTextContent('Production');
+  });
+
+  it('writes a timestamp in a note the way the console writes a time, not as the server sent it', async () => {
+    mockCluster({
+      health: {
+        level: 'DEGRADED',
+        splitBrain: 'NONE',
+        notes: ['artemis-primary has not answered since 2026-12-01T03:04:05.123456789Z.'],
+        credentialRejections: [],
+      },
+    });
+    renderWithProviders(<ClusterHeader clusterId="c1" />);
+
+    expect(await screen.findByText(/has not answered since/)).toBeInTheDocument();
+    expect(screen.getByText(/has not answered since/)).not.toHaveTextContent('T03:04:05.123456789Z');
+    expect(screen.getByText(/has not answered since/)).toHaveTextContent(/2026-12-01 \d\d:04:05|01\/12\/2026|2026/);
   });
 
   it('announces a split brain as an alert and lists what is wrong', async () => {

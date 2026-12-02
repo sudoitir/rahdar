@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, Collapse, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { useTopologyGraph } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -11,7 +12,6 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import {
   TOPIC_SETTINGS,
   useCreateTopic,
-  useKafkaCluster,
   usePreviewCreateTopic,
   type TopicCreateBody,
   type TopicPreview,
@@ -109,10 +109,12 @@ export function CreateTopicForm({
   brokersReached?: number | null;
   permissionReason?: string | null;
 }>) {
-  const listed = useKafkaCluster(clusterId, opened);
+  const listed = useTopologyGraph(clusterId, opened);
   // The factor is bounded by the roster. brokersReached is only what the last read answered.
-  const known = listed.data?.totals.brokers ?? null;
-  const reached = brokersReached ?? listed.data?.totals.brokersReached ?? null;
+  const known = listed.data
+    ? listed.data.nodes.filter((n) => n.kind !== 'controller' && n.kind !== 'external').length
+    : null;
+  const reached = brokersReached;
   const knownRef = useRef(known);
   knownRef.current = known;
   const preview = usePreviewCreateTopic(clusterId);

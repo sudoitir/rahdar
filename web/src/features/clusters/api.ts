@@ -25,6 +25,16 @@ export type AdoptionPreviewView = Schemas['AdoptionPreviewView'];
 export type ConnectionView = Schemas['ConnectionView'];
 export type ClusterConnectionView = Schemas['ClusterConnectionView'];
 export type TopologyView = Schemas['TopologyView'];
+export type TopologyGraph = Schemas['TopologyGraphView'];
+export type GraphNode = Schemas['TopologyNode'];
+export type GraphEdge = Schemas['TopologyEdge'];
+export type GraphGroup = Schemas['TopologyGroup'];
+export type GraphMeasure = Schemas['TopologyMeasure'];
+export type GraphFact = Schemas['TopologyFact'];
+export type GraphColumn = Schemas['TopologyColumn'];
+export type GraphStripItem = Schemas['TopologyStripItem'];
+export type GraphAttention = Schemas['TopologyAttention'];
+export type GraphTone = GraphNode['tone'];
 export type EstateSubscription = Schemas['EstateSubscriptionView'];
 
 // The registration contract of design D2. The types up to `UpdateClusterRequest` are hand-written until the
@@ -62,6 +72,7 @@ export const keys = {
   environments: ['environments'] as const,
   health: (id: string) => clusterKey(id, 'health'),
   topology: (id: string) => clusterKey(id, 'topology'),
+  topologyGraph: (id: string) => clusterKey(id, 'topology', 'graph'),
 };
 
 export function useClusters(): UseQueryResult<ClusterSummary[], ApiError> {
@@ -111,6 +122,21 @@ export function useTopology(id: string): UseQueryResult<TopologyView, ApiError> 
     queryKey: keys.topology(id),
     queryFn: () => request<TopologyView>(`/clusters/${id}/topology`),
     refetchInterval: 5_000,
+  });
+}
+
+/** The neutral topology of a cluster of any system, derived once on the server. */
+export function useTopologyGraph(id: string, enabled = true): UseQueryResult<TopologyGraph, ApiError> {
+  return useQuery({
+    queryKey: keys.topologyGraph(id),
+    queryFn: () => request<TopologyGraph>(`/clusters/${id}/topology/graph`),
+    enabled,
+    // The stream refreshes it when a node or a line changes; Kafka cannot signal a copy moving in or out of sync, so a
+    // slow read backs it up, only while the tab is visible (TanStack's default). A tab that returns, or a connection that
+    // returns, reads at once.
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 }
 

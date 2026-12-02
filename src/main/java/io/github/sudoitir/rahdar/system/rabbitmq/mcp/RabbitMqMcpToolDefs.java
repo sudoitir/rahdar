@@ -20,7 +20,6 @@ public final class RabbitMqMcpToolDefs {
     private static final String NEXT = "The next value of the previous page; absent for the first.";
 
     public static final List<McpToolDef> ALL = List.of(
-            read("rabbitmq_nodes", "A RabbitMQ cluster's nodes with their version, alarms, partitions and listeners."),
             read(
                     "rabbitmq_list_vhosts",
                     "A page of a RabbitMQ cluster's virtual hosts with their queue and message counts.",

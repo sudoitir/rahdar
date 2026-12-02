@@ -6,43 +6,21 @@ import io.github.sudoitir.openbroker.model.Condition;
 import io.github.sudoitir.openbroker.model.ConditionStatus;
 import io.github.sudoitir.openbroker.model.ConditionTypes;
 import io.github.sudoitir.openbroker.model.NodeDescription;
-import io.github.sudoitir.openbroker.model.Scope;
-import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
-import io.github.sudoitir.rahdar.kernel.security.Permissions;
-import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Listener;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodeView;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodesView;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
-/** A RabbitMQ cluster's nodes with their alarms, partitions and listeners (ADR-0223), as the SDK describes them. */
-@Service
-@RequiredArgsConstructor
-public class RabbitMqNodes {
+/**
+ * How the SDK describes one RabbitMQ node, as the topology reads it: whether it runs, the alarms it raised, the nodes it
+ * is partitioned from and its listeners (ADR-0223).
+ */
+final class RabbitMqNodes {
 
     private static final String PARTITIONED_FROM = "partitioned from ";
 
-    private final BrokerGateway gateway;
-    private final ClusterAccessGuard access;
-
-    public NodesView list(UUID clusterId) {
-        access.requireCluster(clusterId, Permissions.CLUSTER_READ);
-        List<NodeDescription> nodes = RabbitMqFailures.call(
-                () -> gateway.cluster(clusterId).nodes().describe(Scope.whole()).orThrow());
-        String clusterName = nodes.stream()
-                .map(n -> n.membership().group())
-                .flatMap(Optional::stream)
-                .findFirst()
-                .orElse(null);
-        return new NodesView(
-                clusterName, nodes.stream().map(RabbitMqNodes::view).toList());
-    }
+    private RabbitMqNodes() {}
 
     static NodeView view(NodeDescription node) {
         boolean running = holds(node, ConditionTypes.SERVING);

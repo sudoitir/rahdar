@@ -168,8 +168,8 @@ Details and what happens outside those ranges: [supported broker versions](https
   of each principal before and after the change.
 - **[Transactions](https://rahdar.dev/guide/kafka#transactions)** — a hanging transaction that holds
   read-committed consumers back is flagged, and aborting it is previewed, held and audited.
-- **[The cluster view](https://rahdar.dev/guide/kafka#the-cluster-view)** — every broker, whether Rahdar
-  reached it on its advertised address, which brokers share replicas, and the KRaft controller quorum.
+- **[Topology](https://rahdar.dev/guide/kafka#topology)** — every broker by rack, whether Rahdar reached it
+  on its advertised address, which brokers share replicas, and the KRaft controller quorum.
 - **On the shared screens** — browse a topic by partition and offset or time, without joining a group;
   purge a group's unread records or truncate a topic with its reach stated, including every group that
   would lose records it has not read.
@@ -179,8 +179,9 @@ Details and what happens outside those ranges: [supported broker versions](https
 - **[Registration](https://rahdar.dev/guide/rabbitmq#register-a-cluster)** — management URLs and optional
   AMQP endpoints with one account; the check reaches every endpoint on its own and names each node, its
   alarms and any partition.
-- **[Nodes](https://rahdar.dev/guide/rabbitmq#nodes)** — version, uptime, listeners and plugins, with a
-  memory or disk alarm flagged because it blocks every publisher.
+- **[Topology](https://rahdar.dev/guide/rabbitmq#topology)** — the cluster's nodes with their load, a
+  memory or disk alarm flagged because it blocks every publisher, a partition drawn between the nodes it
+  splits, and the shovels and federation links to other brokers.
 - **[Virtual hosts, bindings, policies and permissions](https://rahdar.dev/guide/rabbitmq#virtual-hosts)** —
   each change previewed first, confirmed by holding for the destructive ones, held for approval where the
   gate is on, and audited. A policy's preview lists the queues and exchanges it matches.
@@ -193,9 +194,9 @@ Details and what happens outside those ranges: [supported broker versions](https
 
 ### Apache Artemis
 
-- **Topology** — live/backup pairs and their replication state. The HA role is
-  polled from every node on every cycle and never read from configuration; two live
-  nodes in one pair raise a split-brain alert.
+- **Topology** — live/backup pairs and their replication state, with each node's memory, disk,
+  connections and uptime. The HA role is polled from every node on every cycle and never read from
+  configuration; two live nodes in one pair raise a split-brain alert.
 - **[Flow](https://rahdar.dev/guide/flow)** — which
   application sends to which address, how that address routes through diverts,
   bridges and cluster hops into queues, and who consumes them, at what rate. Faults

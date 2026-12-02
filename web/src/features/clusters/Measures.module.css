@@ -1,0 +1,64 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 6.25rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.panel {
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+  row-gap: 0.25rem;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.row[data-unreported] .value {
+  color: var(--as-text-dimmed);
+  font-style: italic;
+}
+
+/* A value past its limit is stated as it is and in words; the edge and the bar only repeat it. */
+.row[data-over] .value {
+  font-weight: 600;
+  color: var(--as-danger);
+}
+
+.bar {
+  position: relative;
+  block-size: 0.375rem;
+  border-radius: 0.1875rem;
+  background: var(--as-border);
+  overflow: hidden;
+}
+
+.panel .bar {
+  grid-column: 2;
+  block-size: 0.5rem;
+}
+
+.bar::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--fill, 0%);
+  background: var(--as-text-dimmed);
+}
+
+.row[data-over] .bar::after {
+  background: var(--as-danger);
+}

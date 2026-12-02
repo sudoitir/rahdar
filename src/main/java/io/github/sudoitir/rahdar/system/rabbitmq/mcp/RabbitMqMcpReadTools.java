@@ -5,7 +5,6 @@ import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqAccessRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqBindings;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqFederation;
-import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqNodes;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqPolicies;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqShovels;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqVhosts;
@@ -32,27 +31,12 @@ public class RabbitMqMcpReadTools {
 
     private static final String FEDERATION = "federation";
 
-    private final RabbitMqNodes nodes;
     private final RabbitMqVhosts vhosts;
     private final RabbitMqBindings bindings;
     private final RabbitMqPolicies policies;
     private final RabbitMqAccessRules permissions;
     private final RabbitMqShovels shovels;
     private final RabbitMqFederation federationLinks;
-
-    @McpTool(
-            name = "rabbitmq_nodes",
-            description = "A RabbitMQ cluster's nodes with their version, alarms, partitions and listeners.",
-            annotations =
-                    @McpTool.McpAnnotations(
-                            readOnlyHint = true,
-                            destructiveHint = false,
-                            idempotentHint = true,
-                            openWorldHint = false))
-    public McpSchema.CallToolResult rabbitmqNodes(@McpToolParam(required = true) String clusterId) {
-        UUID id = McpArgs.uuid(CLUSTER_ID, clusterId);
-        return McpErrors.guard(() -> nodes.list(id));
-    }
 
     @McpTool(
             name = "rabbitmq_list_vhosts",

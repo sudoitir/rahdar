@@ -26,6 +26,7 @@ import {
 } from './scenes.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
+import { TOPOLOGY_ROUTES } from './topology.ts';
 
 export interface DataCall {
   path: string;
@@ -71,6 +72,11 @@ export interface RouteSpec {
    * stale link asks for a run nothing has. The browser logs them, and they are not findings.
    */
   expectedStatus?: number[];
+  /**
+   * Waits for what the route draws once its data has arrived (a diagram, a grid), before a default capture or a scene,
+   * for a view whose content is drawn after the shell stops reporting that it is busy.
+   */
+  ready?: (page: Page) => Promise<void>;
   /** The states reached by acting on the page. */
   scenes?: Scene[];
 }
@@ -190,12 +196,8 @@ export const ROUTES: RouteSpec[] = [
   ...RABBITMQ_ROUTES,
 
   // Cluster views
-  {
-    area: 'clusters',
-    id: 'topology',
-    path: cluster('topology'),
-    data: [{ path: cluster('topology'), empty: { clusterId: ':cluster', nodes: [] } }, { path: cluster('health') }],
-  },
+  // The topology of every system's seeded cluster (topology.ts)
+  ...TOPOLOGY_ROUTES,
   listing('subscriptions', 'subscriptions', 'subscriptions'),
   listing('triage', 'consumer-health', 'consumer-health'),
   {

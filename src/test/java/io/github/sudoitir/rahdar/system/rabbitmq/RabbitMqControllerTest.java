@@ -29,7 +29,6 @@ class RabbitMqControllerTest {
             + "\"type\":\"classic\",\"source\":\"s\",\"destination\":\"d\",\"destinationType\":\"queue\","
             + "\"configure\":\"\",\"write\":\"\",\"read\":\"\",\"etag\":\"e\"}";
 
-    private final RabbitMqNodes nodes = mock(RabbitMqNodes.class);
     private final RabbitMqVhosts vhosts = mock(RabbitMqVhosts.class);
     private final RabbitMqQueues queues = mock(RabbitMqQueues.class);
     private final RabbitMqExchanges exchanges = mock(RabbitMqExchanges.class);
@@ -39,18 +38,17 @@ class RabbitMqControllerTest {
     private final RabbitMqShovels shovels = mock(RabbitMqShovels.class);
     private final RabbitMqFederation federation = mock(RabbitMqFederation.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new RabbitMqController(
-                    nodes, vhosts, queues, exchanges, bindings, policies, permissions, shovels, federation))
+                    vhosts, queues, exchanges, bindings, policies, permissions, shovels, federation))
             .build();
 
     @Test
     void theReadsAreGets() throws Exception {
         for (String path : new String[] {
-            "/nodes", "/vhosts", "/bindings", "/policies", "/users", "/permissions", "/shovels", "/federation-links"
+            "/vhosts", "/bindings", "/policies", "/users", "/permissions", "/shovels", "/federation-links"
         }) {
             mvc.perform(get(BASE + path)).andExpect(status().isOk());
         }
 
-        verify(nodes).list(CLUSTER);
         verify(vhosts).list(CLUSTER, null, null);
         verify(bindings).list(CLUSTER, null, null, null, null, null);
         verify(policies).list(CLUSTER, null, null, null);

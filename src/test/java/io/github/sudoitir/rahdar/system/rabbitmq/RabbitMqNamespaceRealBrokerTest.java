@@ -124,18 +124,6 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void theNodesAreListedWithTheirListeners() throws Exception {
-        String nodes = ok(get(api("/nodes")), null);
-
-        assertThat((String) JsonPath.read(nodes, "$.clusterName")).startsWith("rabbit@");
-        assertThat((String) JsonPath.read(nodes, "$.nodes[0].name")).startsWith("rabbit@");
-        assertThat((Boolean) JsonPath.read(nodes, "$.nodes[0].running")).isTrue();
-        assertThat(nodes).as(nodes).contains("\"version\":\"" + RabbitMqBrokers.RELEASE + "\"");
-        assertThat((Integer) JsonPath.read(nodes, "$.nodes[0].listeners.length()"))
-                .isPositive();
-    }
-
-    @Test
     void aVirtualHostIsCreatedChangedAndDeletedAfterAPreviewEachTimeAndAStaleEtagIsRefused() throws Exception {
         String name = "made-" + run;
         String createBody = "{\"name\":\"" + name + "\",\"description\":\"first\",\"tags\":[\"test\"]}";

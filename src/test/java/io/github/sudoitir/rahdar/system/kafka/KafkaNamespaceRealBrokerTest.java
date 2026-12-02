@@ -325,18 +325,21 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
         mvc.perform(get("/api/v1/clusters/{c}/kafka/transactions", cluster))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray());
-        mvc.perform(get("/api/v1/clusters/{c}/kafka/cluster", cluster))
+        mvc.perform(get("/api/v1/clusters/{c}/topology/graph", cluster))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mode").value("KRaft"))
+                .andExpect(jsonPath("$.system").value("kafka"))
                 .andExpect(jsonPath("$.complete").value(true))
-                .andExpect(jsonPath("$.totals.brokers").value(1))
-                .andExpect(jsonPath("$.totals.brokersReached").value(1))
-                .andExpect(jsonPath("$.totals.atLeast").value(false))
-                .andExpect(jsonPath("$.brokers[0].reachable").value(true))
-                .andExpect(jsonPath("$.brokers[0].leaders").isNumber())
-                .andExpect(jsonPath("$.quorum.available").value(true))
-                .andExpect(jsonPath("$.quorum.leader").isNotEmpty())
-                .andExpect(jsonPath("$.quorum.voters.length()").value(1))
-                .andExpect(jsonPath("$.quorum.majority").value(true));
+                .andExpect(jsonPath("$.strip.answered").value(1))
+                .andExpect(jsonPath("$.strip.total").value(1))
+                .andExpect(jsonPath("$.strip.items[?(@.key=='topics')].atLeast").value(false))
+                .andExpect(jsonPath("$.nodes.length()").value(1))
+                .andExpect(jsonPath("$.nodes[0].mark").value("live"))
+                .andExpect(jsonPath("$.nodes[0].tone").value("ok"))
+                .andExpect(jsonPath("$.nodes[0].measures[?(@.key=='leaders')].value")
+                        .isNotEmpty())
+                .andExpect(jsonPath("$.groups[?(@.kind=='quorum')].quorum.majority")
+                        .value(true))
+                .andExpect(
+                        jsonPath("$.groups[?(@.kind=='quorum')].quorum.leader").isNotEmpty());
     }
 }

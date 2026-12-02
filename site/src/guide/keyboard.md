@@ -71,7 +71,7 @@ The results are a grid, so its keys apply, and **Enter** opens the message.
 ## Topology
 
 The graph is one stop in the tab order. **Tab** lands on the node you chose, or on the first one.
-Each node is a button named by one sentence: its name, role, liveness, pair and version.
+Each node is a button named by one sentence: its name, role and state.
 
 | Keys | Does |
 |---|---|

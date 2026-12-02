@@ -15,7 +15,6 @@ import { axeViolations, contentWidth, Frame, SCHEMES, settle, Themed, type Schem
 import { AclsView } from './AclsView.tsx';
 import { keys, type Acl, type GroupDetail, type GroupSummary, type TopicConfig, type Transaction } from './api.ts';
 import { schemaKeys, type SchemaSubject } from './schemasApi.ts';
-import { ClusterView } from './ClusterView.tsx';
 import { GroupsView } from './GroupsView.tsx';
 import { GroupView } from './GroupView.tsx';
 import { TopicConfigView } from './TopicConfigView.tsx';
@@ -213,70 +212,6 @@ const CASES: Case[] = [
     path: '/clusters/k1/kafka/transactions',
     element: <TransactionsView />,
     seed: (c) => c.setQueryData(keys.transactions('k1'), { items: TRANSACTIONS }),
-  },
-  {
-    name: 'cluster on ZooKeeper',
-    route: '/clusters/$clusterId/kafka/cluster',
-    path: '/clusters/k1/kafka/cluster',
-    element: <ClusterView />,
-    seed: (c) =>
-      c.setQueryData(keys.cluster('k1'), {
-        mode: 'ZooKeeper',
-        complete: true,
-        reason: null,
-        brokers: [
-          {
-            id: '1',
-            rack: 'a',
-            address: 'k1:9092',
-            reachable: true,
-            leaders: 1,
-            replicasHeld: 1,
-            outOfSyncReplicas: 0,
-            offlineReplicas: 0,
-            quorumLeader: false,
-          },
-          {
-            id: '2',
-            address: 'k2:9092',
-            reachable: false,
-            reason: 'Connection timed out.',
-            leaders: 0,
-            replicasHeld: 1,
-            outOfSyncReplicas: 0,
-            offlineReplicas: 1,
-            quorumLeader: false,
-          },
-        ],
-        controllers: [],
-        quorum: {
-          available: false,
-          reason: 'The controller is kept in ZooKeeper and cannot be read.',
-          voters: [],
-          majority: false,
-        },
-        edges: [],
-        totals: {
-          brokers: 2,
-          brokersReached: 1,
-          controllers: 0,
-          topics: 1,
-          partitions: 2,
-          underReplicated: 0,
-          offline: 1,
-          preferredLeaderMismatches: 0,
-          atLeast: false,
-        },
-        problems: {
-          offline: 1,
-          underReplicated: 0,
-          preferredLeaderMismatches: 0,
-          topics: [],
-          topicsWithheld: null,
-          topicsOmitted: 0,
-        },
-        notes: ['The controller is kept in ZooKeeper and cannot be read.'],
-      }),
   },
 ];
 

@@ -180,3 +180,16 @@ describe('absoluteLabel', () => {
     expect(absoluteLabel('nonsense')).toBe('—');
   });
 });
+
+describe('timesInWords', () => {
+  it('writes every instant in a sentence as the console writes a time, and leaves the rest alone', async () => {
+    const { timesInWords, absoluteLabel } = await fresh();
+    const text =
+      'Not answered since 2026-12-01T03:04:05.123456789Z, last seen 2026-12-01T03:00:00+01:00; node 4.0.2 is up.';
+    const out = timesInWords(text);
+    expect(out).toBe(
+      `Not answered since ${absoluteLabel('2026-12-01T03:04:05.123456789Z')}, last seen ${absoluteLabel('2026-12-01T03:00:00+01:00')}; node 4.0.2 is up.`,
+    );
+    expect(out).not.toContain('123456789');
+  });
+});

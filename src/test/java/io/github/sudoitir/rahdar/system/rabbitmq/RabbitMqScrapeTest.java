@@ -55,6 +55,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth.Level;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
+import io.github.sudoitir.rahdar.platform.scrape.StreamSignals;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -68,6 +69,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -85,9 +87,10 @@ class RabbitMqScrapeTest {
     private final RabbitMqHealthStore healthStore = mock(RabbitMqHealthStore.class);
     private final RabbitMqConnectionRepository connections = mock(RabbitMqConnectionRepository.class);
     private final AmqpProbe probe = mock(AmqpProbe.class);
+    private final StreamSignals signals = mock(StreamSignals.class);
     private final MutableClock clock = new MutableClock();
     private final RabbitMqScrape scrape = new RabbitMqScrape(
-            gateway, clusters, recorder, meters, audit, actors, clock, healthStore, connections, probe);
+            gateway, clusters, recorder, meters, audit, actors, clock, healthStore, connections, probe, signals);
     private final Resources resources = mock(Resources.class);
 
     /** A clock the test moves. */
@@ -172,6 +175,90 @@ class RabbitMqScrapeTest {
         verify(recorder).applyTierA(eq(a.getId()), any(), eq(7L));
         verify(recorder)
                 .adopt(CLUSTER, "rabbit@b", "rabbit@b", List.of(Endpoint.of(Plane.DATA, "amqp", "rabbit@b:5672")));
+    }
+
+    @Test
+    void theTopologySignalMovesWhenANodeRaisesAnAlarmAndNotWhenTheClusterIsTheSame() {
+        storedAre(stored("rabbit@a"));
+        clusterReports(rabbit("rabbit@a"));
+        scrape.nodes(CLUSTER, 1);
+        scrape.nodes(CLUSTER, 2);
+        clusterReports(inAlarm(rabbit("rabbit@a")));
+        scrape.nodes(CLUSTER, 3);
+
+        ArgumentCaptor<String> signature = ArgumentCaptor.forClass(String.class);
+        verify(signals, times(3)).afterTopology(eq(CLUSTER), signature.capture());
+        assertThat(signature.getAllValues().get(1))
+                .isEqualTo(signature.getAllValues().get(0));
+        assertThat(signature.getAllValues().get(2))
+                .isNotEqualTo(signature.getAllValues().get(0));
+    }
+
+    @Test
+    void aShovelThatStopsMovesTheTopologySignalAndTheLinksAreReadOnlyEveryProbe() {
+        storedAre(stored("rabbit@a"));
+        clusterReports(rabbit("rabbit@a"));
+        AtomicReference<String> state = new AtomicReference<>("running");
+        when(resources.read(any(ResourceQuery.class)))
+                .thenAnswer(call -> Partial.complete(
+                        new ResourcePage(
+                                List.of(new Resource(
+                                        ResourceId.parse("rabbitmq.shovel/%2F/orders"),
+                                        Attributes.empty(),
+                                        List.of(new Condition(
+                                                ConditionTypes.CONNECTED,
+                                                "running".equals(state.get())
+                                                        ? ConditionStatus.TRUE
+                                                        : ConditionStatus.FALSE,
+                                                "running".equals(state.get()) ? "" : state.get(),
+                                                "",
+                                                Optional.empty())),
+                                        List.of(),
+                                        Instant.EPOCH)),
+                                Optional.empty()),
+                        List.of()));
+
+        scrape.nodes(CLUSTER, 1);
+        // Inside the probe the links are not read again, so a change waits for it.
+        state.set("terminated");
+        scrape.nodes(CLUSTER, 2);
+        clock.advance(RabbitMqScrape.LINKS_PROBE.plusSeconds(1));
+        scrape.nodes(CLUSTER, 3);
+
+        ArgumentCaptor<String> signature = ArgumentCaptor.forClass(String.class);
+        verify(signals, times(3)).afterTopology(eq(CLUSTER), signature.capture());
+        assertThat(signature.getAllValues().get(1))
+                .isEqualTo(signature.getAllValues().get(0));
+        assertThat(signature.getAllValues().get(2))
+                .isNotEqualTo(signature.getAllValues().get(0));
+        assertThat(signature.getAllValues().get(2)).contains("terminated");
+    }
+
+    @Test
+    void theTopologySignalMovesWhenANodeJoins() {
+        storedAre(stored("rabbit@a"));
+        clusterReports(rabbit("rabbit@a"));
+        scrape.nodes(CLUSTER, 1);
+        clusterReports(rabbit("rabbit@a"), rabbit("rabbit@b"));
+        scrape.nodes(CLUSTER, 2);
+
+        ArgumentCaptor<String> signature = ArgumentCaptor.forClass(String.class);
+        verify(signals, times(2)).afterTopology(eq(CLUSTER), signature.capture());
+        assertThat(signature.getAllValues().get(1))
+                .isNotEqualTo(signature.getAllValues().get(0));
+    }
+
+    private static NodeDescription inAlarm(NodeDescription node) {
+        return new NodeDescription(
+                node.node(),
+                node.nativeId(),
+                node.membership(),
+                node.functions(),
+                node.endpoints(),
+                node.version(),
+                List.of(new Condition(ConditionTypes.FULL, ConditionStatus.TRUE, "mem_alarm", "", Optional.empty())),
+                node.attributes(),
+                node.serverTime());
     }
 
     @Test
@@ -280,6 +367,7 @@ class RabbitMqScrapeTest {
 
         verify(recorder).recordNodeError(eq(a.getId()), any(), any());
         assertThat(lastVerdict().level()).isEqualTo(Level.CRITICAL);
+        verify(signals).afterTopology(CLUSTER, RabbitMqTopologyGraph.UNREACHABLE_SIGNAL);
     }
 
     @Test

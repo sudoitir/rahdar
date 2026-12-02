@@ -3140,6 +3140,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/topology/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["topologyGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/subscriptions/{kind}/{path}/backlog": {
         parameters: {
             query?: never;
@@ -3340,22 +3356,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["permissions_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clusters/{clusterId}/rabbitmq/nodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["nodes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3580,22 +3580,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["group"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clusters/{clusterId}/kafka/cluster": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["cluster"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8593,6 +8577,179 @@ export interface components {
             count?: number | null;
             hasNext: boolean;
         };
+        TopologyAction: {
+            /** @enum {string} */
+            key: "addManagementUrl";
+            label: string;
+        };
+        TopologyAttention: {
+            id: string;
+            subject: string;
+            words: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            path?: string | null;
+        };
+        TopologyColumn: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            kind: "text" | "identifier" | "code" | "time" | "status";
+            /** @enum {string} */
+            priority: "essential" | "high" | "normal" | "low";
+        };
+        TopologyEdge: {
+            /** @description <kind>:<from>|<to>, endpoints sorted when not directed */
+            id: string;
+            from: string;
+            to: string;
+            /** @enum {string} */
+            kind: "replication" | "co-replication" | "partition" | "federation" | "shovel";
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            words: string;
+            /**
+             * Format: int32
+             * @description Exact
+             */
+            count?: number | null;
+            broken: boolean;
+            directed: boolean;
+        };
+        TopologyFact: {
+            key: string;
+            label: string;
+            value?: string | null;
+            /** @description A string or a number the table sorts on, such as a raw timestamp */
+            sort?: string | number | null;
+            /** @enum {string} */
+            kind: "text" | "identifier" | "code" | "time" | "status";
+            hint?: string | null;
+        };
+        TopologyGraphView: {
+            /** @description The broker system: artemis, kafka or rabbitmq */
+            system: string;
+            /** Format: date-time */
+            observedAt: string;
+            /** @description A hash of node ids, states and edge tones; equal means the canvas skips a re-layout */
+            signature: string;
+            /** @description False when a cap or an unreachable node limits what was read */
+            complete: boolean;
+            incompleteReason?: string | null;
+            notes: string[];
+            withheld: components["schemas"]["TopologyWithheld"][];
+            strip: components["schemas"]["TopologyStrip"];
+            /** @description The fact columns of the table twin */
+            columns: components["schemas"]["TopologyColumn"][];
+            groups: components["schemas"]["TopologyGroup"][];
+            nodes: components["schemas"]["TopologyNode"][];
+            edges: components["schemas"]["TopologyEdge"][];
+            /**
+             * Format: int32
+             * @description Edges left out by a cap; exact
+             */
+            omittedEdges: number;
+            attention: components["schemas"]["TopologyAttention"][];
+        };
+        TopologyGroup: {
+            /** @description <kind>:<name> */
+            id: string;
+            /** @enum {string} */
+            kind: "pair" | "rack" | "quorum" | "cluster" | "external";
+            label: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            words?: string | null;
+            quorum?: components["schemas"]["TopologyQuorum"] | null;
+        };
+        TopologyLink: {
+            label: string;
+            /** @description Relative to the cluster, such as kafka/brokers/2/config */
+            path: string;
+        };
+        TopologyMeasure: {
+            /** @enum {string} */
+            key: "memory" | "disk" | "fds" | "connections" | "uptime" | "leaders" | "replicas" | "outOfSync" | "voterLag";
+            label: string;
+            /** Format: double */
+            value?: number | null;
+            /** Format: double */
+            limit?: number | null;
+            /**
+             * @description Which way the limit bites: a ceiling is bad when the value goes above it, a floor when it falls below it
+             * @enum {string}
+             */
+            limitKind: "ceiling" | "floor";
+            /** @enum {string} */
+            unit: "bytes" | "count" | "ratio" | "seconds" | "records";
+            atLeast: boolean;
+            /** @description Why the value is null; absent when the value is simply not reported */
+            reason?: string | null;
+        };
+        TopologyNode: {
+            /** @description <system>:<kind>:<native id>, unique in the graph */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "broker" | "controller" | "broker+controller" | "external";
+            role: string;
+            /** @description The first places the node in a column; the others only draw frames */
+            groupIds: string[];
+            /** @enum {string|null} */
+            mark?: "live" | "standby" | "behind" | "down" | "unmanaged" | "split" | null;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            /** @description Words, always set */
+            state: string;
+            reason?: string | null;
+            /** @description In order of importance; a box shows the first three */
+            measures: components["schemas"]["TopologyMeasure"][];
+            facts: components["schemas"]["TopologyFact"][];
+            /** @description Paths relative to the cluster */
+            links: components["schemas"]["TopologyLink"][];
+            actions: components["schemas"]["TopologyAction"][];
+            /** @description The node ids the marks slot is given; empty for Kafka, RabbitMQ and externals */
+            endpointIds: string[];
+        };
+        TopologyQuorum: {
+            leader?: string | null;
+            majority?: boolean | null;
+            reason?: string | null;
+        };
+        TopologyStrip: {
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            /**
+             * Format: int32
+             * @description Nodes that answered
+             */
+            answered: number;
+            /**
+             * Format: int32
+             * @description Nodes the cluster is known to have
+             */
+            total: number;
+            items: components["schemas"]["TopologyStripItem"][];
+        };
+        TopologyStripItem: {
+            key: string;
+            label: string;
+            /** Format: double */
+            value?: number | null;
+            /** @enum {string|null} */
+            unit?: "bytes" | "count" | "ratio" | "seconds" | "records" | null;
+            /** @description True when the value is a floor, such as at least 2,000 topics */
+            atLeast: boolean;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "danger" | "unknown";
+            reason?: string | null;
+        };
+        TopologyWithheld: {
+            /** @enum {string} */
+            what: "topicNames";
+            permission: string;
+            words: string;
+        };
         ResourceQuery: {
             q?: string;
             /** Format: int32 */
@@ -9384,26 +9541,6 @@ export interface components {
             write: string;
             read: string;
         };
-        Listener: {
-            protocol: string;
-            /** Format: int32 */
-            port: number;
-        };
-        NodeView: {
-            name: string;
-            /** @description The RabbitMQ release the node runs. */
-            version?: string | null;
-            running: boolean;
-            /** @description memory and disk. */
-            alarms: string[];
-            /** @description The nodes this one is partitioned from. */
-            partitions: string[];
-            listeners: components["schemas"]["Listener"][];
-        };
-        NodesView: {
-            clusterName?: string | null;
-            nodes: components["schemas"]["NodeView"][];
-        };
         FederationLink: {
             vhost: string;
             upstream: string;
@@ -9704,153 +9841,6 @@ export interface components {
             deleted: boolean;
             /** @description Slowest first. */
             partitions: components["schemas"]["GroupPartitionLag"][];
-        };
-        BrokerQuorum: {
-            /** @description False on a ZooKeeper-mode cluster. */
-            available: boolean;
-            reason?: string | null;
-            leader?: string | null;
-            voters: components["schemas"]["QuorumVoter"][];
-            /** @description Whether the voters that are caught up are a majority. */
-            majority: boolean;
-        };
-        ClusterBroker: {
-            id: string;
-            rack?: string | null;
-            address?: string | null;
-            /** @description False when Rahdar did not reach it, or the cluster says it is not serving. */
-            reachable: boolean;
-            reason?: string | null;
-            /**
-             * Format: int64
-             * @description Absent when the broker id is not a number. Never zero for an unknown.
-             */
-            leaders?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when the broker id is not a number. Never zero for an unknown.
-             */
-            replicasHeld?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when the broker id is not a number. Never zero for an unknown.
-             */
-            outOfSyncReplicas?: number | null;
-            /**
-             * Format: int64
-             * @description Partitions it replicates that have no leader. Absent when the id is not a number.
-             */
-            offlineReplicas?: number | null;
-            quorumLeader: boolean;
-        };
-        ClusterController: {
-            id: string;
-            /**
-             * Format: int64
-             * @description Records behind the quorum leader.
-             */
-            lag?: number | null;
-            caughtUp: boolean;
-            quorumLeader: boolean;
-        };
-        ClusterProblems: {
-            /**
-             * Format: int64
-             * @description Absent when placement was not read. Never an invented zero.
-             */
-            offline?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read. Never an invented zero.
-             */
-            underReplicated?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read. Never an invented zero.
-             */
-            preferredLeaderMismatches?: number | null;
-            /** @description At most 20 topic names. Empty when the caller lacks destination:read. */
-            topics: string[];
-            /** @description Set when the topic names need destination:read. */
-            topicsWithheld?: string | null;
-            /**
-             * Format: int64
-             * @description Topic names not in the list: past the cap, or all of them when withheld; absent when placement was not read.
-             */
-            topicsOmitted?: number | null;
-        };
-        ClusterTotals: {
-            /** Format: int64 */
-            brokers: number;
-            /** Format: int64 */
-            brokersReached: number;
-            /** Format: int64 */
-            controllers: number;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read; present as the floor when the topic cap was reached.
-             */
-            topics?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read; present as the floor when the topic cap was reached.
-             */
-            partitions?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read. Never an invented zero.
-             */
-            underReplicated?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read. Never an invented zero.
-             */
-            offline?: number | null;
-            /**
-             * Format: int64
-             * @description Absent when placement was not read. Never an invented zero.
-             */
-            preferredLeaderMismatches?: number | null;
-            /** @description True when topics and partitions are a floor, not a total. */
-            atLeast: boolean;
-        };
-        ClusterView: {
-            /** @description KRaft, ZooKeeper or Unknown. */
-            mode: string;
-            /** @description False when the read stopped at the topic cap, or placement was not read. */
-            complete: boolean;
-            /** @description Why the read is incomplete. */
-            reason?: string | null;
-            brokers: components["schemas"]["ClusterBroker"][];
-            controllers: components["schemas"]["ClusterController"][];
-            quorum: components["schemas"]["BrokerQuorum"];
-            edges: components["schemas"]["CoReplication"][];
-            totals: components["schemas"]["ClusterTotals"];
-            problems: components["schemas"]["ClusterProblems"];
-            /** @description What the cluster cannot show, in words. Never counted as healthy. */
-            notes: string[];
-        };
-        CoReplication: {
-            /** @description The lower broker id. */
-            a: string;
-            /** @description The higher broker id. */
-            b: string;
-            /** Format: int64 */
-            sharedPartitions: number;
-            /**
-             * Format: int64
-             * @description Shared partitions where a replica of this pair is out of sync.
-             */
-            outOfSyncReplicas: number;
-        };
-        QuorumVoter: {
-            id: string;
-            /**
-             * Format: int64
-             * @description Records behind the quorum leader.
-             */
-            lag?: number | null;
-            caughtUp: boolean;
         };
         BrokerConfig: {
             /** @description The broker id, or default for the cluster-wide default. */
@@ -26765,6 +26755,63 @@ export interface operations {
             };
         };
     };
+    topologyGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TopologyGraphView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     backlog: {
         parameters: {
             query?: never;
@@ -27510,63 +27557,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PermissionPage"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    nodes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["NodesView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -28482,63 +28472,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GroupDetail"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    cluster: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClusterView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

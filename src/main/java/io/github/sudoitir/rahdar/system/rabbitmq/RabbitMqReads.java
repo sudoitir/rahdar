@@ -58,13 +58,17 @@ final class RabbitMqReads {
 
     /** Every resource the query selects, up to {@link #CAP}. */
     static Found all(ClusterConnection connection, ResourceQuery query) {
+        return RabbitMqFailures.call(() -> allRaw(connection, query));
+    }
+
+    /** {@link #all} with the driver's refusal left as it is, for a caller that answers some of them itself. */
+    static Found allRaw(ClusterConnection connection, ResourceQuery query) {
         List<Resource> out = new ArrayList<>();
         Optional<String> next = Optional.empty();
         do {
             ResourceQuery base = query.limit(PAGE);
             ResourceQuery asked = next.map(base::continueFrom).orElse(base);
-            ResourcePage page = RabbitMqFailures.call(
-                    () -> connection.resources().read(asked).orThrow());
+            ResourcePage page = connection.resources().read(asked).orThrow();
             out.addAll(page.items());
             next = page.continueToken();
             if (out.size() >= CAP && next.isPresent()) {

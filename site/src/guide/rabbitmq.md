@@ -44,11 +44,18 @@ each with the remedy when it cannot. Registration stops when no management URL a
 A cluster where only some endpoints answer registers after a warning that names the ones that did not. A
 RabbitMQ cluster is registered once, by the cluster name its nodes report.
 
-## Nodes
+## Topology
 
-**Observe → Nodes** is the landing view. It lists each node with its version, whether it is running, its uptime,
-its listeners and its enabled plugins. A **memory or disk alarm** is flagged on the node that raised it, because
-it blocks every publisher in the cluster. A **network partition** is flagged on the node that sees one.
+**Observe → Topology** is the landing view. The cluster's nodes are one group; each box states whether the node is
+running, and shows its memory, disk, file descriptors and uptime when the broker reports them. A figure the
+broker does not report says **Not reported**, never 0. A **memory or disk alarm** is the node's state, because it
+blocks every publisher in the cluster. A **network partition** is a dashed edge in danger between the two nodes
+that cannot see each other, named in words. A node's panel adds its version and its listeners.
+
+**Shovels** and **federation links** are drawn as arrows to the brokers they reach. Each other broker is one box,
+keyed by its host and port; an address never shows a user, a password or a query. The arrow carries the link's
+state, and a link whose state could not be read is unknown, not running. At most 500 links are drawn: the page
+says how many were left out. Without the shovel or federation plugin the page says what to enable.
 
 ## Virtual hosts
 
@@ -93,9 +100,10 @@ Without the plugin the page says it is unavailable and which plugin enables it.
 | Consumers, Connections, Channels | Work unchanged. A connection can be closed; a channel cannot, and says so. |
 | Metrics, Alerts | The same series and rules as on other systems. |
 | Estate, health | See [Health](#health). |
+| Topology | **Observe → Topology**, as [above](#topology). |
 
 Producers are not listed: RabbitMQ does not expose them. Views that exist only for Artemis or Kafka, such as
-topology, flow, consumer groups or ACLs, are not shown for a RabbitMQ cluster. Consumer health in triage still
+flow, consumer groups or ACLs, are not shown for a RabbitMQ cluster. Consumer health in triage still
 reads Artemis consumers only and shows that as unknown for RabbitMQ.
 
 ### Backlog
@@ -172,7 +180,8 @@ permission, as on other systems. Bindings and shovels use `route:write`. See
 
 ## MCP
 
-An assistant can read a RabbitMQ cluster with six read-only tools: `rabbitmq_nodes`, `rabbitmq_list_vhosts`,
+An assistant can read a RabbitMQ cluster with five read-only tools: `rabbitmq_list_vhosts`,
 `rabbitmq_list_bindings`, `rabbitmq_list_policies`, `rabbitmq_list_permissions` and `rabbitmq_list_shovels`
 (which also lists federation links). They are offered only to a key that can read a RabbitMQ cluster. Changes
-stay in the UI and the API. See [MCP](/guide/mcp).
+stay in the UI and the API. The nodes and their alarms are in `describe_topology`, which works for every
+system. See [MCP](/guide/mcp).

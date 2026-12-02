@@ -1,11 +1,4 @@
-import {
-  IconLock,
-  IconSchema,
-  IconStack2,
-  IconUsersGroup,
-  IconArrowsTransferUp,
-  IconTopologyStar3,
-} from '@tabler/icons-react';
+import { IconLock, IconSchema, IconStack2, IconUsersGroup, IconArrowsTransferUp } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -14,13 +7,7 @@ import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { CreateTopicForm } from './CreateTopicForm.tsx';
 import { TopicConfiguration, TopicPartitions } from './rowActions.tsx';
 import { DeleteTopic, IncreasePartitions } from './TopicLifecycleActions.tsx';
-import {
-  validateAclSearch,
-  validateClusterSearch,
-  validateGroupsSearch,
-  validateReplicationSearch,
-  validateSchemasSearch,
-} from './search.ts';
+import { validateAclSearch, validateGroupsSearch, validateReplicationSearch, validateSchemasSearch } from './search.ts';
 
 const view = <K extends string>(load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
   lazyFeatureView('kafka', load, name, 'kafka');
@@ -76,13 +63,6 @@ const transactionsRoute = createRoute({
   component: view(() => import('./TransactionsView.tsx'), 'TransactionsView'),
 });
 
-const clusterPageRoute = createRoute({
-  getParentRoute: () => clusterRoute,
-  path: 'kafka/cluster',
-  component: view(() => import('./ClusterView.tsx'), 'ClusterView'),
-  validateSearch: validateClusterSearch,
-});
-
 const schemasRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/schemas',
@@ -98,7 +78,7 @@ const schemaSubjectRoute = createRoute({
 
 /**
  * Apache Kafka (ADR-0216): consumer groups with their offsets and the reset of them, topic and broker configuration,
- * ACLs, transactions, the cluster view, partition placement and replication. Every view is for a Kafka cluster;
+ * ACLs, transactions, partition placement and replication. Every view is for a Kafka cluster;
  * another system's cluster answers its addresses with the not-found page.
  */
 export const kafkaFeature = defineFeature({
@@ -112,7 +92,6 @@ export const kafkaFeature = defineFeature({
       partitionsRoute,
       aclsRoute,
       transactionsRoute,
-      clusterPageRoute,
       brokerConfigRoute,
       replicationRoute,
       schemasRoute,
@@ -137,15 +116,6 @@ export const kafkaFeature = defineFeature({
       path: 'kafka/transactions',
       system: 'kafka',
       permission: 'transaction:read',
-    },
-    {
-      group: 'observe',
-      order: 10,
-      label: 'Cluster',
-      icon: IconTopologyStar3,
-      path: 'kafka/cluster',
-      system: 'kafka',
-      permission: 'cluster:read',
     },
     {
       group: 'observe',

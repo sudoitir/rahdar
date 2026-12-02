@@ -26,6 +26,7 @@ public class StreamSignals {
     private final SseHub hub;
 
     private final Map<UUID, String> topologySignature = new ConcurrentHashMap<>();
+    private final Map<UUID, String> graphSignature = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, String>> queueState = new ConcurrentHashMap<>();
 
     /** After a tier-A tick: publish topology + health if the endpoint set / roles / liveness moved. */
@@ -39,6 +40,18 @@ public class StreamSignals {
         if (!signature.equals(previous)) {
             hub.publish(clusterId, "topology");
             hub.publish(clusterId, "health");
+        }
+    }
+
+    /**
+     * After a system's own node read: publish topology only when what the picture draws moved, the node set, a node's
+     * state or an edge's tone. {@code signature} is the system's own summary of it; an unchanged one is no traffic, so
+     * a refresh that finds the same cluster costs a viewer no refetch.
+     */
+    public void afterTopology(UUID clusterId, String signature) {
+        String previous = graphSignature.put(clusterId, signature);
+        if (!signature.equals(previous)) {
+            hub.publish(clusterId, "topology");
         }
     }
 
@@ -73,6 +86,7 @@ public class StreamSignals {
 
     public void forget(UUID clusterId) {
         topologySignature.remove(clusterId);
+        graphSignature.remove(clusterId);
         queueState.remove(clusterId);
     }
 }

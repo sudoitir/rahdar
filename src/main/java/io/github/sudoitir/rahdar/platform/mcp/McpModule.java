@@ -16,6 +16,11 @@ public final class McpModule {
                     McpToolDef.Posture.READ,
                     "This index, or one tool's accepted values and body shapes.",
                     List.of(McpToolDef.Param.note("topic", "A tool name. Omit for the index of every tool."))))
+            .mcpTool(new McpToolDef(
+                    "describe_topology",
+                    McpToolDef.Posture.READ,
+                    "A cluster's nodes, groups, edges, load, health strip and what needs attention, for any system.",
+                    List.of()))
             .settingKey(McpSettings.READ_ONLY)
             .apiPrefix("/api/v1/mcp")
             .build();

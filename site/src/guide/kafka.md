@@ -80,21 +80,24 @@ Below that list, **Hanging transactions** looks only when you ask, and only for 
 coordinator does not know. No timeout ends that one, so it holds back every consumer that reads committed
 records. The page header says which of the two a sentence is about.
 
-## The cluster view
+## Topology
 
-**Observe → Cluster** draws one Kafka cluster as a graph and states the same facts in words. One box is a
-broker that serves clients. One box is a controller that serves none. An edge joins two brokers that hold
-replicas of the same partition. Its label is how many partitions they share, its thickness that number, and it
-is dashed when at least one of those shared replicas is out of sync. The quorum leader is named in words, not
+**Observe → Topology** draws one Kafka cluster as a graph and states the same facts in words; every system uses
+this screen (see [Topology](/guide/index)). One box is a broker that serves clients, grouped by rack. One box is a
+controller that serves none, in the controller quorum group; a broker that also votes is one box in both. An edge
+joins two brokers that hold replicas of the same partition. Its label is how many partitions they share. It
+warns when at least one of those shared replicas is out of sync, and it is dashed in danger when a shared
+partition has no leader. The quorum leader is named in words, not
 by colour alone. Above 200 pairs the strongest 200 are drawn, and the page says how many pairs the graph does
 not show. The table lists every broker either way. **Graph** and **Table** live in the address.
 
-The same read states the brokers reached of the brokers known, the controllers, the topics, the partitions,
+The health strip above the graph states the brokers reached of the brokers known, the controllers, the topics, the partitions,
 the partitions that are under-replicated, the partitions with no leader, the partitions not led by their
-preferred leader, and whether the controller quorum has a majority. Choose a broker to see its rack, its
+preferred leader, and whether the controller quorum has a majority. Choose a broker to see its leaders, replicas held and replicas out of sync, its rack, its
 address, whether the cluster reached it or why not, the partitions it leads, the replicas it holds and the
-replicas out of sync, and a link to that broker's configuration. A partition that needs attention links to
-**Observe → Replication**. Nothing on this screen writes: there is no action and no menu.
+replicas out of sync, and a link to that broker's configuration. A partition that needs attention is listed under **Needs attention**
+and links to **Observe → Replication**. Kafka reports no memory, disk or file descriptor figures for a node, so the
+box shows what the cluster itself says: leaders, replicas held, replicas out of sync and the quorum lag. Nothing on this screen writes: there is no action and no menu.
 
 A figure the cluster does not know is **Unavailable**, with the reason, and never 0.
 
@@ -116,8 +119,8 @@ Reading the cluster needs `cluster:read`. The counts of partitions that need att
 permission. Their topic names also need `destination:read`. Without it the names are withheld, a note says so,
 and the counts stay.
 
-`GET /clusters/{id}/kafka/brokers` is gone. The same facts are `GET /clusters/{id}/kafka/cluster`, and
-`kafka_describe_cluster` for an assistant. A broker's configuration stays at
+`GET /clusters/{id}/kafka/cluster` and the `kafka_describe_cluster` tool are gone. The same facts are
+`GET /clusters/{id}/topology/graph`, and `describe_topology` for an assistant. A broker's configuration stays at
 `/clusters/{id}/kafka/brokers/{broker}/config`.
 
 ## Partitions and replication

@@ -21,7 +21,6 @@ export const keys = {
   brokerConfig: (c: string, b: string) => clusterKey(c, 'kafka', 'broker-config', b),
   acls: (c: string, f: AclFilter) => clusterKey(c, 'kafka', 'acls', f),
   transactions: (c: string) => clusterKey(c, 'kafka', 'transactions'),
-  cluster: (c: string) => clusterKey(c, 'kafka', 'cluster'),
 };
 
 // ── Groups ───────────────────────────────────────────────────────────────────
@@ -260,22 +259,6 @@ export function useAbortHanging(clusterId: string) {
   return useMutation<Schemas['HangingAbortResult'], ApiError, HangingTarget & { etag: string }>({
     mutationFn: (body) =>
       request(`${base(clusterId)}/hanging-transactions:abort`, { method: 'POST', body: JSON.stringify(body) }),
-  });
-}
-
-// ── Brokers ──────────────────────────────────────────────────────────────────
-
-export type ClusterView = Schemas['ClusterView'];
-export type ClusterBroker = Schemas['ClusterBroker'];
-export type QuorumVoter = Schemas['QuorumVoter'];
-
-/** The cluster, brokers and quorum together. The same cadence the brokers list had. */
-export function useKafkaCluster(clusterId: string, enabled = true): UseQueryResult<ClusterView, ApiError> {
-  return useQuery({
-    queryKey: keys.cluster(clusterId),
-    queryFn: () => request<ClusterView>(`${base(clusterId)}/cluster`),
-    enabled,
-    refetchInterval: 15_000,
   });
 }
 

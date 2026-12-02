@@ -64,7 +64,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `artemis_config_change` | اعلام یک پیکربندی، یا اعمال آن اول روی قناری با تصدیق خطرها بر اساس شناسه |
 | Tool | `connection_action` | بستن یک اتصال، کانال، مصرف‌کننده یا مصرف‌کننده‌های یک مقصد |
 | Tool | `send_message` | صف‌کردن یک پیام |
-| Tool | `kafka_describe_cluster` | کلاستر، همان حقایق صفحه: بروکرها، حد نصاب، یال‌های replica مشترک و همان جمع‌ها؛ به `cluster:read` نیاز دارد |
+| Tool | `describe_topology` | کلاستر، همان حقایق صفحه: بروکرها، حد نصاب، یال‌های replica مشترک و همان جمع‌ها؛ به `cluster:read` نیاز دارد |
 | Tool | `kafka_list_groups`، `kafka_describe_group` | گروه‌های مصرف‌کننده با وضعیت، اعضا و lag؛ و پارتیشن‌ها و اعضای یک گروه |
 | Tool | `kafka_preview_offset_reset`، `kafka_reset_offsets` | اینکه یک بازنشانی چه چیزی را جابه‌جا می‌کند، و خودِ بازنشانی که روی همان پیش‌نمایش اجرا می‌شود |
 | Tool | `kafka_topic_config`، `kafka_set_topic_config` | تنظیمات یک topic و منشأ هرکدام، و تغییر آن‌ها |

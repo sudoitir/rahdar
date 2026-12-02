@@ -317,6 +317,10 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
 
     await page.goto(`${BASE}${path}`);
     result.settled = await settle(page, scene ? 'default' : (state as State));
+    if (route.ready && (scene || state === 'default')) {
+      await route.ready(page);
+      result.settled = (await idle(page, SETTLE_MS)) && result.settled;
+    }
     if (scene) {
       await scene.act(page);
       result.settled = (await idle(page, SETTLE_MS)) && result.settled;

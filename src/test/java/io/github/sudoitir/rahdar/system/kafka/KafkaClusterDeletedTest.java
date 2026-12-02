@@ -28,6 +28,7 @@ class KafkaClusterDeletedTest {
             null,
             Clock.systemUTC(),
             mock(KafkaHealthStore.class),
+            null,
             null);
     private final KafkaClusterDeleted deleted = new KafkaClusterDeleted(partitions, scrape);
 

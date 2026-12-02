@@ -10,7 +10,6 @@
 * `i.g.s.r.s.r.RabbitMqChanges`
 * `i.g.s.r.s.r.RabbitMqExchanges`
 * `i.g.s.r.s.r.RabbitMqFederation`
-* `i.g.s.r.s.r.RabbitMqNodes`
 * `i.g.s.r.s.r.RabbitMqPolicies`
 * `i.g.s.r.s.r.RabbitMqQueues`
 * `i.g.s.r.s.r.RabbitMqShovels`
@@ -19,6 +18,7 @@
 _Others_
 
 * `i.g.s.r.s.r.AmqpProbe` (via `i.g.s.r.s.r.AmqpProbe.Socketed`)
+* `i.g.s.r.s.r.RabbitMqTopologyGraph`
 |Bean references
 |* `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
@@ -29,6 +29,7 @@ _Others_
 * `i.g.s.r.p.b.WholeClusterOperations` (in Broker connectivity)
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.c.NodeStateRecorder` (in Clusters)
+* `i.g.s.r.p.s.StreamSignals` (in Scraping)
 |Events listened to
 |* `i.g.s.r.k.r.ReplicaSignal` 
 |===
