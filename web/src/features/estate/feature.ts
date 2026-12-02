@@ -4,6 +4,7 @@ import { createRoute } from '@tanstack/react-router';
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { lazyFeatureView, lazySlot } from '../../kernel/routing/lazy.tsx';
 import { rootRoute } from '../../kernel/routing/roots.ts';
+import { EstatePalette } from './EstatePalette.tsx';
 import { validateEstateSearch } from './search.ts';
 
 /** The estate's Subscriptions page: every subscription of every cluster the viewer may read. */
@@ -19,6 +20,7 @@ export const estateFeature = defineFeature({
   contract: CONTRACT,
   id: 'estate',
   routes: { root: [subscriptionsRoute] },
+  palette: EstatePalette,
   slots: {
     'estate.dashboard': [
       {
