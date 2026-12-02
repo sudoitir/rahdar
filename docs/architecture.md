@@ -134,7 +134,7 @@ its fixed headings (overview, messaging, activity, plugins, administration; ADR-
 stream topic handlers, and slot contributions. The shell shows the estate's sidebar on every page
 that is not about one cluster and the cluster's sidebar on a cluster's pages; an entry belongs to one
 of them. Slots are kernel-owned places another feature's
-component appears: `shell.header`, `shell.navbar`, `estate.dashboard`, `cluster.header`,
+component appears: `shell.header`, `shell.navbar`, `estate.dashboard` (filled first by the estate feature's overview, ADR-0238), `cluster.header`,
 `cluster.registration.afterProbe`, `subscription.detail.panels`, `subscriptions.selection`,
 `messages.selection`, `metrics.panels`, `flow.selection.panels`, `topology.node.marks`,
 `settings.sections`, `estate.settings.sections`, `routes.tabs`, `admin.tabs`, `account.sections`. Row menus and links
