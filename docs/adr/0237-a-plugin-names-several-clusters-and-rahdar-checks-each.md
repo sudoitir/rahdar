@@ -41,9 +41,12 @@ you may do X" filters the cluster list by hand, as the estate Alerts page did. A
 5. **Work without a request stays on `OwnerWork`.** A plugin's background work lists a `WorkNeed` per cluster
    (and per queue or address) it touches. Rahdar checks each against the owner's account as it is now, at publish
    and before every run, and suspends the work when one is lost. No new API is needed for this.
-6. **Contract 20.** `McpToolDef.Access` gains `clusters`, and `ClusterAccessGuard` gains `ClusterRequirement`
-   and `requireClusters`. The contract rises, so a plugin built for 19 is refused, and `publish-central`
-   skips japicmp for this release.
+6. **Contract 20.** The plugin descriptor gains `clusters` on a tool, the manifest a permission's `scope`, and
+   the console refuses an estate entry gated by a permission that is not global. Those are contract changes, so a
+   plugin built for 19 is refused. The `@PluginApi` Java surface only grows. japicmp, run against 2026.11.9 on
+   Maven Central over `@PluginApi` types, reports two modified classes and no incompatible change:
+   `ClusterAccessGuard` (`requireClusters`, `ClusterRequirement`) and `RahdarInfo` (`clustersHolding`).
+   `McpToolDef.Access`, which gains `clusters`, is not plugin API.
 
 ## Consequences
 
