@@ -40,21 +40,30 @@ public class ClusterKinds {
     /** Each cluster's kinds as this replica last knew them. A system's kinds do not change while Rahdar runs. */
     private final Map<UUID, List<KindInfo>> known = new ConcurrentHashMap<>();
 
+    /** Each cluster's kinds as this replica's driver connection gave them, so the scrape asks a driver only once. */
+    private final Map<UUID, List<Kind>> loaded = new ConcurrentHashMap<>();
+
     private final ClusterKindStore store;
 
     /**
      * The cluster's kinds from its driver, loaded through its connection and kept in the database for every replica.
-     * Only a request path with a caller to wait for and the scrape tier use this; a reader that must never reach a
-     * broker uses {@link #registered}.
+     * Asked of the driver once per replica: a system's kinds do not change while Rahdar runs. Only a request path with
+     * a caller to wait for and the scrape tier use this; a reader that must never reach a broker uses
+     * {@link #registered}.
      */
     public List<Kind> catalogue(UUID clusterId) {
-        List<Kind> loaded = List.copyOf(gateway.cluster(clusterId).resources().kinds());
-        List<KindInfo> infos = loaded.stream().map(KindInfo::of).toList();
+        List<Kind> held = loaded.get(clusterId);
+        if (held != null) {
+            return held;
+        }
+        List<Kind> fresh = List.copyOf(gateway.cluster(clusterId).resources().kinds());
+        List<KindInfo> infos = fresh.stream().map(KindInfo::of).toList();
         if (!infos.equals(known.get(clusterId))) {
             store.replace(clusterId, infos);
             known.put(clusterId, infos);
         }
-        return loaded;
+        loaded.put(clusterId, fresh);
+        return fresh;
     }
 
     /**
