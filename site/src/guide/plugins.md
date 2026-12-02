@@ -394,6 +394,37 @@ Rahdar refuses to activate a plugin whose registered tools and declared tools di
 cluster or resource tool takes no `clusterId` (or a resource tool no `resourceArg`), or whose annotations contradict its posture. Check finer rules
 (such as a second permission for sensitive fields) inside the tool as usual.
 
+#### Tools that name several clusters
+
+A tool that reads one cluster and acts on another, or counts across many, declares `clusters` instead of
+`scope` and `permission`. Each entry names an argument that holds a cluster id, or an array of them, and
+the permission needed on each of those clusters:
+
+```json
+{
+  "name": "acme_notes_copy",
+  "posture": "write",
+  "clusters": [
+    { "arg": "sourceClusterId", "permission": "acme-notes:read" },
+    { "arg": "targetClusterId", "permission": "acme-notes:write" }
+  ],
+  "description": "Copies the notes of one cluster to another."
+}
+```
+
+- **Every cluster is checked before your code runs**, each with its entry's permission. An entry whose
+  permission has scope `resource` also names `resourceArg` and `resourceType`, and the permission is
+  checked on that subscription or destination on each of its clusters. A permission with scope `global`
+  cannot be an entry's.
+- **A denied cluster stays hidden.** When the call names one cluster, the answer is the one a one-cluster
+  tool gives. When it names several, the answer is *A cluster, subscription or destination named in the
+  call does not exist, or this key has no grant on it*, and does not say which. The audit of refusals
+  names it.
+- **The arguments are checked.** An entry's argument is a required string or array of strings in the
+  tool's schema. A call with an empty array, a value that is not a cluster id, or more than 16 distinct
+  clusters is a malformed call (-32602). A tool declares at most four entries.
+- `rahdar_help` lists each entry's argument and permission.
+
 ### Messages and secrets
 
 A plugin can react to messages, send them and keep credentials without a client, thread or store of
@@ -774,6 +805,11 @@ exports:
 - `clusters()` maps the id of every cluster the current caller holds `cluster:read` on to its
   display name, ordered by name. Use it to let a document name clusters and store their ids. Names
   are not unique, so say so when a name matches more than one.
+- `clustersHolding(permission)` maps the id of every cluster on which the current caller holds the
+  permission to its display name, ordered by name. Use it for a page or a call about the whole estate,
+  so you never filter the cluster list yourself. For a permission with scope `resource` it counts grants
+  that reach the whole cluster, not a team's rights on some of its queues, so every cluster it lists may
+  be acted on as a whole.
 
 **The SDK's UI components** are the ones Rahdar's own screens use:
 
@@ -855,6 +891,21 @@ string into markup or script (Trusted Types):
 React, Mantine and the SDK's components work as they are. A library of your own that sets `innerHTML`
 (a rich-text editor, a Markdown renderer) is what to check: it stops working here. Pick one that renders
 through React, or show the text as text.
+
+### Moving a plugin from contract 19 to 20
+
+Contract 20 lets a plugin act on several clusters at once. Rahdar refuses a plugin built for contract 19,
+so rebuild it and set `<rahdar.contract>20</rahdar.contract>` in its `pom.xml`:
+
+- **Assistant tools** may declare `clusters` instead of `scope` and `permission` (see *Tools that name
+  several clusters*). A tool of one cluster, or a global one, is unchanged.
+- **Estate pages** are gated by global permissions only. An `estateNav` entry whose `access` names a
+  permission with scope `cluster` or `resource`, or one the installation does not know, is refused, and
+  the plugin's screens do not load. Declare a permission with `"scope": "global"` for the page, or name
+  one of Rahdar's.
+- **New in the Java API:** `RahdarInfo.clustersHolding(permission)` and
+  `ClusterAccessGuard.requireClusters` with `ClusterRequirement`.
+- **The manifest** lists each permission's `scope` in `permissionCatalogue`.
 
 ### Moving a plugin from contract 18 to 19
 
@@ -1077,6 +1128,13 @@ name, or through a share. Check it the way Rahdar does, so your answers are exac
   (a `NotFoundException`, HTTP 404), and one who may read it and may not do this is refused naming the
   permission and the queue (HTTP 403, problem `resource-forbidden`). `requireAll` checks several
   resources before anything is done.
+- **`ClusterAccessGuard.requireClusters(List.of(ClusterRequirement.onCluster(source, "acme-notes:read"),
+  ClusterRequirement.on(target, ResourceRef.address("billing.in"), "message:send")))`** guards an
+  operation that names several clusters, such as a call on your estate path `/api/v1/p/<id>/…`. Every
+  cluster, queue and address is checked for visibility first, and a hidden one is not found. When the
+  operation names several clusters, the not-found does not say which. Only then is a readable resource
+  without its permission refused, naming both. Assistant tools that declare `clusters` go through the same
+  check.
 - **`PermissionResolver.can(clusterId, ResourceRef, action)`** answers for the current user, and
   `can(principal, clusterId, ResourceRef, action)` for another, such as the owner of work that runs later.
 - **`PermissionResolver.filter(clusterId, ResourceType.QUEUE)`** returns a `ResourceFilter` for a list: call
@@ -1112,6 +1170,8 @@ if (work.beforeRun("forward-orders").runnable()) {
   rights return, until someone calls `enable`, which is refused while a need is still missing. A
   plugin offers that as an Enable button.
 - `status`, `all` and `withdraw` read and remove the plugin's own work. Purging the plugin removes it.
+- Work that reads one cluster and acts on another lists a need on each. Losing a right on either cluster
+  suspends the work, and the reason names that cluster.
 
 ## How it works
 
