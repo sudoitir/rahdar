@@ -33,6 +33,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TopBacklog;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TopBacklogs;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Totals;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
+import io.github.sudoitir.rahdar.feature.triage.ConsumerHealthService;
 import io.github.sudoitir.rahdar.kernel.approval.Approvals;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService.Recent;
@@ -66,6 +67,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -93,7 +95,8 @@ public class EstateOverviewService {
     private final EstateDigests digests;
     private final PermissionResolver permissions;
     private final ClusterAccessGuard clusterAccess;
-    private final AlertService alerts;
+    private final ObjectProvider<AlertService> alerts;
+    private final ObjectProvider<ConsumerHealthService> consumerHealth;
     private final Approvals approvals;
     private final AuditQueryService audit;
 
@@ -150,7 +153,9 @@ public class EstateOverviewService {
                 attention,
                 topBacklogs(seen),
                 stalled(seen),
-                changes);
+                changes,
+                alerts.getIfAvailable() != null,
+                consumerHealth.getIfAvailable() != null);
     }
 
     // ---- digests ----------------------------------------------------------------------------
@@ -227,6 +232,7 @@ public class EstateOverviewService {
         long inFlight = readable.stream().mapToLong(SubscriptionRow::delivering).sum();
         long consumers = readable.stream().mapToLong(SubscriptionRow::consumers).sum();
 
+        boolean alertsOn = alerts.getIfAvailable() != null;
         boolean alertReader = clusterAccess.holds(id, AlertPermissions.ALERT_READ);
         ClusterRow row = new ClusterRow(
                 id,
@@ -244,7 +250,7 @@ public class EstateOverviewService {
                 figures ? readable.size() : 0,
                 rate(d, filter, figures),
                 deadLetters(d, readableRaw, destinations, figures),
-                alertReader ? firing.getOrDefault(id, 0) : null);
+                alertReader && alertsOn ? firing.getOrDefault(id, 0) : null);
         return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
     }
 
@@ -426,7 +432,11 @@ public class EstateOverviewService {
     private Map<UUID, Integer> firingByCluster(List<String> partial) {
         try {
             Map<UUID, Integer> out = new HashMap<>();
-            for (ClusterFiringCountView c : alerts.firingCounts()) {
+            AlertService service = alerts.getIfAvailable();
+            if (service == null) {
+                return Map.of();
+            }
+            for (ClusterFiringCountView c : service.firingCounts()) {
                 if (c.clusterId() != null) {
                     out.merge(c.clusterId(), (int) Math.min(Integer.MAX_VALUE, c.firing()), Integer::sum);
                 }
@@ -565,6 +575,9 @@ public class EstateOverviewService {
     }
 
     private Stalled stalled(List<Seen> seen) {
+        if (consumerHealth.getIfAvailable() == null) {
+            return new Stalled(List.of(), 0);
+        }
         record Entry(Digest digest, StalledRow row) {}
         List<Entry> all = seen.stream()
                 .filter(Seen::figures)

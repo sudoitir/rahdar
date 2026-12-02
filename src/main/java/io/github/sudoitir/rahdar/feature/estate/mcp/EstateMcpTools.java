@@ -32,7 +32,9 @@ public class EstateMcpTools {
             Totals totals,
             Attention attention,
             List<SystemGroup> systems,
-            int clustersTruncated) {}
+            int clustersTruncated,
+            boolean alertingEnabled,
+            boolean consumerHealthEnabled) {}
 
     @McpTool(
             name = "estate_overview",
@@ -55,6 +57,14 @@ public class EstateMcpTools {
                         g.clusters().stream().map(EstateViews::withoutPoints).toList()))
                 .toList();
         return new EstateOverviewResult(
-                o.asOf(), o.partial(), o.partialReasons(), o.totals(), o.attention(), systems, o.clustersTruncated());
+                o.asOf(),
+                o.partial(),
+                o.partialReasons(),
+                o.totals(),
+                o.attention(),
+                systems,
+                o.clustersTruncated(),
+                o.alertingEnabled(),
+                o.consumerHealthEnabled());
     }
 }

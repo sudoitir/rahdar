@@ -72,7 +72,9 @@ class EstateMcpToolsTest {
                 new Attention(List.of(), 0),
                 new TopBacklogs(List.of(), 0),
                 new Stalled(List.of(), 0),
-                new RecentChanges(ChangesState.OK, null, List.of()));
+                new RecentChanges(ChangesState.OK, null, List.of()),
+                true,
+                true);
     }
 
     @Test

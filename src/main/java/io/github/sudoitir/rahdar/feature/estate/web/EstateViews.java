@@ -264,7 +264,17 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) Attention attention,
             @Schema(requiredMode = REQUIRED) TopBacklogs topBacklogs,
             @Schema(requiredMode = REQUIRED) Stalled stalled,
-            @Schema(requiredMode = REQUIRED) RecentChanges recentChanges) {}
+            @Schema(requiredMode = REQUIRED) RecentChanges recentChanges,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when alerting is turned off in this installation: no alert figure is given.")
+            boolean alertingEnabled,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when consumer health is turned off: no stalled subscription is listed.")
+            boolean consumerHealthEnabled) {}
 
     public record FindItem(
             @Schema(

@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -109,7 +110,7 @@ public class EstateDigests {
     private final ClusterKinds kinds;
     private final ClusterService clusterService;
     private final CrossNodeAggregator aggregator;
-    private final ConsumerHealthService consumerHealth;
+    private final ObjectProvider<ConsumerHealthService> consumerHealth;
     private final MetricSamples samples;
     private final DeadLetterCache deadLetters;
     private final ScopeHierarchy hierarchy;
@@ -229,11 +230,14 @@ public class EstateDigests {
         }
         List<StalledRow> stalled = List.of();
         try {
-            stalled = consumerHealth.evaluate(id).stream()
-                    .filter(h ->
-                            (h.verdict() == Verdict.STALLED || h.verdict() == Verdict.NO_CONSUMERS) && h.depth() > 0)
-                    .map(EstateDigests::stalledRow)
-                    .toList();
+            ConsumerHealthService verdicts = consumerHealth.getIfAvailable();
+            stalled = verdicts == null
+                    ? List.of()
+                    : verdicts.evaluate(id).stream()
+                            .filter(h -> (h.verdict() == Verdict.STALLED || h.verdict() == Verdict.NO_CONSUMERS)
+                                    && h.depth() > 0)
+                            .map(EstateDigests::stalledRow)
+                            .toList();
         } catch (RuntimeException e) {
             log.debug("Verdicts of cluster {} not judged: {}", id, e.toString());
         }

@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 
 /** Digests are kept and shared, never left hanging by a build that fails, and dropped with their cluster. */
 class EstateDigestsTest {
@@ -29,6 +30,11 @@ class EstateDigestsTest {
     private final RegisteredCluster cluster = mock(RegisteredCluster.class);
     private final UUID id = UUID.randomUUID();
     private EstateDigests digests;
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<ConsumerHealthService> emptyProvider() {
+        return mock(ObjectProvider.class);
+    }
 
     private void build() {
         ScrapeProperties scrape = mock(ScrapeProperties.class);
@@ -40,7 +46,7 @@ class EstateDigestsTest {
                 mock(ClusterKinds.class),
                 mock(ClusterService.class),
                 aggregator,
-                mock(ConsumerHealthService.class),
+                emptyProvider(),
                 mock(MetricSamples.class),
                 mock(DeadLetterCache.class),
                 mock(ScopeHierarchy.class),
