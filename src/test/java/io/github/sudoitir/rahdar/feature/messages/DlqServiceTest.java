@@ -9,16 +9,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.KindId;
-import io.github.sudoitir.openbroker.model.KindLabel;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterView;
+import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
@@ -42,12 +42,8 @@ class DlqServiceTest {
     private final PermissionResolver permissions = mock(PermissionResolver.class);
     private DlqService service;
 
-    private static Kind kind(String id, ResourceClass resourceClass, String singular) {
-        Kind kind = mock(Kind.class);
-        when(kind.id()).thenReturn(KindId.of(id));
-        when(kind.resourceClass()).thenReturn(resourceClass);
-        when(kind.label()).thenReturn(new KindLabel(singular, singular + "s"));
-        return kind;
+    private static KindInfo kind(String id, ResourceClass resourceClass, String singular) {
+        return new KindInfo(KindId.of(id), new KindName(singular, singular + "s"), resourceClass, null);
     }
 
     @BeforeEach
@@ -58,9 +54,9 @@ class DlqServiceTest {
         when(permissions.filter(eq(clusterId), any(ResourceType.class))).thenReturn(everything);
         when(nodes.nodes(clusterId)).thenReturn(List.of());
         when(snapshots.forCluster(clusterId)).thenReturn(List.of());
-        Kind address = kind("artemis.address", ResourceClass.DESTINATION, "address");
-        Kind queue = kind("artemis.queue", ResourceClass.SUBSCRIPTION, "queue");
-        when(kinds.catalogue(clusterId)).thenReturn(List.of(address, queue));
+        KindInfo address = kind("artemis.address", ResourceClass.DESTINATION, "address");
+        KindInfo queue = kind("artemis.queue", ResourceClass.SUBSCRIPTION, "queue");
+        when(kinds.registered(clusterId)).thenReturn(List.of(address, queue));
     }
 
     @Test
@@ -77,6 +73,8 @@ class DlqServiceTest {
             assertThat(d.kind()).isEqualTo("artemis.address");
         });
         verify(own, never()).defaults(any(), any());
+        // Kinds come from what the replicas registered, never from a broker connection.
+        verify(kinds, never()).catalogue(any());
     }
 
     @Test

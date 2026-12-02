@@ -157,6 +157,23 @@ ALTER TABLE ONLY cluster
 ALTER TABLE ONLY cluster_lease
     ADD CONSTRAINT fk_cluster_lease_cluster FOREIGN KEY (cluster_id) REFERENCES cluster(id) ON DELETE CASCADE;
 
+-- The kinds of resource a cluster's system has, as its driver listed them, kept so that a replica that does not hold the
+-- cluster's connection can name and label its resources (ADR-0238). Rewritten whenever a replica loads them.
+CREATE TABLE cluster_kind (
+    kind text NOT NULL,
+    resource_class text NOT NULL,
+    label_singular text NOT NULL,
+    label_plural text NOT NULL,
+    parent text,
+    cluster_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY cluster_kind
+    ADD CONSTRAINT pk_cluster_kind PRIMARY KEY (cluster_id, kind);
+
+ALTER TABLE ONLY cluster_kind
+    ADD CONSTRAINT fk_cluster_kind_cluster FOREIGN KEY (cluster_id) REFERENCES cluster(id) ON DELETE CASCADE;
+
 COMMENT ON COLUMN broker_node.clock_offset_ms IS 'How far ahead of Rahdar this broker''s clock is, in milliseconds; negative means behind. Measured from the Jolokia response timestamp (ADR-0053). NULL means never measured, not zero.';
 
 COMMENT ON COLUMN broker_node.clock_uncertainty_ms IS 'Half the best round trip plus Jolokia''s second granularity. An offset inside this band is indistinguishable from agreement and is never reported as skew.';
@@ -168,6 +185,7 @@ COMMENT ON COLUMN broker_node.native_node_id IS 'The broker''s own id for the no
 COMMENT ON TABLE broker_node_endpoint IS 'Where a node is reached, per plane (MANAGEMENT, DATA) and protocol, and where each address came from: a seed, derived from the cluster''s pattern, discovered from the broker''s topology, or set by an operator.';
 
 COMMENT ON COLUMN cluster.management_write_status IS 'Evidence of an attempted management write (ADR-0049 D5): AVAILABLE once one has succeeded, UNAVAILABLE once one has been refused for an authorization reason, NULL until one is attempted. A write that fails for any other reason must not set this.';
+--rollback DROP TABLE IF EXISTS cluster_kind CASCADE;
 --rollback DROP TABLE IF EXISTS environment CASCADE;
 --rollback DROP TABLE IF EXISTS cluster_lease CASCADE;
 --rollback DROP TABLE IF EXISTS cluster CASCADE;

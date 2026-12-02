@@ -125,10 +125,16 @@ class DiscoveryReads {
                     lastFailure = e;
                 }
             }
-            if (anyRead) {
+            if (anyRead && lastFailure == null) {
                 destinationNames.replace(clusterId, new ArrayList<>(names.values()));
+            } else if (anyRead) {
+                // A node that did not answer may hold destinations the others do not: keep what was known.
+                destinationNames.partial(
+                        clusterId,
+                        new ArrayList<>(names.values()),
+                        "The destinations could not be listed from every node.");
             } else {
-                destinationNames.failed(clusterId, "The destinations could not be listed: " + lastFailure);
+                destinationNames.failed(clusterId, "The destinations could not be listed.");
             }
         } catch (RuntimeException e) {
             log.warn("Destination names of cluster {} not recorded: {}", clusterId, e.toString());

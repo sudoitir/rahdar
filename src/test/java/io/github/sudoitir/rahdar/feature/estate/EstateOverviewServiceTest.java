@@ -187,6 +187,8 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         assertThat(row.freshness().state()).isEqualTo(FreshnessState.STALE);
         assertThat(row.backlog().value()).isEqualTo(14);
         assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.ESTIMATE);
+        assertThat(row.backlog().reason()).isEqualTo("Last read 2 h ago.");
+        assertThat(o.totals().backlog().reason()).doesNotContain("Estimated:", "..");
         assertThat(o.partial()).isTrue();
         assertThat(o.partialReasons()).anyMatch(r -> r.contains("stale") || r.contains("Last read"));
         assertThat(o.totals().backlog().accuracy()).isEqualTo(Accuracy.ESTIMATE);
@@ -211,6 +213,29 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
             assertThat(i.clusterId()).isEqualTo(id);
         });
         assertThat(o.partial()).isTrue();
+    }
+
+    @Test
+    void aClusterWhoseSubscriptionsReportNoBacklogIsUnavailableNotZeroAndSoAreTheTotals() {
+        UUID id = cluster("nobacklog", true, "silent", 2, 0);
+        jdbc.update("UPDATE subscription_snapshot SET backlog = NULL WHERE cluster_id = :c", Map.of("c", id));
+
+        Overview o = service.overview();
+
+        ClusterRow row = rowOf(o, id);
+        assertThat(row.backlog().value()).isNull();
+        assertThat(row.backlog().accuracy()).isEqualTo(Accuracy.UNAVAILABLE);
+        assertThat(row.backlog().reason()).isEqualTo("2 subscriptions report no backlog.");
+        assertThat(o.totals().backlog().accuracy()).isIn(Accuracy.UNAVAILABLE, Accuracy.ESTIMATE);
+        assertThat(o.totals().backlog().reason()).doesNotContain("Estimated:", "..");
+    }
+
+    @Test
+    void aSingleSubscriptionWithNoBacklogReadsInTheSingular() {
+        UUID id = cluster("onesilent", true, "solo", 1, 0);
+        jdbc.update("UPDATE subscription_snapshot SET backlog = NULL WHERE cluster_id = :c", Map.of("c", id));
+
+        assertThat(rowOf(service.overview(), id).backlog().reason()).isEqualTo("1 subscription reports no backlog.");
     }
 
     @Test

@@ -32,7 +32,8 @@ class ClusterKindsTest {
     private final BrokerGateway gateway = mock(BrokerGateway.class);
     private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
-    private final ClusterKinds kinds = new ClusterKinds(mock(BrokerSystems.class), gateway, extensions, directory);
+    private final ClusterKinds kinds =
+            new ClusterKinds(mock(BrokerSystems.class), gateway, extensions, directory, mock(ClusterKindStore.class));
 
     private static Kind kind(String id, ResourceClass resourceClass, KindLabel label) {
         return new Kind(

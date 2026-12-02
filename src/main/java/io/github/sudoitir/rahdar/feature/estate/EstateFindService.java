@@ -42,8 +42,8 @@ public class EstateFindService {
     static final String DESTINATION = "destination";
     static final String SUBSCRIPTION = "subscription";
 
-    /** How many recorded names one search reads before the caller's filters, a bound on the work and not on results. */
-    private static final int NAME_SCAN = 5_000;
+    /** How many recorded names one query reads at a time. */
+    private static final int NAME_PAGE = 5_000;
 
     private final ClusterDirectory directory;
     private final ClusterKinds kinds;
@@ -89,14 +89,22 @@ public class EstateFindService {
         visible.forEach(c -> byId.put(c.getId(), c));
         Map<UUID, ResourceFilter> filters = new HashMap<>();
         List<Match> out = new ArrayList<>();
-        for (DestinationNames.Name n : destinationNames.matching(byId.keySet(), needle, NAME_SCAN)) {
-            ResourceFilter filter =
-                    filters.computeIfAbsent(n.clusterId(), id -> permissions.filter(id, ResourceType.DESTINATION));
-            if (filter.readable(n.name())) {
-                RegisteredCluster cluster = byId.get(n.clusterId());
-                out.add(match(DESTINATION, n.kindLabel(), n.name(), null, cluster, needle));
+        // Every match is read, in pages, so what is cut for the caller's filters is never cut before them and the count
+        // of
+        // what was left out is exact.
+        int offset = 0;
+        List<DestinationNames.Name> page;
+        do {
+            page = destinationNames.matching(byId.keySet(), needle, NAME_PAGE, offset);
+            for (DestinationNames.Name n : page) {
+                ResourceFilter filter =
+                        filters.computeIfAbsent(n.clusterId(), id -> permissions.filter(id, ResourceType.DESTINATION));
+                if (filter.readable(n.name())) {
+                    out.add(match(DESTINATION, n.kindLabel(), n.name(), null, byId.get(n.clusterId()), needle));
+                }
             }
-        }
+            offset += page.size();
+        } while (page.size() == NAME_PAGE);
         return out;
     }
 
@@ -105,11 +113,17 @@ public class EstateFindService {
         for (RegisteredCluster cluster : visible) {
             Digest digest = digests.of(cluster);
             ResourceFilter filter = permissions.filter(cluster.getId(), ResourceType.SUBSCRIPTION);
+            ResourceFilter destinations = permissions.filter(cluster.getId(), ResourceType.DESTINATION);
             for (SubscriptionRow row : digest.subscriptions()) {
-                boolean named = contains(row.name(), needle);
-                boolean reads = contains(row.destinationName(), needle);
-                if ((named || reads) && filter.readable(row.name())) {
-                    out.add(match(SUBSCRIPTION, row.kindLabel(), row.name(), row.destinationName(), cluster, needle));
+                if (!filter.readable(row.name())) {
+                    continue;
+                }
+                // The destination a subscription reads is named, and searched, only for a caller who may read it.
+                String destination = row.destinationName() != null && destinations.readable(row.destinationName())
+                        ? row.destinationName()
+                        : null;
+                if (contains(row.name(), needle) || contains(destination, needle)) {
+                    out.add(match(SUBSCRIPTION, row.kindLabel(), row.name(), destination, cluster, needle));
                 }
             }
         }

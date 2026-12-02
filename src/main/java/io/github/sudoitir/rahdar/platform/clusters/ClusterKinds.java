@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
@@ -36,26 +37,40 @@ public class ClusterKinds {
     private final SystemExtensions extensions;
     private final ClusterDirectory nodes;
 
-    /** Each cluster's kinds as its driver listed them. A system's kinds do not change while Rahdar runs. */
-    private final Map<UUID, List<Kind>> catalogues = new ConcurrentHashMap<>();
+    /** Each cluster's kinds as this replica last knew them. A system's kinds do not change while Rahdar runs. */
+    private final Map<UUID, List<KindInfo>> known = new ConcurrentHashMap<>();
+
+    private final ClusterKindStore store;
 
     /**
-     * The cluster's kinds, loaded through its connection on first use and kept. A request path and the scrape's
-     * discovery tier use this; a reader that must never reach a broker uses {@link #registered}.
+     * The cluster's kinds from its driver, loaded through its connection and kept in the database for every replica.
+     * Only a request path with a caller to wait for and the scrape tier use this; a reader that must never reach a
+     * broker uses {@link #registered}.
      */
     public List<Kind> catalogue(UUID clusterId) {
-        List<Kind> known = catalogues.get(clusterId);
-        if (known != null) {
-            return known;
-        }
         List<Kind> loaded = List.copyOf(gateway.cluster(clusterId).resources().kinds());
-        catalogues.put(clusterId, loaded);
+        List<KindInfo> infos = loaded.stream().map(KindInfo::of).toList();
+        if (!infos.equals(known.get(clusterId))) {
+            store.replace(clusterId, infos);
+            known.put(clusterId, infos);
+        }
         return loaded;
     }
 
-    /** The kinds already loaded for the cluster, empty before the first load. Never touches a broker connection. */
-    public List<Kind> registered(UUID clusterId) {
-        return catalogues.getOrDefault(clusterId, List.of());
+    /**
+     * The kinds some replica loaded for the cluster, empty before any did. From the database on first use, so a replica
+     * that holds no connection to the cluster has them too. Never touches a broker connection.
+     */
+    public List<KindInfo> registered(UUID clusterId) {
+        List<KindInfo> cached = known.get(clusterId);
+        if (cached != null) {
+            return cached;
+        }
+        List<KindInfo> stored = store.load(clusterId);
+        if (!stored.isEmpty()) {
+            known.put(clusterId, stored);
+        }
+        return stored;
     }
 
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */

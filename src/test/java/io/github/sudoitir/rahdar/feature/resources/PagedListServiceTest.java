@@ -28,6 +28,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.support.FixtureJolokia;
@@ -100,7 +101,12 @@ class PagedListServiceTest {
                 permissions,
                 teams,
                 gateway,
-                new ClusterKinds(mock(BrokerSystems.class), gateway, mock(SystemExtensions.class), nodes));
+                new ClusterKinds(
+                        mock(BrokerSystems.class),
+                        gateway,
+                        mock(SystemExtensions.class),
+                        nodes,
+                        mock(ClusterKindStore.class)));
     }
 
     /** An agent that answers with these fixtures, in order. */

@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -126,18 +127,30 @@ public class EstateDigests {
                 (k, current) ->
                         current != null && current.freshUntil() > now ? current : new Held(mine, now + TTL.toNanos()));
         if (winner.digest() == mine) {
-            mine.complete(buildWithoutCaller(cluster));
+            try {
+                mine.complete(buildWithoutCaller(cluster));
+            } catch (Throwable failure) {
+                // Whatever happened, those waiting on this build must be released, and the next request builds anew.
+                held.remove(id, winner);
+                mine.completeExceptionally(failure);
+            }
         }
         try {
             return winner.digest().join();
         } catch (CompletionException e) {
-            throw e.getCause() instanceof RuntimeException cause ? cause : e;
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            if (e.getCause() instanceof Error error) {
+                throw error;
+            }
+            throw e;
         }
     }
 
-    /** Drops what is kept for a cluster that is gone. */
-    public void forget(UUID clusterId) {
-        held.remove(clusterId);
+    /** Drops what is kept for clusters that are no longer registered. */
+    public void retainOnly(Collection<UUID> registered) {
+        held.keySet().retainAll(registered);
     }
 
     private Digest buildWithoutCaller(RegisteredCluster cluster) {

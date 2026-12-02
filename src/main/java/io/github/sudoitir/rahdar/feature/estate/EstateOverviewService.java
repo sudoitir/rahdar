@@ -63,6 +63,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -107,7 +108,9 @@ public class EstateOverviewService {
             String backlogNote) {}
 
     public Overview overview() {
-        List<RegisteredCluster> visible = directory.clusters().stream()
+        List<RegisteredCluster> registered = directory.clusters();
+        digests.retainOnly(registered.stream().map(RegisteredCluster::getId).toList());
+        List<RegisteredCluster> visible = registered.stream()
                 .filter(c -> permissions.canSeeCluster(c.getId()))
                 .sorted(Comparator.comparing(RegisteredCluster::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -170,9 +173,13 @@ public class EstateOverviewService {
     private Seen see(Digest d, Map<UUID, Integer> firing) {
         UUID id = d.clusterId();
         ResourceFilter filter = permissions.filter(id, ResourceType.SUBSCRIPTION);
-        List<SubscriptionRow> readable = d.subscriptions().stream()
+        ResourceFilter destinations = permissions.filter(id, ResourceType.DESTINATION);
+        List<SubscriptionRow> readableRaw = d.subscriptions().stream()
                 .filter(r -> filter.readable(r.name()))
                 .toList();
+        // A subscription names the destination it reads only to a caller who may read that destination.
+        List<SubscriptionRow> readable =
+                readableRaw.stream().map(r -> masked(r, destinations)).toList();
         List<StalledRow> stalled =
                 d.stalled().stream().filter(r -> filter.readable(r.name())).toList();
 
@@ -196,13 +203,23 @@ public class EstateOverviewService {
         String note = null;
         if (!figures) {
             backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, freshness.reason());
+        } else if (!readable.isEmpty() && unknown == readable.size()) {
+            note = count(unknown, "subscription") + " report" + (unknown == 1 ? "s" : "") + " no backlog";
+            backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, note + ".");
         } else if (stale || unknown > 0 || estimates > 0) {
-            note = stale
-                    ? "Last read " + age(d.asOf()) + " ago."
-                    : unknown > 0
-                            ? unknown + " subscriptions report no backlog."
-                            : estimates + " subscriptions report an estimated backlog.";
-            backlogMeasure = new Measure(backlog, Accuracy.ESTIMATE, note);
+            List<String> causes = new ArrayList<>();
+            if (stale) {
+                causes.add("last read " + age(d.asOf()) + " ago");
+            }
+            if (unknown > 0) {
+                causes.add(count(unknown, "subscription") + (unknown == 1 ? " reports" : " report") + " no backlog");
+            }
+            if (estimates > 0) {
+                causes.add(count(estimates, "subscription") + (estimates == 1 ? " reports" : " report")
+                        + " an estimated backlog");
+            }
+            note = String.join("; ", causes);
+            backlogMeasure = new Measure(backlog, Accuracy.ESTIMATE, capitalised(note) + ".");
         } else {
             backlogMeasure = new Measure(backlog, Accuracy.EXACT, null);
         }
@@ -225,7 +242,7 @@ public class EstateOverviewService {
                 figures ? consumers : null,
                 figures ? readable.size() : 0,
                 rate(d, filter, figures),
-                deadLetters(d, readable, figures),
+                deadLetters(d, readableRaw, destinations, figures),
                 alertReader ? firing.getOrDefault(id, 0) : null);
         return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
     }
@@ -271,7 +288,16 @@ public class EstateOverviewService {
                 : new Rate(RateState.OK, null, window, step, points);
     }
 
-    private static DeadLetters deadLetters(Digest d, List<SubscriptionRow> readable, boolean figures) {
+    private static SubscriptionRow masked(SubscriptionRow r, ResourceFilter destinations) {
+        if (r.destinationName() == null || destinations.readable(r.destinationName())) {
+            return r;
+        }
+        return new SubscriptionRow(
+                r.id(), r.name(), null, null, r.kindLabel(), r.backlog(), r.consumers(), r.delivering());
+    }
+
+    private static DeadLetters deadLetters(
+            Digest d, List<SubscriptionRow> readable, ResourceFilter destinations, boolean figures) {
         if (!d.deadLetters().applicable()) {
             return new DeadLetters(
                     DeadLetterState.NOT_APPLICABLE, null, "This system keeps no default dead-letter destinations.");
@@ -280,13 +306,17 @@ public class EstateOverviewService {
             return new DeadLetters(
                     DeadLetterState.UNAVAILABLE, null, "The dead-letter settings have not been read yet.");
         }
-        Set<String> names = d.deadLetters().destinations().keySet();
+        Set<String> all = d.deadLetters().destinations().keySet();
+        Set<String> names = all.stream().filter(destinations::readable).collect(Collectors.toSet());
         long count = readable.stream()
                 .filter(r -> r.destinationName() != null && names.contains(r.destinationName()))
                 .filter(r -> r.backlog().value() != null)
                 .mapToLong(r -> r.backlog().value())
                 .sum();
-        return new DeadLetters(DeadLetterState.OK, count, null);
+        return new DeadLetters(
+                DeadLetterState.OK,
+                count,
+                names.size() < all.size() ? "Counts only the dead-letter destinations you may read." : null);
     }
 
     private static String age(Instant at) {
@@ -313,36 +343,43 @@ public class EstateOverviewService {
                 .filter(s -> !s.figures())
                 .map(s -> s.digest().name())
                 .toList();
-        String leftOut = left.isEmpty() && truncatedClusters == 0
-                ? null
-                : "Left out: "
-                        + String.join(", ", left)
-                        + (truncatedClusters > 0
-                                ? (left.isEmpty() ? "" : "; ") + truncatedClusters + " more clusters"
-                                : "")
-                        + ".";
+        List<String> leftCauses = new ArrayList<>();
+        if (!left.isEmpty()) {
+            leftCauses.add(String.join(", ", left) + (left.size() == 1 ? " is" : " are") + " left out");
+        }
+        if (truncatedClusters > 0) {
+            leftCauses.add(count(truncatedClusters, "more cluster") + (truncatedClusters == 1 ? " is" : " are")
+                    + " not included");
+        }
+        String leftOut = leftCauses.isEmpty() ? null : String.join("; ", leftCauses);
         long backlog = 0;
         long inFlight = 0;
         long consumers = 0;
         List<String> inexact = new ArrayList<>();
+        int withBacklog = 0;
         for (Seen s : readable) {
-            backlog += s.row().backlog().value() == null ? 0 : s.row().backlog().value();
+            if (s.row().backlog().value() != null) {
+                backlog += s.row().backlog().value();
+                withBacklog++;
+            }
             inFlight += s.row().inFlight();
             consumers += s.row().consumers();
             if (!s.backlogExact()) {
                 inexact.add(s.digest().name() + (s.backlogNote() == null ? "" : ": " + s.backlogNote()));
             }
         }
-        Measure backlogTotal = leftOut == null && inexact.isEmpty()
-                ? new Measure(backlog, Accuracy.EXACT, null)
-                : new Measure(
-                        backlog,
-                        Accuracy.ESTIMATE,
-                        String.join(" ", leftOut == null ? List.of() : List.of(leftOut))
-                                + (inexact.isEmpty()
-                                        ? ""
-                                        : (leftOut == null ? "" : " ") + "Estimated: " + String.join("; ", inexact)
-                                                + "."));
+        Measure backlogTotal = withBacklog == 0
+                ? new Measure(null, Accuracy.UNAVAILABLE, "No cluster reported a backlog.")
+                : leftOut == null && inexact.isEmpty()
+                        ? new Measure(backlog, Accuracy.EXACT, null)
+                        : new Measure(
+                                backlog,
+                                Accuracy.ESTIMATE,
+                                capitalised(String.join(
+                                                "; ",
+                                                Stream.concat(leftCauses.stream(), inexact.stream())
+                                                        .toList()))
+                                        + ".");
         boolean staleAny = readable.stream().anyMatch(s -> s.row().freshness().state() == FreshnessState.STALE);
         Measure inFlightTotal = plain(inFlight, leftOut, staleAny);
         Measure consumersTotal = plain(consumers, leftOut, staleAny);
@@ -354,7 +391,17 @@ public class EstateOverviewService {
             return new Measure(value, Accuracy.EXACT, null);
         }
         return new Measure(
-                value, Accuracy.ESTIMATE, leftOut != null ? leftOut : "A cluster's figures are from an earlier read.");
+                value,
+                Accuracy.ESTIMATE,
+                capitalised(leftOut != null ? leftOut : "a cluster's figures are from an earlier read") + ".");
+    }
+
+    private static String count(int n, String noun) {
+        return n + " " + (n == 1 ? noun : noun + "s");
+    }
+
+    private static String capitalised(String sentence) {
+        return sentence.isEmpty() ? sentence : Character.toUpperCase(sentence.charAt(0)) + sentence.substring(1);
     }
 
     private void partialNote(Seen s, List<String> partial) {
@@ -579,7 +626,7 @@ public class EstateOverviewService {
         } catch (RuntimeException e) {
             log.warn("Recent changes could not be read: {}", e.toString());
             partial.add("Recent changes could not be read.");
-            return new RecentChanges(ChangesState.OK, null, List.of());
+            return new RecentChanges(ChangesState.UNAVAILABLE, "The recent changes could not be read.", List.of());
         }
     }
 }
