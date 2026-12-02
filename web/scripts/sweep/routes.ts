@@ -122,13 +122,11 @@ const ADMIN_TABS: { tab: string; data: DataCall[] }[] = [
   { tab: 'rahdar-health', data: [{ path: '/settings' }] },
 ];
 
-/** The settings page's tabs: its sections (`settings.sections` contributions) and one per settings category. */
+/** A cluster's Settings sections (`settings.sections` contributions): only what is about that cluster. */
+const CLUSTER_SETTINGS_TABS = ['clusters-connection', 'clusters-capabilities', 'sql-index', 'clusters-remove'];
+
+/** The estate's Settings tabs: its sections (`estate.settings.sections`) and one per settings category. */
 const SETTINGS_TABS = [
-  'clusters-register',
-  'clusters-connection',
-  'clusters-capabilities',
-  'clusters-remove',
-  'sql-index',
   'alerting-channels',
   ...['alerting', 'apitokens', 'approvals', 'brokerconfig', 'broker', 'events', 'governance', 'lifecycle'],
   ...['stream', 'flow', 'inbox', 'mcp', 'transfer', 'identity-local', 'rr', 'scrape', 'security', 'setupreview'],
@@ -148,6 +146,17 @@ export const ROUTES: RouteSpec[] = [
     filter: `?q=${NO_MATCH}`,
     scenes: ESTATE_UNREACHABLE_SCENES,
   },
+  // The estate's own pages (ADR-0235).
+  { area: 'estate', id: 'clusters', path: '/clusters', data: [paged('/clusters')], forbidden: true },
+  {
+    area: 'estate',
+    id: 'alerts',
+    path: '/alerts',
+    data: [paged('/alerts/firing')],
+    filter: '?cluster=00000000-0000-0000-0000-000000000000',
+    forbidden: true,
+  },
+  { area: 'estate', id: 'admin', path: '/admin', forbidden: true },
   stateless('shell', 'login', '/login', { auth: 'none', expectedStatus: [401] }),
   {
     area: 'shell',
@@ -332,23 +341,30 @@ export const ROUTES: RouteSpec[] = [
     path: cluster('artemis/config-diff'),
     data: [{ path: cluster('artemis/config-diff') }],
   },
+  ...CLUSTER_SETTINGS_TABS.map((tab): RouteSpec => ({
+    area: 'settings',
+    id: `cluster-settings-${tab}`,
+    path: cluster(`settings?tab=${tab}`),
+    forbidden: true,
+    scenes: { 'clusters-connection': CONNECTION_SCENES }[tab],
+  })),
   ...SETTINGS_TABS.map((tab): RouteSpec => ({
     area: 'settings',
     id: `settings-${tab.replace(/^settings-/, '')}`,
-    path: cluster(`settings?tab=${tab}`),
+    path: `/settings?tab=${tab}`,
     data: [{ path: '/settings' }],
     forbidden: tab === 'approvals',
-    scenes: { 'clusters-connection': CONNECTION_SCENES, approvals: SETTINGS_DRAFT_SCENES }[tab],
+    scenes: { approvals: SETTINGS_DRAFT_SCENES }[tab],
   })),
   {
     area: 'settings',
     id: 'settings-search',
-    path: cluster('settings?q=timeout'),
+    path: '/settings?q=timeout',
     data: [{ path: '/settings' }],
   },
-  { area: 'settings', id: 'settings-search-none', path: cluster(`settings?q=${NO_MATCH}`) },
-  { area: 'settings', id: 'settings-modified', path: cluster('settings?modified=true'), data: [{ path: '/settings' }] },
-  { area: 'settings', id: 'settings-pending', path: cluster('settings?tab=approvals'), auth: 'requester' },
+  { area: 'settings', id: 'settings-search-none', path: `/settings?q=${NO_MATCH}` },
+  { area: 'settings', id: 'settings-modified', path: '/settings?modified=true', data: [{ path: '/settings' }] },
+  { area: 'settings', id: 'settings-pending', path: '/settings?tab=approvals', auth: 'requester' },
 
   // Approval requests, the inbox and the bell
   {

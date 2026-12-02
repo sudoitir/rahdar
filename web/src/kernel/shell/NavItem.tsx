@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Tooltip, VisuallyHidden } from '@mantine/core';
+import { IconLock } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
 import { useTruncated } from '../../ui/useTruncated.ts';
@@ -87,6 +88,12 @@ export function NavItem({
           >
             {leadingNode}
             {labelNode}
+            {/* Unavailable is seen before it is hovered: a row that looks like the others promises a page. */}
+            {collapsed ? null : (
+              <span className={styles.trailing} aria-hidden="true">
+                <IconLock size={14} stroke={1.5} />
+              </span>
+            )}
           </span>
         </Tooltip>
         <VisuallyHidden id={reasonId}>{disabledReason}</VisuallyHidden>

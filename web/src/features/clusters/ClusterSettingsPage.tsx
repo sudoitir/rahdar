@@ -1,8 +1,10 @@
 import { useParams } from '@tanstack/react-router';
 
 import { SectionNav } from '../../kernel/shell/SectionNav.tsx';
+import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import { CLUSTER_SETTINGS_GROUPS } from '../../kernel/slots.ts';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -16,6 +18,9 @@ import { Section } from '../../ui/Section.tsx';
 export function ClusterSettingsPage() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const sections = useClusterSlot('settings.sections', clusterId);
+  // Until the cluster says which system it runs, its system's own sections are not known: a list that grows a
+  // moment later would move the page under the operator's pointer, so the list waits for it.
+  const known = useClusterKinds(clusterId) !== undefined;
 
   const groups = CLUSTER_SETTINGS_GROUPS.map((group) => ({
     ...group,
@@ -39,7 +44,11 @@ export function ClusterSettingsPage() {
         title="Settings"
         description="This cluster's connection and what it can do. What applies to every cluster is under Settings in the estate."
       />
-      <SectionNav label="Cluster settings sections" groups={groups} />
+      {known ? (
+        <SectionNav label="Cluster settings sections" groups={groups} />
+      ) : (
+        <LoadingState label="Loading the cluster's settings" blockSize="32rem" />
+      )}
     </Page>
   );
 }
