@@ -9,15 +9,22 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginRuntimeStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard.ClusterRequirement;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncPromptSpecification;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncResourceSpecification;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.McpStatelessSyncServer;
+import io.modelcontextprotocol.spec.McpError;
+import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -63,9 +70,9 @@ class McpPluginBridge implements PluginBridge {
     /** Same ceiling {@code McpToolSchemaBudgetTest} enforces for every built-in tool. */
     private static final int PER_TOOL_TOKEN_BUDGET = 190;
 
-    private static final String CLUSTER_ID = "clusterId";
-    private static final String SCOPE_CLUSTER = "cluster";
-    private static final String SCOPE_RESOURCE = "resource";
+    /** The most distinct clusters one call may name (ADR-0237). */
+    private static final int MAX_CLUSTERS_PER_CALL = 16;
+
     private static final String POSTURE_READ = "read";
 
     private final ObjectProvider<McpStatelessSyncServer> server;
@@ -177,27 +184,23 @@ class McpPluginBridge implements PluginBridge {
      * TCCL. A listener that throws is logged and turned into an error result, never a protocol
      * failure — the same rule {@code McpErrors} applies to every built-in tool.
      */
-    private io.modelcontextprotocol.spec.McpSchema.CallToolResult callThroughPlugin(
+    private CallToolResult callThroughPlugin(
             PluginHandle handle,
             PluginDescriptor.McpTool declaration,
-            BiFunction<
-                            io.modelcontextprotocol.common.McpTransportContext,
-                            io.modelcontextprotocol.spec.McpSchema.CallToolRequest,
-                            io.modelcontextprotocol.spec.McpSchema.CallToolResult>
-                    callHandler,
-            io.modelcontextprotocol.common.McpTransportContext ctx,
-            io.modelcontextprotocol.spec.McpSchema.CallToolRequest request) {
+            BiFunction<McpTransportContext, CallToolRequest, CallToolResult> callHandler,
+            McpTransportContext ctx,
+            CallToolRequest request) {
         Duration retryAfter = runtimeStatus.updating(handle.id()).orElse(null);
         if (retryAfter != null) {
             return McpErrors.error("plugin " + handle.id() + " is updating, retry in " + retryAfter.toSeconds() + "s");
         }
-        io.modelcontextprotocol.spec.McpSchema.CallToolResult denied = checkAccess(declaration, request);
+        CallToolResult denied = checkAccess(declaration, request);
         if (denied != null) {
             return denied;
         }
         try {
             return handle.runInPlugin(() -> callHandler.apply(ctx, request));
-        } catch (io.modelcontextprotocol.spec.McpError e) {
+        } catch (McpError e) {
             // The protocol's own shape: a plugin tool refusing a malformed call (-32602) says so, as
             // Rahdar's own tools do through McpErrors.
             throw e;
@@ -208,78 +211,121 @@ class McpPluginBridge implements PluginBridge {
     }
 
     /**
-     * The declared permission, checked before the plugin runs; {@code null} when the call may go on. A
-     * missing or malformed {@code clusterId} is a malformed call (-32602), as for a built-in tool.
+     * What the declaration needs, checked before the plugin runs (ADR-0114, ADR-0237); {@code null} when the call
+     * may go on. Every cluster the call names is checked with its entry's permission, and its queue or address for
+     * a resource entry, before anything runs. A missing or malformed cluster id is a malformed call (-32602), as
+     * for a built-in tool.
      */
-    private io.modelcontextprotocol.spec.McpSchema.CallToolResult checkAccess(
-            PluginDescriptor.McpTool declaration, io.modelcontextprotocol.spec.McpSchema.CallToolRequest request) {
-        if (SCOPE_RESOURCE.equals(declaration.scope())) {
-            return checkResource(declaration, request);
-        }
-        if (SCOPE_CLUSTER.equals(declaration.scope())) {
-            UUID clusterId = clusterIdOf(request);
-            try {
-                clusterAccess.requireCluster(clusterId, declaration.permission());
-            } catch (NotFoundException _) {
-                return McpErrors.error(McpErrors.CLUSTER_DENIED);
+    private CallToolResult checkAccess(PluginDescriptor.McpTool declaration, CallToolRequest request) {
+        List<PluginDescriptor.ClusterArg> entries = declaration.clusterEntries();
+        if (entries.isEmpty()) {
+            if (!permissions.can(declaration.permission())) {
+                return McpErrors.error("This key lacks " + declaration.permission() + ", which " + declaration.name()
+                        + " needs. Read rahdar://permissions to see what it holds.");
             }
             return null;
         }
-        if (!permissions.can(declaration.permission())) {
-            return McpErrors.error("This key lacks " + declaration.permission() + ", which " + declaration.name()
-                    + " needs. Read rahdar://permissions to see what it holds.");
-        }
-        return null;
-    }
-
-    /**
-     * A resource tool: the permission is needed on the queue or address its {@code resourceArg} names. A
-     * name the key may not read is hidden whether or not it exists; one it may read and may not use names
-     * the permission and the resource, which it can already see.
-     */
-    private io.modelcontextprotocol.spec.McpSchema.CallToolResult checkResource(
-            PluginDescriptor.McpTool declaration, io.modelcontextprotocol.spec.McpSchema.CallToolRequest request) {
-        UUID clusterId = clusterIdOf(request);
-        Object raw = request.arguments() == null ? null : request.arguments().get(declaration.resourceArg());
-        if (!(raw instanceof String name) || name.isBlank()) {
-            throw McpErrors.invalidParams(declaration.resourceArg() + " must be the name of a "
-                    + declaration.resourceType() + " on the cluster.");
-        }
-        ResourceType kind = ResourceType.valueOf(declaration.resourceType().toUpperCase(Locale.ROOT));
+        List<ClusterRequirement> requirements = requirements(declaration, request);
+        Set<UUID> clusters =
+                requirements.stream().map(ClusterRequirement::clusterId).collect(Collectors.toSet());
         try {
-            clusterAccess.requireResource(clusterId, new ResourceRef(kind, name), declaration.permission());
+            clusterAccess.requireClusters(requirements);
         } catch (ResourceForbiddenException e) {
             return McpErrors.error("This key lacks " + e.permission() + " on " + e.kind() + " " + e.name() + ".");
         } catch (NotFoundException _) {
+            if (clusters.size() > 1) {
+                return McpErrors.error(McpErrors.CLUSTERS_DENIED);
+            }
             // Whether the cluster or the resource is what the key may not see, the answer names neither.
+            // A cluster entry refused is the cluster hidden; otherwise a queue or address the key may not read is.
+            UUID only = clusters.iterator().next();
+            boolean clusterRefused = requirements.stream()
+                    .anyMatch(r -> r.resource() == null && !permissions.can(r.clusterId(), r.permission()));
             return McpErrors.error(
-                    permissions.canSeeCluster(clusterId) ? McpErrors.RESOURCE_DENIED : McpErrors.CLUSTER_DENIED);
+                    !clusterRefused && permissions.canSeeCluster(only)
+                            ? McpErrors.RESOURCE_DENIED
+                            : McpErrors.CLUSTER_DENIED);
         }
         return null;
     }
 
-    /** A missing or malformed {@code clusterId} is a malformed call (-32602), as for a built-in tool. */
-    private static UUID clusterIdOf(io.modelcontextprotocol.spec.McpSchema.CallToolRequest request) {
-        Object raw = request.arguments() == null ? null : request.arguments().get(CLUSTER_ID);
-        try {
-            return UUID.fromString(String.valueOf(raw));
-        } catch (IllegalArgumentException _) {
-            throw McpErrors.invalidParams("clusterId must be a cluster id; read rahdar://clusters for them.");
+    /** Each cluster the call names, with the permission its entry needs there and the entry's resource, if any. */
+    private static List<ClusterRequirement> requirements(
+            PluginDescriptor.McpTool declaration, CallToolRequest request) {
+        Map<String, Object> arguments = request.arguments() == null ? Map.of() : request.arguments();
+        // Only a tool that declares clusters takes an array; a one-cluster tool's clusterId is one id, as before.
+        boolean several = !declaration.clusters().isEmpty();
+        List<ClusterRequirement> requirements = new ArrayList<>();
+        for (PluginDescriptor.ClusterArg entry : declaration.clusterEntries()) {
+            ResourceRef resource = resourceOf(entry, arguments);
+            for (UUID clusterId : clusterIdsOf(entry.arg(), arguments.get(entry.arg()), several)) {
+                requirements.add(new ClusterRequirement(clusterId, entry.permission(), resource));
+            }
         }
+        long distinct = requirements.stream()
+                .map(ClusterRequirement::clusterId)
+                .distinct()
+                .count();
+        if (distinct > MAX_CLUSTERS_PER_CALL) {
+            throw McpErrors.invalidParams("A call names at most " + MAX_CLUSTERS_PER_CALL + " clusters; this one names "
+                    + distinct + ". Split it.");
+        }
+        return requirements;
     }
 
     /**
-     * What plugin.json says must match what the tool is: a cluster-scoped tool takes a required
-     * {@code clusterId}, and a {@code read} tool is annotated read-only (and a {@code write} one is
-     * not), because a host decides from that annotation whether to ask the operator first.
+     * A cluster argument holds one cluster id; for a tool that names several clusters, also a non-empty array of
+     * them. A one-cluster tool keeps its message for a missing or malformed {@code clusterId}.
      */
-    private static void checkDeclaration(
-            String pluginId, io.modelcontextprotocol.spec.McpSchema.Tool tool, PluginDescriptor.McpTool declared) {
-        if (SCOPE_CLUSTER.equals(declared.scope()) || SCOPE_RESOURCE.equals(declared.scope())) {
-            requireStringArgument(pluginId, tool, CLUSTER_ID, declared.scope());
+    private static List<UUID> clusterIdsOf(String argument, Object raw, boolean several) {
+        if (!several) {
+            try {
+                return List.of(UUID.fromString(String.valueOf(raw)));
+            } catch (IllegalArgumentException _) {
+                throw McpErrors.invalidParams(argument + " must be a cluster id; read rahdar://clusters for them.");
+            }
         }
-        if (SCOPE_RESOURCE.equals(declared.scope())) {
-            requireStringArgument(pluginId, tool, declared.resourceArg(), declared.scope());
+        List<?> values = raw instanceof List<?> list ? list : Collections.singletonList(raw);
+        if (values.isEmpty()) {
+            throw McpErrors.invalidParams(
+                    argument + " must name at least one cluster; read rahdar://clusters for them.");
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (Object value : values) {
+            try {
+                ids.add(UUID.fromString(String.valueOf(value)));
+            } catch (IllegalArgumentException _) {
+                throw McpErrors.invalidParams(argument + " must hold cluster ids; read rahdar://clusters for them.");
+            }
+        }
+        return ids;
+    }
+
+    /** The queue or address a resource entry names, or {@code null} for a cluster entry. */
+    private static ResourceRef resourceOf(PluginDescriptor.ClusterArg entry, Map<String, Object> arguments) {
+        if (entry.resourceArg() == null) {
+            return null;
+        }
+        if (!(arguments.get(entry.resourceArg()) instanceof String name) || name.isBlank()) {
+            throw McpErrors.invalidParams(
+                    entry.resourceArg() + " must be the name of a " + entry.resourceType() + " on the cluster.");
+        }
+        return new ResourceRef(ResourceType.valueOf(entry.resourceType().toUpperCase(Locale.ROOT)), name);
+    }
+
+    /**
+     * What plugin.json says must match what the tool is: each cluster argument it is checked on is required, a
+     * string for a one-cluster tool and a string or an array of strings for one that names several clusters, a
+     * resource argument is a required string, and a {@code read} tool is annotated read-only (and a {@code write}
+     * one is not), because a host decides from that annotation whether to ask the operator first.
+     */
+    private static void checkDeclaration(String pluginId, McpSchema.Tool tool, PluginDescriptor.McpTool declared) {
+        boolean several = !declared.clusters().isEmpty();
+        for (PluginDescriptor.ClusterArg entry : declared.clusterEntries()) {
+            requireArgument(pluginId, tool, entry.arg(), several);
+            if (entry.resourceArg() != null) {
+                requireArgument(pluginId, tool, entry.resourceArg(), false);
+            }
         }
         boolean readOnly = tool.annotations() != null
                 && Boolean.TRUE.equals(tool.annotations().readOnlyHint());
@@ -290,17 +336,24 @@ class McpPluginBridge implements PluginBridge {
         }
     }
 
-    /** A cluster or resource tool takes the argument its scope is checked on, required and a string. */
-    private static void requireStringArgument(
-            String pluginId, io.modelcontextprotocol.spec.McpSchema.Tool tool, String argument, String scope) {
+    /** A checked argument is required, and a string; an array of strings too when {@code orArray}. */
+    private static void requireArgument(String pluginId, McpSchema.Tool tool, String argument, boolean orArray) {
         Map<String, Object> schema = tool.inputSchema() == null ? Map.of() : tool.inputSchema();
         boolean required = schema.get("required") instanceof List<?> r && r.contains(argument);
-        boolean string = schema.get("properties") instanceof Map<?, ?> props
+        Object type = schema.get("properties") instanceof Map<?, ?> props && props.get(argument) instanceof Map<?, ?> p
+                ? p.get("type")
+                : null;
+        boolean string = "string".equals(type);
+        boolean array = orArray
+                && "array".equals(type)
+                && schema.get("properties") instanceof Map<?, ?> props
                 && props.get(argument) instanceof Map<?, ?> p
-                && "string".equals(p.get("type"));
-        if (!required || !string) {
-            throw new IllegalStateException("Plugin '" + pluginId + "' tool '" + tool.name() + "' is " + scope
-                    + "-scoped but takes no required string argument '" + argument + "'");
+                && p.get("items") instanceof Map<?, ?> items
+                && "string".equals(items.get("type"));
+        if (!required || !(string || array)) {
+            throw new IllegalStateException("Plugin '" + pluginId + "' tool '" + tool.name()
+                    + "' is checked on its argument '" + argument + "', which it does not take as a required "
+                    + (orArray ? "string or array of strings" : "string"));
         }
     }
 

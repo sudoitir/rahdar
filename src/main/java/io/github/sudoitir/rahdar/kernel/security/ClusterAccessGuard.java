@@ -34,6 +34,31 @@ public class ClusterAccessGuard {
     /** One permission needed on one queue or address, for an operation that touches several. */
     public record Requirement(ResourceRef resource, String permission) {}
 
+    /**
+     * One permission needed on one cluster, or on one queue or address of it, for an operation that names
+     * several clusters (ADR-0237).
+     *
+     * @param resource the queue or address, or {@code null} for the cluster as a whole
+     */
+    public record ClusterRequirement(UUID clusterId, String permission, ResourceRef resource) {
+
+        public ClusterRequirement {
+            if (clusterId == null || permission == null || permission.isBlank()) {
+                throw new IllegalArgumentException("A cluster requirement names a cluster and a permission.");
+            }
+        }
+
+        /** The permission on the cluster as a whole. */
+        public static ClusterRequirement onCluster(UUID clusterId, String permission) {
+            return new ClusterRequirement(clusterId, permission, null);
+        }
+
+        /** The permission on one queue or address of the cluster. */
+        public static ClusterRequirement on(UUID clusterId, ResourceRef resource, String permission) {
+            return new ClusterRequirement(clusterId, permission, resource);
+        }
+    }
+
     private static final String CLUSTER = "cluster";
 
     private final PermissionResolver perm;
@@ -99,6 +124,56 @@ public class ClusterAccessGuard {
                         r.permission(), kindOf(r.resource()), r.resource().name());
             }
         }
+    }
+
+    /**
+     * Checks every cluster an operation names before anything is done (ADR-0237). Every cluster, queue and
+     * address is checked for visibility first: a cluster requirement needs its permission there, a resource one
+     * the right to read the resource. A failure is the not-found a hidden cluster or resource gets today; when the
+     * operation names more than one cluster, the not-found names none of them, so it cannot say which one the
+     * caller may not use. Only then is each resource's permission checked, and the first one missing is a 403
+     * naming it and the resource, which the caller can already read. Every refusal is published as an
+     * {@link AccessRefused}, naming the cluster.
+     *
+     * @throws IllegalArgumentException when the list is empty: an operation that names no cluster is a caller's bug
+     */
+    public void requireClusters(List<ClusterRequirement> requirements) {
+        if (requirements.isEmpty()) {
+            // An operation that names no cluster has nothing to be checked on, and must not pass as if it had.
+            throw new IllegalArgumentException("An operation that names clusters names at least one.");
+        }
+        List<ClusterRequirement> distinct = requirements.stream().distinct().toList();
+        boolean severalClusters =
+                distinct.stream().map(ClusterRequirement::clusterId).distinct().count() > 1;
+        for (ClusterRequirement r : distinct) {
+            if (r.resource() == null) {
+                if (!perm.can(r.clusterId(), r.permission())) {
+                    events.publishEvent(new AccessRefused(r.clusterId(), r.permission(), null, true));
+                    throw severalClusters ? hiddenAmongClusters() : new NotFoundException(CLUSTER, r.clusterId());
+                }
+            } else if (!perm.can(r.clusterId(), r.resource(), r.resource().readPermission())) {
+                events.publishEvent(
+                        new AccessRefused(r.clusterId(), r.resource().readPermission(), r.resource(), true));
+                if (severalClusters) {
+                    throw hiddenAmongClusters();
+                }
+                long resources =
+                        distinct.stream().filter(d -> d.resource() != null).count();
+                throw resources == 1 ? unreadable(r.clusterId(), r.resource()) : unreadableAmongSeveral(r.clusterId());
+            }
+        }
+        for (ClusterRequirement r : distinct) {
+            if (r.resource() != null && !perm.can(r.clusterId(), r.resource(), r.permission())) {
+                events.publishEvent(new AccessRefused(r.clusterId(), r.permission(), r.resource(), false));
+                throw new ResourceForbiddenException(
+                        r.permission(), kindOf(r.resource()), r.resource().name());
+            }
+        }
+    }
+
+    /** The not-found for an operation naming several clusters, one of which the caller may not use. */
+    private static NotFoundException hiddenAmongClusters() {
+        return new NotFoundException("A cluster, queue or address named in the request does not exist.");
     }
 
     /**

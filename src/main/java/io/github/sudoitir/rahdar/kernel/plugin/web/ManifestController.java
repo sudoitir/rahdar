@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.web.ManifestViews.ManifestPluginU
 import io.github.sudoitir.rahdar.kernel.plugin.web.ManifestViews.ManifestView;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
@@ -83,7 +84,11 @@ public class ManifestController {
                 Stream.concat(builtins.stream(), plugins.stream()).toList();
 
         List<ManifestPermissionView> catalogue = registry.catalogue().stream()
-                .map(e -> new ManifestPermissionView(e.action(), e.description(), e.featureId()))
+                .map(e -> new ManifestPermissionView(
+                        e.action(),
+                        e.description(),
+                        e.featureId(),
+                        e.scope().name().toLowerCase(Locale.ROOT)))
                 .toList();
 
         return new ManifestView(

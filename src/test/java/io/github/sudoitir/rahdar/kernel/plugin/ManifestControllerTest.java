@@ -104,7 +104,8 @@ class ManifestControllerTest {
                         .value("/plugin-ui/acme-notes/" + "a".repeat(8) + "/remoteEntry.js"))
                 .andExpect(jsonPath("$.permissionCatalogue.length()").value(1))
                 .andExpect(jsonPath("$.permissionCatalogue[0].action").value("acme-notes:write"))
-                .andExpect(jsonPath("$.permissionCatalogue[0].featureId").value("acme-notes"));
+                .andExpect(jsonPath("$.permissionCatalogue[0].featureId").value("acme-notes"))
+                .andExpect(jsonPath("$.permissionCatalogue[0].scope").value("cluster"));
     }
 
     @Test

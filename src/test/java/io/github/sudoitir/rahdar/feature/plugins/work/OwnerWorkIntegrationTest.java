@@ -193,6 +193,37 @@ class OwnerWorkIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void losingOneOfTwoClustersSuspendsTheWorkNamingThatClusterUntilItIsEnabledAgain() {
+        UUID target = clusters.save(
+                        new ClusterEntity(ArtemisModule.SYSTEM, "work-target-" + UUID.randomUUID(), null, null))
+                .getId();
+        UUID billing = teams.create("billing-" + UUID.randomUUID()).id();
+        teams.addPattern(billing, new PatternRequest(target, PatternKind.ANY, "billing.#"));
+        UUID billingMember = teams.addMember(
+                        billing, new MemberRequest(PrincipalType.USER, owner, null, null, role("TEAM_OPERATOR")))
+                .id();
+        List<WorkNeed> acrossClusters = List.of(
+                WorkNeed.on(cluster, ResourceRef.subscription("orders.in"), "message:move"),
+                WorkNeed.on(target, ResourceRef.destination("billing.in"), "message:send"));
+        assertThat(work.publish("bridge", owner, acrossClusters).runnable()).isTrue();
+
+        teams.removeMember(billing, billingMember);
+        WorkStatus checked = work.beforeRun("bridge");
+
+        assertThat(checked.state()).isEqualTo(WorkState.SUSPENDED);
+        assertThat(checked.reason())
+                .contains("message:send on destination billing.in")
+                .contains(target.toString())
+                .doesNotContain("orders.in");
+        assertThatThrownBy(() -> work.enable("bridge"))
+                .isInstanceOf(WorkRefusedException.class)
+                .hasMessageContaining(target.toString());
+
+        teams.addMember(billing, new MemberRequest(PrincipalType.USER, owner, null, null, role("TEAM_OPERATOR")));
+        assertThat(work.enable("bridge").runnable()).isTrue();
+    }
+
+    @Test
     void aClusterWideNeedIsMetByAGrantAndNotByATeam() {
         List<WorkNeed> clusterWide = List.of(WorkNeed.onCluster(cluster, "message:read"));
         assertThatThrownBy(() -> work.publish("scan", owner, clusterWide))

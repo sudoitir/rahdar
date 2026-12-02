@@ -83,6 +83,7 @@ type Federation = Pick<typeof import('@module-federation/runtime'), 'registerRem
 export async function loadPlugins(
   entries: ManifestFeatureView[],
   federation: () => Promise<Federation> = () => import('@module-federation/runtime'),
+  globalPermissions: ReadonlySet<string> = new Set(),
 ): Promise<Pick<Boot, 'plugins' | 'failures'>> {
   const failures = new Map<string, string>();
   const withUi = entries.filter((entry) => entry.origin === 'PLUGIN' && entry.status === 'active' && entry.ui?.entry);
@@ -97,7 +98,7 @@ export async function loadPlugins(
         loadRemote<{ default?: unknown }>(`${remoteName(entry.id)}/feature`),
         REMOTE_TIMEOUT_MS,
         `The ${entry.id} bundle`,
-      ).then((module) => checkPlugin(entry, module?.default)),
+      ).then((module) => checkPlugin(entry, module?.default, globalPermissions)),
     ),
   );
   const plugins: RahdarFeature[] = [];
@@ -117,6 +118,11 @@ export async function loadPlugins(
   return { plugins, failures };
 }
 
+/** The permissions checked without a cluster: the only ones that may gate an estate page (ADR-0237). */
+function globalPermissionsOf(manifest: ManifestView): ReadonlySet<string> {
+  return new Set(manifest.permissionCatalogue.filter((p) => p.scope === 'global').map((p) => p.action));
+}
+
 /**
  * Everything the page needs before it builds its router: the manifest, then the plugins it names.
  * The sign-in page asks for neither, because nobody is signed in to be answered; the sign-in that
@@ -128,7 +134,9 @@ export async function boot(): Promise<Boot> {
     return current;
   }
   const { manifest, error } = await fetchManifest();
-  const loaded = manifest ? await loadPlugins(manifest.features) : { plugins: [], failures: new Map<string, string>() };
+  const loaded = manifest
+    ? await loadPlugins(manifest.features, undefined, globalPermissionsOf(manifest))
+    : { plugins: [], failures: new Map<string, string>() };
   if (manifest && manifest.contract !== CONTRACT) {
     console.warn(`The server speaks extension contract ${manifest.contract}; this page was built for ${CONTRACT}.`);
   }

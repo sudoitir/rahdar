@@ -57,6 +57,8 @@ public class PluginValidator {
     private static final String RESOURCE_TYPES_CODE = "permission-resource-types";
     private static final String SCOPE_RESOURCE = "resource";
     private static final String MCP_TOOL_RESOURCE = "mcp-tool-resource";
+    private static final String MCP_TOOL_CLUSTERS = "mcp-tool-clusters";
+    private static final int MAX_CLUSTER_ARGS = 4;
     private static final Set<String> SCOPES = Set.of("global", "cluster", SCOPE_RESOURCE);
     private static final Set<String> RESOURCE_TYPES = Set.of("subscription", "destination");
     private static final Set<String> METRIC_UNITS = Set.of("count", "per_second", "ms", "ratio");
@@ -579,6 +581,10 @@ public class PluginValidator {
                         "Assistant tool \"%s\" is not namespaced under \"%s\".".formatted(tool.name(), mcpPrefix),
                         "Prefix every tool name with \"%s\".".formatted(mcpPrefix)));
             }
+            if (!tool.clusters().isEmpty()) {
+                checkClustersTool(tool, declared, violations);
+                continue;
+            }
             // Rahdar checks this permission before the tool runs (ADR-0114), so it must be one the
             // plugin declares: an undeclared one could never be granted, and the tool would be dead.
             PluginDescriptor.Permission permission = declared.get(tool.permission());
@@ -597,6 +603,96 @@ public class PluginValidator {
                                 .formatted(tool.scope())));
             }
             checkResourceTool(tool, permission, violations);
+        }
+    }
+
+    /**
+     * A tool that names several clusters (ADR-0237) declares them instead of a scope and a permission: one to
+     * {@value #MAX_CLUSTER_ARGS} entries, each a distinct argument with a declared permission of scope cluster or
+     * resource, and a resource entry names its argument and a kind the permission acts on.
+     */
+    private void checkClustersTool(
+            PluginDescriptor.McpTool tool,
+            Map<String, PluginDescriptor.Permission> declared,
+            List<Violation> violations) {
+        if (tool.scope() != null
+                || tool.permission() != null
+                || tool.resourceArg() != null
+                || tool.resourceType() != null) {
+            violations.add(new Violation(
+                    MCP_TOOL_CLUSTERS,
+                    "Assistant tool \"%s\" declares clusters and also a scope, permission or resource."
+                            .formatted(tool.name()),
+                    "Declare either clusters, with a permission per entry, or scope and permission."));
+        }
+        if (tool.clusters().size() > MAX_CLUSTER_ARGS) {
+            violations.add(new Violation(
+                    MCP_TOOL_CLUSTERS,
+                    "Assistant tool \"%s\" declares %d cluster arguments; at most %d are allowed."
+                            .formatted(tool.name(), tool.clusters().size(), MAX_CLUSTER_ARGS),
+                    "Take several clusters in one array argument."));
+        }
+        Set<String> args = new HashSet<>();
+        tool.clusters().forEach(entry -> args.add(entry.arg()));
+        tool.clusters().stream()
+                .map(PluginDescriptor.ClusterArg::resourceArg)
+                .filter(resourceArg -> resourceArg != null && args.contains(resourceArg))
+                .findFirst()
+                .ifPresent(clash -> violations.add(new Violation(
+                        MCP_TOOL_CLUSTERS,
+                        "Assistant tool \"%s\" reads \"%s\" as both a cluster and a resource."
+                                .formatted(tool.name(), clash),
+                        "Name the subscription or destination in an argument of its own.")));
+        args.clear();
+        for (PluginDescriptor.ClusterArg entry : tool.clusters()) {
+            if (entry.arg() == null || entry.arg().isBlank() || !args.add(entry.arg())) {
+                violations.add(new Violation(
+                        MCP_TOOL_CLUSTERS,
+                        "Assistant tool \"%s\" has a clusters entry whose arg is blank or repeated."
+                                .formatted(tool.name()),
+                        "Name each argument that holds cluster ids once."));
+            }
+            PluginDescriptor.Permission permission = declared.get(entry.permission());
+            if (permission == null) {
+                violations.add(new Violation(
+                        "mcp-tool-permission",
+                        "Assistant tool \"%s\" needs \"%s\" on %s, which the plugin does not declare."
+                                .formatted(tool.name(), entry.permission(), entry.arg()),
+                        DECLARE_PERMISSION));
+                continue;
+            }
+            boolean resource = SCOPE_RESOURCE.equals(permission.scope());
+            boolean named = entry.resourceArg() != null && !entry.resourceArg().isBlank();
+            if (!resource && !"cluster".equals(permission.scope())) {
+                violations.add(new Violation(
+                        MCP_TOOL_CLUSTERS,
+                        "Assistant tool \"%s\" needs \"%s\" on %s, but that permission has scope \"%s\"."
+                                .formatted(tool.name(), entry.permission(), entry.arg(), permission.scope()),
+                        "Name a permission of scope \"cluster\" or \"resource\"; a global tool declares scope"
+                                + " \"global\" instead of clusters."));
+            } else if (resource && (!named || entry.resourceType() == null)) {
+                violations.add(new Violation(
+                        MCP_TOOL_RESOURCE,
+                        "Assistant tool \"%s\" needs \"%s\" on %s but names no resourceArg and resourceType."
+                                .formatted(tool.name(), entry.permission(), entry.arg()),
+                        "Name the string argument that holds the subscription or destination, and its type."));
+            } else if (resource && !permission.resourceTypes().contains(entry.resourceType())) {
+                violations.add(new Violation(
+                        MCP_TOOL_RESOURCE,
+                        "Assistant tool \"%s\" acts on a %s but \"%s\" acts on %s."
+                                .formatted(
+                                        tool.name(),
+                                        entry.resourceType(),
+                                        entry.permission(),
+                                        permission.resourceTypes()),
+                        "Name a resourceType the permission's resourceTypes include."));
+            } else if (!resource && (named || entry.resourceType() != null)) {
+                violations.add(new Violation(
+                        MCP_TOOL_RESOURCE,
+                        "Assistant tool \"%s\" names a resource on %s but \"%s\" has scope \"cluster\"."
+                                .formatted(tool.name(), entry.arg(), entry.permission()),
+                        "Remove resourceArg and resourceType, or name a permission of scope \"resource\"."));
+            }
         }
     }
 

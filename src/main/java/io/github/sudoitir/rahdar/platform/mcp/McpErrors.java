@@ -57,6 +57,13 @@ public final class McpErrors {
      */
     public static final String RESOURCE_DENIED = "No such subscription or destination, or this key has no grant on it.";
 
+    /**
+     * A plugin tool that names several clusters, one of which the key may not use (ADR-0237): the answer names
+     * none of them, so it cannot say which.
+     */
+    public static final String CLUSTERS_DENIED =
+            "A cluster, subscription or destination named in the call does not exist, or this key has no grant on it.";
+
     private static final Logger LOG = LoggerFactory.getLogger(McpErrors.class);
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

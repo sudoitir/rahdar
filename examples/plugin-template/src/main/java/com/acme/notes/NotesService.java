@@ -8,6 +8,8 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
@@ -62,6 +64,22 @@ public class NotesService {
                 .setParameter("cluster", clusterId)
                 .setMaxResults(100)
                 .getResultList();
+    }
+
+    /** How many notes each of the clusters holds; a cluster with none is absent. */
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> countOn(Collection<UUID> clusterIds) {
+        if (clusterIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Long> counts = new HashMap<>();
+        em.createQuery(
+                        "SELECT n.clusterId, COUNT(n) FROM Note n WHERE n.clusterId IN :clusters GROUP BY n.clusterId",
+                        Object[].class)
+                .setParameter("clusters", clusterIds)
+                .getResultList()
+                .forEach(row -> counts.put((UUID) row[0], (Long) row[1]));
+        return counts;
     }
 
     /** The subscription a note is on, or empty when there is no such note on the cluster. */

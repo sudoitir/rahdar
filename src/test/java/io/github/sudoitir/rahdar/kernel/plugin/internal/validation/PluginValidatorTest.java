@@ -451,6 +451,121 @@ class PluginValidatorTest {
                 .satisfies(v -> assertThat(v.message()).contains("destination").contains("subscription"));
     }
 
+    // --- tools that name several clusters (ADR-0237) ---
+
+    private static PluginJarBuilder clustersPlugin(List<Map<String, Object>> entries, Map<String, Object> extra) {
+        var tool = new LinkedHashMap<String, Object>();
+        tool.put("name", "acme_notes_copy");
+        tool.put("posture", "write");
+        tool.put("clusters", entries);
+        tool.put("description", "x");
+        tool.putAll(extra);
+        return validPlugin("acme-notes")
+                .descriptorField(
+                        "permissions",
+                        List.of(
+                                Map.of("action", "acme-notes:read", "description", "Read", "scope", "cluster"),
+                                Map.of("action", "acme-notes:admin", "description", "Admin", "scope", "global"),
+                                Map.of(
+                                        "action",
+                                        "acme-notes:send",
+                                        "description",
+                                        "Send",
+                                        "scope",
+                                        "resource",
+                                        "resourceTypes",
+                                        List.of("destination"))))
+                .descriptorField("mcpTools", List.of(tool));
+    }
+
+    private static Map<String, Object> entry(String arg, String permission) {
+        return Map.of("arg", arg, "permission", permission);
+    }
+
+    @Test
+    void aToolNamingTwoClustersWithAPermissionEachPassesClean() throws Exception {
+        var violations = validate(clustersPlugin(
+                List.of(
+                        entry("sourceClusterId", "acme-notes:read"),
+                        Map.of(
+                                "arg",
+                                "targetClusterId",
+                                "permission",
+                                "acme-notes:send",
+                                "resourceArg",
+                                "address",
+                                "resourceType",
+                                "destination")),
+                Map.of()));
+        assertThat(violations).noneMatch(v -> v.code().startsWith("mcp-tool"));
+    }
+
+    @Test
+    void aToolDeclaringClustersAndAPermissionIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(
+                List.of(entry("clusterIds", "acme-notes:read")),
+                Map.of("scope", "cluster", "permission", "acme-notes:read")));
+        assertThat(has(violations, "mcp-tool-clusters")).isTrue();
+    }
+
+    @Test
+    void aClustersEntryWithAGlobalPermissionIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(List.of(entry("clusterIds", "acme-notes:admin")), Map.of()));
+        assertThat(violations)
+                .filteredOn(v -> v.code().equals("mcp-tool-clusters"))
+                .singleElement()
+                .satisfies(v ->
+                        assertThat(v.message()).contains("acme-notes:admin").contains("global"));
+    }
+
+    @Test
+    void aRepeatedClustersArgumentIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(
+                List.of(entry("clusterIds", "acme-notes:read"), entry("clusterIds", "acme-notes:read")), Map.of()));
+        assertThat(has(violations, "mcp-tool-clusters")).isTrue();
+    }
+
+    @Test
+    void moreThanFourClustersEntriesAreRefused() throws Exception {
+        var violations = validate(clustersPlugin(
+                List.of(
+                        entry("a", "acme-notes:read"),
+                        entry("b", "acme-notes:read"),
+                        entry("c", "acme-notes:read"),
+                        entry("d", "acme-notes:read"),
+                        entry("e", "acme-notes:read")),
+                Map.of()));
+        assertThat(has(violations, "mcp-tool-clusters")).isTrue();
+    }
+
+    @Test
+    void aResourceClustersEntryWithoutItsArgumentIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(List.of(entry("targetClusterId", "acme-notes:send")), Map.of()));
+        assertThat(has(violations, "mcp-tool-resource")).isTrue();
+    }
+
+    @Test
+    void aResourceArgumentThatIsAlsoAClusterArgumentIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(
+                List.of(Map.of(
+                        "arg",
+                        "targetClusterId",
+                        "permission",
+                        "acme-notes:send",
+                        "resourceArg",
+                        "targetClusterId",
+                        "resourceType",
+                        "destination")),
+                Map.of()));
+        assertThat(has(violations, "mcp-tool-clusters")).isTrue();
+    }
+
+    @Test
+    void aClustersEntryGuardedByAnUndeclaredPermissionIsRefused() throws Exception {
+        var violations = validate(clustersPlugin(List.of(entry("clusterIds", "acme-notes:other")), Map.of()));
+        assertThat(has(violations, "mcp-tool-permission")).isTrue();
+    }
+
     private static Map<String, String> metric(String name, String unit, String permission) {
         return Map.of("name", name, "description", "x", "unit", unit, "subject", "note", "permission", permission);
     }

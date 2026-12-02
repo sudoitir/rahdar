@@ -43,10 +43,27 @@ public record McpToolDef(
      *     on that cluster; {@code global} otherwise
      * @param resourceArg a {@code resource} tool's argument holding the subscription or destination name
      * @param resourceType {@code subscription} or {@code destination}
+     * @param clusters for a tool that names several clusters, what it needs on each (ADR-0237); then
+     *     {@code permission} and {@code scope} are absent
      */
     public record Access(
+            @JsonInclude(JsonInclude.Include.NON_NULL) String permission,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String scope,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String resourceArg,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String resourceType,
+            @JsonInclude(JsonInclude.Include.NON_NULL) List<ClusterAccess> clusters) {}
+
+    /**
+     * What a tool that names several clusters needs on the clusters in one of its arguments.
+     *
+     * @param arg the argument holding a cluster id, or an array of them
+     * @param permission the permission needed on each of those clusters
+     * @param resourceArg the argument holding the queue or address the permission is needed on, if any
+     * @param resourceType {@code subscription} or {@code destination}, with {@code resourceArg}
+     */
+    public record ClusterAccess(
+            String arg,
             String permission,
-            String scope,
             @JsonInclude(JsonInclude.Include.NON_NULL) String resourceArg,
             @JsonInclude(JsonInclude.Include.NON_NULL) String resourceType) {}
 

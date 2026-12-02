@@ -182,10 +182,25 @@ class McpToolCatalog {
         return out;
     }
 
-    /** A plugin tool also names what it needs, which Rahdar checks before it runs (ADR-0114). */
+    /**
+     * A plugin tool also names what it needs, which Rahdar checks before it runs (ADR-0114); one that names
+     * several clusters lists each argument with its permission (ADR-0237).
+     */
     private static Map<String, String> indexEntry(McpToolDef e) {
         if (e.access() == null) {
             return Map.of("tool", e.name(), "summary", e.summary());
+        }
+        if (e.access().clusters() != null) {
+            return Map.of(
+                    "tool",
+                    e.name(),
+                    "summary",
+                    e.summary(),
+                    "clusters",
+                    e.access().clusters().stream()
+                            .map(c -> c.arg() + ": " + c.permission()
+                                    + (c.resourceArg() == null ? "" : " on " + c.resourceArg()))
+                            .collect(Collectors.joining(", ")));
         }
         return Map.of(
                 "tool", e.name(),

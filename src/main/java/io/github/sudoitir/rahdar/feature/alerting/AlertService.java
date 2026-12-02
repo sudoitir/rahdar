@@ -17,8 +17,7 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
-import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.clusters.RahdarInfo;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -52,7 +51,7 @@ public class AlertService {
     private final ActorResolver actors;
     private final HeavyRequests heavy;
     private final ReadRouting routing;
-    private final ClusterDirectory directory;
+    private final RahdarInfo info;
 
     /** A page of the history: a few at once per user, the page size at most, and the database's 30 s. */
     static final HeavyRequests.Endpoint HISTORY =
@@ -73,10 +72,8 @@ public class AlertService {
     @Transactional(readOnly = true)
     public List<AlertFiringView> firingAcrossClusters(UUID clusterId) {
         boolean installation = perm.can(AlertPermissions.ALERT_READ);
-        List<UUID> readable = directory.clusters().stream()
-                .map(RegisteredCluster::getId)
-                .filter(id -> perm.can(id, AlertPermissions.ALERT_READ))
-                .toList();
+        List<UUID> readable =
+                List.copyOf(info.clustersHolding(AlertPermissions.ALERT_READ).keySet());
         if (readable.isEmpty() && !installation) {
             throw new ResourceForbiddenException(
                     AlertPermissions.ALERT_READ,

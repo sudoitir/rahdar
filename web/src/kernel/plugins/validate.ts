@@ -37,6 +37,20 @@ function identityProblem(id: string, feature: RahdarFeature): string | null {
   return feature.id === id ? null : `its bundle calls itself ${String(feature.id)}`;
 }
 
+/**
+ * Why an estate entry is gated by something other than a global permission, or null when none is (ADR-0237): an
+ * estate page is about the whole installation, so only a permission checked without a cluster can open it.
+ */
+function estateAccessProblem(feature: RahdarFeature, globalPermissions: ReadonlySet<string>): string | null {
+  for (const nav of feature.estateNav ?? []) {
+    const notGlobal = (nav.access ?? []).find((access) => !globalPermissions.has(access.permission));
+    if (notGlobal) {
+      return `its estate navigation entry "${nav.label}" is gated by "${notGlobal.permission}", which is not a global permission`;
+    }
+  }
+  return null;
+}
+
 /** Why a route or navigation entry leaves the plugin's own `p/<id>/` namespace, or null when none does. */
 function namespaceProblem(id: string, feature: RahdarFeature): string | null {
   for (const route of [...(feature.routes?.root ?? []), ...(feature.routes?.cluster ?? [])]) {
@@ -119,15 +133,24 @@ function checkSlots(id: string, feature: RahdarFeature): { slots: SlotContributi
  * Accepts what a plugin's bundle exported only when it keeps to its own namespace (ADR-0100):
  * the contract it was built for, its own id, routes and navigation under `p/<id>/`, slot entries
  * named `<id>.…`, only the stream topics its descriptor declared, and navigation and administration
- * groups the shell has. Its estate entries are listed under Plugins, whatever heading they name. Every component it contributes to a shared screen is wrapped so a throw stays its own.
+ * groups the shell has. Its estate entries are listed under Plugins, whatever heading they name, and are gated only by
+ * the `globalPermissions` the manifest lists. Every component it contributes to a shared screen is wrapped so a throw stays its own.
  */
-export function checkPlugin(entry: ManifestFeatureView, exported: unknown): Checked {
+export function checkPlugin(
+  entry: ManifestFeatureView,
+  exported: unknown,
+  globalPermissions: ReadonlySet<string> = new Set(),
+): Checked {
   const id = entry.id;
   if (!exported || typeof exported !== 'object') {
     return { ok: false, reason: 'its bundle has no default export describing the plugin' };
   }
   const feature = exported as RahdarFeature;
-  const problem = identityProblem(id, feature) ?? namespaceProblem(id, feature) ?? topicProblem(entry, feature);
+  const problem =
+    identityProblem(id, feature) ??
+    namespaceProblem(id, feature) ??
+    estateAccessProblem(feature, globalPermissions) ??
+    topicProblem(entry, feature);
   if (problem) return { ok: false, reason: problem };
 
   const checked = checkSlots(id, feature);

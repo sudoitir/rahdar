@@ -8319,6 +8319,8 @@ export interface components {
             action: string;
             label: string;
             featureId: string;
+            /** @enum {string} */
+            scope: "global" | "cluster" | "resource";
         };
         ManifestPluginUiView: {
             entry: string;

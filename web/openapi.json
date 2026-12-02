@@ -45722,9 +45722,13 @@
           },
           "featureId" : {
             "type" : "string"
+          },
+          "scope" : {
+            "type" : "string",
+            "enum" : [ "global", "cluster", "resource" ]
           }
         },
-        "required" : [ "action", "featureId", "label" ]
+        "required" : [ "action", "featureId", "label", "scope" ]
       },
       "ManifestPluginUiView" : {
         "type" : "object",
