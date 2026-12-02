@@ -73,6 +73,7 @@ public class DeadLetterCache {
     private final SystemExtensions extensions;
 
     /** The cluster's entry; an entry that was never read when nothing is stored. */
+    @Transactional(readOnly = true)
     public Entry of(UUID clusterId) {
         return ofClusters(List.of(clusterId)).get(clusterId);
     }

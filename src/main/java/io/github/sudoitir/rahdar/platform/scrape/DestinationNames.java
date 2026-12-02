@@ -55,6 +55,7 @@ public class DestinationNames {
      * The names that contain the text, case-insensitively, on the given clusters, by name; at most {@code limit}.
      * The text is matched literally, never as a pattern.
      */
+    @Transactional(readOnly = true)
     public List<Name> matching(Collection<UUID> clusterIds, String text, int limit) {
         return matching(clusterIds, text, limit, 0);
     }
