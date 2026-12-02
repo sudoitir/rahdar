@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSessions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
@@ -46,6 +47,10 @@ class MetricsModuleTest extends ModuleIntegrationTest {
 
     @MockitoBean
     NodeCallLimiter limiter;
+
+    /** The scrape module's dead-letter cache, in a direct dependency, asks which systems keep dead-letter settings. */
+    @MockitoBean
+    SystemExtensions systemExtensions;
 
     @MockitoBean
     BrokerGateway gateway;
