@@ -174,7 +174,7 @@ public class EstateDigests {
                 failure,
                 ClusterHealth.Level.UNKNOWN,
                 null,
-                new ClusterReach(ClusterReach.State.NEVER_CONTACTED, null, 0, 0),
+                new ClusterReach(ClusterReach.ReachState.NEVER_CONTACTED, null, 0, 0),
                 List.of(),
                 null,
                 false,
@@ -219,7 +219,7 @@ public class EstateDigests {
         Duration staleAfter = scrape.tierCInterval().multipliedBy(2);
         boolean stale = asOf != null && asOf.isBefore(now.minus(staleAfter));
         boolean emptyIsKnown = rows.isEmpty()
-                && reach.state() != ClusterReach.State.NEVER_CONTACTED
+                && reach.state() != ClusterReach.ReachState.NEVER_CONTACTED
                 && cluster.getCreatedAt() != null
                 && cluster.getCreatedAt().isBefore(now.minus(staleAfter));
         List<Bucket> rate = null;

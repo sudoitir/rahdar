@@ -72,7 +72,7 @@ class EstateOverviewSwitchesTest {
                         null,
                         ClusterHealth.Level.OK,
                         null,
-                        new ClusterReach(ClusterReach.State.REACHABLE, now, 1, 1),
+                        new ClusterReach(ClusterReach.ReachState.REACHABLE, now, 1, 1),
                         List.of(),
                         now,
                         false,

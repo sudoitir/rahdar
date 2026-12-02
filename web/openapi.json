@@ -46321,6 +46321,23 @@
         },
         "required" : [ "state" ]
       },
+      "EstateClusterRef" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "system" : {
+            "type" : "string",
+            "description" : "The name of the system the cluster runs."
+          }
+        },
+        "required" : [ "id", "name", "system" ]
+      },
       "Freshness" : {
         "type" : "object",
         "properties" : {
@@ -46540,7 +46557,7 @@
         "type" : "object",
         "properties" : {
           "cluster" : {
-            "$ref" : "#/components/schemas/ClusterRef"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           },
           "subscriptionId" : {
             "type" : "string"
@@ -46598,7 +46615,7 @@
         "type" : "object",
         "properties" : {
           "cluster" : {
-            "$ref" : "#/components/schemas/ClusterRef"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           },
           "subscriptionId" : {
             "type" : "string"
@@ -46670,7 +46687,7 @@
             "description" : "The destination a subscription reads."
           },
           "cluster" : {
-            "$ref" : "#/components/schemas/ClusterRef"
+            "$ref" : "#/components/schemas/EstateClusterRef"
           }
         },
         "required" : [ "cluster", "kind", "kindLabel", "name" ]

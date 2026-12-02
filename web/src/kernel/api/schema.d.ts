@@ -8537,6 +8537,13 @@ export interface components {
             count?: number | null;
             reason?: string | null;
         };
+        EstateClusterRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The name of the system the cluster runs. */
+            system: string;
+        };
         Freshness: {
             /**
              * Format: date-time
@@ -8626,7 +8633,7 @@ export interface components {
             truncated: number;
         };
         StalledSubscription: {
-            cluster: components["schemas"]["ClusterRef"];
+            cluster: components["schemas"]["EstateClusterRef"];
             subscriptionId: string;
             name: string;
             verdict: string;
@@ -8647,7 +8654,7 @@ export interface components {
             id: string;
         };
         TopBacklog: {
-            cluster: components["schemas"]["ClusterRef"];
+            cluster: components["schemas"]["EstateClusterRef"];
             subscriptionId: string;
             name: string;
             destination?: string | null;
@@ -8676,7 +8683,7 @@ export interface components {
             name: string;
             /** @description The destination a subscription reads. */
             destination?: string | null;
-            cluster: components["schemas"]["ClusterRef"];
+            cluster: components["schemas"]["EstateClusterRef"];
         };
         FindResult: {
             items: components["schemas"]["FindItem"][];
