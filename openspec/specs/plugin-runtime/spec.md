@@ -336,16 +336,7 @@ stated.
 
 ### Requirement: A plugin's assistant tools declare the permission Rahdar enforces
 
-Each assistant tool a plugin declares SHALL name a `permission` (one of the plugin's own permissions) and a `scope` (`resource`, `cluster` or `global`), and MAY declare `params: [{name, values?, shape?, note?}]`. A `resource` tool SHALL also name the argument that holds the resource name and its resource type (subscription or destination). Its `posture` SHALL be `read` or `write`. Before a plugin tool runs, Rahdar SHALL check the caller's permission, as follows:
-- a `cluster` tool's `clusterId` argument is parsed (a missing or malformed one is a malformed call, -32602), and the permission is required on that cluster. A denial hides the cluster exactly as Rahdar's own tools do.
-- a `resource` tool's `clusterId` and resource arguments are parsed the same way, and the permission is required on that resource. A denial hides the resource exactly as Rahdar's own tools do.
-- a `global` tool's permission is required globally, and a denial names it.
-
-The plugin's code SHALL NOT run when the check fails. Activation SHALL be refused, naming the tool, when:
-- the registered and declared tools differ;
-- a `cluster` or `resource` tool takes no required string argument `clusterId`, or a `resource` tool no required string argument for its resource;
-- a tool's `readOnlyHint` is not true exactly when its posture is `read`;
-- a tool's scope does not match its permission's scope.
+Each assistant tool a plugin declares SHALL name its access, either as a `permission` of its own with a `scope` (`resource`, `cluster` or `global`) or as a list of `clusters`, and a `posture` of `read` or `write`. Rahdar SHALL check the caller's permission before the tool runs: on the cluster in `clusterId` for a `cluster` tool, on the resource its argument names for a `resource` tool (each denial hidden as Rahdar's own tools hide it), and globally for a `global` tool, naming the permission. The plugin's code SHALL NOT run when the check fails.
 
 #### Scenario: A tool without a permission is refused
 - **WHEN** a plugin declares an assistant tool with no `permission`, or one it does not declare
@@ -373,11 +364,15 @@ The plugin's code SHALL NOT run when the check fails. Activation SHALL be refuse
 
 ### Requirement: Discovery shows each plugin tool's access and parameters
 
-`rahdar_help` (its index and each topic) and `rahdar://tools` SHALL show every plugin tool's permission and scope, and each declared parameter's values, shape and note.
+`rahdar_help` (its index and each topic) and `rahdar://tools` SHALL show every plugin tool's permission and scope, or for a tool that names several clusters each entry's argument, permission and resource, and each declared parameter's values, shape and note.
 
 #### Scenario: Help shows the permission
 - **WHEN** `rahdar_help` is called with a plugin tool's name
 - **THEN** it returns the tool's permission, scope and declared parameters
+
+#### Scenario: Help shows each cluster entry
+- **WHEN** `rahdar_help` is called with a plugin tool that declares `clusters`
+- **THEN** it returns each entry's argument and permission
 
 ### Requirement: The SDK offers a code editor
 
@@ -464,6 +459,11 @@ re-enables it.
 - **WHEN** the owner is removed from the team owning the work's source subscription
 - **THEN** the work is suspended before its next run, and shows why
 
+#### Scenario: Losing one of two clusters suspends the work
+
+- **WHEN** work needs `message:send` on cluster A and `message:consume` on cluster B, and the owner's grant on B is removed
+- **THEN** the work is suspended before its next run with a reason naming B, and enabling it is refused until the owner holds the grant again
+
 ### Requirement: A plugin SHALL declare itself an approval provider
 
 A plugin SHALL declare in its descriptor that it is an approval provider, naming the permission its approvers need, which the plugin itself declares. At most one approval provider SHALL be active. The gate SHALL count as installed whenever the provider is meant to be active, even while it is starting or has failed, so that gated operations fail closed. A held operation SHALL be named by its operation type in dot form (`subscription.delete`, `destination.delete`, `subscription.purge`), and a previewed effect SHALL carry an etag that the held action must still match when it runs.
@@ -506,3 +506,76 @@ A plugin MAY contribute estate navigation entries, listed under the estate's Plu
 
 - **WHEN** an active plugin contributes a cluster settings section
 - **THEN** it is listed under Plugins on every cluster's Settings and receives that cluster's id
+
+### Requirement: Plugins list the clusters a caller holds a permission on
+
+Rahdar SHALL offer plugins, on the `@PluginApi` bean that gives the Rahdar version, the clusters on which the current caller holds a given permission, by id with their display names, ordered by name. For a permission with scope `resource` it SHALL count grants only, never a team's patterns or shares, so every cluster listed may be acted on as a whole. A permission the installation does not know SHALL list no cluster.
+
+#### Scenario: Two of three clusters are listed
+
+- **WHEN** a caller holds `acme-notes:count` on clusters Beta and Alpha but not Gamma, and a plugin asks for the clusters holding it
+- **THEN** it receives Alpha and Beta, in that order, with their ids
+
+#### Scenario: A team's queue does not list the cluster
+
+- **WHEN** a caller's team owns queues on cluster A and the caller holds no grant of `message:send` there
+- **THEN** cluster A is not listed for `message:send`
+
+#### Scenario: An unknown permission lists nothing
+
+- **WHEN** a plugin asks for the clusters holding a permission no module declares
+- **THEN** it receives none
+
+### Requirement: A plugin tool may name several clusters
+
+A plugin assistant tool MAY declare `clusters`, one to four entries of `{arg, permission, resourceArg?, resourceType?}`, instead of a top-level `scope` and `permission`. Rahdar SHALL require each entry's permission on every cluster its argument names, and on its queue or address for a `resource` entry, before the tool runs. A denial on one of several clusters SHALL NOT say which cluster it was.
+
+#### Scenario: A tool naming two held clusters runs
+- **WHEN** a key whose owner holds `acme-notes:count` on clusters A and B calls a tool whose `clusters` entry names both
+- **THEN** the tool runs
+
+#### Scenario: A two-cluster call with one denied cluster is refused
+- **WHEN** the key's owner holds `acme-notes:count` on cluster A only, and calls that tool naming A and B
+- **THEN** the answer says a named cluster does not exist or has no grant, names neither cluster, the plugin's method was not invoked, and a refusal naming B is recorded
+
+#### Scenario: An unregistered cluster is answered as a denied one
+- **WHEN** the call names cluster A and an id no cluster has
+- **THEN** the answer is the same as for a cluster the key has no grant on
+
+#### Scenario: Each entry is checked with its own permission
+- **WHEN** a tool requires `acme-notes:read` on its `sourceClusterId` and `acme-notes:write` on its `targetClusterId`, and the owner holds `acme-notes:read` on both clusters but `acme-notes:write` on neither
+- **THEN** the call is refused before the plugin runs
+
+### Requirement: A tool that names several clusters is declared consistently
+
+The install SHALL be refused, naming the tool, when it declares both `clusters` and a top-level `permission` or neither, or a `clusters` entry repeats its argument, names a permission not its own or of scope `global`, or is a `resource` entry without its resource argument and type. An entry's argument SHALL hold a cluster id or a non-empty array of them, and a call SHALL name at most 16 distinct clusters; otherwise the call is malformed.
+
+#### Scenario: A malformed or oversized cluster list is a malformed call
+- **WHEN** a `clusters` argument is an empty array, holds a value that is not a cluster id, or names 17 distinct clusters
+- **THEN** the call is answered as malformed (-32602) and the plugin's method was not invoked
+
+#### Scenario: A clusters entry with a global permission is refused at install
+- **WHEN** a plugin declares a tool whose `clusters` entry names a permission with scope `global`
+- **THEN** the install is refused, naming the tool
+
+#### Scenario: A clusters argument missing from the schema is refused at activation
+- **WHEN** a tool's `clusters` entry names `clusterIds` and its schema does not require it as a string or an array of strings
+- **THEN** activation is refused, naming the tool
+
+### Requirement: A plugin's estate entry is gated by a global permission
+
+An estate navigation entry a plugin contributes SHALL name in its `access` only permissions the installation knows with scope `global`, the plugin's own or Rahdar's. The manifest SHALL give each permission's scope so the console can check it. A bundle breaking this SHALL be refused with a reason naming the entry.
+
+#### Scenario: An estate entry gated by a cluster permission
+
+- **WHEN** a plugin bundle contributes an estate navigation entry whose `access` names a permission with scope `cluster`, or one the installation does not know
+- **THEN** the bundle's UI is refused with a reason naming the entry, and the rest of the console works
+
+### Requirement: A plugin tool's schema matches its declaration
+
+Activation SHALL be refused, naming the tool, when the registered and declared tools differ; when a `cluster` or `resource` tool takes no required string `clusterId`, or a `resource` tool no required string for its resource; when a `clusters` entry's argument is not a required string or array of strings; when a tool's `readOnlyHint` is not true exactly when its posture is `read`; or when a tool's scope does not match its permission's scope.
+
+#### Scenario: A clusters argument of the wrong type
+
+- **WHEN** a tool's `clusters` entry names `clusterIds` and its schema declares it as a number
+- **THEN** activation is refused, naming the tool
