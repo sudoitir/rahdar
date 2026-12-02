@@ -1,7 +1,7 @@
 # estate-view Specification
 
 ## Purpose
-TBD - created by archiving change 19d-broker-neutral-surface. Update Purpose after archive.
+Defines the estate: the clusters of every connected system seen side by side, the Dashboard that says what needs attention across them and how each is doing, the estate Subscriptions page, and find across clusters, all limited to what the viewer may read and honest about what could not be read.
 
 ## Requirements
 
