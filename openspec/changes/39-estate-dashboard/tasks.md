@@ -38,5 +38,5 @@
 
 ## 7. Verification
 
-- [ ] 7.1 Run the narrow backend and web checks, eslint and the format check.
-- [ ] 7.2 Run the screenshot sweep (one cluster and many, light and dark, every state) and review the captures.
+- [x] 7.1 Run the narrow backend and web checks, eslint and the format check.
+- [x] 7.2 Run the screenshot sweep (one cluster and many, light and dark, every state) and review the captures.

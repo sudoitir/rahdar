@@ -48,6 +48,10 @@ Below are the hostile-review findings.
 - Evidence: layout shift of 0.22 at about 2.2 s from the toolbar ("Group on topic filters") and the selection bar moving 18 px; the backlog-drawer and backlog-reason scenes hit a click timeout at some widths
 - Status: not fixed in this change. These pages are untouched by it (the same failures before and after), and the cause is a toolbar that settles about 2 s after load. To be taken up on its own.
 
+## Final (`--label final`)
+
+There were 252 captures of `home`, `home-one-cluster` and the estate pages (`admin`, `alerts`, `clusters`, `subscriptions`) at 1920, 1440, 1280 and 200% zoom, in light, dark and system schemes, covering the default, loading, error, empty, filtered-empty, forbidden and unreachable-cluster states. None failed.
+
 ## After the fixes (`--label after`, then `after2`)
 
 All 135 captures of `home`, `home-one-cluster` and `estate/subscriptions` pass. The recapture found these:
