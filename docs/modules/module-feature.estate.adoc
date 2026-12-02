@@ -1,0 +1,33 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.feature.estate`
+|Spring components
+|_Controllers_
+
+* `i.g.s.r.f.e.web.EstateController`
+
+_Services_
+
+* `i.g.s.r.f.e.EstateFindService`
+* `i.g.s.r.f.e.EstateOverviewService`
+
+_Others_
+
+* `i.g.s.r.f.e.EstateDigests`
+* `i.g.s.r.f.e.EstateFeature`
+|Bean references
+|* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
+* `i.g.s.r.p.c.ClusterService` (in Clusters)
+* `i.g.s.r.f.r.CrossNodeAggregator` (in Resources)
+* `i.g.s.r.p.s.MetricSamples` (in Scraping)
+* `i.g.s.r.p.s.DeadLetterCache` (in Scraping)
+* `i.g.s.r.k.s.ScopeHierarchy` (in Security)
+* `i.g.s.r.p.s.ScrapeProperties` (in Scraping)
+* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.p.s.DestinationNames` (in Scraping)
+* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.k.a.Approvals` (in Approvals)
+* `i.g.s.r.k.a.AuditQueryService` (in Audit log)
+|===
