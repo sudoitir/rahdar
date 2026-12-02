@@ -63,6 +63,10 @@ public class DlqService {
         brokerNodes.nodes(clusterId).forEach(n -> nodeNames.put(n.getId(), n.getName()));
         List<QueueSnapshot> all = queueSnapshots.forCluster(clusterId);
         List<KindInfo> kinds = clusterKinds.registered(clusterId);
+        if (kinds.isEmpty()) {
+            // The settings were read but no replica has stored the cluster's kinds yet: nothing can be named.
+            return new DeadLetterView(List.of(), false);
+        }
 
         List<DeadLetterDestination> destinations = new ArrayList<>();
         for (Map.Entry<String, String> entry : cached.destinations().entrySet()) {

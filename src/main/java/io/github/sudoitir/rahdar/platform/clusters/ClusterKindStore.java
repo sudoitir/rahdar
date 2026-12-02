@@ -34,12 +34,22 @@ public class ClusterKindStore {
                         rs.getString("parent") == null ? null : KindId.of(rs.getString("parent"))));
     }
 
+    /**
+     * Makes the stored kinds the given ones. An upsert, so two threads or two replicas loading the same cluster at once
+     * both succeed instead of one failing on the primary key.
+     */
     @Transactional
     public void replace(UUID clusterId, List<KindInfo> kinds) {
-        jdbc.update("DELETE FROM cluster_kind WHERE cluster_id = :clusterId", Map.of("clusterId", clusterId));
         if (kinds.isEmpty()) {
+            jdbc.update("DELETE FROM cluster_kind WHERE cluster_id = :clusterId", Map.of("clusterId", clusterId));
             return;
         }
+        jdbc.update(
+                "DELETE FROM cluster_kind WHERE cluster_id = :clusterId AND kind NOT IN (:kinds)",
+                new MapSqlParameterSource()
+                        .addValue("clusterId", clusterId)
+                        .addValue(
+                                "kinds", kinds.stream().map(k -> k.id().value()).toList()));
         SqlParameterSource[] rows = kinds.stream()
                 .map(k -> new MapSqlParameterSource()
                         .addValue("clusterId", clusterId)
@@ -52,7 +62,10 @@ public class ClusterKindStore {
                 .toArray(SqlParameterSource[]::new);
         jdbc.batchUpdate(
                 "INSERT INTO cluster_kind (kind, resource_class, label_singular, label_plural, parent, cluster_id)"
-                        + " VALUES (:kind, :class, :singular, :plural, :parent, :clusterId)",
+                        + " VALUES (:kind, :class, :singular, :plural, :parent, :clusterId)"
+                        + " ON CONFLICT (cluster_id, kind) DO UPDATE SET resource_class = EXCLUDED.resource_class,"
+                        + " label_singular = EXCLUDED.label_singular, label_plural = EXCLUDED.label_plural,"
+                        + " parent = EXCLUDED.parent",
                 rows);
     }
 }

@@ -43,6 +43,9 @@ public class ClusterKinds {
     /** Each cluster's kinds as this replica's driver connection gave them, so the scrape asks a driver only once. */
     private final Map<UUID, List<Kind>> loaded = new ConcurrentHashMap<>();
 
+    /** One load per cluster at a time, so the scrape's parallel tasks ask the driver once. */
+    private final Map<UUID, Object> loading = new ConcurrentHashMap<>();
+
     private final ClusterKindStore store;
 
     /**
@@ -56,6 +59,13 @@ public class ClusterKinds {
         if (held != null) {
             return held;
         }
+        synchronized (loading.computeIfAbsent(clusterId, id -> new Object())) {
+            List<Kind> raced = loaded.get(clusterId);
+            return raced != null ? raced : load(clusterId);
+        }
+    }
+
+    private List<Kind> load(UUID clusterId) {
         List<Kind> fresh = List.copyOf(gateway.cluster(clusterId).resources().kinds());
         List<KindInfo> infos = fresh.stream().map(KindInfo::of).toList();
         if (!infos.equals(known.get(clusterId))) {
