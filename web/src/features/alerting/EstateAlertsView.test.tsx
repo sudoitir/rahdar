@@ -132,7 +132,7 @@ describe('the estate Alerts page', () => {
     server.use(
       http.get('*/api/v1/alerts/firing', () =>
         refuse
-          ? HttpResponse.json({ title: 'Forbidden', status: 403 }, { status: 403 })
+          ? HttpResponse.json({ title: 'Not Found', status: 404 }, { status: 404 })
           : HttpResponse.json(paged([firing(4, 'c1', 'Backlog high')])),
       ),
     );

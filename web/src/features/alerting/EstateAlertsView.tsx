@@ -46,7 +46,9 @@ export function EstateAlertsView() {
       search: (prev: Record<string, unknown>) => ({ ...prev, page: undefined, ...patch }),
     });
 
-  const refused = firing.isError && firing.error.status === 403;
+  // A cluster named in the address that the viewer may not read alerts on is refused as not found, as on its own screen.
+  const refused =
+    firing.isError && (firing.error.status === 403 || (firing.error.status === 404 && Boolean(search.cluster)));
   // Refused with no filter: the viewer reads alerts nowhere. Refused for a named cluster (a shared link, a grant
   // taken away): only that cluster is closed to them, and the filter is how they get back to the rest.
   const forbidden = refused && !search.cluster;

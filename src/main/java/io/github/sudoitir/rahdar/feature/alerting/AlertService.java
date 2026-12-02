@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
 import io.github.sudoitir.rahdar.kernel.core.HistoryPage;
 import io.github.sudoitir.rahdar.kernel.core.ReadRouting;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.core.Routed;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -30,7 +31,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +68,7 @@ public class AlertService {
      * Every open firing, newest first, of each cluster the caller may read alerts on, filtered as that
      * cluster's own list is, and the installation's for a caller with the global grant. {@code clusterId}
      * narrows it to one cluster (and leaves the installation's out); a registered cluster the caller may not read
-     * alerts on is refused, never answered as empty. A caller who may read alerts nowhere is refused.
+     * alerts on is refused as not found, never answered as empty. A caller who may read alerts nowhere is refused.
      */
     @Transactional(readOnly = true)
     public List<AlertFiringView> firingAcrossClusters(UUID clusterId) {
@@ -78,8 +78,12 @@ public class AlertService {
                 .filter(id -> perm.can(id, AlertPermissions.ALERT_READ))
                 .toList();
         if (readable.isEmpty() && !installation) {
-            throw new AccessDeniedException("Listing firing alerts needs the " + AlertPermissions.ALERT_READ
-                    + " permission on a cluster or installation-wide.");
+            throw new ResourceForbiddenException(
+                    AlertPermissions.ALERT_READ,
+                    "cluster",
+                    "any",
+                    "Listing firing alerts needs the " + AlertPermissions.ALERT_READ
+                            + " permission on a cluster or installation-wide.");
         }
         List<AlertFiringEntity> open = new ArrayList<>();
         if (clusterId == null) {
@@ -90,9 +94,9 @@ public class AlertService {
         } else if (readable.contains(clusterId)) {
             open.addAll(openOf(clusterId, false));
         } else if (directory.clusters().stream().anyMatch(c -> c.getId().equals(clusterId))) {
-            // An empty list would read as "nothing fires there", which the caller has no right to be told.
-            throw new AccessDeniedException("Listing that cluster's firing alerts needs the "
-                    + AlertPermissions.ALERT_READ + " permission on it.");
+            // An empty list would read as "nothing fires there", which the caller has no right to be told: refused
+            // as the cluster's own alerts screen refuses it.
+            clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_READ);
         }
         open.sort(Comparator.comparing(AlertFiringEntity::getStartedAt).reversed());
         return views(open);

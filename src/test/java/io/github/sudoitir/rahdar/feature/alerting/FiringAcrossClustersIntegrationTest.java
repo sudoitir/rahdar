@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiri
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -163,7 +164,7 @@ class FiringAcrossClustersIntegrationTest extends PostgresIntegrationTest {
         signInWith(Set.of(alertRead(eu)));
 
         // "Nothing fires on us" would be a claim the caller has no right to; a cluster nobody registered has none.
-        assertThatThrownBy(() -> alertService.firingAcrossClusters(us)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> alertService.firingAcrossClusters(us)).isInstanceOf(NotFoundException.class);
         assertThat(alertService.firingAcrossClusters(UUID.randomUUID())).isEmpty();
     }
 
