@@ -127,6 +127,7 @@ public class ScrapeScheduler implements DisposableBean {
     private final ApplicationEventPublisher eventPublisher;
     private final List<ClusterScrape> systemScrapes;
     private final BrokerSystems systems;
+    private final DiscoveryReads discoveryReads;
 
     private record QueuesPage(List<QueueRow> rows, Optional<String> next) {}
 
@@ -300,6 +301,9 @@ public class ScrapeScheduler implements DisposableBean {
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             for (RegisteredCluster cluster : clusters.owned()) {
                 UUID clusterId = cluster.getId();
+                // Every replica that scrapes a cluster keeps its kinds loaded, so what reads the cache without a
+                // broker connection (the roll-up, the estate digest) has them (ADR-0238).
+                pool.submit(() -> discoveryReads.warm(clusterId));
                 Optional<ClusterScrape> own = systemScrape(clusterId);
                 if (own.isPresent()) {
                     startSystemRead(
@@ -409,6 +413,7 @@ public class ScrapeScheduler implements DisposableBean {
                     } catch (RuntimeException e) {
                         log.warn("Topology discovery failed for cluster {}: {}", clusterId, e.toString());
                     }
+                    discoveryReads.read(clusterId);
                 });
             }
         }
