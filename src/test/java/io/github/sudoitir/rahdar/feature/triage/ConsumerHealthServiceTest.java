@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Source;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -57,6 +58,9 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
     @Autowired
     NamedParameterJdbcTemplate jdbc;
 
+    @Autowired
+    ClusterKinds clusterKinds;
+
     private UUID clusterId;
     private UUID nodeId;
 
@@ -64,6 +68,8 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
         ClusterEntity cluster =
                 clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null));
         clusterId = cluster.getId();
+        // The scrape keeps a cluster's kinds loaded; the roll-up reads them without a connection.
+        clusterKinds.catalogue(clusterId);
         nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n1", "NONE", "node-1"))
                 .getId();
     }
@@ -254,6 +260,8 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
         clusterId = cluster.getId();
         rabbitConnections.save(
                 new RabbitMqConnectionEntity(clusterId, 10, "http://localhost:15672", null, "PASSWORD", "/"));
+        // The scrape keeps a cluster's kinds loaded; the roll-up reads them without a connection.
+        clusterKinds.catalogue(clusterId);
         nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n1", "NONE", "node-1"))
                 .getId();
         rabbitQueue("%2F/orders", 5_000, 0);

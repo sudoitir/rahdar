@@ -107,7 +107,8 @@ class ScrapeLoadRealBrokerTest extends PostgresIntegrationTest {
                 mock(BrokerNotifications.class),
                 events,
                 List.of(),
-                mock(BrokerSystems.class));
+                mock(BrokerSystems.class),
+                mock(DiscoveryReads.class));
     }
 
     @AfterEach

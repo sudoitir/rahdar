@@ -643,11 +643,15 @@ public class ClusterService {
             List<BrokerNodeEntity> rows = nodes.findByClusterIdOrderByNameAsc(c.getId());
             var logical = evaluator.toLogicalNodes(nodeMapper.toEndpoints(rows), SplitBrainStatus.byNodeId(rows));
             var health = healthOf(c.getId(), logical);
+            ClusterReach reach = ClusterReach.of(rows);
             out.add(new ClusterSummary(
                     c.getId(),
                     c.getName(),
                     c.getDescription(),
                     health.level(),
+                    health.notes().isEmpty() ? null : health.notes().getFirst(),
+                    reach.state(),
+                    reach.lastSeenAt(),
                     rows.size(),
                     c.getUpdatedAt(),
                     c.getEnvironmentId(),

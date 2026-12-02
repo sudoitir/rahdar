@@ -19,6 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Regenerates {@code web/openapi.json} from the live springdoc document and fails
@@ -55,7 +56,7 @@ class OpenApiSnapshotTest extends PostgresIntegrationTest {
         // Re-serialise through a key-sorted mapper so ordering never causes a diff.
         JsonNode tree = mapper.readTree(body);
         // info.version is the running Rahdar version; the snapshot pins it so the file is stable.
-        ((tools.jackson.databind.node.ObjectNode) tree.get("info")).put("version", "0.0.0");
+        ((ObjectNode) tree.get("info")).put("version", "0.0.0");
         String pretty = mapper.writeValueAsString(tree) + "\n";
 
         String existing = Files.exists(SNAPSHOT) ? Files.readString(SNAPSHOT, StandardCharsets.UTF_8) : null;

@@ -16,8 +16,10 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +35,28 @@ public class ClusterKinds {
     private final BrokerGateway gateway;
     private final SystemExtensions extensions;
     private final ClusterDirectory nodes;
+
+    /** Each cluster's kinds as its driver listed them. A system's kinds do not change while Rahdar runs. */
+    private final Map<UUID, List<Kind>> catalogues = new ConcurrentHashMap<>();
+
+    /**
+     * The cluster's kinds, loaded through its connection on first use and kept. A request path and the scrape's
+     * discovery tier use this; a reader that must never reach a broker uses {@link #registered}.
+     */
+    public List<Kind> catalogue(UUID clusterId) {
+        List<Kind> known = catalogues.get(clusterId);
+        if (known != null) {
+            return known;
+        }
+        List<Kind> loaded = List.copyOf(gateway.cluster(clusterId).resources().kinds());
+        catalogues.put(clusterId, loaded);
+        return loaded;
+    }
+
+    /** The kinds already loaded for the cluster, empty before the first load. Never touches a broker connection. */
+    public List<Kind> registered(UUID clusterId) {
+        return catalogues.getOrDefault(clusterId, List.of());
+    }
 
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */
     public boolean partitioned(UUID clusterId, String kind) {
@@ -93,7 +117,7 @@ public class ClusterKinds {
                 extensions.forCluster(clusterId, QueueCounters.class).isPresent();
         boolean expire = extensions.forCluster(clusterId, MessageExpiry.class).isPresent();
         try {
-            List<Kind> all = gateway.cluster(clusterId).resources().kinds();
+            List<Kind> all = catalogue(clusterId);
             Set<KindId> logs = all.stream()
                     .filter(k -> k.resourceClass() == ResourceClass.PARTITION)
                     .flatMap(k -> k.parent().stream())
