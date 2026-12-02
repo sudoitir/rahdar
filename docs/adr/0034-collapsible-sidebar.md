@@ -3,6 +3,7 @@
 - **Status**: accepted; amended by [ADR-0070](0070-extension-contract-and-feature-manifest.md) (navigation groups)
 - **Date**: 2026-09-05
 - **Deciders**: Mahdi Amirabdollahi
+- **Amended by**: [ADR-0235](0235-an-estate-level-above-the-clusters-has-its-own-sidebar.md) (the sidebar serves the estate too)
 
 ## Context
 
