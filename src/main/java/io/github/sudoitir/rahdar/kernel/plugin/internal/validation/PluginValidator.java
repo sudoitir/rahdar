@@ -636,7 +636,7 @@ public class PluginValidator {
         tool.clusters().forEach(entry -> args.add(entry.arg()));
         tool.clusters().stream()
                 .map(PluginDescriptor.ClusterArg::resourceArg)
-                .filter(args::contains)
+                .filter(resourceArg -> resourceArg != null && args.contains(resourceArg))
                 .findFirst()
                 .ifPresent(clash -> violations.add(new Violation(
                         MCP_TOOL_CLUSTERS,
