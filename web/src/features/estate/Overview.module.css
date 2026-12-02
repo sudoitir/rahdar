@@ -1,0 +1,90 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+}
+
+.updated {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+.caption {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  padding-block: var(--mantine-spacing-xs);
+  border-block-end: 1px solid var(--as-border);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.subject {
+  font-weight: 600;
+}
+
+.words {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+.dimmed {
+  color: var(--as-text-dimmed);
+}
+
+.figures {
+  font-variant-numeric: tabular-nums;
+}
+
+.systems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+/* A new attention row fades in, once: nothing else on the page animates when it is refreshed. */
+.row[data-new] {
+  animation: arrive 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row[data-new] {
+    animation: none;
+  }
+}

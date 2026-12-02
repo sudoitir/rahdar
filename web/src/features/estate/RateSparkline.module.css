@@ -1,0 +1,5 @@
+/* A sparkline the size of a table cell's line. */
+.line {
+  inline-size: 6rem;
+  block-size: 1.5rem;
+}
