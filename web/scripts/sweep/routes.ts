@@ -88,6 +88,25 @@ const paged = (path: string): DataCall => ({ path, empty: page });
 /** The 200-character address qa-seed.sh creates a queue on. */
 export const LONG_ADDRESS = `qa.long-address.${Array.from({ length: 16 }, (_, i) => `segment-${String(i + 1).padStart(2, '0')}.`).join('')}terminal`;
 
+/** The overview of an estate with no cluster: every list empty, every total zero and exact. */
+const EMPTY_OVERVIEW = {
+  asOf: '2026-01-01T00:00:00Z',
+  partial: false,
+  partialReasons: [],
+  totals: {
+    clusters: 0,
+    backlog: { value: 0, accuracy: 'EXACT', reason: null },
+    inFlight: { value: 0, accuracy: 'EXACT', reason: null },
+    consumers: { value: 0, accuracy: 'EXACT', reason: null },
+  },
+  systems: [],
+  clustersTruncated: 0,
+  attention: { items: [], truncated: 0 },
+  topBacklogs: { items: [], truncated: 0 },
+  stalled: { items: [], truncated: 0 },
+  recentChanges: { state: 'OK', reason: null, items: [] },
+};
+
 const NO_MATCH = 'zz-nothing-matches-this';
 const cluster = (rest: string) => `/clusters/:cluster/${rest}`;
 const stateless = (area: string, id: string, path: string, extra: Partial<RouteSpec> = {}): RouteSpec => ({
@@ -142,11 +161,18 @@ export const ROUTES: RouteSpec[] = [
     area: 'shell',
     id: 'home',
     path: '/',
-    data: [paged('/clusters'), paged('/subscriptions')],
-    filter: `?q=${NO_MATCH}`,
+    data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
     scenes: ESTATE_UNREACHABLE_SCENES,
   },
   // The estate's own pages (ADR-0235).
+  {
+    area: 'estate',
+    id: 'subscriptions',
+    path: '/subscriptions',
+    data: [paged('/clusters'), paged('/subscriptions')],
+    filter: `?q=${NO_MATCH}`,
+    forbidden: true,
+  },
   { area: 'estate', id: 'clusters', path: '/clusters', data: [paged('/clusters')], forbidden: true },
   {
     area: 'estate',
