@@ -1,40 +1,41 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
-import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.model.Kind;
+import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterDepth;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterDestination;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterSubscription;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterView;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
-import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
-import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
-import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * Dead-letter / expiry view (ADR-0021, D8). The DLA and EA come from the broker's
- * own {@code getAddressSettingsAsJSON("#")}, never a name match — if that read
- * fails the view says so ({@code settingsAvailable = false}) and infers nothing.
+ * Dead-letter / expiry view (ADR-0021, D8, ADR-0239). The DLA and EA are the ones the scrape's discovery tier last read
+ * from the broker's own address settings, never a name match and never a read made for this request. A cluster whose
+ * settings were never read says so ({@code settingsAvailable = false}) and infers nothing.
  * Queues on those addresses and their per-node depth come from the
  * {@code subscription_snapshot} cache. A queue the caller may not read is left out, and an address appears only
  * through a queue they may read or when they may read the address.
@@ -45,48 +46,40 @@ public class DlqService {
 
     private final QueueSnapshots queueSnapshots;
     private final ClusterDirectory brokerNodes;
-    private final BrokerConnections connections;
+    private final DeadLetterCache deadLetters;
+    private final ClusterKinds clusterKinds;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
     private final SystemExtensions extensions;
-    private final BrokerGateway gateway;
 
     public DeadLetterView view(UUID clusterId) {
         clusterAccess.requireVisible(clusterId);
         // A system that keeps no default dead-letter destinations in its brokers' configuration has none to show.
-        Optional<DeadLetterDestinations> own = extensions.forCluster(clusterId, DeadLetterDestinations.class);
-        if (own.isEmpty()) {
+        if (extensions.forCluster(clusterId, DeadLetterDestinations.class).isEmpty()) {
+            return new DeadLetterView(List.of(), false);
+        }
+        DeadLetterCache.Entry cached = deadLetters.of(clusterId);
+        if (!cached.read()) {
             return new DeadLetterView(List.of(), false);
         }
         ResourceFilter readableQueues = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         ResourceFilter readableAddresses = permissions.filter(clusterId, ResourceType.DESTINATION);
-        ClusterNode manageable = brokerNodes.nodes(clusterId).stream()
-                .filter(n -> n.getManagementUrl() != null)
-                .findFirst()
-                .orElseThrow(() -> new BrokerConnectionException(
-                        BrokerConnectionException.Kind.UNREACHABLE,
-                        "This cluster has no node with a management URL yet."));
-
-        Optional<Map<String, String>> kinds = own.get().defaults(clusterId, manageable.getId());
-        if (kinds.isEmpty()) {
-            return new DeadLetterView(List.of(), false);
-        }
 
         Map<UUID, String> nodeNames = new LinkedHashMap<>();
         brokerNodes.nodes(clusterId).forEach(n -> nodeNames.put(n.getId(), n.getName()));
         List<QueueSnapshot> all = queueSnapshots.forCluster(clusterId);
-        ClusterConnection connection = gateway.cluster(clusterId);
+        List<Kind> kinds = clusterKinds.catalogue(clusterId);
 
         List<DeadLetterDestination> destinations = new ArrayList<>();
-        for (Map.Entry<String, String> entry : kinds.get().entrySet()) {
+        for (Map.Entry<String, String> entry : cached.destinations().entrySet()) {
             String address = entry.getKey();
-            List<DeadLetterSubscription> queues = readableQueuesOn(connection, address, all, nodeNames, readableQueues);
+            List<DeadLetterSubscription> queues = readableQueuesOn(kinds, address, all, nodeNames, readableQueues);
             if (!queues.isEmpty() || readableAddresses.readable(address)) {
-                ResourceId id = ResourceIds.of(connection, ResourceClass.DESTINATION, address);
+                ResourceId id = idOf(kinds, ResourceClass.DESTINATION, address);
                 destinations.add(new DeadLetterDestination(
                         id.format(),
                         id.kind().value(),
-                        ResourceIds.label(connection, id.kind()),
+                        ResourceIds.labelOrId(kinds, id.kind()),
                         address,
                         entry.getValue(),
                         queues));
@@ -95,8 +88,17 @@ public class DlqService {
         return new DeadLetterView(destinations, true);
     }
 
+    private static ResourceId idOf(List<Kind> kinds, ResourceClass resourceClass, String name) {
+        KindId kind = ResourceIds.firstKind(kinds, resourceClass)
+                .orElseThrow(() -> new ConflictException(
+                        "unavailable-on-system",
+                        "This cluster's system has no " + resourceClass.name().toLowerCase(Locale.ROOT)
+                                + " resources."));
+        return new ResourceId(kind, ResourcePath.of(name));
+    }
+
     private static List<DeadLetterSubscription> readableQueuesOn(
-            ClusterConnection connection,
+            List<Kind> kinds,
             String address,
             List<QueueSnapshot> all,
             Map<UUID, String> nodeNames,
@@ -123,14 +125,13 @@ public class DlqService {
             Long totalDepth = known.isEmpty()
                     ? null
                     : Long.valueOf(known.stream().mapToLong(Long::longValue).sum());
-            ResourceId id = ResourceIds.of(connection, ResourceClass.SUBSCRIPTION, queueName);
+            ResourceId id = idOf(kinds, ResourceClass.SUBSCRIPTION, queueName);
             queues.add(new DeadLetterSubscription(
                     id.format(),
                     id.kind().value(),
-                    ResourceIds.label(connection, id.kind()),
+                    ResourceIds.labelOrId(kinds, id.kind()),
                     queueName,
-                    ResourceIds.of(connection, ResourceClass.DESTINATION, address)
-                            .format(),
+                    idOf(kinds, ResourceClass.DESTINATION, address).format(),
                     totalDepth,
                     perNode.size() - known.size(),
                     perNode));

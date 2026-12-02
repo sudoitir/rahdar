@@ -4,10 +4,10 @@
 
 ## 2. Discovery caches and the dead-letter view
 
-- [ ] 2.1 Add `dead_letter_destination` and `destination_name` to `platform/scrape`'s baseline changeset, following the column order, primary keys and storage parameters. `SchemaLintTest` must pass.
-- [ ] 2.2 On the discovery tier, record dead-letter destinations through `DeadLetterDestinations` and destination names through the gateway's batched listing, under the rate limiter. Remove names that are gone, and keep the last rows on a failed read. Expose `DeadLetterCache` and `DestinationNames`. Tests: `DeadLetterCacheTest`, `DestinationNamesTest`.
-- [ ] 2.3 Make `DlqService` read the cache, and remove its live settings read. The never-read case reads unavailable. Test: `DlqServiceTest`.
-- [ ] 2.4 Make `CrossNodeAggregator.rollUp` take its kind ids from `ClusterKinds`, with no gateway call. Run the existing roll-up and triage tests.
+- [x] 2.1 Add `dead_letter_destination` and `destination_name` to `platform/scrape`'s baseline changeset, following the column order, primary keys and storage parameters. `SchemaLintTest` must pass.
+- [x] 2.2 On the discovery tier, record dead-letter destinations through `DeadLetterDestinations` and destination names through the gateway's batched listing, under the rate limiter. Remove names that are gone, and keep the last rows on a failed read. Expose `DeadLetterCache` and `DestinationNames`. Tests: `DeadLetterCacheTest`, `DestinationNamesTest`.
+- [x] 2.3 Make `DlqService` read the cache, and remove its live settings read. The never-read case reads unavailable. Test: `DlqServiceTest`.
+- [x] 2.4 Make `CrossNodeAggregator.rollUp` take its kind ids from `ClusterKinds`, with no gateway call. Run the existing roll-up and triage tests.
 
 ## 3. Estate overview
 
