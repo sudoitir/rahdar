@@ -58,6 +58,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.k.c.ReadRouting` (in Core)
+* `i.g.s.r.p.c.RahdarInfo` (in Clusters)
 * `i.g.s.r.k.a.AuditDeliveryHealth` (in Audit delivery)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.s.PluginMetrics` (in Scraping)
