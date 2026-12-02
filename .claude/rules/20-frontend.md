@@ -75,8 +75,9 @@ Load the `rahdar-navigation-and-layout` skill before touching any of this.
   and group headings. A new row or heading CSS is a defect.
 - **A change of the page's own search never moves the scroll.** The router resets it unless told not to;
   `app/router.ts` keeps it for `to: '.'`. Never `scrollTo(0, 0)` or an unscoped `focus()` after one.
-- **The sidebar is for a cluster.** A page outside any cluster has no sidebar; `GlobalContext` is its way
-  back. Do not add a sidebar section that is not about the open cluster.
+- **The sidebar is for the level you are on** (ADR-0235). A cluster's pages show its views; every other page
+  shows the estate's entries (`estateNav`, `kernel/nav/estateGroups.ts`). An entry belongs to the estate or
+  to the open cluster, never both. The breadcrumb starts at Estate on every page.
 
 ## Interaction safety
 

@@ -56,7 +56,7 @@ version that stored secrets are still wrapped under makes them unreadable. So:
   where `0` means unlimited).
 - Keep `oidc-client-secret` on a separate path with `rahdar.secrets.vault.oidc-path`, so
   editing it never adds a version to the key path.
-- Never delete or destroy a version that is still in use. **Settings → Encryption keys** lists a version
+- Never delete or destroy a version that is still in use. **Administration → Encryption keys** lists a version
   that stored secrets use but the provider lacks as missing, and the log warns with its version and
   count.
 
@@ -73,7 +73,7 @@ Rotation is online. It moves every secret to a new key version without downtime 
 reading a secret in the clear.
 
 1. Add a new version to the provider (`kek-2`, `1=…,2=…`, or a new KV version). **Keep the old one.**
-2. In **Settings → Encryption keys**, choose **Rotate key**. It needs the `settings:write` permission and
+2. In **Administration → Encryption keys**, choose **Rotate key**. It needs the `settings:write` permission and
    a recent sign-in. The same is `POST /api/v1/settings/secrets/rotations`.
 3. New secrets use the new version at once. A background job re-wraps the rest in batches. Watch
    the rotation until it reaches **Succeeded**: it waits at least 30 seconds after the start so
@@ -207,7 +207,7 @@ API and never written to the audit log.
 | RabbitMQ | The management URLs, the optional AMQP endpoints, the account (a username and password, or a token) used for both, the TLS bundle, the virtual host of the event exchange and the watch interval. |
 | Apache Artemis | The seed management endpoints, the management URL pattern that gives every other node its own, the management and Core credentials, and the TLS bundle. |
 
-Edit all of it under **Settings → Connection**, which shows the fields of the cluster's own system.
+Edit all of it on the cluster's own **Settings → Connection**, which shows the fields of the cluster's own system.
 **Check connection** runs the same check as registering and saves nothing, and **Save connection** is offered
 once the check of exactly those values passed. A secret left empty keeps the stored one, but a stored secret is
 never sent to a place it was not given for: changing a bootstrap server, the protocol, the mechanism or the

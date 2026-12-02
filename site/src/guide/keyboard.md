@@ -16,7 +16,8 @@ keyboard button in the header, to list the shortcuts. The list is built from the
 | **⌘ B** / **Ctrl B** | Collapse or expand the sidebar |
 | **?** | List the shortcuts |
 | **/** | Focus the current view's filter |
-| **g** then a letter | Go to a view of the open cluster |
+| **g** then **e** | Go to the estate's Dashboard, from any page |
+| **g** then a letter | Go to a view of the open cluster, or, on an estate page, to an estate page |
 
 The **g** letters:
 
@@ -28,10 +29,18 @@ The **g** letters:
 | m | Metrics | p | Producers |
 | l | Alerts | o | Routes |
 | r | Requests | k | Configuration (Artemis) |
-| q | Subscriptions | e | Events |
+| q | Subscriptions | v | Events |
 | d | Dead letters | b | Bulk runs |
 | x | Transfers | u | Audit |
 | s | SQL Console | i | Channels |
+
+On a page outside a cluster (the estate), the **g** letters open the estate's pages:
+
+| Letter | Page |
+|---|---|
+| c | Clusters |
+| l | Alerts |
+| i | Inbox |
 
 A view whose feature is off has no letter. Plugins cannot claim letters.
 
