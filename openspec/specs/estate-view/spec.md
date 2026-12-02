@@ -123,6 +123,14 @@ The Dashboard SHALL open with an attention list of: clusters with firing alerts,
 - **WHEN** one cluster's cache is stale
 - **THEN** the attention list does not claim that nothing needs attention, and it names the stale cluster
 
+#### Scenario: Alerting turned off
+- **WHEN** alerting is turned off in the installation
+- **THEN** the Dashboard still opens, its alert figures read "Off" with that reason, and no alert entry is listed
+
+#### Scenario: Consumer health turned off
+- **WHEN** consumer health is turned off in the installation
+- **THEN** the Dashboard still opens, and its stalled subscriptions say consumer health is turned off rather than listing none
+
 ### Requirement: Clusters are compared on the Dashboard, grouped by system
 The Dashboard SHALL list the visible clusters in a table grouped by system, each row showing health in words with its cause, nodes reachable of total, backlog, in-flight messages, consumers, dead letters, firing alerts and a rate sparkline. A figure that cannot be read SHALL read unavailable with its reason, never zero. A stale cluster SHALL keep its last figures, flagged with their age. A system without dead-letter destinations SHALL show them as not applicable.
 
