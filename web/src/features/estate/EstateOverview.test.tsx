@@ -285,7 +285,7 @@ describe('the Dashboard', () => {
           reason: null,
           items: [
             {
-              id: '7',
+              id: 7,
               ts: new Date().toISOString(),
               clusterId: 'c1',
               clusterName: 'prod-emea',

@@ -27,19 +27,18 @@ export function RecentChanges({ overview, now }: Readonly<{ overview: EstateOver
     body = (
       <ul className={classes.list}>
         {items.map((change) => {
-          const event = Number(change.id);
           const what = change.targetName ? `${change.action} ${change.targetName}` : change.action;
           return (
             <li key={`${change.clusterId}:${change.id}`} className={classes.row}>
               <span className={classes.subject}>{change.username}</span>
               <span className={classes.words}>
-                {Number.isInteger(event) ? (
-                  <Link to={`/clusters/${change.clusterId}/audit`} search={{ event }} className={linkClasses.link}>
-                    {what}
-                  </Link>
-                ) : (
-                  what
-                )}{' '}
+                <Link
+                  to={`/clusters/${change.clusterId}/audit`}
+                  search={{ event: change.id }}
+                  className={linkClasses.link}
+                >
+                  {what}
+                </Link>{' '}
                 <span className={classes.dimmed}>
                   on {change.clusterName} · {change.outcome}
                 </span>
