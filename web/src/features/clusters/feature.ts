@@ -3,7 +3,7 @@ import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
-import { lazyFeatureView, lazySlot } from '../../kernel/routing/lazy.tsx';
+import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
 import { ClusterLanding } from './ClusterLanding.tsx';
 import { ClusterHeader } from './ClusterHeader.tsx';
@@ -81,13 +81,6 @@ export const clustersFeature = defineFeature({
   palette: ClusterPalette,
   slots: {
     'shell.navbar': [{ id: 'clusters-switcher', order: 10, Component: ClusterSwitcher }],
-    'estate.dashboard': [
-      {
-        id: 'clusters-subscriptions',
-        order: 10,
-        Component: lazySlot(() => import('./EstateView.tsx'), 'EstateDashboard'),
-      },
-    ],
     'cluster.header': [{ id: 'clusters-header', order: 10, Component: ClusterHeader }],
     'settings.sections': [
       {

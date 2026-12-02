@@ -27,7 +27,7 @@
 
 - [ ] 5.1 Add `features/estate`: `feature.ts` (dashboard slot, palette, Subscriptions estateNav entry, `/subscriptions` route), `api.ts`, `index.ts`, and registration in `app/features.ts`, `FEATURE_IDS` and the eslint edges.
 - [ ] 5.2 The Dashboard: `EstateOverview`, `AttentionStrip`, the totals, `ClusterTable` with `clusterColumns.ts`, `RateSparkline`, `TopLists` and `RecentChanges`, covering every state and the motion rules. Test `EstateOverview.test.tsx`, which asserts exactly one request.
-- [ ] 5.3 Move the estate Subscriptions grid to `/subscriptions` with its URL state, and remove `EstateDashboard` and the `/` search. Test: `EstateSubscriptionsPage.test.tsx`.
+- [x] 5.3 Move the estate Subscriptions grid to `/subscriptions` with its URL state, and remove `EstateDashboard` and the `/` search. Test: `EstateSubscriptionsPage.test.tsx`.
 - [ ] 5.4 Find across clusters in the palette and through the Dashboard button. Test: `EstatePalette.test.tsx`.
 - [ ] 5.5 Sweep `routes.ts`: home reads `/estate/overview`, and add the estate Subscriptions route.
 

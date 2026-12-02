@@ -1,0 +1,32 @@
+import { IconListDetails } from '@tabler/icons-react';
+import { createRoute } from '@tanstack/react-router';
+
+import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
+import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { rootRoute } from '../../kernel/routing/roots.ts';
+import { validateEstateSearch } from './search.ts';
+
+/** The estate's Subscriptions page: every subscription of every cluster the viewer may read. */
+const subscriptionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'subscriptions',
+  validateSearch: validateEstateSearch,
+  component: lazyFeatureView('estate', () => import('./EstateSubscriptionsPage.tsx'), 'EstateSubscriptionsPage'),
+});
+
+/** The estate level: what is true across every cluster the viewer may read. */
+export const estateFeature = defineFeature({
+  contract: CONTRACT,
+  id: 'estate',
+  routes: { root: [subscriptionsRoute] },
+  estateNav: [
+    {
+      group: 'messaging',
+      order: 10,
+      label: 'Subscriptions',
+      icon: IconListDetails,
+      path: 'subscriptions',
+      hotkey: 's',
+    },
+  ],
+});
