@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
-import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
@@ -14,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
@@ -79,8 +79,6 @@ public class CrossNodeAggregator {
     /** The cluster's queues that the caller may read, so a total never counts a hidden one. */
     private List<SubscriptionView> accessibleQueues(UUID clusterId, ResourceFilter readable) {
         clusterAccess.requireVisible(clusterId);
-        // A request has a caller to wait for, so it may load the kinds the unguarded roll-up only reads.
-        clusterKinds.catalogue(clusterId);
         return rolledUp(clusterId).stream()
                 .filter(v -> readable.readable(v.name()))
                 .toList();
@@ -114,7 +112,7 @@ public class CrossNodeAggregator {
 
         // The kinds come from what the cluster registered, never from a broker connection, so this works for a reader
         // that has no caller and for a cluster nobody can reach.
-        List<Kind> kinds = clusterKinds.registered(clusterId);
+        List<KindInfo> kinds = clusterKinds.registered(clusterId);
         KindId subscriptionKind =
                 ResourceIds.firstKind(kinds, ResourceClass.SUBSCRIPTION).orElse(null);
         KindId destinationKind =

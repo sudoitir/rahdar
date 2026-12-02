@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
-import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
@@ -14,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
@@ -62,7 +62,7 @@ public class DlqService {
         Map<UUID, String> nodeNames = new LinkedHashMap<>();
         brokerNodes.nodes(clusterId).forEach(n -> nodeNames.put(n.getId(), n.getName()));
         List<QueueSnapshot> all = queueSnapshots.forCluster(clusterId);
-        List<Kind> kinds = clusterKinds.catalogue(clusterId);
+        List<KindInfo> kinds = clusterKinds.registered(clusterId);
 
         List<DeadLetterDestination> destinations = new ArrayList<>();
         for (Map.Entry<String, String> entry : cached.destinations().entrySet()) {
@@ -82,7 +82,7 @@ public class DlqService {
         return new DeadLetterView(destinations, true);
     }
 
-    private static ResourceId idOf(List<Kind> kinds, ResourceClass resourceClass, String name) {
+    private static ResourceId idOf(List<KindInfo> kinds, ResourceClass resourceClass, String name) {
         KindId kind = ResourceIds.firstKind(kinds, resourceClass)
                 .orElseThrow(() -> new ConflictException(
                         "unavailable-on-system",
@@ -92,7 +92,7 @@ public class DlqService {
     }
 
     private static List<DeadLetterSubscription> readableQueuesOn(
-            List<Kind> kinds,
+            List<KindInfo> kinds,
             String address,
             List<QueueSnapshot> all,
             Map<UUID, String> nodeNames,

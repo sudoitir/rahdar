@@ -7,7 +7,6 @@ import static io.github.sudoitir.rahdar.platform.broker.ResourceIds.label;
 import static io.github.sudoitir.rahdar.platform.broker.ResourceIds.text;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
-import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.Precision;
@@ -23,6 +22,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Destination
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ProducerView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionNodeCell;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
@@ -52,7 +52,7 @@ public class ResourceViewMapper {
      */
     public SubscriptionView subscription(
             SubscriptionKey key,
-            List<Kind> catalogue,
+            List<KindInfo> catalogue,
             SubscriptionKinds kinds,
             List<QueueSnapshot> rows,
             Map<UUID, String> nodeNames,
@@ -74,7 +74,9 @@ public class ResourceViewMapper {
         // A subscription is of the kind its rows were scraped as, and its id has as many segments as the system gives
         // it.
         QueueSnapshot first = rows.getFirst();
-        KindId kind = first.kind() == null || first.kind().isBlank() ? kinds.subscription() : KindId.of(first.kind());
+        KindId kind = first.kind() == null || first.kind().isBlank()
+                ? Objects.requireNonNullElse(kinds.subscription(), KindId.of("subscription"))
+                : KindId.of(first.kind());
         String path = first.attributes().get(QueueRow.PATH);
         ResourceId id =
                 path == null ? ResourceId.of(kind.value(), key.name()) : ResourceId.parse(kind.value() + "/" + path);
@@ -113,7 +115,7 @@ public class ResourceViewMapper {
      * The group or queue is what a team owns, so it is the name; the destination says which topic. A queue in a
      * namespace is named by the queue, not the namespace.
      */
-    private static String ownerName(List<Kind> catalogue, ResourceId id, SubscriptionKey key, String path) {
+    private static String ownerName(List<KindInfo> catalogue, ResourceId id, SubscriptionKey key, String path) {
         if (path == null) {
             return key.name();
         }

@@ -53,22 +53,22 @@ public final class ResourceIds {
     }
 
     /** The first kind of this class among these kinds, or empty when the system has none. */
-    public static Optional<KindId> firstKind(List<Kind> kinds, ResourceClass resourceClass) {
+    public static Optional<KindId> firstKind(List<KindInfo> kinds, ResourceClass resourceClass) {
         return kinds.stream()
                 .filter(k -> k.resourceClass() == resourceClass)
-                .map(Kind::id)
+                .map(KindInfo::id)
                 .findFirst();
     }
 
     /**
      * The kind's name for people from a kind list, or the kind's own id as its name when the list does not hold it
-     * (a list that was never loaded), so a view built from cached state is never refused for a label.
+     * (a cluster whose kinds were never loaded), so a view built from cached state is never refused for a label.
      */
-    public static KindName labelOrId(List<Kind> kinds, KindId kind) {
+    public static KindName labelOrId(List<KindInfo> kinds, KindId kind) {
         return kinds.stream()
                 .filter(k -> k.id().equals(kind))
                 .findFirst()
-                .map(k -> name(k.label()))
+                .map(KindInfo::label)
                 .orElseGet(() -> new KindName(kind.value(), kind.value()));
     }
 
@@ -76,11 +76,11 @@ public final class ResourceIds {
      * Whether the id's first segment names a container of the resource, as {@link #inNamespace(ClusterConnection,
      * ResourceId)} does, from a kind list; false for a kind the list does not hold.
      */
-    public static boolean inNamespace(List<Kind> kinds, ResourceId id) {
+    public static boolean inNamespace(List<KindInfo> kinds, ResourceId id) {
         return kinds.stream()
                 .filter(k -> k.id().equals(id.kind()))
                 .findFirst()
-                .flatMap(Kind::parent)
+                .map(KindInfo::parent)
                 .flatMap(parent ->
                         kinds.stream().filter(k -> k.id().equals(parent)).findFirst())
                 .map(k -> k.resourceClass() == ResourceClass.NAMESPACE)
