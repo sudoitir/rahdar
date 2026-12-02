@@ -107,7 +107,9 @@ public class EstateOverviewService {
             String backlogNote) {}
 
     public Overview overview() {
-        List<RegisteredCluster> visible = directory.clusters().stream()
+        List<RegisteredCluster> registered = directory.clusters();
+        digests.retainOnly(registered.stream().map(RegisteredCluster::getId).toList());
+        List<RegisteredCluster> visible = registered.stream()
                 .filter(c -> permissions.canSeeCluster(c.getId()))
                 .sorted(Comparator.comparing(RegisteredCluster::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -605,7 +607,7 @@ public class EstateOverviewService {
         } catch (RuntimeException e) {
             log.warn("Recent changes could not be read: {}", e.toString());
             partial.add("Recent changes could not be read.");
-            return new RecentChanges(ChangesState.OK, null, List.of());
+            return new RecentChanges(ChangesState.UNAVAILABLE, "The recent changes could not be read.", List.of());
         }
     }
 }

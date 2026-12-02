@@ -67,7 +67,9 @@ public final class EstateViews {
     /** Whether the recent changes are shown to the caller. */
     public enum ChangesState {
         OK,
-        RESTRICTED
+        RESTRICTED,
+        /** The read failed; the reason says so, and an empty list is not an answer. */
+        UNAVAILABLE
     }
 
     /** A figure with its accuracy. {@code value} is null unless {@code accuracy} says something was read. */
