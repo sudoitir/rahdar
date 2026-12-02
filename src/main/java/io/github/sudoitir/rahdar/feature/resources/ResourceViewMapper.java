@@ -7,6 +7,7 @@ import static io.github.sudoitir.rahdar.platform.broker.ResourceIds.label;
 import static io.github.sudoitir.rahdar.platform.broker.ResourceIds.text;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.Precision;
@@ -51,7 +52,7 @@ public class ResourceViewMapper {
      */
     public SubscriptionView subscription(
             SubscriptionKey key,
-            ClusterConnection connection,
+            List<Kind> catalogue,
             SubscriptionKinds kinds,
             List<QueueSnapshot> rows,
             Map<UUID, String> nodeNames,
@@ -85,9 +86,9 @@ public class ResourceViewMapper {
         return new SubscriptionView(
                 id.format(),
                 kind.value(),
-                label(connection, kind),
-                ownerName(connection, id, key, path),
-                key.destination() == null
+                ResourceIds.labelOrId(catalogue, kind),
+                ownerName(catalogue, id, key, path),
+                key.destination() == null || kinds.destination() == null
                         ? null
                         : ResourceId.of(kinds.destination().value(), key.destination())
                                 .format(),
@@ -112,11 +113,11 @@ public class ResourceViewMapper {
      * The group or queue is what a team owns, so it is the name; the destination says which topic. A queue in a
      * namespace is named by the queue, not the namespace.
      */
-    private static String ownerName(ClusterConnection connection, ResourceId id, SubscriptionKey key, String path) {
+    private static String ownerName(List<Kind> catalogue, ResourceId id, SubscriptionKey key, String path) {
         if (path == null) {
             return key.name();
         }
-        return ResourceIds.inNamespace(connection, id)
+        return ResourceIds.inNamespace(catalogue, id)
                 ? id.name()
                 : id.path().segments().getFirst();
     }
