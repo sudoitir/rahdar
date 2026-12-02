@@ -26,7 +26,7 @@ function shell() {
       HttpResponse.json(paged([{ id: 'c1', name: 'prod', health: 'OK', nodeCount: 2 }])),
     ),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-    http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     http.get('*/api/v1/clusters/c1/subscriptions', () =>
       HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 50 }),
     ),

@@ -9,6 +9,7 @@ import {
   ChannelHealth,
   ConditionCell,
   DeliveryState,
+  FiringPlace,
   NameWithMark,
   Notification,
   RuleActions,
@@ -137,6 +138,31 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
       kind: 'time',
       priority: 'high',
     },
+  ];
+}
+
+/**
+ * The estate's firings (the Alerts page): where each one fires first, a cluster by its name or the installation,
+ * then the firing's own columns.
+ */
+export function estateFiringColumns(
+  zone: string,
+  clusterNames: ReadonlyMap<string, string>,
+): Column<AlertFiringView>[] {
+  return [
+    {
+      id: 'cluster',
+      header: 'Cluster',
+      accessor: (f) => (f.clusterId ? (clusterNames.get(f.clusterId) ?? f.clusterId) : 'Installation'),
+      cell: (f) =>
+        createElement(FiringPlace, {
+          clusterId: f.clusterId,
+          name: f.clusterId ? clusterNames.get(f.clusterId) : undefined,
+        }),
+      kind: 'text',
+      priority: 'essential',
+    },
+    ...firingColumns(zone),
   ];
 }
 

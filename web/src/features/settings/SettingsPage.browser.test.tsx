@@ -34,11 +34,9 @@ const features = [
     contract: CONTRACT,
     id: 'settings',
     slots: {
-      'settings.sections': [
-        { id: 'display', order: 10, group: 'personal', title: 'Display', Component: section('Yours alone') },
-        { id: 'security', order: 30, group: 'rahdar', title: 'Encryption keys', Component: section('Keys') },
-        { id: 'health', order: 40, group: 'rahdar', title: 'Rahdar health', Component: section('Health') },
-        { id: 'credentials', order: 50, group: 'cluster', title: 'Broker credentials', Component: section('Creds') },
+      'estate.settings.sections': [
+        { id: 'channels', order: 30, group: 'rahdar', title: 'Notification channels', Component: section('Channels') },
+        { id: 'from-a-plugin', order: 40, title: 'Plugin notes', Component: section('Notes') },
       ],
     },
   }),

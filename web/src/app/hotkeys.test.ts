@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { viewHotkeys } from '../kernel/keyboard/useKeySequences.ts';
+import { ESTATE_KEY, estateHotkeys, viewHotkeys } from '../kernel/keyboard/useKeySequences.ts';
+import { KERNEL_ESTATE_NAV } from '../kernel/nav/estateNav.ts';
 import { FEATURES } from './features.ts';
 
 describe('view letters (ADR-0109)', () => {
@@ -9,5 +10,22 @@ describe('view letters (ADR-0109)', () => {
     expect(new Set(letters).size).toBe(letters.length);
     for (const letter of letters) expect(letter).toMatch(/^[a-z]$/);
     expect(viewHotkeys(FEATURES).size).toBe(letters.length);
+  });
+
+  it('leave e to the estate, which g e opens from any page (ADR-0235)', () => {
+    const view = FEATURES.flatMap((f) => f.nav ?? []).flatMap((n) => (n.hotkey ? [n.hotkey] : []));
+    const estate = [...KERNEL_ESTATE_NAV, ...FEATURES.flatMap((f) => f.estateNav ?? [])].flatMap((n) =>
+      n.hotkey ? [n.hotkey] : [],
+    );
+    expect(view).not.toContain(ESTATE_KEY);
+    expect(estate).not.toContain(ESTATE_KEY);
+  });
+
+  it('are unique among the estate entries, which take letters only on estate pages', () => {
+    const letters = [...KERNEL_ESTATE_NAV, ...FEATURES.flatMap((f) => f.estateNav ?? [])].flatMap((n) =>
+      n.hotkey ? [n.hotkey] : [],
+    );
+    expect(new Set(letters).size).toBe(letters.length);
+    expect([...estateHotkeys(FEATURES).keys()].sort()).toEqual(['c', 'i', 'l']);
   });
 });

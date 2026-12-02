@@ -1,4 +1,5 @@
-import { ActionIcon, Switch } from '@mantine/core';
+import { ActionIcon, Anchor, Switch, Text } from '@mantine/core';
+import { Link } from '@tanstack/react-router';
 import { IconHistory, IconPencil, IconSend, IconTrash } from '@tabler/icons-react';
 
 import { elapsedLabel } from '../../kernel/time/time.ts';
@@ -185,5 +186,24 @@ export function ChannelActions({
         <IconTrash size="1rem" aria-hidden />
       </ActionIcon>
     </span>
+  );
+}
+
+/**
+ * Where a firing on the estate's Alerts page belongs: its cluster, leading to that cluster's alerts, or the
+ * installation, which has no page of its own to lead to.
+ */
+export function FiringPlace({ clusterId, name }: Readonly<{ clusterId: string | null | undefined; name?: string }>) {
+  if (!clusterId) {
+    return (
+      <Text span size="sm" c="dimmed">
+        Installation
+      </Text>
+    );
+  }
+  return (
+    <Anchor component={Link} to={`/clusters/${clusterId}/alerts`} size="sm">
+      {name ?? clusterId}
+    </Anchor>
   );
 }

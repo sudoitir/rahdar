@@ -1,4 +1,4 @@
-import { IconSitemap } from '@tabler/icons-react';
+import { IconServer2, IconSettings, IconSitemap } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -10,7 +10,7 @@ import { ClusterHeader } from './ClusterHeader.tsx';
 import { ClusterPalette } from './ClusterPalette.tsx';
 import { RemoveClusterSection } from './RemoveClusterSection.tsx';
 import { ClusterSwitcher } from './ClusterSwitcher.tsx';
-import { CapabilitiesSection, ConnectionSection, RegisterSection } from './ClusterSettings.tsx';
+import { CapabilitiesSection, ConnectionSection } from './ClusterSettings.tsx';
 import { EnvironmentsPanel } from './EnvironmentsPanel.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
 
@@ -28,6 +28,22 @@ const topologyRoute = createRoute({
   component: lazyFeatureView('clusters', () => import('./TopologyView.tsx'), 'TopologyView'),
 });
 
+/** A cluster's own Settings: its connection, capabilities and removal (ADR-0235). */
+const clusterSettingsRoute = createRoute({
+  getParentRoute: () => clusterRoute,
+  path: 'settings',
+  component: lazyFeatureView('clusters', () => import('./ClusterSettingsPage.tsx'), 'ClusterSettingsPage'),
+  validateSearch: (raw: Record<string, unknown>): { tab?: string } =>
+    typeof raw.tab === 'string' && raw.tab ? { tab: raw.tab } : {},
+});
+
+/** The estate's Clusters page: every cluster, and the way to register one (ADR-0235). */
+const clustersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'clusters',
+  component: lazyFeatureView('clusters', () => import('./EstateView.tsx'), 'ClustersPage'),
+});
+
 /** Registering a cluster: a page of its own outside any cluster, with the chosen system in its address. */
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -41,7 +57,7 @@ const registerRoute = createRoute({
 export const clustersFeature = defineFeature({
   contract: CONTRACT,
   id: 'clusters',
-  routes: { root: [registerRoute], cluster: [clusterIndexRoute, topologyRoute] },
+  routes: { root: [clustersRoute, registerRoute], cluster: [clusterIndexRoute, topologyRoute, clusterSettingsRoute] },
   nav: [
     {
       group: 'observe',
@@ -52,16 +68,28 @@ export const clustersFeature = defineFeature({
       hotkey: 't',
       permission: 'cluster:read',
     },
+    {
+      group: 'configuration',
+      order: 30,
+      label: 'Settings',
+      icon: IconSettings,
+      path: 'settings',
+      permission: 'cluster:read',
+    },
   ],
+  estateNav: [{ group: 'overview', order: 10, label: 'Clusters', icon: IconServer2, path: 'clusters', hotkey: 'c' }],
   palette: ClusterPalette,
   slots: {
     'shell.navbar': [{ id: 'clusters-switcher', order: 10, Component: ClusterSwitcher }],
-    'home.estate': [
-      { id: 'clusters-estate', order: 10, Component: lazySlot(() => import('./EstateView.tsx'), 'EstateView') },
+    'estate.dashboard': [
+      {
+        id: 'clusters-subscriptions',
+        order: 10,
+        Component: lazySlot(() => import('./EstateView.tsx'), 'EstateDashboard'),
+      },
     ],
     'cluster.header': [{ id: 'clusters-header', order: 10, Component: ClusterHeader }],
     'settings.sections': [
-      { id: 'clusters-register', order: 30, group: 'rahdar', title: 'Clusters', Component: RegisterSection },
       {
         id: 'clusters-connection',
         order: 40,

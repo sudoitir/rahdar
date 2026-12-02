@@ -83,7 +83,7 @@ function shell(reviewBody: () => Record<string, unknown>) {
         grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }],
       }),
     ),
-    http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     http.get(`*/api/v1/clusters/${CLUSTER}/subscriptions`, () =>
       HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 50 }),
     ),

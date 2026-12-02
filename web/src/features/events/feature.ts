@@ -39,7 +39,7 @@ export const eventsFeature = defineFeature({
       label: 'Events',
       icon: IconBellRinging,
       path: 'events',
-      hotkey: 'e',
+      hotkey: 'v',
       permission: 'cluster:read',
     },
   ],

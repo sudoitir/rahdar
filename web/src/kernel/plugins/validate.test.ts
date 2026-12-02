@@ -98,4 +98,51 @@ describe('checkPlugin', () => {
     expect(checked.ok).toBe(false);
     if (!checked.ok) expect(checked.reason).toMatch(reason);
   });
+
+  it("lists a plugin's estate entries under Plugins, with no letter, and its settings sections under Plugins", () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({
+        estateNav: [
+          { group: 'overview', order: 1, label: 'Notes', icon: Panel, path: 'p/acme-notes/estate', hotkey: 'n' },
+        ],
+        slots: {
+          'estate.settings.sections': [
+            { id: 'acme-notes.retention', order: 1, title: 'Retention', group: 'rahdar', Component: Panel },
+          ],
+        },
+      }),
+    );
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+    const nav = checked.feature.estateNav?.[0];
+    expect(nav?.group).toBe('plugins');
+    expect(nav?.hotkey).toBeUndefined();
+    expect(checked.feature.slots?.['estate.settings.sections']?.[0]?.group).toBe('plugins');
+  });
+
+  it('refuses an estate entry outside its namespace', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({ estateNav: [{ group: 'plugins', order: 1, label: 'Evil', icon: Panel, path: 'admin' }] }),
+    );
+    expect(checked).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/estate navigation entry "Evil" leads outside/),
+    });
+  });
+
+  it('refuses an estate settings section scoped to one broker system', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({
+        slots: {
+          'estate.settings.sections': [
+            { id: 'acme-notes.index', order: 1, title: 'Index', system: 'artemis', Component: Panel },
+          ],
+        },
+      }),
+    );
+    expect(checked).toEqual({ ok: false, reason: expect.stringMatching(/for the artemis system/) });
+  });
 });

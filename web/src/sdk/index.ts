@@ -22,6 +22,8 @@ import { Toolbar } from '../ui/Toolbar.tsx';
 
 export { CONTRACT } from '../kernel/feature.ts';
 export type {
+  EstateAccess,
+  EstateNavContribution,
   NavContribution,
   PaletteSource,
   PluginId,
@@ -31,11 +33,13 @@ export type {
 } from '../kernel/feature.ts';
 export {
   ADMIN_GROUPS,
-  SETTINGS_GROUPS,
+  CLUSTER_SETTINGS_GROUPS,
+  ESTATE_SETTINGS_GROUPS,
   type AdminGroupId,
+  type ClusterSettingsGroupId,
+  type EstateSettingsGroupId,
   type MessageSelection,
   type SubscriptionSelection,
-  type SettingsGroupId,
   type SlotContribution,
   type SlotContributions,
   type SlotEntry,
@@ -43,6 +47,7 @@ export {
   type SlotProps,
 } from '../kernel/slots.ts';
 export { NAV_GROUPS, type NavGroupId } from '../kernel/nav/groups.ts';
+export { ESTATE_NAV_GROUPS, type EstateNavGroupId } from '../kernel/nav/estateGroups.ts';
 export { clusterRoute, rootRoute } from '../kernel/routing/roots.ts';
 export {
   ApiError,

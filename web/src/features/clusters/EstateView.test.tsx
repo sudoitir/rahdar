@@ -20,7 +20,17 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ),
 }));
 
-const { EstateView } = await import('./EstateView.tsx');
+const { ClustersPage, EstateDashboard } = await import('./EstateView.tsx');
+
+/** The estate's two pages that share the cluster list: Clusters, then the Dashboard's subscriptions. */
+function EstateView() {
+  return (
+    <>
+      <ClustersPage />
+      <EstateDashboard />
+    </>
+  );
+}
 
 const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 const OTHER_SYSTEM = { id: 'other', name: 'Other Broker' };
@@ -258,11 +268,11 @@ describe('the estate view', () => {
 
   it('teaches what a cluster is and offers to register one when the estate is empty', async () => {
     mockApi([]);
-    renderWithProviders(<EstateView />);
+    renderWithProviders(<EstateDashboard />);
 
     expect(await screen.findByText('No clusters yet')).toBeInTheDocument();
     expect(screen.getByText(/A cluster is a set of brokers of one system/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Register a cluster' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Register cluster' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/clusters\/new/),
     );
@@ -279,7 +289,7 @@ describe('the estate view', () => {
       ),
     );
     const user = userEvent.setup();
-    renderWithProviders(<EstateView />);
+    renderWithProviders(<ClustersPage />);
 
     expect(await screen.findByText('The cluster store is down.')).toBeInTheDocument();
     failing = false;
@@ -314,5 +324,34 @@ describe('the estate view', () => {
     const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
     expect(await within(grid).findByText('stale')).toBeInTheDocument();
     expect(within(grid).getByRole('link', { name: 'orders' })).toBeInTheDocument();
+  });
+
+  it('heads the Clusters page with Register cluster, leading to the registration page', async () => {
+    mockApi([ARTEMIS]);
+    renderWithProviders(<ClustersPage />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Clusters' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Register cluster' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/clusters\/new/),
+    );
+  });
+
+  it('keeps Register cluster visible and disabled, with the reason, without cluster:write', async () => {
+    mockApi([ARTEMIS]);
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u2',
+          username: 'viewer',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }],
+        }),
+      ),
+    );
+    renderWithProviders(<ClustersPage />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Register cluster' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Why registering a cluster is unavailable' })).toBeInTheDocument();
   });
 });

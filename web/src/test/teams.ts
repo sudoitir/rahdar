@@ -124,7 +124,7 @@ export function serveLookups(permissions: string[] = ['user:admin']) {
     signedIn(permissions),
     http.get('*/api/v1/clusters', () => HttpResponse.json(paged([CLUSTER]))),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
-    http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
     http.get('*/api/v1/roles', () => HttpResponse.json(paged(ROLES))),
   );
 }

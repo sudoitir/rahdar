@@ -39,7 +39,7 @@ function mockApi({
         grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions }],
       }),
     ),
-    http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged(firing))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged(firing))),
   );
 }
 

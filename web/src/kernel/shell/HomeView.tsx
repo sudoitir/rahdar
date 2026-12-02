@@ -3,15 +3,15 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { useSlot } from '../slots.ts';
 import classes from './Views.module.css';
 
-/** The landing page, with no cluster open: the estate, which is what the features contribute for it. */
+/** The estate's Dashboard, the landing page: what the features contribute for it (`estate.dashboard`). */
 export function HomeView() {
-  const content = useSlot('home.estate');
+  const content = useSlot('estate.dashboard');
   return (
     <div className={classes.page}>
       <Page>
         <PageHeader
-          title="All clusters"
-          description="Every cluster of every connected system, and their subscriptions. Open a cluster, or switch between clusters at the top of the sidebar."
+          title="Dashboard"
+          description="What is happening across every cluster you may read. Open a cluster from the switcher at the top of the sidebar, or see them all under Clusters."
         />
         {content.map(({ id, Component }) => (
           <Component key={id} />

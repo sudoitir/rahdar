@@ -50,6 +50,11 @@ function namespaceProblem(id: string, feature: RahdarFeature): string | null {
       return `its navigation entry "${nav.label}" leads outside ${pluginPathPrefix(id)}/`;
     }
   }
+  for (const nav of feature.estateNav ?? []) {
+    if (!underPrefix(nav.path.replace(/^\//, ''), id)) {
+      return `its estate navigation entry "${nav.label}" leads outside ${pluginPathPrefix(id)}/`;
+    }
+  }
   return null;
 }
 
@@ -72,6 +77,10 @@ function contributionProblem(
   if (!contribution.id.startsWith(`${id}.`)) return `its ${name} entry "${contribution.id}" is not named ${id}.…`;
   if (action && !ACTION_SECTION_IDS.has(String(contribution.section))) {
     return `its ${name} entry "${contribution.id}" names no menu section (one of ${[...ACTION_SECTION_IDS].join(', ')})`;
+  }
+  // The estate is not one broker's, so a section of its Settings cannot be for one system (ADR-0235).
+  if (name === 'estate.settings.sections' && contribution.system) {
+    return `its ${name} entry "${contribution.id}" is for the ${contribution.system} system, and the estate's settings are every system's`;
   }
   if (name === 'admin.tabs' && !ADMIN_GROUP_IDS.has(String(contribution.group))) {
     return `its ${name} entry "${contribution.id}" names no administration group (one of ${[...ADMIN_GROUP_IDS].join(', ')})`;
@@ -99,7 +108,7 @@ function checkSlots(id: string, feature: RahdarFeature): { slots: SlotContributi
     (slots as Record<string, SlotContribution<never>[]>)[name] = contributions.map((contribution) => ({
       ...contribution,
       // A plugin's settings are listed under Plugins, never mixed into Rahdar's own groups.
-      group: name === 'settings.sections' ? 'plugins' : contribution.group,
+      group: name === 'settings.sections' || name === 'estate.settings.sections' ? 'plugins' : contribution.group,
       Component: guarded(id, contribution.Component, quiet),
     }));
   }
@@ -110,7 +119,7 @@ function checkSlots(id: string, feature: RahdarFeature): { slots: SlotContributi
  * Accepts what a plugin's bundle exported only when it keeps to its own namespace (ADR-0100):
  * the contract it was built for, its own id, routes and navigation under `p/<id>/`, slot entries
  * named `<id>.…`, only the stream topics its descriptor declared, and navigation and administration
- * groups the shell has. Every component it contributes to a shared screen is wrapped so a throw stays its own.
+ * groups the shell has. Its estate entries are listed under Plugins, whatever heading they name. Every component it contributes to a shared screen is wrapped so a throw stays its own.
  */
 export function checkPlugin(entry: ManifestFeatureView, exported: unknown): Checked {
   const id = entry.id;
@@ -130,6 +139,13 @@ export function checkPlugin(entry: ManifestFeatureView, exported: unknown): Chec
       ...feature,
       slots: checked.slots,
       nav: feature.nav?.map((nav) => (nav.Badge ? { ...nav, Badge: guarded(id, nav.Badge, true) } : nav)),
+      // A plugin's estate pages are listed under Plugins and take no letter an operator relies on (ADR-0235).
+      estateNav: feature.estateNav?.map((nav) => ({
+        ...nav,
+        group: 'plugins' as const,
+        hotkey: undefined,
+        ...(nav.Badge ? { Badge: guarded(id, nav.Badge, true) } : {}),
+      })),
       palette: feature.palette ? guarded(id, feature.palette, true) : undefined,
     },
   };

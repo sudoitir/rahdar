@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Switch, TextInput, VisuallyHidden } from '@mantine/core';
 import { IconPencil, IconSearch } from '@tabler/icons-react';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useMe } from '../../kernel/auth/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useManifest } from '../../kernel/manifest.ts';
 import { SectionNav, type SectionTab } from '../../kernel/shell/SectionNav.tsx';
-import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
-import { SETTINGS_GROUPS } from '../../kernel/slots.ts';
+import { ESTATE_SETTINGS_GROUPS, useSlot } from '../../kernel/slots.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -46,9 +45,9 @@ export function settingsSearch(raw: Record<string, unknown>): SettingsSearch {
 }
 
 /**
- * A cluster's Settings page, behind `settings:read`: one tab per section the features contribute and one per
- * settings category, under fixed headings in the order an operator's reach widens — what Rahdar shares, this
- * cluster, then what plugins added (operator-ui spec). Personal display preferences are on the account page,
+ * The estate's Settings page, behind `settings:read` (ADR-0235): one tab per settings category and one per section
+ * the features contribute (`estate.settings.sections`), under Rahdar, then Plugins (operator-ui spec). Nothing
+ * about one cluster is here: that is the cluster's own Settings. Personal display preferences are on the account page,
  * and the installation's encryption keys and health under Administration. One search finds settings across every
  * category. Edits form one draft across categories, applied together from the footer. The open tab and the
  * search are in the address.
@@ -102,7 +101,7 @@ export function SettingsPage() {
     <Page>
       <PageHeader
         title="Settings"
-        description="What Rahdar shares across clusters, and this cluster's configuration."
+        description="What applies to the whole installation, across every cluster. A cluster's own connection is on that cluster's Settings."
       />
       <Toolbar
         label="Find settings"
@@ -260,12 +259,11 @@ function SettingsTabs({
   categoryTabs,
   onClearFilters,
 }: Readonly<{ search: SettingsSearch; categoryTabs: CategoryTab[]; onClearFilters: () => void }>) {
-  const { clusterId } = useParams({ strict: false }) as { clusterId: string };
-  const sections = useClusterSlot('settings.sections', clusterId);
+  const sections = useSlot('estate.settings.sections');
   const terms = searchTerms(search.q);
   const filtering = terms.length > 0 || Boolean(search.modified);
 
-  const groups = SETTINGS_GROUPS.map((group) => {
+  const groups = ESTATE_SETTINGS_GROUPS.map((group) => {
     const contributed = sections
       .filter((section) => (section.group ?? 'plugins') === group.id)
       .filter((section) => {
@@ -278,7 +276,7 @@ function SettingsTabs({
         title: title ?? id,
         panel: (
           <Section title={title ?? id}>
-            <Component clusterId={clusterId} />
+            <Component />
           </Section>
         ),
         preload: (Component as { preload?: () => void }).preload,

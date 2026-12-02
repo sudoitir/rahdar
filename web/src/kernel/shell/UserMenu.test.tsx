@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -16,7 +16,7 @@ describe('UserMenu', () => {
     document.documentElement.removeAttribute('data-density');
     server.use(
       manifestHandler(),
-      http.get('*/api/v1/alerts/firing', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
       http.get('*/api/v1/auth/me', () =>
@@ -61,40 +61,12 @@ describe('UserMenu', () => {
 
   const item = (name: string) => screen.queryByRole('menuitem', { name, hidden: true });
 
-  it('offers Administration to a user administrator, opening its first tab', async () => {
+  it('does not offer Administration, which is in the estate sidebar (ADR-0235)', async () => {
     server.use(
       http.get('*/api/v1/me/access', () =>
         HttpResponse.json({ permissions: ['user:admin'], anywhere: [], canSeeCluster: null, teams: [] }),
       ),
     );
-    const user = userEvent.setup();
-    renderAppAt('/');
-
-    await user.click(await screen.findByRole('button', { name: 'User menu' }));
-
-    await waitFor(() => expect(item('Administration')).toHaveAttribute('href', '/admin'));
-  });
-
-  it('offers Administration to the admin of a team, who holds nothing globally, opening the Teams tab', async () => {
-    server.use(
-      http.get('*/api/v1/me/access', () =>
-        HttpResponse.json({
-          permissions: [],
-          anywhere: [],
-          canSeeCluster: null,
-          teams: [{ teamId: 't1', teamName: 'Orders', roleId: 'r1', roleName: 'TEAM_ADMIN', teamAdmin: true }],
-        }),
-      ),
-    );
-    const user = userEvent.setup();
-    renderAppAt('/');
-
-    await user.click(await screen.findByRole('button', { name: 'User menu' }));
-
-    await waitFor(() => expect(item('Administration')).toHaveAttribute('href', '/admin?tab=teams'));
-  });
-
-  it('does not offer Administration to anyone else', async () => {
     const user = userEvent.setup();
     renderAppAt('/');
 

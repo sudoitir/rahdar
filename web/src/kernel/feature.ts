@@ -3,11 +3,12 @@ import type { SpotlightActionGroupData } from '@mantine/spotlight';
 import type { Icon } from '@tabler/icons-react';
 import type { AnyRoute } from '@tanstack/react-router';
 
+import type { EstateNavGroupId } from './nav/estateGroups.ts';
 import type { NavGroupId } from './nav/groups.ts';
 import type { SlotContributions } from './slots.ts';
 
 /** The extension contract version, shared with the backend's `Contract.VERSION` (ADR-0070). */
-export const CONTRACT = 18;
+export const CONTRACT = 19;
 
 /** The module ids the backend manifest reports. A frontend feature uses the same id as its backend module. */
 export const FEATURE_IDS = [
@@ -105,6 +106,36 @@ export interface NavContribution {
   hotkey?: string;
 }
 
+/** One way a global permission opens an estate entry, and the search the entry then carries. */
+export interface EstateAccess {
+  permission: string;
+  search?: Record<string, unknown>;
+}
+
+/** One page in the estate's navigation and command palette (ADR-0235). */
+export interface EstateNavContribution {
+  group: EstateNavGroupId;
+  /** Position within the group; lower comes first. */
+  order: number;
+  label: string;
+  icon: Icon;
+  /** The page's address below `/`, without the leading slash; empty for the Dashboard. */
+  path: string;
+  /**
+   * The global permissions that open the entry, in order: the first one the viewer holds decides the search the
+   * entry carries (an administrator's Administration opens on Users, a team administrator's on Teams). Without
+   * any the entry stays visible and disabled, naming the first; without the list it is open to everyone signed in.
+   */
+  access?: readonly EstateAccess[];
+  /** Shown after the label, such as a count of what needs attention. */
+  Badge?: ComponentType;
+  /**
+   * The letter that, after `g` on an estate page, opens this page (ADR-0109). Unique among the built-in estate
+   * entries; a plugin's is ignored.
+   */
+  hotkey?: string;
+}
+
 /**
  * A feature's command-palette groups. It is rendered inside the palette, so it may use hooks, and calls
  * `report` whenever its groups change; `clusterId` is the cluster in view, if there is one.
@@ -135,6 +166,8 @@ export interface RahdarFeature {
   id: ModuleId;
   routes?: RouteContributions;
   nav?: NavContribution[];
+  /** Pages of the estate, listed in the sidebar outside any cluster (ADR-0235). */
+  estateNav?: EstateNavContribution[];
   palette?: PaletteSource;
   slots?: SlotContributions;
   /**

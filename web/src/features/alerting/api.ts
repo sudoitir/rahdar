@@ -25,7 +25,9 @@ export const keys = {
   pluginMetrics: (id: string) => clusterKey(id, 'alerts', 'plugin-metrics'),
   channels: ['channels'] as const,
   deliveries: (channelId: string) => ['channels', channelId, 'deliveries'] as const,
-  firingCounts: ['alerts', 'firing'] as const,
+  firingCounts: ['alerts', 'firing', 'counts'] as const,
+  firingAcross: (cluster: string | undefined, page: number, size: number) =>
+    ['alerts', 'firing', 'across', cluster ?? null, page, size] as const,
 };
 
 export function useAlertRules(clusterId: string): UseQueryResult<AlertRuleView[], ApiError> {
@@ -106,9 +108,28 @@ export function useAlertHistory(
 export function useFiringCounts(enabled = true): UseQueryResult<ClusterFiringCountView[], ApiError> {
   return useQuery({
     queryKey: keys.firingCounts,
-    queryFn: () => requestAll<ClusterFiringCountView>('/alerts/firing'),
+    queryFn: () => requestAll<ClusterFiringCountView>('/alerts/firing/counts'),
     refetchInterval: 30_000,
     enabled,
+  });
+}
+
+/**
+ * The open firings across every cluster the caller may read alerts on, and the installation's for a global grant,
+ * newest first, a page at a time (the estate's Alerts page). Polled like the counts: the stream is per cluster.
+ */
+export function useFiringAcross(
+  cluster: string | undefined,
+  page: number,
+  size: number,
+): UseQueryResult<HistoryPage<AlertFiringView>, ApiError> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (cluster) params.set('cluster', cluster);
+  return useQuery({
+    queryKey: keys.firingAcross(cluster, page, size),
+    queryFn: () => request<HistoryPage<AlertFiringView>>(`/alerts/firing?${params.toString()}`),
+    refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 }
 
