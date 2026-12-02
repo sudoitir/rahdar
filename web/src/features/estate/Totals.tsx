@@ -2,6 +2,12 @@ import { Stat } from '../../ui/Stat.tsx';
 import type { EstateMeasure, EstateOverview } from './api.ts';
 import classes from './Overview.module.css';
 
+/** "Estimate · reason"; a reason that already opens with an estimate word stands alone. */
+function estimateCaption(reason: string | null | undefined): string {
+  if (!reason) return 'Estimate';
+  return /^estimat/i.test(reason) ? reason : `Estimate · ${reason}`;
+}
+
 /** One total: the figure, and in words whether it is exact or an estimate and why. Unknown reads "Unavailable". */
 function Total({ label, measure }: Readonly<{ label: string; measure: EstateMeasure }>) {
   const unknown = measure.accuracy === 'UNAVAILABLE' || measure.value == null;
@@ -9,7 +15,7 @@ function Total({ label, measure }: Readonly<{ label: string; measure: EstateMeas
   let figure: string | null = null;
   if (!unknown) figure = `${estimate ? '≈ ' : ''}${measure.value?.toLocaleString()}`;
   let caption: string | null = null;
-  if (!unknown) caption = estimate ? `Estimate${measure.reason ? `: ${measure.reason}` : ''}` : 'Exact';
+  if (!unknown) caption = estimate ? estimateCaption(measure.reason) : 'Exact';
   return (
     <div>
       <Stat label={label} value={figure} unavailableReason={measure.reason ?? 'It could not be read.'} />

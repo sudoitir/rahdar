@@ -70,6 +70,8 @@ describe('the rate sparkline', () => {
         })}
       />,
     );
-    expect(screen.getByRole('img', { name: /latest 8, rising/ })).toBeInTheDocument();
+    const chart = screen.getByRole('img', { name: /latest 8, rising/ });
+    // The box the chart fills: 96 by 24 px, one line of a table row.
+    expect(chart).toHaveStyle({ width: '96px', height: '24px' });
   });
 });

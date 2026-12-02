@@ -115,11 +115,11 @@ describe('the Dashboard', () => {
     expect(screen.getByText('Loading the estate')).toBeInTheDocument();
     expect(await screen.findByText(/Nothing needs attention across 1 cluster\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Find across clusters' })).toBeInTheDocument();
-    expect(screen.getByText(/Updated/)).toBeInTheDocument();
+    expect(screen.queryByText(/Updated/)).not.toBeInTheDocument();
     const totals = screen.getByRole('region', { name: 'Totals' });
     expect(within(totals).getByText('120')).toBeInTheDocument();
     expect(within(totals).getAllByText('Exact')).toHaveLength(4);
-    const table = screen.getByRole('table', { name: 'Apache ActiveMQ Artemis clusters' });
+    const table = screen.getByRole('table', { name: 'Clusters' });
     expect(within(table).getByRole('link', { name: 'prod-emea' })).toHaveAttribute('href', '/clusters/c1');
     expect(within(table).getByText('Healthy')).toBeInTheDocument();
     expect(within(table).getByText('2 of 2 reachable')).toBeInTheDocument();
@@ -138,8 +138,18 @@ describe('the Dashboard', () => {
     );
     renderWithProviders(<EstateOverview />);
 
-    expect(await screen.findByRole('table', { name: 'Apache Kafka clusters' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: 'Apache ActiveMQ Artemis' })).toBeInTheDocument();
+    const clusters = await screen.findByRole('table', { name: 'Clusters' });
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    const names = within(clusters)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent ?? '');
+    // One table, ordered by system and then name: Artemis rows come before Kafka rows.
+    const firstKafka = names.findIndex((t: string) => t.includes('Apache Kafka'));
+    const lastArtemis = names
+      .map((t: string, i: number) => (t.includes('Apache ActiveMQ Artemis') ? i : -1))
+      .reduce((a, b) => Math.max(a, b), -1);
+    expect(firstKafka).toBeGreaterThan(lastArtemis);
     expect(screen.getByRole('link', { name: 'cluster-19' })).toBeInTheDocument();
     expect(screen.getByText(/Nothing needs attention across 20 clusters\./)).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -174,7 +184,7 @@ describe('the Dashboard', () => {
     );
     renderWithProviders(<EstateOverview />);
 
-    const table = await screen.findByRole('table', { name: 'Apache Kafka clusters' });
+    const table = await screen.findByRole('table', { name: 'Clusters' });
     expect(within(table).getByText('Unreachable')).toBeInTheDocument();
     expect(within(table).queryByText('Degraded')).not.toBeInTheDocument();
     expect(within(table).queryByText('0')).not.toBeInTheDocument();
@@ -187,6 +197,21 @@ describe('the Dashboard', () => {
     expect(within(totals).queryByText('0')).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing needs attention/)).not.toBeInTheDocument();
     expect(screen.getByText(/the read is incomplete: dark-site is not answering\./)).toBeInTheDocument();
+  });
+
+  it('does not say Estimate twice when the reason already starts with it', async () => {
+    mockOverview(() =>
+      overview({
+        totals: {
+          clusters: 1,
+          backlog: measure(900, 'ESTIMATE', 'Estimated from 6 subscriptions.'),
+          inFlight: measure(4),
+          consumers: measure(3),
+        },
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('Estimated from 6 subscriptions.')).toBeInTheDocument();
   });
 
   it('marks an estimate in words with its reason', async () => {
@@ -202,7 +227,7 @@ describe('the Dashboard', () => {
     );
     renderWithProviders(<EstateOverview />);
 
-    expect(await screen.findByText('Estimate: edge-eu could not be read and is left out.')).toBeInTheDocument();
+    expect(await screen.findByText('Estimate · edge-eu could not be read and is left out.')).toBeInTheDocument();
     expect(screen.getByText('≈ 900')).toBeInTheDocument();
   });
 
@@ -272,7 +297,7 @@ describe('the Dashboard', () => {
               cluster,
               subscriptionId: 's2',
               name: 'billing',
-              verdict: 'Stalled',
+              verdict: 'NO_CONSUMERS',
               cause: 'Its consumers stopped taking messages.',
               depth: 10,
               consumers: 1,
@@ -306,8 +331,11 @@ describe('the Dashboard', () => {
       'href',
       '/clusters/c1/subscriptions?subscription=s2',
     );
-    expect(screen.getByText('Stalled: Its consumers stopped taking messages.')).toBeInTheDocument();
+    expect(screen.getByText('Its consumers stopped taking messages.')).toBeInTheDocument();
+    expect(screen.getByText('No consumers')).toBeInTheDocument();
+    expect(screen.queryByText(/NO_CONSUMERS/)).not.toBeInTheDocument();
     expect(screen.getByText('2 more not shown.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Purged orders' })).toHaveAttribute('title', 'Purged orders');
     expect(screen.getByRole('link', { name: 'Purged orders' })).toHaveAttribute('href', '/clusters/c1/audit?event=7');
   });
 
