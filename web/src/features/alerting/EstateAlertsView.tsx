@@ -13,12 +13,60 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
 import { useFiringAcross, type AlertFiringView } from './api.ts';
+import type { ApiError } from '../../kernel/api/request.ts';
 import { estateFiringColumns } from './columns.ts';
 import { estateAlertsSearch, type EstateAlertsSearch } from './estateAlertsSearch.ts';
 
 const PAGE_SIZE = 50;
 
 const rowKey = (f: AlertFiringView) => String(f.seq);
+
+/**
+ * Why the firings could not be listed. A refusal for the cluster the filter names (a shared link, a grant taken
+ * away) closes only that cluster, so it says so and offers the way back to the rest; anything else is an error.
+ */
+function FiringError({
+  error,
+  refusedOn,
+  onClearFilter,
+  onRetry,
+}: Readonly<{ error: ApiError; refusedOn?: string; onClearFilter: () => void; onRetry: () => void }>) {
+  if (refusedOn === undefined) return <ErrorState error={error} onRetry={onRetry} />;
+  return (
+    <EmptyState
+      kind="filtered"
+      title={`You may not read alerts on ${refusedOn}`}
+      description="Reading a cluster's alerts needs the alert:read permission on it. Clear the filter to see the clusters whose alerts you may read."
+      onClearFilters={onClearFilter}
+    />
+  );
+}
+
+/** Nothing fires: on the one cluster the filter names, or on every cluster the viewer may read alerts on. */
+function NothingFiring({
+  on,
+  readable,
+  onClearFilter,
+}: Readonly<{ on?: string; readable: number; onClearFilter: () => void }>) {
+  if (on !== undefined) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title={`Nothing is firing on ${on}`}
+        description="Other clusters may still have alerts firing; this filter shows one cluster."
+        onClearFilters={onClearFilter}
+      />
+    );
+  }
+  const where = readable === 1 ? 'the cluster' : `the ${readable} clusters`;
+  return (
+    <EmptyState
+      kind="empty"
+      title="Nothing is firing"
+      description={`Every enabled rule is OK on ${where} you may read. A rule fires here after its pending period; rules are kept on each cluster’s Alerts.`}
+    />
+  );
+}
 
 /**
  * The estate's Alerts page (alerting spec, ADR-0235): what is firing now on every cluster the viewer may read
@@ -52,7 +100,6 @@ export function EstateAlertsView() {
   // Refused with no filter: the viewer reads alerts nowhere. Refused for a named cluster (a shared link, a grant
   // taken away): only that cluster is closed to them, and the filter is how they get back to the rest.
   const forbidden = refused && !search.cluster;
-  const readable = alerting.length;
 
   return (
     <Page>
@@ -91,15 +138,13 @@ export function EstateAlertsView() {
             rowKey={rowKey}
             loading={firing.isPending}
             error={
-              refused ? (
-                <EmptyState
-                  kind="filtered"
-                  title={`You may not read alerts on ${names.get(search.cluster ?? '') ?? 'this cluster'}`}
-                  description="Reading a cluster's alerts needs the alert:read permission on it. Clear the filter to see the clusters whose alerts you may read."
-                  onClearFilters={() => write({ cluster: undefined })}
+              firing.isError ? (
+                <FiringError
+                  error={firing.error}
+                  refusedOn={refused ? (names.get(search.cluster ?? '') ?? 'this cluster') : undefined}
+                  onClearFilter={() => write({ cluster: undefined })}
+                  onRetry={() => void firing.refetch()}
                 />
-              ) : firing.isError ? (
-                <ErrorState error={firing.error} onRetry={() => void firing.refetch()} />
               ) : undefined
             }
             toolbar={{
@@ -119,20 +164,11 @@ export function EstateAlertsView() {
               ) : undefined,
             }}
             empty={
-              search.cluster ? (
-                <EmptyState
-                  kind="filtered"
-                  title={`Nothing is firing on ${names.get(search.cluster) ?? 'this cluster'}`}
-                  description="Other clusters may still have alerts firing; this filter shows one cluster."
-                  onClearFilters={() => write({ cluster: undefined })}
-                />
-              ) : (
-                <EmptyState
-                  kind="empty"
-                  title="Nothing is firing"
-                  description={`Every enabled rule is OK on the ${readable === 1 ? 'cluster' : `${readable} clusters`} you may read. A rule fires here after its pending period; rules are kept on each cluster’s Alerts.`}
-                />
-              )
+              <NothingFiring
+                on={search.cluster ? (names.get(search.cluster) ?? 'this cluster') : undefined}
+                readable={alerting.length}
+                onClearFilter={() => write({ cluster: undefined })}
+              />
             }
           />
         </>

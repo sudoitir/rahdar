@@ -51,6 +51,15 @@ export interface EstateView {
   groupLabel?: string;
 }
 
+/** The path without its leading and trailing slashes, read by index rather than a backtracking pattern. */
+function trimSlashes(path: string): string {
+  let start = 0;
+  let end = path.length;
+  while (start < end && path[start] === '/') start += 1;
+  while (end > start && path[end - 1] === '/') end -= 1;
+  return path.slice(start, end);
+}
+
 const CLUSTER = /^\/clusters\/(?!new(?:\/|$))[^/]+/;
 
 /**
@@ -59,7 +68,7 @@ const CLUSTER = /^\/clusters\/(?!new(?:\/|$))[^/]+/;
  */
 export function matchEstate(pathname: string, features: RahdarFeature[]): EstateView | null {
   if (CLUSTER.test(pathname)) return null;
-  const rest = pathname.replace(/^\/+/, '').replace(/\/+$/, '');
+  const rest = trimSlashes(pathname);
   const item = estateEntries(features)
     .filter((n) => (n.path === '' ? rest === '' : rest === n.path || rest.startsWith(`${n.path}/`)))
     .sort((a, b) => b.path.length - a.path.length)[0];

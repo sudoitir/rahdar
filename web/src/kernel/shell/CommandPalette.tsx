@@ -94,43 +94,44 @@ export function CommandPalette() {
       });
     }
 
-    out.push({
-      group: 'Console',
-      actions: [
-        {
-          id: 'toggle-auto-refresh',
-          label: paused ? 'Resume auto-refresh' : 'Pause auto-refresh',
-          description: paused
-            ? 'Start refetching on the usual interval again'
-            : 'Stop refetching until you resume; does not survive a reload',
-          onClick: () => setPollingPaused(!isPollingPaused()),
-        },
-        { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
-        {
-          id: 'toggle-table-density',
-          label: densityToggleLabel(density),
-          onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),
-        },
-      ],
-    });
-
-    // The estate's pages, from any page: an operator in a cluster reaches Settings or Approvals without leaving
-    // through the switcher first (ADR-0235).
-    out.push({
-      group: 'Estate',
-      actions: estateNavGroups(features).flatMap((group) =>
-        group.items.map((item): SpotlightActionData => {
-          const { search, disabledReason } = estateAccess(item, (permission) => can(permission), grantsLoading);
-          return {
-            id: `estate-${item.path || 'dashboard'}`,
-            label: item.label,
-            description: disabledReason ? `Unavailable: ${disabledReason}` : undefined,
-            disabled: Boolean(disabledReason),
-            onClick: () => navigate({ to: `/${item.path}`, search: search as never }),
-          };
-        }),
-      ),
-    });
+    out.push(
+      {
+        group: 'Console',
+        actions: [
+          {
+            id: 'toggle-auto-refresh',
+            label: paused ? 'Resume auto-refresh' : 'Pause auto-refresh',
+            description: paused
+              ? 'Start refetching on the usual interval again'
+              : 'Stop refetching until you resume; does not survive a reload',
+            onClick: () => setPollingPaused(!isPollingPaused()),
+          },
+          { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
+          {
+            id: 'toggle-table-density',
+            label: densityToggleLabel(density),
+            onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),
+          },
+        ],
+      },
+      // The estate's pages, from any page: an operator in a cluster reaches Settings or Approvals without leaving
+      // through the switcher first (ADR-0235).
+      {
+        group: 'Estate',
+        actions: estateNavGroups(features).flatMap((group) =>
+          group.items.map((item): SpotlightActionData => {
+            const { search, disabledReason } = estateAccess(item, (permission) => can(permission), grantsLoading);
+            return {
+              id: `estate-${item.path || 'dashboard'}`,
+              label: item.label,
+              description: disabledReason ? `Unavailable: ${disabledReason}` : undefined,
+              disabled: Boolean(disabledReason),
+              onClick: () => navigate({ to: `/${item.path}`, search: search as never }),
+            };
+          }),
+        ),
+      },
+    );
 
     // The views under the rail's own groups, so a view is found where the rail shows it.
     if (clusterId) {

@@ -55,6 +55,25 @@ export function estateHotkeys(
 }
 
 /**
+ * Where `g` and `key` lead: the estate from anywhere, a view of the open cluster, or, outside a cluster, an
+ * estate page. Undefined when the letter is none of these here.
+ */
+function sequenceTarget(
+  key: string,
+  cluster: string | undefined,
+  hotkeys: Map<string, NavContribution>,
+  estateKeys: Map<string, EstateNavContribution>,
+): string | undefined {
+  if (key === ESTATE_KEY) return '/';
+  if (cluster) {
+    const item = hotkeys.get(key);
+    return item ? `/clusters/${cluster}/${item.path}` : undefined;
+  }
+  const page = estateKeys.get(key);
+  return page ? `/${page.path}` : undefined;
+}
+
+/**
  * The single-key shortcuts (ADR-0109, ADR-0235), as one document listener mounted by the shell:
  * `g` then a view's letter goes to that view of the open cluster, `g e` to the estate from anywhere, `g` and an
  * estate entry's letter to that page on an estate page, `?` opens the list of shortcuts,
@@ -81,19 +100,10 @@ export function useKeySequences() {
 
       if (performance.now() < pendingUntil.current) {
         pendingUntil.current = 0;
-        if (key === ESTATE_KEY) {
+        const to = sequenceTarget(key, cluster, hotkeys, estateKeys);
+        if (to) {
           event.preventDefault();
-          void go({ to: '/' });
-          return;
-        }
-        const item = cluster ? hotkeys.get(key) : undefined;
-        const page = cluster ? undefined : estateKeys.get(key);
-        if (item && cluster) {
-          event.preventDefault();
-          void go({ to: `/clusters/${cluster}/${item.path}` });
-        } else if (page) {
-          event.preventDefault();
-          void go({ to: `/${page.path}` });
+          void go({ to });
         }
         return;
       }
