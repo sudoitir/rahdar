@@ -63,6 +63,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -203,15 +204,22 @@ public class EstateOverviewService {
         if (!figures) {
             backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, freshness.reason());
         } else if (!readable.isEmpty() && unknown == readable.size()) {
-            note = "The system reported no backlog for these subscriptions.";
-            backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, note);
+            note = count(unknown, "subscription") + " report" + (unknown == 1 ? "s" : "") + " no backlog";
+            backlogMeasure = new Measure(null, Accuracy.UNAVAILABLE, note + ".");
         } else if (stale || unknown > 0 || estimates > 0) {
-            note = stale
-                    ? "Last read " + age(d.asOf()) + " ago."
-                    : unknown > 0
-                            ? unknown + " subscriptions report no backlog."
-                            : estimates + " subscriptions report an estimated backlog.";
-            backlogMeasure = new Measure(backlog, Accuracy.ESTIMATE, note);
+            List<String> causes = new ArrayList<>();
+            if (stale) {
+                causes.add("last read " + age(d.asOf()) + " ago");
+            }
+            if (unknown > 0) {
+                causes.add(count(unknown, "subscription") + (unknown == 1 ? " reports" : " report") + " no backlog");
+            }
+            if (estimates > 0) {
+                causes.add(count(estimates, "subscription") + (estimates == 1 ? " reports" : " report")
+                        + " an estimated backlog");
+            }
+            note = String.join("; ", causes);
+            backlogMeasure = new Measure(backlog, Accuracy.ESTIMATE, capitalised(note) + ".");
         } else {
             backlogMeasure = new Measure(backlog, Accuracy.EXACT, null);
         }
@@ -335,14 +343,15 @@ public class EstateOverviewService {
                 .filter(s -> !s.figures())
                 .map(s -> s.digest().name())
                 .toList();
-        String leftOut = left.isEmpty() && truncatedClusters == 0
-                ? null
-                : "Left out: "
-                        + String.join(", ", left)
-                        + (truncatedClusters > 0
-                                ? (left.isEmpty() ? "" : "; ") + truncatedClusters + " more clusters"
-                                : "")
-                        + ".";
+        List<String> leftCauses = new ArrayList<>();
+        if (!left.isEmpty()) {
+            leftCauses.add(String.join(", ", left) + (left.size() == 1 ? " is" : " are") + " left out");
+        }
+        if (truncatedClusters > 0) {
+            leftCauses.add(count(truncatedClusters, "more cluster") + (truncatedClusters == 1 ? " is" : " are")
+                    + " not included");
+        }
+        String leftOut = leftCauses.isEmpty() ? null : String.join("; ", leftCauses);
         long backlog = 0;
         long inFlight = 0;
         long consumers = 0;
@@ -366,11 +375,11 @@ public class EstateOverviewService {
                         : new Measure(
                                 backlog,
                                 Accuracy.ESTIMATE,
-                                String.join(" ", leftOut == null ? List.of() : List.of(leftOut))
-                                        + (inexact.isEmpty()
-                                                ? ""
-                                                : (leftOut == null ? "" : " ") + "Estimated: "
-                                                        + String.join("; ", inexact) + "."));
+                                capitalised(String.join(
+                                                "; ",
+                                                Stream.concat(leftCauses.stream(), inexact.stream())
+                                                        .toList()))
+                                        + ".");
         boolean staleAny = readable.stream().anyMatch(s -> s.row().freshness().state() == FreshnessState.STALE);
         Measure inFlightTotal = plain(inFlight, leftOut, staleAny);
         Measure consumersTotal = plain(consumers, leftOut, staleAny);
@@ -382,7 +391,17 @@ public class EstateOverviewService {
             return new Measure(value, Accuracy.EXACT, null);
         }
         return new Measure(
-                value, Accuracy.ESTIMATE, leftOut != null ? leftOut : "A cluster's figures are from an earlier read.");
+                value,
+                Accuracy.ESTIMATE,
+                capitalised(leftOut != null ? leftOut : "a cluster's figures are from an earlier read") + ".");
+    }
+
+    private static String count(int n, String noun) {
+        return n + " " + (n == 1 ? noun : noun + "s");
+    }
+
+    private static String capitalised(String sentence) {
+        return sentence.isEmpty() ? sentence : Character.toUpperCase(sentence.charAt(0)) + sentence.substring(1);
     }
 
     private void partialNote(Seen s, List<String> partial) {
