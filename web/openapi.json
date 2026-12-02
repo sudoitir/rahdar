@@ -46414,9 +46414,17 @@
           },
           "recentChanges" : {
             "$ref" : "#/components/schemas/RecentChanges"
+          },
+          "alertingEnabled" : {
+            "type" : "boolean",
+            "description" : "False when alerting is turned off in this installation: no alert figure is given."
+          },
+          "consumerHealthEnabled" : {
+            "type" : "boolean",
+            "description" : "False when consumer health is turned off: no stalled subscription is listed."
           }
         },
-        "required" : [ "asOf", "attention", "clustersTruncated", "partial", "partialReasons", "recentChanges", "stalled", "systems", "topBacklogs", "totals" ]
+        "required" : [ "alertingEnabled", "asOf", "attention", "clustersTruncated", "consumerHealthEnabled", "partial", "partialReasons", "recentChanges", "stalled", "systems", "topBacklogs", "totals" ]
       },
       "Rate" : {
         "type" : "object",

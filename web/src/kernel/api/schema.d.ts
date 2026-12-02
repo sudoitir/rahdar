@@ -8579,6 +8579,10 @@ export interface components {
             topBacklogs: components["schemas"]["TopBacklogs"];
             stalled: components["schemas"]["Stalled"];
             recentChanges: components["schemas"]["RecentChanges"];
+            /** @description False when alerting is turned off in this installation: no alert figure is given. */
+            alertingEnabled: boolean;
+            /** @description False when consumer health is turned off: no stalled subscription is listed. */
+            consumerHealthEnabled: boolean;
         };
         Rate: {
             /** @enum {string} */
