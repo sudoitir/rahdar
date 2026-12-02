@@ -1,6 +1,6 @@
 ## 1. Cluster reachability
 
-- [ ] 1.1 Add `reachability`, `healthCause` and `lastSeenAt` to `ClusterSummary`, derived from the stored node rows (`last_seen_at`, `last_error_kind`). Cover never contacted, unreachable, partial and reachable in the cluster list test.
+- [x] 1.1 Add `reachability`, `healthCause` and `lastSeenAt` to `ClusterSummary`, derived from the stored node rows (`last_seen_at`, `last_error_kind`). Cover never contacted, unreachable, partial and reachable in the cluster list test.
 
 ## 2. Discovery caches and the dead-letter view
 
