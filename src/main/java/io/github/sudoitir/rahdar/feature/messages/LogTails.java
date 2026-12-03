@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.stream.StreamTickets;
+import io.github.sudoitir.rahdar.kernel.stream.UserStreamHub;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
@@ -26,10 +27,13 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,6 +75,9 @@ public class LogTails {
     private final ClearViewAudit clearViews;
 
     private final JsonMapper json = JsonMapper.builder().build();
+
+    /** Tails running here, by the user that opened them. */
+    private final Map<String, AtomicInteger> openTails = new ConcurrentHashMap<>();
 
     private final AtomicReference<ExecutorService> polls =
             new AtomicReference<>(Executors.newVirtualThreadPerTaskExecutor());
@@ -151,8 +158,42 @@ public class LogTails {
                 context,
                 sink);
         long interval = properties.tailInterval().toMillis();
-        Future<?> loop = polls.get().submit(() -> run(tail, sink, interval, clusterId, log, actor));
-        return Optional.of(() -> loop.cancel(true));
+        Runnable release = claim(tickets.currentOwner());
+        try {
+            Future<?> loop = polls.get().submit(() -> {
+                try {
+                    run(tail, sink, interval, clusterId, log, actor);
+                } finally {
+                    release.run();
+                }
+            });
+            return Optional.of(() -> {
+                loop.cancel(true);
+                release.run();
+            });
+        } catch (RuntimeException e) {
+            release.run();
+            throw e;
+        }
+    }
+
+    /**
+     * Counts a tail against its owner's open streams: a user follows at most {@link
+     * UserStreamHub#MAX_STREAMS_PER_USER} topics at once on this replica, because each is a poller on the brokers.
+     * The returned action gives the slot back, once however many times it is called.
+     */
+    private Runnable claim(String owner) {
+        AtomicInteger open = openTails.computeIfAbsent(owner, k -> new AtomicInteger());
+        if (open.incrementAndGet() > UserStreamHub.MAX_STREAMS_PER_USER) {
+            open.decrementAndGet();
+            throw new TooManyTailsException(UserStreamHub.MAX_STREAMS_PER_USER);
+        }
+        AtomicBoolean released = new AtomicBoolean();
+        return () -> {
+            if (released.compareAndSet(false, true)) {
+                open.decrementAndGet();
+            }
+        };
     }
 
     private void run(LogTail tail, LogTail.Sink sink, long interval, UUID clusterId, ResourceId log, Actor actor) {
@@ -198,6 +239,12 @@ public class LogTails {
             }
             case AccessDeniedException denied ->
                 Problems.of(HttpStatus.FORBIDDEN, "access-denied", "Access denied", denied.getMessage());
+            case TooManyTailsException tooMany ->
+                Problems.of(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "too-many-streams",
+                        "Too many streams open",
+                        tooMany.getMessage());
             case NotFoundException missing ->
                 Problems.of(HttpStatus.NOT_FOUND, "not-found", "Resource not found", missing.getMessage());
             default -> {
