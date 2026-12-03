@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   ActionIcon,
   Button,
@@ -174,22 +174,37 @@ function partitionWords(preview: ProducePreviewView): string {
   return `Chosen by the producer, among ${preview.partitions} partitions`;
 }
 
-/** One encoded side: its bytes, how it is written, the schema it was checked against, and whether it was. */
-function sideWords(side: ProducePreviewView['key']): string {
-  const parts = [`${side.bytes.toLocaleString('en-US')} bytes`, side.encoding];
-  if (side.subject) parts.push(`subject ${side.subject}${side.version == null ? '' : ` v${side.version}`}`);
-  if (side.messageName) parts.push(`message ${side.messageName}`);
-  if (side.schemaId != null) parts.push(`schema id ${side.schemaId}`);
-  parts.push(side.validated ? 'validated' : 'not validated');
-  return parts.join(', ');
+/** One encoded side in words: how it is written, its size, and for a registry side the schema it was checked against. */
+function sideWords(side: ProducePreviewView['key'], noun: 'key' | 'value'): string {
+  const bytes = `${side.bytes.toLocaleString('en-US')} bytes`;
+  switch (side.encoding) {
+    case 'NONE':
+      return noun === 'key' ? 'No key' : 'No value: a tombstone';
+    case 'TEXT':
+      return `${bytes} of text`;
+    case 'JSON':
+      return `${bytes} of JSON`;
+    case 'BASE64':
+      return `${bytes}, from base64`;
+    default: {
+      const schema = side.subject
+        ? `${side.subject}${side.version == null ? '' : ` v${side.version}`}`
+        : 'the bound schema';
+      const parts = [`${bytes} encoded against ${schema}`];
+      if (side.messageName) parts.push(`message ${side.messageName}`);
+      if (side.schemaId != null) parts.push(`schema id ${side.schemaId}`);
+      parts.push(side.validated ? `validated against ${schema}` : 'not validated');
+      return parts.join(', ');
+    }
+  }
 }
 
 function previewItems(preview: ProducePreviewView): DescriptionItem[] {
   return [
     { term: 'Topic', value: preview.topic },
     { term: 'Partition', value: partitionWords(preview) },
-    { term: 'Key', value: sideWords(preview.key) },
-    { term: 'Value', value: sideWords(preview.value) },
+    { term: 'Key', value: sideWords(preview.key, 'key') },
+    { term: 'Value', value: sideWords(preview.value, 'value') },
     { term: 'Headers', value: preview.headers },
     ...(preview.warnings.length > 0 ? [{ term: 'Warnings', value: preview.warnings.join(' ') }] : []),
   ];
@@ -364,6 +379,7 @@ export function ProduceRecord({
   const [stale, setStale] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const previewRef = useRef<HTMLDivElement>(null);
   const previewing = useProducePreview(clusterId, topicId);
   const produce = useProduce(clusterId, topicId, subscriptionName);
 
@@ -458,6 +474,13 @@ export function ProduceRecord({
     );
   };
 
+  // A preview that arrives below the fold is brought into view; the fields above it do not move.
+  useEffect(() => {
+    if (!preview) return;
+    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    previewRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }, [preview]);
+
   const busy = previewing.isPending || produce.isPending;
 
   return (
@@ -505,42 +528,45 @@ export function ProduceRecord({
               </Notice>
             ) : null}
             {preview ? (
-              <div className={classes.preview} role="group" aria-label="Preview">
+              <div ref={previewRef} className={classes.preview} role="group" aria-label="Preview">
                 <DescriptionList items={previewItems(preview)} label="Record preview" />
               </div>
             ) : null}
-            <Group justify="flex-end" align="flex-start">
-              <Button variant="default" size="xs" onClick={onClose} disabled={busy}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="xs"
-                variant="default"
-                loading={previewing.isPending}
-                disabled={!topicId}
-                aria-describedby={topicId ? undefined : hintId}
-              >
-                Preview
-              </Button>
-            </Group>
-            <Stack gap={4} align="flex-end">
-              <HoldToConfirm
-                tone="default"
-                label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
-                loading={produce.isPending}
-                disabled={!preview}
-                describedBy={preview ? undefined : hintId}
-                onConfirm={confirm}
-              />
-              {preview && topicId ? null : (
-                <Text size="xs" c="dimmed" id={hintId}>
-                  {topicId
-                    ? 'Preview the record first. What is previewed is what is written.'
-                    : 'Reading the topic. Preview is available once it is known.'}
-                </Text>
-              )}
-            </Stack>
+            {/* The next action stays in view however long the form and the preview grow. */}
+            <div className={classes.footer}>
+              <Group justify="flex-end" align="flex-start">
+                <Button variant="default" size="xs" onClick={onClose} disabled={busy}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="xs"
+                  variant="default"
+                  loading={previewing.isPending}
+                  disabled={!topicId}
+                  aria-describedby={topicId ? undefined : hintId}
+                >
+                  Preview
+                </Button>
+              </Group>
+              <Stack gap={4} align="flex-end">
+                <HoldToConfirm
+                  tone="default"
+                  label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
+                  loading={produce.isPending}
+                  disabled={!preview}
+                  describedBy={preview ? undefined : hintId}
+                  onConfirm={confirm}
+                />
+                {preview && topicId ? null : (
+                  <Text size="xs" c="dimmed" id={hintId}>
+                    {topicId
+                      ? 'Preview the record first. What is previewed is what is written.'
+                      : 'Reading the topic. Preview is available once it is known.'}
+                  </Text>
+                )}
+              </Stack>
+            </div>
           </Stack>
         </form>
       </Modal>

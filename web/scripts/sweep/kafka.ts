@@ -1021,7 +1021,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
           await page.getByRole('switch', { name: 'Follow' }).click();
           await page.getByText('Following live').waitFor();
           await press(page, 'Pause');
-          await page.getByText(/^Paused:/).waitFor();
+          await page.getByText(/^Paused/).waitFor();
           await settle(page);
         },
       },

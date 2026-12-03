@@ -21,7 +21,7 @@ const FIRST_PARTITION = 0;
 function FollowLine({ tail }: Readonly<{ tail: LogTail }>) {
   let state: { tone: 'neutral' | 'info' | 'warning'; text: string };
   if (tail.status === 'connecting') state = { tone: 'neutral', text: 'Connecting' };
-  else if (tail.paused) state = { tone: 'neutral', text: `Paused: ${records(tail.waiting)} waiting` };
+  else if (tail.paused) state = { tone: 'neutral', text: `Paused · ${count(tail.waiting)} waiting` };
   else if (tail.behind.length > 0) state = { tone: 'warning', text: 'Behind' };
   else state = { tone: 'info', text: 'Following live' };
   return (
@@ -29,7 +29,7 @@ function FollowLine({ tail }: Readonly<{ tail: LogTail }>) {
       <StatusBadge tone={state.tone}>{state.text}</StatusBadge>
       {tail.status === 'following' ? (
         <Button size="compact-xs" variant="default" onClick={tail.paused ? tail.resume : tail.pause}>
-          {tail.paused ? `Resume (${records(tail.waiting)} waiting)` : 'Pause'}
+          {tail.paused ? 'Resume' : 'Pause'}
         </Button>
       ) : null}
       <Text size="xs" c="dimmed">

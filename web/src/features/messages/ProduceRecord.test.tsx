@@ -114,8 +114,11 @@ describe('ProduceRecord', () => {
 
     const preview = await screen.findByRole('group', { name: 'Record preview' });
     expect(within(preview).getByText('Chosen by the hash of the key, among 12 partitions')).toBeInTheDocument();
+    expect(within(preview).getByText('No key')).toBeInTheDocument();
     expect(
-      within(preview).getByText(/340 bytes, REGISTRY, subject orders-value v4, schema id 17, validated/),
+      within(preview).getByText(
+        /340 bytes encoded against orders-value v4, schema id 17, validated against orders-value v4/,
+      ),
     ).toBeInTheDocument();
     expect(hold()).toBeEnabled();
   });

@@ -1,0 +1,6 @@
+/* A drawer's scroll area lays its content out as a table, so one unbroken line (a base64 body) widens it past the
+   drawer. Contributing no width of its own, the content takes the drawer's width and its long lines scroll inside. */
+.bounded {
+  inline-size: 0;
+  min-inline-size: 100%;
+}

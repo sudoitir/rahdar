@@ -373,7 +373,7 @@ describe('MessagesView following a log', () => {
     await screen.findByText('live-50');
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     push('record', { row: record(51, { bodyPreview: 'live-51' }), headers: [] });
-    expect(await screen.findByText('Paused: 1 record waiting')).toBeInTheDocument();
+    expect(await screen.findByText('Paused · 1 waiting')).toBeInTheDocument();
     expect(screen.queryByText('live-51')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Resume/ }));
     expect(await screen.findByText('live-51')).toBeInTheDocument();
