@@ -1,11 +1,13 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -16,14 +18,19 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Resolved;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerIdentityClaims;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -52,20 +59,7 @@ class SystemRegistrationTest {
         when(registrar.check(any())).thenReturn(new Checked(view, List.of()));
         when(audit.begin(any(), anyString(), anyString(), anyString(), any(), any(), any(), any(Boolean.class)))
                 .thenReturn(event);
-        SystemRegistration registration = new SystemRegistration(
-                List.of(registrar),
-                mock(BrokerSystems.class),
-                clusters,
-                mock(BrokerNodeRepository.class),
-                mock(StoredClusterAccount.class),
-                claims,
-                audit,
-                mock(ActorResolver.class),
-                mock(PermissionResolver.class),
-                mock(ApplicationEventPublisher.class),
-                mock(ClusterEnvironmentIndex.class),
-                mock(TransactionTemplate.class),
-                mock(BrokerGateway.class));
+        SystemRegistration registration = registration(mock(BrokerSystems.class), mock(TransactionTemplate.class));
         RegisterClusterRequest request = new RegisterClusterRequest(
                 "kafka",
                 null,
@@ -83,5 +77,53 @@ class SystemRegistrationTest {
         verify(clusters, never()).saveAndFlush(any());
         verify(claims, never()).claim(any(), any());
         verify(claims, never()).holder(anyString(), any());
+    }
+
+    @Test
+    void anEditedClusterThatReportsNoIdIsRefusedBeforeAnythingIsStored() {
+        UUID clusterId = UUID.randomUUID();
+        ClusterEntity cluster = mock(ClusterEntity.class);
+        when(cluster.getName()).thenReturn("orders");
+        when(clusters.findById(clusterId)).thenReturn(Optional.of(cluster));
+        BrokerSystems systems = mock(BrokerSystems.class);
+        when(systems.idOf(clusterId)).thenReturn("kafka");
+        when(registrar.system()).thenReturn("kafka");
+        when(registrar.edited(any(), any())).thenReturn(new Resolved(null, null));
+        when(registrar.auditParams(any())).thenReturn(Map.of());
+        ConnectionCheck view = mock(ConnectionCheck.class);
+        when(view.failure()).thenReturn(null);
+        when(view.clusterId()).thenReturn(null);
+        when(registrar.check(any())).thenReturn(new Checked(view, List.of()));
+        when(audit.begin(any(), anyString(), anyString(), anyString(), any(), any(), any(), any(Boolean.class)))
+                .thenReturn(event);
+        TransactionTemplate transactions = mock(TransactionTemplate.class);
+        SystemRegistration registration = registration(systems, transactions);
+
+        assertThatThrownBy(() -> registration.update(clusterId, new UpdateClusterRequest("orders", null, null, null)))
+                .isInstanceOfSatisfying(
+                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("cluster-identity-unknown"))
+                .hasMessageContaining("did not report its id");
+
+        verify(audit).fail(org.mockito.ArgumentMatchers.eq(event), anyString());
+        verifyNoInteractions(transactions);
+        verify(claims, never()).claim(any(), any());
+        verify(claims, never()).holder(anyString(), any());
+    }
+
+    private SystemRegistration registration(BrokerSystems systems, TransactionTemplate transactions) {
+        return new SystemRegistration(
+                List.of(registrar),
+                systems,
+                clusters,
+                mock(BrokerNodeRepository.class),
+                mock(StoredClusterAccount.class),
+                claims,
+                audit,
+                mock(ActorResolver.class),
+                mock(PermissionResolver.class),
+                mock(ApplicationEventPublisher.class),
+                mock(ClusterEnvironmentIndex.class),
+                transactions,
+                mock(BrokerGateway.class));
     }
 }
