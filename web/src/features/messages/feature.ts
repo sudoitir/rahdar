@@ -29,6 +29,8 @@ export interface MessagesSearch {
   value?: string;
   /** Per-partition continuation of a merged page, {@code partition:offset} pairs. */
   at?: string;
+  /** Follow the topic live from its end. */
+  follow?: true;
 }
 
 function validateMessagesSearch(raw: Record<string, unknown>): MessagesSearch {
@@ -46,6 +48,7 @@ function validateMessagesSearch(raw: Record<string, unknown>): MessagesSearch {
   if (browse.value) out.value = browse.value;
   if (browse.at) out.at = browse.at;
   if (browse.messagePartition !== undefined) out.messagePartition = browse.messagePartition;
+  if (raw.follow === true || raw.follow === 'true') out.follow = true;
   return out;
 }
 

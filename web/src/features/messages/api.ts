@@ -131,7 +131,7 @@ function resourceBase(clusterId: string, subscription: string) {
   return `/clusters/${clusterId}${resourcePath(subscription)}`;
 }
 
-function messagesBase(clusterId: string, subscription: string) {
+export function messagesBase(clusterId: string, subscription: string) {
   return `${resourceBase(clusterId, subscription)}/messages`;
 }
 

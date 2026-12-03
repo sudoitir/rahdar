@@ -6,7 +6,7 @@ import { holdButton } from '../../test/hold.ts';
 import { notifications } from '@mantine/notifications';
 
 import { renderWithProviders } from '../../test/render.tsx';
-import { server } from '../../test/setup.ts';
+import { EventSourceStub, server } from '../../test/setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
 import * as downloads from '../../ui/download.ts';
 import { browseAddress, browseOf, formatResume, messageQuery, orderLogRecords } from './partitionBrowse.ts';
@@ -265,6 +265,79 @@ describe('MessagesView exporting a log page', () => {
     expect(name).toBe('orders-records.csv');
     expect(String(body).split('\r\n')).toHaveLength(3);
     spy.mockRestore();
+  });
+});
+
+describe('MessagesView following a log', () => {
+  const tailRoute = '*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages/tail';
+  const push = (type: string, data: unknown) => act(() => EventSourceStub.emit(type, data));
+
+  async function startFollowing() {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(http.post(tailRoute, () => HttpResponse.json({ ticket: 't-1', partitions: [0, 1] })));
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    await waitFor(() => expect(EventSourceStub.instances).toHaveLength(1));
+    return user;
+  }
+
+  it('follows from the end, lists arriving records, and says when it is behind or retention removed records', async () => {
+    await startFollowing();
+    expect(await screen.findByText('Following live')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for new records')).toBeInTheDocument();
+    expect(screen.queryByText('value-1')).not.toBeInTheDocument();
+
+    push('record', { row: record(50, { partition: 1, bodyPreview: 'live-50' }), headers: [] });
+    expect(await screen.findByText('live-50')).toBeInTheDocument();
+
+    push('behind', { partition: 1, lag: 900 });
+    expect(await screen.findByText('Behind by 900 records on partition 1')).toBeInTheDocument();
+    expect(screen.queryByText('Following live')).not.toBeInTheDocument();
+    push('gap', { partition: 0, from: 10, to: 19, lost: 10 });
+    expect(await screen.findByText('Retention removed 10 records on partition 0, offsets 10–19')).toBeInTheDocument();
+  });
+
+  it('pauses with the count waiting and shows them on resume', async () => {
+    const user = await startFollowing();
+    push('record', { row: record(50, { bodyPreview: 'live-50' }), headers: [] });
+    await screen.findByText('live-50');
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    push('record', { row: record(51, { bodyPreview: 'live-51' }), headers: [] });
+    expect(await screen.findByText('Paused: 1 record waiting')).toBeInTheDocument();
+    expect(screen.queryByText('live-51')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Resume/ }));
+    expect(await screen.findByText('live-51')).toBeInTheDocument();
+  });
+
+  it('closes the stream when follow is turned off', async () => {
+    const user = await startFollowing();
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    expect(EventSourceStub.instances[0].readyState).toBe(2);
+    expect(await screen.findByText('value-1')).toBeInTheDocument();
+  });
+
+  it('explains a refusal for too many partitions and offers one partition', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(
+      http.post(tailRoute, () =>
+        HttpResponse.json(
+          {
+            title: 'Refused',
+            detail: 'The topic has 80 partitions and a tail follows at most 64. Choose one partition to follow.',
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    expect(await screen.findByText(/follows at most 64/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Follow partition 0' }));
+    expect(searchState.partition).toBe(0);
   });
 });
 

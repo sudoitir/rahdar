@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Button, Select, Text, TextInput } from '@mantine/core';
+import { Button, Select, Switch, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
@@ -20,6 +20,8 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { messageColumns } from './columns.ts';
 import { ExportMenu } from './ExportMenu.tsx';
+import { FollowStatus } from './FollowStatus.tsx';
+import { useLogTail } from './useLogTail.ts';
 import {
   browseOf,
   formatResume,
@@ -610,6 +612,7 @@ export function MessagesView() {
     value?: string;
     at?: string;
     messagePartition?: number;
+    follow?: boolean;
   };
   const navigate = useNavigate();
 
@@ -673,11 +676,31 @@ export function MessagesView() {
     [cluster.data],
   );
 
+  // Following reads a topic from its end through a stream, in place of the browse page.
+  const following = Boolean(search.follow) && topicLogOf(partitioned, singleLog);
+  const tail = useLogTail(clusterId, roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined, {
+    enabled: following,
+    partition: browse.partition ?? undefined,
+    filter: search.filter,
+  });
+  const setFollow = (on: boolean) =>
+    navigate({
+      to: '.',
+      search: (prev: Record<string, unknown>) => ({
+        ...prev,
+        follow: on ? true : undefined,
+        message: undefined,
+        messagePartition: undefined,
+      }),
+    });
+  const followPartition = (partition: number) =>
+    navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, partition }) });
+
   const messages = useMessages(
     clusterId,
     subscriptionName,
     messageQuery(partitioned, singleLog, browse, search, page, PAGE_SIZE),
-    !browseRefusal,
+    !browseRefusal && !following,
   );
   const setBrowse = (next: PartitionBrowse) =>
     navigate({
@@ -758,7 +781,10 @@ export function MessagesView() {
   const rawRows = orDefault(messages.data?.data, NO_ROWS);
   // The server merges by the same order. Sorting here keeps a page that arrived partition by partition honest.
   const allPartitions = everyPartition(partitioned, singleLog, browse.partition);
-  const rows = visibleRows(allPartitions, rawRows);
+  const browsed = visibleRows(allPartitions, rawRows);
+  // A followed log lists what the stream delivered, newest first, as the server read it.
+  const rows = following ? tail.records.map((record) => record.row) : browsed;
+  const exported = following ? tail.records : browsed.map((row) => ({ row }));
   // An unavailable total is stated, never read as zero: the page count is then unknown too.
   const total = messages.data?.count;
   const lastPage = lastPageOf(total);
@@ -812,7 +838,15 @@ export function MessagesView() {
         end={
           <>
             {topicLogOf(partitioned, singleLog) ? (
-              <ExportMenu records={rows.map((row) => ({ row }))} topic={subscriptionRefWords(subscriptionName)} />
+              <>
+                <Switch
+                  size="xs"
+                  label="Follow"
+                  checked={following}
+                  onChange={(e) => setFollow(e.currentTarget.checked)}
+                />
+                <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
+              </>
             ) : null}
             {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
             <SelectionSlots
@@ -836,9 +870,15 @@ export function MessagesView() {
       />
 
       {/* Below the controls, so what the read has to say arrives under them and never pushes them down. */}
-      {mergedOrderNotice(allPartitions)}
-      {logNotices(partitioned, messages.data, browse)}
-      {scanNotice(messages.data?.scan)}
+      {following ? (
+        <FollowStatus tail={tail} onFollowPartition={followPartition} />
+      ) : (
+        <>
+          {mergedOrderNotice(allPartitions)}
+          {logNotices(partitioned, messages.data, browse)}
+          {scanNotice(messages.data?.scan)}
+        </>
+      )}
 
       <DataTable
         label="Messages"
@@ -847,8 +887,11 @@ export function MessagesView() {
         columns={columns}
         data={rows}
         rowKey={messageKey}
-        loading={messages.isPending}
-        error={tableError(messages.isError, messages.error, () => messages.refetch())}
+        loading={following ? tail.status === 'connecting' : messages.isPending}
+        error={following ? undefined : tableError(messages.isError, messages.error, () => messages.refetch())}
+        rowClassName={(m) =>
+          following && tail.releasedKeys.has(`${m.partition}:${m.position}`) ? classes.released : undefined
+        }
         onRowClick={(m) => setOpenId(m.position, m.partition)}
         selectable
         selected={selected}
@@ -872,16 +915,24 @@ export function MessagesView() {
             ) : null,
         }}
         empty={
-          <MessagesEmpty
-            filtered={Boolean(search.filter)}
-            unreachable={unreachable}
-            onClearSelector={clearSelector}
-            partitioned={partitioned}
-            singleLog={singleLog}
-            allPartitions={allPartitions}
-            scan={messages.data?.scan}
-            filterProblem={Boolean(filterProblemOf(messages.error))}
-          />
+          following ? (
+            <EmptyState
+              kind="empty"
+              title="Waiting for new records"
+              description="Following starts at the end of the log, so only records written from now on appear here. Turn Follow off to browse what is already there."
+            />
+          ) : (
+            <MessagesEmpty
+              filtered={Boolean(search.filter)}
+              unreachable={unreachable}
+              onClearSelector={clearSelector}
+              partitioned={partitioned}
+              singleLog={singleLog}
+              allPartitions={allPartitions}
+              scan={messages.data?.scan}
+              filterProblem={Boolean(filterProblemOf(messages.error))}
+            />
+          )
         }
       />
 
