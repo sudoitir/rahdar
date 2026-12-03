@@ -224,7 +224,9 @@ public class MessageService {
                 result.truncated()
                         ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
                                 + " MB budget: ask for a smaller page to see every message."
-                        : null);
+                        : null,
+                DIALECT_SELECTOR,
+                null);
     }
 
     // ---- browse a partition of a log --------------------------------------

@@ -334,35 +334,7 @@ public final class MessageViews {
             @Schema(
                     nullable = true,
                     description = "What a filtered log page read to find its matches. Null when no filter was given.")
-            ScanView scan) {
-
-        /** A page that was not filtered by Rahdar: a queue's, in the broker's selector dialect. */
-        public MessagePageView(
-                List<MessageSummaryView> data,
-                int page,
-                int pageSize,
-                Long count,
-                boolean hasNext,
-                String countUnavailable,
-                UUID node,
-                LogView log,
-                boolean truncated,
-                String notice) {
-            this(
-                    data,
-                    page,
-                    pageSize,
-                    count,
-                    hasNext,
-                    countUnavailable,
-                    node,
-                    log,
-                    truncated,
-                    notice,
-                    "selector",
-                    null);
-        }
-    }
+            ScanView scan) {}
 
     /**
      * What a filtered log page examined. {@code exhausted} means the scan reached the end of the log, so no further
