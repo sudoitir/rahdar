@@ -6,8 +6,8 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  useStore,
-  useStoreApi,
+  useViewportStore,
+  useReactFlowStoreApi,
   type Edge,
   type Node,
 } from '@xyflow/react';
@@ -45,7 +45,7 @@ const edgeTypes = { flow: FlowEdge };
 const TEXT_ZOOM = 0.55;
 
 function ZoomDetail({ onChange }: { onChange: (showText: boolean) => void }) {
-  const showText = useStore((s) => s.transform[2] >= TEXT_ZOOM);
+  const showText = useViewportStore((s) => s.transform[2] >= TEXT_ZOOM);
   useEffect(() => onChange(showText), [showText, onChange]);
   return null;
 }
@@ -55,7 +55,8 @@ const OPEN_ZOOM = 0.7;
 const MARGIN = 24;
 
 /** How the canvas fits itself, and what its fit button does: never magnified past natural size. */
-const FIT = { padding: 0.12, maxZoom: 1 };
+// Padding is a share of the frame per side (the v13 reading of what was 0.12).
+const FIT = { padding: '5.4%', maxZoom: 1 } as const;
 
 /** How long a pointer may leave one node for the next before the emphasis clears, so crossing a gap does not flicker. */
 const EMPHASIS_CLEAR_MS = 80;
@@ -141,7 +142,7 @@ function RefitOnLayout({
   onFitted: () => void;
 }>) {
   const flow = useReactFlow();
-  const store = useStoreApi();
+  const { viewportStore } = useReactFlowStoreApi();
   const latestKey = useRef(viewKey);
   const fittedKey = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -150,7 +151,7 @@ function RefitOnLayout({
   useEffect(() => {
     if (!signature || fittedKey.current === latestKey.current) return;
     const frame = requestAnimationFrame(() => {
-      const { width, height } = store.getState();
+      const { width, height } = viewportStore.getState();
       if (width === 0 || height === 0) return;
       fittedKey.current = latestKey.current;
       const bounds = flow.getNodesBounds(flow.getNodes());
@@ -162,7 +163,7 @@ function RefitOnLayout({
       void moved.then(onFitted);
     });
     return () => cancelAnimationFrame(frame);
-  }, [flow, store, signature, onFit, onFitted]);
+  }, [flow, viewportStore, signature, onFit, onFitted]);
   return null;
 }
 
@@ -189,7 +190,7 @@ function RevealSelected({
   covered: RefObject<HTMLElement | null>;
 }>) {
   const flow = useReactFlow();
-  const store = useStoreApi();
+  const { viewportStore } = useReactFlowStoreApi();
   const reducedMotion = useReducedMotion();
   useEffect(() => {
     if (!id || !ready) return;
@@ -198,7 +199,7 @@ function RevealSelected({
       instant.current = false;
       const node = flow.getInternalNode(id);
       if (!node) return;
-      const { width: frameWidth, height, transform } = store.getState();
+      const { width: frameWidth, height, transform } = viewportStore.getState();
       const width = Math.max(0, frameWidth - (covered.current?.offsetWidth ?? 0));
       const [tx, ty, zoom] = transform;
       const { x, y } = node.internals.positionAbsolute;
@@ -213,7 +214,7 @@ function RevealSelected({
       );
     });
     return () => cancelAnimationFrame(frame);
-  }, [flow, store, id, ready, fits, reducedMotion, instant, covered]);
+  }, [flow, viewportStore, id, ready, fits, reducedMotion, instant, covered]);
   return null;
 }
 
@@ -384,7 +385,7 @@ export function FlowCanvas({
               edges={model.edges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
-              colorMode={colorMode}
+              forceColorMode={colorMode}
               minZoom={0.15}
               maxZoom={1.6}
               nodesDraggable={false}

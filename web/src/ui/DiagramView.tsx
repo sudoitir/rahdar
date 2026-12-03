@@ -23,7 +23,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  useStoreApi,
+  useReactFlowStoreApi,
   type Edge,
   type EdgeProps,
   type Node,
@@ -73,7 +73,8 @@ export interface DiagramViewProps {
 }
 
 const CARD = { width: 320, height: 68 };
-const FIT = { padding: 0.12, maxZoom: 1 };
+// Padding is a share of the frame per side (the v13 reading of what was 0.12).
+const FIT = { padding: '5.4%', maxZoom: 1 } as const;
 
 type Positions = Record<string, { x: number; y: number }>;
 
@@ -364,19 +365,19 @@ const edgeTypes = { line: Line };
  */
 function RevealFocused({ request }: Readonly<{ request: { id: string; count: number } | null }>) {
   const flow = useReactFlow();
-  const store = useStoreApi();
+  const { viewportStore } = useReactFlowStoreApi();
   useEffect(() => {
     if (!request) return;
     const node = flow.getInternalNode(request.id);
     if (!node) return;
-    const { width, height, transform } = store.getState();
+    const { width, height, transform } = viewportStore.getState();
     const [tx, ty, zoom] = transform;
     const { x, y } = node.internals.positionAbsolute;
     const left = x * zoom + tx;
     const top = y * zoom + ty;
     if (left >= 0 && top >= 0 && left + CARD.width * zoom <= width && top + CARD.height * zoom <= height) return;
     void flow.setCenter(x + CARD.width / 2, y + CARD.height / 2, { zoom, duration: 0 });
-  }, [flow, store, request]);
+  }, [flow, viewportStore, request]);
   return null;
 }
 
@@ -580,7 +581,7 @@ export function DiagramView({
           <ReactFlow
             nodes={model.nodes}
             edges={model.edges}
-            colorMode={colorMode}
+            forceColorMode={colorMode}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             minZoom={0.2}

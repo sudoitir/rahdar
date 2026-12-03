@@ -28,7 +28,9 @@ vi.mock('@xyflow/react', async (importOriginal) => {
       setCenter: vi.fn(),
       getInternalNode: () => ({ internals: { positionAbsolute: { x: 0, y: 0 } } }),
     }),
-    useStoreApi: () => ({ getState: () => ({ width: 100_000, height: 100_000, transform: [0, 0, 1] }) }),
+    useReactFlowStoreApi: () => ({
+      viewportStore: { getState: () => ({ width: 100_000, height: 100_000, transform: [0, 0, 1] }) },
+    }),
   };
 });
 

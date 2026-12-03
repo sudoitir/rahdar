@@ -45,7 +45,8 @@ const edgeTypes = { routing: RoutingEdge };
 const DENSE = 60;
 
 /** Generous gutters, and never larger than life: a small graph is not blown up to fill the frame. */
-const FIT = { padding: 0.16, maxZoom: 1 };
+// Padding is a share of the frame per side (the v13 reading of what was 0.16).
+const FIT = { padding: '6.9%', maxZoom: 1 } as const;
 /** The view controls jump, as every canvas's do: nothing on this canvas animates (ADR-0090 D5). */
 const ZOOM = { duration: 0 };
 
@@ -378,7 +379,7 @@ export function RoutingCanvas({
               <ReactFlow
                 nodes={model.nodes}
                 edges={model.edges}
-                colorMode={colorMode}
+                forceColorMode={colorMode}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
                 minZoom={0.2}
