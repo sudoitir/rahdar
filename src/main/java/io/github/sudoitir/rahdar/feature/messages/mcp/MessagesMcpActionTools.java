@@ -1,14 +1,20 @@
 package io.github.sudoitir.rahdar.feature.messages.mcp;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Outcome;
+import io.github.sudoitir.rahdar.feature.messages.ProduceService;
 import io.github.sudoitir.rahdar.feature.messages.SendIsNotProduceException;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceHeader;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSide;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
+import io.github.sudoitir.rahdar.platform.broker.RecordEncoder.Side;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
@@ -24,6 +30,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The {@code message_action} and {@code send_message} MCP tools.
@@ -38,11 +47,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MessagesMcpActionTools {
 
+    private static final String TOPIC = "topic";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private static final String SUBSCRIPTION = "subscription";
 
     private final MessageService messages;
     private final McpResources resources;
     private final ClusterKinds kinds;
+    private final ProduceService produce;
 
     /** The subscription-scoped mutations, as one tool. */
     public enum SubscriptionActionKind {
@@ -122,6 +135,90 @@ public class MessagesMcpActionTools {
                 : resources
                         .require(clusterId, "target", target, ResourceClass.SUBSCRIPTION)
                         .name();
+    }
+
+    /**
+     * One record to a topic (ADR-0240). Without an etag it only previews, and returns the etag; with the preview's
+     * etag it produces through {@link ProduceService}, so the permission, the approval gate and the audit are the
+     * screen's. The value is text unless the side has a schema binding, whose serde then encodes a JSON object.
+     */
+    @McpTool(
+            name = "produce_record",
+            description = "Preview one record for a topic, or produce it with the preview's etag. Adds, never removes.",
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = false,
+                            destructiveHint = false,
+                            idempotentHint = false,
+                            openWorldHint = false))
+    public McpSchema.CallToolResult produceRecord(
+            @McpToolParam(required = true) String clusterId,
+            @McpToolParam(required = true) String topic,
+            @McpToolParam(required = false) Integer partition,
+            @McpToolParam(required = false) String key,
+            @McpToolParam(required = true) String value,
+            @McpToolParam(required = false) String headers,
+            @McpToolParam(required = false) String etag) {
+        UUID id = McpArgs.uuid("clusterId", clusterId);
+        McpArgs.required(TOPIC, topic);
+        McpArgs.required("value", value);
+        return McpErrors.guard(() -> {
+            ResourceId target = resources
+                    .require(id, TOPIC, topic, ResourceClass.DESTINATION)
+                    .id();
+            ProduceRequest request = new ProduceRequest(
+                    partition,
+                    side(id, target, Side.KEY, key),
+                    side(id, target, Side.VALUE, value),
+                    headers(headers),
+                    etag == null || etag.isBlank() ? null : etag);
+            if (request.etag() == null) {
+                return produce.preview(id, target, request);
+            }
+            return switch (produce.produce(id, target, request)) {
+                case ProduceService.Outcome.Written(var produced) ->
+                    new McpViews.MutationOutcome(
+                            "produce",
+                            target.name(),
+                            false,
+                            1,
+                            null,
+                            false,
+                            null,
+                            produced.offset() == null
+                                    ? "Produced; the broker did not report where it landed."
+                                    : "Produced to partition " + produced.partition() + " at offset "
+                                            + produced.offset() + ".");
+                case ProduceService.Outcome.InDoubt(var detail) ->
+                    new McpViews.MutationOutcome("produce", target.name(), false, 0, null, false, null, detail);
+            };
+        });
+    }
+
+    private ProduceSide side(UUID clusterId, ResourceId topic, Side side, String content) {
+        return content == null
+                ? new ProduceSide("NONE", null, null, null)
+                : new ProduceSide(produce.defaultEncoding(clusterId, topic, side), content, null, null);
+    }
+
+    /** Headers as a JSON object of text values, such as {"tenant":"eu"}. */
+    private static List<ProduceHeader> headers(String headers) {
+        if (headers == null || headers.isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode tree = JSON.readTree(headers);
+            if (!tree.isObject()) {
+                throw new IllegalArgumentException("headers must be a JSON object of text values.");
+            }
+            List<ProduceHeader> out = new ArrayList<>();
+            tree.properties()
+                    .forEach(e ->
+                            out.add(new ProduceHeader(e.getKey(), e.getValue().asString(), "TEXT")));
+            return out;
+        } catch (JacksonException _) {
+            throw McpErrors.invalidParams("headers must be a JSON object of text values.");
+        }
     }
 
     @McpTool(

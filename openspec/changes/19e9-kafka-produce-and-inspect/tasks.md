@@ -23,7 +23,7 @@
 
 ## 5. MCP
 
-- [ ] 5.1 `produce_record` (preview without an etag, produce with one), the `send_message` refusal on Kafka, and `filter` on `browse_messages` for a log. Tests: `MessagesMcpActionToolsTest`, `McpToolSchemaBudgetTest` (budget raised only as far as needed, with a comment).
+- [x] 5.1 `produce_record` (preview without an etag, produce with one), the `send_message` refusal on Kafka, and `filter` on `browse_messages` for a log. Tests: `MessagesMcpActionToolsTest`, `McpToolSchemaBudgetTest` (budget raised only as far as needed, with a comment).
 
 ## 6. Web
 

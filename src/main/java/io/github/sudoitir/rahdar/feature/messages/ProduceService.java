@@ -97,6 +97,11 @@ public class ProduceService {
             List<RecordHeader> headers,
             String etag) {}
 
+    /** The encoding a side defaults to: its registry serde when it has a binding, otherwise text. */
+    public String defaultEncoding(UUID clusterId, ResourceId topic, Side side) {
+        return encoder.bound(clusterId, topic.name(), side) ? Encoding.REGISTRY.name() : Encoding.TEXT.name();
+    }
+
     /** What the record would be and where it would go, with nothing written. */
     public ProducePreviewView preview(UUID clusterId, ResourceId topic, ProduceRequest request) {
         Prepared prepared =
