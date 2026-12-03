@@ -19,6 +19,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { messageColumns } from './columns.ts';
+import { ExportMenu } from './ExportMenu.tsx';
 import {
   browseOf,
   formatResume,
@@ -810,6 +811,9 @@ export function MessagesView() {
         }
         end={
           <>
+            {topicLogOf(partitioned, singleLog) ? (
+              <ExportMenu records={rows.map((row) => ({ row }))} topic={subscriptionRefWords(subscriptionName)} />
+            ) : null}
             {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
             <SelectionSlots
               clusterId={clusterId}

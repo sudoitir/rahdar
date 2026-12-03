@@ -227,6 +227,27 @@ function Headers({ m }: Readonly<{ m: MessageDetailView }>) {
   );
 }
 
+/** The headers a log record carries, each with how its bytes are written and whether a content rule masks it. */
+function RecordHeaders({ m }: Readonly<{ m: MessageDetailView }>) {
+  const headers = m.headers ?? [];
+  if (headers.length === 0) return null;
+  const items: DescriptionItem[] = headers.map((h) => ({
+    term: h.name,
+    value: (
+      <Group gap="xs" wrap="nowrap">
+        <span>{h.value}</span>
+        <StatusBadge>{h.encoding === 'TEXT' ? 'Text' : 'Base64'}</StatusBadge>
+        {h.masked ? <StatusBadge tone="info">Masked</StatusBadge> : null}
+      </Group>
+    ),
+  }));
+  return (
+    <Section headingLevel={3} title="Record headers">
+      <DescriptionList items={items} label="Record headers" />
+    </Section>
+  );
+}
+
 /** What the broker clipped, and the exact change that lifts the limit. */
 function TruncationNotice({ m }: Readonly<{ m: MessageDetailView }>) {
   if (!m.bodyTruncated) return null;
@@ -348,6 +369,7 @@ function MessageDetailContent({ m }: Readonly<{ m: MessageDetailView }>) {
   return (
     <Stack gap="lg">
       <Headers m={m} />
+      <RecordHeaders m={m} />
 
       <PropertySection
         title="String properties"

@@ -310,6 +310,33 @@ describe('MessageDetailPanel', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Body' })).toBeInTheDocument();
   });
 
+  it("lists a log record's headers with how each is written and which one is masked", async () => {
+    mockDetail(
+      detail({
+        headers: [
+          { name: 'tenant', value: 'eu', encoding: 'TEXT', masked: false },
+          { name: 'trace', value: 'AQID', encoding: 'BASE64', masked: false },
+          { name: 'token', value: '[masked]', encoding: 'TEXT', masked: true },
+        ],
+      }),
+    );
+    renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+
+    const headers = await screen.findByRole('group', { name: 'Record headers' });
+    expect(within(headers).getByText('tenant')).toBeInTheDocument();
+    expect(within(headers).getByText('eu')).toBeInTheDocument();
+    expect(within(headers).getByText('Base64')).toBeInTheDocument();
+    expect(within(headers).getAllByText('Text')).toHaveLength(2);
+    expect(within(headers).getByText('Masked')).toBeInTheDocument();
+  });
+
+  it('shows no record headers section for a message that has none', async () => {
+    mockDetail(detail({ headers: [] }));
+    renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+    await screen.findByRole('heading', { level: 3, name: 'Headers' });
+    expect(screen.queryByRole('group', { name: 'Record headers' })).not.toBeInTheDocument();
+  });
+
   it('holds the drawer open at its final size with a labelled status while the message loads', async () => {
     server.use(
       http.get('*/api/v1/clusters/:c/resources/artemis.queue/:q/messages/:id', async () => {

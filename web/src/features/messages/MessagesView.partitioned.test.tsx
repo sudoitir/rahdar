@@ -8,6 +8,7 @@ import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+import * as downloads from '../../ui/download.ts';
 import { browseAddress, browseOf, formatResume, messageQuery, orderLogRecords } from './partitionBrowse.ts';
 
 let searchState: Record<string, unknown> = {};
@@ -244,6 +245,26 @@ describe('MessagesView filtering a log', () => {
       expect(field).toHaveAccessibleDescription(new RegExp(detail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))),
     );
     expect(await screen.findByText('The filter was not applied')).toBeInTheDocument();
+  });
+});
+
+describe('MessagesView exporting a log page', () => {
+  it('shows the header count and exports exactly the rows in view, stating masked values stay masked', async () => {
+    mockKafka(() => page([record(10, { headerCount: 2 }), record(11, { headerCount: 0 })], mergedLog()));
+    const spy = vi.spyOn(downloads, 'download').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('value-10')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Headers/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    expect(await screen.findByText(/Masked values stay masked in the file/)).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'CSV' }));
+
+    const [name, body] = spy.mock.calls[0];
+    expect(name).toBe('orders-records.csv');
+    expect(String(body).split('\r\n')).toHaveLength(3);
+    spy.mockRestore();
   });
 });
 

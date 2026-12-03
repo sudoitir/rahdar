@@ -41,6 +41,14 @@ export function messageColumns(zone: string, partitioned = false, showPartition 
     kind: 'number',
     priority: 'low',
   };
+  const HEADERS: Column<MessageSummaryView> = {
+    id: 'headers',
+    header: 'Headers',
+    description: 'How many headers the record carries',
+    accessor: (m) => m.headerCount,
+    kind: 'number',
+    priority: 'low',
+  };
   const partitionColumn: Column<MessageSummaryView> = {
     id: 'partition',
     header: 'Partition',
@@ -67,7 +75,7 @@ export function messageColumns(zone: string, partitioned = false, showPartition 
     },
     ...own,
     { id: 'size', header: 'Size', accessor: (m) => m.size, kind: 'number', priority: 'high' },
-    ...(partitioned ? [] : [PROPS]),
+    ...(partitioned ? [HEADERS] : [PROPS]),
     {
       id: 'body',
       header: 'Body',
