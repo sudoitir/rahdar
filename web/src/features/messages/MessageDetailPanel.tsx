@@ -240,12 +240,15 @@ function Headers({ m }: Readonly<{ m: MessageDetailView }>) {
       ? [{ term, value: <GovernedValue value={value} redactions={redactionsAt(m.redactions, 'HEADER', name)} /> }]
       : [];
   const items: DescriptionItem[] = [
-    { term: 'Type', value: messageTypeName(m.type) },
-    { term: 'Durability', value: m.durable ? 'durable' : 'non-durable' },
-    { term: 'Priority', value: m.priority },
+    // A queue's message has each of these; a log record has none, and is read by {@link RecordFacts}.
+    ...(m.type == null ? [] : [{ term: 'Type', value: messageTypeName(m.type) }]),
+    ...(m.durable == null ? [] : [{ term: 'Durability', value: m.durable ? 'durable' : 'non-durable' }]),
+    ...(m.priority == null ? [] : [{ term: 'Priority', value: m.priority }]),
     { term: 'Size', value: `${m.size} bytes` },
     { term: 'Enqueued', value: absoluteLabel(m.timestamp) },
-    { term: 'Expiration', value: m.expiration > 0 ? absoluteLabel(m.expiration) : 'never' },
+    ...(m.expiration == null
+      ? []
+      : [{ term: 'Expiration', value: m.expiration > 0 ? absoluteLabel(m.expiration) : 'never' }]),
     ...header('Group', m.groupId, 'groupId'),
     ...header('Correlation ID', m.correlationId, 'correlationId'),
     ...header('User ID', m.userId, 'userId'),
@@ -436,6 +439,12 @@ function MessageDetailContent({ m, partition }: Readonly<{ m: MessageDetailView;
   );
 }
 
+/** A record of a log is named by where it sits; a queue's message by its id. */
+function drawerTitle(messageId: string | null, partition: number | undefined): string {
+  if (!messageId) return '';
+  return partition === undefined ? `Message ${messageId}` : `Partition ${partition} · offset ${messageId}`;
+}
+
 export function MessageDetailPanel({
   clusterId,
   subscriptionName,
@@ -469,7 +478,7 @@ export function MessageDetailPanel({
       position="right"
       size="xl"
       scrollAreaComponent={FocusableScroll}
-      title={messageId ? `Message ${messageId}` : ''}
+      title={drawerTitle(messageId, partition)}
     >
       {detail.isPending ? <LoadingState label="Loading the message" blockSize="20rem" /> : null}
       {detail.isError ? <ErrorState error={detail.error} onRetry={() => void detail.refetch()} /> : null}

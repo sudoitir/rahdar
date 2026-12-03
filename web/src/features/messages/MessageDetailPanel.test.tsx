@@ -349,8 +349,21 @@ describe('MessageDetailPanel', () => {
   });
 
   it('says only what a log record has: no type, priority or expiry', async () => {
-    mockDetail(detail({ node: null, key: 'order-7', keyEncoding: 'TEXT', headers: [], stringProperties: {} }));
+    mockDetail(
+      detail({
+        node: null,
+        type: null,
+        durable: null,
+        priority: null,
+        expiration: null,
+        key: 'order-7',
+        keyEncoding: 'TEXT',
+        headers: [],
+        stringProperties: {},
+      }),
+    );
     renderWithProviders(<MessageDetailPanel {...base} partition={3} messageId="146" />);
+    expect(await screen.findByRole('dialog', { name: 'Partition 3 · offset 146' })).toBeInTheDocument();
     const record = await screen.findByRole('group', { name: 'Record' });
     expect(within(record).getByText('Partition')).toBeInTheDocument();
     expect(within(record).getByText('order-7')).toBeInTheDocument();

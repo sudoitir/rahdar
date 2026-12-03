@@ -12,7 +12,7 @@ import { writtenLabel } from './partitionBrowse.ts';
  * the header states, so a view builds its columns again when the zone changes.
  */
 export function messageColumns(zone: string, partitioned = false, showPartition = false): Column<MessageSummaryView>[] {
-  // A record of a log has none of an Artemis message's priority, durability or properties; the server sends zeros.
+  // A record of a log has none of an Artemis message's priority, durability or properties; the server sends none.
   const own: Column<MessageSummaryView>[] = partitioned
     ? [
         {
