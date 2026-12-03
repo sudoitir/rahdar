@@ -41,8 +41,10 @@ import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -284,23 +286,18 @@ public class BrokerMessages {
      *     there
      */
     public Produced produce(
-            UUID clusterId,
-            ResourceId topic,
-            Integer partition,
-            byte[] key,
-            byte[] value,
-            java.util.List<RecordHeader> headers) {
+            UUID clusterId, ResourceId topic, Integer partition, byte[] key, byte[] value, List<RecordHeader> headers) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
             MessageHeaders.Builder builder = MessageHeaders.builder();
             if (key != null) {
                 builder.key(Blob.of(key));
             }
-            Map<String, PropertyValue> properties = new java.util.LinkedHashMap<>();
+            Map<String, PropertyValue> properties = new LinkedHashMap<>();
             headers.forEach(h -> properties.put(
                     h.name(),
                     h.text()
-                            ? new PropertyValue.OfString(new String(h.value(), java.nio.charset.StandardCharsets.UTF_8))
+                            ? new PropertyValue.OfString(new String(h.value(), StandardCharsets.UTF_8))
                             : new PropertyValue.OfBytes(Blob.of(h.value()))));
             OutboundMessage message = new OutboundMessage(
                     builder.build(),

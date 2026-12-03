@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSide;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSideView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -123,18 +124,35 @@ public class ProduceService {
 
     /** Produces the record, passing the approval gate as {@code message.produce}. */
     public Outcome produce(UUID clusterId, ResourceId topic, ProduceRequest request) {
+        // Who may produce is settled before anything about the request is: an unauthorised caller is refused as such.
+        access.requireResource(clusterId, ResourceRef.destination(topic.name()), MessagePermissions.MESSAGE_PRODUCE);
         if (request.etag() == null || request.etag().isBlank()) {
             throw new IllegalArgumentException("Preview first, then send the preview's etag.");
         }
-        access.requireResource(clusterId, ResourceRef.destination(topic.name()), MessagePermissions.MESSAGE_PRODUCE);
-        return gated(new ProduceParams(
+        // A record that no longer fits, or whose state moved, is refused now, before it is held for anyone to approve.
+        ProduceParams params = new ProduceParams(
                 clusterId,
                 topic.format(),
                 request.partition(),
                 request.key(),
                 request.value(),
                 request.headers(),
-                request.etag()));
+                request.etag());
+        if (!request.etag().equals(etagOf(params))) {
+            AuditEvent event = audit.begin(
+                    actors.resolve(),
+                    AUDIT_ACTION,
+                    "DESTINATION",
+                    topic.name(),
+                    clusterId,
+                    null,
+                    requestedParams(topic, params),
+                    false);
+            String message = "The topic or its schemas changed since the preview. Preview again.";
+            audit.fail(event, message);
+            throw new StalePreviewException(message);
+        }
+        return gated(params);
     }
 
     @Gated("message.produce")
@@ -142,16 +160,43 @@ public class ProduceService {
         return gate.run(Operation.of(p), () -> run(p));
     }
 
-    /** The state key of a produce for the gate's estimate: an approved request whose etag moved is refused. */
+    /**
+     * The state key of a produce for the gate's estimate: an approved request whose key moved is refused as changed
+     * since it was requested. A record that no longer encodes (the partition is gone, a binding moved, the registry
+     * rejects it) has a key no preview's etag can equal, built from what failed and never from content, so it is
+     * refused the same way and the requester is told to preview again.
+     */
     public String etagOf(ProduceParams p) {
-        return prepare(p.clusterId(), ResourceId.parse(p.topic()), p.partition(), p.key(), p.value(), p.headers())
-                .etag();
+        try {
+            return prepare(p.clusterId(), ResourceId.parse(p.topic()), p.partition(), p.key(), p.value(), p.headers())
+                    .etag();
+        } catch (InvalidRecordException e) {
+            return unencodable(e.field());
+        } catch (NotFoundException _) {
+            return unencodable("schema");
+        }
     }
 
-    /** Runs an approved produce as it was requested. */
+    static final String UNENCODABLE = "unencodable:";
+
+    private static String unencodable(String what) {
+        return UNENCODABLE + HexFormat.of().formatHex(sha256().digest(what.getBytes(StandardCharsets.UTF_8)), 0, 8);
+    }
+
+    /**
+     * Runs an approved produce as it was requested. Every attempt is audited, including one whose record can no
+     * longer be encoded because the world moved since the preview (the partition is gone, a binding changed, the
+     * registry rejects the record): that is a stale preview, refused as such and recorded as failed.
+     */
     public Outcome run(ProduceParams p) {
         ResourceId topic = ResourceId.parse(p.topic());
-        Prepared prepared = prepare(p.clusterId(), topic, p.partition(), p.key(), p.value(), p.headers());
+        Prepared prepared = null;
+        RuntimeException unfit = null;
+        try {
+            prepared = prepare(p.clusterId(), topic, p.partition(), p.key(), p.value(), p.headers());
+        } catch (InvalidRecordException | NotFoundException e) {
+            unfit = e;
+        }
         AuditEvent event = audit.begin(
                 actors.resolve(),
                 AUDIT_ACTION,
@@ -159,9 +204,13 @@ public class ProduceService {
                 topic.name(),
                 p.clusterId(),
                 null,
-                auditParams(topic, prepared, p),
+                prepared == null ? requestedParams(topic, p) : auditParams(topic, prepared, p),
                 false);
         try {
+            if (unfit != null) {
+                throw new StalePreviewException(
+                        "The record no longer fits what was previewed: " + unfit.getMessage() + " Preview again.");
+            }
             if (!prepared.etag().equals(p.etag())) {
                 throw new StalePreviewException("The topic or its schemas changed since the preview. Preview again.");
             }
@@ -297,6 +346,7 @@ public class ProduceService {
         }
         for (RecordHeader h : headers) {
             update(digest, h.name());
+            update(digest, h.text() ? "TEXT" : "BASE64");
             digest.update(h.value());
             digest.update((byte) 0);
         }
@@ -318,6 +368,21 @@ public class ProduceService {
 
     private static String hash(byte[] bytes) {
         return bytes == null ? null : HexFormat.of().formatHex(sha256().digest(bytes));
+    }
+
+    /** What a produce asked for, when it could not be encoded: the target, the encodings and the header names. */
+    private static Map<String, Object> requestedParams(ResourceId topic, ProduceParams p) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("topic", topic.format());
+        out.put("partition", p.partition());
+        out.put("keyEncoding", p.key() == null ? "NONE" : p.key().encoding());
+        out.put("valueEncoding", p.value() == null ? "NONE" : p.value().encoding());
+        out.put(
+                "headerNames",
+                p.headers() == null
+                        ? List.of()
+                        : p.headers().stream().map(ProduceHeader::name).toList());
+        return out;
     }
 
     /** Sizes, hashes, names and the schema's identity, never the content (ADR-0240). */

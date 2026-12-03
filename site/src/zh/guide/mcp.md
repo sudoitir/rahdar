@@ -55,7 +55,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `metric_series` | 单个指标的分桶时间序列 |
 | Tool | `artemis_config_diff` | 每个节点的配置与多数值的比较：发生漂移的键和与多数不同的节点 |
 | Tool | `artemis_config` | 集群的声明、每个节点的漂移、`broker.xml` 片段，或历史应用 |
-| Tool | `browse_messages` | 订阅的消息头，或按 id 取单条消息体 |
+| Tool | `browse_messages` | 订阅或主题的消息头，或按 id 取单条消息体；在主题上，`filter` 是 SQL WHERE，返回结果会说明扫描了什么 |
 | Tool | `trace_request_reply` | 流、延迟与超时统计、已配置的预期 |
 | Tool | `activity_log` | Broker 事件，或 Rahdar 自身的审计链路 |
 | Tool | `message_action` | 移动 / 重投 / 删除 / 过期 / 清空 |
@@ -63,7 +63,8 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `artemis_divert_lifecycle` | 创建或删除 divert |
 | Tool | `artemis_config_change` | 声明一份配置，或以金丝雀优先、按 id 确认危害的方式应用它 |
 | Tool | `connection_action` | 关闭连接、通道、消费者或某个目的地的全部消费者 |
-| Tool | `send_message` | 投递一条消息 |
+| Tool | `send_message` | 投递一条消息（在 Kafka 上被拒绝：请用 `produce_record`） |
+| Tool | `produce_record` | 预览主题的一条记录，或带着预览的 `etag` 写入它 |
 | Tool | `describe_topology` | 与页面相同的集群读：broker、控制器仲裁、共同持有副本的边，以及相同的合计；需要 `cluster:read` |
 | Tool | `kafka_list_groups`、`kafka_describe_group` | 消费组及其状态、成员与滞后；单个消费组的分区与成员 |
 | Tool | `kafka_preview_offset_reset`、`kafka_reset_offsets` | 一次重置会移动什么，以及按预览执行的重置本身 |

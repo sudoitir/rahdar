@@ -40,8 +40,10 @@ import io.github.sudoitir.rahdar.platform.governance.MessageContent;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -272,5 +274,75 @@ class MessageServiceLogFilterTest {
 
         assertThat(detail.key()).isEqualTo("[REDACTED:personal data]");
         assertThat(detail.redactions()).anySatisfy(r -> assertThat(r.path()).isEqualTo("key"));
+    }
+
+    @Test
+    void pagingAcrossPartitionsDeliversEveryMatchOnceAndSkipsNone() {
+        for (String filter : new String[] {"partition >= 0", "offset >= 2", "key LIKE 'k%' AND size > 0"}) {
+            Set<String> seen = new LinkedHashSet<>();
+            int expected = 0;
+            for (int p = 0; p < 2; p++) {
+                for (int o = 0; o < 6; o++) {
+                    boolean matches = !filter.equals("offset >= 2") || o >= 2;
+                    expected += matches ? 1 : 0;
+                }
+            }
+            String at = null;
+            int pages = 0;
+            MessagePageView page;
+            do {
+                page = service.browseLog(CLUSTER, TOPIC, LogStart.parse("earliest", null), at, filter, 3);
+                for (var row : page.data()) {
+                    assertThat(seen.add(row.partition() + ":" + row.position()))
+                            .as("%s repeated %s:%s", filter, row.partition(), row.position())
+                            .isTrue();
+                }
+                at = page.log().resume().stream()
+                        .map(r -> r.partition() + ":" + r.offset() + ":" + r.end())
+                        .reduce((a, b) -> a + "," + b)
+                        .orElse(null);
+                pages++;
+            } while (page.hasNext() && pages < 20);
+
+            assertThat(seen).as(filter).hasSize(expected);
+            assertThat(page.scan().exhausted()).as(filter).isTrue();
+        }
+    }
+
+    @Test
+    void pagingOnePartitionDeliversEveryMatchOnceAndSkipsNone() {
+        List<String> seen = new ArrayList<>();
+        long from = 0;
+        MessagePageView page;
+        do {
+            page = service.browseLog(
+                    CLUSTER, TOPIC, 0, LogStart.parse("offset", String.valueOf(from)), "offset >= 1", 2);
+            page.data().forEach(row -> seen.add(row.position()));
+            from = page.log().next() == null ? -1 : page.log().next();
+        } while (from >= 0 && seen.size() < 20);
+
+        assertThat(seen).containsExactly("1", "2", "3", "4", "5");
+    }
+
+    @Test
+    void aClassifiedPropertyKeyOrBodyPathIsRefusedBeforeAnyBrokerRead() {
+        when(policy.mayClear(eq(CLUSTER), anyString())).thenReturn(false);
+        when(policy.classifies(Location.PROPERTY, "email")).thenReturn(true);
+        when(policy.classifies(Location.HEADER, "key")).thenReturn(true);
+        when(policy.classifies(Location.BODY, "ssn")).thenReturn(true);
+
+        for (String filter :
+                new String[] {"props.email = 'x'", "key = 'x'", "body->>'ssn' = '1'", "lower(key) = 'x'"}) {
+            assertThatThrownBy(
+                            () -> service.browseLog(CLUSTER, TOPIC, LogStart.parse("earliest", null), null, filter, 10))
+                    .as(filter)
+                    .isInstanceOf(FilterMaskedFieldException.class);
+            assertThatThrownBy(() -> service.browseLog(CLUSTER, TOPIC, 0, LogStart.parse("earliest", null), filter, 10))
+                    .as(filter)
+                    .isInstanceOf(FilterMaskedFieldException.class);
+        }
+
+        verify(messages, never()).browseLog(any(), any(), anyInt(), any(), anyInt(), any());
+        verify(logBounds, never()).partitions(any(), any());
     }
 }

@@ -268,4 +268,98 @@ class MessageServiceProduceTest {
                 .isInstanceOf(AccessDeniedException.class);
         verify(encoder, never()).encode(any(), any(), any(), any());
     }
+
+    @Test
+    void anApprovedProduceWhoseBindingMovedIsAuditedAndAnswersStale() {
+        ProduceRequest request = request(null, none(), new ProduceSide("REGISTRY", "{\"id\":7}", null, null), null);
+        String etag = service.preview(CLUSTER, TOPIC, request).etag();
+        // The binding is gone by the time the approved request runs: the record can no longer be encoded.
+        when(encoder.encode(eq(CLUSTER), eq("orders"), eq(Side.VALUE), any()))
+                .thenThrow(new InvalidRecordException("value", "The value of orders has no schema binding."));
+
+        assertThatThrownBy(() -> service.run(new ProduceService.ProduceParams(
+                        CLUSTER, TOPIC.format(), null, request.key(), request.value(), request.headers(), etag)))
+                .isInstanceOf(StalePreviewException.class)
+                .hasMessageContaining("no schema binding")
+                .hasMessageContaining("Preview again");
+
+        verify(audit)
+                .begin(
+                        any(),
+                        eq("PRODUCE_RECORD"),
+                        eq("DESTINATION"),
+                        eq("orders"),
+                        eq(CLUSTER),
+                        any(),
+                        any(),
+                        eq(false));
+        verify(audit).fail(eq(event), anyString());
+        verify(messages, never()).produce(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aCallerWithoutThePermissionIsRefusedBeforeTheEtagIsLookedAt() {
+        doThrow(new AccessDeniedException("no")).when(access).requireResource(any(), any(), anyString());
+
+        assertThatThrownBy(() -> service.produce(CLUSTER, TOPIC, request(null, none(), text("v"), null)))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(encoder, never()).encode(any(), any(), any(), any());
+    }
+
+    @Test
+    void aHeadersEncodingIsPartOfTheEtag() {
+        ProduceRequest asText =
+                new ProduceRequest(null, none(), text("v"), List.of(new ProduceHeader("h", "QUJD", "TEXT")), null);
+        ProduceRequest asBase64 =
+                new ProduceRequest(null, none(), text("v"), List.of(new ProduceHeader("h", "QUJD", "BASE64")), null);
+
+        assertThat(service.preview(CLUSTER, TOPIC, asText).etag())
+                .isNotEqualTo(service.preview(CLUSTER, TOPIC, asBase64).etag());
+    }
+
+    @Test
+    void anEstimateOfARecordThatNoLongerEncodesIsAKeyNoPreviewCanEqualAndNeverHoldsContent() {
+        ProduceRequest request = request(
+                null, none(), new ProduceSide("REGISTRY", "{\"id\":7,\"card\":\"" + SECRET + "\"}", null, null), null);
+        String previewed = service.preview(CLUSTER, TOPIC, request).etag();
+        var params = new ProduceService.ProduceParams(
+                CLUSTER, TOPIC.format(), null, request.key(), request.value(), request.headers(), previewed);
+        assertThat(service.etagOf(params)).isEqualTo(previewed);
+
+        when(encoder.encode(eq(CLUSTER), eq("orders"), eq(Side.VALUE), any()))
+                .thenThrow(new InvalidRecordException("value", "The value of orders has no schema binding."));
+
+        String now = service.etagOf(params);
+
+        assertThat(now).startsWith("unencodable:").isNotEqualTo(previewed).doesNotContain(SECRET);
+        assertThat(service.etagOf(params)).isEqualTo(now);
+    }
+
+    @Test
+    void aRequestWhoseRecordNoLongerFitsIsRefusedStaleAndAuditedBeforeItIsHeld() {
+        ProduceRequest request = request(null, none(), new ProduceSide("REGISTRY", "{\"id\":7}", null, null), null);
+        String etag = service.preview(CLUSTER, TOPIC, request).etag();
+        when(encoder.encode(eq(CLUSTER), eq("orders"), eq(Side.VALUE), any()))
+                .thenThrow(new InvalidRecordException("value", "The value of orders has no schema binding."));
+
+        assertThatThrownBy(() -> service.produce(
+                        CLUSTER,
+                        TOPIC,
+                        new ProduceRequest(null, request.key(), request.value(), request.headers(), etag)))
+                .isInstanceOf(StalePreviewException.class)
+                .hasMessageContaining("Preview again");
+
+        verify(audit)
+                .begin(
+                        any(),
+                        eq("PRODUCE_RECORD"),
+                        eq("DESTINATION"),
+                        eq("orders"),
+                        eq(CLUSTER),
+                        any(),
+                        any(),
+                        eq(false));
+        verify(audit).fail(eq(event), anyString());
+        verify(gate, never()).run(any(), any());
+    }
 }

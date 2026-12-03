@@ -124,7 +124,7 @@ public final class MessageViews {
     /** The reference a followed log's stream is opened with. */
     public record LogTailTicketView(
             @Schema(requiredMode = REQUIRED, description = "Single use, bound to the caller, valid for a minute.")
-            java.util.UUID ticket,
+            UUID ticket,
 
             @Schema(requiredMode = REQUIRED, description = "The partitions followed, each from its end offset.")
             List<Integer> partitions) {}

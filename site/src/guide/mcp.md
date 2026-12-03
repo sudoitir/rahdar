@@ -82,7 +82,7 @@ can be run again.
 | Tool | `metric_series` | a bucketed timeseries for one metric |
 | Tool | `artemis_config_diff` | every node's configuration against the majority: the keys that drift and the nodes that differ |
 | Tool | `artemis_config` | the cluster's declaration, its drift per node, the `broker.xml` fragment, or past applies |
-| Tool | `browse_messages` | headers of a subscription, or one body by id |
+| Tool | `browse_messages` | headers of a subscription or a topic, or one body by id; on a topic, `filter` is a SQL WHERE and the answer says what it scanned |
 | Tool | `trace_request_reply` | flows, latency and timeout statistics, configured expectations |
 | Tool | `activity_log` | broker events, or Rahdar's own audit trail |
 | Tool | `message_action` | move / retry / delete / expire / purge |
@@ -90,7 +90,8 @@ can be run again.
 | Tool | `artemis_divert_lifecycle` | create or delete a divert |
 | Tool | `artemis_config_change` | declare a configuration, or apply it canary-first with hazards acknowledged by id |
 | Tool | `connection_action` | close a connection, channel, consumer or a destination's consumers |
-| Tool | `send_message` | enqueue one message |
+| Tool | `send_message` | enqueue one message (refused on Kafka: use `produce_record`) |
+| Tool | `produce_record` | preview one record for a topic, or produce it with the preview's `etag` |
 | Tool | `describe_topology` | a cluster of any system as **Observe → Topology** shows it: groups, nodes with their state and load (a figure the broker does not report is null with a reason), edges, the health strip and what needs attention; needs `cluster:read` |
 | Tool | `kafka_list_groups`, `kafka_describe_group` | consumer groups with state, members and lag, and one group's partitions and members |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | what a reset would move, and the reset itself, run against the preview |

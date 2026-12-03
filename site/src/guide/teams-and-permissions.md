@@ -24,8 +24,8 @@ resources; `access-rule:read` and `access-rule:write` (ACLs) and `transaction:re
 `access-rule:write`; **Viewer** gains `transaction:read` and `access-rule:read`. What each does is on
 [Apache Kafka](/guide/kafka#permissions).
 
-Some permissions need others: `subscription:purge` needs `subscription:read`, `message:send` needs
-`destination:read`. The role editor adds what is required and says so, and Rahdar refuses a role that
+Some permissions need others: `subscription:purge` needs `subscription:read`, `message:send` and `message:produce`
+need `destination:read`. The role editor adds what is required and says so, and Rahdar refuses a role that
 lacks it.
 
 Grant roles to users or directory groups under **Settings → Access → Users** or **Group mapping**,

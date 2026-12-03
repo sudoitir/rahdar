@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.platform.governance.GovernContext;
 import io.github.sudoitir.rahdar.platform.governance.GovernedMessage;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -152,7 +153,7 @@ public final class LogTail {
         }
         GovernedMessage governed =
                 deps.policy().govern(context, MessageService.content(record.message(), record.key()));
-        Map<String, Long> served = ClearViewAudit.classesServedClear(java.util.List.of(governed));
+        Map<String, Long> served = ClearViewAudit.classesServedClear(List.of(governed));
         if (!served.isEmpty()) {
             served.forEach((dataClass, count) -> clearServed.merge(dataClass, count, Long::sum));
             clearRows.incrementAndGet();
