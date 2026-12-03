@@ -30,7 +30,7 @@ Rejected: a new `platform/filter` module (an extra module for one pair of consum
           "partitions": [ { "partition": 0, "from": 1200, "to": 6199 } ] }
 ```
 
-`exhausted: true` means the scan reached the end of the log; otherwise "more may match" and Next resumes after `to`. A queue keeps the broker's selector (`filterDialect: "selector"`). `BrokerMessages` no longer passes a filter to a log browse. An unparsable filter is 400 `invalid-filter` naming the token, never echoing literals; a masked field is 403 `filter-masked-field` naming the field.
+`exhausted: true` means the scan reached the end of the log; otherwise "more may match" and Next resumes after `to`. A queue keeps the broker's selector (`filterDialect: "selector"`). `BrokerMessages` no longer passes a filter to a log browse. `from=latest` with a filter reads forward from the log's end minus the scan cap, so it covers the newest cap's worth of records. An unparsable filter is 400 `invalid-filter` naming the offending keyword, operator or column with its 1-based position, and only the position at a literal, never a literal's text; a masked field is 403 `filter-masked-field` naming the field.
 
 ### D3. Headers are their own list
 

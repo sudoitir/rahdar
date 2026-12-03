@@ -40,6 +40,8 @@ import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.NotEqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
+import net.sf.jsqlparser.statement.Statement;
+import net.sf.jsqlparser.statement.select.PlainSelect;
 import org.springframework.stereotype.Component;
 
 /**
@@ -54,23 +56,136 @@ import org.springframework.stereotype.Component;
 @Component
 public class MessageFilterParser {
 
-    private static final Pattern POSITION = Pattern.compile("column (\\d+)");
+    /** What the parser is given in front of the condition, so its columns can be taken back to the operator's text. */
+    private static final String PREFIX = "SELECT 1 FROM t WHERE ";
+
+    private static final Pattern ENCOUNTERED =
+            Pattern.compile("Encountered: <(\\w+)> / \"((?:[^\"\\\\]|\\\\.)*)\", at line 1, column (\\d+)");
+
+    private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_.]*");
 
     /**
-     * A bare condition, as typed in a filter field. A syntax error names the position and nothing the operator
-     * wrote: the parser's own message quotes the text, which can carry a literal.
+     * A bare condition, as typed in a filter field. A refusal names the offending keyword, operator or column and
+     * where it is, one-based; at a literal it gives the position alone. It never repeats a literal's text: the
+     * parser's own messages quote the statement, so they are read for the position and the token and never passed on.
      */
     public Predicate parseWhere(String where) {
         if (where == null || where.isBlank()) {
             throw new FilterSyntaxException("The filter is empty.");
         }
-        Expression condition;
-        try {
-            condition = CCJSqlParserUtil.parseCondExpression(where);
-        } catch (JSQLParserException e) {
-            throw new FilterSyntaxException("The filter is not valid SQL" + position(e) + ".");
+        if (hasSeparator(where)) {
+            throw new FilterSyntaxException("A filter is one condition; ';' is not part of it.", ";");
         }
-        return predicate(condition);
+        PlainSelect select;
+        try {
+            select = parseSelect(where);
+        } catch (JSQLParserException e) {
+            throw syntaxError(e);
+        }
+        if (select.getWhere() == null) {
+            throw new FilterSyntaxException("The filter is empty.");
+        }
+        if (select.getOrderByElements() != null
+                || select.getLimit() != null
+                || select.getOffset() != null
+                || select.getFetch() != null
+                || select.getGroupBy() != null
+                || select.getHaving() != null) {
+            throw new FilterSyntaxException(
+                    "A filter is one condition: ORDER BY, LIMIT, GROUP BY and HAVING are not part of it.");
+        }
+        try {
+            return predicate(select.getWhere());
+        } catch (FilterSyntaxException e) {
+            throw located(e, where);
+        }
+    }
+
+    /** The condition inside a select, so that nothing after it is left unread and ignored. */
+    private static PlainSelect parseSelect(String where) throws JSQLParserException {
+        Statement statement;
+        try {
+            statement = CCJSqlParserUtil.parse(PREFIX + where);
+        } catch (RuntimeException e) {
+            throw new JSQLParserException(e);
+        }
+        if (statement instanceof PlainSelect select) {
+            return select;
+        }
+        throw new JSQLParserException("not a condition");
+    }
+
+    private static FilterSyntaxException syntaxError(JSQLParserException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            String message = cause.getMessage();
+            Matcher found = message == null ? null : ENCOUNTERED.matcher(message);
+            if (found != null && found.find()) {
+                int position = Integer.parseInt(found.group(3)) - PREFIX.length();
+                String kind = found.group(1);
+                String text = found.group(2).replace("\\\\", "").replace("\\'", "'");
+                if (kind.startsWith("K_")
+                        || kind.startsWith("OP_")
+                        || kind.startsWith("S_IDENT")
+                        || kind.startsWith("S_QUOTED_IDENT")) {
+                    return new FilterSyntaxException(
+                            "The filter is not valid at position " + position + ": unexpected " + text + ".", text);
+                }
+                if (kind.equals("EOF")) {
+                    return new FilterSyntaxException("The filter ends too soon, at position " + position + ".");
+                }
+                return new FilterSyntaxException(
+                        "The filter is not valid at position " + position + ": unexpected literal.");
+            }
+        }
+        return new FilterSyntaxException("The filter is not valid SQL.");
+    }
+
+    /** A refusal from the tree walk: the construct it names is an identifier, so say where in the filter it is. */
+    private static FilterSyntaxException located(FilterSyntaxException e, String where) {
+        String offending = e.offending();
+        if (offending == null || !NAME.matcher(offending).matches()) {
+            // What it holds may be a literal; the message says what is wrong and nothing the operator wrote in a
+            // string.
+            return new FilterSyntaxException(e.getMessage(), null, e.suggestion());
+        }
+        int position = locate(where, offending);
+        String message = position > 0 ? e.getMessage() + " (position " + position + ")" : e.getMessage();
+        return new FilterSyntaxException(message, offending, e.suggestion());
+    }
+
+    /** The one-based position of a word outside the filter's string literals, or -1. */
+    static int locate(String text, String word) {
+        boolean quoted = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\'') {
+                quoted = !quoted;
+            } else if (!quoted
+                    && text.regionMatches(true, i, word, 0, word.length())
+                    && (i == 0 || !isNameChar(text.charAt(i - 1)))
+                    && (i + word.length() == text.length() || !isNameChar(text.charAt(i + word.length())))) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isNameChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '.';
+    }
+
+    /** A semicolon outside a string literal. */
+    private static boolean hasSeparator(String text) {
+        boolean quoted = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\'') {
+                quoted = !quoted;
+            } else if (c == ';' && !quoted) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -102,19 +217,6 @@ public class MessageFilterParser {
                 // On a log record.
             }
         }
-    }
-
-    private static String position(JSQLParserException e) {
-        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-            String message = cause.getMessage();
-            if (message != null) {
-                Matcher at = POSITION.matcher(message);
-                if (at.find()) {
-                    return " near column " + at.group(1);
-                }
-            }
-        }
-        return "";
     }
 
     // ---- WHERE ---------------------------------------------------------
