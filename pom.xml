@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -66,7 +66,7 @@
         <maven-source.version>3.4.0</maven-source.version>
         <maven-javadoc.version>3.12.0</maven-javadoc.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
-        <japicmp.version>0.27.0</japicmp.version>
+        <japicmp.version>0.28.0</japicmp.version>
         <palantir-java-format.version>2.97.0</palantir-java-format.version>
 
         <!-- Lombok version comes from the Spring Boot BOM. MapStruct and the
@@ -88,11 +88,11 @@
         <shedlock.version>7.12.0</shedlock.version>
         <!-- MCP server (ADR-0045). 2.0.1, never 2.0.0: that release's STREAMABLE
              transport retained sessions without bound (CVE-2026-59279). -->
-        <spring-ai.version>2.0.2</spring-ai.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
         <!-- SPIKE (ADR-0047): latest train is 2025.1.3, built against Boot 4.0.8.
              There is no Boot 4.1 train yet. Kept only if the context actually starts. -->
-        <spring-cloud.version>2025.1.4</spring-cloud.version>
-        <spring-modulith.version>2.1.2</spring-modulith.version>
+        <spring-cloud.version>2025.1.5</spring-cloud.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
         <!-- The WebAuthn test authenticator; the version spring-security-webauthn pulls in (ADR-0143). -->
         <webauthn4j.version>0.31.9.RELEASE</webauthn4j.version>
         <!-- SQL Console dialect parser (ADR-0058). Not BOM-managed. -->
@@ -216,7 +216,7 @@
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
                 <artifactId>lz4-java</artifactId>
-                <version>1.14.1</version>
+                <version>1.15.0</version>
             </dependency>
             <!-- The OTLP exporter's okhttp 5.5.0 calls Okio.socket, which apicurio-registry-protobuf-schema-utilities'
                  nearer okio-jvm 3.10.2 lacks. 3.18.1 is the version that exporter declares. Drop once that utility
