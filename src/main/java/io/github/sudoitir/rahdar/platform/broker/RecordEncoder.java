@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -59,4 +60,20 @@ public interface RecordEncoder {
      * the content) and {@code NotFoundException} for a subject or version the registry does not have.
      */
     Encoded encode(UUID clusterId, String topic, Side side, Input input);
+
+    /** For a system with no encoder: a produce is refused as unavailable, honestly, and nothing is bound. */
+    static RecordEncoder unavailable() {
+        return new RecordEncoder() {
+            @Override
+            public boolean bound(UUID clusterId, String topic, Side side) {
+                return false;
+            }
+
+            @Override
+            public Encoded encode(UUID clusterId, String topic, Side side, Input input) {
+                throw new ConflictException(
+                        "produce-unavailable", "This cluster's system cannot produce a record from Rahdar.");
+            }
+        };
+    }
 }

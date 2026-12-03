@@ -41,7 +41,8 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -51,7 +52,6 @@ import org.springframework.stereotype.Service;
  * etag covers the encoded bytes and not the end offsets, which always move. A schema is never registered.
  */
 @Service
-@RequiredArgsConstructor
 public class ProduceService {
 
     /** What the gate holds of a produce, in the request's own words. Its content is sealed in the held row. */
@@ -86,6 +86,50 @@ public class ProduceService {
     private final AuditService audit;
     private final ActorResolver actors;
     private final OperationGate gate;
+
+    /**
+     * The encoder and the bindings belong to a system module (Kafka's), so a context without one, as a module's
+     * slice is, still starts, and a produce there is refused as unavailable instead of failing to wire.
+     */
+    @Autowired
+    public ProduceService(
+            ClusterAccessGuard access,
+            SystemExtensions extensions,
+            ObjectProvider<RecordEncoder> encoders,
+            ObjectProvider<SchemaBindingLookup> bindings,
+            BrokerMessages messages,
+            AuditService audit,
+            ActorResolver actors,
+            OperationGate gate) {
+        this(
+                access,
+                extensions,
+                encoders.getIfAvailable(RecordEncoder::unavailable),
+                bindings.getIfAvailable(SchemaBindingLookup::none),
+                messages,
+                audit,
+                actors,
+                gate);
+    }
+
+    ProduceService(
+            ClusterAccessGuard access,
+            SystemExtensions extensions,
+            RecordEncoder encoder,
+            SchemaBindingLookup bindings,
+            BrokerMessages messages,
+            AuditService audit,
+            ActorResolver actors,
+            OperationGate gate) {
+        this.access = access;
+        this.extensions = extensions;
+        this.encoder = encoder;
+        this.bindings = bindings;
+        this.messages = messages;
+        this.audit = audit;
+        this.actors = actors;
+        this.gate = gate;
+    }
 
     /** Everything a produce would write, encoded, with the state it was computed from. */
     private record Prepared(
