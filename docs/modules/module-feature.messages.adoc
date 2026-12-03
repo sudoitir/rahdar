@@ -16,6 +16,7 @@ _Others_
 
 * `i.g.s.r.f.m.FilterGovernance`
 * `i.g.s.r.f.m.LogFilterScan`
+* `i.g.s.r.f.m.LogTails`
 * `i.g.s.r.f.m.MessageFilterParser`
 * `i.g.s.r.f.m.MessagePredicate`
 * `i.g.s.r.f.m.MessagesFeature`
@@ -29,15 +30,16 @@ _Others_
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.g.ContentPolicy` (in Data governance)
 * `i.g.s.r.p.b.BrokerMessages` (in Broker connectivity)
+* `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
+* `i.g.s.r.k.s.StreamTickets` (in Event stream)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.p.g.ClearViewAudit` (in Data governance)
 * `i.g.s.r.p.s.QueueLocator` (in Scraping)
 * `i.g.s.r.p.b.MessageExpiry` (in Broker connectivity)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
-* `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
-* `i.g.s.r.p.g.ClearViewAudit` (in Data governance)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
-* `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
 * `i.g.s.r.p.b.WholeClusterOperations` (in Broker connectivity)
 * `i.g.s.r.p.m.McpResources` (in MCP server)
 * `i.g.s.r.p.m.McpProperties` (in MCP server)

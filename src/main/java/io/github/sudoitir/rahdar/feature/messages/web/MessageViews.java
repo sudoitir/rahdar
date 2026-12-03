@@ -77,6 +77,49 @@ public final class MessageViews {
                             + " Always 0 on a queue, whose properties are counted in propertyCount.")
             int headerCount) {}
 
+    /**
+     * A record that arrived while following a log: the browse row, and what only the detail has. The row carries the
+     * key, the partition and the position; {@code decoded} and {@code decodedKey} are the schema decoding of the value
+     * and the key, or why there is none.
+     */
+    public record LogTailRecordView(
+            @Schema(requiredMode = REQUIRED) MessageSummaryView row,
+            @Schema(requiredMode = REQUIRED) List<HeaderView> headers,
+            @Schema(nullable = true) DecodedRecordView decoded,
+            @Schema(nullable = true) DecodedRecordView decodedKey) {}
+
+    /** Records between {@code from} and {@code to} (inclusive) were removed by retention or compaction before they were read. */
+    public record LogTailGapView(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long from,
+            @Schema(requiredMode = REQUIRED) long to,
+            @Schema(requiredMode = REQUIRED) long lost) {}
+
+    /** A partition has more new records than one poll reads; {@code lag} is how many wait. */
+    public record LogTailBehindView(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long lag) {}
+
+    /** A partition that was behind has read everything that is there. */
+    public record LogTailCaughtUpView(
+            @Schema(requiredMode = REQUIRED) int partition) {}
+
+    /** The reference a followed log's stream is opened with. */
+    public record LogTailTicketView(
+            @Schema(requiredMode = REQUIRED, description = "Single use, bound to the caller, valid for a minute.")
+            java.util.UUID ticket,
+
+            @Schema(requiredMode = REQUIRED, description = "The partitions followed, each from its end offset.")
+            List<Integer> partitions) {}
+
+    /** What to follow. */
+    public record LogTailRequest(
+            @Schema(nullable = true, description = "One partition to follow; every partition when absent.")
+            Integer partition,
+
+            @Schema(nullable = true, description = "The SQL WHERE dialect, as for a filtered browse.")
+            String filter) {}
+
     /** One header of a log record. */
     public record HeaderView(
             @Schema(requiredMode = REQUIRED) String name,

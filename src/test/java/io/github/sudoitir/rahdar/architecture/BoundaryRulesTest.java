@@ -44,6 +44,9 @@ class BoundaryRulesTest {
      */
     private static final String SQL_TAIL = Pattern.quote(ROOT + ".feature.sql.web.SqlStreamController") + "(\\$.*)?";
 
+    /** The log tail is the other per-request stream: a ticket-opened stream of its own, not the cluster's broadcast. */
+    private static final String LOG_TAIL = Pattern.quote(ROOT + ".feature.messages.web.LogTailController") + "(\\$.*)?";
+
     @Test
     void featuresUseOnlyMethodSecurityFromSpringSecurity() {
         noClasses()
@@ -164,6 +167,8 @@ class BoundaryRulesTest {
                 .resideOutsideOfPackage(ROOT + ".kernel.stream..")
                 .and()
                 .haveNameNotMatching(SQL_TAIL)
+                .and()
+                .haveNameNotMatching(LOG_TAIL)
                 .should()
                 .dependOnClassesThat()
                 .areAssignableTo(SseEmitter.class)

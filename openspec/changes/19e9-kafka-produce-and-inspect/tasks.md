@@ -11,7 +11,7 @@
 ## 3. Live tail
 
 - [x] 3.1 `kernel/stream` `StreamTickets` over a `stream_ticket` table replacing `sql_query_ticket` (managed store, single use, owner-bound). SQL streams use it. Tests: `StreamTicketsTest`, the SQL stream controller test, `SchemaLintTest`.
-- [ ] 3.2 `LogTail` and `LogTailController`: start at the log end, poll per partition, `record`, `gap`, `behind`, `caughtUp` and `error` frames, the 64-partition refusal, the per-user stream cap, and stopping on disconnect. Never joins a group. Test: `LogTailTest`.
+- [x] 3.2 `LogTail` and `LogTailController`: start at the log end, poll per partition, `record`, `gap`, `behind`, `caughtUp` and `error` frames, the 64-partition refusal, the per-user stream cap, and stopping on disconnect. Never joins a group. Test: `LogTailTest`.
 
 ## 4. Produce
 

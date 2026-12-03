@@ -1776,7 +1776,7 @@ public class MessageService {
                 m.decodedKey());
     }
 
-    private static MessageSummaryView toSummary(
+    static MessageSummaryView toSummary(
             BrowsedMessage m,
             GovernedMessage g,
             boolean tombstone,
@@ -1806,7 +1806,7 @@ public class MessageService {
     }
 
     /** A log record's headers: the governed properties the driver did not write, with whether a rule masked each. */
-    private static List<HeaderView> headersOf(BrowsedMessage m, GovernedMessage g) {
+    static List<HeaderView> headersOf(BrowsedMessage m, GovernedMessage g) {
         return BrowsedMessages.headers(m, g.properties()).stream()
                 .map(h -> {
                     boolean masked = g.redactions().stream()
