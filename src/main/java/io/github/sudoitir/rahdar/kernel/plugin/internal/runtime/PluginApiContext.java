@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import java.time.Clock;
 import java.util.Map;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.stereotype.Component;
@@ -26,7 +27,7 @@ public class PluginApiContext {
     private final GenericApplicationContext context;
 
     public PluginApiContext(ApplicationContext mainContext) {
-        GenericApplicationContext ctx = new GenericApplicationContext();
+        GenericApplicationContext ctx = new GenericApplicationContext(new UncachedByTypeBeanFactory());
         Map<String, Object> exported = mainContext.getBeansWithAnnotation(PluginApi.class);
         // Only a bean whose own class carries @PluginApi: the lookup above also matches an
         // annotation inherited from an interface, and a contract interface a plugin implements
@@ -41,6 +42,21 @@ public class PluginApiContext {
         ctx.getBeanFactory().registerSingleton("jsonMapper", mainContext.getBean(JsonMapper.class));
         ctx.refresh();
         this.context = ctx;
+    }
+
+    /**
+     * A bean factory that never reads as frozen. A frozen {@link DefaultListableBeanFactory} caches every by-type
+     * lookup it answers, in softly referenced maps keyed by the requested type, and a plugin's context asks its
+     * parent for each type it autowires, so the plugin's own classes would end up keyed in a factory that lives as
+     * long as Rahdar and keep the plugin's classloader reachable after an unload. This factory holds registered
+     * singletons only, no bean definitions, so answering by type without a cache costs a scan of a few dozen names.
+     */
+    private static final class UncachedByTypeBeanFactory extends DefaultListableBeanFactory {
+
+        @Override
+        public boolean isConfigurationFrozen() {
+            return false;
+        }
     }
 
     /** The parent every plugin's own {@code GenericWebApplicationContext} is built with. */

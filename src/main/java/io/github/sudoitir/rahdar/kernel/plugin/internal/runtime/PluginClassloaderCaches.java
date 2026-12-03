@@ -4,7 +4,6 @@ import java.beans.Introspector;
 import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.util.Arrays;
@@ -13,7 +12,6 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.util.JacksonUtils;
 import org.springframework.beans.CachedIntrospectionResults;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.core.BridgeMethodResolver;
 import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.MethodClassKey;
@@ -103,36 +101,6 @@ final class PluginClassloaderCaches {
         for (String cache : List.of("methodSchemaCache", "typeSchemaCache")) {
             evictStaticMapKeys(
                     "org.springframework.ai.mcp.annotation.method.tool.utils.McpJsonSchemaGenerator", cache, loader);
-        }
-    }
-
-    /**
-     * Drops what a long-lived bean factory cached about the loader's classes. The curated API context is the parent of
-     * every plugin's context and lives as long as Rahdar; Spring 7.1 keeps per-class caches in the bean factory
-     * ({@code AbstractAutowireCapableBeanFactory}'s factory-method and property-descriptor maps, softly referenced), and
-     * the parent's copy kept a plugin service class, and with it the classloader, after the unload (a heap dump of
-     * the unloaded plugin found exactly this path). Every map field of the factory's class chain is swept, so a
-     * further cache of the same kind is covered, and the factory's own metadata cache is cleared.
-     */
-    static void evictBeanFactory(DefaultListableBeanFactory factory, ClassLoader loader) {
-        try {
-            factory.clearMetadataCache();
-            for (Class<?> type = factory.getClass(); type != null; type = type.getSuperclass()) {
-                for (Field field : type.getDeclaredFields()) {
-                    if (Map.class.isAssignableFrom(field.getType()) && !Modifier.isStatic(field.getModifiers())) {
-                        field.setAccessible(true);
-                        if (field.get(factory) instanceof Map<?, ?> cache) {
-                            cache.keySet().removeIf(key -> belongsTo(key, loader));
-                        }
-                    }
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            log.debug(
-                    "Could not evict {} from the API context's bean factory (Spring internals may have changed); a"
-                            + " plugin unload may need a restart to fully reclaim its classloader.",
-                    loader,
-                    e);
         }
     }
 
