@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Button, Select, Text, TextInput } from '@mantine/core';
+import { Button, Group, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
 import { CapabilityLedger, useCluster, useRoleIds } from '../clusters/index.ts';
 import { kindOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { verbRefusal } from '../../kernel/auth/kindVerbs.ts';
-import { useMessages, type MessagePageView, type MessageSummaryView } from './api.ts';
+import { ApiError } from '../../kernel/api/request.ts';
+import { useMessages, type MessagePageView, type MessageSummaryView, type ScanView } from './api.ts';
 import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
 import type { GateVerdict } from '../../ui/capabilityGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -18,13 +19,19 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { messageColumns } from './columns.ts';
+import { ExportMenu } from './ExportMenu.tsx';
+import { fromRow } from './exportPage.ts';
+import { FollowStatus } from './FollowStatus.tsx';
+import { useLogTail } from './useLogTail.ts';
 import {
   browseOf,
   formatResume,
   MERGED_ORDER,
   messageQuery,
+  LOG_FILTER_HELP,
   orderLogRecords,
-  SELECTOR_REFUSAL,
+  scanRange,
+  scanSummary,
   type PartitionBrowse,
 } from './partitionBrowse.ts';
 import { PartitionControls, PartitionNotices } from './PartitionControls.tsx';
@@ -32,6 +39,8 @@ import { useMessageGate } from './gates.ts';
 import { MessageDetailPanel } from './MessageDetailPanel.tsx';
 import { MessageActions } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
+import { useSubscription } from '../resources/index.ts';
+import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
@@ -78,8 +87,14 @@ function MessagesEmpty({
   partitioned,
   singleLog,
   allPartitions,
+  scan,
+  filterProblem,
 }: Readonly<{
   filtered: boolean;
+  /** What a filtered log page read, when it was filtered. */
+  scan: ScanView | null | undefined;
+  /** The filter was refused, and the field says why. */
+  filterProblem: boolean;
   unreachable: string[];
   onClearSelector: () => void;
   partitioned: boolean;
@@ -87,6 +102,25 @@ function MessagesEmpty({
   /** The browse reads every partition, so an empty page is not one partition's. */
   allPartitions: boolean;
 }>) {
+  if (filterProblem) {
+    return (
+      <EmptyState
+        kind="empty"
+        title="The filter was not applied"
+        description="Fix the filter above, or clear it, to list records."
+      />
+    );
+  }
+  if (filtered && scan && topicLogOf(partitioned, singleLog)) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title="No record in the scanned range matched"
+        description={`The filter read ${scanRange(scan)} and no record matched.${scan.exhausted ? ' That is the whole log.' : ' More may match further on, so widen the start or clear the filter.'}`}
+        onClearFilters={onClearSelector}
+      />
+    );
+  }
   if (singleLog && unreachable.length === 0) {
     return (
       <EmptyState
@@ -218,14 +252,15 @@ function messagesHeading(
   endpoints: readonly { id: string; name: string }[],
   singleLog?: string,
 ): string {
-  if (!page) return 'Reading the subscription…';
-  if (singleLog) return singleLog;
   if (!partitioned) {
+    if (!page) return 'Reading the subscription…';
     const node = endpoints.find((endpoint) => endpoint.id === page.node)?.name ?? 'the live node';
     return `${countLabel(page)} · read from ${node}`;
   }
+  if (singleLog) return page ? singleLog : 'Reading the subscription…';
+  // A topic says how it is read from the first paint, so the sentence arriving moves nothing.
   const hidden =
-    page.log?.uncommittedHidden === false
+    page?.log?.uncommittedHidden === false
       ? ''
       : '. Only committed records are shown: those of a transaction that is still open or was aborted are not.';
   return partition == null ? `Every partition${hidden}` : `Partition ${partition}${hidden}`;
@@ -235,14 +270,29 @@ function messagesHeading(
 function selectorField(partitioned: boolean, singleLog: boolean, filter: string) {
   if (singleLog) {
     return {
+      label: 'Message selector',
       placeholder: undefined,
       description: 'A stream has no selector. Choose where to start reading, an offset or a time.',
       value: '',
       width: '22rem',
     };
   }
-  if (partitioned) return { placeholder: undefined, description: SELECTOR_REFUSAL, value: '', width: '22rem' };
-  return { placeholder: "Selector, e.g. region = 'eu'", description: undefined, value: filter, width: '17.5rem' };
+  if (partitioned) {
+    return {
+      label: 'Filter (SQL WHERE)',
+      placeholder: "key = 'order-7' AND size > 100",
+      description: LOG_FILTER_HELP,
+      value: filter,
+      width: '26rem',
+    };
+  }
+  return {
+    label: 'Message selector',
+    placeholder: "Selector, e.g. region = 'eu'",
+    description: undefined,
+    value: filter,
+    width: '17.5rem',
+  };
 }
 
 /** Where the browse stands: the group's offset on a log, or the page of a queue. */
@@ -260,15 +310,21 @@ function browsePosition(
     // A merged page has no one offset for the group. Focusing a partition is what shows it.
     if (partition == null) {
       return (
-        <Text size="xs">The group stands on each partition separately. Focus one partition to see its offset.</Text>
+        <Text size="xs" c="dimmed">
+          The group stands on each partition separately. Focus one partition to see its offset.
+        </Text>
       );
     }
     // Said in the toolbar, where its arrival moves nothing: the controls keep their place.
     if (log?.subscriptionPosition == null) {
-      return <Text size="xs">The group's position on this partition is unavailable.</Text>;
+      return (
+        <Text size="xs" c="dimmed">
+          The group's position on this partition is unavailable.
+        </Text>
+      );
     }
     return (
-      <Text size="xs">
+      <Text size="xs" c="dimmed">
         {`The group stands at offset ${log.subscriptionPosition.toLocaleString()} on partition ${log.partition ?? partition}: records from there on it has not read yet.`}
       </Text>
     );
@@ -359,6 +415,7 @@ function MessagesHeader({
   description,
   sendGate,
   onSend,
+  produce,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
@@ -367,6 +424,8 @@ function MessagesHeader({
   description: HeaderDescription;
   sendGate: GateVerdict;
   onSend: () => void;
+  /** On a topic, Produce takes the place of Send, which a log refuses. */
+  produce?: { gate: GateVerdict; onProduce: () => void };
 }>) {
   const text = description.refused
     ? 'This kind of queue cannot be read, only sent to and purged.'
@@ -385,11 +444,19 @@ function MessagesHeader({
       description={<span className={description.stable ? classes.stableHeading : undefined}>{text}</span>}
       actions={
         <>
-          <CapabilityGate verdict={sendGate} what="sending a message">
-            <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
-              Send
-            </Button>
-          </CapabilityGate>
+          {produce ? (
+            <CapabilityGate verdict={produce.gate} what="producing a record">
+              <Button disabled={produce.gate.kind === 'blocked'} onClick={produce.onProduce}>
+                Produce
+              </Button>
+            </CapabilityGate>
+          ) : (
+            <CapabilityGate verdict={sendGate} what="sending a message">
+              <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
+                Send
+              </Button>
+            </CapabilityGate>
+          )}
           <PurgeSubscription
             clusterId={clusterId}
             subscriptionName={subscriptionName}
@@ -424,6 +491,10 @@ function messagesTitle(subscriptionName: string, openId: string | null): string 
   const words = subscriptionRefWords(subscriptionName);
   if (openId == null) return words;
   return `${words} › message ${openId}`;
+}
+
+function topicLogOf(partitioned: boolean, singleLog: boolean): boolean {
+  return partitioned && !singleLog;
 }
 
 /** A topic's partitions, rather than one stream. */
@@ -497,8 +568,35 @@ function logNotices(partitioned: boolean, page: MessagePageView | undefined, bro
   return <PartitionNotices page={page} browse={browse} />;
 }
 
+/** The text of a refused filter, shown beside the field: an unparsable one, or one over a masked field. */
+function filterProblemOf(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  if (error.type.endsWith('filter-masked-field')) return error.message;
+  if (error.type.endsWith('invalid-filter')) {
+    // The detail names the keyword, operator or column and where it is; a near column is offered when there is one.
+    const suggestion = error.problem.suggestion;
+    return typeof suggestion === 'string' && suggestion
+      ? `${error.message} Did you mean ${suggestion}?`
+      : error.message;
+  }
+  return undefined;
+}
+
+/**
+ * What a filtered log page read, said under the controls. While a filtered read is on its way the notice is already
+ * there, so the answer arriving moves nothing.
+ */
+function scanNotice(active: boolean, pending: boolean, scan: ScanView | null | undefined): ReactNode {
+  if (!active) return null;
+  return (
+    <Notice tone="info" title="What the filter read">
+      {pending || !scan ? 'Reading the log…' : scanSummary(scan)}
+    </Notice>
+  );
+}
+
 function tableError(isError: boolean, error: unknown, refetch: () => unknown): ReactNode {
-  if (!isError) return undefined;
+  if (!isError || filterProblemOf(error)) return undefined;
   return <ErrorState error={error} onRetry={() => void refetch()} />;
 }
 
@@ -545,6 +643,7 @@ export function MessagesView() {
     value?: string;
     at?: string;
     messagePartition?: number;
+    follow?: boolean;
   };
   const navigate = useNavigate();
 
@@ -556,6 +655,7 @@ export function MessagesView() {
     [roleIds, subscriptionName],
   );
   const sendGate = useMessageGate(clusterId, 'message:send', 'Send messages', 'messageIo');
+  const produceGate = useMessageGate(clusterId, 'message:produce', 'Produce records', 'messageIo');
   // A partitioned log is read from every partition, or one focused partition, and a start. A queue uses a selector.
   const subscriptionKind = subscriptionKindOf(roleIds.loaded, () => roleIds.subscription(subscriptionName));
   const { partitioned, kindInfo, singleLog } = logShapeOf(
@@ -585,6 +685,7 @@ export function MessagesView() {
     });
   const { selected, setSelected, toggleRow, toggleAll } = useRowSelection();
   const [sendOpen, setSendOpen] = useState(false);
+  const [produceOpen, setProduceOpen] = useState(false);
   const page = orDefault(search.page, 1);
 
   // Selection is ephemeral (D10) — reset on any navigation of node / filter / page.
@@ -598,6 +699,7 @@ export function MessagesView() {
         ...prev,
         filter: debounced || undefined,
         page: undefined,
+        at: undefined,
       }),
     });
   }, [debounced, navigate, search.filter]);
@@ -607,11 +709,37 @@ export function MessagesView() {
     [cluster.data],
   );
 
+  // Following reads a topic from its end through a stream, in place of the browse page.
+  const following = Boolean(search.follow) && topicLogOf(partitioned, singleLog);
+  // Following and producing act on the topic, which is the subscription's destination: the resource the broker
+  // reads and writes. Only a topic's page asks for it.
+  const topicId = useSubscription(
+    clusterId,
+    topicLogOf(partitioned, singleLog) && roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined,
+  ).subscription?.destination;
+  const tail = useLogTail(clusterId, topicId ?? undefined, {
+    enabled: following,
+    partition: browse.partition ?? undefined,
+    filter: search.filter,
+  });
+  const setFollow = (on: boolean) =>
+    navigate({
+      to: '.',
+      search: (prev: Record<string, unknown>) => ({
+        ...prev,
+        follow: on ? true : undefined,
+        message: undefined,
+        messagePartition: undefined,
+      }),
+    });
+  const followPartition = (partition: number) =>
+    navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, partition }) });
+
   const messages = useMessages(
     clusterId,
     subscriptionName,
     messageQuery(partitioned, singleLog, browse, search, page, PAGE_SIZE),
-    !browseRefusal,
+    !browseRefusal && !following,
   );
   const setBrowse = (next: PartitionBrowse) =>
     navigate({
@@ -652,6 +780,9 @@ export function MessagesView() {
       }}
       sendGate={sendGate}
       onSend={() => setSendOpen(true)}
+      produce={
+        topicLogOf(partitioned, singleLog) ? { gate: produceGate, onProduce: () => setProduceOpen(true) } : undefined
+      }
     />
   );
 
@@ -692,14 +823,18 @@ export function MessagesView() {
   const rawRows = orDefault(messages.data?.data, NO_ROWS);
   // The server merges by the same order. Sorting here keeps a page that arrived partition by partition honest.
   const allPartitions = everyPartition(partitioned, singleLog, browse.partition);
-  const rows = visibleRows(allPartitions, rawRows);
+  const browsed = visibleRows(allPartitions, rawRows);
+  // A followed log lists what the stream delivered, newest first, as the server read it.
+  const rows = following ? tail.records.map((record) => record.row) : browsed;
+  const exported = following ? tail.records : browsed.map(fromRow);
   // An unavailable total is stated, never read as zero: the page count is then unknown too.
   const total = messages.data?.count;
   const lastPage = lastPageOf(total);
 
   // Picked rows win; otherwise the selector in force, otherwise the whole subscription.
   const pickedIds = [...selected].map(Number).filter((n) => Number.isFinite(n));
-  const selection = selectionOf(pickedIds, search.filter);
+  // A log's filter is Rahdar's own dialect, which no selection slot can carry to a broker.
+  const selection = selectionOf(pickedIds, partitioned ? undefined : search.filter);
   // A selector's match count is the preview's to establish; the page's total is the whole subscription.
   const selectionTotal = selectionTotalOf(selection, total);
 
@@ -727,23 +862,52 @@ export function MessagesView() {
         start={
           <>
             {logBrowseControls(partitioned, singleLog, browse, messages.data, setBrowse)}
+            {topicLogOf(partitioned, singleLog) ? <div className={classes.rowBreak} aria-hidden /> : null}
             <TextInput
               ref={filterRef}
-              label="Message selector"
+              className={topicLogOf(partitioned, singleLog) ? classes.logFilter : undefined}
+              label={selector.label}
               placeholder={selector.placeholder}
               description={selector.description}
-              disabled={partitioned}
+              disabled={singleLog}
+              error={filterProblemOf(messages.error)}
               value={selector.value}
               onChange={(e) => setFilter(e.currentTarget.value)}
               w={selector.width}
               size="xs"
             />
+            {topicLogOf(partitioned, singleLog) && !following ? (
+              <div className={classes.scanSlot}>
+                {logNotices(partitioned, messages.data, browse)}
+                {scanNotice(
+                  Boolean(search.filter) && !filterProblemOf(messages.error),
+                  messages.isPlaceholderData || messages.isPending,
+                  messages.data?.scan,
+                )}
+              </div>
+            ) : null}
             <NodePicker endpoints={endpoints} partitioned={partitioned} value={search.node} onChange={setNode} />
           </>
         }
         end={
           <>
-            {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
+            {topicLogOf(partitioned, singleLog) ? (
+              // The controls, then the help under them: a sentence beside them would crowd them at a narrow width.
+              <Stack gap={4} align="flex-end">
+                <Group gap="md" wrap="nowrap">
+                  <Switch
+                    size="xs"
+                    label="Follow"
+                    checked={following}
+                    onChange={(e) => setFollow(e.currentTarget.checked)}
+                  />
+                  <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
+                </Group>
+                {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
+              </Stack>
+            ) : (
+              browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)
+            )}
             <SelectionSlots
               clusterId={clusterId}
               subscription={subscription}
@@ -765,8 +929,11 @@ export function MessagesView() {
       />
 
       {/* Below the controls, so what the read has to say arrives under them and never pushes them down. */}
-      {mergedOrderNotice(allPartitions)}
-      {logNotices(partitioned, messages.data, browse)}
+      {following ? (
+        <FollowStatus tail={tail} onFollowPartition={followPartition} />
+      ) : (
+        <>{mergedOrderNotice(allPartitions)}</>
+      )}
 
       <DataTable
         label="Messages"
@@ -775,8 +942,11 @@ export function MessagesView() {
         columns={columns}
         data={rows}
         rowKey={messageKey}
-        loading={messages.isPending}
-        error={tableError(messages.isError, messages.error, () => messages.refetch())}
+        loading={following ? tail.status === 'connecting' : messages.isPending}
+        error={following ? undefined : tableError(messages.isError, messages.error, () => messages.refetch())}
+        rowClassName={(m) =>
+          following && tail.releasedKeys.has(`${m.partition}:${m.position}`) ? classes.released : undefined
+        }
         onRowClick={(m) => setOpenId(m.position, m.partition)}
         selectable
         selected={selected}
@@ -800,14 +970,24 @@ export function MessagesView() {
             ) : null,
         }}
         empty={
-          <MessagesEmpty
-            filtered={Boolean(search.filter)}
-            unreachable={unreachable}
-            onClearSelector={clearSelector}
-            partitioned={partitioned}
-            singleLog={singleLog}
-            allPartitions={allPartitions}
-          />
+          following ? (
+            <EmptyState
+              kind="empty"
+              title="Waiting for new records"
+              description="Following starts at the end of the log, so only records written from now on appear here. Turn Follow off to browse what is already there."
+            />
+          ) : (
+            <MessagesEmpty
+              filtered={Boolean(search.filter)}
+              unreachable={unreachable}
+              onClearSelector={clearSelector}
+              partitioned={partitioned}
+              singleLog={singleLog}
+              allPartitions={allPartitions}
+              scan={messages.data?.scan}
+              filterProblem={Boolean(filterProblemOf(messages.error))}
+            />
+          )
         }
       />
 
@@ -816,18 +996,28 @@ export function MessagesView() {
         subscriptionName={subscriptionName}
         messageId={openId}
         node={search.node}
-        filter={search.filter}
+        filter={partitioned ? undefined : search.filter}
         partition={detailPartition(partitioned, singleLog, search.messagePartition, browse.partition)}
         onClose={() => setOpenId(null)}
       />
 
-      <SendMessage
-        clusterId={clusterId}
-        subscriptionName={subscriptionName}
-        node={search.node}
-        opened={sendOpen}
-        onClose={() => setSendOpen(false)}
-      />
+      {topicLogOf(partitioned, singleLog) ? (
+        <ProduceRecord
+          clusterId={clusterId}
+          subscriptionName={subscriptionName}
+          topicId={topicId ?? undefined}
+          opened={produceOpen}
+          onClose={() => setProduceOpen(false)}
+        />
+      ) : (
+        <SendMessage
+          clusterId={clusterId}
+          subscriptionName={subscriptionName}
+          node={search.node}
+          opened={sendOpen}
+          onClose={() => setSendOpen(false)}
+        />
+      )}
     </Page>
   );
 }

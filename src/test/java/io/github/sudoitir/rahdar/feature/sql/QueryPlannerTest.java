@@ -8,7 +8,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
@@ -385,19 +386,19 @@ class QueryPlannerTest {
 
     // ---- fixtures for hand-built queries ---------------------------------
 
-    private static QueryAst astOf(Source source, List<Column> projection, QueryAst.Predicate where, Integer limit) {
+    private static QueryAst astOf(Source source, List<Column> projection, FilterAst.Predicate where, Integer limit) {
         return new QueryAst(source, "ORDER.IN", projection, where, List.of(), limit, "SELECT ...");
     }
 
-    private static QueryAst.Predicate compare(QueryAst.Term term, QueryAst.Literal value) {
-        return new QueryAst.Predicate.Compare(term, QueryAst.Operator.EQ, value);
+    private static FilterAst.Predicate compare(FilterAst.Term term, FilterAst.Literal value) {
+        return new FilterAst.Predicate.Compare(term, FilterAst.Operator.EQ, value);
     }
 
-    private static QueryAst.Term column(Column column) {
-        return new QueryAst.Term.ColumnTerm(column);
+    private static FilterAst.Term column(Column column) {
+        return new FilterAst.Term.ColumnTerm(column);
     }
 
-    private QueryPlan planOf(Source source, QueryAst.Predicate where) {
+    private QueryPlan planOf(Source source, FilterAst.Predicate where) {
         return planner.plan(CLUSTER, astOf(source, List.of(), where, null));
     }
 
@@ -483,22 +484,22 @@ class QueryPlannerTest {
     @Test
     void everyPredicateShapeNamingAnIndexOnlyColumnIsRefusedAgainstABroker() {
         oneQueue(10);
-        QueryAst.Term observed = column(Column.OBSERVED_AT);
-        QueryAst.Literal text = new QueryAst.Literal.Str("x");
+        FilterAst.Term observed = column(Column.OBSERVED_AT);
+        FilterAst.Literal text = new FilterAst.Literal.Str("x");
 
-        List<QueryAst.Predicate> shapes = List.of(
+        List<FilterAst.Predicate> shapes = List.of(
                 compare(observed, text),
-                new QueryAst.Predicate.In(observed, List.of(text), false),
-                new QueryAst.Predicate.IsNull(observed, false),
-                new QueryAst.Predicate.Like(observed, "x%", null, false, false),
-                new QueryAst.Predicate.Between(observed, text, text, false),
-                new QueryAst.Predicate.Not(compare(observed, text)),
-                new QueryAst.Predicate.And(
+                new FilterAst.Predicate.In(observed, List.of(text), false),
+                new FilterAst.Predicate.IsNull(observed, false),
+                new FilterAst.Predicate.Like(observed, "x%", null, false, false),
+                new FilterAst.Predicate.Between(observed, text, text, false),
+                new FilterAst.Predicate.Not(compare(observed, text)),
+                new FilterAst.Predicate.And(
                         List.of(compare(column(Column.SUBSCRIPTION), text), compare(observed, text))),
-                new QueryAst.Predicate.Or(List.of(compare(observed, text))),
-                compare(new QueryAst.Term.CaseFold(observed, true), text));
+                new FilterAst.Predicate.Or(List.of(compare(observed, text))),
+                compare(new FilterAst.Term.CaseFold(observed, true), text));
 
-        for (QueryAst.Predicate shape : shapes) {
+        for (FilterAst.Predicate shape : shapes) {
             assertThatThrownBy(() -> planOf(Source.BROKER, shape))
                     .as(shape.toString())
                     .isInstanceOf(SqlSyntaxException.class)
@@ -510,8 +511,8 @@ class QueryPlannerTest {
     void fullTextSearchAndMatchRankAreIndexOnlyAgainstABroker() {
         oneQueue(10);
 
-        var match = new QueryAst.Predicate.Match("acme");
-        var rank = compare(new QueryAst.Term.MatchRank(), new QueryAst.Literal.Num(1, true));
+        var match = new FilterAst.Predicate.Match("acme");
+        var rank = compare(new FilterAst.Term.MatchRank(), new FilterAst.Literal.Num(1, true));
 
         assertThatThrownBy(() -> planOf(Source.BROKER, match))
                 .isInstanceOf(SqlSyntaxException.class)
@@ -535,17 +536,17 @@ class QueryPlannerTest {
     @Test
     void columnsAndPropertiesTheBrokerCanReadPassTheIndexOnlyCheck() {
         oneQueue(10);
-        QueryAst.Literal text = new QueryAst.Literal.Str("x");
+        FilterAst.Literal text = new FilterAst.Literal.Str("x");
 
         QueryPlan plan = planner.plan(
                 CLUSTER,
                 astOf(
                         Source.BROKER,
                         List.of(Column.SUBSCRIPTION),
-                        new QueryAst.Predicate.And(List.of(
-                                compare(new QueryAst.Term.PropertyTerm("region"), text),
-                                compare(new QueryAst.Term.JsonTerm("a.b"), text),
-                                compare(column(Column.PRIORITY), new QueryAst.Literal.Num(4, true)))),
+                        new FilterAst.Predicate.And(List.of(
+                                compare(new FilterAst.Term.PropertyTerm("region"), text),
+                                compare(new FilterAst.Term.JsonTerm("a.b"), text),
+                                compare(column(Column.PRIORITY), new FilterAst.Literal.Num(4, true)))),
                         null));
 
         assertThat(plan.resolvedSource()).isEqualTo(Source.BROKER);
@@ -557,33 +558,33 @@ class QueryPlannerTest {
     void aRelativeWindowInAnyPredicateShapeIsNotedAgainstAnUnmeasuredClock() {
         BrokerNodeEntity a = oneQueue(10);
         when(clocks.offsetFor(a.getId())).thenReturn(Optional.empty());
-        QueryAst.Literal now = new QueryAst.Literal.RelativeTime(Duration.ofHours(1));
-        QueryAst.Literal text = new QueryAst.Literal.Str("x");
-        QueryAst.Term timestamp = column(Column.TIMESTAMP);
+        FilterAst.Literal now = new FilterAst.Literal.RelativeTime(Duration.ofHours(1));
+        FilterAst.Literal text = new FilterAst.Literal.Str("x");
+        FilterAst.Term timestamp = column(Column.TIMESTAMP);
 
-        List<QueryAst.Predicate> windows = List.of(
+        List<FilterAst.Predicate> windows = List.of(
                 compare(timestamp, now),
-                new QueryAst.Predicate.In(timestamp, List.of(text, now), false),
-                new QueryAst.Predicate.Between(timestamp, now, text, false),
-                new QueryAst.Predicate.Between(timestamp, text, now, false),
-                new QueryAst.Predicate.Not(compare(timestamp, now)),
-                new QueryAst.Predicate.And(List.of(
-                        compare(column(Column.PRIORITY), new QueryAst.Literal.Num(4, true)), compare(timestamp, now))),
-                new QueryAst.Predicate.Or(List.of(compare(timestamp, now))));
-        for (QueryAst.Predicate window : windows) {
+                new FilterAst.Predicate.In(timestamp, List.of(text, now), false),
+                new FilterAst.Predicate.Between(timestamp, now, text, false),
+                new FilterAst.Predicate.Between(timestamp, text, now, false),
+                new FilterAst.Predicate.Not(compare(timestamp, now)),
+                new FilterAst.Predicate.And(List.of(
+                        compare(column(Column.PRIORITY), new FilterAst.Literal.Num(4, true)), compare(timestamp, now))),
+                new FilterAst.Predicate.Or(List.of(compare(timestamp, now))));
+        for (FilterAst.Predicate window : windows) {
             assertThat(planOf(Source.BROKER, window).notices())
                     .as(window.toString())
                     .extracting(Notice::kind)
                     .contains(Notice.Kind.CLOCK_OFFSET_UNKNOWN);
         }
 
-        List<QueryAst.Predicate> none = List.of(
-                new QueryAst.Predicate.IsNull(timestamp, false),
-                new QueryAst.Predicate.Like(column(Column.SUBSCRIPTION), "a%", null, false, false),
-                compare(timestamp, new QueryAst.Literal.Num(1, true)),
-                new QueryAst.Predicate.In(timestamp, List.of(text), false),
-                new QueryAst.Predicate.Between(timestamp, text, text, false));
-        for (QueryAst.Predicate predicate : none) {
+        List<FilterAst.Predicate> none = List.of(
+                new FilterAst.Predicate.IsNull(timestamp, false),
+                new FilterAst.Predicate.Like(column(Column.SUBSCRIPTION), "a%", null, false, false),
+                compare(timestamp, new FilterAst.Literal.Num(1, true)),
+                new FilterAst.Predicate.In(timestamp, List.of(text), false),
+                new FilterAst.Predicate.Between(timestamp, text, text, false));
+        for (FilterAst.Predicate predicate : none) {
             assertThat(planOf(Source.BROKER, predicate).notices())
                     .as(predicate.toString())
                     .extracting(Notice::kind)

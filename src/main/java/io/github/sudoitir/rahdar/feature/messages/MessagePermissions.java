@@ -7,6 +7,8 @@ public final class MessagePermissions {
 
     public static final String MESSAGE_SEND = "message:send";
 
+    public static final String MESSAGE_PRODUCE = "message:produce";
+
     public static final String MESSAGE_MOVE = "message:move";
 
     public static final String MESSAGE_DELETE = "message:delete";

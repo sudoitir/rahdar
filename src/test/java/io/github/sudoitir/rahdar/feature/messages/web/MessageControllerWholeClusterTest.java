@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.messages.LogFilterScan;
+import io.github.sudoitir.rahdar.feature.messages.MessageProperties;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.WholeClusterPurge;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -82,10 +84,13 @@ class MessageControllerWholeClusterTest {
                 mock(ClearViewAudit.class),
                 mock(OperationGate.class),
                 mock(SystemExtensions.class),
-                mock(WholeClusterPurge.class));
+                mock(WholeClusterPurge.class),
+                mock(LogFilterScan.class),
+                new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
         when(kinds.readAsOne(CLUSTER)).thenReturn(true);
         mvc = standaloneSetup(new MessageController(service, targets, kinds))
-                .setControllerAdvice(new ApiExceptionHandler())
+                .setControllerAdvice(new ApiExceptionHandler(), new MessageProblemAdvice())
                 .build();
     }
 
@@ -132,5 +137,19 @@ class MessageControllerWholeClusterTest {
                 .andExpect(status().isBadRequest());
 
         verify(broker, never()).browseLog(any(), any(), anyInt(), any(), anyInt(), any());
+    }
+
+    @Test
+    void aSendToAKafkaTopicIsRefusedAndNamesProduce() throws Exception {
+        when(kinds.partitioned(CLUSTER, "kafka.topic")).thenReturn(true);
+
+        mvc.perform(post(BASE + "kafka.topic/orders/messages")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"TEXT\",\"durable\":true,\"body\":\"secret\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(org.hamcrest.Matchers.endsWith("send-is-not-produce")))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("produce")));
+
+        verify(broker, never()).sendById(any(), any(), any(), any(), any());
     }
 }

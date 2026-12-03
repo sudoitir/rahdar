@@ -77,16 +77,6 @@ CREATE TABLE message_index_subscription (
     CONSTRAINT ck_message_index_subscription_ring CHECK (((ring_size >= 100) AND (ring_size <= 1000000)))
 );
 
-CREATE UNLOGGED TABLE sql_query_ticket (
-    expires_at timestamp with time zone NOT NULL,
-    sql text NOT NULL,
-    owner text NOT NULL,
-    id uuid NOT NULL,
-    cluster_id uuid NOT NULL,
-    tail boolean NOT NULL
-)
-WITH (autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50');
-
 ALTER TABLE message_index
     ADD CONSTRAINT pk_message_index PRIMARY KEY (node_id, subscription, message_id, observed_at);
 
@@ -95,9 +85,6 @@ ALTER TABLE ONLY message_capture_node
 
 ALTER TABLE ONLY message_index_subscription
     ADD CONSTRAINT pk_message_index_subscription PRIMARY KEY (id);
-
-ALTER TABLE ONLY sql_query_ticket
-    ADD CONSTRAINT pk_sql_query_ticket PRIMARY KEY (id);
 
 ALTER TABLE ONLY message_index_subscription
     ADD CONSTRAINT uq_message_index_subscription UNIQUE (cluster_id, subscription_pattern);
@@ -114,8 +101,6 @@ CREATE INDEX ix_message_index_policy_version ON message_index USING btree (polic
 
 CREATE INDEX ix_message_index_props ON message_index USING gin (props jsonb_path_ops);
 
-CREATE INDEX ix_sql_query_ticket_expires_at ON sql_query_ticket USING btree (expires_at);
-
 ALTER TABLE ONLY message_capture_node
     ADD CONSTRAINT fk_message_capture_node_node FOREIGN KEY (node_id) REFERENCES broker_node(id) ON DELETE CASCADE;
 
@@ -124,7 +109,6 @@ ALTER TABLE ONLY message_capture_node
 
 ALTER TABLE ONLY message_index_subscription
     ADD CONSTRAINT fk_message_index_subscription_cluster FOREIGN KEY (cluster_id) REFERENCES cluster(id) ON DELETE CASCADE;
---rollback DROP TABLE IF EXISTS sql_query_ticket CASCADE;
 --rollback DROP TABLE IF EXISTS message_index_subscription CASCADE;
 --rollback DROP TABLE IF EXISTS message_index CASCADE;
 --rollback DROP TABLE IF EXISTS message_capture_node CASCADE;

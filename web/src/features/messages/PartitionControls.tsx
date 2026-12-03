@@ -152,9 +152,12 @@ export function PartitionControls({
           size="xs"
           variant="default"
           style={{ alignSelf: 'end' }}
+          // Short on the screen, so adding the offset field does not wrap the row; the name says the rest.
+          aria-label="Next records, continuing each partition from its own offset"
+          title="Continues each partition from its own offset"
           onClick={() => onBrowse({ ...browse, at: resume })}
         >
-          Next records, continuing each partition from its own offset
+          Next records
         </Button>
       ) : null}
     </form>

@@ -1,4 +1,4 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.messages;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -106,6 +106,27 @@ public final class ColumnCatalogue {
                 null,
                 false,
                 "The message body as text. Every predicate over it is a scan."),
+        KEY(
+                "key",
+                Type.STRING,
+                Evaluation.SCAN,
+                null,
+                false,
+                "A log record's key as text. Only a partitioned log has one."),
+        PARTITION(
+                "partition",
+                Type.NUMBER,
+                Evaluation.SCAN,
+                null,
+                false,
+                "The partition a log record was read from. Only a partitioned log has one."),
+        OFFSET(
+                "offset",
+                Type.NUMBER,
+                Evaluation.SCAN,
+                null,
+                false,
+                "A log record's offset in its partition. Only a partitioned log has one."),
         OBSERVED_AT(
                 "observedAt",
                 Type.TIMESTAMP,
@@ -187,6 +208,16 @@ public final class ColumnCatalogue {
 
         public String description() {
             return description;
+        }
+
+        /** Whether only a partitioned log has this column: a queue's messages have no key, partition or offset. */
+        public boolean logOnly() {
+            return this == KEY || this == PARTITION || this == OFFSET;
+        }
+
+        /** Whether a log's browse and tail filter may use this column (ADR-0241). */
+        public boolean onLog() {
+            return logOnly() || this == BODY || this == TIMESTAMP || this == SIZE || this == MESSAGE_ID;
         }
     }
 

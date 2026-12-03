@@ -1,9 +1,9 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.messages;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import java.time.Instant;
 import java.util.Locale;
@@ -33,7 +33,14 @@ public class MessagePredicate {
      * What a residual predicate can see beyond the message itself: the target it was
      * read from, and the broker-time "now" a relative window resolves against.
      */
-    public record EvalContext(String subscription, String destination, String node, Instant now) {}
+    public record EvalContext(
+            String subscription, String destination, String node, Instant now, String key, Integer partition) {
+
+        /** A context for a message that is not a log record: it has no key and no partition. */
+        public EvalContext(String subscription, String destination, String node, Instant now) {
+            this(subscription, destination, node, now, null, null);
+        }
+    }
 
     public java.util.function.Predicate<BrowsedMessage> compile(Predicate predicate, EvalContext context) {
         if (predicate == null) {
@@ -122,7 +129,7 @@ public class MessagePredicate {
      * carrying regex metacharacters matches them literally rather than becoming a
      * different pattern than the operator wrote.
      */
-    static String likeToRegex(String pattern, Character escape) {
+    public static String likeToRegex(String pattern, Character escape) {
         StringBuilder out = new StringBuilder();
         boolean escaped = false;
         for (int i = 0; i < pattern.length(); i++) {
@@ -151,7 +158,7 @@ public class MessagePredicate {
     // ---- term resolution -----------------------------------------------
 
     /** The message's value for a term, or null when it has none. */
-    Object resolve(Term term, BrowsedMessage message, EvalContext context) {
+    public Object resolve(Term term, BrowsedMessage message, EvalContext context) {
         return switch (term) {
             case Term.ColumnTerm(var column) -> column(column, message, context);
             case Term.PropertyTerm(var name) -> property(name, message);
@@ -186,6 +193,9 @@ public class MessagePredicate {
             case MESSAGE_TYPE -> (long) message.type();
             case REPLY_TO -> message.replyTo();
             case BODY -> message.body();
+            case KEY -> context.key();
+            case PARTITION -> context.partition() == null ? null : (long) context.partition();
+            case OFFSET -> context.partition() == null ? null : message.messageId();
             // An observation column has no meaning against a live broker; the planner
             // rejects the query before it gets here, so this is a backstop.
             case OBSERVED_AT, LAST_SEEN_AT, ORIGIN, ORIG_DESTINATION, SOURCE_MESSAGE_ID -> null;

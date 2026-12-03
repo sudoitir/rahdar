@@ -55,7 +55,7 @@ class SchemaLintTest extends PostgresIntegrationTest {
                     Rule.COLUMN_TYPE,
                     "Spring Session's table, created in the shape its library expects"),
             new Allowed(
-                    "sql_query_ticket",
+                    "stream_ticket",
                     Rule.UUID_KEY_DEFAULT,
                     "a bearer handle: its random UUIDv4 is the credential, so the database never invents one"),
             new Allowed(

@@ -1,8 +1,8 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Evaluation;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Evaluation;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;

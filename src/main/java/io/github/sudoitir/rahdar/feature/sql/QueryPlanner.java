@@ -1,10 +1,12 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.PredicateText;
 import io.github.sudoitir.rahdar.feature.sql.PredicateSplitter.Split;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetRegistry.ClockOffset;
@@ -405,11 +407,11 @@ public class QueryPlanner {
             case Predicate.And(var parts) -> parts.stream().anyMatch(this::usesRelativeTime);
             case Predicate.Or(var parts) -> parts.stream().anyMatch(this::usesRelativeTime);
             case Predicate.Not(var inner) -> usesRelativeTime(inner);
-            case Predicate.Compare compare -> compare.value() instanceof QueryAst.Literal.RelativeTime;
-            case Predicate.In in -> in.values().stream().anyMatch(v -> v instanceof QueryAst.Literal.RelativeTime);
+            case Predicate.Compare compare -> compare.value() instanceof FilterAst.Literal.RelativeTime;
+            case Predicate.In in -> in.values().stream().anyMatch(v -> v instanceof FilterAst.Literal.RelativeTime);
             case Predicate.Between between ->
-                between.low() instanceof QueryAst.Literal.RelativeTime
-                        || between.high() instanceof QueryAst.Literal.RelativeTime;
+                between.low() instanceof FilterAst.Literal.RelativeTime
+                        || between.high() instanceof FilterAst.Literal.RelativeTime;
             case Predicate.IsNull _ -> false;
             case Predicate.Like _ -> false;
             case Predicate.Match _ -> false;

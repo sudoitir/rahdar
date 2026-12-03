@@ -155,7 +155,7 @@ describe('MessageDetailPanel', () => {
     renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
 
     expect(await screen.findByText('This payload was not decoded')).toBeInTheDocument();
-    expect(screen.getByText(/no schema id/)).toBeInTheDocument();
+    expect(screen.getByText(/does not start with a schema id/)).toBeInTheDocument();
     expect(screen.getByText('PPPPP')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Record' })).not.toBeInTheDocument();
     expect(screen.queryByText('{}')).not.toBeInTheDocument();
@@ -308,6 +308,85 @@ describe('MessageDetailPanel', () => {
     expect(within(screen.getByRole('group', { name: 'Integer properties' })).getByText('retries')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Long properties' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Body' })).toBeInTheDocument();
+  });
+
+  it("lists a log record's headers with how each is written and which one is masked", async () => {
+    mockDetail(
+      detail({
+        headers: [
+          { name: 'tenant', value: 'eu', encoding: 'TEXT', masked: false },
+          { name: 'trace', value: 'AQID', encoding: 'BASE64', masked: false },
+          { name: 'token', value: '[masked]', encoding: 'TEXT', masked: true },
+        ],
+      }),
+    );
+    renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+
+    const headers = await screen.findByRole('group', { name: 'Record headers' });
+    expect(within(headers).getByText('tenant')).toBeInTheDocument();
+    expect(within(headers).getByText('eu')).toBeInTheDocument();
+    expect(within(headers).getByText('Base64')).toBeInTheDocument();
+    expect(within(headers).getAllByText('Text')).toHaveLength(2);
+    expect(within(headers).getByText('Masked')).toBeInTheDocument();
+  });
+
+  it('shows a masked record key as masked, beside its marker', async () => {
+    mockDetail(
+      detail({
+        key: '[masked]',
+        keyEncoding: 'TEXT',
+        headers: [],
+        redactions: [
+          { location: 'HEADER', path: 'key', dataClass: 'EMAIL', label: 'email', action: 'REDACT', clear: false },
+        ],
+      }),
+    );
+    renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+    const envelope = await screen.findByRole('group', { name: 'Message headers' });
+    expect(within(envelope).getByText('Key')).toBeInTheDocument();
+    expect(within(envelope).getByText('[masked]')).toBeInTheDocument();
+    expect(within(envelope).getByText('Masked: email')).toBeInTheDocument();
+  });
+
+  it('says only what a log record has: no type, priority or expiry', async () => {
+    mockDetail(
+      detail({
+        node: null,
+        type: null,
+        durable: null,
+        priority: null,
+        expiration: null,
+        key: 'order-7',
+        keyEncoding: 'TEXT',
+        headers: [],
+        stringProperties: {},
+      }),
+    );
+    renderWithProviders(<MessageDetailPanel {...base} partition={3} messageId="146" />);
+    expect(await screen.findByRole('dialog', { name: 'Partition 3 · offset 146' })).toBeInTheDocument();
+    const record = await screen.findByRole('group', { name: 'Record' });
+    expect(within(record).getByText('Partition')).toBeInTheDocument();
+    expect(within(record).getByText('order-7')).toBeInTheDocument();
+    expect(screen.queryByText('Priority')).not.toBeInTheDocument();
+    expect(screen.queryByText('Durability')).not.toBeInTheDocument();
+  });
+
+  it('says a tombstone has nothing to decode, and a plain record does not borrow that sentence', async () => {
+    mockDetail(detail({ node: null, tombstone: true, body: null, decoded: { reason: 'no-schema-id' } }));
+    const { unmount } = renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+    expect(await screen.findByText('A tombstone has no value, so there is nothing to decode.')).toBeInTheDocument();
+    unmount();
+    mockDetail(detail({ node: null, tombstone: false, decoded: { reason: 'no-schema-id' } }));
+    renderWithProviders(<MessageDetailPanel {...base} messageId="147" />);
+    expect(await screen.findByText(/does not start with a schema id/)).toBeInTheDocument();
+    expect(screen.queryByText(/tombstone/i)).not.toBeInTheDocument();
+  });
+
+  it('shows no record headers section for a message that has none', async () => {
+    mockDetail(detail({ headers: [] }));
+    renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+    await screen.findByRole('heading', { level: 3, name: 'Headers' });
+    expect(screen.queryByRole('group', { name: 'Record headers' })).not.toBeInTheDocument();
   });
 
   it('holds the drawer open at its final size with a labelled status while the message loads', async () => {

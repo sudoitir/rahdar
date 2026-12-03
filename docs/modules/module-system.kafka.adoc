@@ -16,6 +16,7 @@
 * `i.g.s.r.s.k.KafkaOffsets`
 * `i.g.s.r.s.k.KafkaPartitionReads`
 * `i.g.s.r.s.k.KafkaRecordDecoder`
+* `i.g.s.r.s.k.KafkaRecordEncoder`
 * `i.g.s.r.s.k.KafkaReplication`
 * `i.g.s.r.s.k.KafkaSchemaBindings`
 * `i.g.s.r.s.k.KafkaSchemaRegistry`

@@ -1,14 +1,14 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.messages;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.sql.MessagePredicate.EvalContext;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Operator;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Operator;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate.EvalContext;
 import io.github.sudoitir.rahdar.platform.broker.BodyDecoder.Compression;
 import io.github.sudoitir.rahdar.platform.broker.BodyEncoding;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
@@ -349,5 +349,29 @@ class MessagePredicateTest {
     void matchRankHasNoValueOnABrokerMessage() {
         assertThat(predicate.resolve(new Term.MatchRank(), message("x"), CONTEXT))
                 .isNull();
+    }
+
+    @Test
+    void aLogsKeyPartitionAndOffsetAreColumns() {
+        EvalContext onLog = new EvalContext("orders", "orders", "n", NOW, "order-7", 2);
+
+        assertThat(predicate.matches(eq(col(Column.KEY), new Literal.Str("order-7")), message("x"), onLog))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.PARTITION), new Literal.Num(2, true)), message("x"), onLog))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.OFFSET), new Literal.Num(42, true)), message("x"), onLog))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.PARTITION), new Literal.Num(3, true)), message("x"), onLog))
+                .isFalse();
+    }
+
+    @Test
+    void aRecordWithNoKeyHasNoKeyToCompare() {
+        EvalContext keyless = new EvalContext("orders", "orders", "n", NOW, null, 0);
+
+        assertThat(predicate.matches(eq(col(Column.KEY), new Literal.Str("a")), message("x"), keyless))
+                .isFalse();
+        assertThat(predicate.matches(new Predicate.IsNull(col(Column.KEY), false), message("x"), keyless))
+                .isTrue();
     }
 }

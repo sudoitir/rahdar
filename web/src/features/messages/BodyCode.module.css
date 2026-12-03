@@ -1,0 +1,21 @@
+/* The scroller is the labelled, focusable box; the highlighter inside only colours the text and never scrolls. */
+.scroller {
+  max-block-size: 24rem;
+  overflow: auto;
+  border: 1px solid var(--as-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--as-code-bg);
+}
+
+.scroller:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.code {
+  display: block;
+  inline-size: fit-content;
+  min-inline-size: 100%;
+  white-space: pre;
+  background: transparent;
+}

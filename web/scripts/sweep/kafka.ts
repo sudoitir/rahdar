@@ -29,6 +29,20 @@ export async function clickShown(page: Page, name: string) {
 }
 export const dialogOf = (page: Page) => page.getByRole('dialog');
 
+/** Opens the produce dialog of the topic's message page. */
+const openProduce = async (page: Page) => {
+  await press(page, 'Produce');
+  await dialogOf(page).waitFor();
+};
+
+/** Types a record's value and asks for its preview, which is drawn before the capture. */
+const previewRecord = async (page: Page) => {
+  await dialogOf(page).getByRole('textbox', { name: 'Value content' }).fill('{"order":1042}');
+  await press(page, 'Preview');
+  await dialogOf(page).getByRole('group', { name: 'Record preview' }).waitFor();
+  await page.waitForTimeout(300);
+};
+
 /** The seeded subscriptions the browse and purge captures open: a group on a topic is addressed by its whole id. */
 const subscription = (group: string, topic: string) => encodeURIComponent(`kafka.group-topic/${group}/${topic}`);
 
@@ -915,6 +929,100 @@ export const KAFKA_ROUTES: RouteSpec[] = [
         act: async (page) => {
           await page.getByRole('row').nth(1).click();
           await dialogOf(page).waitFor();
+        },
+      },
+      {
+        // The seed writes no headers, so the record's own answer is put in place with three: text, base64 and a masked one.
+        id: 'record-open-with-headers-stub',
+        act: async (page) => {
+          await page.route(
+            (url) => /\/messages\/\d+$/.test(url.pathname),
+            async (route) => {
+              if (route.request().method() !== 'GET') return route.fallback();
+              const response = await route.fetch();
+              const body = (await response.json()) as Record<string, unknown>;
+              await route.fulfill({
+                response,
+                json: {
+                  ...body,
+                  headers: [
+                    { name: 'tenant', value: 'eu-west', encoding: 'TEXT', masked: false },
+                    { name: 'trace', value: 'AQIDBA==', encoding: 'BASE64', masked: false },
+                    { name: 'authorization', value: '[masked]', encoding: 'TEXT', masked: true },
+                  ],
+                },
+              });
+            },
+          );
+          await page.getByRole('row').nth(1).click();
+          await dialogOf(page).waitFor();
+          await dialogOf(page).getByRole('group', { name: 'Record headers' }).waitFor();
+        },
+      },
+      { id: 'produce-empty', act: openProduce },
+      {
+        id: 'produce-preview',
+        act: async (page) => {
+          await openProduce(page);
+          await previewRecord(page);
+        },
+      },
+      {
+        // The topic changed between the preview and the write: the write is refused and the preview must be taken again.
+        id: 'produce-stale-stub',
+        act: async (page) => {
+          await stubCall(page, 'POST', /\/messages\/produce$/, 412, {
+            title: 'Precondition failed',
+            status: 412,
+            detail: 'The topic or its schema changed.',
+          });
+          await openProduce(page);
+          await previewRecord(page);
+          await holdConfirm(page, 'Produce 1 record to orders');
+        },
+        expectedStatus: [412],
+      },
+      {
+        id: 'filter-scan',
+        act: async (page) => {
+          await exact(page, 'Filter (SQL WHERE)').fill('size > 0');
+          await page.getByText('What the filter read').waitFor();
+          await settle(page);
+        },
+      },
+      {
+        id: 'filter-empty',
+        act: async (page) => {
+          await exact(page, 'Filter (SQL WHERE)').fill(`key = '${NO_MATCH}'`);
+          await page.getByText('No record in the scanned range matched').waitFor();
+          await settle(page);
+        },
+      },
+      {
+        id: 'filter-invalid',
+        act: async (page) => {
+          await exact(page, 'Filter (SQL WHERE)').fill('size >');
+          await page.getByText('The filter was not applied').waitFor();
+          await settle(page);
+        },
+        expectedStatus: [400],
+      },
+      {
+        id: 'follow-running',
+        act: async (page) => {
+          await page.getByRole('switch', { name: 'Follow' }).click();
+          await page.getByText('Following live').waitFor();
+          await settle(page);
+        },
+      },
+      {
+        id: 'follow-paused',
+        act: async (page) => {
+          await page.getByRole('switch', { name: 'Follow' }).click();
+          await page.getByText('Following live').waitFor();
+          await press(page, 'Pause');
+          await page.getByText(/^Paused/).waitFor();
+          await settle(page);
         },
       },
     ],

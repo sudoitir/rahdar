@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;

@@ -148,6 +148,12 @@ class ResourceCheckCoverageTest {
             Map.entry(
                     "feature.rr.QueueTargetResolver",
                     "the request-reply sampler's own lookup; no caller names a queue"),
+            Map.entry(
+                    "feature.messages.FilterGovernance.forEvaluation",
+                    "masks a record already read for a caller whose access to the topic the browse or tail checked first"),
+            Map.entry(
+                    "feature.messages.FilterGovernance.governedKey",
+                    "masks a record key already read for a caller whose access to the topic the browse or tail checked"),
             Map.entry("feature.rr.ReplyDestinationResolver", "matches a declared reply pattern for the sampler"),
             Map.entry("feature.rr.RrMetrics.recordCompletion", "records a latency the sampler observed"),
             Map.entry("feature.rr.RrSamplerHealth", "the sampler's own health record"),

@@ -1,11 +1,12 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Order;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Bound;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
@@ -284,6 +285,8 @@ public class IndexQueryExecutor {
             case ORIGIN -> "origin";
             case ORIG_DESTINATION -> "orig_destination";
             case SOURCE_MESSAGE_ID -> "source_message_id";
+            // The parser refuses these in a console query: they belong to a log's browse and follow.
+            case KEY, PARTITION, OFFSET -> throw new IllegalStateException(column.sqlName() + " is not indexed");
         };
     }
 

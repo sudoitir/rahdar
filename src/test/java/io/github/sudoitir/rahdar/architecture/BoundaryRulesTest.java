@@ -44,6 +44,20 @@ class BoundaryRulesTest {
      */
     private static final String SQL_TAIL = Pattern.quote(ROOT + ".feature.sql.web.SqlStreamController") + "(\\$.*)?";
 
+    /** The log tail is the other per-request stream: a ticket-opened stream of its own, not the cluster's broadcast. */
+    /** Reports a refused caller of a tail as an error frame, so it names the security exception it catches. */
+    private static final String LOG_TAILS = Pattern.quote(ROOT + ".feature.messages.LogTails") + "(\\$.*)?";
+
+    /**
+     * The estate overview reads the held requests the caller may decide, and the approval kernel refuses a caller with
+     * no account (an API key) with Spring's access exception. The overview catches it to show no items, as the
+     * method-security annotations cannot express "none for this caller".
+     */
+    private static final String ESTATE_OVERVIEW =
+            Pattern.quote(ROOT + ".feature.estate.EstateOverviewService") + "(\\$.*)?";
+
+    private static final String LOG_TAIL = Pattern.quote(ROOT + ".feature.messages.web.LogTailController") + "(\\$.*)?";
+
     @Test
     void featuresUseOnlyMethodSecurityFromSpringSecurity() {
         noClasses()
@@ -56,6 +70,10 @@ class BoundaryRulesTest {
                         ROOT + ".feature.apitokens..")
                 .and()
                 .haveNameNotMatching(SQL_TAIL)
+                .and()
+                .haveNameNotMatching(LOG_TAILS)
+                .and()
+                .haveNameNotMatching(ESTATE_OVERVIEW)
                 .should()
                 .dependOnClassesThat(resideInAPackage("org.springframework.security..")
                         .and(not(resideInAPackage("org.springframework.security.access.prepost.."))))
@@ -164,6 +182,8 @@ class BoundaryRulesTest {
                 .resideOutsideOfPackage(ROOT + ".kernel.stream..")
                 .and()
                 .haveNameNotMatching(SQL_TAIL)
+                .and()
+                .haveNameNotMatching(LOG_TAIL)
                 .should()
                 .dependOnClassesThat()
                 .areAssignableTo(SseEmitter.class)

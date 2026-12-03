@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SqlQueryTicketView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyView;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
+import io.github.sudoitir.rahdar.kernel.stream.StreamTickets;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import java.time.Instant;
 import java.util.UUID;
@@ -36,11 +37,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SqlController {
 
+    /** What a ticket from {@code /sql/query} stands for: a query to run once, or to run and follow. */
+    static final String KIND_QUERY = "sql.query";
+
+    static final String KIND_TAIL = "sql.tail";
+
     private final SqlConsoleService console;
     private final MessageVerifier verifier;
     private final SqlViewMapper mapper;
     private final ResourceIdTexts ids;
-    private final SqlQueryTickets tickets;
+    private final StreamTickets tickets;
 
     /** Parse, validate and cost a query without running it. */
     @PostMapping("/plan")
@@ -60,7 +66,11 @@ public class SqlController {
     @PostMapping("/query")
     public SqlQueryTicketView query(@PathVariable UUID clusterId, @RequestBody SqlExecuteRequest request) {
         console.plan(clusterId, request.sql());
-        UUID id = tickets.issue(clusterId, request.sql(), Boolean.TRUE.equals(request.tail()), tickets.currentOwner());
+        UUID id = tickets.issue(
+                clusterId,
+                Boolean.TRUE.equals(request.tail()) ? KIND_TAIL : KIND_QUERY,
+                request.sql(),
+                tickets.currentOwner());
         return new SqlQueryTicketView(id, Instant.now().plusSeconds(60).toString());
     }
 

@@ -21,15 +21,19 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageRet
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.HeaderView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageDetailView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessagePageView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageSummaryView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.PartitionResume;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ScanRange;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ScanView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -51,6 +55,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
+import io.github.sudoitir.rahdar.platform.broker.BrowsedMessages;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.BulkResult;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
@@ -63,12 +68,14 @@ import io.github.sudoitir.rahdar.platform.broker.SendNames;
 import io.github.sudoitir.rahdar.platform.broker.SentMessages;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
 import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
 import io.github.sudoitir.rahdar.platform.governance.GovernContext;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews;
 import io.github.sudoitir.rahdar.platform.governance.GovernedMessage;
+import io.github.sudoitir.rahdar.platform.governance.Location;
 import io.github.sudoitir.rahdar.platform.governance.MessageContent;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
@@ -114,10 +121,13 @@ public class MessageService {
     private static final String BROWSE_CAPABILITY = "messages.browse";
     private static final String LOG_NOTE =
             "A log is read by offset: its size is its end offset less its start, and compaction leaves gaps.";
+    private static final String DIALECT_RAHDAR = "rahdar";
+    private static final String DIALECT_SELECTOR = "selector";
     private static final String STREAM_NOTE = "A stream is read by offset; reading never removes a message.";
 
     private static final String CORRELATION_ID = "correlationId";
     private static final String GROUP_ID = "groupId";
+    static final String KEY_HEADER = "key";
 
     private final QueueLocator queueLocator;
     private final ClusterDirectory brokerNodes;
@@ -133,6 +143,9 @@ public class MessageService {
     private final OperationGate gate;
     private final SystemExtensions extensions;
     private final WholeClusterPurge wholeClusterPurge;
+    private final LogFilterScan logFilter;
+    private final MessageProperties properties;
+    private final ClusterKinds kinds;
 
     /** Resolved (node, address, routingType) for a queue name on a cluster. */
     record ResolvedQueue(ClusterNode node, String address, String routingType) {}
@@ -213,7 +226,9 @@ public class MessageService {
                 result.truncated()
                         ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
                                 + " MB budget: ask for a smaller page to see every message."
-                        : null);
+                        : null,
+                DIALECT_SELECTOR,
+                null);
     }
 
     // ---- browse a partition of a log --------------------------------------
@@ -267,7 +282,7 @@ public class MessageService {
      */
     public MessagePageView browseLog(
             UUID clusterId, ResourceId log, LogStart from, String at, String filter, int requestedSize) {
-        return browseEvery(clusterId, log, from, at, filter, requestedSize);
+        return browseEvery(clusterId, log, false, from, at, filter, requestedSize);
     }
 
     /**
@@ -284,13 +299,32 @@ public class MessageService {
     public MessagePageView browseSubscriptionLog(
             UUID clusterId, ResourceId subscription, LogStart from, String at, String filter, int requestedSize) {
         BacklogBreakdown.Breakdown breakdown = subscriptionLog(clusterId, subscription);
-        return browseEvery(clusterId, breakdown.destination(), from, at, filter, requestedSize);
+        return browseEvery(clusterId, breakdown.destination(), true, from, at, filter, requestedSize);
     }
 
     /** One record of the log a group's subscription reads. */
     public MessageDetailView detailSubscriptionLog(
             UUID clusterId, ResourceId subscription, int partition, long offset) {
-        return detailLog(clusterId, subscriptionLog(clusterId, subscription).destination(), partition, offset);
+        ResourceId topic = subscriptionLog(clusterId, subscription).destination();
+        return detailLog(clusterId, topic, partition, offset, ResourceRef.destination(topic.name()), true);
+    }
+
+    /**
+     * The topic a record is read from. Read directly, a topic the caller may not read is not found, as any resource
+     * they cannot see is. Read through a group's subscription the caller can see, whose read was already authorised,
+     * the topic is named on the page, so a topic they may not read is refused honestly: 403 naming the permission
+     * they lack, not a not-found claiming the topic does not exist.
+     */
+    private void requireTopicRead(UUID clusterId, ResourceId log, boolean viaSubscription) {
+        try {
+            clusterAccess.requireResource(
+                    clusterId, ResourceRef.destination(log.name()), MessagePermissions.MESSAGE_READ);
+        } catch (NotFoundException e) {
+            if (viaSubscription) {
+                throw new ResourceForbiddenException(Permissions.DESTINATION_READ, "destination", log.name());
+            }
+            throw e;
+        }
     }
 
     /** The subscription's breakdown, which names the destination whose log it reads; the caller may read both. */
@@ -320,7 +354,7 @@ public class MessageService {
                 from,
                 filter,
                 requestedSize,
-                new LogRead(null, ResourceRef.subscription(stream.name()), STREAM_NOTE, false));
+                new LogRead(null, ResourceRef.subscription(stream.name()), STREAM_NOTE, false, false));
     }
 
     /** One record of a stream, expanded. */
@@ -343,7 +377,7 @@ public class MessageService {
                 from,
                 filter,
                 requestedSize,
-                new LogRead(through, ResourceRef.destination(log.name()), LOG_NOTE, true));
+                new LogRead(through, ResourceRef.destination(log.name()), LOG_NOTE, true, true));
     }
 
     private static String overCap(Object estimate, Object cap) {
@@ -355,7 +389,11 @@ public class MessageService {
      * needs, the note it carries and whether uncommitted records are hidden.
      */
     private record LogRead(
-            BacklogBreakdown.Breakdown through, ResourceRef readOf, String note, boolean uncommittedHidden) {}
+            BacklogBreakdown.Breakdown through,
+            ResourceRef readOf,
+            String note,
+            boolean uncommittedHidden,
+            boolean rahdarFilter) {}
 
     private MessagePageView browseLog(
             UUID clusterId,
@@ -366,15 +404,22 @@ public class MessageService {
             int requestedSize,
             LogRead read) {
         BacklogBreakdown.Breakdown through = read.through();
-        clusterAccess.requireResource(clusterId, read.readOf(), MessagePermissions.MESSAGE_READ);
+        if (through != null) {
+            requireTopicRead(clusterId, log, true);
+        } else {
+            clusterAccess.requireResource(clusterId, read.readOf(), MessagePermissions.MESSAGE_READ);
+        }
         rejectFuture(from);
+        if (read.rahdarFilter() && filter != null && !filter.isBlank()) {
+            return browseFilteredPartition(clusterId, log, partition, from, filter, requestedSize, read);
+        }
         int size = Math.min(requestedSize, BROKER_PAGE_CAP);
         LogBounds.Bounds bounds = extensions.require(clusterId, LogBounds.class).of(clusterId, log, partition);
         PartitionRead readPartition = readPartition(clusterId, log, partition, bounds, from, filter, size);
         LogPage page = readPartition.page();
         GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
         List<GovernedMessage> governed = page.records().stream()
-                .map(r -> contentPolicy.govern(context, content(r.message())))
+                .map(r -> contentPolicy.govern(context, content(r.message(), r.key())))
                 .toList();
         List<MessageSummaryView> rows = new ArrayList<>(governed.size());
         for (int i = 0; i < governed.size(); i++) {
@@ -415,7 +460,9 @@ public class MessageService {
                                         .orElse(null),
                         null),
                 page.truncated(),
-                notice);
+                notice,
+                read.rahdarFilter() ? DIALECT_RAHDAR : DIALECT_SELECTOR,
+                null);
     }
 
     /**
@@ -423,12 +470,21 @@ public class MessageService {
      * each from; the others are finished. The order and the resume cursor are {@link LogMerge}'s.
      */
     private MessagePageView browseEvery(
-            UUID clusterId, ResourceId log, LogStart from, String at, String filter, int requestedSize) {
+            UUID clusterId,
+            ResourceId log,
+            boolean viaSubscription,
+            LogStart from,
+            String at,
+            String filter,
+            int requestedSize) {
         // A group's subscription is authorised before this is called. The topic itself is authorised either way.
-        clusterAccess.requireResource(clusterId, ResourceRef.destination(log.name()), MessagePermissions.MESSAGE_READ);
+        requireTopicRead(clusterId, log, viaSubscription);
         LogMerge.Continuation continuation = LogMerge.resume(at);
         if (!continuation.continued()) {
             rejectFuture(from);
+        }
+        if (filter != null && !filter.isBlank()) {
+            return browseFilteredEvery(clusterId, log, from, continuation, filter, requestedSize);
         }
         int size = Math.min(requestedSize, BROKER_PAGE_CAP);
         Map<Integer, LogBounds.Bounds> partitions =
@@ -463,7 +519,7 @@ public class MessageService {
         List<MessageSummaryView> rows = new ArrayList<>(window.records().size());
         for (LogMerge.Tagged tagged : window.records()) {
             LogPage.LogRecord record = tagged.record();
-            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message()));
+            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message(), record.key()));
             governed.add(governedMessage);
             rows.add(toSummary(
                     record.message(),
@@ -492,7 +548,164 @@ public class MessageService {
                 null,
                 new LogView(null, 0, 0, null, moved, true, null, resume),
                 truncated,
-                notice);
+                notice,
+                DIALECT_RAHDAR,
+                null);
+    }
+
+    /**
+     * One partition read through a filter (ADR-0241): the SQL WHERE dialect, evaluated by Rahdar over the records it
+     * reads, from the requested start until a page of matches or the scan cap. The filter is parsed and guarded
+     * before any record is read.
+     */
+    private MessagePageView browseFilteredPartition(
+            UUID clusterId,
+            ResourceId log,
+            int partition,
+            LogStart from,
+            String filter,
+            int requestedSize,
+            LogRead read) {
+        int size = Math.min(requestedSize, BROKER_PAGE_CAP);
+        FilterAst.Predicate where = logFilter.parse(clusterId, log.name(), filter);
+        LogBounds.Bounds bounds = extensions.require(clusterId, LogBounds.class).of(clusterId, log, partition);
+        boolean moved = from.kind() == LogStart.Kind.OFFSET && from.offset() < bounds.start();
+        GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
+        LogFilterScan.Result result = logFilter.scan(
+                clusterId,
+                log,
+                where,
+                context.clearAccess(),
+                Map.of(
+                        partition,
+                        new LogFilterScan.Cursor(filteredStart(clusterId, log, partition, bounds, from), bounds.end())),
+                size);
+        LogFilterScan.Cursor next = result.unfinished().get(partition);
+        Long subscriptionPosition = read.through() == null
+                ? null
+                : read.through().partitions().stream()
+                        .filter(p -> p.partition() == partition)
+                        .map(BacklogBreakdown.PartitionLag::committed)
+                        .filter(Objects::nonNull)
+                        .findFirst()
+                        .orElse(null);
+        return filteredPage(
+                clusterId,
+                log,
+                result,
+                size,
+                read.note(),
+                new LogView(
+                        partition,
+                        bounds.start(),
+                        bounds.end(),
+                        next == null ? null : next.next(),
+                        moved,
+                        read.uncommittedHidden(),
+                        subscriptionPosition,
+                        null));
+    }
+
+    /** Every partition read through a filter, round-robin, with the scan cap shared between them. */
+    private MessagePageView browseFilteredEvery(
+            UUID clusterId,
+            ResourceId log,
+            LogStart from,
+            LogMerge.Continuation continuation,
+            String filter,
+            int requestedSize) {
+        int size = Math.min(requestedSize, BROKER_PAGE_CAP);
+        FilterAst.Predicate where = logFilter.parse(clusterId, log.name(), filter);
+        Map<Integer, LogBounds.Bounds> partitions =
+                extensions.require(clusterId, LogBounds.class).partitions(clusterId, log);
+        Map<Integer, LogFilterScan.Cursor> cursors = new LinkedHashMap<>();
+        boolean moved = false;
+        for (var entry : partitions.entrySet()) {
+            LogBounds.Bounds bounds = entry.getValue();
+            if (continuation.continued()) {
+                LogMerge.Placed placed = continuation.places().get(entry.getKey());
+                if (placed != null) {
+                    long end = placed.end() == null ? bounds.end() : Math.min(placed.end(), bounds.end());
+                    cursors.put(
+                            entry.getKey(), new LogFilterScan.Cursor(Math.max(placed.offset(), bounds.start()), end));
+                }
+                continue;
+            }
+            moved |= from.kind() == LogStart.Kind.OFFSET && from.offset() < bounds.start();
+            cursors.put(
+                    entry.getKey(),
+                    new LogFilterScan.Cursor(
+                            filteredStart(clusterId, log, entry.getKey(), bounds, from), bounds.end()));
+        }
+        GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
+        LogFilterScan.Result result = logFilter.scan(clusterId, log, where, context.clearAccess(), cursors, size);
+        List<PartitionResume> resume = result.unfinished().entrySet().stream()
+                .map(e -> new PartitionResume(
+                        e.getKey(), e.getValue().next(), e.getValue().end()))
+                .toList();
+        return filteredPage(
+                clusterId, log, result, size, LOG_NOTE, new LogView(null, 0, 0, null, moved, true, null, resume));
+    }
+
+    /** Where a filtered scan of a partition starts, for the start the operator asked for. */
+    private long filteredStart(UUID clusterId, ResourceId log, int partition, LogBounds.Bounds bounds, LogStart from) {
+        return switch (from.kind()) {
+            case EARLIEST -> bounds.start();
+            case OFFSET -> Math.clamp(from.offset(), bounds.start(), bounds.end());
+            // The newest records: the scan reads forward from where the cap's worth of records ends at the log's end.
+            case LATEST -> Math.max(bounds.start(), bounds.end() - properties.logFilterScanCap());
+            case TIME -> {
+                LogPage first =
+                        messages.browseLog(clusterId, log, partition, new Position.AtTime(from.time()), 1, null);
+                yield first.records().isEmpty()
+                        ? bounds.end()
+                        : first.records().getFirst().message().messageId();
+            }
+        };
+    }
+
+    /** The governed rows of a filtered scan, and what it read. */
+    private MessagePageView filteredPage(
+            UUID clusterId, ResourceId log, LogFilterScan.Result result, int size, String note, LogView logView) {
+        GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
+        List<GovernedMessage> governed = new ArrayList<>(result.matches().size());
+        List<MessageSummaryView> rows = new ArrayList<>(result.matches().size());
+        for (LogMerge.Tagged tagged : result.matches()) {
+            LogPage.LogRecord record = tagged.record();
+            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message(), record.key()));
+            governed.add(governedMessage);
+            rows.add(toSummary(
+                    record.message(),
+                    governedMessage,
+                    record.tombstone(),
+                    record.key(),
+                    record.keyEncoding(),
+                    tagged.partition()));
+        }
+        clearViews.recordClear(context, "DESTINATION", log.name(), governed);
+        String notice = !result.exhausted() && rows.size() < size
+                ? "The scan stopped at its cap of " + properties.logFilterScanCap()
+                        + " records before it found a page of matches. More records may match: continue to read on."
+                : null;
+        return new MessagePageView(
+                rows,
+                1,
+                size,
+                null,
+                !result.exhausted(),
+                note,
+                null,
+                logView,
+                false,
+                notice,
+                DIALECT_RAHDAR,
+                new ScanView(
+                        result.scanned(),
+                        rows.size(),
+                        result.exhausted(),
+                        result.ranges().stream()
+                                .map(r -> new ScanRange(r.partition(), r.from(), r.to()))
+                                .toList()));
     }
 
     /** Why a merged page is empty or could not place a record, when the rows alone would not say it. */
@@ -809,7 +1022,16 @@ public class MessageService {
 
     private MessageDetailView detailLog(
             UUID clusterId, ResourceId log, int partition, long offset, ResourceRef readOf) {
-        clusterAccess.requireResource(clusterId, readOf, MessagePermissions.MESSAGE_READ);
+        return detailLog(clusterId, log, partition, offset, readOf, false);
+    }
+
+    private MessageDetailView detailLog(
+            UUID clusterId, ResourceId log, int partition, long offset, ResourceRef readOf, boolean viaSubscription) {
+        if (viaSubscription) {
+            requireTopicRead(clusterId, log, true);
+        } else {
+            clusterAccess.requireResource(clusterId, readOf, MessagePermissions.MESSAGE_READ);
+        }
         LogPage page = messages.browseLog(
                 clusterId,
                 log,
@@ -822,9 +1044,9 @@ public class MessageService {
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("record", offset));
         GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
-        GovernedMessage governed = contentPolicy.govern(context, content(record.message()));
+        GovernedMessage governed = contentPolicy.govern(context, content(record.message(), record.key()));
         clearViews.recordClear(context, "MESSAGE", log.name() + "/" + partition + "/" + offset, List.of(governed));
-        return toDetail(record.message(), governed, null, record.tombstone(), record.key(), record.keyEncoding());
+        return toDetail(record.message(), governed, null, record.tombstone(), record.key(), record.keyEncoding(), true);
     }
 
     /** An action request that moves into the queue of this name, for a caller that holds names rather than ids. */
@@ -933,6 +1155,9 @@ public class MessageService {
      */
     public Attempt<Outcome> sendById(
             UUID clusterId, ResourceId target, ResourceClass resourceClass, SendMessageRequest req, boolean dryRun) {
+        if (kinds.partitioned(clusterId, target.kind().value())) {
+            throw SendIsNotProduceException.forTopic(target.name());
+        }
         boolean queue = resourceClass == ResourceClass.SUBSCRIPTION;
         if (queue && req.routingKey() != null) {
             throw new IllegalArgumentException(
@@ -1576,6 +1801,39 @@ public class MessageService {
      * The broker's message in the policy's neutral shape: its identifying headers and every property.
      * Shared with the SQL console, which governs the same messages.
      */
+    /**
+     * A log record in the policy's shape: the record's key joins the headers under the name {@code key}, so a rule
+     * that classifies it masks it like a header, in every view of the record.
+     */
+    public static MessageContent content(BrowsedMessage m, String key) {
+        MessageContent base = content(m);
+        if (key == null) {
+            return base;
+        }
+        Map<String, String> headers = new HashMap<>(base.headers());
+        headers.put(KEY_HEADER, key);
+        return new MessageContent(
+                headers,
+                base.properties(),
+                base.body(),
+                base.base64(),
+                base.contentType(),
+                base.decoded(),
+                base.decodedKey());
+    }
+
+    /** The key as the caller may see it: its marker when a rule masks it, and text then, whatever it was. */
+    static String shownKey(GovernedMessage g, String key) {
+        return key == null ? null : g.headers().getOrDefault(KEY_HEADER, key);
+    }
+
+    static String shownKeyEncoding(GovernedMessage g, String key, BodyEncoding keyEncoding) {
+        if (key == null || keyEncoding == null) {
+            return null;
+        }
+        return key.equals(shownKey(g, key)) ? keyEncoding.name() : BodyEncoding.TEXT.name();
+    }
+
     public static MessageContent content(BrowsedMessage m) {
         Map<String, String> headers = new HashMap<>();
         headers.put(CORRELATION_ID, m.correlationId());
@@ -1598,7 +1856,7 @@ public class MessageService {
                 m.decodedKey());
     }
 
-    private static MessageSummaryView toSummary(
+    static MessageSummaryView toSummary(
             BrowsedMessage m,
             GovernedMessage g,
             boolean tombstone,
@@ -1606,24 +1864,47 @@ public class MessageService {
             BodyEncoding keyEncoding,
             Integer partition) {
         String body = g.body();
+        // A queue message has a type, a priority, durability and an expiry; a record of a log has none of them.
+        boolean log = partition != null;
         return new MessageSummaryView(
                 String.valueOf(m.messageId()),
-                m.type(),
-                m.durable(),
-                m.priority(),
+                log ? null : Integer.valueOf(m.type()),
+                log ? null : Boolean.valueOf(m.durable()),
+                log ? null : Integer.valueOf(m.priority()),
                 producedAt(m),
-                m.expiration(),
+                log ? null : Long.valueOf(m.expiration()),
                 m.size(),
                 g.headers().get(GROUP_ID),
                 g.headers().get(CORRELATION_ID),
                 preview(body),
                 m.bodyTruncated(),
-                m.propertyCount(),
+                partition == null ? m.propertyCount() : 0,
                 GovernanceViews.redactions(g),
                 tombstone,
-                key,
-                keyEncoding == null ? null : keyEncoding.name(),
-                partition);
+                shownKey(g, key),
+                shownKeyEncoding(g, key, keyEncoding),
+                partition,
+                partition == null ? 0 : headersOf(m, g).size(),
+                partition == null ? null : headersOf(m, g),
+                partition == null ? null : g.decoded(),
+                partition == null ? null : g.decodedKey());
+    }
+
+    /** A log record's headers: the governed properties the driver did not write, with whether a rule masked each. */
+    static List<HeaderView> headersOf(BrowsedMessage m, GovernedMessage g) {
+        return BrowsedMessages.headers(m, g.properties()).stream()
+                .map(h -> {
+                    boolean masked = g.redactions().stream()
+                            .anyMatch(r -> r.location() == Location.PROPERTY
+                                    && h.name().equals(r.path())
+                                    && !r.clear());
+                    return new HeaderView(
+                            h.name(),
+                            h.value(),
+                            masked ? BodyEncoding.TEXT.name() : h.encoding().name(),
+                            masked);
+                })
+                .toList();
     }
 
     /** When the producer stamped the message, or null: a message with no time is not one from 1970. */
@@ -1639,18 +1920,28 @@ public class MessageService {
     }
 
     private static MessageDetailView toDetail(BrowsedMessage m, GovernedMessage g, UUID node) {
-        return toDetail(m, g, node, false, null, null);
+        return toDetail(m, g, node, false, null, null, false);
     }
 
     private static MessageDetailView toDetail(
-            BrowsedMessage m, GovernedMessage g, UUID node, boolean tombstone, String key, BodyEncoding keyEncoding) {
+            BrowsedMessage m,
+            GovernedMessage g,
+            UUID node,
+            boolean tombstone,
+            String key,
+            BodyEncoding keyEncoding,
+            boolean log) {
         // A masked value is a marker string whatever its original type, so it is listed with the strings.
         Map<String, String> strings = new LinkedHashMap<>();
         Map<String, Long> ints = new LinkedHashMap<>();
         Map<String, Long> longs = new LinkedHashMap<>();
         Map<String, Double> doubles = new LinkedHashMap<>();
         Map<String, Boolean> booleans = new LinkedHashMap<>();
+        // A log record's headers are listed on their own, so the typed maps stay for a queue's properties.
         g.properties().forEach((name, value) -> {
+            if (log) {
+                return;
+            }
             switch (value) {
                 case Long l when m.intProperties().containsKey(name) -> ints.put(name, l);
                 case Long l when m.longProperties().containsKey(name) -> longs.put(name, l);
@@ -1661,11 +1952,11 @@ public class MessageService {
         });
         return new MessageDetailView(
                 String.valueOf(m.messageId()),
-                m.type(),
-                m.durable(),
-                m.priority(),
+                log ? null : Integer.valueOf(m.type()),
+                log ? null : Boolean.valueOf(m.durable()),
+                log ? null : Integer.valueOf(m.priority()),
                 producedAt(m),
-                m.expiration(),
+                log ? null : Long.valueOf(m.expiration()),
                 m.size(),
                 g.headers().get(GROUP_ID),
                 g.headers().get(CORRELATION_ID),
@@ -1685,9 +1976,10 @@ public class MessageService {
                 GovernanceViews.redactions(g),
                 GovernanceViews.withheld(g),
                 tombstone,
-                key,
-                keyEncoding == null ? null : keyEncoding.name(),
+                shownKey(g, key),
+                shownKeyEncoding(g, key, keyEncoding),
                 g.decoded(),
-                g.decodedKey());
+                g.decodedKey(),
+                log ? headersOf(m, g) : List.of());
     }
 }

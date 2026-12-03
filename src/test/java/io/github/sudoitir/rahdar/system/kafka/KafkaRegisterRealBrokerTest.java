@@ -7,6 +7,7 @@ import static org.awaitility.Awaitility.await;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException;
 import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessagePageView;
@@ -285,7 +286,7 @@ class KafkaRegisterRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aPartitionOfATopicIsBrowsedByOffsetAndTimeAndAFilterIsRefusedWithTheDriversReason() throws Exception {
+    void aPartitionOfATopicIsBrowsedByOffsetAndTimeAndAFilterIsAppliedByRahdar() throws Exception {
         UUID id = ((Attempt.Ok<ClusterDetail>) service.register(request("browse", kafka.getBootstrapServers())))
                 .value()
                 .id();
@@ -345,9 +346,14 @@ class KafkaRegisterRealBrokerTest extends PostgresIntegrationTest {
                 .hasSize(6);
         assertThat(messages.detailLog(id, log, 0, 2).body()).isEqualTo("v2");
         MessageService.LogStart earliest = MessageService.LogStart.parse("earliest", null);
+        // Kafka cannot filter where it keeps records, so Rahdar reads them and applies the SQL WHERE, and says so.
+        var filtered = messages.browseLog(id, log, 0, earliest, "body = 'v2'", 10);
+        assertThat(filtered.data()).extracting(row -> row.position()).containsExactly("2");
+        assertThat(filtered.filterDialect()).isEqualTo("rahdar");
+        assertThat(filtered.scan().scanned()).isEqualTo(6);
+        assertThat(filtered.scan().exhausted()).isTrue();
         assertThatThrownBy(() -> messages.browseLog(id, log, 0, earliest, "header.x = 1", 10))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("cannot filter");
+                .isInstanceOf(FilterSyntaxException.class);
     }
 
     @Test

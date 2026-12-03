@@ -1,7 +1,8 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
-import io.github.sudoitir.rahdar.feature.sql.MessagePredicate.EvalContext;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate.EvalContext;
 import io.github.sudoitir.rahdar.feature.sql.PredicateSplitter.Split;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
@@ -35,8 +36,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -53,7 +54,6 @@ import org.springframework.stereotype.Component;
  * say it is bounded is read as a complete one.
  */
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class BrokerQueryExecutor {
 
@@ -67,6 +67,38 @@ public class BrokerQueryExecutor {
     private final SqlGovernance governance;
     private final BrokerMessages messages;
     private final LogTargets logs;
+
+    /**
+     * The predicate is the messages module's evaluator, a stateless class, so it is made here rather than injected: a
+     * bean of another module would make the whole messages module a dependency of this one at runtime.
+     */
+    @Autowired
+    public BrokerQueryExecutor(
+            ClusterDirectory nodes,
+            QueryPlanner planner,
+            SqlProperties properties,
+            SqlGovernance governance,
+            BrokerMessages messages,
+            LogTargets logs) {
+        this(nodes, new MessagePredicate(), planner, properties, governance, messages, logs);
+    }
+
+    BrokerQueryExecutor(
+            ClusterDirectory nodes,
+            MessagePredicate residuals,
+            QueryPlanner planner,
+            SqlProperties properties,
+            SqlGovernance governance,
+            BrokerMessages messages,
+            LogTargets logs) {
+        this.nodes = nodes;
+        this.residuals = residuals;
+        this.planner = planner;
+        this.properties = properties;
+        this.governance = governance;
+        this.messages = messages;
+        this.logs = logs;
+    }
 
     /** Where a caller receives rows and per-node outcomes as they happen. */
     public interface Sink {

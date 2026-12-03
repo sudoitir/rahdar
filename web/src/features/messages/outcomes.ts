@@ -3,11 +3,12 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import type { AffectedView, DryRunView, MessageActionKind, PartialView } from './api.ts';
 
 /** Every message operation's verb in its three forms, so a toast names it as its button does. */
-export const VERBS: Record<MessageActionKind | 'send' | 'purge', ActionVerb> = {
+export const VERBS: Record<MessageActionKind | 'send' | 'purge' | 'produce', ActionVerb> = {
   move: { verb: 'Move', past: 'Moved', progressive: 'Moving' },
   retry: { verb: 'Retry', past: 'Retried', progressive: 'Retrying' },
   delete: { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' },
   expire: { verb: 'Expire', past: 'Expired', progressive: 'Expiring' },
+  produce: { verb: 'Produce', past: 'Produced', progressive: 'Producing' },
   send: { verb: 'Send', past: 'Sent', progressive: 'Sending' },
   purge: { verb: 'Purge', past: 'Purged', progressive: 'Purging' },
 };

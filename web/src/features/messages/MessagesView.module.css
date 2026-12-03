@@ -4,9 +4,61 @@
   overflow-wrap: anywhere;
 }
 
-/* The committed-records sentence is longer than "Reading the subscription…". The height is reserved
-   so the sentence arriving does not push the grid. */
+/* The committed-records sentence is said from the first paint, so it arriving moves nothing. */
 .stableHeading {
   display: block;
-  min-block-size: 6.5rem;
+}
+
+/* A line break in a wrapping toolbar: the filter always sits on its own row, so the browse controls
+   growing a button when the page arrives cannot wrap it. The negative margin cancels the extra gap. */
+.rowBreak {
+  flex-basis: 100%;
+  block-size: 0;
+  margin-block-start: calc(-1 * var(--mantine-spacing-sm));
+}
+
+/* Rows a resume releases fade in, opacity only; rows that arrive while following do not animate. */
+div.released {
+  animation: released-in 150ms ease-out;
+}
+
+@keyframes released-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  div.released {
+    animation: none;
+  }
+}
+
+/* A log's filter keeps a line under its input for a refusal, which sits there instead of pushing the page down. */
+.logFilter {
+  position: relative;
+  padding-block-end: 1.25rem;
+  /* A refusal adds a couple of pixels inside the field; holding the height means it moves nothing. */
+  min-block-size: 6.25rem;
+}
+
+.logFilter :global(.mantine-TextInput-error) {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 0;
+}
+
+/* What a filtered read scanned sits beside the filter, in the row the filter already holds, so it arriving moves
+   nothing. Narrower than the room, it wraps under the field. */
+.scanSlot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  flex: 1 1 22rem;
+  min-inline-size: 0;
+  align-self: flex-start;
+  margin-block-start: 1rem;
 }

@@ -55,7 +55,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `metric_series` | یک سری زمانی سطل‌بندی‌شده برای یک سنجه |
 | Tool | `artemis_config_diff` | پیکربندی هر نود در برابر اکثریت: کلیدهای دچار انحراف و نودهای متفاوت |
 | Tool | `artemis_config` | اعلامیهٔ کلاستر، انحراف هر نود، قطعهٔ `broker.xml`، یا اعمال‌های گذشته |
-| Tool | `browse_messages` | هدرهای یک اشتراک، یا یک بدنه بر اساس id |
+| Tool | `browse_messages` | هدرهای یک اشتراک یا یک topic، یا یک بدنه بر اساس id؛ روی topic، `filter` یک SQL WHERE است و پاسخ می‌گوید چه چیزی را اسکن کرده |
 | Tool | `trace_request_reply` | جریان‌ها، آمار تأخیر و timeout، انتظارات پیکربندی‌شده |
 | Tool | `activity_log` | رویدادهای بروکر، یا مسیر ممیزی خود Rahdar |
 | Tool | `message_action` | انتقال / retry / حذف / انقضا / purge |
@@ -63,7 +63,8 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `artemis_divert_lifecycle` | ساخت یا حذف یک divert |
 | Tool | `artemis_config_change` | اعلام یک پیکربندی، یا اعمال آن اول روی قناری با تصدیق خطرها بر اساس شناسه |
 | Tool | `connection_action` | بستن یک اتصال، کانال، مصرف‌کننده یا مصرف‌کننده‌های یک مقصد |
-| Tool | `send_message` | صف‌کردن یک پیام |
+| Tool | `send_message` | صف‌کردن یک پیام (روی Kafka رد می‌شود: از `produce_record` استفاده کنید) |
+| Tool | `produce_record` | پیش‌نمایش یک رکورد برای یک topic، یا تولید آن با `etag` پیش‌نمایش |
 | Tool | `describe_topology` | کلاستر، همان حقایق صفحه: بروکرها، حد نصاب، یال‌های replica مشترک و همان جمع‌ها؛ به `cluster:read` نیاز دارد |
 | Tool | `kafka_list_groups`، `kafka_describe_group` | گروه‌های مصرف‌کننده با وضعیت، اعضا و lag؛ و پارتیشن‌ها و اعضای یک گروه |
 | Tool | `kafka_preview_offset_reset`، `kafka_reset_offsets` | اینکه یک بازنشانی چه چیزی را جابه‌جا می‌کند، و خودِ بازنشانی که روی همان پیش‌نمایش اجرا می‌شود |

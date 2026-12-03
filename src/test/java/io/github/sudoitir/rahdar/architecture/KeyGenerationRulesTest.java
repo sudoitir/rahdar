@@ -34,7 +34,7 @@ class KeyGenerationRulesTest {
     /** Class to why it may still call {@code UUID.randomUUID()}. */
     private static final Set<String> RANDOM_UUID_ALLOWED = Set.of(
             // bearer handles: the id is the credential, and a v7 id is partly predictable
-            ROOT + ".feature.sql.web.SqlQueryTickets",
+            ROOT + ".kernel.stream.StreamTickets",
             ROOT + ".feature.diagnostics.DiagnosticsService",
             // values that are not keys
             ROOT + ".kernel.core.RequestIds",

@@ -78,6 +78,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("feature.bulk.web.BulkController.stop", "only ends a run that was allowed or approved"),
             Map.entry("feature.messages.web.MessageController.send", "adds a message and removes nothing"),
             Map.entry(
+                    "feature.messages.web.ProduceController.preview",
+                    "a preview changes nothing; message.produce runs it"),
+            Map.entry(
                     "feature.plugins.web.PluginAdminController.checkUpdates",
                     "reads the update source and installs nothing"),
             Map.entry(

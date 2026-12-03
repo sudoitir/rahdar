@@ -17,9 +17,9 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
-  useStore,
+  useViewportStore,
   useReactFlow,
-  useStoreApi,
+  useReactFlowStoreApi,
 } from '@xyflow/react';
 import { Button, Text, VisuallyHidden, useComputedColorScheme } from '@mantine/core';
 
@@ -46,7 +46,8 @@ import { BoxNode, FrameNode, QuorumNode } from './TopologyBoxes.tsx';
 import styles from './TopologyCanvas.module.css';
 
 /** What the fit button does: the whole diagram in the frame, never magnified past natural size. */
-const FIT_ALL = { padding: 0.15, maxZoom: 1 };
+// Padding is a share of the frame per side (the v13 reading of what was 0.15).
+const FIT_ALL = { padding: '6.5%', maxZoom: 1 } as const;
 
 /** Past this many nodes an overview map earns its place. */
 const MINIMAP_FROM = 8;
@@ -180,7 +181,7 @@ function Flow({
   handle?: Ref<CanvasHandle>;
 }>) {
   const flow = useReactFlow();
-  const store = useStoreApi();
+  const { viewportStore } = useReactFlowStoreApi();
   const colorMode = useComputedColorScheme('dark', { getInitialValueInEffect: false });
   const proOptions = useMemo(() => ({ hideAttribution: true }), []);
   const geometry = useGeometry(graph);
@@ -196,8 +197,8 @@ function Flow({
   // Whether the operator has moved the view since the canvas last fitted itself, which a refit would undo.
   const operatorMoved = useRef(false);
   // The frame has its size once React Flow has measured its pane; the fit needs that and nothing of the boxes.
-  const sized = useStore((state) => state.width > 0 && state.height > 0);
-  const frameSize = useStore((state) => `${state.width}x${state.height}`);
+  const sized = useViewportStore((state) => state.width > 0 && state.height > 0);
+  const frameSize = useViewportStore((state) => `${state.width}x${state.height}`);
   const tabStop = [focused, selectedId].find((id) => id && order.includes(id)) ?? order[0] ?? null;
   const boxH = placed.dense ? DENSE_NODE_H : NODE_H;
 
@@ -222,7 +223,7 @@ function Flow({
       const node = flow.getInternalNode(id);
       if (!node) return;
       const { x, y } = node.internals.positionAbsolute;
-      const { width, height, transform } = store.getState();
+      const { width, height, transform } = viewportStore.getState();
       const [tx, ty, zoom] = transform;
       const left = x * zoom + tx;
       const top = y * zoom + ty;
@@ -230,7 +231,7 @@ function Flow({
       operatorMoved.current = true;
       void flow.setCenter(x + NODE_W / 2, y + boxH / 2, { zoom, duration: 0 });
     },
-    [flow, store, boxH],
+    [flow, viewportStore, boxH],
   );
 
   // Open at a readable size when the set of boxes changes, unless the operator has moved the view since.
@@ -238,10 +239,10 @@ function Flow({
   const { bounds } = geometry;
   useEffect(() => {
     if (!sized || operatorMoved.current) return;
-    const { width, height } = store.getState();
+    const { width, height } = viewportStore.getState();
     const { x, y, zoom } = readableView(width, height, bounds);
     void flow.setViewport({ x, y, zoom }, { duration: 0 });
-  }, [flow, store, fitKey, sized, bounds]);
+  }, [flow, viewportStore, fitKey, sized, bounds]);
 
   // Whether it is cropped is known before the first paint, from the frame's own size, so the line that says so
   // is there from the first frame and moves nothing below it when it appears.
@@ -300,7 +301,7 @@ function Flow({
             edges={edges}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
-            colorMode={colorMode}
+            forceColorMode={colorMode}
             // React Flow's own floor is 0.5, below which a wide topology could not be fitted at all.
             minZoom={0.1}
             nodesDraggable={false}

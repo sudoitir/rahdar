@@ -6,8 +6,9 @@ import { holdButton } from '../../test/hold.ts';
 import { notifications } from '@mantine/notifications';
 
 import { renderWithProviders } from '../../test/render.tsx';
-import { server } from '../../test/setup.ts';
+import { EventSourceStub, server } from '../../test/setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+import * as downloads from '../../ui/download.ts';
 import { browseAddress, browseOf, formatResume, messageQuery, orderLogRecords } from './partitionBrowse.ts';
 
 let searchState: Record<string, unknown> = {};
@@ -135,6 +136,16 @@ function mockKafka(answer: (url: URL) => object) {
         },
       }),
     ),
+    // The topic a subscription reads is its destination: following and producing act on that resource.
+    http.get('*/api/v1/clusters/k1/subscriptions', () =>
+      HttpResponse.json({
+        data: [{ id: 'kafka.group-topic/orders', destination: 'kafka.topic/orders' }],
+        page: 1,
+        pageSize: 50,
+        count: 1,
+        hasNext: false,
+      }),
+    ),
     http.get('*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages', ({ request }) => {
       const url = new URL(request.url);
       seen.push(url);
@@ -159,6 +170,242 @@ describe('isPartitionedLog', () => {
     expect(isPartitionedLog('kafka.group-topic', undefined)).toBe(true);
     expect(isPartitionedLog('artemis.queue', undefined)).toBe(false);
     expect(isPartitionedLog('kafka.group-topic', [{ id: 'kafka.group-topic', partitioned: false }])).toBe(false);
+  });
+});
+
+describe('MessagesView filtering a log', () => {
+  it('sends the filter, says what the scan read, and says how much more may match', async () => {
+    searchState = { filter: "key = 'a'" };
+    const seen = mockKafka(() => ({
+      ...page([record(1200, { partition: 3 })], focusedLog(3)),
+      filterDialect: 'rahdar',
+      scan: { scanned: 5000, matched: 12, exhausted: false, partitions: [{ partition: 3, from: 1200, to: 6199 }] },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(
+      await screen.findByText('Scanned offsets 1,200–6,199 of partition 3: 12 matches. More may match after 6,199'),
+    ).toBeInTheDocument();
+    expect(seen[0].searchParams.get('filter')).toBe("key = 'a'");
+  });
+
+  it('says a scan across partitions and a scan to the end of the log', async () => {
+    searchState = { filter: 'size > 1' };
+    mockKafka(() => ({
+      ...page([record(1)], mergedLog()),
+      filterDialect: 'rahdar',
+      scan: {
+        scanned: 5000,
+        matched: 3,
+        exhausted: false,
+        partitions: Array.from({ length: 12 }, (_, p) => ({ partition: p, from: 0, to: 9 })),
+      },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(
+      await screen.findByText('Scanned 5,000 records across 12 partitions: 3 matches. More may match.'),
+    ).toBeInTheDocument();
+    cleanup();
+    mockKafka(() => ({
+      ...page([record(1)], mergedLog()),
+      filterDialect: 'rahdar',
+      scan: { scanned: 40, matched: 1, exhausted: true, partitions: [{ partition: 0, from: 0, to: 39 }] },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText(/Scanned to the end of the log/)).toBeInTheDocument();
+  });
+
+  it('is filtered-empty, states the range and clears the filter', async () => {
+    searchState = { filter: "key = 'zzz'" };
+    mockKafka(() => ({
+      ...page([], mergedLog()),
+      filterDialect: 'rahdar',
+      scan: { scanned: 5000, matched: 0, exhausted: false, partitions: [{ partition: 0, from: 0, to: 4999 }] },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('No record in the scanned range matched')).toBeInTheDocument();
+    expect(screen.getByText(/read offsets 0–4,999 of partition 0/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toHaveValue('');
+  });
+
+  it.each([
+    [400, 'invalid-filter', 'Unexpected token near "AND"'],
+    [403, 'filter-masked-field', 'The field props.ssn is masked for you'],
+  ])('shows a %i %s problem beside the field', async (status, type, detail) => {
+    searchState = { filter: 'bad' };
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u1',
+          username: 'op',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }],
+        }),
+      ),
+    );
+    mockKafka(() => ({}));
+    server.use(
+      http.get('*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages', () =>
+        HttpResponse.json({ type: `https://rahdar/problems/${type}`, title: 'Refused', status, detail }, { status }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+    const field = await screen.findByRole('textbox', { name: 'Filter (SQL WHERE)' });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(new RegExp(detail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))),
+    );
+    expect(await screen.findByText('The filter was not applied')).toBeInTheDocument();
+  });
+});
+
+describe('MessagesView refused filter', () => {
+  it('names the unexpected token, its position and a near column beside the field', async () => {
+    searchState = { filter: 'sizee > 1' };
+    mockKafka(() => ({}));
+    server.use(
+      http.get('*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar/problems/invalid-filter',
+            title: 'Refused',
+            status: 400,
+            detail: 'The filter is not valid at position 1: unexpected sizee.',
+            suggestion: 'size',
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+    const field = await screen.findByRole('textbox', { name: 'Filter (SQL WHERE)' });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(/at position 1: unexpected sizee\. Did you mean size\?/),
+    );
+  });
+});
+
+describe('MessagesView exporting a log page', () => {
+  it('shows the header count and exports exactly the rows in view, stating masked values stay masked', async () => {
+    mockKafka(() => page([record(10, { headerCount: 2 }), record(11, { headerCount: 0 })], mergedLog()));
+    const spy = vi.spyOn(downloads, 'download').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('value-10')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Headers/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    expect(await screen.findByText(/Masked values stay masked in the file/)).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'CSV' }));
+
+    const [name, body] = spy.mock.calls[0];
+    expect(name).toBe('orders-records.csv');
+    expect(String(body).split('\r\n')).toHaveLength(3);
+    spy.mockRestore();
+  });
+});
+
+describe('MessagesView producing to a log', () => {
+  it('offers Produce in place of Send, and opens the produce dialog', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Produce' }));
+    expect(await screen.findByRole('dialog', { name: 'Produce to orders' })).toBeInTheDocument();
+  });
+
+  it('keeps Produce visible but disabled, with a reachable reason, without message:produce', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u2',
+          username: 'viewer',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['message:read'] }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Produce' })).toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Why producing a record is unavailable' }));
+    expect(await screen.findByText(/Produce records/)).toBeInTheDocument();
+  });
+});
+
+describe('MessagesView following a log', () => {
+  const tailRoute = '*/api/v1/clusters/k1/resources/kafka.topic/orders/messages/tail';
+  const push = (type: string, data: unknown) => act(() => EventSourceStub.emit(type, data));
+
+  async function startFollowing() {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(http.post(tailRoute, () => HttpResponse.json({ ticket: 't-1', partitions: [0, 1] })));
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    await waitFor(() => expect(EventSourceStub.instances).toHaveLength(1));
+    return user;
+  }
+
+  it('follows from the end, lists arriving records, and says when it is behind or retention removed records', async () => {
+    await startFollowing();
+    expect(await screen.findByText('Following live')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for new records')).toBeInTheDocument();
+    expect(screen.queryByText('value-1')).not.toBeInTheDocument();
+
+    push('record', { row: record(50, { partition: 1, bodyPreview: 'live-50' }), headers: [] });
+    expect(await screen.findByText('live-50')).toBeInTheDocument();
+
+    push('behind', { partition: 1, lag: 900 });
+    expect(await screen.findByText('Behind by 900 records on partition 1')).toBeInTheDocument();
+    expect(screen.queryByText('Following live')).not.toBeInTheDocument();
+    push('gap', { partition: 0, from: 10, to: 19, lost: 10 });
+    expect(await screen.findByText('Retention removed 10 records on partition 0, offsets 10–19')).toBeInTheDocument();
+  });
+
+  it('pauses with the count waiting and shows them on resume', async () => {
+    const user = await startFollowing();
+    push('record', { row: record(50, { bodyPreview: 'live-50' }), headers: [] });
+    await screen.findByText('live-50');
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    push('record', { row: record(51, { bodyPreview: 'live-51' }), headers: [] });
+    expect(await screen.findByText('Paused · 1 waiting')).toBeInTheDocument();
+    expect(screen.queryByText('live-51')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Resume/ }));
+    expect(await screen.findByText('live-51')).toBeInTheDocument();
+  });
+
+  it('closes the stream when follow is turned off', async () => {
+    const user = await startFollowing();
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    expect(EventSourceStub.instances[0].readyState).toBe(2);
+    expect(await screen.findByText('value-1')).toBeInTheDocument();
+  });
+
+  it('explains a refusal for too many partitions and offers one partition', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(
+      http.post(tailRoute, () =>
+        HttpResponse.json(
+          {
+            title: 'Refused',
+            detail: 'The topic has 80 partitions and a tail follows at most 64. Choose one partition to follow.',
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    expect(await screen.findByText(/follows at most 64/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Follow partition 0' }));
+    expect(searchState.partition).toBe(0);
   });
 });
 
@@ -189,9 +436,9 @@ describe('MessagesView on a partitioned log', () => {
     expect(within(zero).getByRole('gridcell', { name: '10' })).toBeInTheDocument();
     expect(within(one).getByRole('rowheader', { name: '7' })).toBeInTheDocument();
     expect(within(one).getByRole('gridcell', { name: '11' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message selector' })).toBeDisabled();
-    expect(screen.getByRole('textbox', { name: 'Message selector' })).toHaveAccessibleDescription(
-      /cannot select records on the broker/,
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toHaveAccessibleDescription(
+      /key, partition, offset, timestamp, size, body and props/,
     );
     expect(screen.queryByText(/^page 1/)).not.toBeInTheDocument();
     expect(screen.getByText(/Only committed records are shown/)).toBeInTheDocument();

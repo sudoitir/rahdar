@@ -28,6 +28,11 @@ public final class MessagesModule {
                     ResourceType.DESTINATION,
                     Permissions.DESTINATION_READ))
             .permission(PermissionDef.resource(
+                    MessagePermissions.MESSAGE_PRODUCE,
+                    "Produce records",
+                    ResourceType.DESTINATION,
+                    Permissions.DESTINATION_READ))
+            .permission(PermissionDef.resource(
                     MessagePermissions.MESSAGE_MOVE,
                     "Move or retry messages",
                     ResourceType.SUBSCRIPTION,
@@ -43,19 +48,22 @@ public final class MessagesModule {
                     ResourceType.SUBSCRIPTION,
                     Permissions.SUBSCRIPTION_READ))
             .apiPrefix("/api/v1/clusters/{clusterId}/dead-letters")
-            .mcpTool(new McpToolDef(
-                    "browse_messages",
-                    McpToolDef.Posture.READ,
-                    "Message headers on a subscription, or the full body of one message.",
-                    List.of(
-                            McpToolDef.Param.note(
-                                    SUBSCRIPTION,
-                                    "The subscription's id from list_resources, such as artemis.queue/orders."),
-                            McpToolDef.Param.note(
-                                    "position",
-                                    "Omit for a capped page of headers. Give the position from a header row "
-                                            + "for that message's full body and properties."),
-                            McpToolDef.Param.note("filter", "Broker filter expression, e.g. JMSPriority > 5."))))
+            .mcpTool(
+                    new McpToolDef(
+                            "browse_messages",
+                            McpToolDef.Posture.READ,
+                            "Message headers on a subscription or topic, or the full body of one message.",
+                            List.of(
+                                    McpToolDef.Param.note(
+                                            SUBSCRIPTION,
+                                            "The subscription's id from list_resources, such as artemis.queue/orders."),
+                                    McpToolDef.Param.note(
+                                            "position",
+                                            "Omit for a capped page of headers. Give the position from a header row "
+                                                    + "for that message's full body and properties."),
+                                    McpToolDef.Param.note(
+                                            "filter",
+                                            "Broker filter, e.g. JMSPriority > 5; on a topic, a SQL WHERE such as key = 'a'."))))
             .mcpTool(new McpToolDef(
                     "message_action",
                     McpToolDef.Posture.MUTATE,
@@ -85,6 +93,18 @@ public final class MessagesModule {
                                     "kind", MessageKind.values(), "Default TEXT. BYTES: body is base64."),
                             McpToolDef.Param.note("durable", "Default true."),
                             McpToolDef.Param.note("dryRun", McpToolDef.DRY_RUN))))
+            .mcpTool(new McpToolDef(
+                    "produce_record",
+                    McpToolDef.Posture.MUTATE,
+                    "Preview one record for a topic, or produce it with the preview's etag. Adds, never removes.",
+                    List.of(
+                            McpToolDef.Param.note(
+                                    "topic", "The topic's id from list_resources, such as kafka.topic/orders."),
+                            McpToolDef.Param.note("partition", "Default: the key's hash, or the producer's choice."),
+                            McpToolDef.Param.note(
+                                    "value", "Text, or a JSON object when the topic has a schema binding."),
+                            McpToolDef.Param.note("headers", "A JSON object of text values."),
+                            McpToolDef.Param.note("etag", "From the preview. Absent: preview only."))))
             .build();
 
     private MessagesModule() {}

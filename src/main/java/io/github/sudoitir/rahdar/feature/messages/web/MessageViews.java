@@ -33,16 +33,23 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED, description = "The message's position on its node, opaque.")
             String position,
 
-            @Schema(requiredMode = REQUIRED) int type,
-            @Schema(requiredMode = REQUIRED) boolean durable,
-            @Schema(requiredMode = REQUIRED) int priority,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer type,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Boolean durable,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer priority,
 
             @Schema(
                     nullable = true,
                     description = "When the producer stamped it, epoch milliseconds; null when it carries no time.")
             Long timestamp,
 
-            @Schema(requiredMode = REQUIRED) long expiration,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Long expiration,
+
             @Schema(requiredMode = REQUIRED) long size,
             @Schema(nullable = true) String groupId,
             @Schema(nullable = true) String correlationId,
@@ -69,23 +76,198 @@ public final class MessageViews {
             @Schema(
                     nullable = true,
                     description = "The partition this record was read from. Null on a queue, which has none.")
+            Integer partition,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many headers a log record carries, not counting the driver's own fields."
+                            + " Always 0 on a queue, whose properties are counted in propertyCount.")
+            int headerCount,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's headers, governed as in the detail. Null on a queue.")
+            List<HeaderView> headers,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's value decoded with the topic's binding, or why it did not, as in the"
+                            + " detail. Null on a queue.")
+            DecodedRecordView decoded,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's key decoded with the topic's key binding, or why it did not. Null on"
+                            + " a queue.")
+            DecodedRecordView decodedKey) {}
+
+    /**
+     * A record that arrived while following a log: the browse row, and what only the detail has. The row carries the
+     * key, the partition and the position; {@code decoded} and {@code decodedKey} are the schema decoding of the value
+     * and the key, or why there is none.
+     */
+    public record LogTailRecordView(
+            @Schema(requiredMode = REQUIRED) MessageSummaryView row,
+            @Schema(requiredMode = REQUIRED) List<HeaderView> headers,
+            @Schema(nullable = true) DecodedRecordView decoded,
+            @Schema(nullable = true) DecodedRecordView decodedKey) {}
+
+    /** Records between {@code from} and {@code to} (inclusive) were removed by retention or compaction before they were read. */
+    public record LogTailGapView(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long from,
+            @Schema(requiredMode = REQUIRED) long to,
+            @Schema(requiredMode = REQUIRED) long lost) {}
+
+    /** A partition has more new records than one poll reads; {@code lag} is how many wait. */
+    public record LogTailBehindView(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long lag) {}
+
+    /** A partition that was behind has read everything that is there. */
+    public record LogTailCaughtUpView(
+            @Schema(requiredMode = REQUIRED) int partition) {}
+
+    /** The reference a followed log's stream is opened with. */
+    public record LogTailTicketView(
+            @Schema(requiredMode = REQUIRED, description = "Single use, bound to the caller, valid for a minute.")
+            UUID ticket,
+
+            @Schema(requiredMode = REQUIRED, description = "The partitions followed, each from its end offset.")
+            List<Integer> partitions) {}
+
+    /** What to follow. */
+    public record LogTailRequest(
+            @Schema(nullable = true, description = "One partition to follow; every partition when absent.")
+            Integer partition,
+
+            @Schema(nullable = true, description = "The SQL WHERE dialect, as for a filtered browse.")
+            String filter) {}
+
+    /** What the operator typed for one side of a record to produce. */
+    public record ProduceSide(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"NONE", "TEXT", "JSON", "BASE64", "REGISTRY"},
+                    description = "How content is written. NONE is no key, or a tombstone as the value; REGISTRY"
+                            + " encodes a JSON object against the side's bound schema, and never registers one.")
+            String encoding,
+
+            @Schema(nullable = true, description = "The content; absent for NONE.")
+            String content,
+
+            @Schema(nullable = true, description = "REGISTRY only: a schema version; the latest when absent.")
+            Integer version,
+
+            @Schema(nullable = true, description = "REGISTRY only: the message of a Protobuf schema.")
+            String messageName) {}
+
+    /** One header of a record to produce. */
+    public record ProduceHeader(
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) String value,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"TEXT", "BASE64"})
+            String encoding) {}
+
+    /** A record to produce, previewed first. {@code etag} is the preview's, and only produce takes it. */
+    public record ProduceRequest(
+            @Schema(
+                    nullable = true,
+                    description = "The partition to write to; the key's hash or the producer chooses" + " when absent.")
+            Integer partition,
+
+            @Schema(requiredMode = REQUIRED) ProduceSide key,
+            @Schema(requiredMode = REQUIRED) ProduceSide value,
+            @Schema(requiredMode = REQUIRED) List<ProduceHeader> headers,
+            @Schema(nullable = true) String etag) {}
+
+    /** How the partition is chosen, and which. */
+    public record ProducePartitionView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"EXPLICIT", "KEY_HASH", "PRODUCER_CHOOSES"})
+            String rule,
+
+            @Schema(nullable = true, description = "The partition when the rule is EXPLICIT.")
             Integer partition) {}
+
+    /** One side as it will be written. */
+    public record ProduceSideView(
+            @Schema(requiredMode = REQUIRED) int bytes,
+            @Schema(requiredMode = REQUIRED) String encoding,
+            @Schema(nullable = true) String subject,
+            @Schema(nullable = true) Integer version,
+            @Schema(nullable = true) Integer schemaId,
+            @Schema(nullable = true) String messageName,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when the schema type could not be validated, as JSON Schema may be.")
+            boolean validated) {}
+
+    /** What a produce would write and where, with nothing written. */
+    public record ProducePreviewView(
+            @Schema(requiredMode = REQUIRED) String topic,
+            @Schema(requiredMode = REQUIRED) int partitions,
+            @Schema(requiredMode = REQUIRED) ProducePartitionView partition,
+            @Schema(requiredMode = REQUIRED) ProduceSideView key,
+            @Schema(requiredMode = REQUIRED) ProduceSideView value,
+            @Schema(requiredMode = REQUIRED) int headers,
+
+            @Schema(requiredMode = REQUIRED, description = "Send this back to produce.")
+            String etag,
+
+            @Schema(requiredMode = REQUIRED) List<String> warnings) {}
+
+    /** A record that was written. {@code reported} is false when the broker did not say where it landed. */
+    public record ProducedView(
+            @Schema(requiredMode = REQUIRED) boolean reported,
+            @Schema(nullable = true) Integer partition,
+            @Schema(nullable = true) Long offset) {}
+
+    /** One header of a log record. */
+    public record HeaderView(
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "The value, or its marker when a content rule masks it.")
+            String value,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"TEXT", "BASE64"},
+                    description = "BASE64 when the header's bytes are not text.")
+            String encoding,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "A content rule masks the value and the caller may not see it.")
+            boolean masked) {}
 
     /** One message, expanded: the full header set, the typed property maps, and the body. */
     public record MessageDetailView(
             @Schema(requiredMode = REQUIRED, description = "The message's position on its node, opaque.")
             String position,
 
-            @Schema(requiredMode = REQUIRED) int type,
-            @Schema(requiredMode = REQUIRED) boolean durable,
-            @Schema(requiredMode = REQUIRED) int priority,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer type,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Boolean durable,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer priority,
 
             @Schema(
                     nullable = true,
                     description = "When the producer stamped it, epoch milliseconds; null when it carries no time.")
             Long timestamp,
 
-            @Schema(requiredMode = REQUIRED) long expiration,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Long expiration,
+
             @Schema(requiredMode = REQUIRED) long size,
             @Schema(nullable = true) String groupId,
             @Schema(nullable = true) String correlationId,
@@ -130,7 +312,13 @@ public final class MessageViews {
             DecodedRecordView decoded,
 
             @Schema(nullable = true, description = "The key decoded with the topic's key binding, or why it did not.")
-            DecodedRecordView decodedKey) {}
+            DecodedRecordView decodedKey,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "A log record's headers, governed as properties are. Empty on a queue, whose"
+                            + " properties are the typed maps.")
+            List<HeaderView> headers) {}
 
     /** A page of messages: the shared list envelope plus the node it was read from. */
     public record MessagePageView(
@@ -165,7 +353,35 @@ public final class MessageViews {
             boolean truncated,
 
             @Schema(nullable = true, description = "Something worth saying about this page, such as why it is empty.")
-            String notice) {}
+            String notice,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"selector", "rahdar"},
+                    description = "The filter dialect this list accepts: the broker's selector on a queue or a stream,"
+                            + " Rahdar's SQL WHERE dialect on a partitioned log.")
+            String filterDialect,
+
+            @Schema(
+                    nullable = true,
+                    description = "What a filtered log page read to find its matches. Null when no filter was given.")
+            ScanView scan) {}
+
+    /**
+     * What a filtered log page examined. {@code exhausted} means the scan reached the end of the log, so no further
+     * record matches; otherwise more may match and the next page resumes after {@code partitions[].to}.
+     */
+    public record ScanView(
+            @Schema(requiredMode = REQUIRED) long scanned,
+            @Schema(requiredMode = REQUIRED) int matched,
+            @Schema(requiredMode = REQUIRED) boolean exhausted,
+            @Schema(requiredMode = REQUIRED) List<ScanRange> partitions) {}
+
+    /** The offsets of one partition a filtered page examined, inclusive. */
+    public record ScanRange(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long from,
+            @Schema(requiredMode = REQUIRED) long to) {}
 
     /**
      * Where the next page of a merged read resumes on one partition. The offset belongs to that partition.

@@ -33,7 +33,6 @@ _Others_
 * `i.g.s.r.f.s.MessageIndexRetention`
 * `i.g.s.r.f.s.MessageIndexStore`
 * `i.g.s.r.f.s.MessageIndexWriter`
-* `i.g.s.r.f.s.MessagePredicate`
 * `i.g.s.r.f.s.MessageVerifier`
 * `i.g.s.r.f.s.PredicateSplitter`
 * `i.g.s.r.f.s.QueryPlanner`
@@ -65,6 +64,7 @@ _Others_
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.p.g.ContentPolicy` (in Data governance)
 * `i.g.s.r.k.s.ResourceIdTexts` (in Security)
+* `i.g.s.r.k.s.StreamTickets` (in Event stream)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.p.g.ClearViewAudit` (in Data governance)
 |Events listened to

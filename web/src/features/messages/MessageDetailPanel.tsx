@@ -3,6 +3,7 @@ import { Button, Collapse, CopyButton, Drawer, Group, SegmentedControl, Stack, T
 import { CodeHighlight } from '@mantine/code-highlight';
 
 import { useMessageDetail, type MessageDetailView } from './api.ts';
+import { BodyCode } from './BodyCode.tsx';
 import { HexDump } from './HexDump.tsx';
 import { JsonTree } from './JsonTree.tsx';
 import { detectPayload, messageTypeName, unavailableMessage } from './payload.ts';
@@ -18,6 +19,8 @@ import { download } from '../../ui/download.ts';
 import { FocusableScroll } from '../../ui/FocusableScroll.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+
+import classes from './MessageDetailPanel.module.css';
 
 type Redactions = MessageDetailView['redactions'];
 
@@ -200,7 +203,34 @@ function BodyContent({
 }: Readonly<{ tree: unknown; bytes: Uint8Array | null; code: string; language: string }>) {
   if (bytes) return <HexDump bytes={bytes} />;
   if (tree !== null) return <JsonTree value={tree} />;
-  return <CodeHighlight code={code} language={language} />;
+  return <BodyCode code={code} language={language} />;
+}
+
+/**
+ * What a log record is: where it sits, when it was written and its key. A record has no type, priority, durability or
+ * expiry, so none is claimed.
+ */
+function RecordFacts({ m, partition }: Readonly<{ m: MessageDetailView; partition?: number }>) {
+  const items: DescriptionItem[] = [
+    ...(partition === undefined ? [] : [{ term: 'Partition', value: partition }]),
+    { term: 'Offset', value: m.position },
+    { term: 'Written', value: m.timestamp ? absoluteLabel(m.timestamp) : 'No timestamp' },
+    { term: 'Size', value: `${m.size} bytes` },
+    ...(m.key
+      ? [
+          {
+            term: 'Key',
+            value: <GovernedValue value={m.key} redactions={redactionsAt(m.redactions, 'HEADER', 'key')} />,
+          },
+        ]
+      : [{ term: 'Key', value: 'No key' }]),
+    ...(m.tombstone ? [{ term: 'Value', value: 'None: a tombstone' }] : []),
+  ];
+  return (
+    <Section headingLevel={3} title="Record">
+      <DescriptionList items={items} columns={2} label="Record" />
+    </Section>
+  );
 }
 
 /** What the message is and when it was enqueued, plus the identifying headers it carries. */
@@ -210,19 +240,45 @@ function Headers({ m }: Readonly<{ m: MessageDetailView }>) {
       ? [{ term, value: <GovernedValue value={value} redactions={redactionsAt(m.redactions, 'HEADER', name)} /> }]
       : [];
   const items: DescriptionItem[] = [
-    { term: 'Type', value: messageTypeName(m.type) },
-    { term: 'Durability', value: m.durable ? 'durable' : 'non-durable' },
-    { term: 'Priority', value: m.priority },
+    // A queue's message has each of these; a log record has none, and is read by {@link RecordFacts}.
+    ...(m.type == null ? [] : [{ term: 'Type', value: messageTypeName(m.type) }]),
+    ...(m.durable == null ? [] : [{ term: 'Durability', value: m.durable ? 'durable' : 'non-durable' }]),
+    ...(m.priority == null ? [] : [{ term: 'Priority', value: m.priority }]),
     { term: 'Size', value: `${m.size} bytes` },
     { term: 'Enqueued', value: absoluteLabel(m.timestamp) },
-    { term: 'Expiration', value: m.expiration > 0 ? absoluteLabel(m.expiration) : 'never' },
+    ...(m.expiration == null
+      ? []
+      : [{ term: 'Expiration', value: m.expiration > 0 ? absoluteLabel(m.expiration) : 'never' }]),
     ...header('Group', m.groupId, 'groupId'),
     ...header('Correlation ID', m.correlationId, 'correlationId'),
     ...header('User ID', m.userId, 'userId'),
+    // A log record's key is governed as a header: a masked one arrives as its marker, with the mark beside it.
+    ...header('Key', m.key, 'key'),
   ];
   return (
     <Section headingLevel={3} title="Headers">
       <DescriptionList items={items} columns={2} label="Message headers" />
+    </Section>
+  );
+}
+
+/** The headers a log record carries, each with how its bytes are written and whether a content rule masks it. */
+function RecordHeaders({ m }: Readonly<{ m: MessageDetailView }>) {
+  const headers = m.headers ?? [];
+  if (headers.length === 0) return null;
+  const items: DescriptionItem[] = headers.map((h) => ({
+    term: h.name,
+    value: (
+      <Group gap="xs" wrap="nowrap">
+        <span>{h.value}</span>
+        <StatusBadge>{h.encoding === 'TEXT' ? 'Text' : 'Base64'}</StatusBadge>
+        {h.masked ? <StatusBadge tone="info">Masked</StatusBadge> : null}
+      </Group>
+    ),
+  }));
+  return (
+    <Section headingLevel={3} title="Record headers">
+      <DescriptionList items={items} label="Record headers" />
     </Section>
   );
 }
@@ -245,13 +301,19 @@ function TruncationNotice({ m }: Readonly<{ m: MessageDetailView }>) {
 }
 
 const DECODE_REASONS: Record<string, string> = {
-  'no-schema-id': 'This payload has no schema id. A tombstone is not an empty record.',
+  'no-schema-id': "This payload does not start with a schema id, so the topic's schema cannot read it.",
   'schema-not-found': 'The registry does not hold the schema id this payload names.',
   'serde-not-registered': 'This installation does not run the serde named for this payload.',
   'serde-refused': 'The serde refused this payload.',
   'no-registry': 'This payload was not decoded (no-registry).',
   truncated: 'The body was cut short of its schema, so it was not decoded.',
 };
+
+/** Why a payload was not decoded, in words; a tombstone has no payload to decode, and says so. */
+function decodeReason(reason: string | undefined, tombstone: boolean): string {
+  if (tombstone && reason === 'no-schema-id') return 'A tombstone has no value, so there is nothing to decode.';
+  return DECODE_REASONS[reason ?? ''] ?? reason ?? 'The payload was not decoded.';
+}
 
 /** The bytes, behind a disclosure, once a record is the thing to read. */
 function RawBytes({ children }: Readonly<{ children: ReactNode }>) {
@@ -323,7 +385,7 @@ function Payload({ m }: Readonly<{ m: MessageDetailView }>) {
       <Stack gap="sm">
         {keyRecord}
         <Notice tone="warning" title="This payload was not decoded">
-          {DECODE_REASONS[decoded.reason ?? ''] ?? decoded.reason ?? 'The payload was not decoded.'}
+          {decodeReason(decoded.reason, m.tombstone)}
         </Notice>
         {body}
       </Stack>
@@ -344,10 +406,13 @@ function Payload({ m }: Readonly<{ m: MessageDetailView }>) {
 }
 
 /** The message itself: its headers, every property table, the body, and the truncation notice. */
-function MessageDetailContent({ m }: Readonly<{ m: MessageDetailView }>) {
+function MessageDetailContent({ m, partition }: Readonly<{ m: MessageDetailView; partition?: number }>) {
+  // A log has no node, and none of a queue's envelope.
+  const log = m.node == null;
   return (
-    <Stack gap="lg">
-      <Headers m={m} />
+    <Stack gap="lg" className={classes.bounded}>
+      {log ? <RecordFacts m={m} partition={partition} /> : <Headers m={m} />}
+      <RecordHeaders m={m} />
 
       <PropertySection
         title="String properties"
@@ -372,6 +437,12 @@ function MessageDetailContent({ m }: Readonly<{ m: MessageDetailView }>) {
       <TruncationNotice m={m} />
     </Stack>
   );
+}
+
+/** A record of a log is named by where it sits; a queue's message by its id. */
+function drawerTitle(messageId: string | null, partition: number | undefined): string {
+  if (!messageId) return '';
+  return partition === undefined ? `Message ${messageId}` : `Partition ${partition} · offset ${messageId}`;
 }
 
 export function MessageDetailPanel({
@@ -407,11 +478,11 @@ export function MessageDetailPanel({
       position="right"
       size="xl"
       scrollAreaComponent={FocusableScroll}
-      title={messageId ? `Message ${messageId}` : ''}
+      title={drawerTitle(messageId, partition)}
     >
       {detail.isPending ? <LoadingState label="Loading the message" blockSize="20rem" /> : null}
       {detail.isError ? <ErrorState error={detail.error} onRetry={() => void detail.refetch()} /> : null}
-      {m ? <MessageDetailContent m={m} /> : null}
+      {m ? <MessageDetailContent m={m} partition={partition} /> : null}
     </Drawer>
   );
 }

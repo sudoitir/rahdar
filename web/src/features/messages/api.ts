@@ -16,6 +16,14 @@ export type MessageDetailView = Schemas['MessageDetailView'];
 export type MessagePageView = Schemas['MessagePageView'];
 export type MessageSummaryView = Schemas['MessageSummaryView'];
 export type PartialView = Schemas['PartialView'];
+export type ScanView = Schemas['ScanView'];
+export type HeaderView = Schemas['HeaderView'];
+export type ProduceRequest = Schemas['ProduceRequest'];
+export type ProduceSide = Schemas['ProduceSide'];
+export type ProduceHeader = Schemas['ProduceHeader'];
+export type ProducePreviewView = Schemas['ProducePreviewView'];
+export type ProducedView = Schemas['ProducedView'];
+export type SchemaBinding = Schemas['SchemaBinding'];
 export type SendMessageRequest = Schemas['SendMessageRequest'];
 
 export type MessageActionKind = 'move' | 'retry' | 'delete' | 'expire';
@@ -129,7 +137,7 @@ function resourceBase(clusterId: string, subscription: string) {
   return `/clusters/${clusterId}${resourcePath(subscription)}`;
 }
 
-function messagesBase(clusterId: string, subscription: string) {
+export function messagesBase(clusterId: string, subscription: string) {
   return `${resourceBase(clusterId, subscription)}/messages`;
 }
 
@@ -227,5 +235,42 @@ export function useDeadLetters(clusterId: string): UseQueryResult<DeadLetterView
     queryKey: ['clusters', clusterId, 'dead-letters'],
     queryFn: () => request<DeadLetterView>(`/clusters/${clusterId}/dead-letters`),
     refetchInterval: 10_000,
+  });
+}
+
+/** Preview one record: how it would be encoded, where it would land and what it would be checked against. Writes nothing. */
+export function useProducePreview(clusterId: string, topicId: string | undefined) {
+  return useMutation<ProducePreviewView, ApiError, ProduceRequest>({
+    mutationFn: (body) =>
+      request(`${messagesBase(clusterId, topicId ?? '')}/produce/preview`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+  });
+}
+
+/**
+ * Produce the previewed record. A 202 whose body says `inDoubt` is a send the broker never confirmed; a record held
+ * for approval is thrown as an `OperationHeldError`, so it is never read as done.
+ */
+export function useProduce(clusterId: string, topicId: string | undefined, subscriptionName: string) {
+  const qc = useQueryClient();
+  return useMutation<ProducedView | InDoubtView, ApiError, ProduceRequest>({
+    mutationFn: (body) =>
+      request(`${messagesBase(clusterId, topicId ?? '')}/produce`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    // In doubt too: the record may be on the topic.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.messages(clusterId, subscriptionName) }),
+  });
+}
+
+/** The serdes bound to topics' keys and values, which decide whether a side can be produced against the registry. */
+export function useTopicBindings(clusterId: string): UseQueryResult<Schemas['SchemaBindingPage'], ApiError> {
+  return useQuery({
+    queryKey: clusterKey(clusterId, 'kafka', 'schemas', 'bindings'),
+    queryFn: () => request<Schemas['SchemaBindingPage']>(`/clusters/${clusterId}/kafka/schemas/bindings`),
+    retry: false,
   });
 }
