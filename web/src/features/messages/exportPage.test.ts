@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { exportName, toCsv, toJson, type ExportRecord } from './exportPage.ts';
+import { exportName, fromRow, toCsv, toJson, type ExportRecord } from './exportPage.ts';
 
 const row = (over: Record<string, unknown> = {}): ExportRecord['row'] =>
   ({
@@ -59,6 +59,25 @@ describe('exportPage', () => {
     );
     expect(json[0].value).toBe('{"id":1}');
     expect(json[0].key).toBe('"k"');
+  });
+
+  it('carries the headers and decoded values a browsed row holds, like a followed record', () => {
+    const browsed = fromRow(
+      row({
+        headers: [{ name: 'tenant', value: 'eu', encoding: 'TEXT', masked: false }],
+        decoded: { record: { id: 1 }, serialized: '{"id":1}' },
+        decodedKey: { record: 'k' },
+      }),
+    );
+    const json = JSON.parse(toJson([browsed]));
+    expect(json[0].headers).toEqual([{ name: 'tenant', value: 'eu', encoding: 'TEXT', masked: false }]);
+    expect(json[0].value).toBe('{"id":1}');
+    expect(json[0].key).toBe('"k"');
+    expect(toCsv([browsed])).toContain('""tenant""');
+  });
+
+  it('writes a queue row with no headers as nothing', () => {
+    expect(JSON.parse(toJson([fromRow(row({ headers: null }))]))[0].headers).toBeNull();
   });
 
   it('names a file from the topic safely', () => {

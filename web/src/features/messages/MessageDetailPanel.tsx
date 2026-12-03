@@ -219,6 +219,8 @@ function Headers({ m }: Readonly<{ m: MessageDetailView }>) {
     ...header('Group', m.groupId, 'groupId'),
     ...header('Correlation ID', m.correlationId, 'correlationId'),
     ...header('User ID', m.userId, 'userId'),
+    // A log record's key is governed as a header: a masked one arrives as its marker, with the mark beside it.
+    ...header('Key', m.key, 'key'),
   ];
   return (
     <Section headingLevel={3} title="Headers">

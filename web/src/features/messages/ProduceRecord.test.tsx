@@ -81,7 +81,7 @@ function mount() {
   return renderWithProviders(
     <>
       <Notifications />
-      <ProduceRecord clusterId="k1" subscriptionName="orders" opened onClose={() => {}} />
+      <ProduceRecord clusterId="k1" subscriptionName="orders" topic="orders" opened onClose={() => {}} />
     </>,
   );
 }
@@ -289,7 +289,13 @@ describe('ProduceRecord', () => {
       return (
         <>
           <button onClick={() => setOpen(true)}>Produce</button>
-          <ProduceRecord clusterId="k1" subscriptionName="orders" opened={open} onClose={() => setOpen(false)} />
+          <ProduceRecord
+            clusterId="k1"
+            subscriptionName="orders"
+            topic="orders"
+            opened={open}
+            onClose={() => setOpen(false)}
+          />
         </>
       );
     }

@@ -19,6 +19,11 @@ export interface ExportRecord {
  * the content. Nothing is read again, so the file holds exactly the rows on screen.
  */
 
+/** A browsed row as an export record: the governed headers and decoded values it carries come along. */
+export function fromRow(row: MessageSummaryView): ExportRecord {
+  return { row, headers: row.headers ?? undefined, decoded: row.decoded, decodedKey: row.decodedKey };
+}
+
 /** A decoded record as text, or nothing when the schema did not decode it. */
 function decodedText(decoded: Decoded | null | undefined): string | undefined {
   if (!decoded || decoded.record === undefined) return undefined;

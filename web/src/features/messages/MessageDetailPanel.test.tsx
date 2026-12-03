@@ -330,6 +330,24 @@ describe('MessageDetailPanel', () => {
     expect(within(headers).getByText('Masked')).toBeInTheDocument();
   });
 
+  it('shows a masked record key as masked, beside its marker', async () => {
+    mockDetail(
+      detail({
+        key: '[masked]',
+        keyEncoding: 'TEXT',
+        headers: [],
+        redactions: [
+          { location: 'HEADER', path: 'key', dataClass: 'EMAIL', label: 'email', action: 'REDACT', clear: false },
+        ],
+      }),
+    );
+    renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);
+    const envelope = await screen.findByRole('group', { name: 'Message headers' });
+    expect(within(envelope).getByText('Key')).toBeInTheDocument();
+    expect(within(envelope).getByText('[masked]')).toBeInTheDocument();
+    expect(within(envelope).getByText('Masked: email')).toBeInTheDocument();
+  });
+
   it('shows no record headers section for a message that has none', async () => {
     mockDetail(detail({ headers: [] }));
     renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);

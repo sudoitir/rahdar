@@ -342,15 +342,23 @@ function knownFields(values: FormState): string[] {
 export function ProduceRecord({
   clusterId,
   subscriptionName,
+  topic,
   opened,
   onClose,
-}: Readonly<{ clusterId: string; subscriptionName: string; opened: boolean; onClose: () => void }>) {
+}: Readonly<{
+  clusterId: string;
+  subscriptionName: string;
+  /** The topic the page is on, from its resource. Unknown until that has loaded. */
+  topic: string | undefined;
+  opened: boolean;
+  onClose: () => void;
+}>) {
+  // The page header's words name the dialog; the topic itself is the resource's, never read out of the name.
   const words = subscriptionRefWords(subscriptionName);
-  const topic = words.slice(words.lastIndexOf('/') + 1);
   const hintId = useId();
   const bindings = useTopicBindings(clusterId);
   const serdeOf = (side: 'key' | 'value') =>
-    bindings.data?.items.find((b) => b.topic === topic && b.side === side)?.serde;
+    topic === undefined ? undefined : bindings.data?.items.find((b) => b.topic === topic && b.side === side)?.serde;
   const [preview, setPreview] = useState<ProducePreviewView | null>(null);
   const [stale, setStale] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -399,6 +407,7 @@ export function ProduceRecord({
   const confirm = () => {
     if (!preview) return;
     const values = form.values;
+    const shown = preview.topic;
     produce.mutate(
       { ...requestOf(values), etag: preview.etag },
       {
@@ -406,7 +415,7 @@ export function ProduceRecord({
           onClose();
           if ('inDoubt' in result) {
             // Keep what was typed: producing again after a look at the topic is one step.
-            notify.inDoubt({ action: VERBS.produce, subject: `a record to topic "${topic}"`, detail: result.detail });
+            notify.inDoubt({ action: VERBS.produce, subject: `a record to topic "${shown}"`, detail: result.detail });
             announce(
               `The send is in doubt: the broker did not confirm it. Check the topic's latest offsets before producing again.`,
             );
@@ -414,7 +423,7 @@ export function ProduceRecord({
           }
           const where = result.reported
             ? `to partition ${result.partition} at offset ${result.offset}`
-            : `to ${topic}: accepted, offset not reported`;
+            : `to ${shown}: accepted, offset not reported`;
           notify.succeeded({ action: VERBS.produce, subject: where });
           announce(`Produced ${where}`);
           form.setValues(initial());
@@ -441,7 +450,7 @@ export function ProduceRecord({
             }
           }
           const held = heldOf(e);
-          announceFailure('produce', `a record to topic "${topic}"`, e, onClose);
+          announceFailure('produce', `a record to topic "${shown}"`, e, onClose);
           announce(held ? 'The record was sent for approval and has not been produced.' : e.message);
         },
       },
@@ -510,7 +519,7 @@ export function ProduceRecord({
             <Stack gap={4} align="flex-end">
               <HoldToConfirm
                 tone="default"
-                label={`Produce 1 record to ${topic}`}
+                label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
                 loading={produce.isPending}
                 disabled={!preview}
                 describedBy={preview ? undefined : hintId}

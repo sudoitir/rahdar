@@ -248,6 +248,32 @@ describe('MessagesView filtering a log', () => {
   });
 });
 
+describe('MessagesView refused filter', () => {
+  it('names the unexpected token, its position and a near column beside the field', async () => {
+    searchState = { filter: 'sizee > 1' };
+    mockKafka(() => ({}));
+    server.use(
+      http.get('*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar/problems/invalid-filter',
+            title: 'Refused',
+            status: 400,
+            detail: 'The filter is not valid at position 1: unexpected sizee.',
+            suggestion: 'size',
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+    const field = await screen.findByRole('textbox', { name: 'Filter (SQL WHERE)' });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(/at position 1: unexpected sizee\. Did you mean size\?/),
+    );
+  });
+});
+
 describe('MessagesView exporting a log page', () => {
   it('shows the header count and exports exactly the rows in view, stating masked values stay masked', async () => {
     mockKafka(() => page([record(10, { headerCount: 2 }), record(11, { headerCount: 0 })], mergedLog()));

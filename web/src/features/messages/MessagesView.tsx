@@ -20,6 +20,7 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { messageColumns } from './columns.ts';
 import { ExportMenu } from './ExportMenu.tsx';
+import { fromRow } from './exportPage.ts';
 import { FollowStatus } from './FollowStatus.tsx';
 import { useLogTail } from './useLogTail.ts';
 import {
@@ -38,6 +39,7 @@ import { useMessageGate } from './gates.ts';
 import { MessageDetailPanel } from './MessageDetailPanel.tsx';
 import { MessageActions } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
+import { destinationOf, useSubscription } from '../resources/index.ts';
 import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -562,7 +564,14 @@ function logNotices(partitioned: boolean, page: MessagePageView | undefined, bro
 /** The text of a refused filter, shown beside the field: an unparsable one, or one over a masked field. */
 function filterProblemOf(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
-  if (error.type.endsWith('invalid-filter') || error.type.endsWith('filter-masked-field')) return error.message;
+  if (error.type.endsWith('filter-masked-field')) return error.message;
+  if (error.type.endsWith('invalid-filter')) {
+    // The detail names the keyword, operator or column and where it is; a near column is offered when there is one.
+    const suggestion = error.problem.suggestion;
+    return typeof suggestion === 'string' && suggestion
+      ? `${error.message} Did you mean ${suggestion}?`
+      : error.message;
+  }
   return undefined;
 }
 
@@ -697,6 +706,11 @@ export function MessagesView() {
     partition: browse.partition ?? undefined,
     filter: search.filter,
   });
+  // The topic is the resource's own destination, which only a topic's page asks for.
+  const resourceRow = useSubscription(
+    clusterId,
+    topicLogOf(partitioned, singleLog) && roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined,
+  ).subscription;
   const setFollow = (on: boolean) =>
     navigate({
       to: '.',
@@ -801,7 +815,7 @@ export function MessagesView() {
   const browsed = visibleRows(allPartitions, rawRows);
   // A followed log lists what the stream delivered, newest first, as the server read it.
   const rows = following ? tail.records.map((record) => record.row) : browsed;
-  const exported = following ? tail.records : browsed.map((row) => ({ row }));
+  const exported = following ? tail.records : browsed.map(fromRow);
   // An unavailable total is stated, never read as zero: the page count is then unknown too.
   const total = messages.data?.count;
   const lastPage = lastPageOf(total);
@@ -967,6 +981,7 @@ export function MessagesView() {
         <ProduceRecord
           clusterId={clusterId}
           subscriptionName={subscriptionName}
+          topic={resourceRow ? destinationOf(resourceRow) : undefined}
           opened={produceOpen}
           onClose={() => setProduceOpen(false)}
         />
