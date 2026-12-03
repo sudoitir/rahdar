@@ -38,6 +38,7 @@ import { useMessageGate } from './gates.ts';
 import { MessageDetailPanel } from './MessageDetailPanel.tsx';
 import { MessageActions } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
+import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
@@ -405,6 +406,7 @@ function MessagesHeader({
   description,
   sendGate,
   onSend,
+  produce,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
@@ -413,6 +415,8 @@ function MessagesHeader({
   description: HeaderDescription;
   sendGate: GateVerdict;
   onSend: () => void;
+  /** On a topic, Produce takes the place of Send, which a log refuses. */
+  produce?: { gate: GateVerdict; onProduce: () => void };
 }>) {
   const text = description.refused
     ? 'This kind of queue cannot be read, only sent to and purged.'
@@ -431,11 +435,19 @@ function MessagesHeader({
       description={<span className={description.stable ? classes.stableHeading : undefined}>{text}</span>}
       actions={
         <>
-          <CapabilityGate verdict={sendGate} what="sending a message">
-            <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
-              Send
-            </Button>
-          </CapabilityGate>
+          {produce ? (
+            <CapabilityGate verdict={produce.gate} what="producing a record">
+              <Button disabled={produce.gate.kind === 'blocked'} onClick={produce.onProduce}>
+                Produce
+              </Button>
+            </CapabilityGate>
+          ) : (
+            <CapabilityGate verdict={sendGate} what="sending a message">
+              <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
+                Send
+              </Button>
+            </CapabilityGate>
+          )}
           <PurgeSubscription
             clusterId={clusterId}
             subscriptionName={subscriptionName}
@@ -624,6 +636,7 @@ export function MessagesView() {
     [roleIds, subscriptionName],
   );
   const sendGate = useMessageGate(clusterId, 'message:send', 'Send messages', 'messageIo');
+  const produceGate = useMessageGate(clusterId, 'message:produce', 'Produce records', 'messageIo');
   // A partitioned log is read from every partition, or one focused partition, and a start. A queue uses a selector.
   const subscriptionKind = subscriptionKindOf(roleIds.loaded, () => roleIds.subscription(subscriptionName));
   const { partitioned, kindInfo, singleLog } = logShapeOf(
@@ -653,6 +666,7 @@ export function MessagesView() {
     });
   const { selected, setSelected, toggleRow, toggleAll } = useRowSelection();
   const [sendOpen, setSendOpen] = useState(false);
+  const [produceOpen, setProduceOpen] = useState(false);
   const page = orDefault(search.page, 1);
 
   // Selection is ephemeral (D10) — reset on any navigation of node / filter / page.
@@ -741,6 +755,9 @@ export function MessagesView() {
       }}
       sendGate={sendGate}
       onSend={() => setSendOpen(true)}
+      produce={
+        topicLogOf(partitioned, singleLog) ? { gate: produceGate, onProduce: () => setProduceOpen(true) } : undefined
+      }
     />
   );
 
@@ -946,13 +963,22 @@ export function MessagesView() {
         onClose={() => setOpenId(null)}
       />
 
-      <SendMessage
-        clusterId={clusterId}
-        subscriptionName={subscriptionName}
-        node={search.node}
-        opened={sendOpen}
-        onClose={() => setSendOpen(false)}
-      />
+      {topicLogOf(partitioned, singleLog) ? (
+        <ProduceRecord
+          clusterId={clusterId}
+          subscriptionName={subscriptionName}
+          opened={produceOpen}
+          onClose={() => setProduceOpen(false)}
+        />
+      ) : (
+        <SendMessage
+          clusterId={clusterId}
+          subscriptionName={subscriptionName}
+          node={search.node}
+          opened={sendOpen}
+          onClose={() => setSendOpen(false)}
+        />
+      )}
     </Page>
   );
 }

@@ -268,6 +268,38 @@ describe('MessagesView exporting a log page', () => {
   });
 });
 
+describe('MessagesView producing to a log', () => {
+  it('offers Produce in place of Send, and opens the produce dialog', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Produce' }));
+    expect(await screen.findByRole('dialog', { name: 'Produce to orders' })).toBeInTheDocument();
+  });
+
+  it('keeps Produce visible but disabled, with a reachable reason, without message:produce', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u2',
+          username: 'viewer',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['message:read'] }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Produce' })).toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Why producing a record is unavailable' }));
+    expect(await screen.findByText(/Produce records/)).toBeInTheDocument();
+  });
+});
+
 describe('MessagesView following a log', () => {
   const tailRoute = '*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages/tail';
   const push = (type: string, data: unknown) => act(() => EventSourceStub.emit(type, data));

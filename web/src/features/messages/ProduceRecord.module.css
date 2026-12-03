@@ -1,0 +1,36 @@
+/* Record content is bytes and code, so it is set in the monospace face. */
+.mono textarea {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* The preview enters with opacity and a 4px rise on the console's strong ease-out. Reduced motion keeps the fade
+   and drops the rise. */
+.preview {
+  animation: preview-in 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview {
+    animation-name: preview-fade;
+  }
+
+  @keyframes preview-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
