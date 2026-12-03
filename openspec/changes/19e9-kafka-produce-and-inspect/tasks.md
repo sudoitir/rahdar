@@ -19,7 +19,7 @@
 - [x] 4.2 Preview and produce endpoints, the etag, `@Gated("message.produce")`, `MessageGatedOperations` (no traits, redacted content, `Effect(1, records, etag)`), and the audit `PRODUCE_RECORD` with before and after and no content. In-doubt outcome. Tests: `MessageServiceProduceTest`, `GateCoverageTest`.
 - [x] 4.3 The `message:produce` permission in the catalogue and the built-in roles. Test: `BuiltInRolesCoverageTest`.
 - [x] 4.4 Refuse send to a Kafka topic (`send-is-not-produce`) in the controller and the service, and remove the Kafka send path. Test: `MessageControllerTest`, or its equivalent.
-- [ ] 4.5 One Kafka Testcontainers round trip: produce through a registry binding, then browse the landed offset decoded, with no new subject version. Test: `KafkaProduceRealBrokerTest`.
+- [x] 4.5 One Kafka Testcontainers round trip: produce through a registry binding, then browse the landed offset decoded, with no new subject version. Test: `KafkaProduceRealBrokerTest`.
 
 ## 5. MCP
 
