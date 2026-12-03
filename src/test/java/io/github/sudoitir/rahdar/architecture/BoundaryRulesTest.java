@@ -48,6 +48,14 @@ class BoundaryRulesTest {
     /** Reports a refused caller of a tail as an error frame, so it names the security exception it catches. */
     private static final String LOG_TAILS = Pattern.quote(ROOT + ".feature.messages.LogTails") + "(\\$.*)?";
 
+    /**
+     * The estate overview reads the held requests the caller may decide, and the approval kernel refuses a caller with
+     * no account (an API key) with Spring's access exception. The overview catches it to show no items, as the
+     * method-security annotations cannot express "none for this caller".
+     */
+    private static final String ESTATE_OVERVIEW =
+            Pattern.quote(ROOT + ".feature.estate.EstateOverviewService") + "(\\$.*)?";
+
     private static final String LOG_TAIL = Pattern.quote(ROOT + ".feature.messages.web.LogTailController") + "(\\$.*)?";
 
     @Test
@@ -64,6 +72,8 @@ class BoundaryRulesTest {
                 .haveNameNotMatching(SQL_TAIL)
                 .and()
                 .haveNameNotMatching(LOG_TAILS)
+                .and()
+                .haveNameNotMatching(ESTATE_OVERVIEW)
                 .should()
                 .dependOnClassesThat(resideInAPackage("org.springframework.security..")
                         .and(not(resideInAPackage("org.springframework.security.access.prepost.."))))
