@@ -36,4 +36,4 @@
 
 ## 7. Documents
 
-- [ ] 7.1 ADR-0240 and ADR-0241. Glossary terms: produce, follow (tail), scan, gap. Docs for browsing, filtering, following and producing on a topic. Test: `DocumentationTest` where it applies.
+- [x] 7.1 ADR-0240 and ADR-0241. Glossary terms: produce, follow (tail), scan, gap. Docs for browsing, filtering, following and producing on a topic. Test: `DocumentationTest` where it applies.

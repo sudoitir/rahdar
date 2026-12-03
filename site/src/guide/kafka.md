@@ -170,8 +170,60 @@ so it can be shared.
 The page says when an offset is past the end (on one partition, where that partition ends; across every
 partition, that each one ends at its own offset), and when retention removed the start, so the browse began
 later than asked. Records of a transaction that is still open or was aborted are not shown. A record with a key
-and no value is a **tombstone** and says so. The message selector is disabled with its reason: Kafka cannot
-select records on the broker.
+and no value is a **tombstone** and says so. A record's **headers** are listed in its detail and counted on its row;
+the driver's own `openbroker.*` fields are left out, and a value that is not text is shown as base64. They are
+governed like properties, so a masked value stays masked.
+
+### Filtering a topic
+
+The filter field is headed **Filter (SQL WHERE)**. It takes the condition of the [SQL console](/guide/sql-console)'s
+dialect, with these columns: `key`, `partition`, `offset`, `body` (and `body->>'path'` into a JSON value),
+`timestamp`, `size`, `messageId` and `props.<header>`, for example `partition = 2 AND key LIKE 'eu-%'`. Kafka
+cannot select records where they are kept, so Rahdar reads them in turn from each partition and keeps the ones that
+match, until the page is full or it has **scanned** 5,000 records, a limit shared by every partition
+(`rahdar.messages.log-filter-scan-cap`). The page says how many it scanned and from which offset to which on each
+partition, and **Next** carries on after them: when the scan stopped at its limit without a full page, more records
+may match. A filter that never matches reads that many records per page, so narrow it by partition or start.
+Filtering from the latest records reads forward from the end of the log less the scan limit.
+
+A filter that is not in the dialect is refused with the keyword, operator or column that is wrong and where it is,
+and at a literal only where; what you typed in a string is never repeated. A filter that names a field a content rule
+masks, from a caller without `message:clear`, is refused naming the field, before any record is read, and a key
+that a rule classifies is shown masked like a header.
+
+### Following a topic
+
+**Follow** shows records as they arrive, from the end of each partition, with no consumer group and no committed
+offset. It takes the same filter, and one partition or all of them (up to 64). Rahdar polls every second, up to
+200 records per partition. The follow is complete, not a sample: every record from the start is shown unless the
+view says there is a **gap**, which means retention or compaction removed records before they were read. A partition
+with more new records than one poll reads is marked **behind** with how many wait, and says when it has caught up.
+Pausing keeps the records that arrive and says how many wait. The view keeps the newest 1,000 rows and says so.
+Following counts toward your open streams, and ends when you leave. It needs `message:read`.
+
+### Producing a record
+
+**Produce record** writes one record, with a key, a value, headers and an optional partition. Each of the key and
+the value is written as **none** (no key, or a tombstone), **text**, **JSON**, **base64**, or through the schema
+registry with the side's binding, as a JSON object that must fit the registered schema; a schema is never
+registered here. **Preview** writes nothing: it says whether the partition is the one you chose, the key's hash or
+the producer's choice, the size of each side, the schema subject, version and id, and a warning when a schema type
+could not validate the record. A record that does not fit is refused naming the field and never its content. Confirm
+by holding a button that names the topic. If the schema, a binding or the partition count changed since the preview,
+Rahdar says so and asks for a new preview.
+
+Producing needs `message:produce` on the topic, passes the approval gate as `message.produce` (the approver sees
+sizes and the schema, never the key, value or header values), and is audited without content: the partition rule,
+encodings, subject and version, header names, sizes and SHA-256 hashes, the partition's end offset before and the
+partition and offset the record landed on after. If the broker's confirmation never came back, the outcome is **in
+doubt**: look for the record before producing it again. Sending a message to a topic is refused; use **Produce
+record**. The `produce_record` tool does the same through MCP: without an `etag` it previews, with the preview's
+it produces.
+
+### Exporting a page
+
+**Export** saves the page of a browse, or the records a follow holds, as CSV or JSON, with headers and the decoded
+key and value. It holds exactly what the page shows: a masked value stays masked in the file.
 
 ### Purge and truncate
 
@@ -199,6 +251,7 @@ and the API refuses them with the same reason. The same holds for any action the
 | `subscription:seek` | Reset a group's offsets. |
 | `destination:update` | Change a topic's configuration, elect a preferred leader, or reassign replicas. |
 | `destination:truncate` | Truncate a topic. |
+| `message:produce` | Produce a record to a topic. |
 | `access-rule:read` | List ACLs. |
 | `access-rule:write` | Add and remove ACLs. |
 | `transaction:read` | List transactions. |
