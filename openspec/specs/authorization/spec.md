@@ -524,3 +524,10 @@ On the estate overview, a firing-alert count SHALL be given only where the calle
 #### Scenario: A partial reader's totals
 - **WHEN** a team member may read two of a cluster's ten subscriptions
 - **THEN** the cluster's backlog counts only those two, and its sparkline is withheld with a reason
+
+### Requirement: Producing a record uses its own permission
+Producing a record to a partitioned log SHALL require `message:produce`, a catalogue entry at resource scope with a description. `message:send` SHALL NOT imply it. The built-in operator and administrator roles SHALL hold it, and the viewer SHALL NOT.
+
+#### Scenario: Send does not imply produce
+- **WHEN** a role holds `message:send` and not `message:produce`, and a caller with that role previews a record
+- **THEN** the preview is refused naming `message:produce`
