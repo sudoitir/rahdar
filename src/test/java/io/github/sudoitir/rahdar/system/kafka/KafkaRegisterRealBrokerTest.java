@@ -7,6 +7,7 @@ import static org.awaitility.Awaitility.await;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException;
 import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessagePageView;
@@ -352,7 +353,7 @@ class KafkaRegisterRealBrokerTest extends PostgresIntegrationTest {
         assertThat(filtered.scan().scanned()).isEqualTo(6);
         assertThat(filtered.scan().exhausted()).isTrue();
         assertThatThrownBy(() -> messages.browseLog(id, log, 0, earliest, "header.x = 1", 10))
-                .isInstanceOf(io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException.class);
+                .isInstanceOf(FilterSyntaxException.class);
     }
 
     @Test
