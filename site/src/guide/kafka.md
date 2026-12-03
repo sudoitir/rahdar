@@ -199,7 +199,7 @@ offset. It takes the same filter, and one partition or all of them (up to 64). R
 view says there is a **gap**, which means retention or compaction removed records before they were read. A partition
 with more new records than one poll reads is marked **behind** with how many wait, and says when it has caught up.
 Pausing keeps the records that arrive and says how many wait. The view keeps the newest 1,000 rows and says so.
-Following counts toward your open streams, and ends when you leave. It needs `message:read`.
+You can follow at most five topics at once; a sixth is refused until you stop one. Following ends when you leave. It needs `message:read`.
 
 ### Producing a record
 
