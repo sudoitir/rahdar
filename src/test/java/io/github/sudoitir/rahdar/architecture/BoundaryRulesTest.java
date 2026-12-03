@@ -45,6 +45,9 @@ class BoundaryRulesTest {
     private static final String SQL_TAIL = Pattern.quote(ROOT + ".feature.sql.web.SqlStreamController") + "(\\$.*)?";
 
     /** The log tail is the other per-request stream: a ticket-opened stream of its own, not the cluster's broadcast. */
+    /** Reports a refused caller of a tail as an error frame, so it names the security exception it catches. */
+    private static final String LOG_TAILS = Pattern.quote(ROOT + ".feature.messages.LogTails") + "(\\$.*)?";
+
     private static final String LOG_TAIL = Pattern.quote(ROOT + ".feature.messages.web.LogTailController") + "(\\$.*)?";
 
     @Test
@@ -59,6 +62,8 @@ class BoundaryRulesTest {
                         ROOT + ".feature.apitokens..")
                 .and()
                 .haveNameNotMatching(SQL_TAIL)
+                .and()
+                .haveNameNotMatching(LOG_TAILS)
                 .should()
                 .dependOnClassesThat(resideInAPackage("org.springframework.security..")
                         .and(not(resideInAPackage("org.springframework.security.access.prepost.."))))
