@@ -126,6 +126,7 @@ public class MessageService {
 
     private static final String CORRELATION_ID = "correlationId";
     private static final String GROUP_ID = "groupId";
+    static final String KEY_HEADER = "key";
 
     private final QueueLocator queueLocator;
     private final ClusterDirectory brokerNodes;
@@ -224,7 +225,9 @@ public class MessageService {
                 result.truncated()
                         ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
                                 + " MB budget: ask for a smaller page to see every message."
-                        : null);
+                        : null,
+                DIALECT_SELECTOR,
+                null);
     }
 
     // ---- browse a partition of a log --------------------------------------
@@ -392,7 +395,7 @@ public class MessageService {
         LogPage page = readPartition.page();
         GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
         List<GovernedMessage> governed = page.records().stream()
-                .map(r -> contentPolicy.govern(context, content(r.message())))
+                .map(r -> contentPolicy.govern(context, content(r.message(), r.key())))
                 .toList();
         List<MessageSummaryView> rows = new ArrayList<>(governed.size());
         for (int i = 0; i < governed.size(); i++) {
@@ -486,7 +489,7 @@ public class MessageService {
         List<MessageSummaryView> rows = new ArrayList<>(window.records().size());
         for (LogMerge.Tagged tagged : window.records()) {
             LogPage.LogRecord record = tagged.record();
-            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message()));
+            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message(), record.key()));
             governed.add(governedMessage);
             rows.add(toSummary(
                     record.message(),
@@ -639,7 +642,7 @@ public class MessageService {
         List<MessageSummaryView> rows = new ArrayList<>(result.matches().size());
         for (LogMerge.Tagged tagged : result.matches()) {
             LogPage.LogRecord record = tagged.record();
-            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message()));
+            GovernedMessage governedMessage = contentPolicy.govern(context, content(record.message(), record.key()));
             governed.add(governedMessage);
             rows.add(toSummary(
                     record.message(),
@@ -1002,7 +1005,7 @@ public class MessageService {
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("record", offset));
         GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
-        GovernedMessage governed = contentPolicy.govern(context, content(record.message()));
+        GovernedMessage governed = contentPolicy.govern(context, content(record.message(), record.key()));
         clearViews.recordClear(context, "MESSAGE", log.name() + "/" + partition + "/" + offset, List.of(governed));
         return toDetail(record.message(), governed, null, record.tombstone(), record.key(), record.keyEncoding(), true);
     }
@@ -1759,6 +1762,39 @@ public class MessageService {
      * The broker's message in the policy's neutral shape: its identifying headers and every property.
      * Shared with the SQL console, which governs the same messages.
      */
+    /**
+     * A log record in the policy's shape: the record's key joins the headers under the name {@code key}, so a rule
+     * that classifies it masks it like a header, in every view of the record.
+     */
+    public static MessageContent content(BrowsedMessage m, String key) {
+        MessageContent base = content(m);
+        if (key == null) {
+            return base;
+        }
+        Map<String, String> headers = new HashMap<>(base.headers());
+        headers.put(KEY_HEADER, key);
+        return new MessageContent(
+                headers,
+                base.properties(),
+                base.body(),
+                base.base64(),
+                base.contentType(),
+                base.decoded(),
+                base.decodedKey());
+    }
+
+    /** The key as the caller may see it: its marker when a rule masks it, and text then, whatever it was. */
+    static String shownKey(GovernedMessage g, String key) {
+        return key == null ? null : g.headers().getOrDefault(KEY_HEADER, key);
+    }
+
+    static String shownKeyEncoding(GovernedMessage g, String key, BodyEncoding keyEncoding) {
+        if (key == null || keyEncoding == null) {
+            return null;
+        }
+        return key.equals(shownKey(g, key)) ? keyEncoding.name() : BodyEncoding.TEXT.name();
+    }
+
     public static MessageContent content(BrowsedMessage m) {
         Map<String, String> headers = new HashMap<>();
         headers.put(CORRELATION_ID, m.correlationId());
@@ -1804,10 +1840,13 @@ public class MessageService {
                 partition == null ? m.propertyCount() : 0,
                 GovernanceViews.redactions(g),
                 tombstone,
-                key,
-                keyEncoding == null ? null : keyEncoding.name(),
+                shownKey(g, key),
+                shownKeyEncoding(g, key, keyEncoding),
                 partition,
-                partition == null ? 0 : headersOf(m, g).size());
+                partition == null ? 0 : headersOf(m, g).size(),
+                partition == null ? null : headersOf(m, g),
+                partition == null ? null : g.decoded(),
+                partition == null ? null : g.decodedKey());
     }
 
     /** A log record's headers: the governed properties the driver did not write, with whether a rule masked each. */
@@ -1896,8 +1935,8 @@ public class MessageService {
                 GovernanceViews.redactions(g),
                 GovernanceViews.withheld(g),
                 tombstone,
-                key,
-                keyEncoding == null ? null : keyEncoding.name(),
+                shownKey(g, key),
+                shownKeyEncoding(g, key, keyEncoding),
                 g.decoded(),
                 g.decodedKey(),
                 log ? headersOf(m, g) : List.of());

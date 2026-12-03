@@ -94,7 +94,8 @@ public class FilterGovernance {
                 doubles,
                 booleans,
                 g.decoded(),
-                g.decodedKey());
+                g.decodedKey(),
+                m.binaryProperties());
     }
 
     /** A log record's key as a caller without clear access may see it: masked when a rule classifies it. */

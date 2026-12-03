@@ -237,4 +237,40 @@ class MessageServiceLogFilterTest {
                         service.browseLog(CLUSTER, TOPIC, LogStart.parse("earliest", null), null, "priority > 3", 10))
                 .isInstanceOf(FilterSyntaxException.class);
     }
+
+    @Test
+    void aClassifiedKeyIsShownMaskedAndIdentifiedInTheRowAndTheDetail() {
+        org.mockito.Mockito.doAnswer(invocation -> {
+                    MessageContent content = invocation.getArgument(1);
+                    Map<String, String> headers = new java.util.HashMap<>(content.headers());
+                    List<GovernedMessage.Redaction> redactions = List.of();
+                    if (headers.containsKey("key")) {
+                        headers.put("key", "[REDACTED:personal data]");
+                        redactions = List.of(new GovernedMessage.Redaction(
+                                Location.HEADER,
+                                "key",
+                                io.github.sudoitir.rahdar.platform.governance.DataClass.PERSONAL,
+                                io.github.sudoitir.rahdar.platform.governance.Action.REDACT,
+                                false));
+                    }
+                    return new GovernedMessage(
+                            headers, content.properties(), content.body(), redactions, List.of(), Map.of(), 1);
+                })
+                .when(policy)
+                .govern(any(), any());
+
+        MessagePageView page = service.browseLog(CLUSTER, TOPIC, 0, LogStart.parse("earliest", null), null, 2);
+
+        assertThat(page.data()).extracting(row -> row.key()).containsOnly("[REDACTED:personal data]");
+        assertThat(page.data()).allSatisfy(row -> {
+            assertThat(row.keyEncoding()).isEqualTo("TEXT");
+            assertThat(row.redactions())
+                    .anySatisfy(r -> assertThat(r.location() + ":" + r.path()).isEqualTo("HEADER:key"));
+        });
+
+        var detail = service.detailLog(CLUSTER, TOPIC, 0, 1);
+
+        assertThat(detail.key()).isEqualTo("[REDACTED:personal data]");
+        assertThat(detail.redactions()).anySatisfy(r -> assertThat(r.path()).isEqualTo("key"));
+    }
 }

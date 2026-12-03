@@ -75,7 +75,24 @@ public final class MessageViews {
                     requiredMode = REQUIRED,
                     description = "How many headers a log record carries, not counting the driver's own fields."
                             + " Always 0 on a queue, whose properties are counted in propertyCount.")
-            int headerCount) {}
+            int headerCount,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's headers, governed as in the detail. Null on a queue.")
+            List<HeaderView> headers,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's value decoded with the topic's binding, or why it did not, as in the"
+                            + " detail. Null on a queue.")
+            DecodedRecordView decoded,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's key decoded with the topic's key binding, or why it did not. Null on"
+                            + " a queue.")
+            DecodedRecordView decodedKey) {}
 
     /**
      * A record that arrived while following a log: the browse row, and what only the detail has. The row carries the
@@ -334,35 +351,7 @@ public final class MessageViews {
             @Schema(
                     nullable = true,
                     description = "What a filtered log page read to find its matches. Null when no filter was given.")
-            ScanView scan) {
-
-        /** A page that was not filtered by Rahdar: a queue's, in the broker's selector dialect. */
-        public MessagePageView(
-                List<MessageSummaryView> data,
-                int page,
-                int pageSize,
-                Long count,
-                boolean hasNext,
-                String countUnavailable,
-                UUID node,
-                LogView log,
-                boolean truncated,
-                String notice) {
-            this(
-                    data,
-                    page,
-                    pageSize,
-                    count,
-                    hasNext,
-                    countUnavailable,
-                    node,
-                    log,
-                    truncated,
-                    notice,
-                    "selector",
-                    null);
-        }
-    }
+            ScanView scan) {}
 
     /**
      * What a filtered log page examined. {@code exhausted} means the scan reached the end of the log, so no further

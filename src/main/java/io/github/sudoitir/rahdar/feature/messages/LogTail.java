@@ -150,7 +150,8 @@ public final class LogTail {
         if (!matches(partition, record)) {
             return;
         }
-        GovernedMessage governed = deps.policy().govern(context, MessageService.content(record.message()));
+        GovernedMessage governed =
+                deps.policy().govern(context, MessageService.content(record.message(), record.key()));
         Map<String, Long> served = ClearViewAudit.classesServedClear(java.util.List.of(governed));
         if (!served.isEmpty()) {
             served.forEach((dataClass, count) -> clearServed.merge(dataClass, count, Long::sum));

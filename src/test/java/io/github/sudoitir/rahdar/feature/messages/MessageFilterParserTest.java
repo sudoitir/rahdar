@@ -71,4 +71,47 @@ class MessageFilterParserTest {
         assertThat(ColumnCatalogue.find("offset").orElseThrow().logOnly()).isTrue();
         assertThat(ColumnCatalogue.find("size").orElseThrow().logOnly()).isFalse();
     }
+
+    @Test
+    void aSyntaxErrorNamesAKeywordAndItsPosition() {
+        assertThatThrownBy(() -> parser.parseWhere("size > 1 AND AND"))
+                .isInstanceOf(FilterSyntaxException.class)
+                .hasMessageContaining("AND")
+                .hasMessageContaining("position 14");
+    }
+
+    @Test
+    void aSyntaxErrorAtALiteralGivesOnlyThePosition() {
+        assertThatThrownBy(() -> parser.parseWhere("size > 'abc' 'tok-secret'"))
+                .isInstanceOf(FilterSyntaxException.class)
+                .hasMessageContaining("literal")
+                .hasMessageContaining("position 14")
+                .hasMessageNotContaining("tok-secret")
+                .satisfies(
+                        e -> assertThat(((FilterSyntaxException) e).offending()).isNull());
+        assertThatThrownBy(() -> parser.parseWhere("size > 12 345"))
+                .isInstanceOf(FilterSyntaxException.class)
+                .hasMessageContaining("position 11")
+                .hasMessageNotContaining("345");
+    }
+
+    @Test
+    void anUnknownColumnIsNamedWithItsPosition() {
+        assertThatThrownBy(() -> parser.parseWhere("size > 1 AND sizee > 10"))
+                .isInstanceOf(FilterSyntaxException.class)
+                .hasMessageContaining("sizee")
+                .hasMessageContaining("position 14");
+    }
+
+    @Test
+    void whatIsNotASingleConditionIsRefused() {
+        for (String filter : new String[] {"size > 1; DROP TABLE x", "size > 1 ORDER BY key", "size > 1 LIMIT 3"}) {
+            assertThatThrownBy(() -> parser.parseWhere(filter)).as(filter).isInstanceOf(FilterSyntaxException.class);
+        }
+    }
+
+    @Test
+    void aSemicolonInsideAStringIsNotASeparator() {
+        assertThat(parser.parseWhere("body = 'a;b'")).isNotNull();
+    }
 }

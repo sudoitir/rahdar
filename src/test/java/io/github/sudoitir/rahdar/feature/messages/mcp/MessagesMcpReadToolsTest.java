@@ -53,7 +53,10 @@ class MessagesMcpReadToolsTest {
                 key,
                 "TEXT",
                 partition,
-                2);
+                2,
+                List.of(),
+                null,
+                null);
     }
 
     @Test
