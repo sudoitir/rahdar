@@ -1,4 +1,4 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.messages;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;

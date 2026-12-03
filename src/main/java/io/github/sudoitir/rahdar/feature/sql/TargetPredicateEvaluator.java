@@ -1,9 +1,10 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import java.util.regex.Pattern;
 

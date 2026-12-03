@@ -1,9 +1,9 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.messages;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import java.time.Instant;
 import java.util.Locale;
@@ -122,7 +122,7 @@ public class MessagePredicate {
      * carrying regex metacharacters matches them literally rather than becoming a
      * different pattern than the operator wrote.
      */
-    static String likeToRegex(String pattern, Character escape) {
+    public static String likeToRegex(String pattern, Character escape) {
         StringBuilder out = new StringBuilder();
         boolean escaped = false;
         for (int i = 0; i < pattern.length(); i++) {
@@ -151,7 +151,7 @@ public class MessagePredicate {
     // ---- term resolution -----------------------------------------------
 
     /** The message's value for a term, or null when it has none. */
-    Object resolve(Term term, BrowsedMessage message, EvalContext context) {
+    public Object resolve(Term term, BrowsedMessage message, EvalContext context) {
         return switch (term) {
             case Term.ColumnTerm(var column) -> column(column, message, context);
             case Term.PropertyTerm(var name) -> property(name, message);

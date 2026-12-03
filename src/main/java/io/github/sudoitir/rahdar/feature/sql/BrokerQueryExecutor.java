@@ -1,7 +1,8 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
-import io.github.sudoitir.rahdar.feature.sql.MessagePredicate.EvalContext;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate.EvalContext;
 import io.github.sudoitir.rahdar.feature.sql.PredicateSplitter.Split;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;

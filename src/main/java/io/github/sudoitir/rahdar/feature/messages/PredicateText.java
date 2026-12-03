@@ -1,20 +1,20 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.messages;
 
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import java.util.stream.Collectors;
 
 /**
  * Renders a predicate back into the dialect, for the EXPLAIN strip. The operator has
  * to be able to match "this part is pushed down" against the clause they actually
- * wrote, so this prints the {@link QueryAst} rather than slicing the original text.
+ * wrote, so this prints the {@link FilterAst} rather than slicing the original text.
  */
-final class PredicateText {
+public final class PredicateText {
 
     private PredicateText() {}
 
-    static String of(Predicate predicate) {
+    public static String of(Predicate predicate) {
         return switch (predicate) {
             case Predicate.And(var parts) ->
                 parts.stream().map(PredicateText::of).collect(Collectors.joining(" AND "));
@@ -38,7 +38,7 @@ final class PredicateText {
         };
     }
 
-    static String term(Term term) {
+    public static String term(Term term) {
         return switch (term) {
             case Term.ColumnTerm(var column) -> column.sqlName();
             case Term.PropertyTerm(var name) -> "props." + name;

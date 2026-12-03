@@ -1,11 +1,12 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
-import io.github.sudoitir.rahdar.feature.sql.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue;
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Order;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Predicate;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
-import io.github.sudoitir.rahdar.feature.sql.QueryAst.Term;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Bound;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;

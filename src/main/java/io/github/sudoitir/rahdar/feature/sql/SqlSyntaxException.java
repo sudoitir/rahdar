@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
+import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue;
+
 /**
  * A query that is not in the dialect (ADR-0058 D2). Every rejection names the
  * offending construct, because a rejection is a routine event an operator reads
