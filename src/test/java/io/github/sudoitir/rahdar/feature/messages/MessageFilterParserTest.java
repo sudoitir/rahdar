@@ -46,4 +46,29 @@ class MessageFilterParserTest {
     void aBlankFilterIsRefused() {
         assertThatThrownBy(() -> parser.parseWhere("  ")).isInstanceOf(FilterSyntaxException.class);
     }
+
+    @Test
+    void aLogFilterMayUseKeyPartitionOffsetBodyAndProperties() {
+        assertThat(parser.parseLog("key LIKE 'eu-%' AND partition = 2 AND offset >= 10 AND props.tenant = 'a'"))
+                .isNotNull();
+        assertThat(parser.parseLog("body->>'order' = '7' OR size > 100 OR messageId = '4'"))
+                .isNotNull();
+    }
+
+    @Test
+    void aLogFilterRefusesWhatALogDoesNotHave() {
+        for (String filter : new String[] {
+            "subscription = 'a'", "node = 'n'", "priority > 3", "observedAt > now()", "MATCH (body) AGAINST ('x')"
+        }) {
+            assertThatThrownBy(() -> parser.parseLog(filter)).as(filter).isInstanceOf(FilterSyntaxException.class);
+        }
+    }
+
+    @Test
+    void theLogOnlyColumnsAreMarked() {
+        assertThat(ColumnCatalogue.find("key").orElseThrow().logOnly()).isTrue();
+        assertThat(ColumnCatalogue.find("partition").orElseThrow().logOnly()).isTrue();
+        assertThat(ColumnCatalogue.find("offset").orElseThrow().logOnly()).isTrue();
+        assertThat(ColumnCatalogue.find("size").orElseThrow().logOnly()).isFalse();
+    }
 }

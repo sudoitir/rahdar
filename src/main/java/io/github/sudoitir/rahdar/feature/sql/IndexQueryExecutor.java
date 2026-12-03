@@ -285,6 +285,8 @@ public class IndexQueryExecutor {
             case ORIGIN -> "origin";
             case ORIG_DESTINATION -> "orig_destination";
             case SOURCE_MESSAGE_ID -> "source_message_id";
+            // The parser refuses these in a console query: they belong to a log's browse and follow.
+            case KEY, PARTITION, OFFSET -> throw new IllegalStateException(column.sqlName() + " is not indexed");
         };
     }
 

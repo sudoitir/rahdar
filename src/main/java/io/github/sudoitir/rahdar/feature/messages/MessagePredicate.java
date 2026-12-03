@@ -33,7 +33,14 @@ public class MessagePredicate {
      * What a residual predicate can see beyond the message itself: the target it was
      * read from, and the broker-time "now" a relative window resolves against.
      */
-    public record EvalContext(String subscription, String destination, String node, Instant now) {}
+    public record EvalContext(
+            String subscription, String destination, String node, Instant now, String key, Integer partition) {
+
+        /** A context for a message that is not a log record: it has no key and no partition. */
+        public EvalContext(String subscription, String destination, String node, Instant now) {
+            this(subscription, destination, node, now, null, null);
+        }
+    }
 
     public java.util.function.Predicate<BrowsedMessage> compile(Predicate predicate, EvalContext context) {
         if (predicate == null) {
@@ -186,6 +193,9 @@ public class MessagePredicate {
             case MESSAGE_TYPE -> (long) message.type();
             case REPLY_TO -> message.replyTo();
             case BODY -> message.body();
+            case KEY -> context.key();
+            case PARTITION -> context.partition() == null ? null : (long) context.partition();
+            case OFFSET -> context.partition() == null ? null : message.messageId();
             // An observation column has no meaning against a live broker; the planner
             // rejects the query before it gets here, so this is a backstop.
             case OBSERVED_AT, LAST_SEEN_AT, ORIGIN, ORIG_DESTINATION, SOURCE_MESSAGE_ID -> null;

@@ -350,4 +350,28 @@ class MessagePredicateTest {
         assertThat(predicate.resolve(new Term.MatchRank(), message("x"), CONTEXT))
                 .isNull();
     }
+
+    @Test
+    void aLogsKeyPartitionAndOffsetAreColumns() {
+        EvalContext onLog = new EvalContext("orders", "orders", "n", NOW, "order-7", 2);
+
+        assertThat(predicate.matches(eq(col(Column.KEY), new Literal.Str("order-7")), message("x"), onLog))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.PARTITION), new Literal.Num(2, true)), message("x"), onLog))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.OFFSET), new Literal.Num(42, true)), message("x"), onLog))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.PARTITION), new Literal.Num(3, true)), message("x"), onLog))
+                .isFalse();
+    }
+
+    @Test
+    void aRecordWithNoKeyHasNoKeyToCompare() {
+        EvalContext keyless = new EvalContext("orders", "orders", "n", NOW, null, 0);
+
+        assertThat(predicate.matches(eq(col(Column.KEY), new Literal.Str("a")), message("x"), keyless))
+                .isFalse();
+        assertThat(predicate.matches(new Predicate.IsNull(col(Column.KEY), false), message("x"), keyless))
+                .isTrue();
+    }
 }

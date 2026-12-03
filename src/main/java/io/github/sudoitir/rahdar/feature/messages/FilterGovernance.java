@@ -29,6 +29,9 @@ public class FilterGovernance {
     private static final String HEADER_USER_ID = "userId";
     private static final String HEADER_REPLY_TO = "replyTo";
 
+    /** A log record's key is governed as a header of this name. */
+    static final String KEY_HEADER = "key";
+
     /** The catalogue columns that are message headers, by the header name the policy knows them as. */
     private static final Map<Column, String> HEADER_COLUMNS = Map.of(
             Column.CORRELATION_ID, HEADER_CORRELATION_ID,
@@ -122,7 +125,7 @@ public class FilterGovernance {
             case Term.PropertyTerm(var name) -> policy.classifies(Location.PROPERTY, name) ? "props." + name : null;
             case Term.JsonTerm(var path) -> policy.classifies(Location.BODY, path) ? "body->>'" + path + "'" : null;
             case Term.ColumnTerm(var column) -> {
-                String header = HEADER_COLUMNS.get(column);
+                String header = column == Column.KEY ? KEY_HEADER : HEADER_COLUMNS.get(column);
                 yield header != null && policy.classifies(Location.HEADER, header) ? column.sqlName() : null;
             }
             case Term.CaseFold(var inner, var _) -> classifiedField(inner);

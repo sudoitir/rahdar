@@ -73,6 +73,37 @@ public class MessageFilterParser {
         return predicate(condition);
     }
 
+    /**
+     * A filter for a partitioned log's browse or tail: the same dialect, limited to what a log record has (ADR-0241).
+     * A column of a queue, a target or the index, and full-text {@code MATCH()}, are refused by name.
+     */
+    public Predicate parseLog(String where) {
+        Predicate predicate = parseWhere(where);
+        if (FilterAst.hasMatch(predicate)) {
+            throw new FilterSyntaxException("MATCH() searches the message index, which a log's filter does not read.");
+        }
+        for (Term term : FilterAst.terms(predicate)) {
+            requireOnLog(term);
+        }
+        return predicate;
+    }
+
+    private static void requireOnLog(Term term) {
+        switch (term) {
+            case Term.ColumnTerm(var column)
+            when !column.onLog() ->
+                throw new FilterSyntaxException(
+                        "The column '" + column.sqlName() + "' is not on a log record. A log filter can use body,"
+                                + " timestamp, size, messageId, key, partition, offset and props.<name>.",
+                        column.sqlName());
+            case Term.CaseFold fold -> requireOnLog(fold.inner());
+            case Term.MatchRank _ -> throw new FilterSyntaxException("match_rank is not on a log record.");
+            case Term.ColumnTerm _, Term.PropertyTerm _, Term.JsonTerm _ -> {
+                // On a log record.
+            }
+        }
+    }
+
     private static String position(JSQLParserException e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             String message = cause.getMessage();

@@ -1,7 +1,7 @@
 ## 1. Filter core and columns
 
 - [x] 1.1 Move the WHERE-only filter core from `feature/sql` into `feature/messages`: `FilterAst`, `MessageFilterParser`, `MessagePredicate`, `PredicateText` and `FilterGovernance`. SQL uses them through its existing dependency. Tests: `MessageFilterParserTest`, `MessagePredicateTest`, `SqlQueryParserTest`, `ModularityTest`.
-- [ ] 1.2 Add the `key`, `partition` and `offset` columns on a log. `props.<name>` reads a header's decoded value, and `key` is guarded like a property. Tests: `MessagePredicateTest`, `FilterGovernanceTest`.
+- [x] 1.2 Add the `key`, `partition` and `offset` columns on a log. `props.<name>` reads a header's decoded value, and `key` is guarded like a property. Tests: `MessagePredicateTest`, `FilterGovernanceTest`.
 
 ## 2. Filtered log browse and headers
 
