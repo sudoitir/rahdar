@@ -49533,15 +49533,18 @@
             "description" : "The message's position on its node, opaque."
           },
           "type" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "durable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ],
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "priority" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "timestamp" : {
             "type" : [ "integer", "null" ],
@@ -49549,8 +49552,9 @@
             "description" : "When the producer stamped it, epoch milliseconds; null when it carries no time."
           },
           "expiration" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "size" : {
             "type" : "integer",
@@ -49625,7 +49629,7 @@
             "description" : "A log record's key decoded with the topic's key binding, or why it did not. Null on a queue."
           }
         },
-        "required" : [ "bodyTruncated", "durable", "expiration", "headerCount", "position", "priority", "propertyCount", "redactions", "size", "tombstone", "type" ]
+        "required" : [ "bodyTruncated", "headerCount", "position", "propertyCount", "redactions", "size", "tombstone" ]
       },
       "PartitionResume" : {
         "type" : "object",
@@ -49699,15 +49703,18 @@
             "description" : "The message's position on its node, opaque."
           },
           "type" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "durable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ],
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "priority" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "timestamp" : {
             "type" : [ "integer", "null" ],
@@ -49715,8 +49722,9 @@
             "description" : "When the producer stamped it, epoch milliseconds; null when it carries no time."
           },
           "expiration" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Null on a record of a partitioned log, which has no such field."
           },
           "size" : {
             "type" : "integer",
@@ -49836,7 +49844,7 @@
             }
           }
         },
-        "required" : [ "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "durable", "expiration", "headers", "intProperties", "longProperties", "position", "priority", "redactions", "size", "stringProperties", "tombstone", "type", "withheld" ]
+        "required" : [ "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "headers", "intProperties", "longProperties", "position", "redactions", "size", "stringProperties", "tombstone", "withheld" ]
       },
       "LogTailRecordView" : {
         "type" : "object",

@@ -144,6 +144,8 @@ class LogTailTest {
         assertThat(sink.names).containsExactly("record", "record");
         assertThat(((LogTailRecordView) sink.payloads.get(0)).row().position()).isEqualTo("10");
         assertThat(((LogTailRecordView) sink.payloads.get(0)).row().partition()).isEqualTo(0);
+        assertThat(((LogTailRecordView) sink.payloads.get(0)).row().priority()).isNull();
+        assertThat(((LogTailRecordView) sink.payloads.get(0)).row().type()).isNull();
         assertThat(((LogTailRecordView) sink.payloads.get(0)).headers())
                 .extracting(h -> h.name())
                 .containsExactly("tenant");

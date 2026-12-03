@@ -9770,18 +9770,28 @@ export interface components {
         MessageSummaryView: {
             /** @description The message's position on its node, opaque. */
             position: string;
-            /** Format: int32 */
-            type: number;
-            durable: boolean;
-            /** Format: int32 */
-            priority: number;
+            /**
+             * Format: int32
+             * @description Null on a record of a partitioned log, which has no such field.
+             */
+            type?: number | null;
+            /** @description Null on a record of a partitioned log, which has no such field. */
+            durable?: boolean | null;
+            /**
+             * Format: int32
+             * @description Null on a record of a partitioned log, which has no such field.
+             */
+            priority?: number | null;
             /**
              * Format: int64
              * @description When the producer stamped it, epoch milliseconds; null when it carries no time.
              */
             timestamp?: number | null;
-            /** Format: int64 */
-            expiration: number;
+            /**
+             * Format: int64
+             * @description Null on a record of a partitioned log, which has no such field.
+             */
+            expiration?: number | null;
             /** Format: int64 */
             size: number;
             groupId?: string | null;
@@ -9849,18 +9859,28 @@ export interface components {
         MessageDetailView: {
             /** @description The message's position on its node, opaque. */
             position: string;
-            /** Format: int32 */
-            type: number;
-            durable: boolean;
-            /** Format: int32 */
-            priority: number;
+            /**
+             * Format: int32
+             * @description Null on a record of a partitioned log, which has no such field.
+             */
+            type?: number | null;
+            /** @description Null on a record of a partitioned log, which has no such field. */
+            durable?: boolean | null;
+            /**
+             * Format: int32
+             * @description Null on a record of a partitioned log, which has no such field.
+             */
+            priority?: number | null;
             /**
              * Format: int64
              * @description When the producer stamped it, epoch milliseconds; null when it carries no time.
              */
             timestamp?: number | null;
-            /** Format: int64 */
-            expiration: number;
+            /**
+             * Format: int64
+             * @description Null on a record of a partitioned log, which has no such field.
+             */
+            expiration?: number | null;
             /** Format: int64 */
             size: number;
             groupId?: string | null;

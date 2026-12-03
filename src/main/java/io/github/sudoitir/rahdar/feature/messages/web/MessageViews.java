@@ -33,16 +33,23 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED, description = "The message's position on its node, opaque.")
             String position,
 
-            @Schema(requiredMode = REQUIRED) int type,
-            @Schema(requiredMode = REQUIRED) boolean durable,
-            @Schema(requiredMode = REQUIRED) int priority,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer type,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Boolean durable,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer priority,
 
             @Schema(
                     nullable = true,
                     description = "When the producer stamped it, epoch milliseconds; null when it carries no time.")
             Long timestamp,
 
-            @Schema(requiredMode = REQUIRED) long expiration,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Long expiration,
+
             @Schema(requiredMode = REQUIRED) long size,
             @Schema(nullable = true) String groupId,
             @Schema(nullable = true) String correlationId,
@@ -244,16 +251,23 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED, description = "The message's position on its node, opaque.")
             String position,
 
-            @Schema(requiredMode = REQUIRED) int type,
-            @Schema(requiredMode = REQUIRED) boolean durable,
-            @Schema(requiredMode = REQUIRED) int priority,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer type,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Boolean durable,
+
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Integer priority,
 
             @Schema(
                     nullable = true,
                     description = "When the producer stamped it, epoch milliseconds; null when it carries no time.")
             Long timestamp,
 
-            @Schema(requiredMode = REQUIRED) long expiration,
+            @Schema(nullable = true, description = "Null on a record of a partitioned log, which has no such field.")
+            Long expiration,
+
             @Schema(requiredMode = REQUIRED) long size,
             @Schema(nullable = true) String groupId,
             @Schema(nullable = true) String correlationId,
