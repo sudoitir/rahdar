@@ -68,6 +68,15 @@ class SystemRegistration {
     private static final String CLUSTER = "CLUSTER";
     private static final String UNKNOWN = "UNKNOWN";
 
+    /**
+     * A reached cluster whose brokers did not report its id (a broker still starting, or one that does not say) has
+     * no identity to claim, so Rahdar could not tell whether it is already registered. It is refused, retryably,
+     * rather than registered unguarded against a duplicate.
+     */
+    private static final String IDENTITY_UNKNOWN =
+            "The cluster did not report its id, so Rahdar cannot tell whether it is"
+                    + " already registered. Try again in a moment, once its brokers have finished starting.";
+
     private final List<ClusterRegistrar> registrars;
     private final BrokerSystems systems;
     private final ClusterRepository clusters;
@@ -134,6 +143,11 @@ class SystemRegistration {
             AuditEvent event = begin(REGISTER_CLUSTER, name, null, registrar.auditParams(connection));
             audit.fail(event, view.failure().message());
             throw failedCheck(view);
+        }
+        if (view.clusterId() == null) {
+            AuditEvent event = begin(REGISTER_CLUSTER, name, null, registrar.auditParams(connection));
+            audit.fail(event, IDENTITY_UNKNOWN);
+            throw new ConflictException("cluster-identity-unknown", IDENTITY_UNKNOWN);
         }
         Optional<UUID> holder = identityClaims.holder(CLUSTER_ID, view.clusterId());
         if (holder.isPresent()) {
@@ -250,6 +264,10 @@ class SystemRegistration {
         if (!checked.passed()) {
             audit.fail(event, checked.view().failure().message());
             throw failedCheck(checked.view());
+        }
+        if (checked.view().clusterId() == null) {
+            audit.fail(event, IDENTITY_UNKNOWN);
+            throw new ConflictException("cluster-identity-unknown", IDENTITY_UNKNOWN);
         }
         try {
             transactions.executeWithoutResult(status -> saveUpdate(clusterId, request, registrar, resolved, checked));
