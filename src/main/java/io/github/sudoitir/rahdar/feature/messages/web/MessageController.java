@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.LogStart;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Outcome;
+import io.github.sudoitir.rahdar.feature.messages.SendIsNotProduceException;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.AffectedView;
@@ -144,6 +145,9 @@ public class MessageController {
             @RequestParam(required = false) UUID node,
             @RequestParam(defaultValue = "false") boolean dryRun,
             @Valid @RequestBody SendMessageRequest request) {
+        if (kinds.partitioned(clusterId, kind)) {
+            throw SendIsNotProduceException.forTopic(path);
+        }
         if (kinds.readAsOne(clusterId)) {
             // A cluster read as one is sent to by id: straight to a queue, or to an exchange with a routing key.
             Target target =

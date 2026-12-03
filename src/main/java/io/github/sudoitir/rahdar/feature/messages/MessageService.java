@@ -67,6 +67,7 @@ import io.github.sudoitir.rahdar.platform.broker.SendNames;
 import io.github.sudoitir.rahdar.platform.broker.SentMessages;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
 import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
@@ -142,6 +143,7 @@ public class MessageService {
     private final WholeClusterPurge wholeClusterPurge;
     private final LogFilterScan logFilter;
     private final MessageProperties properties;
+    private final ClusterKinds kinds;
 
     /** Resolved (node, address, routingType) for a queue name on a cluster. */
     record ResolvedQueue(ClusterNode node, String address, String routingType) {}
@@ -1111,6 +1113,9 @@ public class MessageService {
      */
     public Attempt<Outcome> sendById(
             UUID clusterId, ResourceId target, ResourceClass resourceClass, SendMessageRequest req, boolean dryRun) {
+        if (kinds.partitioned(clusterId, target.kind().value())) {
+            throw SendIsNotProduceException.forTopic(target.name());
+        }
         boolean queue = resourceClass == ResourceClass.SUBSCRIPTION;
         if (queue && req.routingKey() != null) {
             throw new IllegalArgumentException(

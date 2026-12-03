@@ -17,11 +17,17 @@ import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageRequestFixtures;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Outcome;
+import io.github.sudoitir.rahdar.feature.messages.ProduceService;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProducePartitionView;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProducePreviewView;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSideView;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
+import io.github.sudoitir.rahdar.platform.broker.Produced;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.mcp.McpResourcesFixture;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews.MutationOutcome;
@@ -38,8 +44,9 @@ class MessagesMcpActionToolsTest {
 
     private final MessageService messages = mock(MessageService.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
+    private final ProduceService produce = mock(ProduceService.class);
     private final MessagesMcpActionTools tools =
-            new MessagesMcpActionTools(messages, McpResourcesFixture.resolving(), kinds);
+            new MessagesMcpActionTools(messages, McpResourcesFixture.resolving(), kinds, produce);
     private final UUID cluster = UUID.randomUUID();
     private final UUID node = UUID.randomUUID();
 
@@ -276,5 +283,60 @@ class MessagesMcpActionToolsTest {
         assertThat(result.isError()).isNotEqualTo(true);
         verify(messages).purgeLog(cluster, subscription, true);
         verify(messages, never()).purge(any(), any(), any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    void produceRecordWithoutAnEtagOnlyPreviews() {
+        when(produce.defaultEncoding(any(), any(), any())).thenReturn("TEXT");
+        ProducePreviewView preview = new ProducePreviewView(
+                "orders",
+                2,
+                new ProducePartitionView("KEY_HASH", null),
+                new ProduceSideView(7, "TEXT", null, null, null, null, true),
+                new ProduceSideView(1, "TEXT", null, null, null, null, true),
+                1,
+                "etag-1",
+                List.of());
+        when(produce.preview(eq(cluster), any(), any())).thenReturn(preview);
+
+        CallToolResult result = tools.produceRecord(
+                cluster.toString(), "kafka.topic/orders", null, "order-7", "v", "{\"tenant\":\"eu\"}", null);
+
+        assertThat(result.structuredContent()).isEqualTo(preview);
+        ArgumentCaptor<ProduceRequest> request = ArgumentCaptor.forClass(ProduceRequest.class);
+        verify(produce).preview(eq(cluster), any(), request.capture());
+        assertThat(request.getValue().headers())
+                .extracting(h -> h.name() + "=" + h.value())
+                .containsExactly("tenant=eu");
+        assertThat(request.getValue().key().content()).isEqualTo("order-7");
+        verify(produce, never()).produce(any(), any(), any());
+    }
+
+    @Test
+    void produceRecordWithTheEtagProducesThroughTheService() {
+        when(produce.defaultEncoding(any(), any(), any())).thenReturn("REGISTRY");
+        when(produce.produce(eq(cluster), any(), any()))
+                .thenReturn(new ProduceService.Outcome.Written(new Produced(1, 20L)));
+
+        MutationOutcome outcome = structured(
+                tools.produceRecord(cluster.toString(), "kafka.topic/orders", 1, null, "{\"id\":7}", null, "etag-1"));
+
+        assertThat(outcome.action()).isEqualTo("produce");
+        assertThat(outcome.affected()).isEqualTo(1);
+        assertThat(outcome.message()).contains("partition 1").contains("offset 20");
+        ArgumentCaptor<ProduceRequest> request = ArgumentCaptor.forClass(ProduceRequest.class);
+        verify(produce).produce(eq(cluster), any(), request.capture());
+        assertThat(request.getValue().etag()).isEqualTo("etag-1");
+        assertThat(request.getValue().value().encoding()).isEqualTo("REGISTRY");
+        assertThat(request.getValue().key().encoding()).isEqualTo("NONE");
+    }
+
+    @Test
+    void sendMessageOnKafkaIsRefusedNamingProduceRecord() {
+        when(kinds.systemId(cluster)).thenReturn("kafka");
+
+        assertThatThrownBy(() -> tools.sendMessage(cluster.toString(), "kafka.group/orders", "x", null, null, null))
+                .hasMessageContaining("produce_record");
+        verify(messages, never()).send(any(), any(), any(), any(), anyBoolean());
     }
 }

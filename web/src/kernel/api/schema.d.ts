@@ -1076,6 +1076,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["produce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts": {
         parameters: {
             query?: never;
@@ -1837,7 +1869,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_3"];
+        post: operations["preview_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2651,7 +2683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preview_4"];
+        get: operations["preview_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6571,6 +6603,81 @@ export interface components {
             ticket: string;
             /** @description The partitions followed, each from its end offset. */
             partitions: number[];
+        };
+        ProduceHeader: {
+            name: string;
+            value: string;
+            /** @enum {string} */
+            encoding: "TEXT" | "BASE64";
+        };
+        ProduceRequest: {
+            /**
+             * Format: int32
+             * @description The partition to write to; the key's hash or the producer chooses when absent.
+             */
+            partition?: number | null;
+            key: components["schemas"]["ProduceSide"];
+            value: components["schemas"]["ProduceSide"];
+            headers: components["schemas"]["ProduceHeader"][];
+            etag?: string | null;
+        };
+        ProduceSide: {
+            /**
+             * @description How content is written. NONE is no key, or a tombstone as the value; REGISTRY encodes a JSON object against the side's bound schema, and never registers one.
+             * @enum {string}
+             */
+            encoding: "NONE" | "TEXT" | "JSON" | "BASE64" | "REGISTRY";
+            /** @description The content; absent for NONE. */
+            content?: string | null;
+            /**
+             * Format: int32
+             * @description REGISTRY only: a schema version; the latest when absent.
+             */
+            version?: number | null;
+            /** @description REGISTRY only: the message of a Protobuf schema. */
+            messageName?: string | null;
+        };
+        ProducedView: {
+            reported: boolean;
+            /** Format: int32 */
+            partition?: number | null;
+            /** Format: int64 */
+            offset?: number | null;
+        };
+        ProducePartitionView: {
+            /** @enum {string} */
+            rule: "EXPLICIT" | "KEY_HASH" | "PRODUCER_CHOOSES";
+            /**
+             * Format: int32
+             * @description The partition when the rule is EXPLICIT.
+             */
+            partition?: number | null;
+        };
+        ProducePreviewView: {
+            topic: string;
+            /** Format: int32 */
+            partitions: number;
+            partition: components["schemas"]["ProducePartitionView"];
+            key: components["schemas"]["ProduceSideView"];
+            value: components["schemas"]["ProduceSideView"];
+            /** Format: int32 */
+            headers: number;
+            /** @description Send this back to produce. */
+            etag: string;
+            warnings: string[];
+        };
+        ProduceSideView: {
+            /** Format: int32 */
+            bytes: number;
+            encoding: string;
+            subject?: string | null;
+            /** Format: int32 */
+            version?: number | null;
+            /** Format: int32 */
+            schemaId?: number | null;
+            messageName?: string | null;
+            /** @description False when the schema type could not be validated, as JSON Schema may be. */
+            validated: boolean;
         };
         VhostRequest: {
             /** @description The name; on a change it is the path's. */
@@ -17840,6 +17947,149 @@ export interface operations {
             };
         };
     };
+    produce: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                kind: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProduceRequest"];
+            };
+        };
+        responses: {
+            /** @description The record was written. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProducedView"];
+                };
+            };
+            /** @description The record was sent, but the broker's confirmation never came back: it may or may not be on the topic.; or held for approval: the operation has not run */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InDoubtView"] | components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    preview_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                kind: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProduceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProducePreviewView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     vhosts: {
         parameters: {
             query?: {
@@ -21265,7 +21515,7 @@ export interface operations {
             };
         };
     };
-    preview_3: {
+    preview_4: {
         parameters: {
             query?: never;
             header?: {
@@ -25366,7 +25616,7 @@ export interface operations {
             };
         };
     };
-    preview_4: {
+    preview_5: {
         parameters: {
             query: {
                 clusterId: string;

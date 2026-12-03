@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.feature.messages.mcp;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
@@ -31,6 +33,7 @@ public class MessagesMcpReadTools {
     private final McpProperties props;
     private final MessageService messages;
     private final McpResources resources;
+    private final ClusterKinds kinds;
 
     /**
      * Headers, or one body, behind an optional id (ADR-0054).
@@ -56,23 +59,72 @@ public class MessagesMcpReadTools {
             @McpToolParam(required = false) Integer limit) {
         UUID id = McpArgs.uuid("clusterId", clusterId);
         McpArgs.required("subscription", subscription);
-        long mid = 0;
         boolean body = position != null && !position.isBlank();
-        if (body) {
-            try {
-                mid = Long.parseLong(position.trim());
-            } catch (NumberFormatException _) {
-                throw McpErrors.invalidParams("position must be the numeric id a header row returned.");
-            }
-        }
-        long detailId = mid;
+        // A topic's position is partition:offset; a queue's is the numeric id a header row returned.
+        long detailId = body && !position.contains(":") ? numeric(position) : 0;
         int capped = props.clamp(limit);
         return McpErrors.guard(() -> {
-            String name = resources
-                    .require(id, "subscription", subscription, ResourceClass.SUBSCRIPTION)
-                    .name();
+            McpResources.Target target = resources.require(
+                    id, "subscription", subscription, ResourceClass.DESTINATION, ResourceClass.SUBSCRIPTION);
+            if (target.resourceClass() == ResourceClass.DESTINATION) {
+                if (!kinds.partitioned(id, target.id().kind().value())) {
+                    throw McpErrors.invalidParams("subscription must name a subscription or a topic.");
+                }
+                return body ? topicRecord(id, target.id(), position) : topic(id, target.id(), filter, capped);
+            }
+            String name = target.name();
             return body ? messages.detail(id, name, detailId, null, null) : headers(id, name, filter, capped);
         });
+    }
+
+    /** One record's row on a topic: where it is, and what a header row of a queue would say. */
+    public record TopicRecord(
+            String position, int partition, long offset, Instant timestamp, long size, String key, int headerCount) {}
+
+    /**
+     * A page of a topic's records, from the start, with the filter evaluated by Rahdar (ADR-0241). {@code scan}
+     * says how much was read to find them and whether the end of the log was reached.
+     */
+    public record TopicPage(
+            List<TopicRecord> items, int returned, boolean truncated, String orderedBy, MessageViews.ScanView scan) {}
+
+    private TopicPage topic(UUID clusterId, ResourceId topic, String filter, int limit) {
+        MessageViews.MessagePageView page = messages.browseLog(
+                clusterId, topic, MessageService.LogStart.parse("earliest", null), null, filter, limit + 1);
+        List<TopicRecord> rows = page.data().stream()
+                .map(m -> new TopicRecord(
+                        m.partition() + ":" + m.position(),
+                        m.partition(),
+                        Long.parseLong(m.position()),
+                        m.timestamp() == null ? null : Instant.ofEpochMilli(m.timestamp()),
+                        m.size(),
+                        m.key(),
+                        m.headerCount()))
+                .toList();
+        boolean truncated = rows.size() > limit || page.hasNext();
+        List<TopicRecord> kept = rows.size() > limit ? rows.subList(0, limit) : rows;
+        return new TopicPage(List.copyOf(kept), kept.size(), truncated, "timestamp, partition, offset", page.scan());
+    }
+
+    /** One record of a topic by the position a row returned, as partition:offset. */
+    private MessageViews.MessageDetailView topicRecord(UUID clusterId, ResourceId topic, String position) {
+        String[] parts = position.trim().split(":");
+        try {
+            if (parts.length != 2) {
+                throw new NumberFormatException(position);
+            }
+            return messages.detailLog(clusterId, topic, Integer.parseInt(parts[0]), Long.parseLong(parts[1]));
+        } catch (NumberFormatException _) {
+            throw McpErrors.invalidParams("position on a topic is partition:offset, as a row returned it.");
+        }
+    }
+
+    private static long numeric(String position) {
+        try {
+            return Long.parseLong(position.trim());
+        } catch (NumberFormatException _) {
+            throw McpErrors.invalidParams("position must be the numeric id a header row returned.");
+        }
     }
 
     private McpViews.Page<McpViews.MessageHeader> headers(

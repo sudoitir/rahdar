@@ -164,7 +164,8 @@ class MessageServiceTest {
                 extensions,
                 new WholeClusterPurge(wholeCluster),
                 mock(LogFilterScan.class),
-                new MessageProperties(5000, java.time.Duration.ofSeconds(1)));
+                new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
         when(locator.locate(CLUSTER, "target"))
                 .thenReturn(List.of(new QueueLocation(NODE_A, "target", "target", "ANYCAST", 1L)));
         when(locator.locate(CLUSTER, "t")).thenReturn(List.of(new QueueLocation(NODE_A, "t", "t", "ANYCAST", 1L)));

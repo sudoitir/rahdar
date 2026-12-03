@@ -120,6 +120,90 @@ public final class MessageViews {
             @Schema(nullable = true, description = "The SQL WHERE dialect, as for a filtered browse.")
             String filter) {}
 
+    /** What the operator typed for one side of a record to produce. */
+    public record ProduceSide(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"NONE", "TEXT", "JSON", "BASE64", "REGISTRY"},
+                    description = "How content is written. NONE is no key, or a tombstone as the value; REGISTRY"
+                            + " encodes a JSON object against the side's bound schema, and never registers one.")
+            String encoding,
+
+            @Schema(nullable = true, description = "The content; absent for NONE.")
+            String content,
+
+            @Schema(nullable = true, description = "REGISTRY only: a schema version; the latest when absent.")
+            Integer version,
+
+            @Schema(nullable = true, description = "REGISTRY only: the message of a Protobuf schema.")
+            String messageName) {}
+
+    /** One header of a record to produce. */
+    public record ProduceHeader(
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) String value,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"TEXT", "BASE64"})
+            String encoding) {}
+
+    /** A record to produce, previewed first. {@code etag} is the preview's, and only produce takes it. */
+    public record ProduceRequest(
+            @Schema(
+                    nullable = true,
+                    description = "The partition to write to; the key's hash or the producer chooses" + " when absent.")
+            Integer partition,
+
+            @Schema(requiredMode = REQUIRED) ProduceSide key,
+            @Schema(requiredMode = REQUIRED) ProduceSide value,
+            @Schema(requiredMode = REQUIRED) List<ProduceHeader> headers,
+            @Schema(nullable = true) String etag) {}
+
+    /** How the partition is chosen, and which. */
+    public record ProducePartitionView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"EXPLICIT", "KEY_HASH", "PRODUCER_CHOOSES"})
+            String rule,
+
+            @Schema(nullable = true, description = "The partition when the rule is EXPLICIT.")
+            Integer partition) {}
+
+    /** One side as it will be written. */
+    public record ProduceSideView(
+            @Schema(requiredMode = REQUIRED) int bytes,
+            @Schema(requiredMode = REQUIRED) String encoding,
+            @Schema(nullable = true) String subject,
+            @Schema(nullable = true) Integer version,
+            @Schema(nullable = true) Integer schemaId,
+            @Schema(nullable = true) String messageName,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when the schema type could not be validated, as JSON Schema may be.")
+            boolean validated) {}
+
+    /** What a produce would write and where, with nothing written. */
+    public record ProducePreviewView(
+            @Schema(requiredMode = REQUIRED) String topic,
+            @Schema(requiredMode = REQUIRED) int partitions,
+            @Schema(requiredMode = REQUIRED) ProducePartitionView partition,
+            @Schema(requiredMode = REQUIRED) ProduceSideView key,
+            @Schema(requiredMode = REQUIRED) ProduceSideView value,
+            @Schema(requiredMode = REQUIRED) int headers,
+
+            @Schema(requiredMode = REQUIRED, description = "Send this back to produce.")
+            String etag,
+
+            @Schema(requiredMode = REQUIRED) List<String> warnings) {}
+
+    /** A record that was written. {@code reported} is false when the broker did not say where it landed. */
+    public record ProducedView(
+            @Schema(requiredMode = REQUIRED) boolean reported,
+            @Schema(nullable = true) Integer partition,
+            @Schema(nullable = true) Long offset) {}
+
     /** One header of a log record. */
     public record HeaderView(
             @Schema(requiredMode = REQUIRED) String name,
