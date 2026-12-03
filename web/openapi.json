@@ -49392,6 +49392,28 @@
           }
         }
       },
+      "HeaderView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string",
+            "description" : "The value, or its marker when a content rule masks it."
+          },
+          "encoding" : {
+            "type" : "string",
+            "description" : "BASE64 when the header's bytes are not text.",
+            "enum" : [ "TEXT", "BASE64" ]
+          },
+          "masked" : {
+            "type" : "boolean",
+            "description" : "A content rule masks the value and the caller may not see it."
+          }
+        },
+        "required" : [ "encoding", "masked", "name", "value" ]
+      },
       "LogView" : {
         "type" : "object",
         "properties" : {
@@ -49578,6 +49600,29 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "How many headers a log record carries, not counting the driver's own fields. Always 0 on a queue, whose properties are counted in propertyCount."
+          },
+          "headers" : {
+            "type" : [ "array", "null" ],
+            "description" : "A log record's headers, governed as in the detail. Null on a queue.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeaderView"
+            }
+          },
+          "decoded" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DecodedRecordView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "A log record's value decoded with the topic's binding, or why it did not, as in the detail. Null on a queue."
+          },
+          "decodedKey" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DecodedRecordView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "A log record's key decoded with the topic's key binding, or why it did not. Null on a queue."
           }
         },
         "required" : [ "bodyTruncated", "durable", "expiration", "headerCount", "position", "priority", "propertyCount", "redactions", "size", "tombstone", "type" ]
@@ -49645,28 +49690,6 @@
           }
         },
         "required" : [ "exhausted", "matched", "partitions", "scanned" ]
-      },
-      "HeaderView" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : "string",
-            "description" : "The value, or its marker when a content rule masks it."
-          },
-          "encoding" : {
-            "type" : "string",
-            "description" : "BASE64 when the header's bytes are not text.",
-            "enum" : [ "TEXT", "BASE64" ]
-          },
-          "masked" : {
-            "type" : "boolean",
-            "description" : "A content rule masks the value and the caller may not see it."
-          }
-        },
-        "required" : [ "encoding", "masked", "name", "value" ]
       },
       "MessageDetailView" : {
         "type" : "object",

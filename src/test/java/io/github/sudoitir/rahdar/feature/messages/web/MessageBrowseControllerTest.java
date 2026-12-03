@@ -150,6 +150,9 @@ class MessageBrowseControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.data.length()").value(4))
                 .andExpect(jsonPath("$.data[0].position").value("127"))
                 .andExpect(jsonPath("$.data[3].bodyTruncated").value(true))
+                // A queue row has no headers list, and no decoded record: those belong to a log record.
+                .andExpect(jsonPath("$.data[0].headers").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data[0].decoded").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.node").value(nodeAId.toString()));
     }
 

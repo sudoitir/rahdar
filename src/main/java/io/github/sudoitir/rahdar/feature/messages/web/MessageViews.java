@@ -75,7 +75,24 @@ public final class MessageViews {
                     requiredMode = REQUIRED,
                     description = "How many headers a log record carries, not counting the driver's own fields."
                             + " Always 0 on a queue, whose properties are counted in propertyCount.")
-            int headerCount) {}
+            int headerCount,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's headers, governed as in the detail. Null on a queue.")
+            List<HeaderView> headers,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's value decoded with the topic's binding, or why it did not, as in the"
+                            + " detail. Null on a queue.")
+            DecodedRecordView decoded,
+
+            @Schema(
+                    nullable = true,
+                    description = "A log record's key decoded with the topic's key binding, or why it did not. Null on"
+                            + " a queue.")
+            DecodedRecordView decodedKey) {}
 
     /**
      * A record that arrived while following a log: the browse row, and what only the detail has. The row carries the

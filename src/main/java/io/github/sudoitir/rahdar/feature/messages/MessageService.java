@@ -1843,7 +1843,10 @@ public class MessageService {
                 shownKey(g, key),
                 shownKeyEncoding(g, key, keyEncoding),
                 partition,
-                partition == null ? 0 : headersOf(m, g).size());
+                partition == null ? 0 : headersOf(m, g).size(),
+                partition == null ? null : headersOf(m, g),
+                partition == null ? null : g.decoded(),
+                partition == null ? null : g.decodedKey());
     }
 
     /** A log record's headers: the governed properties the driver did not write, with whether a rule masked each. */

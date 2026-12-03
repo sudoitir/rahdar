@@ -9694,6 +9694,18 @@ export interface components {
             placements?: components["schemas"]["PlacementView"][];
             nodes?: components["schemas"]["NodeConfiguration"][];
         };
+        HeaderView: {
+            name: string;
+            /** @description The value, or its marker when a content rule masks it. */
+            value: string;
+            /**
+             * @description BASE64 when the header's bytes are not text.
+             * @enum {string}
+             */
+            encoding: "TEXT" | "BASE64";
+            /** @description A content rule masks the value and the caller may not see it. */
+            masked: boolean;
+        };
         LogView: {
             /**
              * Format: int32
@@ -9798,6 +9810,12 @@ export interface components {
              * @description How many headers a log record carries, not counting the driver's own fields. Always 0 on a queue, whose properties are counted in propertyCount.
              */
             headerCount: number;
+            /** @description A log record's headers, governed as in the detail. Null on a queue. */
+            headers?: components["schemas"]["HeaderView"][] | null;
+            /** @description A log record's value decoded with the topic's binding, or why it did not, as in the detail. Null on a queue. */
+            decoded?: components["schemas"]["DecodedRecordView"] | null;
+            /** @description A log record's key decoded with the topic's key binding, or why it did not. Null on a queue. */
+            decodedKey?: components["schemas"]["DecodedRecordView"] | null;
         };
         PartitionResume: {
             /** Format: int32 */
@@ -9827,18 +9845,6 @@ export interface components {
             matched: number;
             exhausted: boolean;
             partitions: components["schemas"]["ScanRange"][];
-        };
-        HeaderView: {
-            name: string;
-            /** @description The value, or its marker when a content rule masks it. */
-            value: string;
-            /**
-             * @description BASE64 when the header's bytes are not text.
-             * @enum {string}
-             */
-            encoding: "TEXT" | "BASE64";
-            /** @description A content rule masks the value and the caller may not see it. */
-            masked: boolean;
         };
         MessageDetailView: {
             /** @description The message's position on its node, opaque. */
