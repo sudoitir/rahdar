@@ -5,8 +5,8 @@
 
 ## 2. Filtered log browse and headers
 
-- [ ] 2.1 `MessageService.browseLog` with a filter: scan cap (`rahdar.messages.log-filter-scan-cap`, default 5,000), shared round-robin across partitions, the `scan` block, `filterDialect`, and the resume after the scanned offsets. `BrokerMessages` no longer passes a filter on a log. Problems `invalid-filter` and `filter-masked-field`. Test: `MessageServiceLogFilterTest`.
-- [ ] 2.2 Headers: `MessageDetailView.headers` and `MessageSummaryView.headerCount` from `BrowsedMessages`, excluding `openbroker.*`, governed, and removed from the typed properties on a log. Test: `BrowsedMessagesTest`.
+- [x] 2.1 `MessageService.browseLog` with a filter: scan cap (`rahdar.messages.log-filter-scan-cap`, default 5,000), shared round-robin across partitions, the `scan` block, `filterDialect`, and the resume after the scanned offsets. `BrokerMessages` no longer passes a filter on a log. Problems `invalid-filter` and `filter-masked-field`. Test: `MessageServiceLogFilterTest`.
+- [x] 2.2 Headers: `MessageDetailView.headers` and `MessageSummaryView.headerCount` from `BrowsedMessages`, excluding `openbroker.*`, governed, and removed from the typed properties on a log. Test: `BrowsedMessagesTest`.
 
 ## 3. Live tail
 

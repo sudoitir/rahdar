@@ -9590,6 +9590,13 @@ export interface components {
             truncated: boolean;
             /** @description Something worth saying about this page, such as why it is empty. */
             notice?: string | null;
+            /**
+             * @description The filter dialect this list accepts: the broker's selector on a queue or a stream, Rahdar's SQL WHERE dialect on a partitioned log.
+             * @enum {string}
+             */
+            filterDialect: "selector" | "rahdar";
+            /** @description What a filtered log page read to find its matches. Null when no filter was given. */
+            scan?: components["schemas"]["ScanView"] | null;
         };
         MessageSummaryView: {
             /** @description The message's position on its node, opaque. */
@@ -9629,6 +9636,11 @@ export interface components {
              * @description The partition this record was read from. Null on a queue, which has none.
              */
             partition?: number | null;
+            /**
+             * Format: int32
+             * @description How many headers a log record carries, not counting the driver's own fields. Always 0 on a queue, whose properties are counted in propertyCount.
+             */
+            headerCount: number;
         };
         PartitionResume: {
             /** Format: int32 */
@@ -9642,6 +9654,34 @@ export interface components {
             end?: number | null;
             /** @description Inclusive offsets before offset that are still to deliver, as ranges such as 10 or 10-12.14. Absent when the next read just continues at offset. */
             pending?: string | null;
+        };
+        ScanRange: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to: number;
+        };
+        ScanView: {
+            /** Format: int64 */
+            scanned: number;
+            /** Format: int32 */
+            matched: number;
+            exhausted: boolean;
+            partitions: components["schemas"]["ScanRange"][];
+        };
+        HeaderView: {
+            name: string;
+            /** @description The value, or its marker when a content rule masks it. */
+            value: string;
+            /**
+             * @description BASE64 when the header's bytes are not text.
+             * @enum {string}
+             */
+            encoding: "TEXT" | "BASE64";
+            /** @description A content rule masks the value and the caller may not see it. */
+            masked: boolean;
         };
         MessageDetailView: {
             /** @description The message's position on its node, opaque. */
@@ -9704,6 +9744,8 @@ export interface components {
             decoded?: components["schemas"]["DecodedRecordView"] | null;
             /** @description The key decoded with the topic's key binding, or why it did not. */
             decodedKey?: components["schemas"]["DecodedRecordView"] | null;
+            /** @description A log record's headers, governed as properties are. Empty on a queue, whose properties are the typed maps. */
+            headers: components["schemas"]["HeaderView"][];
         };
         /** @description Who has access to one subscription or destination through teams: its owner and every share. */
         ResourceAccessView: {

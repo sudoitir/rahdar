@@ -69,7 +69,31 @@ public final class MessageViews {
             @Schema(
                     nullable = true,
                     description = "The partition this record was read from. Null on a queue, which has none.")
-            Integer partition) {}
+            Integer partition,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many headers a log record carries, not counting the driver's own fields."
+                            + " Always 0 on a queue, whose properties are counted in propertyCount.")
+            int headerCount) {}
+
+    /** One header of a log record. */
+    public record HeaderView(
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "The value, or its marker when a content rule masks it.")
+            String value,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"TEXT", "BASE64"},
+                    description = "BASE64 when the header's bytes are not text.")
+            String encoding,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "A content rule masks the value and the caller may not see it.")
+            boolean masked) {}
 
     /** One message, expanded: the full header set, the typed property maps, and the body. */
     public record MessageDetailView(
@@ -130,7 +154,13 @@ public final class MessageViews {
             DecodedRecordView decoded,
 
             @Schema(nullable = true, description = "The key decoded with the topic's key binding, or why it did not.")
-            DecodedRecordView decodedKey) {}
+            DecodedRecordView decodedKey,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "A log record's headers, governed as properties are. Empty on a queue, whose"
+                            + " properties are the typed maps.")
+            List<HeaderView> headers) {}
 
     /** A page of messages: the shared list envelope plus the node it was read from. */
     public record MessagePageView(
@@ -165,7 +195,63 @@ public final class MessageViews {
             boolean truncated,
 
             @Schema(nullable = true, description = "Something worth saying about this page, such as why it is empty.")
-            String notice) {}
+            String notice,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"selector", "rahdar"},
+                    description = "The filter dialect this list accepts: the broker's selector on a queue or a stream,"
+                            + " Rahdar's SQL WHERE dialect on a partitioned log.")
+            String filterDialect,
+
+            @Schema(
+                    nullable = true,
+                    description = "What a filtered log page read to find its matches. Null when no filter was given.")
+            ScanView scan) {
+
+        /** A page that was not filtered by Rahdar: a queue's, in the broker's selector dialect. */
+        public MessagePageView(
+                List<MessageSummaryView> data,
+                int page,
+                int pageSize,
+                Long count,
+                boolean hasNext,
+                String countUnavailable,
+                UUID node,
+                LogView log,
+                boolean truncated,
+                String notice) {
+            this(
+                    data,
+                    page,
+                    pageSize,
+                    count,
+                    hasNext,
+                    countUnavailable,
+                    node,
+                    log,
+                    truncated,
+                    notice,
+                    "selector",
+                    null);
+        }
+    }
+
+    /**
+     * What a filtered log page examined. {@code exhausted} means the scan reached the end of the log, so no further
+     * record matches; otherwise more may match and the next page resumes after {@code partitions[].to}.
+     */
+    public record ScanView(
+            @Schema(requiredMode = REQUIRED) long scanned,
+            @Schema(requiredMode = REQUIRED) int matched,
+            @Schema(requiredMode = REQUIRED) boolean exhausted,
+            @Schema(requiredMode = REQUIRED) List<ScanRange> partitions) {}
+
+    /** The offsets of one partition a filtered page examined, inclusive. */
+    public record ScanRange(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long from,
+            @Schema(requiredMode = REQUIRED) long to) {}
 
     /**
      * Where the next page of a merged read resumes on one partition. The offset belongs to that partition.

@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.messages.LogFilterScan;
+import io.github.sudoitir.rahdar.feature.messages.MessageProperties;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.WholeClusterPurge;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -82,7 +84,9 @@ class MessageControllerWholeClusterTest {
                 mock(ClearViewAudit.class),
                 mock(OperationGate.class),
                 mock(SystemExtensions.class),
-                mock(WholeClusterPurge.class));
+                mock(WholeClusterPurge.class),
+                mock(LogFilterScan.class),
+                new MessageProperties(5000, java.time.Duration.ofSeconds(1)));
         when(kinds.readAsOne(CLUSTER)).thenReturn(true);
         mvc = standaloneSetup(new MessageController(service, targets, kinds))
                 .setControllerAdvice(new ApiExceptionHandler())

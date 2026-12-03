@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
 import io.github.sudoitir.rahdar.platform.governance.GovernContext;
 import io.github.sudoitir.rahdar.platform.governance.GovernedMessage;
 import io.github.sudoitir.rahdar.platform.governance.Location;
+import io.github.sudoitir.rahdar.platform.governance.MessageContent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,17 @@ public class FilterGovernance {
                 booleans,
                 g.decoded(),
                 g.decodedKey());
+    }
+
+    /** A log record's key as a caller without clear access may see it: masked when a rule classifies it. */
+    public String governedKey(UUID clusterId, String address, String key) {
+        if (key == null) {
+            return null;
+        }
+        GovernedMessage governed = policy.govern(
+                GovernContext.masked(clusterId, address),
+                new MessageContent(Map.of(KEY_HEADER, key), Map.of(), "", false, null, null, null));
+        return governed.headers().get(KEY_HEADER);
     }
 
     /** The first field a predicate names that a masking rule covers, or null. */

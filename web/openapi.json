@@ -48793,9 +48793,22 @@
           "notice" : {
             "type" : [ "string", "null" ],
             "description" : "Something worth saying about this page, such as why it is empty."
+          },
+          "filterDialect" : {
+            "type" : "string",
+            "description" : "The filter dialect this list accepts: the broker's selector on a queue or a stream, Rahdar's SQL WHERE dialect on a partitioned log.",
+            "enum" : [ "selector", "rahdar" ]
+          },
+          "scan" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ScanView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "What a filtered log page read to find its matches. Null when no filter was given."
           }
         },
-        "required" : [ "data", "hasNext", "page", "pageSize", "truncated" ]
+        "required" : [ "data", "filterDialect", "hasNext", "page", "pageSize", "truncated" ]
       },
       "MessageSummaryView" : {
         "type" : "object",
@@ -48867,9 +48880,14 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "The partition this record was read from. Null on a queue, which has none."
+          },
+          "headerCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many headers a log record carries, not counting the driver's own fields. Always 0 on a queue, whose properties are counted in propertyCount."
           }
         },
-        "required" : [ "bodyTruncated", "durable", "expiration", "position", "priority", "propertyCount", "redactions", "size", "tombstone", "type" ]
+        "required" : [ "bodyTruncated", "durable", "expiration", "headerCount", "position", "priority", "propertyCount", "redactions", "size", "tombstone", "type" ]
       },
       "PartitionResume" : {
         "type" : "object",
@@ -48893,6 +48911,69 @@
           }
         },
         "required" : [ "offset", "partition" ]
+      },
+      "ScanRange" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "from" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "from", "partition", "to" ]
+      },
+      "ScanView" : {
+        "type" : "object",
+        "properties" : {
+          "scanned" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matched" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exhausted" : {
+            "type" : "boolean"
+          },
+          "partitions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScanRange"
+            }
+          }
+        },
+        "required" : [ "exhausted", "matched", "partitions", "scanned" ]
+      },
+      "HeaderView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string",
+            "description" : "The value, or its marker when a content rule masks it."
+          },
+          "encoding" : {
+            "type" : "string",
+            "description" : "BASE64 when the header's bytes are not text.",
+            "enum" : [ "TEXT", "BASE64" ]
+          },
+          "masked" : {
+            "type" : "boolean",
+            "description" : "A content rule masks the value and the caller may not see it."
+          }
+        },
+        "required" : [ "encoding", "masked", "name", "value" ]
       },
       "MessageDetailView" : {
         "type" : "object",
@@ -49030,9 +49111,16 @@
               "type" : "null"
             } ],
             "description" : "The key decoded with the topic's key binding, or why it did not."
+          },
+          "headers" : {
+            "type" : "array",
+            "description" : "A log record's headers, governed as properties are. Empty on a queue, whose properties are the typed maps.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeaderView"
+            }
           }
         },
-        "required" : [ "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "durable", "expiration", "intProperties", "longProperties", "position", "priority", "redactions", "size", "stringProperties", "tombstone", "type", "withheld" ]
+        "required" : [ "bodyEncoding", "bodyTruncated", "booleanProperties", "doubleProperties", "durable", "expiration", "headers", "intProperties", "longProperties", "position", "priority", "redactions", "size", "stringProperties", "tombstone", "type", "withheld" ]
       },
       "ResourceAccessView" : {
         "type" : "object",

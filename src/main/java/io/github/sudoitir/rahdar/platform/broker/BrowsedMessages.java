@@ -11,11 +11,19 @@ import io.github.sudoitir.rahdar.kernel.core.DecodedRecordView;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The SDK's message as Rahdar shows it. A body that decodes as text, plainly or compressed, reads as
@@ -47,6 +55,7 @@ public final class BrowsedMessages {
         Map<String, Long> longs = new LinkedHashMap<>();
         Map<String, Double> doubles = new LinkedHashMap<>();
         Map<String, Boolean> booleans = new LinkedHashMap<>();
+        Set<String> binary = new HashSet<>();
         m.properties().forEach((name, value) -> {
             switch (value) {
                 case PropertyValue.OfBoolean(var b) -> booleans.put(name, b);
@@ -57,8 +66,16 @@ public final class BrowsedMessages {
                 case PropertyValue.OfFloat(var f) -> doubles.put(name, (double) f);
                 case PropertyValue.OfDouble(var d) -> doubles.put(name, d);
                 case PropertyValue.OfString(var s) -> strings.put(name, s);
-                case PropertyValue.OfBytes(var b) ->
-                    strings.put(name, Base64.getEncoder().encodeToString(b.toByteArray()));
+                case PropertyValue.OfBytes(var b) -> {
+                    byte[] bytes = b.toByteArray();
+                    String text = utf8(bytes);
+                    if (text != null) {
+                        strings.put(name, text);
+                    } else {
+                        strings.put(name, Base64.getEncoder().encodeToString(bytes));
+                        binary.add(name);
+                    }
+                }
             }
         });
         return new BrowsedMessage(
@@ -85,8 +102,50 @@ public final class BrowsedMessages {
                 doubles,
                 booleans,
                 decoded,
-                null);
+                null,
+                binary);
     }
+
+    /** The bytes as text, or null when they are not valid UTF-8. */
+    private static String utf8(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
+        } catch (CharacterCodingException _) {
+            return null;
+        }
+    }
+
+    /** One record header as shown: its name, its value, and whether the value is text or base64 of raw bytes. */
+    public record Header(String name, String value, BodyEncoding encoding) {}
+
+    /**
+     * A log record's headers, from its governed properties: a Kafka header arrives as a property, and the driver's
+     * own fixed fields (`openbroker.*`) are not the producer's headers. A value that was raw bytes reads as base64.
+     */
+    public static List<Header> headers(BrowsedMessage m, Map<String, Object> governedProperties) {
+        List<Header> out = new ArrayList<>();
+        governedProperties.forEach((name, value) -> {
+            if (name.startsWith(DRIVER_PREFIX)) {
+                return;
+            }
+            boolean binary =
+                    m.binaryProperties().contains(name) && m.stringProperties().containsKey(name);
+            String text = String.valueOf(value);
+            out.add(new Header(
+                    name,
+                    text,
+                    binary && text.equals(m.stringProperties().get(name)) ? BodyEncoding.BASE64 : BodyEncoding.TEXT));
+        });
+        return out;
+    }
+
+    /** The driver's own fixed fields travel under this prefix. */
+    private static final String DRIVER_PREFIX = "openbroker.";
 
     /** A record's key and how it is written: text when it reads as text, base64 when it does not. */
     public record Key(String text, BodyEncoding encoding) {}
