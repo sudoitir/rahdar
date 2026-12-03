@@ -129,14 +129,30 @@ public class ProduceService {
         if (request.etag() == null || request.etag().isBlank()) {
             throw new IllegalArgumentException("Preview first, then send the preview's etag.");
         }
-        return gated(new ProduceParams(
+        // A record that no longer fits, or whose state moved, is refused now, before it is held for anyone to approve.
+        ProduceParams params = new ProduceParams(
                 clusterId,
                 topic.format(),
                 request.partition(),
                 request.key(),
                 request.value(),
                 request.headers(),
-                request.etag()));
+                request.etag());
+        if (!request.etag().equals(etagOf(params))) {
+            AuditEvent event = audit.begin(
+                    actors.resolve(),
+                    AUDIT_ACTION,
+                    "DESTINATION",
+                    topic.name(),
+                    clusterId,
+                    null,
+                    requestedParams(topic, params),
+                    false);
+            String message = "The topic or its schemas changed since the preview. Preview again.";
+            audit.fail(event, message);
+            throw new StalePreviewException(message);
+        }
+        return gated(params);
     }
 
     @Gated("message.produce")
@@ -144,10 +160,27 @@ public class ProduceService {
         return gate.run(Operation.of(p), () -> run(p));
     }
 
-    /** The state key of a produce for the gate's estimate: an approved request whose etag moved is refused. */
+    /**
+     * The state key of a produce for the gate's estimate: an approved request whose key moved is refused as changed
+     * since it was requested. A record that no longer encodes (the partition is gone, a binding moved, the registry
+     * rejects it) has a key no preview's etag can equal, built from what failed and never from content, so it is
+     * refused the same way and the requester is told to preview again.
+     */
     public String etagOf(ProduceParams p) {
-        return prepare(p.clusterId(), ResourceId.parse(p.topic()), p.partition(), p.key(), p.value(), p.headers())
-                .etag();
+        try {
+            return prepare(p.clusterId(), ResourceId.parse(p.topic()), p.partition(), p.key(), p.value(), p.headers())
+                    .etag();
+        } catch (InvalidRecordException e) {
+            return unencodable(e.field());
+        } catch (NotFoundException _) {
+            return unencodable("schema");
+        }
+    }
+
+    static final String UNENCODABLE = "unencodable:";
+
+    private static String unencodable(String what) {
+        return UNENCODABLE + HexFormat.of().formatHex(sha256().digest(what.getBytes(StandardCharsets.UTF_8)), 0, 8);
     }
 
     /**

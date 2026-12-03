@@ -316,4 +316,50 @@ class MessageServiceProduceTest {
         assertThat(service.preview(CLUSTER, TOPIC, asText).etag())
                 .isNotEqualTo(service.preview(CLUSTER, TOPIC, asBase64).etag());
     }
+
+    @Test
+    void anEstimateOfARecordThatNoLongerEncodesIsAKeyNoPreviewCanEqualAndNeverHoldsContent() {
+        ProduceRequest request = request(
+                null, none(), new ProduceSide("REGISTRY", "{\"id\":7,\"card\":\"" + SECRET + "\"}", null, null), null);
+        String previewed = service.preview(CLUSTER, TOPIC, request).etag();
+        var params = new ProduceService.ProduceParams(
+                CLUSTER, TOPIC.format(), null, request.key(), request.value(), request.headers(), previewed);
+        assertThat(service.etagOf(params)).isEqualTo(previewed);
+
+        when(encoder.encode(eq(CLUSTER), eq("orders"), eq(Side.VALUE), any()))
+                .thenThrow(new InvalidRecordException("value", "The value of orders has no schema binding."));
+
+        String now = service.etagOf(params);
+
+        assertThat(now).startsWith("unencodable:").isNotEqualTo(previewed).doesNotContain(SECRET);
+        assertThat(service.etagOf(params)).isEqualTo(now);
+    }
+
+    @Test
+    void aRequestWhoseRecordNoLongerFitsIsRefusedStaleAndAuditedBeforeItIsHeld() {
+        ProduceRequest request = request(null, none(), new ProduceSide("REGISTRY", "{\"id\":7}", null, null), null);
+        String etag = service.preview(CLUSTER, TOPIC, request).etag();
+        when(encoder.encode(eq(CLUSTER), eq("orders"), eq(Side.VALUE), any()))
+                .thenThrow(new InvalidRecordException("value", "The value of orders has no schema binding."));
+
+        assertThatThrownBy(() -> service.produce(
+                        CLUSTER,
+                        TOPIC,
+                        new ProduceRequest(null, request.key(), request.value(), request.headers(), etag)))
+                .isInstanceOf(StalePreviewException.class)
+                .hasMessageContaining("Preview again");
+
+        verify(audit)
+                .begin(
+                        any(),
+                        eq("PRODUCE_RECORD"),
+                        eq("DESTINATION"),
+                        eq("orders"),
+                        eq(CLUSTER),
+                        any(),
+                        any(),
+                        eq(false));
+        verify(audit).fail(eq(event), anyString());
+        verify(gate, never()).run(any(), any());
+    }
 }
