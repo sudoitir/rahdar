@@ -14,7 +14,7 @@ import { ProduceRecord } from './ProduceRecord.tsx';
 afterEach(() => act(() => notifications.clean()));
 
 const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
-const BASE = '*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages/produce';
+const BASE = '*/api/v1/clusters/k1/resources/kafka.topic/orders/messages/produce';
 
 function signedIn(bindings: object[] = []) {
   server.use(
@@ -81,7 +81,7 @@ function mount() {
   return renderWithProviders(
     <>
       <Notifications />
-      <ProduceRecord clusterId="k1" subscriptionName="orders" topic="orders" opened onClose={() => {}} />
+      <ProduceRecord clusterId="k1" subscriptionName="orders" topicId="kafka.topic/orders" opened onClose={() => {}} />
     </>,
   );
 }
@@ -292,7 +292,7 @@ describe('ProduceRecord', () => {
           <ProduceRecord
             clusterId="k1"
             subscriptionName="orders"
-            topic="orders"
+            topicId="kafka.topic/orders"
             opened={open}
             onClose={() => setOpen(false)}
           />

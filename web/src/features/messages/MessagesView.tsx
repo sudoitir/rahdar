@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Button, Select, Switch, Text, TextInput } from '@mantine/core';
+import { Button, Group, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
@@ -39,7 +39,7 @@ import { useMessageGate } from './gates.ts';
 import { MessageDetailPanel } from './MessageDetailPanel.tsx';
 import { MessageActions } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
-import { destinationOf, useSubscription } from '../resources/index.ts';
+import { useSubscription } from '../resources/index.ts';
 import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -252,14 +252,15 @@ function messagesHeading(
   endpoints: readonly { id: string; name: string }[],
   singleLog?: string,
 ): string {
-  if (!page) return 'Reading the subscription…';
-  if (singleLog) return singleLog;
   if (!partitioned) {
+    if (!page) return 'Reading the subscription…';
     const node = endpoints.find((endpoint) => endpoint.id === page.node)?.name ?? 'the live node';
     return `${countLabel(page)} · read from ${node}`;
   }
+  if (singleLog) return page ? singleLog : 'Reading the subscription…';
+  // A topic says how it is read from the first paint, so the sentence arriving moves nothing.
   const hidden =
-    page.log?.uncommittedHidden === false
+    page?.log?.uncommittedHidden === false
       ? ''
       : '. Only committed records are shown: those of a transaction that is still open or was aborted are not.';
   return partition == null ? `Every partition${hidden}` : `Partition ${partition}${hidden}`;
@@ -309,15 +310,21 @@ function browsePosition(
     // A merged page has no one offset for the group. Focusing a partition is what shows it.
     if (partition == null) {
       return (
-        <Text size="xs">The group stands on each partition separately. Focus one partition to see its offset.</Text>
+        <Text size="xs" c="dimmed">
+          The group stands on each partition separately. Focus one partition to see its offset.
+        </Text>
       );
     }
     // Said in the toolbar, where its arrival moves nothing: the controls keep their place.
     if (log?.subscriptionPosition == null) {
-      return <Text size="xs">The group's position on this partition is unavailable.</Text>;
+      return (
+        <Text size="xs" c="dimmed">
+          The group's position on this partition is unavailable.
+        </Text>
+      );
     }
     return (
-      <Text size="xs">
+      <Text size="xs" c="dimmed">
         {`The group stands at offset ${log.subscriptionPosition.toLocaleString()} on partition ${log.partition ?? partition}: records from there on it has not read yet.`}
       </Text>
     );
@@ -575,12 +582,15 @@ function filterProblemOf(error: unknown): string | undefined {
   return undefined;
 }
 
-/** What a filtered log page read, said under the controls. */
-function scanNotice(scan: ScanView | null | undefined): ReactNode {
-  if (!scan) return null;
+/**
+ * What a filtered log page read, said under the controls. While a filtered read is on its way the notice is already
+ * there, so the answer arriving moves nothing.
+ */
+function scanNotice(active: boolean, pending: boolean, scan: ScanView | null | undefined): ReactNode {
+  if (!active) return null;
   return (
     <Notice tone="info" title="What the filter read">
-      {scanSummary(scan)}
+      {pending || !scan ? 'Reading the log…' : scanSummary(scan)}
     </Notice>
   );
 }
@@ -701,16 +711,17 @@ export function MessagesView() {
 
   // Following reads a topic from its end through a stream, in place of the browse page.
   const following = Boolean(search.follow) && topicLogOf(partitioned, singleLog);
-  const tail = useLogTail(clusterId, roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined, {
+  // Following and producing act on the topic, which is the subscription's destination: the resource the broker
+  // reads and writes. Only a topic's page asks for it.
+  const topicId = useSubscription(
+    clusterId,
+    topicLogOf(partitioned, singleLog) && roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined,
+  ).subscription?.destination;
+  const tail = useLogTail(clusterId, topicId ?? undefined, {
     enabled: following,
     partition: browse.partition ?? undefined,
     filter: search.filter,
   });
-  // The topic is the resource's own destination, which only a topic's page asks for.
-  const resourceRow = useSubscription(
-    clusterId,
-    topicLogOf(partitioned, singleLog) && roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined,
-  ).subscription;
   const setFollow = (on: boolean) =>
     navigate({
       to: '.',
@@ -851,8 +862,10 @@ export function MessagesView() {
         start={
           <>
             {logBrowseControls(partitioned, singleLog, browse, messages.data, setBrowse)}
+            {topicLogOf(partitioned, singleLog) ? <div className={classes.rowBreak} aria-hidden /> : null}
             <TextInput
               ref={filterRef}
+              className={topicLogOf(partitioned, singleLog) ? classes.logFilter : undefined}
               label={selector.label}
               placeholder={selector.placeholder}
               description={selector.description}
@@ -863,23 +876,38 @@ export function MessagesView() {
               w={selector.width}
               size="xs"
             />
+            {topicLogOf(partitioned, singleLog) && !following ? (
+              <div className={classes.scanSlot}>
+                {logNotices(partitioned, messages.data, browse)}
+                {scanNotice(
+                  Boolean(search.filter) && !filterProblemOf(messages.error),
+                  messages.isPlaceholderData || messages.isPending,
+                  messages.data?.scan,
+                )}
+              </div>
+            ) : null}
             <NodePicker endpoints={endpoints} partitioned={partitioned} value={search.node} onChange={setNode} />
           </>
         }
         end={
           <>
             {topicLogOf(partitioned, singleLog) ? (
-              <>
-                <Switch
-                  size="xs"
-                  label="Follow"
-                  checked={following}
-                  onChange={(e) => setFollow(e.currentTarget.checked)}
-                />
-                <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
-              </>
-            ) : null}
-            {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
+              // The controls, then the help under them: a sentence beside them would crowd them at a narrow width.
+              <Stack gap={4} align="flex-end">
+                <Group gap="md" wrap="nowrap">
+                  <Switch
+                    size="xs"
+                    label="Follow"
+                    checked={following}
+                    onChange={(e) => setFollow(e.currentTarget.checked)}
+                  />
+                  <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
+                </Group>
+                {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
+              </Stack>
+            ) : (
+              browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)
+            )}
             <SelectionSlots
               clusterId={clusterId}
               subscription={subscription}
@@ -904,11 +932,7 @@ export function MessagesView() {
       {following ? (
         <FollowStatus tail={tail} onFollowPartition={followPartition} />
       ) : (
-        <>
-          {mergedOrderNotice(allPartitions)}
-          {logNotices(partitioned, messages.data, browse)}
-          {scanNotice(messages.data?.scan)}
-        </>
+        <>{mergedOrderNotice(allPartitions)}</>
       )}
 
       <DataTable
@@ -981,7 +1005,7 @@ export function MessagesView() {
         <ProduceRecord
           clusterId={clusterId}
           subscriptionName={subscriptionName}
-          topic={resourceRow ? destinationOf(resourceRow) : undefined}
+          topicId={topicId ?? undefined}
           opened={produceOpen}
           onClose={() => setProduceOpen(false)}
         />

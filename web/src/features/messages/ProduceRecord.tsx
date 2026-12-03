@@ -19,7 +19,7 @@ import { randomId } from '@mantine/hooks';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 
 import { ApiError } from '../../kernel/api/request.ts';
-import { subscriptionRefWords } from '../../kernel/api/resourceId.ts';
+import { nameOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
@@ -342,19 +342,20 @@ function knownFields(values: FormState): string[] {
 export function ProduceRecord({
   clusterId,
   subscriptionName,
-  topic,
+  topicId,
   opened,
   onClose,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
-  /** The topic the page is on, from its resource. Unknown until that has loaded. */
-  topic: string | undefined;
+  /** The topic's resource id, the destination the subscription reads. Unknown until that has loaded. */
+  topicId: string | undefined;
   opened: boolean;
   onClose: () => void;
 }>) {
-  // The page header's words name the dialog; the topic itself is the resource's, never read out of the name.
+  // The topic is the resource's, never read out of the subscription's name. Until it loads the header's words stand in.
   const words = subscriptionRefWords(subscriptionName);
+  const topic = topicId ? nameOf(topicId) : undefined;
   const hintId = useId();
   const bindings = useTopicBindings(clusterId);
   const serdeOf = (side: 'key' | 'value') =>
@@ -363,8 +364,8 @@ export function ProduceRecord({
   const [stale, setStale] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const previewing = useProducePreview(clusterId, subscriptionName);
-  const produce = useProduce(clusterId, subscriptionName);
+  const previewing = useProducePreview(clusterId, topicId);
+  const produce = useProduce(clusterId, topicId, subscriptionName);
 
   const form = useForm<FormState>({
     initialValues: initial(),
@@ -467,7 +468,7 @@ export function ProduceRecord({
       <Modal
         opened={opened}
         onClose={onClose}
-        title={`Produce to ${words}`}
+        title={`Produce to ${topic ?? words}`}
         size="lg"
         closeOnEscape={!busy}
         closeOnClickOutside={!busy}
@@ -479,7 +480,7 @@ export function ProduceRecord({
               description="Chosen by the key's hash or the producer when empty."
               min={0}
               allowDecimal={false}
-              w="12rem"
+              className={classes.partition}
               {...form.getInputProps('partition')}
             />
             <SideEditor form={form} path="key" label="Key" serde={serdeOf('key')} />
@@ -512,7 +513,14 @@ export function ProduceRecord({
               <Button variant="default" size="xs" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
-              <Button type="submit" size="xs" variant="default" loading={previewing.isPending}>
+              <Button
+                type="submit"
+                size="xs"
+                variant="default"
+                loading={previewing.isPending}
+                disabled={!topicId}
+                aria-describedby={topicId ? undefined : hintId}
+              >
                 Preview
               </Button>
             </Group>
@@ -525,9 +533,11 @@ export function ProduceRecord({
                 describedBy={preview ? undefined : hintId}
                 onConfirm={confirm}
               />
-              {preview ? null : (
+              {preview && topicId ? null : (
                 <Text size="xs" c="dimmed" id={hintId}>
-                  Preview the record first. What is previewed is what is written.
+                  {topicId
+                    ? 'Preview the record first. What is previewed is what is written.'
+                    : 'Reading the topic. Preview is available once it is known.'}
                 </Text>
               )}
             </Stack>

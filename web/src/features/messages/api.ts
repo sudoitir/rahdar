@@ -239,11 +239,10 @@ export function useDeadLetters(clusterId: string): UseQueryResult<DeadLetterView
 }
 
 /** Preview one record: how it would be encoded, where it would land and what it would be checked against. Writes nothing. */
-export function useProducePreview(clusterId: string, subscriptionName: string) {
-  const ids = useRoleIds(clusterId);
+export function useProducePreview(clusterId: string, topicId: string | undefined) {
   return useMutation<ProducePreviewView, ApiError, ProduceRequest>({
     mutationFn: (body) =>
-      request(`${messagesBase(clusterId, ids.subscription(subscriptionName))}/produce/preview`, {
+      request(`${messagesBase(clusterId, topicId ?? '')}/produce/preview`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
@@ -254,12 +253,11 @@ export function useProducePreview(clusterId: string, subscriptionName: string) {
  * Produce the previewed record. A 202 whose body says `inDoubt` is a send the broker never confirmed; a record held
  * for approval is thrown as an `OperationHeldError`, so it is never read as done.
  */
-export function useProduce(clusterId: string, subscriptionName: string) {
-  const ids = useRoleIds(clusterId);
+export function useProduce(clusterId: string, topicId: string | undefined, subscriptionName: string) {
   const qc = useQueryClient();
   return useMutation<ProducedView | InDoubtView, ApiError, ProduceRequest>({
     mutationFn: (body) =>
-      request(`${messagesBase(clusterId, ids.subscription(subscriptionName))}/produce`, {
+      request(`${messagesBase(clusterId, topicId ?? '')}/produce`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),

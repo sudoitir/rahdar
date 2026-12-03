@@ -34,3 +34,8 @@
     }
   }
 }
+
+/* The partition's description runs the width of the dialog; only the input, with its steppers, is narrow. */
+.partition :global(.mantine-NumberInput-wrapper) {
+  max-inline-size: 12rem;
+}

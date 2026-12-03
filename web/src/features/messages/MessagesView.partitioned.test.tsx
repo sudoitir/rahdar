@@ -136,6 +136,16 @@ function mockKafka(answer: (url: URL) => object) {
         },
       }),
     ),
+    // The topic a subscription reads is its destination: following and producing act on that resource.
+    http.get('*/api/v1/clusters/k1/subscriptions', () =>
+      HttpResponse.json({
+        data: [{ id: 'kafka.group-topic/orders', destination: 'kafka.topic/orders' }],
+        page: 1,
+        pageSize: 50,
+        count: 1,
+        hasNext: false,
+      }),
+    ),
     http.get('*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages', ({ request }) => {
       const url = new URL(request.url);
       seen.push(url);
@@ -327,7 +337,7 @@ describe('MessagesView producing to a log', () => {
 });
 
 describe('MessagesView following a log', () => {
-  const tailRoute = '*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages/tail';
+  const tailRoute = '*/api/v1/clusters/k1/resources/kafka.topic/orders/messages/tail';
   const push = (type: string, data: unknown) => act(() => EventSourceStub.emit(type, data));
 
   async function startFollowing() {
