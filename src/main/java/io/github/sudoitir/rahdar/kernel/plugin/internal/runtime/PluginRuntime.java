@@ -15,7 +15,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.FrameworkServlet;
@@ -282,6 +284,10 @@ public final class PluginRuntime implements AutoCloseable {
             log.warn("Plugin '{}' classloader close() threw; unload continues.", id, e);
         }
         PluginClassloaderCaches.clear(classLoader);
+        if (context.getParent() instanceof GenericApplicationContext api
+                && api.getBeanFactory() instanceof DefaultListableBeanFactory factory) {
+            PluginClassloaderCaches.evictBeanFactory(factory, classLoader);
+        }
         // Rahdar's own mapper serialized the plugin's types for its MCP tools and stream events,
         // and caches a serializer per type for as long as the JVM runs.
         mainContext
