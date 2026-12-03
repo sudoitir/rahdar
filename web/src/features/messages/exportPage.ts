@@ -43,13 +43,20 @@ const FIELDS: { key: string; of: (record: ExportRecord) => unknown }[] = [
   { key: 'headers', of: (r) => (r.headers ? JSON.stringify(r.headers) : '') },
 ];
 
-/** RFC 4180: quote everything, double the quotes inside. */
+/** A cell that starts with one of these is read by a spreadsheet as a formula. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/**
+ * RFC 4180: quote everything, double the quotes inside. A text a spreadsheet would run as a formula (a record's key
+ * or value is whatever a producer wrote) gets a leading apostrophe, so it opens as text.
+ */
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const text =
-    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-      ? String(value)
-      : JSON.stringify(value);
+  if (typeof value === 'string') {
+    const safe = FORMULA_START.test(value) ? `'${value}` : value;
+    return `"${safe.replaceAll('"', '""')}"`;
+  }
+  const text = typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value);
   return `"${text.replaceAll('"', '""')}"`;
 }
 
