@@ -28,6 +28,7 @@ const UNIVERSE = [
   'governance:write',
   'message:delete',
   'message:move',
+  'message:produce',
   'message:read',
   'message:send',
   'namespace:delete',

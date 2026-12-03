@@ -7,6 +7,7 @@
 
 * `i.g.s.r.f.m.DlqService`
 * `i.g.s.r.f.m.MessageService`
+* `i.g.s.r.f.m.ProduceService`
 
 _Configuration properties_
 
@@ -40,6 +41,8 @@ _Others_
 * `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.p.b.RecordEncoder` (in Broker connectivity)
+* `i.g.s.r.p.b.SchemaBindingLookup` (in Broker connectivity)
 * `i.g.s.r.p.b.WholeClusterOperations` (in Broker connectivity)
 * `i.g.s.r.p.m.McpResources` (in MCP server)
 * `i.g.s.r.p.m.McpProperties` (in MCP server)

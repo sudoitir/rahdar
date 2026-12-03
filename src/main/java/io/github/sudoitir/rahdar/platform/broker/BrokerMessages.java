@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Status;
+import io.github.sudoitir.openbroker.messaging.Blob;
 import io.github.sudoitir.openbroker.messaging.BrowseRequest;
 import io.github.sudoitir.openbroker.messaging.BulkOutcome;
 import io.github.sudoitir.openbroker.messaging.Count;
@@ -15,11 +16,13 @@ import io.github.sudoitir.openbroker.messaging.MessageBody;
 import io.github.sudoitir.openbroker.messaging.MessageField;
 import io.github.sudoitir.openbroker.messaging.MessageFilter;
 import io.github.sudoitir.openbroker.messaging.MessageHandler;
+import io.github.sudoitir.openbroker.messaging.MessageHeaders;
 import io.github.sudoitir.openbroker.messaging.MessageRef;
 import io.github.sudoitir.openbroker.messaging.OutboundMessage;
 import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.messaging.Processor;
 import io.github.sudoitir.openbroker.messaging.ProcessorOptions;
+import io.github.sudoitir.openbroker.messaging.PropertyValue;
 import io.github.sudoitir.openbroker.messaging.Receiver;
 import io.github.sudoitir.openbroker.messaging.ReceiverOptions;
 import io.github.sudoitir.openbroker.messaging.Selection;
@@ -268,6 +271,68 @@ public class BrokerMessages {
                 throw e;
             }
         });
+    }
+
+    /** One header of a record to produce: its name and its bytes, and whether the bytes are text. */
+    public record RecordHeader(String name, byte[] value, boolean text) {}
+
+    /**
+     * Produces one record to a topic: the key and headers as given, a null value as a tombstone, to the partition
+     * named or the one the key's hash (or the producer) picks. Returns where it landed when the driver says.
+     *
+     * @throws SendInDoubtException when the broker's confirmation never came back, so the record may or may not be
+     *     there
+     */
+    public Produced produce(
+            UUID clusterId,
+            ResourceId topic,
+            Integer partition,
+            byte[] key,
+            byte[] value,
+            java.util.List<RecordHeader> headers) {
+        return translated(() -> {
+            ClusterConnection c = gateway.cluster(clusterId);
+            MessageHeaders.Builder builder = MessageHeaders.builder();
+            if (key != null) {
+                builder.key(Blob.of(key));
+            }
+            Map<String, PropertyValue> properties = new java.util.LinkedHashMap<>();
+            headers.forEach(h -> properties.put(
+                    h.name(),
+                    h.text()
+                            ? new PropertyValue.OfString(new String(h.value(), java.nio.charset.StandardCharsets.UTF_8))
+                            : new PropertyValue.OfBytes(Blob.of(h.value()))));
+            OutboundMessage message = new OutboundMessage(
+                    builder.build(),
+                    properties,
+                    value == null ? MessageBody.tombstone() : MessageBody.of(value),
+                    Map.of());
+            SendTarget to = new SendTarget.ToDestination(
+                    topic,
+                    Optional.empty(),
+                    partition == null
+                            ? Optional.<PartitionId>empty()
+                            : Optional.of(PartitionId.of(String.valueOf(partition))));
+            SendReceipt receipt;
+            try {
+                receipt = c.messages().send(to, Scope.whole(), message);
+            } catch (BrokerException e) {
+                if (e.dispatch() == Dispatch.IN_DOUBT) {
+                    throw new SendInDoubtException(IN_DOUBT, e);
+                }
+                throw e;
+            }
+            return receipt.ref().map(ref -> landed(ref.shard(), ref.position())).orElseGet(Produced::notReported);
+        });
+    }
+
+    private static Produced landed(Shard shard, String position) {
+        try {
+            Integer partition = shard instanceof Shard.Partition(PartitionId id) ? Integer.valueOf(id.value()) : null;
+            return new Produced(partition, Long.valueOf(position));
+        } catch (NumberFormatException _) {
+            return Produced.notReported();
+        }
     }
 
     /** How many messages the queue holds on the node, or how many match a filter. */

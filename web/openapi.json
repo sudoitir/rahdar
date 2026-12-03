@@ -11089,6 +11089,271 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce" : {
+      "post" : {
+        "tags" : [ "produce-controller" ],
+        "operationId" : "produce",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProduceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The record was written.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProducedView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "The record was sent, but the broker's confirmation never came back: it may or may not be on the topic.; or held for approval: the operation has not run",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "oneOf" : [ {
+                    "$ref" : "#/components/schemas/InDoubtView"
+                  }, {
+                    "$ref" : "#/components/schemas/HeldOutcome"
+                  } ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce/preview" : {
+      "post" : {
+        "tags" : [ "produce-controller" ],
+        "operationId" : "preview_3",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProduceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProducePreviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts" : {
       "get" : {
         "tags" : [ "rabbit-mq-controller" ],
@@ -16996,7 +17261,7 @@
     "/api/v1/clusters/{clusterId}/bulk/preview" : {
       "post" : {
         "tags" : [ "bulk-controller" ],
-        "operationId" : "preview_3",
+        "operationId" : "preview_4",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -23782,7 +24047,7 @@
     "/api/v1/teams/{teamId}/patterns/preview" : {
       "get" : {
         "tags" : [ "teams-controller" ],
-        "operationId" : "preview_4",
+        "operationId" : "preview_5",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -41658,6 +41923,171 @@
           }
         },
         "required" : [ "partitions", "ticket" ]
+      },
+      "ProduceHeader" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "encoding" : {
+            "type" : "string",
+            "enum" : [ "TEXT", "BASE64" ]
+          }
+        },
+        "required" : [ "encoding", "name", "value" ]
+      },
+      "ProduceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "The partition to write to; the key's hash or the producer chooses when absent."
+          },
+          "key" : {
+            "$ref" : "#/components/schemas/ProduceSide"
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/ProduceSide"
+          },
+          "headers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProduceHeader"
+            }
+          },
+          "etag" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "headers", "key", "value" ]
+      },
+      "ProduceSide" : {
+        "type" : "object",
+        "properties" : {
+          "encoding" : {
+            "type" : "string",
+            "description" : "How content is written. NONE is no key, or a tombstone as the value; REGISTRY encodes a JSON object against the side's bound schema, and never registers one.",
+            "enum" : [ "NONE", "TEXT", "JSON", "BASE64", "REGISTRY" ]
+          },
+          "content" : {
+            "type" : [ "string", "null" ],
+            "description" : "The content; absent for NONE."
+          },
+          "version" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "REGISTRY only: a schema version; the latest when absent."
+          },
+          "messageName" : {
+            "type" : [ "string", "null" ],
+            "description" : "REGISTRY only: the message of a Protobuf schema."
+          }
+        },
+        "required" : [ "encoding" ]
+      },
+      "ProducedView" : {
+        "type" : "object",
+        "properties" : {
+          "reported" : {
+            "type" : "boolean"
+          },
+          "partition" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        },
+        "required" : [ "reported" ]
+      },
+      "ProducePartitionView" : {
+        "type" : "object",
+        "properties" : {
+          "rule" : {
+            "type" : "string",
+            "enum" : [ "EXPLICIT", "KEY_HASH", "PRODUCER_CHOOSES" ]
+          },
+          "partition" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "The partition when the rule is EXPLICIT."
+          }
+        },
+        "required" : [ "rule" ]
+      },
+      "ProducePreviewView" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string"
+          },
+          "partitions" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "partition" : {
+            "$ref" : "#/components/schemas/ProducePartitionView"
+          },
+          "key" : {
+            "$ref" : "#/components/schemas/ProduceSideView"
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/ProduceSideView"
+          },
+          "headers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Send this back to produce."
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "etag", "headers", "key", "partition", "partitions", "topic", "value", "warnings" ]
+      },
+      "ProduceSideView" : {
+        "type" : "object",
+        "properties" : {
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "encoding" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "schemaId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "messageName" : {
+            "type" : [ "string", "null" ]
+          },
+          "validated" : {
+            "type" : "boolean",
+            "description" : "False when the schema type could not be validated, as JSON Schema may be."
+          }
+        },
+        "required" : [ "bytes", "encoding", "validated" ]
       },
       "VhostRequest" : {
         "type" : "object",

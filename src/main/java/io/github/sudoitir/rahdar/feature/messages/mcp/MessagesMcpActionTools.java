@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageService;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Outcome;
+import io.github.sudoitir.rahdar.feature.messages.SendIsNotProduceException;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
@@ -147,6 +148,10 @@ public class MessagesMcpActionTools {
         MessageKind messageKind = McpArgs.enumOf(MessageKind.class, "kind", kind, MessageKind.TEXT);
         boolean dry = McpArgs.flag(dryRun, true);
         return McpErrors.guard(() -> {
+            if ("kafka".equals(kinds.systemId(id))) {
+                throw McpErrors.invalidParams(
+                        SendIsNotProduceException.forTopic(subscription).getMessage());
+            }
             String q = resources
                     .require(id, SUBSCRIPTION, subscription, ResourceClass.SUBSCRIPTION)
                     .name();

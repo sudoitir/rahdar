@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.feature.messages.web;
 
 import io.github.sudoitir.rahdar.feature.messages.FilterMaskedFieldException;
 import io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException;
+import io.github.sudoitir.rahdar.feature.messages.SendIsNotProduceException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.platform.broker.InvalidRecordException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -33,5 +35,21 @@ public class MessageProblemAdvice {
                 HttpStatus.FORBIDDEN, "filter-masked-field", "The filter names a masked field", e.getMessage());
         problem.setProperty("field", e.field());
         return problem;
+    }
+
+    /** A record to produce that does not fit: the field is named, and never its content. */
+    @ExceptionHandler(InvalidRecordException.class)
+    public ProblemDetail onInvalidRecord(InvalidRecordException e) {
+        ProblemDetail problem =
+                Problems.of(HttpStatus.BAD_REQUEST, "invalid-record", "That record does not fit", e.getMessage());
+        problem.setProperty("field", e.field());
+        return problem;
+    }
+
+    /** A send to a Kafka topic: produce is the way. */
+    @ExceptionHandler(SendIsNotProduceException.class)
+    public ProblemDetail onSendIsNotProduce(SendIsNotProduceException e) {
+        return Problems.of(
+                HttpStatus.BAD_REQUEST, "send-is-not-produce", "A topic is produced to, not sent to", e.getMessage());
     }
 }

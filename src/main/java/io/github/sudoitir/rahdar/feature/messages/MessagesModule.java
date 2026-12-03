@@ -28,6 +28,11 @@ public final class MessagesModule {
                     ResourceType.DESTINATION,
                     Permissions.DESTINATION_READ))
             .permission(PermissionDef.resource(
+                    MessagePermissions.MESSAGE_PRODUCE,
+                    "Produce records",
+                    ResourceType.DESTINATION,
+                    Permissions.DESTINATION_READ))
+            .permission(PermissionDef.resource(
                     MessagePermissions.MESSAGE_MOVE,
                     "Move or retry messages",
                     ResourceType.SUBSCRIPTION,

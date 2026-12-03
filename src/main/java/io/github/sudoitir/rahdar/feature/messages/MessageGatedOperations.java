@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageRet
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Reach;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -20,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
@@ -198,6 +200,105 @@ class MessageGatedOperations {
             MessageService messages, ClusterEnvironmentIndex clusters) {
         return new Action<>(
                 "message.expire", MessageAction.EXPIRE, MessageExpireParams.class, "Expire", messages, clusters);
+    }
+
+    /**
+     * {@code message.produce}: one record written to a topic. It removes nothing, so it has no traits and policies
+     * select it by type or environment. Its content never appears on the approval screen or in the held row's
+     * display: the key, the value and every header value are redacted, and the full request lives only in the
+     * sealed payload until it runs or expires. The estimate's state key is the produce's etag, so an approved
+     * request whose schema, bindings or partition count moved is refused when it would run.
+     */
+    @Bean
+    GatedOperation<ProduceService.ProduceParams> messageProduceOperation(
+            ProduceService produce, ClusterEnvironmentIndex clusters) {
+        return new GatedOperation<>() {
+            @Override
+            public String type() {
+                return "message.produce";
+            }
+
+            @Override
+            public int version() {
+                return 1;
+            }
+
+            @Override
+            public Class<ProduceService.ProduceParams> paramsType() {
+                return ProduceService.ProduceParams.class;
+            }
+
+            @Override
+            public Set<Trait> traits(ProduceService.ProduceParams p) {
+                return Set.of();
+            }
+
+            @Override
+            public ExecutionMode mode() {
+                return ExecutionMode.ON_APPROVAL;
+            }
+
+            @Override
+            public OperationScope scope(ProduceService.ProduceParams p) {
+                return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
+            }
+
+            @Override
+            public String summary(ProduceService.ProduceParams p) {
+                return "Produce 1 record to " + ResourceId.parse(p.topic()).name() + " on "
+                        + clusters.labelOf(p.clusterId());
+            }
+
+            @Override
+            public List<DisplayRow> display(ProduceService.ProduceParams p) {
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of(LABEL_CLUSTER, clusters.labelOf(p.clusterId())));
+                rows.add(DisplayRow.of("Topic", ResourceId.parse(p.topic()).name()));
+                rows.add(DisplayRow.of(
+                        "Partition",
+                        p.partition() != null
+                                ? p.partition().toString()
+                                : p.key() != null && !"NONE".equals(p.key().encoding())
+                                        ? "chosen by the key's hash"
+                                        : "chosen by the producer"));
+                rows.add(DisplayRow.of("Key", describe(p.key())));
+                rows.add(DisplayRow.of("Value", describe(p.value())));
+                rows.add(DisplayRow.of(
+                        "Headers",
+                        Integer.toString(p.headers() == null ? 0 : p.headers().size())));
+                return rows;
+            }
+
+            private static String describe(MessageViews.ProduceSide side) {
+                if (side == null || "NONE".equals(side.encoding())) {
+                    return "none";
+                }
+                String text = side.encoding() + ", "
+                        + (side.content() == null ? 0 : side.content().length()) + " characters";
+                return "REGISTRY".equals(side.encoding())
+                        ? text + ", schema version " + (side.version() == null ? "latest" : side.version())
+                        : text;
+            }
+
+            @Override
+            public Set<String> redactedPaths() {
+                Set<String> paths = new LinkedHashSet<>(Set.of("/key/content", "/value/content"));
+                for (int i = 0; i < ProduceService.MAX_HEADERS; i++) {
+                    paths.add("/headers/" + i + "/value");
+                }
+                return paths;
+            }
+
+            @Override
+            public Effect estimate(ProduceService.ProduceParams p) {
+                return new Effect(1, "records", produce.etagOf(p), null);
+            }
+
+            @Override
+            public void replay(ProduceService.ProduceParams p) {
+                produce.run(p);
+            }
+        };
     }
 
     /** A replay that the broker could not carry out is a failure of the request, not a success. */
