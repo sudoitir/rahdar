@@ -43,7 +43,6 @@ _Others_
 * `i.g.s.r.f.s.SqlTailPoller`
 |Bean references
 |* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
-* `i.g.s.r.f.m.MessagePredicate` (in Messages)
 * `i.g.s.r.p.b.BrokerMessages` (in Broker connectivity)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.b.BrokerConnections` (in Broker connectivity)
