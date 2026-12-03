@@ -15,7 +15,7 @@
 
 ## 4. Produce
 
-- [ ] 4.1 Raise `openbroker.version` to 0.15.0. Add `platform/broker/RecordEncoder` and `system/kafka/KafkaRecordEncoder` over `SchemaCatalog.encode` with `EncodeOptions`: none, text, JSON, base64 and registry. Test: `KafkaRecordEncoderTest`.
+- [x] 4.1 Raise `openbroker.version` to 0.15.0. Add `platform/broker/RecordEncoder` and `system/kafka/KafkaRecordEncoder` over `SchemaCatalog.encode` with `EncodeOptions`: none, text, JSON, base64 and registry. Test: `KafkaRecordEncoderTest`.
 - [ ] 4.2 Preview and produce endpoints, the etag, `@Gated("message.produce")`, `MessageGatedOperations` (no traits, redacted content, `Effect(1, records, etag)`), and the audit `PRODUCE_RECORD` with before and after and no content. In-doubt outcome. Tests: `MessageServiceProduceTest`, `GateCoverageTest`.
 - [ ] 4.3 The `message:produce` permission in the catalogue and the built-in roles. Test: `BuiltInRolesCoverageTest`.
 - [ ] 4.4 Refuse send to a Kafka topic (`send-is-not-produce`) in the controller and the service, and remove the Kafka send path. Test: `MessageControllerTest`, or its equivalent.

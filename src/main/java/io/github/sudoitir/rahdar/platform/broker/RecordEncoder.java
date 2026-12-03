@@ -1,0 +1,61 @@
+package io.github.sudoitir.rahdar.platform.broker;
+
+import java.util.UUID;
+
+/**
+ * Turns what an operator typed for one side of a record into the bytes to write (ADR-0240). A system with no schema
+ * registry refuses the {@code REGISTRY} encoding; the others need none. Encoding never registers a schema.
+ */
+public interface RecordEncoder {
+
+    /** How a side's content is written. */
+    enum Encoding {
+        NONE,
+        TEXT,
+        JSON,
+        BASE64,
+        REGISTRY
+    }
+
+    /** The side of a record. */
+    enum Side {
+        KEY,
+        VALUE;
+
+        /** The name the API and a problem use for it. */
+        public String field() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /** What the operator typed for one side. {@code version} and {@code messageName} apply to {@code REGISTRY}. */
+    record Input(Encoding encoding, String content, Integer version, String messageName) {}
+
+    /**
+     * One side as it will be written. {@code bytes} is null for {@code NONE}: no key, or a tombstone. The schema
+     * fields are null unless the side was encoded through the registry.
+     */
+    record Encoded(
+            byte[] bytes,
+            Encoding encoding,
+            String subject,
+            Integer version,
+            Integer schemaId,
+            String type,
+            String messageName,
+            boolean validated) {
+
+        public int size() {
+            return bytes == null ? 0 : bytes.length;
+        }
+    }
+
+    /** Whether the topic's side has a serde bound, so that {@code REGISTRY} can be used. */
+    boolean bound(UUID clusterId, String topic, Side side);
+
+    /**
+     * Encodes one side. Throws {@link InvalidRecordException} for content that does not fit (naming the side, never
+     * the content) and {@code NotFoundException} for a subject or version the registry does not have.
+     */
+    Encoded encode(UUID clusterId, String topic, Side side, Input input);
+}
