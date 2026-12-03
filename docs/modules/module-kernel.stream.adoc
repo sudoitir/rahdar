@@ -16,11 +16,13 @@ _Others_
 
 * `i.g.s.r.k.s.StreamAccess` (via `i.g.s.r.k.s.PermissionStreamAccess`)
 * `i.g.s.r.k.s.StreamSettings`
+* `i.g.s.r.k.s.StreamTickets`
 * `i.g.s.r.k.s.StreamTopicRegistry`
 * `i.g.s.r.k.s.UserSignals`
 |Bean references
 |* `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)

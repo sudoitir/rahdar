@@ -35,6 +35,7 @@
     <include file="db/changelog/kernel/auditfeed/changelog.xml"     relativeToChangelogFile="false"/>
     <include file="db/changelog/kernel/settings/changelog.xml"      relativeToChangelogFile="false"/>
     <include file="db/changelog/kernel/jobs/changelog.xml"          relativeToChangelogFile="false"/>
+    <include file="db/changelog/kernel/stream/changelog.xml"        relativeToChangelogFile="false"/>
     <include file="db/changelog/kernel/lifecycle/changelog.xml"     relativeToChangelogFile="false"/>
     <include file="db/changelog/kernel/inbox/changelog.xml"         relativeToChangelogFile="false"/>
     <include file="db/changelog/kernel/approval/changelog.xml"      relativeToChangelogFile="false"/>

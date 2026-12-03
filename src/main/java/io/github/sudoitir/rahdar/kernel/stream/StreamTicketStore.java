@@ -1,4 +1,4 @@
-package io.github.sudoitir.rahdar.feature.sql.web;
+package io.github.sudoitir.rahdar.kernel.stream;
 
 import io.github.sudoitir.rahdar.kernel.lifecycle.HousekeepingContributor;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleSql;
@@ -13,17 +13,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** Query references that expired unredeemed, under the data lifecycle (ADR-0134). */
+/** Stream tickets that expired unredeemed, under the data lifecycle (ADR-0134). */
 @Component
 @RequiredArgsConstructor
-class SqlQueryTicketStore implements HousekeepingContributor, ManagedStore {
+class StreamTicketStore implements HousekeepingContributor, ManagedStore {
 
-    private static final String TABLE = "sql_query_ticket";
+    private static final String TABLE = "stream_ticket";
     private static final String EXPIRED = "expires_at < ?";
 
     private static final StoreDef DEF = new StoreDef(
-            "sql-query-tickets",
-            "SQL query references",
+            "stream-tickets",
+            "Stream tickets",
             List.of(TABLE),
             StoreDef.QuotaUnit.ROWS,
             Duration.ofHours(1),

@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
+import io.github.sudoitir.rahdar.kernel.stream.StreamTickets;
 import io.github.sudoitir.rahdar.kernel.stream.Subscriber;
 import io.github.sudoitir.rahdar.kernel.stream.web.StreamController;
 import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
@@ -87,7 +88,7 @@ public class SqlStreamController {
     private final ClusterAccessGuard clusterAccess;
     private final SseHub hub;
     private final SqlProblemAdvice problems;
-    private final SqlQueryTickets tickets;
+    private final StreamTickets tickets;
     private final SqlGovernance governance;
     private final ClearViewAudit clearViews;
     private final ActorResolver actors;
@@ -127,14 +128,14 @@ public class SqlStreamController {
         // The permission check and the audit actor both read the security context, and
         // a virtual thread starts with an empty one.
         SecurityContext security = SecurityContextHolder.getContext();
-        SqlQueryTickets.Ticket ticket = redeem(queryId, clusterId, session);
+        StreamTickets.Ticket ticket = redeem(queryId, clusterId, session);
         if (ticket == null) {
             return emitter;
         }
         queries.execute(() -> {
             SecurityContextHolder.setContext(security);
             try {
-                run(clusterId, ticket.sql(), ticket.tail(), session);
+                run(clusterId, ticket.payload(), SqlController.KIND_TAIL.equals(ticket.kind()), session);
             } finally {
                 SecurityContextHolder.clearContext();
             }
@@ -148,10 +149,14 @@ public class SqlStreamController {
      * frame rather than a 404, for the same reason every other refusal here is: an
      * {@code EventSource} cannot read the body of a non-200.
      */
-    private SqlQueryTickets.Ticket redeem(String queryId, UUID clusterId, Session session) {
-        SqlQueryTickets.Ticket ticket = null;
+    private StreamTickets.Ticket redeem(String queryId, UUID clusterId, Session session) {
+        StreamTickets.Ticket ticket = null;
         try {
-            ticket = tickets.redeem(UUID.fromString(queryId), clusterId, tickets.currentOwner())
+            ticket = tickets.redeem(
+                            UUID.fromString(queryId),
+                            clusterId,
+                            tickets.currentOwner(),
+                            List.of(SqlController.KIND_QUERY, SqlController.KIND_TAIL))
                     .orElse(null);
         } catch (IllegalArgumentException _) {
             // Not a reference at all; the message below is the same either way.
