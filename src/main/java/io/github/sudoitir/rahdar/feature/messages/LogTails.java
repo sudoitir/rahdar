@@ -2,8 +2,11 @@ package io.github.sudoitir.rahdar.feature.messages;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageProblemAdvice;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogTailTicketView;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -32,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -173,14 +177,39 @@ public class LogTails {
         }
     }
 
-    private static ProblemDetail problemFor(RuntimeException e) {
-        log.debug("A log tail failed", e);
-        ProblemDetail problem = Problems.of(
-                HttpStatus.BAD_GATEWAY,
-                "log-tail-failed",
-                "The tail stopped",
-                SecretRedactor.redact(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
-        return problem;
+    private static final MessageProblemAdvice ADVICE = new MessageProblemAdvice();
+
+    /**
+     * The problem a tail reports as an {@code error} frame, because an event stream cannot read the body of a non-200:
+     * the same one the REST path would answer for a filter that is not in the dialect (400), a masked field (403) and
+     * a refused caller (403, or 404 where the resource is not visible), and for anything else a {@code log-tail-failed}
+     * with the message redacted.
+     */
+    public static ProblemDetail problemFor(RuntimeException e) {
+        return switch (e) {
+            case FilterSyntaxException syntax -> ADVICE.onInvalidFilter(syntax);
+            case FilterMaskedFieldException masked -> ADVICE.onMaskedField(masked);
+            case ResourceForbiddenException forbidden -> {
+                ProblemDetail problem = Problems.of(
+                        HttpStatus.FORBIDDEN, "resource-forbidden", "Access denied", forbidden.getMessage());
+                problem.setProperty("permission", forbidden.permission());
+                problem.setProperty("resource", Map.of("kind", forbidden.kind(), "name", forbidden.name()));
+                yield problem;
+            }
+            case AccessDeniedException denied ->
+                Problems.of(HttpStatus.FORBIDDEN, "access-denied", "Access denied", denied.getMessage());
+            case NotFoundException missing ->
+                Problems.of(HttpStatus.NOT_FOUND, "not-found", "Resource not found", missing.getMessage());
+            default -> {
+                log.debug("A log tail failed", e);
+                yield Problems.of(
+                        HttpStatus.BAD_GATEWAY,
+                        "log-tail-failed",
+                        "The tail stopped",
+                        SecretRedactor.redact(
+                                e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            }
+        };
     }
 
     /** Stops every tail and waits, bounded, before the broker clients they read through are released. */

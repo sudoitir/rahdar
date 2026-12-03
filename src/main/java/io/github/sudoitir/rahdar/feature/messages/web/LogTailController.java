@@ -50,7 +50,6 @@ public class LogTailController {
     private final ClusterKinds kinds;
     private final ClusterAccessGuard clusterAccess;
     private final SseHub hub;
-    private final MessageProblemAdvice advice;
 
     @PostMapping("/{path}/messages/tail")
     public LogTailTicketView tail(
@@ -119,9 +118,8 @@ public class LogTailController {
                 }
             }
         } catch (RuntimeException e) {
-            session.send(
-                    "error",
-                    Problems.of(HttpStatus.BAD_REQUEST, "invalid-filter", "The tail was refused", e.getMessage()));
+            // Sent as a frame: an EventSource cannot read the body of a non-200.
+            session.send("error", LogTails.problemFor(e));
             session.complete();
         }
         return emitter;
