@@ -44,10 +44,12 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -276,7 +278,28 @@ public class BrokerMessages {
     }
 
     /** One header of a record to produce: its name and its bytes, and whether the bytes are text. */
-    public record RecordHeader(String name, byte[] value, boolean text) {}
+    public record RecordHeader(String name, byte[] value, boolean text) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof RecordHeader h
+                    && text == h.text
+                    && Objects.equals(name, h.name)
+                    && Arrays.equals(value, h.value);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(name, text) + Arrays.hashCode(value);
+        }
+
+        /** Names the header and the size of its value, never the value. */
+        @Override
+        public String toString() {
+            return "RecordHeader[name=" + name + ", bytes=" + (value == null ? 0 : value.length) + ", text=" + text
+                    + "]";
+        }
+    }
 
     /**
      * Produces one record to a topic: the key and headers as given, a null value as a tombstone, to the partition

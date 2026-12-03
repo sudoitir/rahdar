@@ -1,7 +1,9 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -49,6 +51,33 @@ public interface RecordEncoder {
 
         public int size() {
             return bytes == null ? 0 : bytes.length;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Encoded e
+                    && validated == e.validated
+                    && encoding == e.encoding
+                    && Objects.equals(subject, e.subject)
+                    && Objects.equals(version, e.version)
+                    && Objects.equals(schemaId, e.schemaId)
+                    && Objects.equals(type, e.type)
+                    && Objects.equals(messageName, e.messageName)
+                    && Arrays.equals(bytes, e.bytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(encoding, subject, version, schemaId, type, messageName, validated)
+                    + Arrays.hashCode(bytes);
+        }
+
+        /** Describes the side and its size, never its bytes. */
+        @Override
+        public String toString() {
+            return "Encoded[bytes=" + size() + ", encoding=" + encoding + ", subject=" + subject + ", version="
+                    + version + ", schemaId=" + schemaId + ", type=" + type + ", messageName=" + messageName
+                    + ", validated=" + validated + "]";
         }
     }
 
