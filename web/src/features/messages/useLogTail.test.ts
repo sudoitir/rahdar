@@ -89,6 +89,28 @@ describe('useLogTail', () => {
     expect(hook.result.current.discarding).toBe(true);
   });
 
+  it('says the oldest waiting records were dropped when more than the bound arrive while paused', async () => {
+    const hook = await following();
+    act(() => hook.result.current.pause());
+    for (let batch = 0; batch < 3; batch++) {
+      for (let i = 0; i < 400; i++) emit('record', record(batch * 400 + i));
+      await frame();
+    }
+    expect(hook.result.current.waiting).toBe(MAX_FOLLOW_ROWS);
+    expect(hook.result.current.droppedWhilePaused).toBe(true);
+    act(() => hook.result.current.resume());
+    expect(hook.result.current.droppedWhilePaused).toBe(false);
+    expect(hook.result.current.records).toHaveLength(MAX_FOLLOW_ROWS);
+  });
+
+  it('does not say records were dropped while the waiting ones fit', async () => {
+    const hook = await following();
+    act(() => hook.result.current.pause());
+    emit('record', record(1));
+    await frame();
+    expect(hook.result.current.droppedWhilePaused).toBe(false);
+  });
+
   it('tracks a partition that is behind until it catches up, and lists a gap', async () => {
     const hook = await following();
     emit('behind', { partition: 2, lag: 900 });

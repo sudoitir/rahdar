@@ -49,6 +49,8 @@ export interface LogTail {
   paused: boolean;
   /** Records that arrived while paused and wait to be shown. */
   waiting: number;
+  /** True when more arrived while paused than the bound keeps, so the oldest waiting ones were dropped. */
+  droppedWhilePaused: boolean;
   behind: TailBehind[];
   gaps: TailGap[];
   error: ApiError | null;
@@ -100,11 +102,14 @@ export function useLogTail(clusterId: string, resourceId: string | undefined, re
   const [gaps, setGaps] = useState<TailGap[]>([]);
   const [paused, setPaused] = useState(false);
   const [waiting, setWaiting] = useState(0);
+  const [droppedWhilePaused, setDroppedWhilePaused] = useState(false);
   const [nonce, setNonce] = useState(0);
 
   const held = useRef<ExportRecord[]>([]);
   const pausedRef = useRef(false);
   const arrived = useRef<ExportRecord[]>([]);
+  // A burst between two frames larger than the bound lost records before they were held.
+  const overflowed = useRef(false);
   const frame = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -115,7 +120,11 @@ export function useLogTail(clusterId: string, resourceId: string | undefined, re
     if (batch.length === 0) return;
     arrived.current = [];
     if (pausedRef.current) {
+      const before = held.current.length;
       held.current = newest(batch, held.current);
+      // More than the bound arrived while paused: the oldest waiting records are gone, and the view says so.
+      if (before + batch.length > MAX_FOLLOW_ROWS || overflowed.current) setDroppedWhilePaused(true);
+      overflowed.current = false;
       setWaiting(held.current.length);
       return;
     }
@@ -134,6 +143,7 @@ export function useLogTail(clusterId: string, resourceId: string | undefined, re
     const release = held.current;
     held.current = [];
     setWaiting(0);
+    setDroppedWhilePaused(false);
     if (release.length === 0) return;
     setRecords((previous) => {
       // The held records are newer than every one shown, and already newest first.
@@ -158,6 +168,8 @@ export function useLogTail(clusterId: string, resourceId: string | undefined, re
     setBehind([]);
     setGaps([]);
     setWaiting(0);
+    setDroppedWhilePaused(false);
+    overflowed.current = false;
     setPaused(false);
     setStatus('connecting');
     held.current = [];
@@ -187,7 +199,10 @@ export function useLogTail(clusterId: string, resourceId: string | undefined, re
           decoded: frameRecord.decoded,
           decodedKey: frameRecord.decodedKey,
         });
-        if (arrived.current.length > MAX_FOLLOW_ROWS) arrived.current.shift();
+        if (arrived.current.length > MAX_FOLLOW_ROWS) {
+          arrived.current.shift();
+          overflowed.current = true;
+        }
         frame.current ??= requestAnimationFrame(() => {
           frame.current = null;
           flush();
@@ -251,6 +266,7 @@ export function useLogTail(clusterId: string, resourceId: string | undefined, re
     discarding: records.length >= MAX_FOLLOW_ROWS,
     paused,
     waiting,
+    droppedWhilePaused,
     behind,
     gaps,
     error,

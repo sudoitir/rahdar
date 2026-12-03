@@ -80,6 +80,18 @@ describe('exportPage', () => {
     expect(JSON.parse(toJson([fromRow(row({ headers: null }))]))[0].headers).toBeNull();
   });
 
+  it('writes a key or value a spreadsheet would run as a formula as text', () => {
+    const csv = toCsv([
+      { row: row({ key: '=HYPERLINK("http://x","y")', bodyPreview: '@SUM(A1)' }) },
+      { row: row({ key: '-1+1', bodyPreview: '+cmd' }) },
+    ]).split('\r\n');
+    expect(csv[1]).toContain('"\'=HYPERLINK(""http://x"",""y"")"');
+    expect(csv[1]).toContain('"\'@SUM(A1)"');
+    expect(csv[2]).toContain('"\'-1+1","TEXT","\'+cmd"');
+    // Numbers and times are not text a producer wrote.
+    expect(csv[1]).toContain('"3","42","2026-12-03T10:00:00.000Z"');
+  });
+
   it('names a file from the topic safely', () => {
     expect(exportName('group/orders v2', 'csv')).toBe('group-orders-v2-records.csv');
   });
