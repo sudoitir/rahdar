@@ -6,7 +6,8 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { CapabilityLedger, useCluster, useRoleIds } from '../clusters/index.ts';
 import { kindOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { verbRefusal } from '../../kernel/auth/kindVerbs.ts';
-import { useMessages, type MessagePageView, type MessageSummaryView } from './api.ts';
+import { ApiError } from '../../kernel/api/request.ts';
+import { useMessages, type MessagePageView, type MessageSummaryView, type ScanView } from './api.ts';
 import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
 import type { GateVerdict } from '../../ui/capabilityGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -23,8 +24,10 @@ import {
   formatResume,
   MERGED_ORDER,
   messageQuery,
+  LOG_FILTER_HELP,
   orderLogRecords,
-  SELECTOR_REFUSAL,
+  scanRange,
+  scanSummary,
   type PartitionBrowse,
 } from './partitionBrowse.ts';
 import { PartitionControls, PartitionNotices } from './PartitionControls.tsx';
@@ -78,8 +81,14 @@ function MessagesEmpty({
   partitioned,
   singleLog,
   allPartitions,
+  scan,
+  filterProblem,
 }: Readonly<{
   filtered: boolean;
+  /** What a filtered log page read, when it was filtered. */
+  scan: ScanView | null | undefined;
+  /** The filter was refused, and the field says why. */
+  filterProblem: boolean;
   unreachable: string[];
   onClearSelector: () => void;
   partitioned: boolean;
@@ -87,6 +96,25 @@ function MessagesEmpty({
   /** The browse reads every partition, so an empty page is not one partition's. */
   allPartitions: boolean;
 }>) {
+  if (filterProblem) {
+    return (
+      <EmptyState
+        kind="empty"
+        title="The filter was not applied"
+        description="Fix the filter above, or clear it, to list records."
+      />
+    );
+  }
+  if (filtered && scan && topicLogOf(partitioned, singleLog)) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title="No record in the scanned range matched"
+        description={`The filter read ${scanRange(scan)} and no record matched.${scan.exhausted ? ' That is the whole log.' : ' More may match further on, so widen the start or clear the filter.'}`}
+        onClearFilters={onClearSelector}
+      />
+    );
+  }
   if (singleLog && unreachable.length === 0) {
     return (
       <EmptyState
@@ -235,14 +263,29 @@ function messagesHeading(
 function selectorField(partitioned: boolean, singleLog: boolean, filter: string) {
   if (singleLog) {
     return {
+      label: 'Message selector',
       placeholder: undefined,
       description: 'A stream has no selector. Choose where to start reading, an offset or a time.',
       value: '',
       width: '22rem',
     };
   }
-  if (partitioned) return { placeholder: undefined, description: SELECTOR_REFUSAL, value: '', width: '22rem' };
-  return { placeholder: "Selector, e.g. region = 'eu'", description: undefined, value: filter, width: '17.5rem' };
+  if (partitioned) {
+    return {
+      label: 'Filter (SQL WHERE)',
+      placeholder: "key = 'order-7' AND size > 100",
+      description: LOG_FILTER_HELP,
+      value: filter,
+      width: '26rem',
+    };
+  }
+  return {
+    label: 'Message selector',
+    placeholder: "Selector, e.g. region = 'eu'",
+    description: undefined,
+    value: filter,
+    width: '17.5rem',
+  };
 }
 
 /** Where the browse stands: the group's offset on a log, or the page of a queue. */
@@ -426,6 +469,10 @@ function messagesTitle(subscriptionName: string, openId: string | null): string 
   return `${words} › message ${openId}`;
 }
 
+function topicLogOf(partitioned: boolean, singleLog: boolean): boolean {
+  return partitioned && !singleLog;
+}
+
 /** A topic's partitions, rather than one stream. */
 function topicLog(partitioned: boolean, singleLog: boolean): boolean {
   return partitioned && !singleLog;
@@ -497,8 +544,25 @@ function logNotices(partitioned: boolean, page: MessagePageView | undefined, bro
   return <PartitionNotices page={page} browse={browse} />;
 }
 
+/** The text of a refused filter, shown beside the field: an unparsable one, or one over a masked field. */
+function filterProblemOf(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  if (error.type.endsWith('invalid-filter') || error.type.endsWith('filter-masked-field')) return error.message;
+  return undefined;
+}
+
+/** What a filtered log page read, said under the controls. */
+function scanNotice(scan: ScanView | null | undefined): ReactNode {
+  if (!scan) return null;
+  return (
+    <Notice tone="info" title="What the filter read">
+      {scanSummary(scan)}
+    </Notice>
+  );
+}
+
 function tableError(isError: boolean, error: unknown, refetch: () => unknown): ReactNode {
-  if (!isError) return undefined;
+  if (!isError || filterProblemOf(error)) return undefined;
   return <ErrorState error={error} onRetry={() => void refetch()} />;
 }
 
@@ -598,6 +662,7 @@ export function MessagesView() {
         ...prev,
         filter: debounced || undefined,
         page: undefined,
+        at: undefined,
       }),
     });
   }, [debounced, navigate, search.filter]);
@@ -699,7 +764,8 @@ export function MessagesView() {
 
   // Picked rows win; otherwise the selector in force, otherwise the whole subscription.
   const pickedIds = [...selected].map(Number).filter((n) => Number.isFinite(n));
-  const selection = selectionOf(pickedIds, search.filter);
+  // A log's filter is Rahdar's own dialect, which no selection slot can carry to a broker.
+  const selection = selectionOf(pickedIds, partitioned ? undefined : search.filter);
   // A selector's match count is the preview's to establish; the page's total is the whole subscription.
   const selectionTotal = selectionTotalOf(selection, total);
 
@@ -729,10 +795,11 @@ export function MessagesView() {
             {logBrowseControls(partitioned, singleLog, browse, messages.data, setBrowse)}
             <TextInput
               ref={filterRef}
-              label="Message selector"
+              label={selector.label}
               placeholder={selector.placeholder}
               description={selector.description}
-              disabled={partitioned}
+              disabled={singleLog}
+              error={filterProblemOf(messages.error)}
               value={selector.value}
               onChange={(e) => setFilter(e.currentTarget.value)}
               w={selector.width}
@@ -767,6 +834,7 @@ export function MessagesView() {
       {/* Below the controls, so what the read has to say arrives under them and never pushes them down. */}
       {mergedOrderNotice(allPartitions)}
       {logNotices(partitioned, messages.data, browse)}
+      {scanNotice(messages.data?.scan)}
 
       <DataTable
         label="Messages"
@@ -807,6 +875,8 @@ export function MessagesView() {
             partitioned={partitioned}
             singleLog={singleLog}
             allPartitions={allPartitions}
+            scan={messages.data?.scan}
+            filterProblem={Boolean(filterProblemOf(messages.error))}
           />
         }
       />
@@ -816,7 +886,7 @@ export function MessagesView() {
         subscriptionName={subscriptionName}
         messageId={openId}
         node={search.node}
-        filter={search.filter}
+        filter={partitioned ? undefined : search.filter}
         partition={detailPartition(partitioned, singleLog, search.messagePartition, browse.partition)}
         onClose={() => setOpenId(null)}
       />

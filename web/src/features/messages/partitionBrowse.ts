@@ -1,3 +1,5 @@
+import type { ScanView } from './api.ts';
+
 /** Where a browse of a partitioned log starts. */
 export type BrowseFrom = 'earliest' | 'latest' | 'offset' | 'time';
 
@@ -123,6 +125,8 @@ export function messageQuery(
 } {
   if (partitioned) {
     return {
+      // A topic's filter is Rahdar's SQL WHERE, sent with the browse. A stream has none.
+      filter: singleLog ? undefined : search.filter,
       partition: singleLog ? 0 : (browse.partition ?? undefined),
       from: browse.from,
       value: browse.value,
@@ -199,6 +203,30 @@ export function startProblem(from: BrowseFrom, value: string | undefined): strin
   return null;
 }
 
-/** The reason the selector is unavailable on a partitioned log; the web disables the input with it. */
-export const SELECTOR_REFUSAL =
-  'This system cannot select records on the broker. Browse by partition, offset or time instead.';
+/** The columns a log's filter may name, in the SQL WHERE dialect, said beside the field. */
+export const LOG_FILTER_HELP =
+  "Rahdar evaluates a SQL WHERE over the columns key, partition, offset, timestamp, size, body and props.<name>, such as key = 'order-7' AND size > 100.";
+
+const count = (value: number) => value.toLocaleString('en-US');
+
+function matchesLabel(matched: number): string {
+  return `${count(matched)} ${matched === 1 ? 'match' : 'matches'}`;
+}
+
+/** What a filtered log page read, as a range: offsets of one partition, or a record count across several. */
+export function scanRange(scan: ScanView): string {
+  if (scan.partitions.length === 1) {
+    const only = scan.partitions[0]!;
+    return `offsets ${count(only.from)}–${count(only.to)} of partition ${only.partition}`;
+  }
+  const records = `${count(scan.scanned)} ${scan.scanned === 1 ? 'record' : 'records'}`;
+  return scan.partitions.length === 0 ? records : `${records} across ${scan.partitions.length} partitions`;
+}
+
+/** What a filtered page read, its matches, and whether more may match, in words. */
+export function scanSummary(scan: ScanView): string {
+  const read = `Scanned ${scanRange(scan)}: ${matchesLabel(scan.matched)}.`;
+  if (scan.exhausted) return `${read} Scanned to the end of the log.`;
+  const only = scan.partitions.length === 1 ? scan.partitions[0] : undefined;
+  return only ? `${read} More may match after ${count(only.to)}` : `${read} More may match.`;
+}

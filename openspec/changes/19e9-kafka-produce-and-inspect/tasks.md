@@ -29,7 +29,7 @@
 
 - [ ] 6.1 Regenerate `web/openapi.json` and `kernel/api/schema.d.ts`. Add the hooks to `features/messages/api.ts`.
 - [ ] 6.2 `ProduceRecord.tsx` in place of Send on a log: the key, value and headers form, the preview, hold to confirm, the stale, held, in-doubt and refused outcomes, and the disabled reason without `message:produce`. Test: `ProduceRecord.test.tsx`.
-- [ ] 6.3 The filter field labelled by dialect, the scan notice, and filtered-empty with clear. Remove `SELECTOR_REFUSAL`. Test: `MessagesView.partitioned.test.tsx`.
+- [x] 6.3 The filter field labelled by dialect, the scan notice, and filtered-empty with clear. Remove `SELECTOR_REFUSAL`. Test: `MessagesView.partitioned.test.tsx`.
 - [ ] 6.4 Follow with `useLogTail`: running, paused with records waiting, behind, gap, error, and the row cap stated. Tests: `useLogTail.test.ts` and the view test.
 - [ ] 6.5 Export as CSV and JSON of the governed rows (`exportPage.ts`), the header count column, and the Headers section in `MessageDetailPanel`. Tests: `exportPage.test.ts`, `MessageDetailPanel.test.tsx`.
 - [ ] 6.6 Screenshot sweep of the produce dialog, the filtered browse, Follow and the headers, in light and dark at desktop widths, with axe. Captures reviewed and fixed.

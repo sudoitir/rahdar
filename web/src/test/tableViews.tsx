@@ -332,6 +332,7 @@ const message = (f: Fixture, i: number): MessageSummaryView => ({
   bodyPreview: f === 'normal' ? '{"order":1042,"status":"created"}' : `{"order":"${BLOCK.repeat(4)}"}`,
   bodyTruncated: i === 1,
   propertyCount: 3,
+  headerCount: 0,
   redactions: [],
 });
 

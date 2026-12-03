@@ -16,6 +16,8 @@ export type MessageDetailView = Schemas['MessageDetailView'];
 export type MessagePageView = Schemas['MessagePageView'];
 export type MessageSummaryView = Schemas['MessageSummaryView'];
 export type PartialView = Schemas['PartialView'];
+export type ScanView = Schemas['ScanView'];
+export type HeaderView = Schemas['HeaderView'];
 export type SendMessageRequest = Schemas['SendMessageRequest'];
 
 export type MessageActionKind = 'move' | 'retry' | 'delete' | 'expire';

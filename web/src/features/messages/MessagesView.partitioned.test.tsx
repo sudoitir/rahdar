@@ -162,6 +162,91 @@ describe('isPartitionedLog', () => {
   });
 });
 
+describe('MessagesView filtering a log', () => {
+  it('sends the filter, says what the scan read, and says how much more may match', async () => {
+    searchState = { filter: "key = 'a'" };
+    const seen = mockKafka(() => ({
+      ...page([record(1200, { partition: 3 })], focusedLog(3)),
+      filterDialect: 'rahdar',
+      scan: { scanned: 5000, matched: 12, exhausted: false, partitions: [{ partition: 3, from: 1200, to: 6199 }] },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(
+      await screen.findByText('Scanned offsets 1,200–6,199 of partition 3: 12 matches. More may match after 6,199'),
+    ).toBeInTheDocument();
+    expect(seen[0].searchParams.get('filter')).toBe("key = 'a'");
+  });
+
+  it('says a scan across partitions and a scan to the end of the log', async () => {
+    searchState = { filter: 'size > 1' };
+    mockKafka(() => ({
+      ...page([record(1)], mergedLog()),
+      filterDialect: 'rahdar',
+      scan: {
+        scanned: 5000,
+        matched: 3,
+        exhausted: false,
+        partitions: Array.from({ length: 12 }, (_, p) => ({ partition: p, from: 0, to: 9 })),
+      },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(
+      await screen.findByText('Scanned 5,000 records across 12 partitions: 3 matches. More may match.'),
+    ).toBeInTheDocument();
+    cleanup();
+    mockKafka(() => ({
+      ...page([record(1)], mergedLog()),
+      filterDialect: 'rahdar',
+      scan: { scanned: 40, matched: 1, exhausted: true, partitions: [{ partition: 0, from: 0, to: 39 }] },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText(/Scanned to the end of the log/)).toBeInTheDocument();
+  });
+
+  it('is filtered-empty, states the range and clears the filter', async () => {
+    searchState = { filter: "key = 'zzz'" };
+    mockKafka(() => ({
+      ...page([], mergedLog()),
+      filterDialect: 'rahdar',
+      scan: { scanned: 5000, matched: 0, exhausted: false, partitions: [{ partition: 0, from: 0, to: 4999 }] },
+    }));
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('No record in the scanned range matched')).toBeInTheDocument();
+    expect(screen.getByText(/read offsets 0–4,999 of partition 0/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toHaveValue('');
+  });
+
+  it.each([
+    [400, 'invalid-filter', 'Unexpected token near "AND"'],
+    [403, 'filter-masked-field', 'The field props.ssn is masked for you'],
+  ])('shows a %i %s problem beside the field', async (status, type, detail) => {
+    searchState = { filter: 'bad' };
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u1',
+          username: 'op',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }],
+        }),
+      ),
+    );
+    mockKafka(() => ({}));
+    server.use(
+      http.get('*/api/v1/clusters/k1/resources/kafka.group-topic/orders/messages', () =>
+        HttpResponse.json({ type: `https://rahdar/problems/${type}`, title: 'Refused', status, detail }, { status }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+    const field = await screen.findByRole('textbox', { name: 'Filter (SQL WHERE)' });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(new RegExp(detail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))),
+    );
+    expect(await screen.findByText('The filter was not applied')).toBeInTheDocument();
+  });
+});
+
 describe('MessagesView on a partitioned log', () => {
   it('default browse that is not locked to a single partition; rows from at least two partitions in one result; a Partition column next to Offset plus Written, Key, Size, and Body; requested page size still 200; tombstone text, the disabled selector reason, and the committed-only notice still present', async () => {
     const seen = mockKafka(() =>
@@ -189,9 +274,9 @@ describe('MessagesView on a partitioned log', () => {
     expect(within(zero).getByRole('gridcell', { name: '10' })).toBeInTheDocument();
     expect(within(one).getByRole('rowheader', { name: '7' })).toBeInTheDocument();
     expect(within(one).getByRole('gridcell', { name: '11' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message selector' })).toBeDisabled();
-    expect(screen.getByRole('textbox', { name: 'Message selector' })).toHaveAccessibleDescription(
-      /cannot select records on the broker/,
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toHaveAccessibleDescription(
+      /key, partition, offset, timestamp, size, body and props/,
     );
     expect(screen.queryByText(/^page 1/)).not.toBeInTheDocument();
     expect(screen.getByText(/Only committed records are shown/)).toBeInTheDocument();
