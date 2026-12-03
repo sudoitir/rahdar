@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -24,7 +25,7 @@ public interface RecordEncoder {
 
         /** The name the API and a problem use for it. */
         public String field() {
-            return name().toLowerCase(java.util.Locale.ROOT);
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 

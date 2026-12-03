@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.messages.web;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.ProduceService;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.InDoubtView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProducePreviewView;
@@ -67,7 +68,7 @@ public class ProduceController {
         };
     }
 
-    private io.github.sudoitir.openbroker.model.ResourceId topic(UUID clusterId, String kind, String path) {
+    private ResourceId topic(UUID clusterId, String kind, String path) {
         if (!kinds.partitioned(clusterId, kind)) {
             throw new IllegalArgumentException("Only a topic takes a produced record; a queue is sent to.");
         }
