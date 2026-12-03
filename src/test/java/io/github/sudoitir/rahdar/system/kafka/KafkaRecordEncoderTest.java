@@ -130,7 +130,8 @@ class KafkaRecordEncoderTest {
 
         assertThatThrownBy(() -> run(Side.VALUE, Encoding.REGISTRY, "{\"customer\":{\"email\":\"s3cret\"}}"))
                 .isInstanceOf(InvalidRecordException.class)
-                .hasMessageContaining("customer.email")
+                .hasMessageContaining("value")
+                .hasMessageNotContaining("customer.email")
                 .hasMessageNotContaining("s3cret");
     }
 

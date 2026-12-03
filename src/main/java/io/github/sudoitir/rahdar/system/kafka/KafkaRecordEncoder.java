@@ -118,8 +118,9 @@ public class KafkaRecordEncoder implements RecordEncoder {
                     encoded.validated());
         } catch (BrokerException e) {
             if (e.status() == Status.INVALID_ARGUMENT) {
-                // The driver names the field's path and never its value.
-                throw new InvalidRecordException(field, e.getMessage());
+                // The driver's own text is not passed on: a serde's message can carry a value.
+                throw new InvalidRecordException(
+                        field, "The " + field + " does not fit the registered schema of " + subject + ".");
             }
             if (e.status() == Status.NOT_FOUND) {
                 throw new NotFoundException(

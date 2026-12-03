@@ -96,6 +96,7 @@ class LogTailControllerTest {
         org.assertj.core.api.Assertions.assertThat(body)
                 .contains("log-tail-failed")
                 .doesNotContain("invalid-filter")
-                .doesNotContain("hunter2");
+                .doesNotContain("hunter2")
+                .contains("Rahdar could not read the topic");
     }
 }

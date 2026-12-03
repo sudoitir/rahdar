@@ -7,7 +7,6 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogTailTicket
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
-import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -253,8 +252,7 @@ public class LogTails {
                         HttpStatus.BAD_GATEWAY,
                         "log-tail-failed",
                         "The tail stopped",
-                        SecretRedactor.redact(
-                                e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                        "The tail stopped: Rahdar could not read the topic. Try again.");
             }
         };
     }

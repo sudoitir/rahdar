@@ -208,8 +208,11 @@ public class ProduceService {
                 false);
         try {
             if (unfit != null) {
+                // What failed, never why in the registry's words: a serde's message can carry a value.
                 throw new StalePreviewException(
-                        "The record no longer fits what was previewed: " + unfit.getMessage() + " Preview again.");
+                        unfit instanceof InvalidRecordException invalid
+                                ? "The " + invalid.field() + " no longer fits what was previewed. Preview again."
+                                : "A schema the record needs is gone. Preview again.");
             }
             if (!prepared.etag().equals(p.etag())) {
                 throw new StalePreviewException("The topic or its schemas changed since the preview. Preview again.");
@@ -239,9 +242,19 @@ public class ProduceService {
             audit.inDoubt(event, e.getMessage());
             return new Outcome.InDoubt(e.getMessage());
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            audit.fail(event, failure(e));
             throw e;
         }
+    }
+
+    /**
+     * What the audit records of a failed attempt: the text of the refusals that are written for people, and for
+     * anything else only its kind, because a broker or serde message can carry the record's content.
+     */
+    private static String failure(RuntimeException e) {
+        return e instanceof StalePreviewException || e instanceof InvalidRecordException
+                ? e.getMessage()
+                : "The produce failed: " + e.getClass().getSimpleName();
     }
 
     // ---- preparing ----------------------------------------------------------------------------------------

@@ -280,7 +280,7 @@ class MessageServiceProduceTest {
         assertThatThrownBy(() -> service.run(new ProduceService.ProduceParams(
                         CLUSTER, TOPIC.format(), null, request.key(), request.value(), request.headers(), etag)))
                 .isInstanceOf(StalePreviewException.class)
-                .hasMessageContaining("no schema binding")
+                .hasMessageContaining("The value no longer fits")
                 .hasMessageContaining("Preview again");
 
         verify(audit)
@@ -361,5 +361,43 @@ class MessageServiceProduceTest {
                         eq(false));
         verify(audit).fail(eq(event), anyString());
         verify(gate, never()).run(any(), any());
+    }
+
+    @Test
+    void noErrorOrAuditOutcomeOfAProduceCarriesTheRecordsContent() {
+        ProduceRequest request =
+                request(null, none(), new ProduceSide("REGISTRY", "{\"card\":\"" + SECRET + "\"}", null, null), null);
+        String etag = service.preview(CLUSTER, TOPIC, request).etag();
+        var params = new ProduceService.ProduceParams(
+                CLUSTER, TOPIC.format(), null, request.key(), request.value(), request.headers(), etag);
+
+        // The serde's own words carry the value: neither the refusal nor the audit outcome may repeat them.
+        when(encoder.encode(eq(CLUSTER), eq("orders"), eq(Side.VALUE), any()))
+                .thenThrow(new InvalidRecordException("value", "Bad field card: " + SECRET));
+        assertThatThrownBy(() -> service.run(params))
+                .isInstanceOf(StalePreviewException.class)
+                .satisfies(
+                        e -> assertThat(e.getMessage()).doesNotContain(SECRET).contains("value"));
+        ArgumentCaptor<String> failed = ArgumentCaptor.forClass(String.class);
+        verify(audit).fail(eq(event), failed.capture());
+        assertThat(failed.getValue()).doesNotContain(SECRET);
+    }
+
+    @Test
+    void aBrokerFailureIsAuditedByItsKindNotItsMessage() {
+        ProduceRequest request = request(null, none(), text(SECRET), null);
+        String etag = service.preview(CLUSTER, TOPIC, request).etag();
+        when(messages.produce(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new IllegalStateException("rejected value " + SECRET));
+
+        assertThatThrownBy(() -> service.produce(
+                        CLUSTER,
+                        TOPIC,
+                        new ProduceRequest(null, request.key(), request.value(), request.headers(), etag)))
+                .isInstanceOf(IllegalStateException.class);
+
+        ArgumentCaptor<String> failed = ArgumentCaptor.forClass(String.class);
+        verify(audit).fail(eq(event), failed.capture());
+        assertThat(failed.getValue()).doesNotContain(SECRET).contains("IllegalStateException");
     }
 }
