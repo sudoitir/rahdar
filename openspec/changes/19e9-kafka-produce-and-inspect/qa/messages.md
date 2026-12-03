@@ -41,3 +41,34 @@ Status: fixed.
 Where: "The start does not place this page" and the retention notices, once the compact layout put the grid inside the first screen.
 Fix: a topic's page notices sit in the slot beside the filter with the scan notice.
 Status: fixed.
+
+## Round 2
+
+### messages-8 [S2 · design · base] After Preview, the hold was below the dialog's fold
+Where: the produce dialog, 1440 light.
+Fix: Preview, Cancel and the hold form a footer that stays at the foot of the dialog while the form scrolls under it; a preview that arrives below the fold is scrolled into view, clear of the footer, without moving the fields above it.
+Status: fixed.
+
+### messages-9 [S3 · design · page] The preview showed enum names ("0 bytes, NONE, validated")
+Fix: words ("No key", "14 bytes of text", "from base64"); a registry side says "encoded against <subject> v<N>" and "validated against <subject> v<N>"; text, JSON and base64 say nothing about validation.
+Status: fixed.
+
+### messages-10 [S2 · reliability · page] A Kafka record's detail claimed a type and a priority
+Where: the record detail of a topic.
+Evidence: "Type default" and "Priority 4" under "Headers"; the server sends queue defaults for those fields on a log.
+Fix: a record (no node) shows a "Record" group of partition, offset, written time, size, key and, for a tombstone, that it has no value. The queue's envelope is unchanged. The server's defaults are ignored, not shown.
+Status: fixed; the backend may send null for those fields on a log.
+
+### messages-11 [S2 · design · page] The detail drawer's notice and Body ran off its right edge at 1280
+Fix: a drawer's scroll area lays its content out as a table, so one unbroken line widened it. The content now takes the drawer's width, and the body scrolls inside its own labelled, focusable block (axe: scrollable-region-focusable).
+Status: fixed.
+
+### messages-12 [S3 · design · page] "A tombstone is not an empty record" on a record that is not a tombstone
+Fix: the reason is worded per case: a tombstone says it has no value to decode; any other record says its payload does not start with a schema id.
+Status: fixed.
+
+### messages-13 [S4 · design · page] The paused count was said twice
+Fix: the badge says "Paused · N waiting"; the button says "Resume".
+Status: fixed.
+
+After: 105 captures, 0 failed; axe, overflow, CSP, console, failed and foreign requests all 0; worst layout shift 0.0035.
