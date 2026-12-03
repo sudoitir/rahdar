@@ -273,6 +273,10 @@ class MessageServiceLogFilterTest {
         var detail = service.detailLog(CLUSTER, TOPIC, 0, 1);
 
         assertThat(detail.key()).isEqualTo("[REDACTED:personal data]");
+        assertThat(detail.type()).isNull();
+        assertThat(detail.priority()).isNull();
+        assertThat(detail.durable()).isNull();
+        assertThat(detail.expiration()).isNull();
         assertThat(detail.redactions()).anySatisfy(r -> assertThat(r.path()).isEqualTo("key"));
     }
 

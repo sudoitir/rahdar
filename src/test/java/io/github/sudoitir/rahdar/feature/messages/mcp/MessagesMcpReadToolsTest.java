@@ -37,11 +37,11 @@ class MessagesMcpReadToolsTest {
     private static MessageSummaryView row(int partition, long offset, String key) {
         return new MessageSummaryView(
                 String.valueOf(offset),
-                0,
-                false,
-                0,
+                null,
+                null,
+                null,
                 1_000L,
-                0,
+                null,
                 12,
                 null,
                 null,

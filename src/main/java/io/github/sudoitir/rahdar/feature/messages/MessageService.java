@@ -1864,13 +1864,15 @@ public class MessageService {
             BodyEncoding keyEncoding,
             Integer partition) {
         String body = g.body();
+        // A queue message has a type, a priority, durability and an expiry; a record of a log has none of them.
+        boolean log = partition != null;
         return new MessageSummaryView(
                 String.valueOf(m.messageId()),
-                m.type(),
-                m.durable(),
-                m.priority(),
+                log ? null : Integer.valueOf(m.type()),
+                log ? null : Boolean.valueOf(m.durable()),
+                log ? null : Integer.valueOf(m.priority()),
                 producedAt(m),
-                m.expiration(),
+                log ? null : Long.valueOf(m.expiration()),
                 m.size(),
                 g.headers().get(GROUP_ID),
                 g.headers().get(CORRELATION_ID),
@@ -1950,11 +1952,11 @@ public class MessageService {
         });
         return new MessageDetailView(
                 String.valueOf(m.messageId()),
-                m.type(),
-                m.durable(),
-                m.priority(),
+                log ? null : Integer.valueOf(m.type()),
+                log ? null : Boolean.valueOf(m.durable()),
+                log ? null : Integer.valueOf(m.priority()),
                 producedAt(m),
-                m.expiration(),
+                log ? null : Long.valueOf(m.expiration()),
                 m.size(),
                 g.headers().get(GROUP_ID),
                 g.headers().get(CORRELATION_ID),
