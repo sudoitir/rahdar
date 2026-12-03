@@ -33,6 +33,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -281,7 +282,7 @@ public class MessageService {
      */
     public MessagePageView browseLog(
             UUID clusterId, ResourceId log, LogStart from, String at, String filter, int requestedSize) {
-        return browseEvery(clusterId, log, from, at, filter, requestedSize);
+        return browseEvery(clusterId, log, false, from, at, filter, requestedSize);
     }
 
     /**
@@ -298,13 +299,32 @@ public class MessageService {
     public MessagePageView browseSubscriptionLog(
             UUID clusterId, ResourceId subscription, LogStart from, String at, String filter, int requestedSize) {
         BacklogBreakdown.Breakdown breakdown = subscriptionLog(clusterId, subscription);
-        return browseEvery(clusterId, breakdown.destination(), from, at, filter, requestedSize);
+        return browseEvery(clusterId, breakdown.destination(), true, from, at, filter, requestedSize);
     }
 
     /** One record of the log a group's subscription reads. */
     public MessageDetailView detailSubscriptionLog(
             UUID clusterId, ResourceId subscription, int partition, long offset) {
-        return detailLog(clusterId, subscriptionLog(clusterId, subscription).destination(), partition, offset);
+        ResourceId topic = subscriptionLog(clusterId, subscription).destination();
+        return detailLog(clusterId, topic, partition, offset, ResourceRef.destination(topic.name()), true);
+    }
+
+    /**
+     * The topic a record is read from. Read directly, a topic the caller may not read is not found, as any resource
+     * they cannot see is. Read through a group's subscription the caller can see, whose read was already authorised,
+     * the topic is named on the page, so a topic they may not read is refused honestly: 403 naming the permission
+     * they lack, not a not-found claiming the topic does not exist.
+     */
+    private void requireTopicRead(UUID clusterId, ResourceId log, boolean viaSubscription) {
+        try {
+            clusterAccess.requireResource(
+                    clusterId, ResourceRef.destination(log.name()), MessagePermissions.MESSAGE_READ);
+        } catch (NotFoundException e) {
+            if (viaSubscription) {
+                throw new ResourceForbiddenException(Permissions.DESTINATION_READ, "destination", log.name());
+            }
+            throw e;
+        }
     }
 
     /** The subscription's breakdown, which names the destination whose log it reads; the caller may read both. */
@@ -384,7 +404,11 @@ public class MessageService {
             int requestedSize,
             LogRead read) {
         BacklogBreakdown.Breakdown through = read.through();
-        clusterAccess.requireResource(clusterId, read.readOf(), MessagePermissions.MESSAGE_READ);
+        if (through != null) {
+            requireTopicRead(clusterId, log, true);
+        } else {
+            clusterAccess.requireResource(clusterId, read.readOf(), MessagePermissions.MESSAGE_READ);
+        }
         rejectFuture(from);
         if (read.rahdarFilter() && filter != null && !filter.isBlank()) {
             return browseFilteredPartition(clusterId, log, partition, from, filter, requestedSize, read);
@@ -446,9 +470,15 @@ public class MessageService {
      * each from; the others are finished. The order and the resume cursor are {@link LogMerge}'s.
      */
     private MessagePageView browseEvery(
-            UUID clusterId, ResourceId log, LogStart from, String at, String filter, int requestedSize) {
+            UUID clusterId,
+            ResourceId log,
+            boolean viaSubscription,
+            LogStart from,
+            String at,
+            String filter,
+            int requestedSize) {
         // A group's subscription is authorised before this is called. The topic itself is authorised either way.
-        clusterAccess.requireResource(clusterId, ResourceRef.destination(log.name()), MessagePermissions.MESSAGE_READ);
+        requireTopicRead(clusterId, log, viaSubscription);
         LogMerge.Continuation continuation = LogMerge.resume(at);
         if (!continuation.continued()) {
             rejectFuture(from);
@@ -992,7 +1022,16 @@ public class MessageService {
 
     private MessageDetailView detailLog(
             UUID clusterId, ResourceId log, int partition, long offset, ResourceRef readOf) {
-        clusterAccess.requireResource(clusterId, readOf, MessagePermissions.MESSAGE_READ);
+        return detailLog(clusterId, log, partition, offset, readOf, false);
+    }
+
+    private MessageDetailView detailLog(
+            UUID clusterId, ResourceId log, int partition, long offset, ResourceRef readOf, boolean viaSubscription) {
+        if (viaSubscription) {
+            requireTopicRead(clusterId, log, true);
+        } else {
+            clusterAccess.requireResource(clusterId, readOf, MessagePermissions.MESSAGE_READ);
+        }
         LogPage page = messages.browseLog(
                 clusterId,
                 log,
