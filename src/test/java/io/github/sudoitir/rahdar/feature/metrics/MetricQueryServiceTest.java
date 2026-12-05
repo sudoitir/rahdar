@@ -106,6 +106,20 @@ class MetricQueryServiceTest {
     }
 
     @Test
+    void aRangeWithNoStepAskedForReadsOneMinuteBuckets() {
+        when(repository.gaugeSeries(any(), anyString(), any(), any(), any(), any()))
+                .thenReturn(List.of());
+
+        Instant to = Instant.now();
+        MetricSeriesResponse response = service.query(
+                clusterId,
+                new MetricQuery(List.of("openbroker.backlog"), null, to.minus(Duration.ofMinutes(15)), to, null, null));
+
+        assertThat(response.truncated()).isFalse();
+        assertThat(Duration.parse(response.step())).isEqualTo(Duration.ofSeconds(60));
+    }
+
+    @Test
     void aStepFinerThanTheHeartbeatIsWidenedToIt() {
         when(repository.gaugeSeries(any(), anyString(), any(), any(), any(), any()))
                 .thenReturn(List.of());

@@ -16,8 +16,9 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSampleStore;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.NodeBucket;
+import io.github.sudoitir.rahdar.platform.scrape.MetricWindow;
+import io.github.sudoitir.rahdar.platform.scrape.MetricWindow.Window;
 import io.github.sudoitir.rahdar.platform.scrape.PluginMetrics;
-import io.github.sudoitir.rahdar.platform.scrape.SampleGate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,11 +45,6 @@ public class MetricQueryService {
             Set.of(MetricKeys.BACKLOG.name(), MetricKeys.CONSUMER_COUNT.name(), MetricKeys.IN_FLIGHT.name());
     private static final Set<String> RATE_METRICS =
             Set.of(MetricKeys.ENQUEUED.name(), MetricKeys.ACKNOWLEDGED.name(), MetricKeys.EXPIRED.name());
-
-    /** No bucket finer than the cadence samples are stored at (ADR-0220). */
-    private static final Duration MIN_STEP = SampleGate.HEARTBEAT;
-
-    private static final int MAX_POINTS = 500;
 
     private static final String GAUGE = "GAUGE";
 
@@ -190,30 +186,12 @@ public class MetricQueryService {
                 List.of(new MetricSeries(metric, GAUGE, declared.metric().unit(), points)));
     }
 
-    private record Window(Instant from, Duration step, boolean truncated) {}
-
-    /** The window clamped to retention, and the step clamped to the fastest tier and the point cap. */
     private Window window(Instant from, Instant to, Duration requestedStep) {
-        boolean truncated = false;
-        Instant retentionFloor =
-                Instant.now().minus(lifecycle.retention(MetricSampleStore.ID).orElseThrow());
-        Instant effectiveFrom = from;
-        if (effectiveFrom.isBefore(retentionFloor)) {
-            effectiveFrom = retentionFloor;
-            truncated = true;
-        }
-        Duration range = Duration.between(effectiveFrom, to);
-        Duration step = requestedStep != null ? requestedStep : Duration.ofMinutes(1);
-        if (step.compareTo(MIN_STEP) < 0) {
-            step = MIN_STEP;
-            truncated = requestedStep != null || truncated;
-        }
-        long maxPointStep = range.dividedBy(MAX_POINTS).plusSeconds(1).getSeconds();
-        if (step.toSeconds() < maxPointStep) {
-            step = Duration.ofSeconds(maxPointStep);
-            truncated = true;
-        }
-        return new Window(effectiveFrom, step, truncated);
+        return MetricWindow.clamp(
+                from,
+                to,
+                requestedStep,
+                lifecycle.retention(MetricSampleStore.ID).orElseThrow());
     }
 
     private record Split(List<MetricNodeSeries> nodes, boolean clamped) {}

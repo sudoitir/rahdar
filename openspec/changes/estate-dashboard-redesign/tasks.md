@@ -19,16 +19,16 @@
 
 ## 3. Web
 
-- [ ] 3.1 `web/src/kernel/time/ranges.ts`: set the 15m step to `PT1M`, `stepMs: MINUTE`. Check: `npx vitest run src/kernel/time`.
-- [ ] 3.2 `web/src/kernel/metrics/axis.ts`: add `bucketGrid` and `mergeByTimestamp({fill})`; `features/metrics/*Chart.tsx` pass the grid-filled data. Check: `npx vitest run src/kernel/metrics/axis.test.ts src/features/metrics/MetricsView.test.tsx`.
-- [ ] 3.3 Move `features/metrics/RangePicker.tsx` to `kernel/metrics/RangePicker.tsx` and update the metrics imports. Check: `npm run lint`.
-- [ ] 3.4 `web/src/kernel/routing/roots.ts`: index route `validateSearch: keepScalarParams` (generic, no estate keys). Run `npm run typecheck` and grep `to: '/'` and `to="/"` callers; none may need to pass `search`. Check: `npx vitest run src/kernel/routing`.
-- [ ] 3.5 `features/estate/search.ts`: `parseDashboardSearch` (range, split, view, system, env, health, healthy). A test asserts the `EstateRange` values equal `METRIC_RANGES` through the generated OpenAPI enum. Check: `npx vitest run src/features/estate/search.test.ts`.
+- [x] 3.1 `web/src/kernel/time/ranges.ts`: set the 15m step to `PT1M`, `stepMs: MINUTE`. Check: `npx vitest run src/kernel/time`.
+- [x] 3.2 `web/src/kernel/metrics/axis.ts`: add `bucketGrid` and `mergeByTimestamp({fill})`; `features/metrics/*Chart.tsx` pass the grid-filled data. Check: `npx vitest run src/kernel/metrics/axis.test.ts src/features/metrics/MetricsView.test.tsx`.
+- [x] 3.3 Move `features/metrics/RangePicker.tsx` to `kernel/metrics/RangePicker.tsx` and update the metrics imports. Check: `npm run lint`.
+- [x] 3.4 `web/src/kernel/routing/roots.ts`: index route `validateSearch: keepScalarParams` (generic, no estate keys). Run `npm run typecheck` and grep `to: '/'` and `to="/"` callers; none may need to pass `search`. Check: `npx vitest run src/kernel/routing`.
+- [x] 3.5 `features/estate/search.ts`: `parseDashboardSearch` (range, split, view, system, env, health, healthy). A test asserts the `EstateRange` values equal `METRIC_RANGES` through the generated OpenAPI enum. Check: `npx vitest run src/features/estate/search.test.ts`. (Slice A: the generated-enum assertion is an `it.todo` until slice B regenerates `schema.d.ts`.)
 - [ ] 3.6 `features/estate/api.ts`: `useEstateSeries(range)` with `refetchInterval max(15 s, step)`, no background refetch, `placeholderData` prev; the overview query also keeps `placeholderData`.
-- [ ] 3.7 `features/estate/figures.ts`: count, rate, measure, change, signed. Check: `npx vitest run src/features/estate/figures.test.ts`.
-- [ ] 3.8 `features/estate/Panel.tsx`: the one chrome over `ui/Section` (about popover + `aria-describedby`, asOf, bound, link).
+- [x] 3.7 `features/estate/figures.ts`: count, rate, measure, change, signed. Check: `npx vitest run src/features/estate/figures.test.ts`.
+- [x] 3.8 `features/estate/Panel.tsx`: the one chrome over `ui/Section` (about popover + `aria-describedby`, asOf, bound, link).
 - [ ] 3.9 `features/estate/DashToolbar.tsx`: range, freshness summary, failed-read line, Find.
-- [ ] 3.10 `features/estate/Attention.tsx` replaces `AttentionStrip.tsx`: delete the `data-new` fade and its CSS (commit `fix(estate)`); verdict sentence; since column; 8 rows + "Show N more" (focus stays on the control, which becomes "Hide"); polite live region.
+- [x] 3.10 `features/estate/Attention.tsx` replaces `AttentionStrip.tsx`: delete the `data-new` fade and its CSS (commit `fix(estate)`); verdict sentence; since column; 8 rows + "Show N more" (focus stays on the control, which becomes "Hide"); polite live region. (Slice A: `Attention.tsx` is built and tested, not yet wired; `AttentionStrip.tsx`, its `Overview.module.css` rules and the wiring in `EstateOverview.tsx` are slice B.)
 - [ ] 3.11 `features/estate/KpiBand.tsx` replaces `Totals.tsx`: 7 tiles over `ui/Stat`, a reserved sparkline slot (`aria-hidden`, the tile's text carries the change phrase), Backlog sparkline plus a change gated by coverage.
 - [ ] 3.12 `features/estate/Trends.tsx`: two ChartPanels, `syncId`, grid data, `connectNulls={false}`; previous ghost line; `ReferenceArea` coverage shading; notes and left-out disclosure; table disclosure; `ContributorStrip` for `?split=cluster`.
 - [ ] 3.13 `features/estate/ClusterGrid.tsx`, `ClusterCard.tsx`, `ClusterTile.tsx`, `clusterState.ts`: system groups and the needs-attention rule; card cap at 12; healthy fold (focus stays on the control); filters toolbar; cut notice. `ClusterTable.tsx` and `clusterColumns.tsx` gain the environment column, the `inFlight` `Measure`, `NOT_REPORTED` and the figures formatters; `RateSparkline.tsx` gets the not-reported state.
