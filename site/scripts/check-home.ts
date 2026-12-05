@@ -4,7 +4,7 @@
  * The home is Vue components, so nothing else looks at what its copy links to or quotes:
  *  - every internal link in `content.ts` resolves to a page under `src/` (a renamed guide must not ship a 404);
  *  - the quickstart it shows is the README's, line for line;
- *  - no origin outside the allowlist is named in the home's sources (ADR-0217: no third-party origin);
+ *  - no origin outside the allowlist is named in the home's sources or in a blog post (ADR-0217, ADR-0244: no third-party origin);
  *  - no em dash, en dash or middle dot in copy (the house style).
  */
 import { access, readFile, readdir } from 'node:fs/promises';
@@ -72,6 +72,22 @@ for (const file of [...(await walk(HOME)), ...(await walk(join(SRC, '.vitepress/
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
   }
 }
+// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0244).
+async function walkMarkdown(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...(await walkMarkdown(p)));
+    else if (e.name.endsWith('.md')) out.push(p);
+  }
+  return out;
+}
+for (const file of await walkMarkdown(join(SRC, 'blog'))) {
+  const text = await readFile(file, 'utf8');
+  for (const m of text.matchAll(/https?:\/\/[^"'\s)`>]+/g)) {
+    if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
+  }
+}
 for (const file of await walk(HOME)) {
   if (file.endsWith('.css')) continue;
   const text = await readFile(file, 'utf8');
@@ -82,4 +98,4 @@ if (problems.length) {
   console.error('check-home failed:\n  ' + problems.join('\n  '));
   process.exit(1);
 }
-console.log('check-home: ' + links.size + ' links resolve, quickstart matches README.md, no foreign origin, no banned dash');
+console.log('check-home: ' + links.size + ' links resolve, quickstart matches README.md, no foreign origin in the home or the blog, no banned dash');

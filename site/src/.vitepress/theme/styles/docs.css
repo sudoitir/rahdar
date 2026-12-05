@@ -52,6 +52,80 @@
   border-radius: 12px;
 }
 
+/* ── The blog ─────────────────────────────────────────────────────────────
+ * A post reads like a docs page with a longer measure and quieter chrome; the index is a plain list. */
+.blog-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.blog-post .vp-doc h1 {
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.blog-post .vp-doc h2 {
+  margin-top: 40px;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.blog-post .vp-doc p,
+.blog-post .vp-doc li {
+  line-height: 1.7;
+}
+.blog-post .vp-doc img {
+  inline-size: 100%;
+  block-size: auto;
+}
+.blog-post .vp-doc blockquote {
+  border-inline-start: 2px solid var(--vp-c-brand-1);
+  margin: 20px 0;
+  padding-inline-start: 16px;
+}
+.vp-doc .blog-list {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 32px;
+}
+.vp-doc .blog-list li {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  max-inline-size: 68ch;
+}
+.blog-list time {
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.blog-list a {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--vp-c-text-1);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: color 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .blog-list a:hover {
+    color: var(--vp-c-brand-1);
+  }
+}
+.blog-list p {
+  margin: 0;
+  color: var(--vp-c-text-2);
+  line-height: 1.6;
+}
+
 /* ── Persian ──────────────────────────────────────────────────────────────
  * `dir="rtl"` on <html> handles flow. What it does not handle is the script:
  * the default stack has no Persian face, so `ی` and `ک` fall back to an Arabic

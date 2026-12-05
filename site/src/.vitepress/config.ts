@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { defineConfig, type DefaultTheme } from 'vitepress';
+import { createContentLoader, defineConfig, type DefaultTheme } from 'vitepress';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { meta as homeMeta } from './theme/home/content.ts';
 
@@ -15,6 +16,8 @@ const REPO = SITE_REPO;
 function reference(labels: {
   reference: string;
   architecture: string;
+  externalDatabase: string;
+  sizing: string;
   adr: string;
   changelog: string;
 }): DefaultTheme.SidebarItem {
@@ -22,10 +25,114 @@ function reference(labels: {
     text: labels.reference,
     items: [
       { text: labels.architecture, link: '/reference/architecture' },
+      { text: labels.externalDatabase, link: '/reference/external-database' },
+      { text: labels.sizing, link: '/reference/sizing' },
       { text: labels.adr, link: '/reference/adr/' },
       { text: labels.changelog, link: '/reference/changelog/' },
     ],
   };
+}
+
+/** The English guide, grouped by what a reader is doing. */
+const enSidebar: DefaultTheme.SidebarItem[] = [
+  {
+    text: 'Start',
+    items: [
+      { text: 'What Rahdar is', link: '/guide/' },
+      { text: 'Quickstart', link: '/guide/quickstart' },
+      { text: 'Supported versions and features', link: '/guide/supported-versions' },
+    ],
+  },
+  {
+    text: 'Systems',
+    items: [
+      { text: 'Apache Kafka', link: '/guide/kafka' },
+      { text: 'RabbitMQ', link: '/guide/rabbitmq' },
+      { text: 'Apache Artemis', link: '/guide/artemis' },
+    ],
+  },
+  {
+    text: 'Use',
+    items: [
+      { text: 'The Dashboard', link: '/guide/dashboard' },
+      { text: 'Flow', link: '/guide/flow' },
+      { text: 'SQL Console', link: '/guide/sql-console' },
+      { text: 'Message capture', link: '/guide/message-capture' },
+      { text: 'Message transfer', link: '/guide/message-transfer' },
+      { text: 'Broker configuration', link: '/guide/broker-configuration' },
+      { text: 'Setup review', link: '/guide/setup-review' },
+      { text: 'Data governance', link: '/guide/data-governance' },
+      { text: 'Keyboard shortcuts', link: '/guide/keyboard' },
+    ],
+  },
+  {
+    text: 'Operate',
+    items: [
+      { text: 'Configuration', link: '/guide/configuration' },
+      { text: 'Teams and permissions', link: '/guide/teams-and-permissions' },
+      { text: 'Alert delivery', link: '/guide/alert-delivery' },
+      { text: 'High availability', link: '/guide/high-availability' },
+      { text: 'Observability', link: '/guide/observability' },
+      { text: 'Diagnostics and bug reports', link: '/guide/diagnostics' },
+      { text: 'Verify a release', link: '/guide/verify-releases' },
+    ],
+  },
+  {
+    text: 'Extend',
+    items: [
+      { text: 'Plugins', link: '/guide/plugins' },
+      { text: 'MCP server', link: '/guide/mcp' },
+      { text: 'REST API', link: '/guide/api' },
+    ],
+  },
+  reference({
+    reference: 'Reference',
+    architecture: 'Architecture',
+    externalDatabase: 'External PostgreSQL',
+    sizing: 'Sizing',
+    adr: 'Decision records',
+    changelog: 'Changelog',
+  }),
+];
+
+const escapeXml = (text: string): string =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+/** A post's HTML with root-relative links made absolute, because a feed reader has no site to resolve them against. */
+const absolute = (html: string): string => html.replace(/(href|src)="\/(?!\/)/g, `$1="${ORIGIN}`);
+
+function atomFeed(posts: Awaited<ReturnType<ReturnType<typeof createContentLoader>['load']>>): string {
+  const url = (path: string) => ORIGIN + path.replace(/^\//, '');
+  const iso = (date: unknown) => new Date(date as string).toISOString();
+  const entries = posts.map((p) => {
+    const fm = p.frontmatter;
+    return [
+      '  <entry>',
+      `    <title>${escapeXml(String(fm.title))}</title>`,
+      `    <link href="${escapeXml(url(p.url))}"/>`,
+      `    <id>${escapeXml(url(p.url))}</id>`,
+      `    <updated>${iso(fm.date)}</updated>`,
+      `    <published>${iso(fm.date)}</published>`,
+      fm.author ? `    <author><name>${escapeXml(String(fm.author))}</name></author>` : '',
+      fm.description ? `    <summary>${escapeXml(String(fm.description))}</summary>` : '',
+      `    <content type="html">${escapeXml(absolute(p.html ?? ''))}</content>`,
+      '  </entry>',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom">',
+    `  <title>${escapeXml(NAME)} blog</title>`,
+    `  <link href="${url('blog/feed.xml')}" rel="self"/>`,
+    `  <link href="${url('blog/')}"/>`,
+    `  <id>${url('blog/')}</id>`,
+    `  <updated>${iso(posts[0].frontmatter.date)}</updated>`,
+    ...entries,
+    '</feed>',
+    '',
+  ].join('\n');
 }
 
 export default defineConfig({
@@ -33,9 +140,13 @@ export default defineConfig({
   lang: 'en',
   title: NAME,
   description:
-    'One open-source console for your Apache ActiveMQ Artemis, Apache Kafka and RabbitMQ clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
+    'One open-source console for your Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
   transformPageData(page) {
+    if (/^blog\/.+\.md$/.test(page.relativePath) && page.relativePath !== 'blog/index.md') {
+      page.frontmatter.pageClass = 'blog-post';
+    }
+    if (page.relativePath === 'blog/index.md') page.frontmatter.pageClass = 'blog-index';
     if (page.frontmatter.layout === 'road') {
       page.title = homeMeta.title;
       page.description = homeMeta.description;
@@ -49,6 +160,16 @@ export default defineConfig({
     const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
     return css ? [['link', { rel: 'stylesheet', href: `${BASE}assets/${css}` }]] : undefined;
   },
+  // The blog's Atom feed is written by hand at the end of the build: no package, no third-party origin (ADR-0244).
+  async buildEnd(siteConfig) {
+    const posts = (await createContentLoader('blog/*.md', { render: true }).load())
+      .filter((p) => !p.url.endsWith('/blog/') && !p.frontmatter.draft)
+      .sort((a, b) => +new Date(b.frontmatter.date) - +new Date(a.frontmatter.date));
+    if (posts.length === 0) return;
+    const dir = join(siteConfig.outDir, 'blog');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'feed.xml'), atomFeed(posts));
+  },
   lastUpdated: true,
   sitemap: { hostname: ORIGIN },
   // Everything else is checked, and a broken link fails the build: the reference
@@ -60,6 +181,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: `${BASE}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
+    ['link', { rel: 'alternate', type: 'application/atom+xml', title: `${NAME} blog`, href: `${BASE}blog/feed.xml` }],
     ['link', { rel: 'apple-touch-icon', href: `${BASE}apple-touch-icon.png` }],
     ['meta', { name: 'theme-color', content: '#f1f6f7', media: '(prefers-color-scheme: light)' }],
     ['meta', { name: 'theme-color', content: '#0b1418', media: '(prefers-color-scheme: dark)' }],
@@ -83,47 +205,20 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: 'Guide', link: '/guide/quickstart' },
-          { text: 'SQL Console', link: '/guide/sql-console' },
-          { text: 'MCP', link: '/guide/mcp' },
-          { text: 'Reference', link: '/reference/architecture' },
-        ],
-        sidebar: [
           {
-            text: 'Guide',
+            text: 'Systems',
             items: [
-              { text: 'What Rahdar is', link: '/guide/' },
-              { text: 'Quickstart', link: '/guide/quickstart' },
-              { text: 'Configuration', link: '/guide/configuration' },
-              { text: 'The Dashboard', link: '/guide/dashboard' },
-              { text: 'Teams and permissions', link: '/guide/teams-and-permissions' },
-              { text: 'Supported broker versions', link: '/guide/supported-versions' },
               { text: 'Apache Kafka', link: '/guide/kafka' },
               { text: 'RabbitMQ', link: '/guide/rabbitmq' },
-              { text: 'SQL Console', link: '/guide/sql-console' },
-              { text: 'Flow', link: '/guide/flow' },
-              { text: 'Keyboard shortcuts', link: '/guide/keyboard' },
-              { text: 'Message capture', link: '/guide/message-capture' },
-              { text: 'Message transfer', link: '/guide/message-transfer' },
-              { text: 'Data governance', link: '/guide/data-governance' },
-              { text: 'Broker configuration', link: '/guide/broker-configuration' },
-              { text: 'Setup review', link: '/guide/setup-review' },
-              { text: 'Alert delivery', link: '/guide/alert-delivery' },
-              { text: 'MCP server', link: '/guide/mcp' },
-              { text: 'Plugins', link: '/guide/plugins' },
-              { text: 'Diagnostics and bug reports', link: '/guide/diagnostics' },
-              { text: 'Observability', link: '/guide/observability' },
-              { text: 'REST API', link: '/guide/api' },
-              { text: 'High availability', link: '/guide/high-availability' },
-              { text: 'Verify a release', link: '/guide/verify-releases' },
+              { text: 'Apache Artemis', link: '/guide/artemis' },
             ],
           },
-          reference({
-            reference: 'Reference',
-            architecture: 'Architecture',
-            adr: 'Decision records',
-            changelog: 'Changelog',
-          }),
+          { text: 'MCP', link: '/guide/mcp' },
+          { text: 'Blog', link: '/blog/' },
+          { text: 'Reference', link: '/reference/architecture' },
         ],
+        // An object keyed by path, so the blog has no sidebar.
+        sidebar: { '/guide/': enSidebar, '/reference/': enSidebar },
         editLink: { pattern: `${REPO}/edit/main/site/src/:path`, text: 'Edit this page on GitHub' },
         docFooter: { prev: 'Previous', next: 'Next' },
         outline: { label: 'On this page', level: [2, 3] },
@@ -133,12 +228,11 @@ export default defineConfig({
     zh: {
       label: '简体中文',
       lang: 'zh-Hans',
-      description: '一个开源控制台，管理你的 Apache ActiveMQ Artemis、Apache Kafka 与 RabbitMQ 集群：跨系统的同一个资产视图、如实的延迟、破坏性操作先预览，以及审批闸门。',
+      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ 与 Apache ActiveMQ Artemis 集群：跨系统的同一个资产视图、如实的延迟、破坏性操作先预览，以及审批闸门。',
       themeConfig: {
         nav: [
           { text: '指南', link: '/zh/guide/quickstart' },
-          { text: 'SQL 控制台', link: '/zh/guide/sql-console' },
-          { text: 'MCP', link: '/zh/guide/mcp' },
+          { text: 'MCP（英文）', link: '/guide/mcp' },
           { text: '参考', link: '/reference/architecture' },
         ],
         sidebar: [
@@ -147,16 +241,18 @@ export default defineConfig({
             items: [
               { text: 'Rahdar 是什么', link: '/zh/guide/' },
               { text: '快速开始', link: '/zh/guide/quickstart' },
-              { text: '配置', link: '/zh/guide/configuration' },
-              { text: 'SQL 控制台', link: '/zh/guide/sql-console' },
-              { text: '消息捕获', link: '/zh/guide/message-capture' },
-              { text: 'Broker 配置', link: '/zh/guide/broker-configuration' },
-              { text: 'MCP 服务器', link: '/zh/guide/mcp' },
+              { text: '配置（英文）', link: '/guide/configuration' },
+              { text: 'SQL 控制台（英文）', link: '/guide/sql-console' },
+              { text: '消息捕获（英文）', link: '/guide/message-capture' },
+              { text: 'Broker 配置（英文）', link: '/guide/broker-configuration' },
+              { text: 'MCP 服务器（英文）', link: '/guide/mcp' },
             ],
           },
           reference({
             reference: '参考（英文）',
             architecture: '架构',
+            externalDatabase: '外部 PostgreSQL',
+            sizing: '容量规划',
             adr: '架构决策记录',
             changelog: '更新日志',
           }),
@@ -176,12 +272,11 @@ export default defineConfig({
       lang: 'fa',
       dir: 'rtl',
       description:
-        'یک کنسول متن‌باز برای کلاسترهای Apache ActiveMQ Artemis، Apache Kafka و RabbitMQ شما: یک estate برای همهٔ سیستم‌ها، lag صادقانه، پیش‌نمایش پیش از هر کار مخرب، و دروازهٔ تأیید.',
+        'یک کنسول متن‌باز برای کلاسترهای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis شما: یک estate برای همهٔ سیستم‌ها، lag صادقانه، پیش‌نمایش پیش از هر کار مخرب، و دروازهٔ تأیید.',
       themeConfig: {
         nav: [
           { text: 'راهنما', link: '/fa/guide/quickstart' },
-          { text: 'کنسول SQL', link: '/fa/guide/sql-console' },
-          { text: 'MCP', link: '/fa/guide/mcp' },
+          { text: 'MCP (انگلیسی)', link: '/guide/mcp' },
           { text: 'مرجع', link: '/reference/architecture' },
         ],
         sidebar: [
@@ -190,16 +285,18 @@ export default defineConfig({
             items: [
               { text: 'Rahdar چیست', link: '/fa/guide/' },
               { text: 'شروع سریع', link: '/fa/guide/quickstart' },
-              { text: 'پیکربندی', link: '/fa/guide/configuration' },
-              { text: 'کنسول SQL', link: '/fa/guide/sql-console' },
-              { text: 'ضبط پیام', link: '/fa/guide/message-capture' },
-              { text: 'پیکربندی بروکر', link: '/fa/guide/broker-configuration' },
-              { text: 'سرور MCP', link: '/fa/guide/mcp' },
+              { text: 'پیکربندی (انگلیسی)', link: '/guide/configuration' },
+              { text: 'کنسول SQL (انگلیسی)', link: '/guide/sql-console' },
+              { text: 'ضبط پیام (انگلیسی)', link: '/guide/message-capture' },
+              { text: 'پیکربندی بروکر (انگلیسی)', link: '/guide/broker-configuration' },
+              { text: 'سرور MCP (انگلیسی)', link: '/guide/mcp' },
             ],
           },
           reference({
             reference: 'مرجع (انگلیسی)',
             architecture: 'معماری',
+            externalDatabase: 'PostgreSQL خارجی',
+            sizing: 'اندازه‌گذاری',
             adr: 'سوابق تصمیم‌های معماری',
             changelog: 'تغییرات',
           }),
