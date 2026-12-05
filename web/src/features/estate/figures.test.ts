@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { change, count, exact, measure, notReported, rate, signed } from './figures.ts';
+import { change, count, exact, measure, measureWords, notReported, rate, signed } from './figures.ts';
 
 describe('the Dashboard figures', () => {
+  it('reads a figure the system does not report as that fact, and any other unknown as Unavailable', () => {
+    expect(measureWords({ value: null, accuracy: 'UNAVAILABLE', reason: 'Not reported by Kafka.' }).text).toBe(
+      'Not reported by Kafka',
+    );
+    expect(measureWords({ value: null, accuracy: 'UNAVAILABLE', reason: 'The cluster did not answer.' }).text).toBe(
+      'Unavailable',
+    );
+    expect(measureWords({ value: 12, accuracy: 'EXACT' }).text).toBe('12');
+  });
+
   it('writes a count in full below 100,000 and compact from there', () => {
     expect(count(0)).toBe('0');
     expect(count(99_999)).toBe(exact(99_999));

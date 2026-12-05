@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { METRIC_RANGES } from '../../kernel/time/ranges.ts';
+import { METRIC_RANGES, type MetricRange } from '../../kernel/time/ranges.ts';
+import type { EstateSeries } from './api.ts';
 import { parseDashboardSearch, validateEstateSearch } from './search.ts';
 
 describe('the estate subscriptions search', () => {
@@ -75,5 +76,11 @@ describe('the Dashboard search', () => {
 
   // TODO(slice B): once `schema.d.ts` is regenerated with `GET /estate/series`, assert that the `range` enum of that
   // operation equals METRIC_RANGES (design D11). The schema does not have it yet, so there is nothing to compare.
-  it.todo('the EstateRange enum of the generated OpenAPI equals METRIC_RANGES');
+  it('reads the same ranges as the generated EstateRange enum of the series endpoint', () => {
+    // A compile-time check against the generated schema: a range one side adds and the other lacks fails the typecheck.
+    type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+    const same: Same<EstateSeries['range'], MetricRange> = true;
+    expect(same).toBe(true);
+    expect([...METRIC_RANGES]).toEqual(['15m', '1h', '6h', '24h', '7d']);
+  });
 });

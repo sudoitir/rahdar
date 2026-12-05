@@ -51,6 +51,17 @@ export function measure(m: Measure): MeasureText {
   return { text: count(m.value), accuracy: 'EXACT' };
 }
 
+/**
+ * A figure as a table cell or a tile shows it: the number, "Unavailable", or, where the system does not report it,
+ * the sentence the server gave ("Not reported by Kafka"), which is a fact and not an absence.
+ */
+export function measureWords(m: Measure): MeasureText {
+  if ((m.accuracy === 'UNAVAILABLE' || m.value == null) && m.reason?.startsWith('Not reported')) {
+    return { text: m.reason.replace(/\.$/, ''), accuracy: 'UNAVAILABLE' };
+  }
+  return measure(m);
+}
+
 /** Below this share a change reads as no change. */
 const UNCHANGED_UNDER = 0.005;
 

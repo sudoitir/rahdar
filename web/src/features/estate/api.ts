@@ -3,6 +3,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { PagedView } from '../../kernel/api/paging.ts';
 import { request, type ApiError } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
+import { rangeSpec, type MetricRange } from '../../kernel/time/ranges.ts';
 
 type Schemas = components['schemas'];
 
@@ -43,6 +44,12 @@ export type EstateStalled = Schemas['StalledSubscription'];
 export type EstateRecentChange = Schemas['RecentChange'];
 export type EstateFindResult = Schemas['FindResult'];
 export type EstateFindItem = Schemas['FindItem'];
+export type EstateTotals = Schemas['Totals'];
+export type EstateSeries = Schemas['EstateSeries'];
+export type EstateMetricSeries = Schemas['EstateMetricSeries'];
+export type EstateClusterSeries = Schemas['ClusterSeries'];
+export type EstateSeriesPoint = Schemas['SeriesPoint'];
+export type EstateLeftOut = Schemas['LeftOut'];
 
 /** How often the overview is read: the server builds each cluster's digest once per 15 s, so asking faster adds nothing. */
 export const OVERVIEW_REFRESH_MS = 15_000;
@@ -50,6 +57,7 @@ export const OVERVIEW_REFRESH_MS = 15_000;
 export const keys = {
   overview: ['estate', 'overview'] as const,
   find: (q: string) => ['estate', 'find', q] as const,
+  series: (range: MetricRange) => ['estate', 'series', range] as const,
 };
 
 /** The Dashboard's one read: every cluster the viewer may see, the attention list, the top lists and recent changes. */
@@ -61,6 +69,31 @@ export function useEstateOverview(): UseQueryResult<EstateOverview, ApiError> {
     refetchIntervalInBackground: false,
     placeholderData: (prev) => prev,
   });
+}
+
+/** How often a range's history is read again: no faster than the overview, and no faster than one bucket. */
+export function seriesRefreshMs(range: MetricRange): number {
+  return Math.max(OVERVIEW_REFRESH_MS, rangeSpec(range).stepMs);
+}
+
+/**
+ * The Dashboard's history: the estate's messages added, acknowledged and backlog over `range`. The server answers from
+ * one cached read per bucket, so this polls once per bucket at most. The previous range's chart stays under the
+ * new one while it loads, so choosing another range never blanks the panel.
+ */
+export function useEstateSeries(range: MetricRange): UseQueryResult<EstateSeries, ApiError> {
+  return useQuery({
+    queryKey: keys.series(range),
+    queryFn: () => request<EstateSeries>(`/estate/series?range=${range}`),
+    refetchInterval: seriesRefreshMs(range),
+    refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** The names of the environments the shown clusters belong to, by id. */
+export function environmentNames(overview: EstateOverview): Map<string, string> {
+  return new Map(overview.environments.map((e) => [e.id, e.name]));
 }
 
 /** Destinations and subscriptions matching a name across every cluster the viewer may read; two characters at least. */
