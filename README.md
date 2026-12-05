@@ -213,11 +213,6 @@ Details and what happens outside those ranges: [supported broker versions](https
 
 *Rahdar* (Persian راهدار, "road-keeper") is *rah* (route) + *dar* (keeper): it keeps every route your messages travel open and safe.
 
-It's 02:51 and two things page you at once: a Kafka consumer group is falling behind on
-`payments`, and `ORDERS.DLQ` is backing up somewhere on an Artemis pair. Without Rahdar
-that is a management console tab per Artemis broker, `kafka-consumer-groups.sh` and
-`kafka-transactions.sh` in a terminal, and your own arithmetic in between.
-
 Rahdar puts **every cluster you run in one estate**, whatever the broker. Health is judged
 on one scale, and every backlog is in one table, sorted worst first: Artemis queues and
 Kafka groups side by side, each under its own name. A number says how sure it is: an

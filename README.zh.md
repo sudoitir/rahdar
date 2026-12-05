@@ -134,8 +134,6 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 
 *Rahdar*（波斯语 راهدار，意为“守路人”）= *rah*（路）+ *dar*（守护者）：守护消息走过的每一条路，让它畅通而安全。
 
-凌晨 02:51，两条告警同时响起：Kafka 的一个消费者组在 `payments` 上越落越远，Artemis 的一对节点上 `ORDERS.DLQ` 正在堆积。没有 Rahdar 的话，就是每个 Artemis Broker 开一个管理控制台标签页，终端里跑 `kafka-consumer-groups.sh` 和 `kafka-transactions.sh`，中间还得自己心算。
-
 Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Broker 是哪种。健康状况按同一标尺判断，所有积压汇总在一张表里、最严重的排最前：Artemis 队列与 Kafka 消费者组并列，各自使用自己的名称。每个数字都会说明它有多确定：Artemis 队列的深度是精确值，Kafka 消费者组的延迟是估算值，并附逐分区明细；Rahdar 读不到的数字会如实说明，而不是显示为 0。任何破坏性操作在你看到它将做什么之前都不会执行；启用审批闸门后，还需要第二个人批准。
 
 <a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="rahdar.dev 首页：跟随一条消息穿过 Kafka、RabbitMQ 与 Artemis。在浏览器里亲自体验。"></a>
