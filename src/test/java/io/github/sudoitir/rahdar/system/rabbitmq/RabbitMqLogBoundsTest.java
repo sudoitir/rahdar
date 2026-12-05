@@ -95,7 +95,7 @@ class RabbitMqLogBoundsTest {
         when(messages.browse(any(), any(Scope.class), any()))
                 .thenReturn(new BrowsePage(List.of(), Optional.empty(), mock(Total.class)));
 
-        assertThat(bounds.of(CLUSTER, STREAM, 0)).isEqualTo(new Bounds(0, 0));
+        assertThat(bounds.of(CLUSTER, STREAM, 0)).isEqualTo(new Bounds(0, 0, true));
     }
 
     @Test
@@ -107,7 +107,7 @@ class RabbitMqLogBoundsTest {
                 .thenReturn(Partial.complete(new ResourcePage(List.of(found), Optional.empty()), List.of()));
         firstMessageIs("40");
 
-        assertThat(bounds.of(CLUSTER, STREAM, 0)).isEqualTo(new Bounds(40, 240));
+        assertThat(bounds.of(CLUSTER, STREAM, 0)).isEqualTo(new Bounds(40, 240, true));
     }
 
     @Test

@@ -22,6 +22,7 @@ import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpResources;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
@@ -54,6 +55,10 @@ class BulkModuleTest extends ModuleIntegrationTest {
     /** The dead-letter view, in a direct dependency, answers from the scrape's discovery cache. */
     @MockitoBean
     DeadLetterCache deadLetterCache;
+
+    /** The dead-letter mappings, in a direct dependency, check a topic's name against the discovered destination names. */
+    @MockitoBean
+    DestinationNames destinationNames;
 
     /** And drops a destroyed queue's snapshot rows through it. */
     @MockitoBean

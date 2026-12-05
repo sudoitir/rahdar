@@ -237,6 +237,6 @@ class TransferGateTest extends PostgresIntegrationTest {
         assertThat(transferExecuteOperation.traits(params)).isEqualTo(Set.of(Trait.DESTRUCTIVE));
         assertThat(transferExecuteOperation.summary(params))
                 .startsWith("Copy messages from queue orders.dlq on s-")
-                .contains("to queue orders on t-");
+                .endsWith("to queue orders on another cluster");
     }
 }
