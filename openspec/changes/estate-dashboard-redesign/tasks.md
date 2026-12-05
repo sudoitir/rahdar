@@ -51,6 +51,6 @@
 
 ## 6. Docs / ADR / rules
 
-- [ ] 6.1 `docs/adr/0242-the-estate-charts-read-history-in-one-cached-per-caller-read.md` (Proposed here; Accepted with the change): supersedes 0238 decisions 1 and 4 plus the ranked cap, and sets ADR-0238's status line to "accepted; decisions 1 and 4 superseded by [ADR-0242](…)" (the only edit allowed to an accepted ADR); records undeclared metrics not stored, first-seen since, totals not withheld, no new dependency (ctx7 facts) and small multiples instead of a palette, with before and after contrast ratios if a token step changes.
+- [x] 6.1 `docs/adr/0242-the-estate-charts-read-history-in-one-cached-per-caller-read.md` (Proposed here; Accepted with the change): supersedes 0238 decisions 1 and 4 plus the ranked cap, and sets ADR-0238's status line to "accepted; decisions 1 and 4 superseded by [ADR-0242](…)" (the only edit allowed to an accepted ADR); records undeclared metrics not stored, first-seen since, totals not withheld, no new dependency (ctx7 facts) and small multiples instead of a palette, with before and after contrast ratios if a token step changes.
 - [ ] 6.2 The four spec deltas under `openspec/changes/estate-dashboard-redesign/specs/`. Check: `openspec validate --strict estate-dashboard-redesign`.
 - [ ] 6.3 `proposal.md` references ADR-0238, 0220, 0157, 0158, 0118 and 0242. No rule-file changes.
