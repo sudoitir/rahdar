@@ -20,6 +20,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding-block: 0.55rem;
+  padding-inline: 0;
   text-align: start;
   cursor: default;
 }

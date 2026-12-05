@@ -195,6 +195,28 @@ describe('KafkaRegistrationForm', () => {
     expect(screen.getByText(/kafka-acls\.sh --add --operation Describe/)).toBeInTheDocument();
   });
 
+  it('does not list a feature the system cannot have among what the account cannot do', async () => {
+    const user = userEvent.setup();
+    const base = check();
+    answer(
+      check({
+        access: [
+          ...base.access,
+          {
+            capability: 'routing',
+            applicable: false,
+            status: 'UNAVAILABLE',
+            reason: 'Routing does not exist on Kafka.',
+          },
+        ],
+      }),
+    );
+    renderWithProviders(<KafkaRegistrationForm />);
+    await fillAndCheck(user);
+    await screen.findByText(/Read consumer group offsets/);
+    expect(screen.queryByText(/Routing does not exist on Kafka/)).not.toBeInTheDocument();
+  });
+
   it('keeps Register disabled, with its reason, until a check passed on these exact inputs', async () => {
     const user = userEvent.setup();
     answer(check());

@@ -520,6 +520,43 @@ const RESET_SCENES: Scene[] = [
 
 export const KAFKA_ROUTES: RouteSpec[] = [
   {
+    // The capability ledger of a Kafka cluster with a feature this system cannot have: that row says "Not applicable"
+    // and gives its reason, and is never worded as unavailable. The live answer plus that one row (-stub).
+    area: 'kafka',
+    id: 'capabilities',
+    path: kafka('settings?tab=clusters-capabilities'),
+    forbidden: true,
+    scenes: [
+      {
+        id: 'not-applicable-stub',
+        act: async (page) => {
+          await page.route(
+            (url) => url.pathname.startsWith('/api/') && /^\/api\/v1\/clusters\/[0-9a-f-]+$/.test(url.pathname),
+            async (route) => {
+              const body = await (await route.fetch()).json();
+              body.capabilities.findings = [
+                ...body.capabilities.findings,
+                {
+                  capability: 'routing',
+                  status: 'UNAVAILABLE',
+                  reason: 'Routing (diverts and bridges) does not exist on Kafka: a topic is a partitioned log.',
+                  applicable: false,
+                },
+              ];
+              await route.fulfill({ status: 200, contentType: 'application/json', json: body });
+            },
+          );
+          await page.reload();
+          await settle(page);
+          const row = page.getByRole('button', { name: /^routing\s*Not applicable/ });
+          await row.scrollIntoViewIfNeeded();
+          await row.click();
+          await page.waitForTimeout(400);
+        },
+      },
+    ],
+  },
+  {
     area: 'kafka',
     id: 'groups',
     path: kafka('kafka/groups'),
