@@ -5,7 +5,7 @@
   overflow-x: clip;
   --gutter: clamp(20px, 4vw, 64px);
   --road: 28px;
-  --wall-span: calc(var(--road) * 7);
+  --wall-span: calc(var(--road) * 5);
   position: relative;
   isolation: isolate;
   min-height: 100vh;
@@ -213,8 +213,12 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
     background: var(--line);
   }
 }
-.rd-themebtn[aria-pressed='true'] {
-  color: var(--ink);
+.rd-themebtn .rd-tl,
+.dark .rd-themebtn .rd-td {
+  display: none;
+}
+.dark .rd-themebtn .rd-tl {
+  display: inline;
 }
 @media (max-width: 720px) {
   .rd-nav {
@@ -672,6 +676,13 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
 .rd-s1 .rd-copy {
   align-self: center;
 }
+.rd-s2 {
+  align-content: start;
+  padding-block-start: 128px;
+}
+.rd-audit .rd-caption {
+  max-inline-size: 46ch;
+}
 .rd-hero-copy {
   grid-area: copy;
   align-self: center;
@@ -705,11 +716,11 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
   /* a socket, so the pill is not an empty box while the dot is elsewhere on the road */
   box-shadow: inset 0 0 0 1.5px var(--ink-3);
 }
-/* The waypoint plates stand beside the road, 16 px off the outer wall, on the side away from the copy. */
+/* The waypoint plates stand beside the road, 8 px off the outer wall, on the side away from the copy. */
 .rd-waypoint {
   position: absolute;
   inset-block-start: calc(36% + var(--n) * 11%);
-  inset-inline-start: calc(50% + var(--wall-span) / 2 + 16px);
+  inset-inline-start: calc(50% + var(--wall-span) / 2 + 8px);
   padding: 4px 12px;
 }
 .rd-roadcap {
@@ -1142,6 +1153,15 @@ html[data-motion='io'] .rd-s4 .is-live :is(.rd-st-alarm, .rd-st-ok, .is-alarm::b
 .rd-timer-a {
   display: none;
 }
+/* The label stands outside the outer wall, on the side away from the copy, never on the road. */
+.rd-timer-a,
+.rd-timer-b {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(100% + (var(--wall-span) - var(--road)) / 2 + 12px);
+  translate: 0 -50%;
+  white-space: nowrap;
+}
 .rd-timer-m {
   display: none;
 }
@@ -1165,9 +1185,6 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-timer-a {
   animation: fade-out 1ms linear 2000ms both;
 }
 html:is([data-motion='timeline'], [data-motion='io']) .rd-timer-b {
-  position: absolute;
-  inset-inline-start: 36px;
-  white-space: nowrap;
   opacity: 0;
 }
 html:is([data-motion='timeline'], [data-motion='io']) .rd-s5.is-in .rd-arc {
@@ -1799,17 +1816,12 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
   html[data-motion='timeline'] .rd-s8-shot {
     animation: lift linear both;
     animation-timeline: --s8;
-    animation-range: contain 35% contain 60%;
+    animation-range: contain 4% contain 30%;
   }
   html[data-motion='timeline'] .rd-s8 .rd-callout {
     animation: lift linear both;
     animation-timeline: --s8;
-    animation-range: contain calc(var(--n) * 8% + 60%) contain calc(var(--n) * 8% + 66%);
-  }
-  html[data-motion='timeline'] .rd-s8-body .rd-h2 {
-    animation: lift linear both;
-    animation-timeline: --s8;
-    animation-range: contain 10% contain 30%;
+    animation-range: contain calc(var(--n) * 7% + 30%) contain calc(var(--n) * 7% + 36%);
   }
 }
 @keyframes pull {
@@ -2232,11 +2244,19 @@ html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
     grid-template-columns: 24px minmax(0, 1fr);
     grid-template-areas: 'lane copy' 'lane support';
     grid-template-rows: auto auto;
-    padding-block: 64px 48px;
+    padding-block: 64px 0;
     min-block-size: auto;
   }
   .rd-hero-copy {
     padding-block-end: 0;
+  }
+  .rd-support {
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 32px 0;
+  }
+  .rd-s2 {
+    padding-block-start: 64px;
   }
   .rd-timer-m {
     display: block;

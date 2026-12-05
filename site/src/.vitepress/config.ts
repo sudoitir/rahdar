@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { meta as homeMeta } from './theme/home/content.ts';
@@ -40,12 +42,21 @@ export default defineConfig({
       page.frontmatter.titleTemplate = false;
     }
   },
+  // The home's stylesheet is its own file: the home links it from its head, a docs page never does.
+  transformHead({ pageData, siteConfig }) {
+    if (pageData.frontmatter.layout !== 'road') return;
+    const dir = join(siteConfig.outDir, 'assets');
+    const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
+    return css ? [['link', { rel: 'stylesheet', href: `${BASE}assets/${css}` }]] : undefined;
+  },
   lastUpdated: true,
   sitemap: { hostname: ORIGIN },
   // Everything else is checked, and a broken link fails the build: the reference
   // tree is copied from `docs/` and a rename there must not ship a 404. The one
   // exception is the address Rahdar itself listens on, which is not ours to reach.
   ignoreDeadLinks: [/^http:\/\/localhost:8080/],
+  // The home's styles ride with its async chunk instead of every docs page.
+  vite: { build: { cssCodeSplit: true } },
   head: [
     ['link', { rel: 'icon', href: `${BASE}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
