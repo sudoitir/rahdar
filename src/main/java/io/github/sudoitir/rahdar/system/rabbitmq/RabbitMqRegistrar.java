@@ -42,6 +42,8 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConn
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.VersionFound;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
+import java.net.UnknownHostException;
+import java.nio.channels.UnresolvedAddressException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -62,6 +64,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,6 +73,7 @@ import org.springframework.transaction.annotation.Transactional;
  * and each node's state, and classifies a failure by its cause with the next action. Nothing is stored by a check.
  */
 @Component
+@Slf4j
 @RequiredArgsConstructor
 class RabbitMqRegistrar implements ClusterRegistrar {
 
@@ -80,6 +84,7 @@ class RabbitMqRegistrar implements ClusterRegistrar {
     static final String DATA_UNREACHABLE = "DATA_UNREACHABLE";
 
     private static final String TIMEOUT = "TIMEOUT";
+    private static final Pattern USER_INFO = Pattern.compile("(?i)([a-z][a-z0-9+.-]*://)[^/@\\s]+@");
     private static final String DNS = "DNS";
     private static final String REFUSED = "REFUSED";
     private static final String UNREACHABLE = "UNREACHABLE";
@@ -141,6 +146,7 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 reaches.add(dataReach(amqp.get(i), cause.orElse(null)));
             }
             if (outcome.failure() != null) {
+                logRefused(urls, outcome.failure());
                 return new Checked(failed(outcome.failure(), rabbit, reaches), List.of());
             }
             return found(outcome.report(), reaches, !amqp.isEmpty() && accepted == 0);
@@ -439,6 +445,25 @@ class RabbitMqRegistrar implements ClusterRegistrar {
 
     // ---- failures -----------------------------------------------------------------------------------------------
 
+    /** Logs a refused check once: the management URLs and the driver's and the chain's words, without credentials. */
+    private static void logRefused(List<String> urls, BrokerException e) {
+        List<String> chain = new ArrayList<>();
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            chain.add(t.getClass().getName() + ": " + redacted(t.getMessage()));
+        }
+        log.info(
+                "RabbitMQ connection check refused cause={} managementUrls={} reason={} chain={}",
+                causeOf(e),
+                urls.stream().map(RabbitMqRegistrar::redacted).toList(),
+                e.reason(),
+                chain);
+    }
+
+    /** The text with the user info of any URL in it removed. */
+    private static String redacted(String text) {
+        return text == null ? null : USER_INFO.matcher(text).replaceAll("$1***@");
+    }
+
     private ConnectionCheck failed(BrokerException e, RabbitMqConnection rabbit, List<EndpointReach> endpoints) {
         String cause = causeOf(e);
         String account =
@@ -511,10 +536,10 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 break;
         }
         // A host name that does not resolve outranks a refusal anywhere in the chain: the driver words it as a refused
-        // connection, and the JDK client wraps the resolution failure in a connect failure.
+        // connection, and the JDK client wraps the resolution failure in a connect failure. Only the exception types
+        // say so; a message that mentions "resolve" is not evidence.
         for (Throwable t = e; t != null; t = t.getCause()) {
-            String text = (t.getClass().getName() + " " + t.getMessage()).toLowerCase(Locale.ROOT);
-            if (text.contains("unknownhost") || text.contains("unresolved") || text.contains("resolve")) {
+            if (t instanceof UnknownHostException || t instanceof UnresolvedAddressException) {
                 return DNS;
             }
         }

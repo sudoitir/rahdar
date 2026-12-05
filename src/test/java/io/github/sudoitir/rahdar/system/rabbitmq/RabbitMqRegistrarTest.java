@@ -51,6 +51,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClu
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -416,6 +417,24 @@ class RabbitMqRegistrarTest {
             assertThat(e.cause()).isEqualTo("DNS");
             assertThat(e.message()).doesNotContain("refused").contains("does not resolve");
         });
+    }
+
+    @Test
+    void aMessageThatMentionsResolveIsNotAnUnresolvableHost() {
+        BrokerException failure = refused(
+                ErrorReasons.UNREACHABLE,
+                new IllegalStateException("could not resolve the endpoint", new IllegalStateException("unresolved")));
+
+        assertThat(RabbitMqRegistrar.causeOf(failure)).isEqualTo("TIMEOUT");
+    }
+
+    @Test
+    void anUnknownHostInTheChainIsAnUnresolvableHost() {
+        BrokerException failure = refused(
+                ErrorReasons.UNREACHABLE,
+                new IllegalStateException("wrapped", new UnknownHostException("nope.invalid")));
+
+        assertThat(RabbitMqRegistrar.causeOf(failure)).isEqualTo("DNS");
     }
 
     private void assertCause(BrokerException failure, String cause, String next) {
