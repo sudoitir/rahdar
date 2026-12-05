@@ -5,7 +5,9 @@
 #
 #   scripts/qa-shots.sh [user@host:/path/]
 #
-# Environment: QA_NAME (default shots), QA_PORT (18480), TRAFFIC_MINUTES (5), LABEL (shots-<date>).
+# Environment: QA_NAME (default shots), QA_PORT (18480), TRAFFIC_MINUTES (5), LABEL (shots-<date>),
+# QA_REBUILD=1 to build the image again (by default the image an earlier run built is reused), KEEP=1 to leave the
+# stack running at the end. A run that fails leaves the stack up, and the next run carries on from it.
 set -euo pipefail
 
 dest=${1:-}
@@ -16,14 +18,17 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 out="$root/web/.shots/$label"
 cd "$root"
 
-cleanup() { just qa-down "$name" >/dev/null 2>&1 || true; }
-trap cleanup EXIT
-
 [ -d web/node_modules ] || npm --prefix web ci --no-audit --no-fund
 (cd web && npx playwright install chromium)
 
-cleanup
-TRAFFIC_MINUTES=${TRAFFIC_MINUTES:-5} just qa-up "$name" "$port" demo
+# A stack an earlier run left up, seeded and signed in, is used as it is.
+health=$(docker inspect -f '{{.State.Health.Status}}' "rahdar-qa-$name-rahdar-1" 2>/dev/null || true)
+if [ "$health" = healthy ] && [ -f web/.sweep/auth/admin.json ]; then
+  echo "→ using the running stack rahdar-qa-$name"
+else
+  if [ -z "${QA_REBUILD:-}" ]; then export QA_NO_BUILD=1; fi
+  TRAFFIC_MINUTES=${TRAFFIC_MINUTES:-5} just qa-up "$name" "$port" demo
+fi
 export RAHDAR="http://127.0.0.1:$port"
 
 # The Dashboard's states at every desktop width and a tablet, light and dark, with axe and the layout checks.
@@ -48,3 +53,4 @@ if [ -n "$dest" ]; then
   scp "web/.shots/$label.tgz" "$dest"
   echo "copied to $dest"
 fi
+if [ -z "${KEEP:-}" ]; then just qa-down "$name"; fi

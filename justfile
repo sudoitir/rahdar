@@ -137,8 +137,10 @@ qa-up name port demo="": mounts
     files+=(-f deploy/compose/dev/compose.qa-registry.yaml)
     [ -z "{{demo}}" ] || files+=(-f deploy/compose/dev/compose.isolated-demo.yaml)
     # QA_JAR runs a jar built on the host in the released runtime image, instead of building the image.
+    # QA_NO_BUILD reuses the image an earlier run built (compose still builds it when there is none).
     build=--build
     if [ -n "${QA_JAR:-}" ]; then files+=(-f deploy/compose/dev/compose.isolated-jar.yaml); build=; fi
+    if [ -n "${QA_NO_BUILD:-}" ]; then build=; fi
     export COMPOSE="docker compose -p rahdar-qa-{{name}} ${files[*]}"
     export RAHDAR=http://127.0.0.1:{{port}}
     auth=web/.sweep/auth

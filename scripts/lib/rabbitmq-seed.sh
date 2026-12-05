@@ -35,7 +35,10 @@ rabbitmq_register() {
     echo "removing the previous registration: $existing"
     api DELETE "/clusters/$existing" >/dev/null
   fi
-  rabbitmq_cluster=$(api POST /clusters -d "{
+  # The nodes may still be joining one another when the stack reports healthy, and the registration checks them,
+  # so a refused registration is tried again, and its answer is shown if it never succeeds.
+  local body answer try=1
+  body="{
     \"system\": \"rabbitmq\",
     \"name\": \"rabbit\",
     \"description\": \"RabbitMQ — three queue types, a policy, a shovel and an exchange nothing is bound to\",
@@ -45,7 +48,23 @@ rabbitmq_register() {
       \"amqpEndpoints\": $RABBITMQ_AMQP,
       \"credentials\": {\"username\": \"rahdar\", \"password\": \"rahdar\"}
     }
-  }" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+  }"
+  while :; do
+    answer=$(api POST /clusters -d "$body" || true)
+    rabbitmq_cluster=$(printf '%s' "$answer" | python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin).get("id", ""))
+except Exception:
+    print("")')
+    [ -z "$rabbitmq_cluster" ] || break
+    if [ "$try" -ge 6 ]; then
+      echo "the RabbitMQ registration was refused: $answer" >&2
+      return 1
+    fi
+    echo "  the registration was refused (try $try of 6), trying again in 15s"
+    try=$((try + 1))
+    sleep 15
+  done
   echo "registered: $rabbitmq_cluster"
 }
 
