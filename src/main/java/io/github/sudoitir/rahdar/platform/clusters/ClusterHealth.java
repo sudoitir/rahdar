@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.platform.broker.BrokerAccount;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +26,42 @@ public record ClusterHealth(
 
     /** One account the brokers refused, and the nodes that refused it. */
     public record CredentialRejection(BrokerAccount account, List<String> nodeNames) {}
+
+    /**
+     * Collects a verdict's notes by how bad each finding is, so {@link #ordered()} lists what is critical first,
+     * then what is degraded, then what could not be read. Insertion order holds within a group.
+     */
+    public static final class Notes {
+        private final List<String> critical = new ArrayList<>();
+        private final List<String> degraded = new ArrayList<>();
+        private final List<String> unread = new ArrayList<>();
+
+        /** A finding that makes the cluster critical. */
+        public Notes critical(String note) {
+            critical.add(note);
+            return this;
+        }
+
+        /** A finding that makes the cluster degraded. */
+        public Notes degraded(String note) {
+            degraded.add(note);
+            return this;
+        }
+
+        /** Something that could not be read, so a condition is not ruled out. */
+        public Notes unread(String note) {
+            unread.add(note);
+            return this;
+        }
+
+        /** Critical first, then degraded, then unread. */
+        public List<String> ordered() {
+            List<String> all = new ArrayList<>(critical);
+            all.addAll(degraded);
+            all.addAll(unread);
+            return List.copyOf(all);
+        }
+    }
 
     public enum Level {
         /** Nothing wrong. Rendered near-monochrome. */

@@ -42,6 +42,19 @@ class HaStateEvaluatorTest {
     }
 
     @Test
+    void notesListWhatIsCriticalFirstThenDegradedThenUnread() {
+        List<String> ordered = new ClusterHealth.Notes()
+                .unread("u1")
+                .degraded("d1")
+                .critical("c1")
+                .degraded("d2")
+                .critical("c2")
+                .ordered();
+
+        assertThat(ordered).containsExactly("c1", "c2", "d1", "d2", "u1");
+    }
+
+    @Test
     void deriveStateFromStarted() {
         assertThat(evaluator.deriveState(Boolean.TRUE)).isEqualTo("STARTED");
         assertThat(evaluator.deriveState(Boolean.FALSE)).isEqualTo("STOPPED");

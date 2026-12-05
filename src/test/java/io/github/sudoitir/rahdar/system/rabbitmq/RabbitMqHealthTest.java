@@ -162,6 +162,27 @@ class RabbitMqHealthTest {
     }
 
     @Test
+    void theMostSevereCauseComesFirstAndWhatCouldNotBeReadComesLast() {
+        ClusterHealth verdict = RabbitMqHealth.judge(
+                CLUSTER,
+                described(
+                        node("rabbit@a"),
+                        node("rabbit@b", condition(ConditionTypes.SERVING, ConditionStatus.FALSE, "", ""))),
+                queues(List.of(), List.of("/q"), List.of(), 0),
+                REACHABLE);
+        ClusterHealth unread = RabbitMqHealth.judge(
+                CLUSTER,
+                described(node("rabbit@b", condition(ConditionTypes.SERVING, ConditionStatus.FALSE, "", ""))),
+                null,
+                REACHABLE);
+
+        assertThat(verdict.notes().getFirst()).startsWith("Queue /q has lost the majority");
+        assertThat(verdict.notes().getLast()).contains("is not running");
+        assertThat(unread.notes().getFirst()).contains("is not running");
+        assertThat(unread.notes().getLast()).contains("have not been read yet");
+    }
+
+    @Test
     void underReplicatedLeaderlessAndUnsynchronisedQueuesDegradeAndMarkReplicationBehind() {
         ClusterHealth behind = RabbitMqHealth.judge(
                 CLUSTER, described(node("rabbit@a")), queues(List.of("/q"), List.of(), List.of(), 0), REACHABLE);

@@ -7,6 +7,7 @@ import io.github.sudoitir.openbroker.model.ConditionTypes;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth.Level;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth.Notes;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealthEvaluator;
 import io.github.sudoitir.rahdar.platform.clusters.LogicalNode;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
@@ -92,38 +93,38 @@ class RabbitMqHealth implements ClusterHealthEvaluator {
      */
     static ClusterHealth judge(
             UUID clusterId, Partial<List<NodeDescription>> described, Queues queues, Optional<String> dataPlane) {
-        List<String> notes = new ArrayList<>();
+        Notes notes = new Notes();
         List<String> serving = new ArrayList<>();
         Level level = Level.OK;
         for (NodeDescription node : described.value()) {
             level = worst(level, node(node, notes, serving));
         }
         described.failures().forEach((node, failure) -> {
-            notes.add(NODE + node.value() + " is unreachable: " + failure.getMessage());
+            notes.degraded(NODE + node.value() + " is unreachable: " + failure.getMessage());
         });
         if (!described.failures().isEmpty()) {
             level = worst(level, Level.DEGRADED);
         }
         if (described.value().isEmpty()) {
             level = Level.CRITICAL;
-            notes.add("No node answered.");
+            notes.critical("No node answered.");
         }
         if (dataPlane.isPresent()) {
             level = worst(level, Level.DEGRADED);
-            notes.add("The management API answers but no AMQP endpoint accepts a connection (" + dataPlane.get()
+            notes.degraded("The management API answers but no AMQP endpoint accepts a connection (" + dataPlane.get()
                     + "), so clients cannot publish or consume.");
         }
         boolean behind = false;
         if (queues == null) {
-            notes.add("The queues have not been read yet, so lost replicas are not ruled out.");
+            notes.unread("The queues have not been read yet, so lost replicas are not ruled out.");
         } else {
             behind = !queues.underReplicated().isEmpty() || queues.mirrorsBehind() > 0;
             level = worst(level, queueLevel(queues, notes));
         }
-        return verdict(clusterId, level, serving, notes, behind);
+        return verdict(clusterId, level, serving, notes.ordered(), behind);
     }
 
-    private static Level node(NodeDescription node, List<String> notes, List<String> serving) {
+    private static Level node(NodeDescription node, Notes notes, List<String> serving) {
         Level level = Level.OK;
         String name = node.nativeId();
         boolean running = true;
@@ -132,13 +133,13 @@ class RabbitMqHealth implements ClusterHealthEvaluator {
             if (ConditionTypes.SERVING.equals(condition.type()) && condition.status() == ConditionStatus.FALSE) {
                 running = false;
                 level = worst(level, Level.DEGRADED);
-                notes.add(NODE + name + " is not running.");
+                notes.degraded(NODE + name + " is not running.");
             } else if (holds && ConditionTypes.OUT_OF_SYNC.equals(condition.type())) {
                 level = Level.CRITICAL;
-                notes.add(NODE + name + " has a network partition: " + condition.message());
+                notes.critical(NODE + name + " has a network partition: " + condition.message());
             } else if (holds && ConditionTypes.FULL.equals(condition.type())) {
                 level = Level.CRITICAL;
-                notes.add(NODE + name + " raised a "
+                notes.critical(NODE + name + " raised a "
                         + ("mem_alarm".equals(condition.reason()) ? "memory" : "disk space")
                         + " alarm, so every publisher in the cluster is blocked.");
             }
@@ -149,32 +150,32 @@ class RabbitMqHealth implements ClusterHealthEvaluator {
         return level;
     }
 
-    private static Level queueLevel(Queues queues, List<String> notes) {
+    private static Level queueLevel(Queues queues, Notes notes) {
         Level level = Level.OK;
         if (!queues.withoutMajority().isEmpty()) {
             level = Level.CRITICAL;
-            notes.add(describe(
+            notes.critical(describe(
                     queues.withoutMajority(),
                     "has lost the majority of its members, so it can neither be read nor written.",
                     "have lost the majority of their members, so they can neither be read nor written."));
         }
         if (!queues.leaderless().isEmpty()) {
             level = worst(level, Level.DEGRADED);
-            notes.add(describe(
+            notes.degraded(describe(
                     queues.leaderless(),
                     "has no leader online while a majority of its members is up, so a leader is being elected.",
                     "have no leader online while a majority of their members is up, so leaders are being elected."));
         }
         if (!queues.underReplicated().isEmpty()) {
             level = worst(level, Level.DEGRADED);
-            notes.add(describe(
+            notes.degraded(describe(
                     queues.underReplicated(),
                     "is under-replicated: a member is offline.",
                     "are under-replicated: a member of each is offline."));
         }
         if (queues.mirrorsBehind() > 0) {
             level = worst(level, Level.DEGRADED);
-            notes.add(queues.mirrorsBehind() + " classic queues have mirrors that are not synchronised.");
+            notes.degraded(queues.mirrorsBehind() + " classic queues have mirrors that are not synchronised.");
         }
         return level;
     }

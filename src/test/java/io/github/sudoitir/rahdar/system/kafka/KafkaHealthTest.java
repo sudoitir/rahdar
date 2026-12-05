@@ -186,6 +186,21 @@ class KafkaHealthTest {
     }
 
     @Test
+    void theMostSevereCauseComesFirstWhateverOrderTheChecksRan() {
+        ClusterHealth verdict = KafkaHealth.judge(
+                CLUSTER,
+                Partial.complete(
+                        List.of(broker("1", true, true, serving(true)), broker("2", true, false, serving(false))),
+                        List.of(NodeId.of("1"), NodeId.of("2"))),
+                OptionalLong.of(3),
+                true);
+
+        assertThat(verdict.notes()).hasSize(2);
+        assertThat(verdict.notes().getFirst()).contains("3 partitions have no leader");
+        assertThat(verdict.notes().getLast()).contains("is not serving");
+    }
+
+    @Test
     void partitionsWhoseLeadersCouldNotBeReadAreNotCountedAsFine() {
         ClusterHealth verdict = KafkaHealth.judge(
                 CLUSTER,
