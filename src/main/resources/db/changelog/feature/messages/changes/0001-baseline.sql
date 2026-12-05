@@ -6,13 +6,13 @@
 
 --changeset rahdar:feature-messages-0001-baseline splitStatements:true
 -- An operator's statement that a topic collects the dead letters of other topics (ADR-0242). redriven_through is
--- the span re-driven so far, one offset per partition: [{"partition":0,"offset":120}].
+-- the span re-driven so far: the offset each partition was re-driven up to, {"0":120}.
 CREATE TABLE dead_letter_mapping (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     dead_letter text NOT NULL,
     created_by text NOT NULL,
     origins jsonb NOT NULL,
-    redriven_through jsonb DEFAULT '[]'::jsonb NOT NULL,
+    redriven_through jsonb DEFAULT '{}'::jsonb NOT NULL,
     id uuid DEFAULT uuidv7() NOT NULL,
     cluster_id uuid NOT NULL
 );

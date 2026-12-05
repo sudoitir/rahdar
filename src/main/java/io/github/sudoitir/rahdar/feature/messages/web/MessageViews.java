@@ -8,6 +8,9 @@ import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.RedactionView;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.WithheldView;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -584,7 +587,50 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED, description = "dead-letter or expiry.")
             String purpose,
 
-            @Schema(requiredMode = REQUIRED) List<DeadLetterSubscription> subscriptions) {}
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Empty on a log system, where the topic itself is the dead letters.")
+            List<DeadLetterSubscription> subscriptions,
+
+            @Schema(requiredMode = REQUIRED, description = "broker when the brokers declare it, operator when mapped.")
+            String source,
+
+            @Schema(requiredMode = REQUIRED, description = "The canonical ids of the topics it collects for.")
+            List<String> origins,
+
+            @Schema(nullable = true, description = "The records in the topic; null when not known.")
+            Long depth,
+
+            @Schema(requiredMode = REQUIRED, description = "The offset each partition was re-driven up to.")
+            List<DeadLetterWatermark> redrivenThrough,
+
+            @Schema(nullable = true, description = "The operator's mapping, when there is one.")
+            UUID mappingId) {}
+
+    public record DeadLetterWatermark(
+            @Schema(requiredMode = REQUIRED) int partition,
+            @Schema(requiredMode = REQUIRED) long offset) {}
+
+    public record DeadLetterMapping(
+            @Schema(requiredMode = REQUIRED) UUID id,
+
+            @Schema(requiredMode = REQUIRED, description = "The dead-letter topic's canonical id.")
+            String deadLetter,
+
+            @Schema(requiredMode = REQUIRED) List<String> origins,
+            @Schema(requiredMode = REQUIRED) List<DeadLetterWatermark> redrivenThrough,
+            @Schema(requiredMode = REQUIRED) String createdBy,
+            @Schema(requiredMode = REQUIRED) Instant createdAt) {}
+
+    public record DeadLetterMappingRequest(
+            @NotBlank String deadLetter, @NotEmpty List<@NotBlank String> origins) {}
+
+    public record DeadLetterSuggestion(
+            @Schema(requiredMode = REQUIRED) String deadLetter,
+            @Schema(requiredMode = REQUIRED) List<String> origins,
+
+            @Schema(requiredMode = REQUIRED, description = "The name pattern that made the suggestion.")
+            String pattern) {}
 
     public record DeadLetterView(
             @Schema(requiredMode = REQUIRED) List<DeadLetterDestination> destinations,

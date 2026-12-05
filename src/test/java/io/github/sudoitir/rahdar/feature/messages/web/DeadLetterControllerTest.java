@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.feature.messages.web;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
@@ -153,5 +155,31 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.settingsAvailable").value(false))
                 .andExpect(jsonPath("$.destinations.length()").value(0));
+    }
+
+    @Test
+    void theMappingsOfAClusterStartEmpty() throws Exception {
+        mvc.perform(get("/api/v1/clusters/{c}/dead-letters/mappings", clusterId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/v1/clusters/{c}/dead-letters/mappings/suggestions", clusterId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void aMappingOfSomethingThatIsNotALogIsRefusedWithTheFieldNamed() throws Exception {
+        mvc.perform(put("/api/v1/clusters/{c}/dead-letters/mappings", clusterId)
+                        .contentType("application/json")
+                        .content("{\"deadLetter\":\"artemis.address/DLQ\",\"origins\":[\"artemis.address/orders\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value(Matchers.endsWith("not-a-log")))
+                .andExpect(jsonPath("$.field").value("deadLetter"));
+    }
+
+    @Test
+    void removingAMappingThatIsNotThereIsNotFound() throws Exception {
+        mvc.perform(delete("/api/v1/clusters/{c}/dead-letters/mappings/{m}", clusterId, UUID.randomUUID()))
+                .andExpect(status().isNotFound());
     }
 }

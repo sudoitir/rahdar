@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.messages.web;
 
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappingException;
 import io.github.sudoitir.rahdar.feature.messages.FilterMaskedFieldException;
 import io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException;
 import io.github.sudoitir.rahdar.feature.messages.SendIsNotProduceException;
@@ -42,6 +43,15 @@ public class MessageProblemAdvice {
     public ProblemDetail onInvalidRecord(InvalidRecordException e) {
         ProblemDetail problem =
                 Problems.of(HttpStatus.BAD_REQUEST, "invalid-record", "That record does not fit", e.getMessage());
+        problem.setProperty("field", e.field());
+        return problem;
+    }
+
+    /** A mapping that names a topic the cluster does not have, or one that is not a log. */
+    @ExceptionHandler(DeadLetterMappingException.class)
+    public ProblemDetail onMapping(DeadLetterMappingException e) {
+        ProblemDetail problem = Problems.of(
+                HttpStatus.BAD_REQUEST, e.code(), "That dead-letter mapping cannot be saved", e.getMessage());
         problem.setProperty("field", e.field());
         return problem;
     }
