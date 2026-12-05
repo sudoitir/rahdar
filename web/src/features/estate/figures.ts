@@ -44,7 +44,7 @@ export function measure(m: Measure): MeasureText {
   if (m.accuracy === 'ESTIMATE') {
     return {
       text: `≈ ${count(m.value)}`,
-      note: `Estimate: ${m.reason ?? 'this figure is not exact.'}`,
+      note: m.reason && /^estimat/i.test(m.reason) ? m.reason : `Estimate: ${m.reason ?? 'this figure is not exact.'}`,
       accuracy: 'ESTIMATE',
     };
   }

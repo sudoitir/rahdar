@@ -4,9 +4,10 @@ import { Text } from '@mantine/core';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
-import { Section } from '../../ui/Section.tsx';
 import type { EstateOverview } from './api.ts';
 import classes from './Overview.module.css';
+import { count } from './figures.ts';
+import { Panel } from './Panel.tsx';
 
 /**
  * The latest audited changes across the clusters whose audit the viewer may read, each opening its event in its
@@ -60,5 +61,14 @@ export function RecentChanges({ overview, now }: Readonly<{ overview: EstateOver
       </ul>
     );
   }
-  return <Section title="Recent changes">{body}</Section>;
+  return (
+    <Panel
+      title="Recent changes"
+      about="The latest audited changes across the clusters whose audit you may read."
+      asOf={<Ago at={overview.asOf} now={now} />}
+      bound={state === 'OK' ? count(items.length) : undefined}
+    >
+      {body}
+    </Panel>
+  );
 }

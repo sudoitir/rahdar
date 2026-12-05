@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { Popover, Text, VisuallyHidden } from '@mantine/core';
 
 import { elapsedLabel } from '../../kernel/time/time.ts';
 import { BacklogCell } from '../../ui/BacklogCell.tsx';
@@ -8,59 +7,23 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { EstateClusterRow } from './api.ts';
-import classes from './Overview.module.css';
+import { stateOf } from './clusterState.ts';
+import { count, measureWords } from './figures.ts';
+import { Reasoned } from './Reasoned.tsx';
 import { RateSparkline } from './RateSparkline.tsx';
 
 /** A cluster's row with the name of its system, so one table holds every system. */
 export type ClusterTableRow = EstateClusterRow & { systemName: string };
 
-type Tone = 'neutral' | 'warning' | 'danger';
-
-const HEALTH_WORD: Record<EstateClusterRow['health'], string> = {
-  OK: 'Healthy',
-  DEGRADED: 'Degraded',
-  CRITICAL: 'Critical',
-  UNKNOWN: 'Unknown',
-};
-
-/**
- * A cluster's state in one word. A cluster whose brokers do not answer is unreachable, which is a different fact
- * from a degraded one, so it is never called by its last health.
- */
-function stateOf(c: EstateClusterRow): { word: string; tone: Tone } {
-  if (c.reachability === 'NEVER_CONTACTED') return { word: 'Never contacted', tone: 'warning' };
-  if (c.reachability === 'UNREACHABLE') return { word: 'Unreachable', tone: 'danger' };
-  if (c.health === 'CRITICAL') return { word: HEALTH_WORD.CRITICAL, tone: 'danger' };
-  if (c.health === 'DEGRADED') return { word: HEALTH_WORD.DEGRADED, tone: 'warning' };
-  return { word: c.reachability === 'PARTIAL' ? 'Partly reachable' : HEALTH_WORD[c.health], tone: 'neutral' };
-}
-
 /** A figure that may be unknown: unknown reads "Unavailable", never 0. */
-const figure = (value: number | null | undefined) => (value == null ? 'Unavailable' : value.toLocaleString());
-
-/**
- * Words with their reason. The words are the control that explains them, as the backlog cell's figure is: a keyboard
- * reaches it, a pointer clicks it, and a screen reader hears the reason with the words.
- */
-function Reasoned({ words, reason }: Readonly<{ words: string; reason?: string | null }>) {
-  if (!reason) return <span>{words}</span>;
-  return (
-    <Popover width="18rem" position="bottom" withArrow shadow="md">
-      <Popover.Target>
-        <button type="button" className={classes.explain}>
-          {words}
-          <VisuallyHidden component="span">: {reason}</VisuallyHidden>
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Text size="xs">{reason}</Text>
-      </Popover.Dropdown>
-    </Popover>
-  );
-}
+const figure = (value: number | null | undefined) => (value == null ? 'Unavailable' : count(value));
 
 /** The clusters of one system side by side, every figure either read or said to be unavailable. */
-export function estateClusterColumns(now: number, alertingEnabled = true): Column<ClusterTableRow>[] {
+export function estateClusterColumns(
+  now: number,
+  alertingEnabled = true,
+  environmentNames: ReadonlyMap<string, string> = new Map(),
+): Column<ClusterTableRow>[] {
   return [
     {
       id: 'name',
@@ -75,6 +38,14 @@ export function estateClusterColumns(now: number, alertingEnabled = true): Colum
       priority: 'essential',
     },
     { id: 'system', header: 'System', accessor: (c) => c.systemName, kind: 'text', priority: 'high', max: 28 },
+    {
+      id: 'environment',
+      header: 'Environment',
+      accessor: (c) => (c.environmentId ? (environmentNames.get(c.environmentId) ?? '') : ''),
+      kind: 'text',
+      priority: 'low',
+      max: 20,
+    },
     {
       id: 'health',
       header: 'Health',
@@ -112,7 +83,11 @@ export function estateClusterColumns(now: number, alertingEnabled = true): Colum
       id: 'inFlight',
       header: 'In flight',
       description: 'Messages delivered to a consumer and not yet acknowledged',
-      accessor: (c) => figure(c.inFlight),
+      accessor: (c) => measureWords(c.inFlight).text,
+      cell: (c) => {
+        const m = measureWords(c.inFlight);
+        return m.note ? <Reasoned words={m.text} reason={m.note} /> : m.text;
+      },
       kind: 'number',
       priority: 'high',
     },
@@ -146,15 +121,14 @@ export function estateClusterColumns(now: number, alertingEnabled = true): Colum
       id: 'alerts',
       header: 'Alerts',
       description: 'Alerts firing now. Withheld without the alert:read permission on the cluster',
-      accessor: (c) =>
-        !alertingEnabled ? 'Off' : c.firingAlerts == null ? 'Withheld' : c.firingAlerts.toLocaleString(),
+      accessor: (c) => (!alertingEnabled ? 'Off' : c.firingAlerts == null ? 'Withheld' : count(c.firingAlerts)),
       cell: (c) =>
         !alertingEnabled ? (
           <Reasoned words="Off" reason="Alerting is turned off in this installation." />
         ) : c.firingAlerts == null ? (
           <Reasoned words="Withheld" reason="Reading a cluster’s alerts needs the alert:read permission on it." />
         ) : (
-          c.firingAlerts.toLocaleString()
+          count(c.firingAlerts)
         ),
       kind: 'number',
       priority: 'high',
@@ -162,7 +136,8 @@ export function estateClusterColumns(now: number, alertingEnabled = true): Colum
     {
       id: 'rate',
       header: 'Messages added',
-      description: 'Messages added over the last hour; a gap is a period nobody sampled',
+      description:
+        'Messages added over the last hour; a gap is a period nobody sampled, and Not reported means the system does not count them',
       accessor: (c) => c.rate.state,
       cell: (c) => <RateSparkline rate={c.rate} />,
       kind: 'status',

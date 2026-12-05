@@ -56,6 +56,13 @@ export function RateSparkline({ rate }: Readonly<{ rate: EstateRate }>) {
       </Text>
     );
   }
+  if (rate.state === 'NOT_REPORTED') {
+    return (
+      <Text size="sm" c="dimmed">
+        Not reported{rate.reason ? `: ${rate.reason}` : ''}
+      </Text>
+    );
+  }
   if (rate.state === 'UNAVAILABLE') {
     return (
       <Text size="sm" c="dimmed">

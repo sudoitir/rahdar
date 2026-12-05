@@ -3,11 +3,13 @@ import { Text } from '@mantine/core';
 
 import { BacklogCell } from '../../ui/BacklogCell.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
-import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { verdictWords } from './verdict.ts';
 import type { EstateOverview } from './api.ts';
 import classes from './Overview.module.css';
+import { Panel } from './Panel.tsx';
+import { count } from './figures.ts';
+import { Ago } from '../../kernel/time/Ago.tsx';
 
 /** A subscription's name, as a link to it on its own cluster. */
 function SubscriptionLink({
@@ -26,6 +28,10 @@ function SubscriptionLink({
   );
 }
 
+/** "10 · 34 more": how many are listed and how many are not. */
+const bound = (shown: number, truncated: number) =>
+  truncated > 0 ? `${count(shown)} · ${count(truncated)} more` : count(shown);
+
 function More({ truncated }: Readonly<{ truncated: number }>) {
   return truncated > 0 ? (
     <Text size="sm" c="dimmed">
@@ -35,12 +41,19 @@ function More({ truncated }: Readonly<{ truncated: number }>) {
 }
 
 /** The deepest backlogs and the subscriptions that have stopped being consumed, each on its own cluster. */
-export function TopLists({ overview }: Readonly<{ overview: EstateOverview }>) {
+export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview; now: number }>) {
   const { topBacklogs, stalled, partial } = overview;
   const incomplete = partial ? ' Part of the estate could not be read, so this may not be everything.' : '';
   return (
-    <div className={classes.pair}>
-      <Section title="Top backlogs" description="The most messages waiting, across every cluster you may read.">
+    <>
+      <Panel
+        title="Top backlogs"
+        about="The subscriptions with the most messages waiting, across every cluster you may read."
+        asOf={<Ago at={overview.asOf} now={now} />}
+        bound={bound(topBacklogs.items.length, topBacklogs.truncated)}
+        to="/subscriptions"
+        linkLabel="Open subscriptions"
+      >
         {topBacklogs.items.length === 0 ? (
           <Text size="sm">No subscription has messages waiting.{incomplete}</Text>
         ) : (
@@ -59,10 +72,14 @@ export function TopLists({ overview }: Readonly<{ overview: EstateOverview }>) {
           </ul>
         )}
         <More truncated={topBacklogs.truncated} />
-      </Section>
-      <Section
+      </Panel>
+      <Panel
         title="Stalled subscriptions"
-        description="Consumers that stopped taking messages, or none with messages waiting."
+        about="Subscriptions whose consumers stopped taking messages, or that have none while messages wait."
+        asOf={<Ago at={overview.asOf} now={now} />}
+        bound={overview.consumerHealthEnabled ? bound(stalled.items.length, stalled.truncated) : undefined}
+        to="/subscriptions"
+        linkLabel="Open subscriptions"
       >
         {!overview.consumerHealthEnabled ? (
           <Text size="sm">Consumer health is turned off in this installation.</Text>
@@ -83,7 +100,7 @@ export function TopLists({ overview }: Readonly<{ overview: EstateOverview }>) {
           </ul>
         )}
         {overview.consumerHealthEnabled ? <More truncated={stalled.truncated} /> : null}
-      </Section>
-    </div>
+      </Panel>
+    </>
   );
 }

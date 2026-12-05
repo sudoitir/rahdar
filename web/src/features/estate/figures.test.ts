@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { change, count, exact, measure, measureWords, notReported, rate, signed } from './figures.ts';
 
 describe('the Dashboard figures', () => {
+  it('does not say Estimate twice when the reason already starts with it', () => {
+    expect(measure({ value: 9, accuracy: 'ESTIMATE', reason: 'Estimated from 6 subscriptions.' }).note).toBe(
+      'Estimated from 6 subscriptions.',
+    );
+  });
+
   it('reads a figure the system does not report as that fact, and any other unknown as Unavailable', () => {
     expect(measureWords({ value: null, accuracy: 'UNAVAILABLE', reason: 'Not reported by Kafka.' }).text).toBe(
       'Not reported by Kafka',

@@ -1,0 +1,154 @@
+import type { ReactNode } from 'react';
+
+import { Stat } from '../../ui/Stat.tsx';
+import type { MetricRange } from '../../kernel/time/ranges.ts';
+import type { EstateMeasure, EstateOverview } from './api.ts';
+import { count, measure } from './figures.ts';
+import classes from './KpiBand.module.css';
+import { MiniLine } from './MiniLine.tsx';
+import { BACKLOG, comparison, find, gridRows, seriesGrid } from './trendData.ts';
+import type { SeriesRead } from './Trends.tsx';
+
+/** One tile: a figure, the words that qualify it, and a slot for a sparkline that is reserved whether it is drawn or not. */
+function Tile({
+  label,
+  value,
+  unit,
+  unavailableReason,
+  lines = [],
+  spark,
+}: Readonly<{
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  unavailableReason?: string;
+  lines?: (string | null | undefined | false)[];
+  spark?: ReactNode;
+}>) {
+  const shown = lines.filter((l): l is string => Boolean(l));
+  return (
+    <div className={classes.tile}>
+      <Stat label={label} value={value} unit={unit} unavailableReason={unavailableReason} />
+      <div className={classes.lines}>
+        {shown.map((l) => (
+          <p key={l} className={classes.line}>
+            {l}
+          </p>
+        ))}
+      </div>
+      <div className={classes.spark} aria-hidden="true">
+        {spark}
+      </div>
+    </div>
+  );
+}
+
+/** A total that may be an estimate or unread: the figure, or "Unavailable" with its reason, never 0. */
+function MeasureTile({
+  label,
+  m,
+  extra,
+  spark,
+}: Readonly<{ label: string; m: EstateMeasure; extra?: (string | null | undefined | false)[]; spark?: ReactNode }>) {
+  const shown = measure(m);
+  const unknown = shown.accuracy === 'UNAVAILABLE';
+  return (
+    <Tile
+      label={label}
+      value={unknown ? null : shown.text}
+      unavailableReason={m.reason ?? 'It could not be read.'}
+      lines={[
+        // An exact figure's reason is an exclusion ("Excludes 1 unreachable"); an estimate's starts with the word.
+        !unknown && (shown.note ?? m.reason),
+        ...(extra ?? []),
+      ]}
+      spark={spark}
+    />
+  );
+}
+
+function healthWords(t: EstateOverview['totals']['health']): string {
+  return [
+    [t.ok, 'OK'],
+    [t.degraded, 'Degraded'],
+    [t.critical, 'Critical'],
+    [t.unknown, 'Unknown'],
+    [t.unreachable, 'Unreachable'],
+  ]
+    .filter(([n]) => (n as number) > 0)
+    .map(([n, word]) => `${count(n as number)} ${word}`)
+    .join(' · ');
+}
+
+function FiringTile({ firing }: Readonly<{ firing: EstateOverview['totals']['firingAlerts'] }>) {
+  if (firing.state === 'OFF') {
+    return (
+      <Tile
+        label="Firing alerts"
+        value="Off"
+        lines={[firing.reason ?? 'Alerting is turned off in this installation.']}
+      />
+    );
+  }
+  if (firing.state === 'WITHHELD') {
+    return (
+      <Tile
+        label="Firing alerts"
+        value="Withheld"
+        lines={[firing.reason ?? 'Reading alerts needs the alert:read permission.']}
+      />
+    );
+  }
+  const n = firing.count ?? 0;
+  const clusters = firing.clusters;
+  return (
+    <Tile
+      label="Firing alerts"
+      value={count(n)}
+      lines={[
+        n > 0 && clusters != null ? `in ${count(clusters)} ${clusters === 1 ? 'cluster' : 'clusters'}` : null,
+        firing.reason,
+      ]}
+    />
+  );
+}
+
+/**
+ * The estate in seven figures: clusters and their health, nodes that answer, backlog, messages in flight, consumers,
+ * dead letters and firing alerts. A figure that cannot be read says "Unavailable" and why; an estimate says it is
+ * one; a system that does not report a figure is named in a line under it. The backlog tile carries its history and
+ * how it changed, only when both windows are well sampled.
+ */
+export function KpiBand({
+  overview,
+  read,
+  range,
+}: Readonly<{ overview: EstateOverview; read: SeriesRead; range: MetricRange }>) {
+  const { totals } = overview;
+  const backlog = read.data ? find(read.data, BACKLOG) : undefined;
+  let spark: ReactNode = null;
+  let change: string | null = null;
+  if (read.data && backlog && backlog.total.length > 1) {
+    const values = gridRows(seriesGrid(read.data), [{ name: 'v', points: backlog.total }]).map((r) => r.v);
+    spark = <MiniLine values={values} max={Math.max(0, ...values.filter((v): v is number => v !== null))} />;
+    const compared = comparison(backlog, range);
+    change = compared.phrase ? compared.text : null;
+  }
+  const notReachable = totals.nodes.total - totals.nodes.reachable;
+  return (
+    <section className={classes.band} aria-label="Totals">
+      <Tile label="Clusters" value={count(totals.clusters)} lines={[healthWords(totals.health)]} />
+      <Tile
+        label="Nodes reachable"
+        value={count(totals.nodes.reachable)}
+        unit={`of ${count(totals.nodes.total)}`}
+        lines={[notReachable > 0 && `${count(notReachable)} not reachable`, totals.nodes.reason]}
+      />
+      <MeasureTile label="Backlog" m={totals.backlog} extra={[change]} spark={spark} />
+      <MeasureTile label="In flight" m={totals.inFlight} />
+      <MeasureTile label="Consumers" m={totals.consumers} />
+      <MeasureTile label="Dead letters" m={totals.deadLetters} />
+      <FiringTile firing={totals.firingAlerts} />
+    </section>
+  );
+}
