@@ -387,12 +387,7 @@ class KafkaRegistrar implements ClusterRegistrar {
                 versionText,
                 kraft ? "KRaft" : "ZooKeeper",
                 scan.version.isPresent() && !versionText.startsWith("at least"));
-        List<AccessFinding> access = Stream.concat(
-                        report.access().assessments().entrySet().stream()
-                                .map(e -> finding(e.getKey().id(), e.getValue())),
-                        Stream.of(ROUTING_NOT_APPLICABLE))
-                .sorted(Comparator.comparing(AccessFinding::capability))
-                .toList();
+        List<AccessFinding> access = access(report.access().assessments());
         ConnectionCheck view = new ConnectionCheck(
                 KafkaModule.SYSTEM,
                 versionFound,
@@ -519,6 +514,16 @@ class KafkaRegistrar implements ClusterRegistrar {
 
     private static boolean missingQuorum(String capability, Assessment assessment) {
         return capability.equals(QUORUM_CAPABILITY) && assessment.status() != Assessment.Status.AVAILABLE;
+    }
+
+    /** The driver's assessments, with Move and Delete worded as append-only and Routing as not applicable. */
+    @Override
+    public List<AccessFinding> access(Map<Capability, Assessment> assessed) {
+        return Stream.concat(
+                        assessed.entrySet().stream().map(e -> finding(e.getKey().id(), e.getValue())),
+                        Stream.of(ROUTING_NOT_APPLICABLE))
+                .sorted(Comparator.comparing(AccessFinding::capability))
+                .toList();
     }
 
     private static AccessFinding finding(String capability, Assessment assessment) {

@@ -34,6 +34,21 @@ const DECLARABLE: Partial<Record<Key, string>> = {
     'The address and security settings can be applied from the declared configuration; the plugin still needs broker.xml.',
 };
 
+/** The ids a driver assesses, as an operator reads them; an id not listed here shows as it is. */
+const FINDING_LABELS: Record<string, string> = {
+  'management.read': 'Read management data',
+  'management.write': 'Change broker state',
+  notifications: 'Live events',
+  'messages.browse': 'Browse messages',
+  'messages.send': 'Send messages',
+  'messages.receive': 'Receive messages',
+  'messages.move': 'Move messages',
+  'messages.copy': 'Copy messages',
+  'messages.delete': 'Delete messages',
+  'kafka.quorum': 'Controller quorum',
+  routing: 'Routing (diverts and bridges)',
+};
+
 const ORDER: Key[] = ['managementRead', 'managementWrite', 'notifications', 'messageIo', 'slowConsumerDetection'];
 
 interface Row {
@@ -63,7 +78,7 @@ export function CapabilityLedger({
   // the fixed rows below are the ones Artemis has.
   const own: Row[] = (capabilities.findings ?? []).map((f) => ({
     key: f.capability,
-    label: f.capability,
+    label: FINDING_LABELS[f.capability] ?? f.capability,
     cap: { status: f.status, reason: f.reason },
     // Not applicable is a fact about the system, not a gap in the connection: it is never worded as unavailable.
     word: f.applicable
