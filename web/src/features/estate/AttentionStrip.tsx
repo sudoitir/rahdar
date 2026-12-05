@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Text } from '@mantine/core';
 
@@ -39,17 +38,11 @@ function Open({ item }: Readonly<{ item: EstateAttentionItem }>) {
 /**
  * What needs attention across the estate, one row per finding. "Nothing needs attention" is said only of a read
  * that was whole; of a partial one the strip names what could not be read instead, because an empty list there is
- * an absence, not a fact. A row that arrives while the page is open fades in; the first read and a refresh
- * change nothing but their text.
+ * an absence, not a fact. A refresh changes nothing but the text of a row: nothing animates when it arrives.
  */
 export function AttentionStrip({ overview }: Readonly<{ overview: EstateOverview }>) {
   const { items, truncated } = overview.attention;
-  const known = useRef<Set<string> | null>(null);
   const keys = items.map(keyOf);
-  const arrived = new Set(known.current ? keys.filter((k) => !known.current?.has(k)) : []);
-  useEffect(() => {
-    known.current = new Set(keys);
-  });
 
   const clusters = overview.totals.clusters;
   const reasons = overview.partialReasons.join(' ');
@@ -58,7 +51,7 @@ export function AttentionStrip({ overview }: Readonly<{ overview: EstateOverview
     body = (
       <ul className={classes.list}>
         {items.map((item, i) => (
-          <li key={keys[i]} className={classes.row} data-new={arrived.has(keys[i]) || undefined}>
+          <li key={keys[i]} className={classes.row}>
             <span className={classes.subject}>{item.subject}</span>
             <StatusBadge tone={SEVERITY[item.severity].tone}>{SEVERITY[item.severity].word}</StatusBadge>
             <span className={classes.words}>{item.words}</span>
