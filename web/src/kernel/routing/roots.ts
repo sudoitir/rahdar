@@ -8,6 +8,7 @@ import { ClusterLayout } from '../shell/ClusterLayout.tsx';
 import { FeatureGate } from '../shell/FeatureGate.tsx';
 import { HomeView } from '../shell/HomeView.tsx';
 import { RootLayout } from '../shell/RootLayout.tsx';
+import { keepScalarParams } from './search.ts';
 
 /** The root every page renders inside: the shell. A feature's `routes.root` are its children. */
 export const rootRoute = createRootRoute({ component: RootLayout });
@@ -20,7 +21,12 @@ export const clusterRoute = createRoute({
 });
 
 /** The estate's Dashboard: what the features contribute for it. */
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomeView });
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: HomeView,
+  validateSearch: keepScalarParams,
+});
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: 'login', component: LoginView });
 
