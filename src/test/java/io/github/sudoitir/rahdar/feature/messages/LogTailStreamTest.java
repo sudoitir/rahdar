@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogTailTicketView;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -66,18 +67,20 @@ class LogTailStreamTest {
 
     @Test
     void aStreamIsFollowedFromItsEndAsPartitionZero() {
-        LogTailTicketView view = tails(new LogBounds.Bounds(10, 42)).prepare(CLUSTER, STREAM, null, null);
+        LogTailTicketView view =
+                tails(new LogBounds.Bounds(10, 42)).prepare(CLUSTER, STREAM, ResourceClass.SUBSCRIPTION, null, null);
 
         assertThat(view.partitions()).containsExactly(0);
         assertThat(view.endEstimated()).isFalse();
         ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
         verify(tickets).issue(any(), anyString(), payload.capture(), anyString());
-        assertThat(payload.getValue()).contains("\"next\":{\"0\":42}");
+        assertThat(payload.getValue()).contains("\"next\":{\"0\":42}").contains("\"subscription\":true");
     }
 
     @Test
     void anEndTheStreamDidNotReportIsStatedAsAnEstimate() {
-        LogTailTicketView view = tails(new LogBounds.Bounds(10, 42, true)).prepare(CLUSTER, STREAM, 0, null);
+        LogTailTicketView view =
+                tails(new LogBounds.Bounds(10, 42, true)).prepare(CLUSTER, STREAM, ResourceClass.SUBSCRIPTION, 0, null);
 
         assertThat(view.endEstimated()).isTrue();
     }
@@ -86,7 +89,7 @@ class LogTailStreamTest {
     void aStreamHasNoOtherPartition() {
         LogTails t = tails(new LogBounds.Bounds(0, 0));
 
-        assertThatThrownBy(() -> t.prepare(CLUSTER, STREAM, 3, null))
+        assertThatThrownBy(() -> t.prepare(CLUSTER, STREAM, ResourceClass.SUBSCRIPTION, 3, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no partition 3");
     }
