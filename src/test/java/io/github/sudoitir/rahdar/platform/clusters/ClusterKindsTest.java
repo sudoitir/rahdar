@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
@@ -19,10 +21,13 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** A kind is named for people by its driver, singular and plural, never by a rule of Rahdar's. */
@@ -34,8 +39,15 @@ class ClusterKindsTest {
     private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
     private final ClusterKindStore store = mock(ClusterKindStore.class);
+    private final Clock clock = mock(Clock.class);
+
+    @BeforeEach
+    void clockStands() {
+        when(clock.instant()).thenReturn(Instant.parse("2026-12-05T10:00:00Z"));
+    }
+
     private final ClusterKinds kinds =
-            new ClusterKinds(mock(BrokerSystems.class), gateway, extensions, directory, store);
+            new ClusterKinds(mock(BrokerSystems.class), gateway, extensions, directory, store, clock);
 
     private static Kind kind(String id, ResourceClass resourceClass, KindLabel label) {
         return new Kind(
@@ -98,6 +110,35 @@ class ClusterKindsTest {
         when(store.load(CLUSTER)).thenReturn(List.of());
 
         assertThat(kinds.reports(CLUSTER, "openbroker.enqueued")).isTrue();
+    }
+
+    @Test
+    void anEmptyAnswerIsNotAskedAgainWithinTheTtlAndIsAfterIt() {
+        Instant start = Instant.parse("2026-12-05T10:00:00Z");
+        when(clock.instant()).thenReturn(start);
+        when(store.load(CLUSTER)).thenReturn(List.of());
+
+        kinds.registered(CLUSTER);
+        when(clock.instant()).thenReturn(start.plus(ClusterKinds.EMPTY_TTL).minusSeconds(1));
+        kinds.reports(CLUSTER, "openbroker.enqueued");
+        verify(store, times(1)).load(CLUSTER);
+
+        when(clock.instant()).thenReturn(start.plus(ClusterKinds.EMPTY_TTL));
+        kinds.registered(CLUSTER);
+        verify(store, times(2)).load(CLUSTER);
+    }
+
+    @Test
+    void kindsThatArriveReplaceTheKeptEmptyAnswer() {
+        Instant start = Instant.parse("2026-12-05T10:00:00Z");
+        when(clock.instant()).thenReturn(start);
+        when(store.load(CLUSTER)).thenReturn(List.of());
+        assertThat(kinds.registered(CLUSTER)).isEmpty();
+
+        driverHas(kind("kafka.group", ResourceClass.SUBSCRIPTION, KindLabel.of("Consumer group", "Consumer groups")));
+        kinds.catalogue(CLUSTER);
+
+        assertThat(kinds.registered(CLUSTER)).extracting(KindInfo::id).containsExactly(KindId.of("kafka.group"));
     }
 
     private static ClusterNode node(String managementUrl) {

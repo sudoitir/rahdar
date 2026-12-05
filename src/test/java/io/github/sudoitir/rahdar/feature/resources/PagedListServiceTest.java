@@ -35,6 +35,7 @@ import io.github.sudoitir.rahdar.support.FixtureJolokia;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -106,7 +107,8 @@ class PagedListServiceTest {
                         gateway,
                         mock(SystemExtensions.class),
                         nodes,
-                        mock(ClusterKindStore.class)));
+                        mock(ClusterKindStore.class),
+                        Clock.systemUTC()));
     }
 
     /** An agent that answers with these fixtures, in order. */
