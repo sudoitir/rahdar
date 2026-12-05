@@ -14,7 +14,8 @@ WITH (fillfactor='100', autovacuum_vacuum_scale_factor='0.01', autovacuum_analyz
 -- A log run (engine LOG) is a cursor over pinned offsets (ADR-0243): source_subscription holds its source topic,
 -- target_subscription its target topic (null for a re-drive, which resolves a target per record), the node columns
 -- are null because a log is read as one, copied is delivered, missing is not_transferred and in_doubt is the
--- number of records a crash left possibly duplicated.
+-- number of records a crash left possibly duplicated, and unresolved_from is the first offset of a re-drive
+-- that no topic was known for (the span counts as re-driven only before it).
 CREATE TABLE transfer_log_cursor (
     from_offset bigint NOT NULL,
     until_offset bigint NOT NULL,
@@ -22,6 +23,7 @@ CREATE TABLE transfer_log_cursor (
     copied bigint DEFAULT 0 NOT NULL,
     missing bigint DEFAULT 0 NOT NULL,
     in_doubt_until bigint,
+    unresolved_from bigint,
     target_end_before bigint,
     target_end_after bigint,
     partition integer NOT NULL,

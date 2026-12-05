@@ -19,7 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 class LogCursors {
 
     /** The cursor of one partition. */
-    record Cursor(int partition, long from, long until, long next, long copied, long missing, Long inDoubtUntil) {
+    record Cursor(
+            int partition,
+            long from,
+            long until,
+            long next,
+            long copied,
+            long missing,
+            Long inDoubtUntil,
+            Long unresolvedFrom) {
 
         boolean done() {
             return next >= until;
@@ -52,8 +60,8 @@ class LogCursors {
     @Transactional(readOnly = true)
     List<Cursor> of(UUID runId) {
         return jdbc.query(
-                "SELECT partition, from_offset, until_offset, next_offset, copied, missing, in_doubt_until"
-                        + " FROM transfer_log_cursor WHERE run_id = :run ORDER BY partition",
+                "SELECT partition, from_offset, until_offset, next_offset, copied, missing, in_doubt_until,"
+                        + " unresolved_from FROM transfer_log_cursor WHERE run_id = :run ORDER BY partition",
                 Map.of("run", runId),
                 (rs, i) -> new Cursor(
                         rs.getInt("partition"),
@@ -62,7 +70,8 @@ class LogCursors {
                         rs.getLong("next_offset"),
                         rs.getLong("copied"),
                         rs.getLong("missing"),
-                        (Long) rs.getObject("in_doubt_until")));
+                        (Long) rs.getObject("in_doubt_until"),
+                        (Long) rs.getObject("unresolved_from")));
     }
 
     @Transactional(readOnly = true)
@@ -92,13 +101,29 @@ class LogCursors {
 
     /** The target acknowledged the batch: the cursor moves past it and the doubt is gone. */
     @Transactional
-    void advance(UUID runId, int partition, long next, long copied, long missing) {
+    void advance(UUID runId, int partition, long next, long copied, long missing, Long firstUnresolved) {
         jdbc.update(
                 """
                 UPDATE transfer_log_cursor SET next_offset = :next, copied = copied + :copied,
-                    missing = missing + :missing, in_doubt_until = NULL
+                    missing = missing + :missing, in_doubt_until = NULL,
+                    unresolved_from = LEAST(unresolved_from, CAST(:unresolved AS bigint))
                 WHERE run_id = :run AND partition = :partition
-                """, Map.of("next", next, "copied", copied, "missing", missing, "run", runId, "partition", partition));
+                """,
+                new MapSqlParameterSource()
+                        .addValue("next", next)
+                        .addValue("copied", copied)
+                        .addValue("missing", missing)
+                        .addValue("unresolved", firstUnresolved)
+                        .addValue("run", runId)
+                        .addValue("partition", partition));
+    }
+
+    /** The doubt has been counted into the run, so a later resume does not count it again. */
+    @Transactional
+    void clearDoubt(UUID runId, int partition) {
+        jdbc.update(
+                "UPDATE transfer_log_cursor SET in_doubt_until = NULL WHERE run_id = :run AND partition = :partition",
+                Map.of("run", runId, "partition", partition));
     }
 
     @Transactional

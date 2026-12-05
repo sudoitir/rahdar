@@ -14,11 +14,20 @@ import io.github.sudoitir.openbroker.messaging.PropertyValue;
 import io.github.sudoitir.openbroker.model.PartitionId;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Shard;
+import io.github.sudoitir.rahdar.feature.transfer.LogCopyRunner.Slice;
 import io.github.sudoitir.rahdar.feature.transfer.LogCursors.Cursor;
+import io.github.sudoitir.rahdar.feature.transfer.LogTransferService.LogPlan;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogPurpose;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogSelection;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.PartitionRule;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.RecordRange;
+import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.FindingKind;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterOrigins;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** Where a re-driven record goes, and what a crash leaves possibly duplicated (ADR-0242, ADR-0243). */
@@ -70,12 +79,72 @@ class LogCopyRunnerTest {
 
     @Test
     void aCrashLeavesTheBatchItMarkedInDoubtToBeSentAgain() {
-        Cursor cursor = new Cursor(0, 0, 1000, 500, 500, 0, 1000L);
+        Cursor cursor = new Cursor(0, 0, 1000, 500, 500, 0, 1000L, null);
 
         assertThat(cursor.possiblyDuplicated()).isEqualTo(500);
         assertThat(cursor.done()).isFalse();
-        assertThat(new Cursor(0, 0, 1000, 1000, 1000, 0, null).possiblyDuplicated())
+        assertThat(new Cursor(0, 0, 1000, 1000, 1000, 0, null, null).possiblyDuplicated())
                 .isZero();
-        assertThat(new Cursor(0, 0, 1000, 1000, 1000, 0, null).done()).isTrue();
+        assertThat(new Cursor(0, 0, 1000, 1000, 1000, 0, null, null).done()).isTrue();
+    }
+
+    private static Message at(long offset, Map<String, PropertyValue> properties) {
+        return new Message(
+                new MessageRef(DEAD_LETTER, Shard.partition(PartitionId.of("0")), String.valueOf(offset)),
+                MessageHeaders.builder().build(),
+                properties,
+                MessageBody.of(new byte[] {1}),
+                Set.of(),
+                Map.of());
+    }
+
+    private static LogPlan redrive() {
+        return new LogPlan(
+                LogPurpose.REDRIVE,
+                "kafka.topic/orders.dlt",
+                UUID.randomUUID(),
+                null,
+                false,
+                PartitionRule.BY_KEY,
+                "",
+                new LogSelection(null, new RecordRange(null, null, null, null, null), null),
+                List.of(),
+                List.of(),
+                0,
+                null,
+                true,
+                Map.of());
+    }
+
+    @Test
+    void aRecordWithNoTopicIsCountedUnresolvedNotSentAndStopsTheRedrivenMark() {
+        when(origins.originTopic(anyMap())).thenAnswer(call -> {
+            Map<String, byte[]> headers = call.getArgument(0);
+            return Optional.ofNullable(headers.get("origin")).map(b -> new String(b));
+        });
+        Message named = at(0, Map.of("origin", new PropertyValue.OfBytes(Blob.utf8("orders"))));
+        Message nameless = at(1, Map.of());
+        Message namedAgain = at(2, Map.of("origin", new PropertyValue.OfBytes(Blob.utf8("orders"))));
+        Cursor cursor = new Cursor(0, 0, 3, 0, 0, 0, null, null);
+
+        Slice slice =
+                LogCopyRunner.slice(redrive(), cursor, List.of(named, nameless, namedAgain), origins, DEAD_LETTER);
+
+        assertThat(slice.send()).containsExactly(named, namedAgain);
+        assertThat(slice.unresolved()).isEqualTo(1);
+        assertThat(slice.firstUnresolved()).isEqualTo(1L);
+        assertThat(slice.until()).isEqualTo(3);
+        assertThat(LogCopyRunner.redrivenThrough(new Cursor(0, 0, 3, 3, 2, 1, null, 1L)))
+                .isEqualTo(1);
+        assertThat(LogCopyRunner.redrivenThrough(new Cursor(0, 0, 3, 3, 3, 0, null, null)))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void keepingPartitionsIsRefusedWhenTheTopicsDifferInCount() {
+        var finding = LogTransferService.partitionCountDiffers(6, 3);
+
+        assertThat(finding.kind()).isEqualTo(FindingKind.REFUSE);
+        assertThat(finding.code()).isEqualTo("partition-count-differs");
     }
 }

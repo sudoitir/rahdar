@@ -327,6 +327,16 @@ public class LogTransferService {
         return new Targets(targets, unresolved, topics);
     }
 
+    /** Keeping partitions needs the same count: a write to a partition the target lacks would fail mid-run. */
+    static Finding partitionCountDiffers(int source, int target) {
+        return new Finding(
+                FindingKind.REFUSE,
+                "partition-count-differs",
+                "The topics have %d and %d partitions, so partitions cannot be kept. Copy without keeping them and each record goes to the partition its key hashes to."
+                        .formatted(source, target),
+                null);
+    }
+
     private Rule rule(
             SortedMap<Integer, Bounds> ends,
             UUID targetCluster,
@@ -346,12 +356,7 @@ public class LogTransferService {
             return new Rule(PartitionRule.KEEP, "Keeps partitions: both topics have " + ends.size() + ".", targetEnds);
         }
         if (request.keepPartitions()) {
-            findings.add(new Finding(
-                    FindingKind.WARN,
-                    "partition-count-differs",
-                    "The topics have %d and %d partitions, so records go to the partition their key hashes to."
-                            .formatted(ends.size(), target.size()),
-                    null));
+            findings.add(partitionCountDiffers(ends.size(), target.size()));
         }
         return new Rule(PartitionRule.BY_KEY, "Each record goes to the partition its key hashes to.", targetEnds);
     }

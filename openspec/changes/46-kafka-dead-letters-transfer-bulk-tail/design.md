@@ -20,7 +20,7 @@ Records are never removed. `redriven_through` (per partition) is advanced only b
 
 ### D2. The log engine is a cursor over pinned offsets (ADR-0243)
 
-`TransferController` dispatches on whether the source kind is partitioned to `LogTransferService` and `LogCopyRunner`; `TransferService` is untouched. The runner always relays (even same-cluster): a browse receiver on the source connection, an idempotent at-least-once sender on the target, sending `copyOf(message)`. Batches close at 500 records or 8 MiB. Each batch takes `NodeCallLimiter` permits on both clusters and is paced at the run's rate. `BrokerRelay` gains a log link positioned by partition and offset, with no staging.
+`TransferController` dispatches on whether the source kind is partitioned to `LogTransferService` and `LogCopyRunner`; `TransferService` is untouched. The runner always relays (even same-cluster): a browse receiver on the source connection, an idempotent at-least-once sender on the target, sending `copyOf(message)`. Batches close at 500 records or 8 MiB. Each batch takes `NodeCallLimiter` permits on both clusters. `BrokerRelay` gains a log link positioned by partition and offset, with no staging.
 
 Cursor `transfer_log_cursor` (run, partition, from, until, next, in-doubt-until, copied, missing, target end before and after) advances only after the target acknowledges. End offsets are pinned at preview, so the selection is frozen. A crash can leave at most one batch in doubt; resume re-sends it and reports "up to N possibly duplicated". Never hidden.
 
@@ -94,7 +94,7 @@ Response `201` `LogTransferRunView`:
 }
 ```
 
-Finding codes: REFUSE `target-missing`, `different-system`, `masked-source`, `filter-masked-field`, `no-origin` (nothing resolvable), `same-topic`; WARN `log-append-time`, `partition-count-differs`, `redrive-overlap`, `unresolved-records`; UNKNOWN `count-unknown`. Problem codes: `append-only` (409, move or delete), `different-system`, `masked-source`, `stale-preview` (409), `action-unavailable` (409, return on a log run), 404 for a target cluster the caller cannot see. Permission refusals are 403 `permission-denied` naming `message:read` or `message:produce` and the cluster the caller can see.
+Finding codes: REFUSE `target-missing`, `different-system`, `masked-source`, `no-origin` (nothing resolvable), `same-topic`, `partition-count-differs` (keeping partitions needs the same count; a write to a partition the target lacks would fail mid-run); WARN `redrive-overlap`, `unresolved-records`; UNKNOWN `count-unknown`. Problem codes: `append-only` (409, move or delete), `different-system`, `masked-source`, `stale-preview` (409), `action-unavailable` (409, return on a log run), 404 for a target cluster the caller cannot see. Permission refusals are 403 `permission-denied` naming `message:read` or `message:produce` and the cluster the caller can see.
 
 `POST …/runs/{runId}/execute` body unchanged (`planHash`, `override`, `acknowledged`: codes of every WARN); answers 202 `LogTransferRunView`, or the held response when the gate holds it. `stop` and `resume` unchanged; `return` answers 409 `action-unavailable`. `GET …/runs[/{runId}]` return `LogTransferRunView` for log runs and the existing view for relay runs, discriminated by `engine` (`RELAY`|`LOG`). The `transfer` stream topic payload for a log run: `{runId, state, copied, missing, inDoubt, estimate}`.
 

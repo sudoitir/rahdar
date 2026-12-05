@@ -59,7 +59,6 @@ class LogCopyRunner {
     static final String TOPIC = "transfer";
     static final int BATCH_RECORDS = 500;
     static final long BATCH_BYTES = 8L * 1024 * 1024;
-    private static final String MESSAGE_CLEAR = "message:clear";
 
     private final TransferRunRepository runs;
     private final LogCursors cursors;
@@ -169,7 +168,11 @@ class LogCopyRunner {
         for (Cursor start : cursors.of(runId)) {
             Cursor cursor = start;
             if (cursor.possiblyDuplicated() > 0) {
+                // Counted once: the doubt is cleared after the count is saved, so a resume that stops early adds
+                // nothing.
                 run.inDoubt(run.getInDoubt() + cursor.possiblyDuplicated());
+                save(run);
+                cursors.clearDoubt(runId, cursor.partition());
             }
             while (!cursor.done()) {
                 End guard = guard(run, plan, operator);
@@ -179,10 +182,18 @@ class LogCopyRunner {
                 List<Message> page = link.read(cursor.partition(), cursor.next(), (int)
                         Math.min(BATCH_RECORDS, cursor.until() - cursor.next()));
                 if (page.isEmpty()) {
-                    // Retention or compaction removed what is left of the span since the preview.
-                    long gone = cursor.until() - cursor.next();
-                    cursors.advance(runId, cursor.partition(), cursor.until(), 0, gone);
+                    long goneUpTo = goneUpTo(run, source, cursor);
+                    if (goneUpTo <= cursor.next()) {
+                        return new End(
+                                TransferState.INTERRUPTED,
+                                "The source returned no records at offset %d of partition %d, which it still holds. Resume to read again."
+                                        .formatted(cursor.next(), cursor.partition()));
+                    }
+                    // Retention removed this part of the span since the preview.
+                    long gone = goneUpTo - cursor.next();
+                    cursors.advance(runId, cursor.partition(), goneUpTo, 0, gone, null);
                     run.notTransferred(gone);
+                    save(run);
                     cursor = refreshed(runId, cursor.partition());
                     continue;
                 }
@@ -194,18 +205,36 @@ class LogCopyRunner {
         return null;
     }
 
-    private Cursor batch(
-            TransferRunEntity run,
-            LogPlan plan,
-            LogLink link,
-            DeadLetterOrigins origins,
-            Cursor cursor,
-            List<Message> page) {
-        UUID runId = run.getId();
-        ResourceId source = ResourceId.parse(plan.source());
+    /**
+     * How far an empty read proves the span is gone: up to the partition's start when that has moved past the cursor,
+     * up to the span's end when the partition ends before the cursor; the cursor itself when the read proves nothing.
+     */
+    private long goneUpTo(TransferRunEntity run, ResourceId source, Cursor cursor) {
+        return extensions
+                .forCluster(run.getSourceClusterId(), LogBounds.class)
+                .map(bounds -> bounds.of(run.getSourceClusterId(), source, cursor.partition()))
+                .map(b -> b.start() > cursor.next()
+                        ? Math.min(cursor.until(), b.start())
+                        : b.end() <= cursor.next() ? cursor.until() : cursor.next())
+                .orElse(cursor.next());
+    }
+
+    /** What one page makes of a batch: the records to send with their topics, and what it could not send. */
+    record Slice(
+            List<Message> send,
+            List<ResourceId> targets,
+            long bytes,
+            long missing,
+            long unresolved,
+            Long firstUnresolved,
+            long until) {}
+
+    /** The batch a page holds. A record no topic is known for is counted unresolved and never sent. */
+    static Slice slice(LogPlan plan, Cursor cursor, List<Message> page, DeadLetterOrigins origins, ResourceId source) {
         long expected = cursor.next();
-        long copied = 0;
         long missing = 0;
+        long unresolved = 0;
+        Long firstUnresolved = null;
         long bytes = 0;
         long last = cursor.next() - 1;
         List<Message> send = new ArrayList<>();
@@ -228,13 +257,40 @@ class LogCopyRunner {
                     ? targetOf(origins, record, plan.mappingOrigin(), source)
                     : plan.targetTopic();
             if (topic == null) {
+                unresolved++;
+                if (firstUnresolved == null) {
+                    firstUnresolved = offset;
+                }
                 continue;
             }
             send.add(record);
             targets.add(ResourceId.parse(topic));
             bytes += record.body().size();
         }
-        long until = last + 1;
+        return new Slice(send, targets, bytes, missing, unresolved, firstUnresolved, last + 1);
+    }
+
+    /** The offset up to which a finished span counts as re-driven: never past the first record left unresolved. */
+    static long redrivenThrough(Cursor cursor) {
+        return cursor.unresolvedFrom() == null ? cursor.until() : Math.min(cursor.until(), cursor.unresolvedFrom());
+    }
+
+    private Cursor batch(
+            TransferRunEntity run,
+            LogPlan plan,
+            LogLink link,
+            DeadLetterOrigins origins,
+            Cursor cursor,
+            List<Message> page) {
+        UUID runId = run.getId();
+        ResourceId source = ResourceId.parse(plan.source());
+        Slice slice = slice(plan, cursor, page, origins, source);
+        List<Message> send = slice.send();
+        List<ResourceId> targets = slice.targets();
+        long copied = 0;
+        long missing = slice.missing() + slice.unresolved();
+        long bytes = slice.bytes();
+        long until = slice.until();
         if (!send.isEmpty()) {
             cursors.inDoubt(runId, cursor.partition(), until);
             for (int i = 0; i < send.size(); i++) {
@@ -242,7 +298,7 @@ class LogCopyRunner {
                 copied++;
             }
         }
-        cursors.advance(runId, cursor.partition(), until, copied, missing);
+        cursors.advance(runId, cursor.partition(), until, copied, missing, slice.firstUnresolved());
         run.delivered(copied, bytes, Instant.now());
         run.notTransferred(missing);
         return refreshed(runId, cursor.partition());
@@ -255,7 +311,7 @@ class LogCopyRunner {
                 .orElseThrow();
     }
 
-    private static boolean selected(LogSelection selection, int partition, long offset) {
+    static boolean selected(LogSelection selection, int partition, long offset) {
         return selection.ids() == null
                 || selection.ids().stream().anyMatch(i -> i.partition() == partition && i.offset() == offset);
     }
@@ -292,14 +348,6 @@ class LogCopyRunner {
                         "The permission %s on topic %s was withdrawn from %s, so the run stopped."
                                 .formatted(MessagePermissions.MESSAGE_PRODUCE, topic.name(), who));
             }
-        }
-        if ((plan.purpose() == LogPurpose.COPY || !run.getSourceClusterId().equals(run.getTargetClusterId()))
-                && !handoff.stillHolds(
-                        operator, run.getSourceClusterId(), ResourceRef.destination(source.name()), MESSAGE_CLEAR)) {
-            return new End(
-                    TransferState.STOPPED,
-                    "The permission %s on the source topic was withdrawn from %s, so the run stopped."
-                            .formatted(MESSAGE_CLEAR, who));
         }
         limiter.acquire(run.getSourceClusterId().toString(), 1, TOPIC);
         limiter.acquire(run.getTargetClusterId().toString(), 1, TOPIC);
@@ -419,7 +467,7 @@ class LogCopyRunner {
         recordEndsAfter(run, plan);
         if ((state == TransferState.DONE || state == TransferState.PARTIAL) && plan.wholeRange()) {
             Map<Integer, Long> through = new HashMap<>();
-            rows.forEach(c -> through.put(c.partition(), c.until()));
+            rows.forEach(c -> through.put(c.partition(), redrivenThrough(c)));
             mappings.redriven(run.getSourceClusterId(), plan.source(), through);
         }
         run.finish(state, end.error(), null, Instant.now());

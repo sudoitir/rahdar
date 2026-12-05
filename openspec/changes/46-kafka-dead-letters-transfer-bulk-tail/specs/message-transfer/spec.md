@@ -51,7 +51,7 @@ A transfer whose source is a Kafka topic SHALL run as a log run: end offsets pin
 
 ### Requirement: A log copy is checked against both clusters
 
-The source SHALL need visibility and `message:read`; the target SHALL need visibility and `message:produce`. Both SHALL be checked at preview, at execute and before every batch. A target cluster the caller cannot see SHALL answer 404 and never be named. A copy whose target is not the record's origin SHALL need unmasked read, which includes every cross-cluster copy, and a filter on a masked field SHALL be refused naming the field.
+The source SHALL need visibility and `message:read`; the target SHALL need visibility and `message:produce`. Both SHALL be checked at preview, at execute and before every batch. A target cluster the caller cannot see SHALL answer 404 and never be named. A copy whose target is not the record's origin SHALL need unmasked read, which includes every cross-cluster copy. A filter is not offered with a copy yet and SHALL be refused with 400.
 
 #### Scenario: Invisible target
 
@@ -73,10 +73,10 @@ The source SHALL need visibility and `message:read`; the target SHALL need visib
 - **WHEN** a masked source is copied to a topic that is not the record's origin
 - **THEN** the preview is refused with `masked-source`
 
-#### Scenario: Masked filter
+#### Scenario: Filter not offered
 
-- **WHEN** the filter reads a masked field
-- **THEN** the preview is refused with `filter-masked-field` naming the field
+- **WHEN** a copy preview carries a filter
+- **THEN** it is refused with 400 saying a filter is not offered with a copy yet
 
 ### Requirement: A log copy is held by the gate and audited without content
 
