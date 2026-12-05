@@ -98,12 +98,12 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
   const [removing, setRemoving] = useState<DeadLetterDestination | null>(null);
 
   const manage = gateFor(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', undefined, loading);
-  const fill = (values: MappingValues) => setPreset({ values, at: Date.now() });
+  const fill = (values: MappingValues) => setPreset((previous) => ({ values, at: (previous?.at ?? 0) + 1 }));
   const known = new Set((dlq.data?.destinations ?? []).map((d) => d.id));
   const unconfirmed = (suggestions.data ?? []).filter((s) => !known.has(s.deadLetter));
 
   const remove = () => {
-    if (!removing?.mappingId) return;
+    if (!removing?.mappingId || unmap.isPending) return;
     const subject = `the mapping of ${removing.name}`;
     const pendingId = notify.pending({ action: UNMAP, subject });
     unmap.mutate(removing.mappingId, {
