@@ -207,7 +207,12 @@ public class AlertService {
     @Transactional(readOnly = true)
     public List<ClusterFiringCountView> firingCounts() {
         return firingRepo.firingCountsByCluster().stream()
-                .map(c -> new ClusterFiringCountView(c.getClusterId(), visibleCount(c.getClusterId(), c.getFiring())))
+                .map(c -> {
+                    long visible = visibleCount(c.getClusterId(), c.getFiring());
+                    // The earliest start may belong to a firing the caller may not see.
+                    return new ClusterFiringCountView(
+                            c.getClusterId(), visible, visible == c.getFiring() ? c.getSince() : null);
+                })
                 .toList();
     }
 

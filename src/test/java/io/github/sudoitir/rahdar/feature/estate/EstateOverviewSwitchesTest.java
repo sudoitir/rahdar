@@ -82,7 +82,7 @@ class EstateOverviewSwitchesTest {
                         new DeadLetterCache.Entry(Map.of(), now, null, true)));
         when(approvals.list(any(), any(), any(), anyInt())).thenReturn(new Approvals.Page(List.of(), null));
         when(audit.recent(any(), anyInt())).thenReturn(new AuditQueryService.Recent(List.of(), false));
-        when(alertService.firingCounts()).thenReturn(List.of(new ClusterFiringCountView(id, 3)));
+        when(alertService.firingCounts()).thenReturn(List.of(new ClusterFiringCountView(id, 3, null)));
     }
 
     @SuppressWarnings("unchecked")

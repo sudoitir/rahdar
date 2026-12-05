@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.alerting.internal.persistence;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -31,7 +32,7 @@ public interface AlertFiringRepository extends JpaRepository<AlertFiringEntity, 
 
     long countByClusterIdAndResolvedAtIsNull(UUID clusterId);
 
-    @Query("SELECT f.clusterId AS clusterId, COUNT(f) AS firing FROM AlertFiringEntity f "
+    @Query("SELECT f.clusterId AS clusterId, COUNT(f) AS firing, MIN(f.startedAt) AS since FROM AlertFiringEntity f "
             + "WHERE f.resolvedAt IS NULL GROUP BY f.clusterId")
     List<ClusterFiringCount> firingCountsByCluster();
 
@@ -39,5 +40,8 @@ public interface AlertFiringRepository extends JpaRepository<AlertFiringEntity, 
         UUID getClusterId();
 
         long getFiring();
+
+        /** When the earliest of the open firings started. */
+        Instant getSince();
     }
 }

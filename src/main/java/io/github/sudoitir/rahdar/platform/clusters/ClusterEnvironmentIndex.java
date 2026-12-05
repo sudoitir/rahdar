@@ -7,9 +7,13 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentRepository;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -26,6 +30,7 @@ import org.springframework.stereotype.Component;
 public class ClusterEnvironmentIndex implements ScopeHierarchy {
 
     private final ClusterRepository clusters;
+    private final EnvironmentRepository environments;
     private final RahdarBus bus;
     private volatile Map<UUID, UUID> index;
 
@@ -38,6 +43,15 @@ public class ClusterEnvironmentIndex implements ScopeHierarchy {
     @Override
     public String clusterName(UUID clusterId) {
         return clusters.findById(clusterId).map(ClusterEntity::getName).orElse(null);
+    }
+
+    /** The names of the given environments, by id; an id that is not registered has no entry. */
+    public Map<UUID, String> environmentNames(Set<UUID> environmentIds) {
+        if (environmentIds.isEmpty()) {
+            return Map.of();
+        }
+        return environments.findAllById(environmentIds).stream()
+                .collect(Collectors.toMap(EnvironmentEntity::getId, EnvironmentEntity::getName));
     }
 
     /** The cluster's name for a sentence an operator reads, or its id when it is not registered. */
