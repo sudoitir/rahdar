@@ -144,6 +144,7 @@ export const s7 = {
   audit: {
     caption: 'The audit row is written before the broker call and updated with the outcome. A crash in between still leaves a record that it was tried.',
     cols: ['When', 'Who', 'What', 'Where', 'Outcome'],
+    empty: 'No actions yet.',
     rows: [
       ['03:14:02', 'you', 'Delete by selector, dry run', 'quotes-ha', '≈ 412 matched, nothing ran'],
       ['03:14:09', 'you', 'Delete by selector', 'quotes-ha, artemis-b', 'Recorded, then Succeeded: 412 deleted'],
@@ -162,10 +163,11 @@ export const s8 = {
   headline: 'That was one message. You have a few billion.',
   body: 'The Dashboard is the first page. It lists what needs someone now, across every cluster and system you may see. Each total says whether it is exact or an estimate, and why. A cluster that could not be read is named, and its figures read “Unavailable”, never 0. Opening it sends nothing to a broker.',
   callouts: [
-    // PLACEHOLDER positions (percent of the frame): re-measure on the final Dashboard capture.
-    { n: 1, x: 17, y: 26, text: 'Needs attention: alerts firing, unreachable, degraded, approvals waiting' },
-    { n: 2, x: 62, y: 31, text: 'Exact or estimate, stated on every total' },
-    { n: 3, x: 90, y: 40, text: 'A cluster that could not be read is named, not skipped' },
+    // Percent of the frame, measured on the current estate capture (1600 x 1000): the firing badge, an estimated
+    // backlog, a degraded cluster. Re-measure all three when the redesigned Dashboard capture replaces it.
+    { n: 1, x: 11, y: 0.5, text: 'Needs attention: alerts firing, unreachable, degraded, approvals waiting' },
+    { n: 2, x: 75, y: 88.7, text: 'Exact or estimate, stated on every total' },
+    { n: 3, x: 71.4, y: 31.2, text: 'A cluster that could not be read is named, not skipped' },
   ],
   link: { text: 'The Dashboard', href: '/guide/dashboard' },
   shot: { id: 'estate', alt: 'The ' + NAME + ' estate page: every cluster of every system with its health, and the subscriptions across them.' },

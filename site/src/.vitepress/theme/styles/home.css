@@ -29,20 +29,11 @@
 .rd *::after {
   box-sizing: border-box;
 }
-.rd h1,
-.rd h2,
-.rd h3,
-.rd p,
-.rd ul,
-.rd ol,
-.rd dl,
-.rd dd,
-.rd figure {
+.rd :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
   margin: 0;
   padding: 0;
 }
-.rd ul,
-.rd ol {
+.rd :where(ul, ol) {
   list-style: none;
 }
 .rd a {
@@ -201,19 +192,29 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
 .rd-nav a:not(.rd-btn):hover {
   color: var(--accent);
 }
+/* A ghost button, no border: it must weigh less than Install. */
 .rd-themebtn {
   min-block-size: 36px;
-  padding-inline: 14px;
+  padding-inline: 10px;
   border-radius: 999px;
-  border: 1px solid var(--ink-3);
+  border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-2);
   font: 500 14px var(--font-next);
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.rd-themebtn:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rd-themebtn:hover {
+    color: var(--ink);
+    background: var(--line);
+  }
 }
 .rd-themebtn[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
+  color: var(--ink);
 }
 @media (max-width: 720px) {
   .rd-nav {
@@ -301,7 +302,7 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
   font-size: clamp(18px, 1.5vw, 21px);
   line-height: 1.5;
   max-inline-size: 56ch;
-  margin-block-start: 32px;
+  margin-block-start: 24px;
 }
 .rd-actions {
   display: flex;
@@ -323,6 +324,15 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
   line-height: 1.1;
   letter-spacing: -0.015em;
   text-wrap: balance;
+}
+.rd-scene .rd-h2 {
+  margin-block-end: 24px;
+}
+.rd-stage .rd-h2 {
+  margin-block-end: 0;
+}
+.rd-h2s {
+  margin-block-end: 16px;
 }
 .rd h3 {
   font-size: 19px;
@@ -355,7 +365,7 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
 .rd-aside,
 .rd-honest {
   margin-block-start: 20px;
-  padding-inline-start: 14px;
+  padding-inline-start: 16px;
   border-inline-start: 2px solid var(--line);
   color: var(--ink-2);
   max-inline-size: 56ch;
@@ -368,7 +378,7 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
   grid-area: support;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 48px;
+  gap: 4px 48px;
   align-self: end;
   padding-block-start: 40px;
   color: var(--ink-2);
@@ -383,11 +393,12 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
 .rd-roadlayer {
   position: absolute;
   inset: 0;
-  z-index: var(--z-road);
   pointer-events: none;
   overflow: hidden;
 }
+/* The layer makes no stacking context, so the dot can rest on a pill (above panels) while the walls stay below. */
 .rd-road {
+  z-index: var(--z-road);
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -418,6 +429,7 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
   fill: var(--ink-2);
 }
 .rd-dot {
+  z-index: var(--z-pin);
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -446,7 +458,7 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
   display: none;
 }
 html[data-motion='io'] .rd-dot {
-  transition: offset-distance var(--dur-travel) var(--ease-in-out);
+  transition: offset-distance var(--dur-travel) var(--ease-in-out), opacity var(--dur-ui) var(--ease-out);
 }
 @keyframes ring {
   from {
@@ -485,7 +497,7 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
 }
 .rd-scene > .rd-copy {
   grid-area: copy;
-  align-self: center;
+  align-self: start;
   position: relative;
   z-index: var(--z-panel);
 }
@@ -503,7 +515,8 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
 }
 .rd-scene > .rd-panel-area {
   grid-area: panel;
-  align-self: center;
+  align-self: start;
+  margin-block-start: 8px;
   position: relative;
   z-index: var(--z-panel);
 }
@@ -611,6 +624,15 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
     padding: 7px 6px;
   }
 }
+@media (max-width: 480px) {
+  .rd-table {
+    font-size: 12.5px;
+  }
+  .rd-table th,
+  .rd-table td {
+    padding-inline: 4px;
+  }
+}
 
 /* queue dots: other messages, 8 px, grey; ours is the only coloured mark */
 .rd-queue {
@@ -653,6 +675,7 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
 .rd-hero-copy {
   grid-area: copy;
   align-self: center;
+  padding-block-end: 12svh;
   position: relative;
   z-index: var(--z-panel);
 }
@@ -667,11 +690,27 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
   inset-inline-start: 50%;
   transform: translateX(-50%);
 }
+/* A pill with a seat: the dot rests on the seat, above the label. */
+.rd-pill[data-stopwrap] {
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 10px 6px;
+  border-radius: 22px;
+}
+.rd-seat {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  /* a socket, so the pill is not an empty box while the dot is elsewhere on the road */
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+}
+/* The waypoint plates stand beside the road, 16 px off the outer wall, on the side away from the copy. */
 .rd-waypoint {
   position: absolute;
-  inset-block-start: calc(46% + var(--n) * 15%);
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
+  inset-block-start: calc(36% + var(--n) * 11%);
+  inset-inline-start: calc(50% + var(--wall-span) / 2 + 16px);
+  padding: 4px 12px;
 }
 .rd-roadcap {
   position: absolute;
@@ -755,6 +794,69 @@ html[data-motion='io'] .rd-s2:not(.is-in) .rd-plane-line {
 }
 .rd-s3 .rd-queue span {
   opacity: 0.25;
+}
+.rd-strip {
+  display: none;
+}
+/* From 1024 px the queue is the page's one full-bleed strip: 28 dots from the screen edge to the road,
+   where our dot waits at the back. Below that it stays a column along the rail. */
+@media (min-width: 1024px) {
+  .rd-s3 .rd-qwrap-v,
+  .rd-s3 .rd-lane .rd-qnote {
+    display: none;
+  }
+  .rd-s3 .rd-strip {
+    display: block;
+    margin-inline-start: calc(50% - 50vw);
+  }
+  .rd-qwrap-h {
+    --dir: 1;
+    inline-size: 50vw;
+    block-size: 76px;
+    container-type: inline-size;
+  }
+  [dir='rtl'] .rd-qwrap-h {
+    --dir: -1;
+  }
+  .rd-qwrap-h .rd-queue {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 0;
+    inset-block-start: 44px;
+    padding-inline: 8px 40px;
+  }
+  .rd-qwrap-h .rd-qstop {
+    inset-block: 48px auto;
+    inset-inline-start: 100%;
+  }
+  .rd-qwrap-h .rd-marker {
+    inset-inline-start: 0;
+    transform: translateX(calc(var(--dir) * (100cqw - 140px)));
+  }
+  .rd-strip .rd-qnote {
+    max-inline-size: none;
+    text-align: start;
+    padding-inline-start: 8px;
+  }
+  html[data-motion='timeline'] .rd-s3 .rd-qwrap-h .rd-marker {
+    animation: marchx linear both;
+    animation-timeline: view();
+    animation-range: cover 28% cover 68%;
+  }
+  html[data-motion='io'] .rd-s3 .rd-qwrap-h .rd-marker {
+    transition: transform var(--dur-travel) var(--ease-in-out);
+  }
+  html[data-motion='io'] .rd-s3:not(.is-in) .rd-qwrap-h .rd-marker {
+    transform: translateX(calc(var(--dir) * 8px));
+  }
+}
+@keyframes marchx {
+  from {
+    transform: translateX(calc(var(--dir) * 8px));
+  }
+  to {
+    transform: translateX(calc(var(--dir) * (100cqw - 140px)));
+  }
 }
 .rd-qnote {
   text-align: center;
@@ -920,6 +1022,12 @@ html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .rd-pair {
 html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .rd-barrier {
   inline-size: calc(var(--road) * 3);
 }
+@media (min-width: 1024px) {
+  html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .rd-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
 @keyframes gate {
   0% {
     transform: translateY(-300%);
@@ -1034,6 +1142,9 @@ html[data-motion='io'] .rd-s4 .is-live :is(.rd-st-alarm, .rd-st-ok, .is-alarm::b
 .rd-timer-a {
   display: none;
 }
+.rd-timer-m {
+  display: none;
+}
 @keyframes arc {
   from {
     stroke-dashoffset: 100;
@@ -1066,7 +1177,7 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-s5.is-in .rd-timer-a {
   animation: fade-out 1ms linear 2000ms both;
 }
 html:is([data-motion='timeline'], [data-motion='io']) .rd-s5.is-in .rd-timer-b {
-  animation: fade-in 180ms var(--ease-out) 2000ms reverse both;
+  animation: fade-in 180ms var(--ease-out) 2000ms both;
   opacity: 1;
 }
 html:is([data-motion='timeline'], [data-motion='io']) .rd-s5:not(.is-in) .rd-arc {
@@ -1091,9 +1202,18 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-s5:not(.is-in) .rd-arc
 .rd-trace dt {
   font-weight: 600;
 }
+.rd-pairchip {
+  inline-size: min(100%, 236px);
+  padding: 10px 20px;
+  border-radius: 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  font-size: 15px;
+}
 .rd-pairchip ul {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 .rd-pairchip li {
   display: flex;
@@ -1219,6 +1339,8 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-scene.is-in .beat {
 }
 .rd-console {
   inline-size: 100%;
+  /* the end state's height, kept from the first frame: typing fills a box, it does not grow one */
+  min-block-size: 168px;
   margin-block-start: 36px;
   padding: 22px 26px;
   border-radius: 12px;
@@ -1278,8 +1400,8 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-s6.is-in .rd-query {
 html:is([data-motion='timeline'], [data-motion='io']) .rd-s6:not(.is-in) .rd-query {
   clip-path: inset(0 100% 0 0);
 }
-.rd-s6 .rd-qstop {
-  margin-block-start: 8px;
+.rd-console .rd-qstop {
+  margin-block-start: -14px;
 }
 @media (max-width: 720px) {
   .rd-q-line {
@@ -1318,7 +1440,7 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-s6:not(.is-in) .rd-que
 }
 .rd-preview {
   display: grid;
-  gap: 4px;
+  gap: 12px;
   padding-inline-start: 12px;
   box-shadow: inset 2px 0 0 var(--line);
 }
@@ -1402,9 +1524,19 @@ html:not([data-motion='timeline']):not([data-motion='io']) .rd-holdbtn.is-holdin
   font-size: 15px;
   outline: none;
 }
+/* The skipped note and the answered line arrive below the fold of a reader who is scrolling: on a narrow screen
+   their room is kept from the start, so the page never moves under them. */
+.rd-slot {
+  display: flow-root;
+}
+@media (max-width: 1023px) {
+  .rd-slot {
+    min-block-size: 132px;
+  }
+}
 .rd-skipped {
   margin-block-start: 20px;
-  padding-inline-start: 14px;
+  padding-inline-start: 16px;
   border-inline-start: 2px solid var(--ink-3);
   color: var(--ink-2);
 }
@@ -1418,6 +1550,10 @@ html:not([data-motion='timeline']):not([data-motion='io']) .rd-holdbtn.is-holdin
 .rd-s7.is-held .rd-column span {
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-out) calc(var(--i) * 12ms);
+}
+.rd-empty-row td {
+  block-size: 48px;
+  color: var(--ink-2);
 }
 .rd-audit-table {
   min-block-size: 132px;
@@ -1464,35 +1600,44 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-audit-row {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 5fr);
   column-gap: 24px;
-  padding-block: 0 24px;
+  /* 64 px of sticky offset in the pinned tier, plus this: nothing sits against the header's hairline. */
+  padding-block: 32px 24px;
 }
 .rd-s8-pin .rd-lane {
   grid-column: 2;
   grid-row: 1;
   justify-content: flex-start;
   padding-block-start: 0;
+  gap: 16px;
 }
+/* The status pill is in the lane's flow, 16 px under the warehouse pill and centred on it. */
 .rd-arrival {
-  grid-column: 3;
-  grid-row: 1;
-  align-self: start;
-  justify-self: start;
-  margin-inline-start: 24px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  text-align: center;
   padding: 6px 16px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--line);
   font-weight: 600;
   font-size: 14px;
-  min-inline-size: 15ch;
   position: relative;
   z-index: var(--z-panel);
+}
+.rd-arrival-m {
+  display: none;
 }
 .rd-arrival.is-quiet {
   color: var(--ink-2);
 }
 .rd-threads {
   display: none;
+}
+.rd-threads svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
 .rd-s8-body {
   grid-column: 1 / -1;
@@ -1598,7 +1743,6 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
     inset-block-start: 64px;
     block-size: calc(100svh - 64px);
     overflow: hidden;
-    padding-block-start: 0;
     grid-template-rows: auto 1fr;
   }
   html[data-motion='timeline'] .rd-s8-body {
@@ -1611,7 +1755,7 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
   }
   html[data-motion='timeline'] .rd-s8-shot {
     inline-size: auto;
-    block-size: calc(100svh - 64px - 270px);
+    block-size: calc(100svh - 64px - 360px);
     aspect-ratio: 16 / 10;
     max-inline-size: 100%;
     margin-block-start: 24px;
@@ -1635,9 +1779,11 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
     z-index: 0;
     pointer-events: none;
     transform-origin: 50% 12%;
+    /* the threads never cross the headline, and are gone by 60% of the pin */
+    mask-image: linear-gradient(to bottom, transparent 0 30%, #000 42%);
     animation: pull linear both;
     animation-timeline: --s8;
-    animation-range: contain 0% contain 62%;
+    animation-range: contain 0% contain 60%;
   }
   .rd-threads path {
     stroke: var(--ink-3);
@@ -1646,19 +1792,19 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
     vector-effect: non-scaling-stroke;
   }
   .rd-threads path.is-ours {
-    stroke: var(--ink-2);
-    stroke-width: 3;
+    stroke: var(--accent);
+    stroke-width: 2;
     opacity: 1;
   }
   html[data-motion='timeline'] .rd-s8-shot {
     animation: lift linear both;
     animation-timeline: --s8;
-    animation-range: contain 30% contain 66%;
+    animation-range: contain 35% contain 60%;
   }
   html[data-motion='timeline'] .rd-s8 .rd-callout {
     animation: lift linear both;
     animation-timeline: --s8;
-    animation-range: contain calc(var(--n) * 20% + 14%) contain calc(var(--n) * 20% + 22%);
+    animation-range: contain calc(var(--n) * 8% + 60%) contain calc(var(--n) * 8% + 66%);
   }
   html[data-motion='timeline'] .rd-s8-body .rd-h2 {
     animation: lift linear both;
@@ -2071,7 +2217,8 @@ html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
   .rd-waypoint {
     display: none;
   }
-  .rd-pill[data-stop] {
+  .rd-pill[data-stop],
+  .rd-pill[data-stopwrap] {
     inline-size: 1px;
     block-size: 1px;
     padding: 0;
@@ -2085,8 +2232,17 @@ html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
     grid-template-columns: 24px minmax(0, 1fr);
     grid-template-areas: 'lane copy' 'lane support';
     grid-template-rows: auto auto;
-    padding-block: 48px 32px;
-    min-block-size: calc(100svh - 64px);
+    padding-block: 64px 48px;
+    min-block-size: auto;
+  }
+  .rd-hero-copy {
+    padding-block-end: 0;
+  }
+  .rd-timer-m {
+    display: block;
+    margin-block-start: 24px;
+    font-size: 14px;
+    color: var(--ink-2);
   }
   .rd-lane-h .rd-pill-start {
     inset-block-start: 8px;
@@ -2136,10 +2292,21 @@ html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
     grid-column: 1;
     grid-row: 1 / 3;
   }
-  .rd-arrival {
-    grid-column: 2;
-    margin-inline-start: 0;
-    margin-block-start: 8px;
+  .rd-lane .rd-arrival {
+    display: none;
+  }
+  /* the three sentences share one cell, so the pill is as tall as the longest and nothing moves when it changes */
+  .rd-arrival-m {
+    display: inline-grid;
+    white-space: normal;
+    margin-block-end: 16px;
+  }
+  .rd-arrival-m span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .rd-arrival-m span.on {
+    visibility: visible;
   }
   .rd-s8-body {
     grid-column: 2;

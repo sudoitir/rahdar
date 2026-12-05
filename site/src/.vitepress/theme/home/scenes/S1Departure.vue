@@ -25,7 +25,7 @@ function follow() {
     </div>
 
     <div class="rd-lane rd-lane-h" data-lane>
-      <span class="rd-pill rd-pill-start" data-stop="1">checkout</span>
+      <span class="rd-pill rd-pill-start" data-stopwrap><i class="rd-seat" data-stop="1"></i>checkout</span>
       <p v-for="(w, i) in hero.waypoints" :key="w" class="rd-sign rd-waypoint" :style="{ '--n': i }">
         <span>{{ w }}</span>
       </p>

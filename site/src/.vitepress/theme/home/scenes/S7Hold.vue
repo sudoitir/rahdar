@@ -52,10 +52,12 @@ onBeforeUnmount(() => {
     <div class="rd-copy">
       <h2 id="s7-h" class="rd-h2 rv" style="--i: 0">{{ s7.headline }}</h2>
       <p class="rd-body rv" style="--i: 1">{{ s7.body }}</p>
-      <p v-if="story.skipped && !story.held" class="rd-skipped">
-        {{ s7.skipped }} <a href="#" @click="goBack">{{ s7.goBack }}</a>
-      </p>
-      <p v-if="story.held" class="rd-answered beat">{{ s7.answered }}</p>
+      <div class="rd-slot">
+        <p v-if="story.skipped && !story.held" class="rd-skipped">
+          {{ s7.skipped }} <a href="#" @click="goBack">{{ s7.goBack }}</a>
+        </p>
+        <p v-if="story.held" class="rd-answered beat">{{ s7.answered }}</p>
+      </div>
     </div>
 
     <div class="rd-panel-area rv" style="--i: 2">
@@ -85,13 +87,16 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="rd-wide rd-audit rv" style="--i: 1">
+    <div class="rd-wide rd-audit rv" style="--i: 1" tabindex="0" role="region" aria-label="Audit">
       <table class="rd-table rd-audit-table">
         <caption class="rd-sr">Audit</caption>
         <thead>
           <tr><th v-for="h in s7.audit.cols" :key="h" scope="col">{{ h }}</th></tr>
         </thead>
         <tbody>
+          <tr v-if="!story.held && !story.skipped" class="rd-empty-row">
+            <td :colspan="s7.audit.cols.length">{{ s7.audit.empty }}</td>
+          </tr>
           <template v-if="story.held || story.skipped">
             <tr class="is-mine rd-audit-row" style="--i: 0">
               <td v-for="(v, j) in s7.audit.rows[0]" :key="j">{{ v }}</td>

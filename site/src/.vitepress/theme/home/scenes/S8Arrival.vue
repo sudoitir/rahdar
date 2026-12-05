@@ -15,15 +15,20 @@ const pill = computed(() => (story.held ? s8.pillAfter : story.skipped ? s8.pill
     <div class="rd-s8-track">
       <div class="rd-s8-pin">
         <div class="rd-lane" data-lane>
-          <span class="rd-pill rd-pill-warehouse" data-stop="8">{{ s8.pill }}</span>
+          <span class="rd-pill rd-pill-warehouse" data-stopwrap><i class="rd-seat" data-stop="8"></i>{{ s8.pill }}</span>
+          <p class="rd-arrival" :class="{ 'is-quiet': !story.held && !story.skipped }">{{ pill }}</p>
         </div>
-        <p class="rd-arrival" :class="{ 'is-quiet': !story.held && !story.skipped }">{{ pill }}</p>
 
-        <svg class="rd-threads" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <path v-for="(t, i) in lines" :key="i" :d="t.d" :class="t.ours ? 'is-ours' : ''" fill="none" />
-        </svg>
+        <div class="rd-threads" aria-hidden="true">
+          <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+            <path v-for="(t, i) in lines" :key="i" :d="t.d" :class="t.ours ? 'is-ours' : ''" fill="none" />
+          </svg>
+        </div>
 
         <div class="rd-s8-body">
+          <p class="rd-arrival rd-arrival-m" :class="{ 'is-quiet': !story.held && !story.skipped }">
+            <span v-for="t in [s8.pillBefore, s8.pillSkipped, s8.pillAfter]" :key="t" :class="{ on: t === pill }">{{ t }}</span>
+          </p>
           <h2 id="s8-h" class="rd-h2 rv" style="--i: 0">{{ s8.headline }}</h2>
           <div class="rd-s8-shot">
             <ShotFrame :id="s8.shot.id" :alt="s8.shot.alt">

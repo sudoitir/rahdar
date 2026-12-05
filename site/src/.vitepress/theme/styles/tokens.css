@@ -2,8 +2,8 @@
  * Every text pair was measured with the WCAG 2 formula; --ink-3 is for lines and borders, never for text. */
 :root {
   --sky-0: #f1f6f7;
-  --sky-1: #f4f7f4;
-  --sky-2: #f6f7f2;
+  --sky-1: #f6f7f1;
+  --sky-2: #f9f6ec;
   --wall: #d4e2e5;
   --surface: #fbfdfd;
   --line: rgb(11 20 24 / 0.1);
@@ -43,7 +43,7 @@
 
 .dark {
   --sky-0: #0b1418;
-  --sky-1: #0f1a20;
+  --sky-1: #12202a;
   --sky-2: #1a2632;
   --wall: #1c2f37;
   --surface: #101d23;

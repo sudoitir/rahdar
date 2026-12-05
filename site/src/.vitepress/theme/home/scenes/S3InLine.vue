@@ -6,7 +6,7 @@ import QueueDots from '../road/QueueDots.vue';
 <template>
   <section class="rd-scene rd-s3" data-scene="3" aria-labelledby="s3-h">
     <div class="rd-lane" data-lane>
-      <div class="rd-qwrap">
+      <div class="rd-qwrap rd-qwrap-v">
         <span class="rd-marker">{{ s3.marker }}</span>
         <QueueDots :count="28" />
         <span class="rd-qstop" data-stop="3"></span>
@@ -42,6 +42,14 @@ import QueueDots from '../road/QueueDots.vue';
           <p id="s3-why" class="rd-why">{{ s3.reason }}</p>
         </div>
       </div>
+    </div>
+    <div class="rd-wide rd-strip">
+      <div class="rd-qwrap rd-qwrap-h">
+        <span class="rd-marker">{{ s3.marker }}</span>
+        <QueueDots :count="28" />
+        <span class="rd-qstop" data-stop="3"></span>
+      </div>
+      <p class="rd-caption rd-qnote">{{ s3.dotsNote }}</p>
     </div>
     <p class="rd-sr">{{ s3.sr }}</p>
   </section>

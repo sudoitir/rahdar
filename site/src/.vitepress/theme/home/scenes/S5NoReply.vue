@@ -24,6 +24,7 @@ import QueueDots from '../road/QueueDots.vue';
       <RoadSign class="rd-sign-m" :lines="s5.sign" />
       <h2 id="s5-h" class="rd-h2 rv" style="--i: 0">{{ s5.headline }}</h2>
       <p class="rd-body rv" style="--i: 1">{{ s5.body }}</p>
+      <p class="rd-timer-m">{{ s5.timerDone }}</p>
       <dl class="rd-trace beat">
         <div>
           <dt>{{ s5.trace.id }}</dt>
@@ -37,15 +38,15 @@ import QueueDots from '../road/QueueDots.vue';
     </div>
 
     <div class="rd-panel-area rv" style="--i: 2">
-      <div class="rd-panel rd-pairchip">
+      <div class="rd-pairchip">
         <ul>
           <li v-for="n in s5.pair" :key="n.name"><strong>{{ n.name }}</strong> <span>{{ n.role }}</span></li>
         </ul>
-        <p class="rd-caption">{{ s5.pairCaption }}</p>
       </div>
+      <p class="rd-caption">{{ s5.pairCaption }}</p>
     </div>
 
-    <div class="rd-wide rd-flow rv" style="--i: 1">
+    <div class="rd-wide rd-flow rv" style="--i: 1" data-roadgap>
       <span class="rd-pill">{{ s5.flow.from }}</span>
       <span class="rd-flow-tag">{{ s5.flow.tag }}</span>
       <div class="rd-flow-box">

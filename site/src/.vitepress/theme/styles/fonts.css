@@ -11,13 +11,14 @@
   font-weight: 200 800;
   font-display: swap;
 }
-/* The fallback is sized to the face, so the swap does not move the page. Overrides are close, not measured
- * with a font tool: re-measure when the face is replaced. */
+/* The fallback is sized to the face, so the swap does not move the page. Measured from the font files (fontkit):
+ * the letter-frequency weighted advance of Atkinson Hyperlegible Next against Arial (Liberation Sans carries
+ * Arial's metrics), and the face's hhea ascent and descent over that scale. Re-measure when the face is replaced. */
 @font-face {
   font-family: 'Atkinson Fallback';
   src: local('Arial'), local('Helvetica'), local('Liberation Sans');
-  size-adjust: 104%;
-  ascent-override: 93%;
-  descent-override: 25%;
+  size-adjust: 99.12%;
+  ascent-override: 99.28%;
+  descent-override: 31.88%;
   line-gap-override: 0%;
 }

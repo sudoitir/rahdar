@@ -19,10 +19,10 @@ const chars = s6.query.join(' ').length;
         <pre class="rd-query" aria-label="Query" :style="{ '--n': chars }"><code><span v-for="(l, i) in s6.query" :key="i" class="rd-q-line"><template v-for="(p, j) in tokens(l)" :key="j"><b v-if="p.k === 'kw'">{{ p.t }}</b><i v-else-if="p.k === 'lit'">{{ p.t }}</i><template v-else>{{ p.t }}</template></template></span></code></pre>
         <p class="rd-cost beat">{{ s6.cost }}</p>
         <p class="rd-result beat"><span v-for="(v, i) in s6.result" :key="i">{{ v }}</span></p>
+        <span class="rd-qstop" data-stop="6"></span>
       </div>
       <p class="rd-body rv" style="--i: 2">{{ s6.body }}</p>
       <a class="rd-link rv" style="--i: 3" :href="s6.link.href">{{ s6.link.text }}</a>
-      <span class="rd-qstop" data-stop="6"></span>
     </div>
     <p class="rd-sr">{{ s6.sr }}</p>
   </section>

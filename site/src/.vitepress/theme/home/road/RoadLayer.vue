@@ -18,14 +18,17 @@ const idleD = ref('');
 const idleClipY = ref(0);
 const stopPos = ref<{ id: string; x: number; y: number }[]>([]);
 const bands = ref<{ y: number; h: number; tone: number }[]>([]);
+const gap = ref<{ y: number; h: number } | null>(null);
 const stopL: Record<string, number> = {};
 const stopY: Record<string, number> = {};
 let hostTop = 0;
 let anim: Animation | null = null;
+let fade: Animation | null = null;
 let ro: ResizeObserver | null = null;
 let io: IntersectionObserver | null = null;
 let hostEl: HTMLElement | null = null;
 let ioIndex = 0;
+let relight: number | undefined;
 
 const ORDER = ['1', '2', '3', '4', '5', '6', '7', '8'];
 
@@ -61,9 +64,14 @@ async function measure() {
   const ys: Record<string, number> = {};
   host.querySelectorAll<HTMLElement>('[data-stop]').forEach((e) => {
     const r = e.getBoundingClientRect();
+    // A stop that is not rendered at this width (a strip that exists only on a wide screen) has no box.
+    if (!r.width && !r.height) return;
     ys[e.dataset.stop!] = r.top - hb.top + r.height / 2;
   });
   const fork = host.querySelector<HTMLElement>('[data-fork]')?.getBoundingClientRect();
+  // Where a wide row crosses the road (the flow strip), the walls stop above it and start again below.
+  const cross = host.querySelector<HTMLElement>('[data-roadgap]')?.getBoundingClientRect();
+  gap.value = cross && cross.width ? { y: cross.top - hb.top - 32, h: cross.height + 64 } : null;
   if (!rows.length || ys['1'] === undefined || ys['8'] === undefined) return;
   Object.assign(stopY, ys);
   // The still page paints one tone per scene; the road is drawn above these bands, not under a scene background.
@@ -73,8 +81,9 @@ async function measure() {
     const a = rows[i];
     const b = rows[i + 1];
     if (Math.abs(a.x - b.x) > 0.5) {
-      const yb = a.bottom;
-      const hgt = Math.min(300, Math.max(130, Math.abs(a.x - b.x) * 0.85));
+      // The hero's road bends once, inside the first screen, from lane H to the story's lane.
+      const yb = i === 0 ? a.top + (a.bottom - a.top) * 0.62 : a.bottom;
+      const hgt = i === 0 ? Math.min(300, Math.max(130, a.bottom - yb + 120)) : Math.min(300, Math.max(130, Math.abs(a.x - b.x) * 0.85));
       p += ' L' + a.x + ' ' + yb + ' C' + a.x + ' ' + (yb + hgt / 2) + ' ' + b.x + ' ' + (yb + hgt / 2) + ' ' + b.x + ' ' + (yb + hgt);
     }
   }
@@ -82,7 +91,7 @@ async function measure() {
   size.value = { w: hb.width, h: hb.height };
   d.value = p;
   const x5 = rows[4]?.x ?? hb.width / 2;
-  const xr = x5 + roadWidth() * 1.9;
+  const xr = x5 + roadWidth();
   returnD.value = fork && ys['7b'] !== undefined ? 'M' + xr + ' ' + (fork.top - hb.top + fork.height / 2) + ' V' + ys['7b'] : '';
   idleD.value = p;
   idleClipY.value = ys['7'] ?? 0;
@@ -113,12 +122,16 @@ function ids(): string[] {
 function buildScrollDot() {
   anim?.cancel();
   anim = null;
+  fade?.cancel();
+  fade = null;
   const el = dot.value;
   if (!el || tier.value !== 'timeline' || !supportsTimeline() || stopL['1'] === undefined) return;
   const vh = window.innerHeight;
   const maxS = Math.max(1, document.documentElement.scrollHeight - vh);
   const list = ids();
   const frames: Keyframe[] = [];
+  const A: Record<string, number> = {};
+  const B: Record<string, number> = {};
   let prevB = -1;
   list.forEach((id, i) => {
     const L = stopL[id];
@@ -130,6 +143,8 @@ function buildScrollDot() {
     let b = i === list.length - 1 && !story.held ? maxS : a + hold;
     if (i === list.length - 1) b = maxS;
     prevB = b;
+    A[id] = a;
+    B[id] = b;
     frames.push({ offset: Math.min(1, a / maxS), offsetDistance: L + 'px' });
     frames.push({ offset: Math.min(1, Math.max(b, a) / maxS), offsetDistance: L + 'px' });
   });
@@ -139,6 +154,38 @@ function buildScrollDot() {
     axis: 'block',
   });
   anim = el.animate(frames, { timeline: tl, fill: 'both', easing: 'linear', duration: 1 } as KeyframeAnimationOptions);
+  // The dot is out of sight while the dimmed layer of scene 6 is up and relit on its result row, never over its text.
+  const seven = story.held ? '7b' : '7';
+  const ops: Keyframe[] = [];
+  const push = (off: number, opacity: number) => {
+    const last = ops.length ? (ops[ops.length - 1].offset as number) : 0;
+    ops.push({ offset: Math.min(1, Math.max(last, off / maxS)), opacity });
+  };
+  if (B['5'] !== undefined && A['6'] !== undefined && B['6'] !== undefined && A[seven] !== undefined) {
+    const eps = 0.08 * vh;
+    push(0, 1);
+    push(B['5'], 1);
+    push(Math.min(B['5'] + eps, A['6']), 0);
+    push(A['6'], 0);
+    push(A['6'] + 0.2 * vh, 1);
+    push(Math.max(B['6'], A['6'] + 0.2 * vh), 1);
+    push(B['6'] + eps, 0);
+    push(A[seven], 0);
+    push(A[seven] + 0.1 * vh, 1);
+    push(maxS, 1);
+    fade = el.animate(ops, { timeline: tl, fill: 'both', easing: 'linear', duration: 1 } as KeyframeAnimationOptions);
+  }
+}
+
+/** The io tier: the same rule, with one timer for the relight. */
+function ioVisibility() {
+  const el = dot.value;
+  if (!el) return;
+  window.clearTimeout(relight);
+  if (ioIndex === 5) {
+    el.style.opacity = '0';
+    relight = window.setTimeout(() => dot.value && (dot.value.style.opacity = ''), 2900);
+  } else el.style.opacity = '';
 }
 
 function place() {
@@ -148,10 +195,13 @@ function place() {
     buildScrollDot();
   } else if (tier.value === 'io') {
     anim?.cancel();
+    fade?.cancel();
+    ioVisibility();
     const id = ids()[Math.min(ioIndex, ids().length - 1)];
     el.style.offsetDistance = (stopL[id] ?? 0) + 'px';
   } else {
     anim?.cancel();
+    fade?.cancel();
   }
 }
 
@@ -207,6 +257,8 @@ onBeforeUnmount(() => {
   ro?.disconnect();
   io?.disconnect();
   anim?.cancel();
+  fade?.cancel();
+  window.clearTimeout(relight);
 });
 </script>
 
@@ -218,6 +270,7 @@ onBeforeUnmount(() => {
           <rect :width="size.w" :height="size.h" fill="#fff" />
           <path :d="d" class="rd-cut" fill="none" />
           <path v-if="returnD" :d="returnD" class="rd-cut rd-cut-return" fill="none" />
+          <rect v-if="gap" x="0" :y="gap.y" :width="size.w" :height="gap.h" fill="#000" />
         </mask>
         <clipPath id="rd-idle-clip"><rect x="0" :y="idleClipY" :width="size.w" :height="size.h" /></clipPath>
       </defs>
