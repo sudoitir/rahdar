@@ -89,7 +89,8 @@ Response `201` `LogTransferRunView`:
   "copied": 0, "missing": 0, "inDoubt": 0,        // inDoubt = "up to N possibly duplicated"
   "resumable": true, "returnable": false,
   "returnableReason": "A copy on a log cannot be returned: the target keeps its records.",
-  "auditEventId": null, "targetAuditEventId": null, "lastError": null, "stale": false
+  "auditEventId": null, "targetAuditEventId": null, "lastError": null, "stale": false,
+  "startedAt": null, "finishedAt": null, "username": "alice"   // when the run began and ended, and who ran it
 }
 ```
 
