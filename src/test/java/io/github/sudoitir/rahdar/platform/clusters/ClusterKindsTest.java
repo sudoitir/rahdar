@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
 import java.util.List;
@@ -32,8 +33,9 @@ class ClusterKindsTest {
     private final BrokerGateway gateway = mock(BrokerGateway.class);
     private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
+    private final ClusterKindStore store = mock(ClusterKindStore.class);
     private final ClusterKinds kinds =
-            new ClusterKinds(mock(BrokerSystems.class), gateway, extensions, directory, mock(ClusterKindStore.class));
+            new ClusterKinds(mock(BrokerSystems.class), gateway, extensions, directory, store);
 
     private static Kind kind(String id, ResourceClass resourceClass, KindLabel label) {
         return new Kind(
@@ -73,6 +75,29 @@ class ClusterKindsTest {
 
         assertThat(ids.kindLabel("kafka.group/billing")).isEqualTo(new KindName("Consumer group", "Consumer groups"));
         assertThat(ids.kindLabel(null)).isNull();
+    }
+
+    private static KindInfo registered(String id, ResourceClass resourceClass, String... metrics) {
+        return new KindInfo(KindId.of(id), new KindName(id, id), resourceClass, null, Set.of(metrics));
+    }
+
+    @Test
+    void aSystemReportsOnlyWhatItsSubscriptionKindsDeclare() {
+        when(store.load(CLUSTER))
+                .thenReturn(List.of(
+                        registered("kafka.topic", ResourceClass.DESTINATION, "openbroker.enqueued"),
+                        registered("kafka.group", ResourceClass.SUBSCRIPTION, "openbroker.backlog")));
+
+        assertThat(kinds.reports(CLUSTER, "openbroker.backlog")).isTrue();
+        assertThat(kinds.reports(CLUSTER, "openbroker.enqueued")).isFalse();
+        assertThat(kinds.reports(CLUSTER, "openbroker.in_flight")).isFalse();
+    }
+
+    @Test
+    void aClusterWhoseKindsAreNotKnownYetReportsEverything() {
+        when(store.load(CLUSTER)).thenReturn(List.of());
+
+        assertThat(kinds.reports(CLUSTER, "openbroker.enqueued")).isTrue();
     }
 
     private static ClusterNode node(String managementUrl) {

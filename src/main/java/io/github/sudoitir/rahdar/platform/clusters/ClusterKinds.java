@@ -92,6 +92,18 @@ public class ClusterKinds {
         return stored;
     }
 
+    /**
+     * Whether the cluster's system reports the metric: some subscription kind declares it. True while no kind is
+     * registered yet, because unknown is not unavailable.
+     */
+    public boolean reports(UUID clusterId, String metric) {
+        List<KindInfo> registered = registered(clusterId);
+        return registered.isEmpty()
+                || registered.stream()
+                        .anyMatch(k -> k.resourceClass() == ResourceClass.SUBSCRIPTION
+                                && k.metrics().contains(metric));
+    }
+
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */
     public boolean partitioned(UUID clusterId, String kind) {
         return kindsOf(clusterId).stream().anyMatch(k -> k.id().equals(kind) && k.partitioned());

@@ -2,7 +2,12 @@ package io.github.sudoitir.rahdar.platform.scrape;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -11,6 +16,7 @@ import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +35,9 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
 
     @Autowired
     MetricSampleWriter writer;
+
+    @Autowired
+    ClusterKindStore kindStore;
 
     @Autowired
     ClusterRepository clusters;
@@ -119,6 +128,42 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
                         "openbroker.acknowledged",
                         "openbroker.in_flight",
                         "openbroker.expired");
+    }
+
+    @Test
+    void aCounterTheSystemDoesNotDeclareIsNotStored() {
+        clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
+                .getId();
+        nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n1", "NONE", "node-1"))
+                .getId();
+        kindStore.replace(
+                clusterId,
+                List.of(new KindInfo(
+                        KindId.of("kafka.group-topic"),
+                        new KindName("Group topic", "Group topics"),
+                        ResourceClass.SUBSCRIPTION,
+                        null,
+                        Set.of("openbroker.backlog", "openbroker.consumer.count"))));
+
+        writer.appendQueueSamples(List.of(new QueueRow(
+                clusterId,
+                nodeId,
+                "orders",
+                "orders",
+                "ANYCAST",
+                true,
+                42L,
+                3,
+                0,
+                0,
+                0,
+                0,
+                0,
+                false,
+                "kafka.group-topic",
+                Map.of())));
+
+        assertThat(metricsWritten()).containsExactlyInAnyOrder("openbroker.backlog", "openbroker.consumer.count");
     }
 
     @Test
