@@ -1,7 +1,7 @@
 import { SegmentedControl } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
-import { METRIC_RANGES, type MetricRange } from './ranges.ts';
+import { METRIC_RANGES, type MetricRange } from '../time/ranges.ts';
 
 const LABEL: Record<MetricRange, string> = {
   '15m': '15m',
