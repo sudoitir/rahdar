@@ -1,11 +1,12 @@
 /**
- * The README and site screenshots of the multi-broker story (openspec/changes/19e4-kafka/qa/readme-shots.md): the
- * viewport of a live page in light and dark, from the isolated QA stack, at 1440x900 and scale 2.
+ * The README and site screenshots: the viewport of a live page in light and dark, from the isolated QA stack, at
+ * 1440x900 and scale 2. Every picture has the same 16:10 shape, so a set reads as one series; a shot that needs a
+ * part lower on the page scrolls to it instead of growing the picture.
  *
- *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--set readme|home] [--only id,id]
+ *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--set readme|home] [--only id,id] [--out DIR]
  *
  * Each shot is a route of the sweep (`sweep/routes.ts`) with, where it has one, the scene that acts on the page, so
- * the picture is the state the sweep reviews. Writes `openspec/changes/19e4-kafka/qa/captures/<set>/<id>-<scheme>.png`.
+ * the picture is the state the sweep reviews. Writes `<out>/<set>/<id>-<scheme>.png`, by default under `web/.shots`.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -18,7 +19,7 @@ import { BUSY, storeScheme } from './sweep/probes.ts';
 import { ROUTES } from './sweep/routes.ts';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = resolve(WEB, '../openspec/changes/19e4-kafka/qa/captures');
+const DEFAULT_OUT = resolve(WEB, '.shots');
 
 interface Shot {
   id: string;
@@ -30,18 +31,20 @@ interface Shot {
   path?: string;
   /** Acts on the page after it has settled, before the scene. */
   before?: (page: Page) => Promise<void>;
-  /** Crop to the whole page rather than the viewport, up to this many CSS pixels tall. */
-  fullPage?: number;
+  /** Scrolls this heading to the top of the viewport, for a part lower on the page. */
+  section?: string;
 }
 
 const SETS: Record<string, Shot[]> = {
   readme: [
-    { id: 'estate', route: 'home', path: '/?sort=-backlog' },
+    { id: 'dashboard', route: 'home' },
+    { id: 'dashboard-trends', route: 'home', section: 'Throughput' },
+    { id: 'dashboard-clusters', route: 'home', section: 'Clusters by system' },
     { id: 'subscriptions', route: 'subscriptions', scene: 'backlog-drawer' },
     { id: 'kafka-group', route: 'group-lagging' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
     { id: 'transactions', route: 'transactions', scene: 'abort-dialog' },
-    { id: 'register-kafka', route: 'register-kafka', scene: 'live-check', fullPage: 1800 },
+    { id: 'register-kafka', route: 'register-kafka', scene: 'live-check' },
     {
       id: 'artemis-topology',
       route: 'topology',
@@ -53,7 +56,8 @@ const SETS: Record<string, Shot[]> = {
     },
   ],
   home: [
-    { id: 'estate', route: 'home', path: '/?sort=-backlog' },
+    { id: 'dashboard', route: 'home' },
+    { id: 'dashboard-trends', route: 'home', section: 'Throughput' },
     { id: 'lag', route: 'subscriptions', scene: 'backlog-drawer' },
     { id: 'transactions', route: 'transactions' },
     { id: 'transactions-abort', route: 'transactions', scene: 'abort-dialog' },
@@ -62,7 +66,7 @@ const SETS: Record<string, Shot[]> = {
     { id: 'reset-held', route: 'group-lagging', scene: 'reset-held-stub' },
     { id: 'cluster', route: 'cluster' },
     { id: 'truncate', route: 'destinations', scene: 'truncate-preview' },
-    { id: 'register', route: 'register-kafka', scene: 'checked-stub', fullPage: 1800 },
+    { id: 'register', route: 'register-kafka', scene: 'checked-stub' },
     {
       id: 'artemis-topology',
       route: 'topology',
@@ -76,7 +80,9 @@ const SETS: Record<string, Shot[]> = {
   ],
 };
 
-const { values } = parseArgs({ options: { set: { type: 'string', default: 'readme' }, only: { type: 'string' } } });
+const { values } = parseArgs({
+  options: { set: { type: 'string', default: 'readme' }, only: { type: 'string' }, out: { type: 'string' } },
+});
 const shots = (SETS[values.set ?? 'readme'] ?? []).filter((s) => !values.only || values.only.split(',').includes(s.id));
 
 async function settle(page: Page) {
@@ -139,16 +145,21 @@ async function main() {
           await scene.act(page);
           await settle(page);
         }
-        await page.evaluate('window.scrollTo(0, 0)');
+        if (shot.section) {
+          const heading = page.getByRole('heading', { name: shot.section, exact: true }).first();
+          await heading.evaluate("(el) => el.scrollIntoView({ block: 'start' })");
+          await page.waitForTimeout(800);
+        } else {
+          await page.evaluate('window.scrollTo(0, 0)');
+        }
         await page.mouse.move(0, 0);
         await page.evaluate('document.activeElement instanceof HTMLElement && document.activeElement.blur()');
-        const file = resolve(OUT, values.set ?? 'readme', `${shot.id}-${scheme}.png`);
+        const file = resolve(
+          values.out ? resolve(values.out) : DEFAULT_OUT,
+          values.set ?? 'readme',
+          `${shot.id}-${scheme}.png`,
+        );
         await mkdir(dirname(file), { recursive: true });
-        if (shot.fullPage) {
-          const height = Math.min(shot.fullPage, await page.evaluate('document.documentElement.scrollHeight'));
-          await page.setViewportSize({ width: 1440, height });
-          await page.waitForTimeout(500);
-        }
         await page.screenshot({ path: file });
         console.log(
           `${errors.length ? 'ERRORS ' : 'ok     '} ${shot.id}-${scheme}${errors.length ? ` ${errors[0]}` : ''}`,

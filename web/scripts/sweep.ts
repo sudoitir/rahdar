@@ -14,7 +14,7 @@
  *   states    default, loading, error, empty, filtered-empty, forbidden, where the route has them (routes.ts),
  *             and its scenes: states reached by acting on the page (a check run, a dialog opened). A scene is
  *             captured when `--states` is absent, or names it or `scenes`.
- *   flags     --label NAME  --only AREA,…  --states STATE,…  --widths 1920,1440,1280,zoom  --workers N
+ *   flags     --label NAME  --only AREA,…  --states STATE,…  --widths 1920,1440,1280,1024,zoom  --workers N
  *
  * Checks on every capture: axe (WCAG 2.2 AA), sideways overflow of the page and of each grid or table,
  * layout shift from navigation start, policy violations, console errors, failed requests, requests to
@@ -45,6 +45,8 @@ const VIEWPORTS = {
   '1920': { width: 1920, height: 1080, deviceScaleFactor: 1, schemes: ['light', 'dark'] },
   '1440': { width: 1440, height: 900, deviceScaleFactor: 1, schemes: ['light', 'dark', 'system'] },
   '1280': { width: 1280, height: 800, deviceScaleFactor: 1, schemes: ['light', 'dark'] },
+  /** A tablet held sideways; asked for by name only, not part of the default matrix. */
+  '1024': { width: 1024, height: 768, deviceScaleFactor: 1, schemes: ['light', 'dark'] },
   zoom: { width: 640, height: 400, deviceScaleFactor: 2, schemes: ['light', 'dark'] },
 } as const;
 type Width = keyof typeof VIEWPORTS;
@@ -78,7 +80,8 @@ const askedStates = list(flags.states);
 const wantedStates = (askedStates?.filter((s) => s !== 'scenes' && STATES.includes(s as State)) as
   State[] | undefined) ?? [...STATES];
 const wantsScene = ({ id }: Scene) => !askedStates || askedStates.includes('scenes') || askedStates.includes(id);
-const wantedWidths = (list(flags.widths) as Width[] | undefined) ?? (Object.keys(VIEWPORTS) as Width[]);
+const wantedWidths =
+  (list(flags.widths) as Width[] | undefined) ?? (Object.keys(VIEWPORTS) as Width[]).filter((w) => w !== '1024');
 const OUT = resolve(WEB, '.sweep', flags.label);
 
 for (const route of ROUTES) {

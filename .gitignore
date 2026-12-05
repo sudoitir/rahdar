@@ -48,8 +48,9 @@ logs/
 .claude/settings.local.json
 .superpowers/
 
-# UI sweep captures and saved sessions (web/scripts/sweep.ts)
+# UI sweep captures and saved sessions (web/scripts/sweep.ts), and README/site shots (web/scripts/readme-shots.ts)
 web/.sweep/
+web/.shots/
 web/.vitest/
 
 # Python bytecode (a skill's scripts compile it on first run)
