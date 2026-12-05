@@ -83,7 +83,12 @@ public interface ClusterViews {
             @Schema(requiredMode = REQUIRED) Instant updatedAt,
             @Schema(nullable = true) UUID environmentId,
             @Schema(requiredMode = REQUIRED) SystemView system,
-            @Schema(requiredMode = REQUIRED) List<KindView> kinds) {}
+            @Schema(requiredMode = REQUIRED) List<KindView> kinds,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The views the cluster's system declares, such as dead-letters and transfers.")
+            List<String> views) {}
 
     /**
      * What a check of a connection found, before anything is stored (ADR-0219): the version, every node with the
@@ -304,7 +309,12 @@ public interface ClusterViews {
             ClusterConnectionDetail connection,
 
             @Schema(requiredMode = REQUIRED) SystemView system,
-            @Schema(requiredMode = REQUIRED) List<KindView> kinds) {}
+            @Schema(requiredMode = REQUIRED) List<KindView> kinds,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The views the cluster's system declares, such as dead-letters and transfers.")
+            List<String> views) {}
 
     /** {@code PATCH /clusters/{id}}: the cluster as the edit left it. */
     record ClusterConnectionView(

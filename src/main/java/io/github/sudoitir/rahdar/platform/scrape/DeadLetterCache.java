@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import java.time.Instant;
 import java.util.Collection;
@@ -102,7 +103,8 @@ public class DeadLetterCache {
         });
         for (UUID id : clusterIds) {
             boolean applicable =
-                    extensions.forCluster(id, DeadLetterDestinations.class).isPresent();
+                    extensions.forCluster(id, DeadLetterDestinations.class).isPresent()
+                            || extensions.forCluster(id, DeadLetterTopics.class).isPresent();
             out.put(id, new Entry(rows.getOrDefault(id, Map.of()), readAt.get(id), failures.get(id), applicable));
         }
         return out;
