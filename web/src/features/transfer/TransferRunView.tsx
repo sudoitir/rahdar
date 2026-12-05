@@ -46,6 +46,8 @@ function sentence(run: Run): string {
       return `Waiting for the target to have room, and continuing by itself once it does.${held}`;
     case 'RETURNING':
       return `Returning the held messages to ${nameOf(run.source.subscription)}.${held}`;
+    case 'DONE':
+      return `This run finished. Done: every selected message was ${MODE[run.mode].past}.`;
     case 'SUCCEEDED':
       return `This run finished. Succeeded: every selected message was ${MODE[run.mode].past}.`;
     case 'PARTIAL':

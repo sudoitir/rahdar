@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { requestAll } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import { resourcePath } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
@@ -251,7 +252,7 @@ export function useDeadLetterMappings(
 ): UseQueryResult<DeadLetterMapping[], ApiError> {
   return useQuery({
     queryKey: ['clusters', clusterId, 'dead-letters', 'mappings'],
-    queryFn: () => request<DeadLetterMapping[]>(`${deadLettersBase(clusterId)}/mappings`),
+    queryFn: () => requestAll<DeadLetterMapping>(`${deadLettersBase(clusterId)}/mappings`),
     enabled,
   });
 }
@@ -263,7 +264,7 @@ export function useDeadLetterSuggestions(
 ): UseQueryResult<DeadLetterSuggestion[], ApiError> {
   return useQuery({
     queryKey: ['clusters', clusterId, 'dead-letters', 'suggestions'],
-    queryFn: () => request<DeadLetterSuggestion[]>(`${deadLettersBase(clusterId)}/mappings/suggestions`),
+    queryFn: () => requestAll<DeadLetterSuggestion>(`${deadLettersBase(clusterId)}/mappings/suggestions`),
     enabled,
   });
 }

@@ -88,8 +88,12 @@ function mockWorld({ destinations = [], suggestions = [], permissions = ['*'] }:
       }),
     ),
     http.get('*/api/v1/clusters/k1/dead-letters', () => HttpResponse.json({ destinations, settingsAvailable: true })),
-    http.get('*/api/v1/clusters/k1/dead-letters/mappings/suggestions', () => HttpResponse.json(suggestions)),
-    http.get('*/api/v1/clusters/k1/dead-letters/mappings', () => HttpResponse.json([])),
+    http.get('*/api/v1/clusters/k1/dead-letters/mappings/suggestions', () =>
+      HttpResponse.json({ data: suggestions, page: 1, pageSize: 500, count: suggestions.length, hasNext: false }),
+    ),
+    http.get('*/api/v1/clusters/k1/dead-letters/mappings', () =>
+      HttpResponse.json({ data: [], page: 1, pageSize: 500, count: 0, hasNext: false }),
+    ),
     http.get('*/api/v1/clusters/k1/destinations', () =>
       HttpResponse.json(paged([topic('orders'), topic('payments'), topic('orders.dlt'), topic('audit')])),
     ),

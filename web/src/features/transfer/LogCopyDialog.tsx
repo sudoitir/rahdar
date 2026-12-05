@@ -396,7 +396,10 @@ export function LogCopyDialog({
   const tooMany = selection.ids != null && selection.ids.length > MAX_RECORD_IDS;
   let blockedReason: string | null = null;
   if (sourceGate.kind === 'blocked') blockedReason = sourceGate.reason;
-  else if (tooMany) {
+  else if (selection.filter) {
+    blockedReason =
+      'Copying the records that match a filter is not offered yet. Select the records, or copy a range of the topic.';
+  } else if (tooMany) {
     blockedReason = `A selection by record takes at most ${MAX_RECORD_IDS.toLocaleString()} records. Copy a range of the topic instead.`;
   }
 

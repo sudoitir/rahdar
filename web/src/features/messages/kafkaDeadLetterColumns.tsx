@@ -6,7 +6,12 @@ import type { Column } from '../../ui/table/index.ts';
 import type { DeadLetterDestination } from './api.ts';
 import { originWords, redrivenWords } from './kafkaDeadLetterWords.ts';
 
-const SOURCE_WORDS = { broker: 'Declared by the broker', operator: 'Mapped by an operator' } as const;
+const SOURCE_WORDS: Readonly<Record<string, string>> = {
+  broker: 'Declared by the broker',
+  operator: 'Mapped by an operator',
+};
+
+const sourceWords = (d: DeadLetterDestination) => SOURCE_WORDS[d.source] ?? d.source;
 
 /** What other features offer on a dead-letter topic's row, such as re-driving it. */
 function RowActions({ clusterId, destination }: Readonly<{ clusterId: string; destination: DeadLetterDestination }>) {
@@ -25,8 +30,8 @@ export function kafkaDeadLetterColumns(clusterId: string): Column<DeadLetterDest
     {
       id: 'source',
       header: 'Named by',
-      accessor: (d) => SOURCE_WORDS[d.source],
-      cell: (d) => createElement(StatusBadge, { tone: 'neutral', children: SOURCE_WORDS[d.source] }),
+      accessor: sourceWords,
+      cell: (d) => createElement(StatusBadge, { tone: 'neutral', children: sourceWords(d) }),
       kind: 'status',
       badge: true,
       priority: 'high',

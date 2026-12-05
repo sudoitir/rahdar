@@ -114,6 +114,7 @@ export const END = (clusterId: string, nodeId: string, nodeName: string, subscri
 export function run(over: Partial<TransferRunView> = {}): TransferRunView {
   return {
     id: 'r1',
+    engine: 'RELAY',
     mode: 'MOVE',
     state: 'PREVIEWED',
     source: END('c1', 'n1', 'node-a', 'orders'),

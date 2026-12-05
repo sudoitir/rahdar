@@ -33,8 +33,6 @@ function sentence(run: Run): string {
   switch (run.state) {
     case 'PREVIEWED':
       return 'Previewed, never started. Nothing has been written to the target.';
-    case 'QUEUED':
-      return 'Queued. It starts as soon as the run has a turn.';
     case 'RUNNING':
       return `Running. ${plural(run.copied, 'record')} copied so far.`;
     case 'DONE':
@@ -47,6 +45,8 @@ function sentence(run: Run): string {
       return `Interrupted before it finished. ${plural(run.copied, 'record')} are copied.${run.resumable ? ' Resume continues from the last batch the target acknowledged.' : ''}`;
     case 'FAILED':
       return `Failed. ${plural(run.copied, 'record')} were copied before it stopped.`;
+    default:
+      return `${logStateWords(run.state).text}.`;
   }
 }
 

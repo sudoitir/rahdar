@@ -223,7 +223,7 @@ describe('LogCopyDialog preview and confirmation', () => {
       }),
       http.post('*/api/v1/clusters/c1/transfers/runs/r1/execute', async ({ request }) => {
         executes.push(await request.json());
-        return HttpResponse.json(logRun({ state: 'QUEUED' }), { status: 202 });
+        return HttpResponse.json(logRun({ state: 'RUNNING' }), { status: 202 });
       }),
     );
     const user = userEvent.setup();

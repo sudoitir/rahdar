@@ -38,6 +38,8 @@ export function stateWords(state: TransferState): { text: string; tone: Tone } {
       return { text: 'Previewed, never started', tone: undefined };
     case 'RUNNING':
       return { text: 'Running', tone: undefined };
+    case 'DONE':
+      return { text: 'Done', tone: undefined };
     case 'WAITING_FOR_CAPACITY':
       return { text: 'Waiting for the target to have room', tone: 'warning' };
     case 'RETURNING':
@@ -62,8 +64,6 @@ export function logStateWords(state: LogState): { text: string; tone: Tone } {
   switch (state) {
     case 'PREVIEWED':
       return { text: 'Previewed, never started', tone: undefined };
-    case 'QUEUED':
-      return { text: 'Queued', tone: undefined };
     case 'RUNNING':
       return { text: 'Running', tone: undefined };
     case 'PARTIAL':
@@ -76,6 +76,9 @@ export function logStateWords(state: LogState): { text: string; tone: Tone } {
       return { text: 'Done', tone: undefined };
     case 'FAILED':
       return { text: 'Failed', tone: 'danger' };
+    default:
+      // A log run never ends in a relay run's states; the view's type still lists them.
+      return stateWords(state);
   }
 }
 
@@ -87,7 +90,7 @@ export const runStateWords = (run: AnyTransferRun) =>
 export const PURPOSE: Record<LogTransferRunView['purpose'], string> = { COPY: 'Copy', REDRIVE: 'Re-drive' };
 
 export const ACTIVE = new Set<TransferState>(['RUNNING', 'WAITING_FOR_CAPACITY', 'RETURNING']);
-export const LOG_ACTIVE = new Set<LogState>(['QUEUED', 'RUNNING']);
+export const LOG_ACTIVE = new Set<LogState>(['RUNNING']);
 
 /** Whether this run parks messages in a staging subscription: a move between two nodes. */
 export const stages = (run: TransferRunView) => run.mode === 'MOVE' && !run.sameNode;
