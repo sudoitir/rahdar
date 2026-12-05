@@ -16,7 +16,7 @@ Pick the smallest harness that does the job. Most tasks need neither agents nor 
 | Review, adversarial check | `reviewer` | Opus | low |
 | Implement a settled task | `implementer` | Sonnet | medium |
 | Run checks, report pass/fail | `verifier` | Sonnet | low |
-| Exploration, search, reading many files, other low-end jobs | `explorer` (in `~/.claude/agents`) | Haiku | n/a |
+| Exploration, search, reading many files, other low-end jobs | `explorer` (`.claude/agents/explorer.md`) | Haiku | n/a |
 
 - The session runs on Opus at medium. Every subagent takes its model from the table, never from
   `CLAUDE_CODE_SUBAGENT_MODEL`: that variable overrides every agent's `model` frontmatter, so never set it.
