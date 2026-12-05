@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.NodeOutcome;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.openbroker.access.Assessment;
+import io.github.sudoitir.openbroker.access.Capability;
 import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.openbroker.kafka.KafkaOptions;
 import io.github.sudoitir.openbroker.model.NodeDescription;
@@ -64,6 +65,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -91,6 +93,22 @@ class KafkaRegistrar implements ClusterRegistrar {
     private static final String CLUSTER_VERSION = "kafka.cluster_version";
     private static final String CLUSTER_MODE = "kafka.cluster_mode";
     private static final String QUORUM_CAPABILITY = "kafka.quorum";
+
+    /** The reason a record cannot be moved or deleted on a Kafka log (also the `append-only` problem). */
+    public static final String APPEND_ONLY_REASON =
+            "A Kafka log is append-only: a record cannot be removed from it, so it cannot be moved or deleted."
+                    + " Copy it to another topic instead.";
+
+    /** Routing is a feature of other systems, so on Kafka it is not applicable, which is not unavailable. */
+    private static final AccessFinding ROUTING_NOT_APPLICABLE = new AccessFinding(
+            "routing",
+            "UNAVAILABLE",
+            "Routing (diverts and bridges) does not exist on Kafka: a topic is a partitioned log and"
+                    + " consumers choose what they read.",
+            null,
+            null,
+            false);
+
     private static final String ENDPOINT = "kafka.endpoint";
     private static final String REACH_FAILURE = "kafka.reach_failure";
     private static final String QUORUM_VOTER = "kafka.quorum_voter";
@@ -369,8 +387,10 @@ class KafkaRegistrar implements ClusterRegistrar {
                 versionText,
                 kraft ? "KRaft" : "ZooKeeper",
                 scan.version.isPresent() && !versionText.startsWith("at least"));
-        List<AccessFinding> access = report.access().assessments().entrySet().stream()
-                .map(e -> finding(e.getKey().id(), e.getValue()))
+        List<AccessFinding> access = Stream.concat(
+                        report.access().assessments().entrySet().stream()
+                                .map(e -> finding(e.getKey().id(), e.getValue())),
+                        Stream.of(ROUTING_NOT_APPLICABLE))
                 .sorted(Comparator.comparing(AccessFinding::capability))
                 .toList();
         ConnectionCheck view = new ConnectionCheck(
@@ -502,10 +522,12 @@ class KafkaRegistrar implements ClusterRegistrar {
     }
 
     private static AccessFinding finding(String capability, Assessment assessment) {
+        boolean appendOnly =
+                capability.equals(Capability.MOVE_MESSAGES.id()) || capability.equals(Capability.DELETE_MESSAGES.id());
         return new AccessFinding(
                 capability,
                 assessment.status().name(),
-                assessment.reason(),
+                appendOnly ? APPEND_ONLY_REASON : assessment.reason(),
                 assessment.remedy().map(Remedy::snippet).orElse(null),
                 assessment
                         .remedy()
