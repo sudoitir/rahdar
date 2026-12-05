@@ -31,9 +31,9 @@ else
 fi
 export RAHDAR="http://127.0.0.1:$port"
 
-# The Dashboard's states at every desktop width and a tablet, light and dark, with axe and the layout checks.
+# The Dashboard (area shell) and the estate's pages, in every state, at every desktop width and a tablet, light and dark, with axe and the layout checks.
 if [ -z "${SKIP_SWEEP:-}" ]; then
-  npm --prefix web run sweep -- --label "$label" --only estate --widths 1920,1440,1280,1024 \
+  npm --prefix web run sweep -- --label "$label" --only "${SWEEP_ONLY:-shell,estate}" --widths 1920,1440,1280,1024 \
     || echo "the sweep reported failures: see $out/sweep/report.json"
 fi
 

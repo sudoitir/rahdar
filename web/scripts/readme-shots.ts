@@ -141,8 +141,23 @@ async function main() {
           await settle(page);
         }
         if (shot.section) {
-          const heading = page.getByRole('heading', { name: shot.section, exact: true }).first();
-          await heading.evaluate("(el) => el.scrollIntoView({ block: 'start' })");
+          // The shell scrolls its main region, not the window: the heading's nearest scrolling ancestor is moved
+          // so the heading sits at the top, and a shot that did not move fails instead of repeating the top.
+          const moved = await page.evaluate(`((name) => {
+            const heading = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')]
+              .find((el) => el.textContent.trim() === name && el.getClientRects().length > 0);
+            if (!heading) return -1;
+            let box = heading.parentElement;
+            while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) {
+              box = box.parentElement;
+            }
+            const scroller = box ?? document.scrollingElement;
+            const top = heading.getBoundingClientRect().top - (box ? box.getBoundingClientRect().top : 0);
+            scroller.scrollTop += top - 16;
+            return scroller.scrollTop;
+          })(${JSON.stringify(shot.section)})`);
+          if (typeof moved !== 'number' || moved <= 0)
+            throw new Error(`could not scroll to the heading ${shot.section}`);
           await page.waitForTimeout(800);
         } else {
           await page.evaluate('window.scrollTo(0, 0)');
