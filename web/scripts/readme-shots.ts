@@ -41,19 +41,13 @@ const SETS: Record<string, Shot[]> = {
     { id: 'dashboard-trends', route: 'home', section: 'Throughput' },
     { id: 'dashboard-clusters', route: 'home', section: 'Clusters by system' },
     { id: 'subscriptions', route: 'subscriptions', scene: 'backlog-drawer' },
+    { id: 'rabbitmq-queues', route: 'subscriptions', scene: 'queue-panel' },
     { id: 'kafka-group', route: 'group-lagging' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
     { id: 'transactions', route: 'transactions', scene: 'abort-dialog' },
     { id: 'register-kafka', route: 'register-kafka', scene: 'live-check' },
-    {
-      id: 'artemis-topology',
-      route: 'topology',
-      // One node chosen, so the picture shows the panel that says what that broker is, in words.
-      before: async (page) => {
-        await page.locator('.react-flow__node button').first().click();
-        await page.getByRole('heading', { name: 'Its pair' }).waitFor({ timeout: 10_000 });
-      },
-    },
+    { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
+    { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
   ],
   home: [
     { id: 'dashboard', route: 'home' },
@@ -64,18 +58,11 @@ const SETS: Record<string, Shot[]> = {
     { id: 'reset-blocked', route: 'group-active', scene: 'reset-blocked-by-members' },
     { id: 'reset-preview', route: 'group-lagging', scene: 'reset-preview-latest' },
     { id: 'reset-held', route: 'group-lagging', scene: 'reset-held-stub' },
-    { id: 'cluster', route: 'cluster' },
+    { id: 'cluster', route: 'landing-artemis' },
+    { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
     { id: 'truncate', route: 'destinations', scene: 'truncate-preview' },
     { id: 'register', route: 'register-kafka', scene: 'checked-stub' },
-    {
-      id: 'artemis-topology',
-      route: 'topology',
-      // One node chosen, so the picture shows the panel that says what that broker is, in words.
-      before: async (page) => {
-        await page.locator('.react-flow__node button').first().click();
-        await page.getByRole('heading', { name: 'Its pair' }).waitFor({ timeout: 10_000 });
-      },
-    },
+    { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
     { id: 'artemis-queues', route: 'subscriptions', path: '/clusters/:cluster/subscriptions?sort=-backlog' },
   ],
 };
@@ -119,13 +106,21 @@ async function main() {
   await probe.close();
   const demo = clusters.find((c) => c.name === 'demo')?.id ?? '';
   const events = clusters.find((c) => c.name === 'events')?.id ?? '';
-  const ids = (path: string) => path.replaceAll(':cluster', demo).replaceAll(':kafka', events);
+  const rabbit = clusters.find((c) => c.name === 'rabbit')?.id ?? '';
+  const ids = (path: string) =>
+    path.replaceAll(':cluster', demo).replaceAll(':kafka', events).replaceAll(':rabbit', rabbit);
 
   for (const shot of shots) {
-    const route = ROUTES.find((r) => r.id === shot.route);
-    if (!route) throw new Error(`no sweep route ${shot.route}`);
-    const scene = shot.scene === 'live-check' ? { act: liveCheck } : route.scenes?.find((s) => s.id === shot.scene);
-    if (shot.scene && !scene) throw new Error(`no scene ${shot.scene} on ${shot.route}`);
+    // Route ids repeat across systems (each has its subscriptions page), so the one with the scene is chosen.
+    const candidates = ROUTES.filter((r) => r.id === shot.route);
+    const route = candidates.find((r) => !shot.scene || r.scenes?.some((s) => s.id === shot.scene)) ?? candidates[0];
+    const scene = shot.scene === 'live-check' ? { act: liveCheck } : route?.scenes?.find((s) => s.id === shot.scene);
+    if (!route || (shot.scene && !scene)) {
+      console.log(
+        `FAILED  ${shot.id}: no sweep route ${shot.route}${shot.scene ? ` with the scene ${shot.scene}` : ''}`,
+      );
+      continue;
+    }
     for (const scheme of ['light', 'dark'] as const) {
       const context = await browser.newContext({
         viewport: { width: 1440, height: 900 },

@@ -7,7 +7,7 @@
 #
 # Environment: QA_NAME (default shots), QA_PORT (18480), TRAFFIC_MINUTES (5), LABEL (shots-<date>),
 # QA_REBUILD=1 to build the image again (by default the image an earlier run built is reused), KEEP=1 to leave the
-# stack running at the end. A run that fails leaves the stack up, and the next run carries on from it.
+# stack running at the end, SKIP_SWEEP=1 (with the LABEL of the run that swept) to take only the shots. A run that fails leaves the stack up, and the next run carries on from it.
 set -euo pipefail
 
 dest=${1:-}
@@ -32,8 +32,10 @@ fi
 export RAHDAR="http://127.0.0.1:$port"
 
 # The Dashboard's states at every desktop width and a tablet, light and dark, with axe and the layout checks.
-npm --prefix web run sweep -- --label "$label" --only estate --widths 1920,1440,1280,1024 \
-  || echo "the sweep reported failures: see $out/sweep/report.json"
+if [ -z "${SKIP_SWEEP:-}" ]; then
+  npm --prefix web run sweep -- --label "$label" --only estate --widths 1920,1440,1280,1024 \
+    || echo "the sweep reported failures: see $out/sweep/report.json"
+fi
 
 node --experimental-strip-types web/scripts/readme-shots.ts --set readme --out "$out"
 node --experimental-strip-types web/scripts/readme-shots.ts --set home --out "$out"
@@ -46,7 +48,7 @@ node --experimental-strip-types web/scripts/readme-shots.ts --set readme --only 
 docker compose -p "rahdar-qa-$name" start kafka-2
 
 mkdir -p "$out/sweep"
-cp -R "web/.sweep/$label/." "$out/sweep/"
+if [ -d "web/.sweep/$label" ]; then cp -R "web/.sweep/$label/." "$out/sweep/"; fi
 tar -czf "web/.shots/$label.tgz" -C web/.shots "$label"
 echo "packed web/.shots/$label.tgz"
 if [ -n "$dest" ]; then
