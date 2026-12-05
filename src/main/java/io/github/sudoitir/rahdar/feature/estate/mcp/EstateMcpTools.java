@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.estate.mcp;
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Attention;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EnvironmentRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SystemGroup;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Totals;
@@ -33,6 +34,7 @@ public class EstateMcpTools {
             Attention attention,
             List<SystemGroup> systems,
             int clustersTruncated,
+            List<EnvironmentRef> environments,
             boolean alertingEnabled,
             boolean consumerHealthEnabled) {}
 
@@ -64,6 +66,7 @@ public class EstateMcpTools {
                 o.attention(),
                 systems,
                 o.clustersTruncated(),
+                o.environments(),
                 o.alertingEnabled(),
                 o.consumerHealthEnabled());
     }

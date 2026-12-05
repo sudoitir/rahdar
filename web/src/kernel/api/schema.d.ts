@@ -3060,6 +3060,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/estate/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["series"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/estate/overview": {
         parameters: {
             query?: never;
@@ -8631,6 +8647,98 @@ export interface components {
             /** @description Every operation type the gate covers, ordered by type. */
             items: components["schemas"]["GatedOperationInfo"][];
         };
+        ClusterSeries: {
+            cluster: components["schemas"]["EstateClusterRef"];
+            /**
+             * Format: double
+             * @description The mean over the buckets that have a value.
+             */
+            mean: number;
+            points: components["schemas"]["SeriesPoint"][];
+        };
+        EstateClusterRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The name of the system the cluster runs. */
+            system: string;
+        };
+        EstateMetricSeries: {
+            /** @description The metric's name, as the cluster metrics name it. */
+            metric: string;
+            /** @enum {string} */
+            kind: "RATE" | "GAUGE";
+            unit: string;
+            /** @enum {string} */
+            accuracy: "EXACT" | "ESTIMATE" | "UNAVAILABLE";
+            reason?: string | null;
+            /** @description The sum over the clusters included, per bucket. */
+            total: components["schemas"]["SeriesPoint"][];
+            /** @description The same sum over the window before this one, at its own times. */
+            previous: components["schemas"]["SeriesPoint"][];
+            /**
+             * Format: double
+             * @description The share of this window's buckets that hold a value.
+             */
+            coverage: number;
+            /**
+             * Format: double
+             * @description The share of the previous window's buckets that do.
+             */
+            previousCoverage: number;
+            /** @description At most five clusters, by mean, largest first. */
+            top: components["schemas"]["ClusterSeries"][];
+            /** @description The other included clusters, summed; null when there are none. */
+            others?: components["schemas"]["OthersSeries"] | null;
+            /** @description At most twenty clusters left out, and why. */
+            leftOut: components["schemas"]["LeftOut"][];
+            /**
+             * Format: int32
+             * @description How many more were left out than the list holds.
+             */
+            leftOutTruncated: number;
+        };
+        EstateSeries: {
+            /** @enum {string} */
+            range: "15m" | "1h" | "6h" | "24h" | "7d";
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description The end of the newest complete bucket.
+             */
+            to: string;
+            /** Format: int32 */
+            stepSeconds: number;
+            adjusted: boolean;
+            adjustedReason?: string | null;
+            /**
+             * Format: int32
+             * @description The clusters the series considered.
+             */
+            clusters: number;
+            metrics: components["schemas"]["EstateMetricSeries"][];
+        };
+        LeftOut: {
+            cluster: components["schemas"]["EstateClusterRef"];
+            /** @enum {string} */
+            cause: "WITHHELD" | "NOT_REPORTED" | "NO_SAMPLES" | "UNREADABLE" | "BEYOND_LIMIT";
+            reason: string;
+        };
+        OthersSeries: {
+            /**
+             * Format: int32
+             * @description How many clusters are summed here.
+             */
+            clusters: number;
+            points: components["schemas"]["SeriesPoint"][];
+        };
+        SeriesPoint: {
+            /** Format: date-time */
+            ts: string;
+            /** Format: double */
+            value: number;
+        };
         Attention: {
             items: components["schemas"]["AttentionItem"][];
             /**
@@ -8652,6 +8760,11 @@ export interface components {
             words: string;
             /** Format: date-time */
             since?: string | null;
+            /**
+             * @description How `since` was learnt; null when `since` is.
+             * @enum {string|null}
+             */
+            sinceKind?: "EXACT" | "FIRST_SEEN" | null;
             target: components["schemas"]["Target"];
         };
         ClusterRow: {
@@ -8662,7 +8775,15 @@ export interface components {
             environmentId?: string | null;
             /** @enum {string} */
             health: "OK" | "DEGRADED" | "CRITICAL" | "UNKNOWN";
+            /** @description The first of the health notes. */
             healthCause?: string | null;
+            /** @description Why the cluster is not healthy, most severe first; at most five, empty when healthy. */
+            healthNotes: string[];
+            /**
+             * Format: int32
+             * @description How many more notes there were than the list holds.
+             */
+            healthNotesTruncated: number;
             /** @enum {string} */
             reachability: "NEVER_CONTACTED" | "UNREACHABLE" | "PARTIAL" | "REACHABLE";
             /** Format: date-time */
@@ -8670,8 +8791,8 @@ export interface components {
             freshness: components["schemas"]["Freshness"];
             nodes: components["schemas"]["NodeCount"];
             backlog: components["schemas"]["Measure"];
-            /** Format: int64 */
-            inFlight?: number | null;
+            /** @description Unavailable with a reason where the system does not report it. */
+            inFlight: components["schemas"]["Measure"];
             /** Format: int64 */
             consumers?: number | null;
             /**
@@ -8694,12 +8815,25 @@ export interface components {
             count?: number | null;
             reason?: string | null;
         };
-        EstateClusterRef: {
+        EnvironmentRef: {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @description The name of the system the cluster runs. */
-            system: string;
+        };
+        FiringTotal: {
+            /** @enum {string} */
+            state: "OK" | "OFF" | "WITHHELD";
+            /**
+             * Format: int64
+             * @description Null unless the state is OK.
+             */
+            count?: number | null;
+            /**
+             * Format: int32
+             * @description How many clusters have at least one; null unless the state is OK.
+             */
+            clusters?: number | null;
+            reason?: string | null;
         };
         Freshness: {
             /**
@@ -8710,6 +8844,18 @@ export interface components {
             /** @enum {string} */
             state: "LIVE" | "STALE" | "UNAVAILABLE";
             reason?: string | null;
+        };
+        HealthCounts: {
+            /** Format: int32 */
+            ok: number;
+            /** Format: int32 */
+            degraded: number;
+            /** Format: int32 */
+            critical: number;
+            /** Format: int32 */
+            unknown: number;
+            /** Format: int32 */
+            unreachable: number;
         };
         Measure: {
             /** Format: int64 */
@@ -8725,6 +8871,15 @@ export interface components {
             /** Format: int32 */
             reachable: number;
         };
+        NodeTotals: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            reachable: number;
+            /** @enum {string} */
+            accuracy: "EXACT" | "ESTIMATE" | "UNAVAILABLE";
+            reason?: string | null;
+        };
         Overview: {
             /** Format: date-time */
             asOf: string;
@@ -8739,6 +8894,8 @@ export interface components {
              * @description Clusters beyond the 200 rows.
              */
             clustersTruncated: number;
+            /** @description The environments of the clusters listed. */
+            environments: components["schemas"]["EnvironmentRef"][];
             attention: components["schemas"]["Attention"];
             topBacklogs: components["schemas"]["TopBacklogs"];
             stalled: components["schemas"]["Stalled"];
@@ -8750,7 +8907,7 @@ export interface components {
         };
         Rate: {
             /** @enum {string} */
-            state: "OK" | "INSUFFICIENT" | "RESTRICTED" | "UNAVAILABLE";
+            state: "OK" | "INSUFFICIENT" | "RESTRICTED" | "UNAVAILABLE" | "NOT_REPORTED";
             reason?: string | null;
             /** Format: int32 */
             windowSeconds: number;
@@ -8828,9 +8985,14 @@ export interface components {
              * @description The clusters the caller may see.
              */
             clusters: number;
+            /** @description Over every cluster the caller may see, not only the rows listed. */
+            health: components["schemas"]["HealthCounts"];
+            nodes: components["schemas"]["NodeTotals"];
             backlog: components["schemas"]["Measure"];
             inFlight: components["schemas"]["Measure"];
             consumers: components["schemas"]["Measure"];
+            deadLetters: components["schemas"]["Measure"];
+            firingAlerts: components["schemas"]["FiringTotal"];
         };
         FindItem: {
             /** @enum {string} */
@@ -11319,6 +11481,11 @@ export interface components {
             clusterId?: string | null;
             /** Format: int64 */
             firing: number;
+            /**
+             * Format: date-time
+             * @description When the earliest open firing started; null when the caller sees only some of them
+             */
+            since?: string | null;
         };
         PagedViewClusterFiringCountView: {
             data: components["schemas"]["ClusterFiringCountView"][];
@@ -26976,6 +27143,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GatedOperationListView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    series: {
+        parameters: {
+            query?: {
+                range?: "15m" | "1h" | "6h" | "24h" | "7d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EstateSeries"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -235,6 +236,12 @@ public class MetricSamples {
      */
     public List<ClusterBucket> gaugeTotalByCluster(
             Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step) {
+        return gaugeTotalByCluster(clusterIds, metric, from, to, step, null);
+    }
+
+    /** As {@link #gaugeTotalByCluster(Collection, String, Instant, Instant, Duration)}; the statement gives up after {@code timeout}. */
+    public List<ClusterBucket> gaugeTotalByCluster(
+            Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step, Duration timeout) {
         if (clusterIds.isEmpty()) {
             return List.of();
         }
@@ -266,14 +273,15 @@ public class MetricSamples {
                 """;
         MapSqlParameterSource p = clusterParams(clusterIds, metric, from, to, step)
                 .addValue("fallbackSeconds", (double) lookback().toSeconds());
-        return jdbc.query(
-                sql,
-                p,
-                (rs, i) -> new ClusterBucket(
-                        rs.getObject(CLUSTER_ID, UUID.class),
-                        metric,
-                        rs.getTimestamp(BUCKET).toInstant(),
-                        rs.getDouble("v")));
+        return template(timeout)
+                .query(
+                        sql,
+                        p,
+                        (rs, i) -> new ClusterBucket(
+                                rs.getObject(CLUSTER_ID, UUID.class),
+                                metric,
+                                rs.getTimestamp(BUCKET).toInstant(),
+                                rs.getDouble("v")));
     }
 
     /**
@@ -283,6 +291,17 @@ public class MetricSamples {
      */
     public List<ClusterBucket> rateSeriesByCluster(
             Collection<UUID> clusterIds, Collection<String> metrics, Instant from, Instant to, Duration step) {
+        return rateSeriesByCluster(clusterIds, metrics, from, to, step, null);
+    }
+
+    /** As {@link #rateSeriesByCluster(Collection, Collection, Instant, Instant, Duration)}; the statement gives up after {@code timeout}. */
+    public List<ClusterBucket> rateSeriesByCluster(
+            Collection<UUID> clusterIds,
+            Collection<String> metrics,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout) {
         if (clusterIds.isEmpty() || metrics.isEmpty()) {
             return List.of();
         }
@@ -301,14 +320,25 @@ public class MetricSamples {
                 """;
         MapSqlParameterSource p =
                 clusterParams(clusterIds, null, from, to, step).addValue("metrics", metrics);
-        return jdbc.query(
-                sql,
-                p,
-                (rs, i) -> new ClusterBucket(
-                        rs.getObject(CLUSTER_ID, UUID.class),
-                        rs.getString("metric"),
-                        rs.getTimestamp(BUCKET).toInstant(),
-                        rs.getDouble("v")));
+        return template(timeout)
+                .query(
+                        sql,
+                        p,
+                        (rs, i) -> new ClusterBucket(
+                                rs.getObject(CLUSTER_ID, UUID.class),
+                                rs.getString("metric"),
+                                rs.getTimestamp(BUCKET).toInstant(),
+                                rs.getDouble("v")));
+    }
+
+    /** The template, or one over the same pool whose statements give up after {@code timeout}. */
+    private NamedParameterJdbcTemplate template(Duration timeout) {
+        if (timeout == null) {
+            return jdbc;
+        }
+        JdbcTemplate bounded = new JdbcTemplate(jdbc.getJdbcTemplate().getDataSource());
+        bounded.setQueryTimeout((int) Math.max(1, timeout.toSeconds()));
+        return new NamedParameterJdbcTemplate(bounded);
     }
 
     private MapSqlParameterSource clusterParams(

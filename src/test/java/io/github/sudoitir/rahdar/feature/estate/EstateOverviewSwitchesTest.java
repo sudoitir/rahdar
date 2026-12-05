@@ -7,13 +7,16 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.StalledRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealthService;
 import io.github.sudoitir.rahdar.kernel.approval.Approvals;
@@ -23,6 +26,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
@@ -72,10 +76,15 @@ class EstateOverviewSwitchesTest {
                         null,
                         ClusterHealth.Level.OK,
                         null,
+                        List.of(),
+                        0,
+                        now,
                         new ClusterReach(ClusterReach.ReachState.REACHABLE, now, 1, 1),
                         List.of(),
                         now,
                         false,
+                        true,
+                        true,
                         true,
                         List.of(),
                         List.of(new StalledRow("q/1", "orders", Verdict.STALLED, "No consumer takes it.", 5, 1)),
@@ -93,8 +102,16 @@ class EstateOverviewSwitchesTest {
     }
 
     private Overview overview(AlertService alerts, ConsumerHealthService health) {
+        EstateScope scope = new EstateScope(directory, digests, permissions, provider(alerts));
         return new EstateOverviewService(
-                        directory, digests, permissions, access, provider(alerts), provider(health), approvals, audit)
+                        scope,
+                        mock(ClusterEnvironmentIndex.class),
+                        permissions,
+                        access,
+                        provider(alerts),
+                        provider(health),
+                        approvals,
+                        audit)
                 .overview();
     }
 
@@ -119,6 +136,46 @@ class EstateOverviewSwitchesTest {
         assertThat(o.alertingEnabled()).isTrue();
         assertThat(row(o).firingAlerts()).isEqualTo(3);
         assertThat(o.attention().items()).anyMatch(i -> i.kind() == AttentionKind.ALERT);
+    }
+
+    @Test
+    void withAlertingOffTheFiringTotalSaysOffAndNeverReadsAsZero() {
+        Overview o = overview(null, healthService);
+
+        assertThat(o.totals().firingAlerts().state()).isEqualTo(FiringState.OFF);
+        assertThat(o.totals().firingAlerts().count()).isNull();
+    }
+
+    @Test
+    void theFiringTotalCountsTheInstallationsOwnAlertsAndNamesTheClustersThatFire() {
+        when(alertService.firingCounts())
+                .thenReturn(List.of(
+                        new ClusterFiringCountView(id, 3, Instant.parse("2026-12-05T10:00:00Z")),
+                        new ClusterFiringCountView(null, 2, Instant.parse("2026-12-05T09:00:00Z"))));
+
+        Overview o = overview(alertService, healthService);
+
+        assertThat(o.totals().firingAlerts().state()).isEqualTo(FiringState.OK);
+        assertThat(o.totals().firingAlerts().count()).isEqualTo(5);
+        assertThat(o.totals().firingAlerts().clusters()).isEqualTo(1);
+        assertThat(o.attention().items())
+                .filteredOn(i -> i.kind() == AttentionKind.ALERT)
+                .singleElement()
+                .satisfies(i -> {
+                    assertThat(i.since()).isEqualTo(Instant.parse("2026-12-05T10:00:00Z"));
+                    assertThat(i.sinceKind()).isEqualTo(SinceKind.EXACT);
+                });
+    }
+
+    @Test
+    void aCallerWhoReadsNoAlertsGetsAWithheldFiringTotal() {
+        when(access.holds(eq(id), eq(AlertPermissions.ALERT_READ))).thenReturn(false);
+        when(alertService.firingCounts()).thenReturn(List.of());
+
+        Overview o = overview(alertService, healthService);
+
+        assertThat(o.totals().firingAlerts().state()).isEqualTo(FiringState.WITHHELD);
+        assertThat(o.totals().firingAlerts().count()).isNull();
     }
 
     @Test

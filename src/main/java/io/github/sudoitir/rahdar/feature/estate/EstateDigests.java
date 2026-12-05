@@ -56,7 +56,11 @@ public class EstateDigests {
     public static final Duration RATE_WINDOW = Duration.ofHours(1);
     public static final Duration RATE_STEP = Duration.ofMinutes(2);
 
+    /** The most health notes a digest keeps; the rest are counted. */
+    public static final int MAX_NOTES = 5;
+
     private static final String ENQUEUED = MetricKeys.ENQUEUED.name();
+    private static final String IN_FLIGHT = MetricKeys.IN_FLIGHT.name();
 
     /** One subscription of a cluster as the cache holds it. */
     public record SubscriptionRow(
@@ -80,6 +84,12 @@ public class EstateDigests {
      * @param stale whether that reading is older than twice the slowest scrape interval
      * @param rate the one-hour series of messages added, or null when it could not be read
      * @param emptyIsKnown whether no subscription at all is an answer rather than a first read not yet done
+     * @param healthNotes why the cluster is not healthy, most severe first, at most {@link #MAX_NOTES}
+     * @param healthNotesTruncated how many more notes there were
+     * @param healthSince when this replica first saw the cluster at its current level and reachability: a lower
+     *     bound, reset by a restart and different on each replica
+     * @param reportsAdded whether the cluster's system reports messages added
+     * @param reportsInFlight whether the cluster's system reports messages in flight
      */
     public record Digest(
             UUID clusterId,
@@ -90,11 +100,16 @@ public class EstateDigests {
             String failure,
             ClusterHealth.Level health,
             String healthCause,
+            List<String> healthNotes,
+            int healthNotesTruncated,
+            Instant healthSince,
             ClusterReach reach,
             List<SubscriptionRow> subscriptions,
             Instant asOf,
             boolean stale,
             boolean emptyIsKnown,
+            boolean reportsAdded,
+            boolean reportsInFlight,
             List<Bucket> rate,
             List<StalledRow> stalled,
             DeadLetterCache.Entry deadLetters) {
@@ -105,6 +120,9 @@ public class EstateDigests {
     }
 
     private record Held(CompletableFuture<Digest> digest, long freshUntil) {}
+
+    /** The level and reachability a cluster was last seen at, and when this replica first saw them. */
+    private record SeenAt(ClusterHealth.Level level, ClusterReach.ReachState reach, Instant since) {}
 
     private final ClusterDirectory directory;
     private final ClusterKinds kinds;
@@ -117,6 +135,9 @@ public class EstateDigests {
     private final ScrapeProperties scrape;
 
     private final ConcurrentMap<UUID, Held> held = new ConcurrentHashMap<>();
+
+    /** In memory only (ADR-0242): pruned to the registered clusters, and reset when a cluster's level changes. */
+    private final ConcurrentMap<UUID, SeenAt> healthSince = new ConcurrentHashMap<>();
 
     /** The cluster's digest, shared with every request within {@link #TTL}; concurrent requests wait for one build. */
     public Digest of(RegisteredCluster cluster) {
@@ -152,6 +173,18 @@ public class EstateDigests {
     /** Drops what is kept for clusters that are no longer registered. */
     public void retainOnly(Collection<UUID> registered) {
         held.keySet().retainAll(registered);
+        healthSince.keySet().retainAll(registered);
+    }
+
+    /** When this replica first saw the cluster at this level and reachability; a change of either starts it again. */
+    Instant sinceOf(UUID id, ClusterHealth.Level level, ClusterReach.ReachState reach, Instant now) {
+        return healthSince
+                .compute(
+                        id,
+                        (k, seen) -> seen != null && seen.level() == level && seen.reach() == reach
+                                ? seen
+                                : new SeenAt(level, reach, now))
+                .since();
     }
 
     private Digest buildWithoutCaller(RegisteredCluster cluster) {
@@ -174,11 +207,16 @@ public class EstateDigests {
                 failure,
                 ClusterHealth.Level.UNKNOWN,
                 null,
+                List.of(),
+                0,
+                null,
                 new ClusterReach(ClusterReach.ReachState.NEVER_CONTACTED, null, 0, 0),
                 List.of(),
                 null,
                 false,
                 false,
+                true,
+                true,
                 null,
                 List.of(),
                 new DeadLetterCache.Entry(Map.of(), null, null, false));
@@ -190,11 +228,13 @@ public class EstateDigests {
         List<ClusterNode> nodeRows = directory.nodes(id);
         ClusterReach reach = ClusterReach.of(nodeRows);
         ClusterHealth.Level level = ClusterHealth.Level.UNKNOWN;
-        String cause = null;
+        List<String> notes = List.of();
+        int notesTruncated = 0;
         try {
             ClusterHealth health = clusterService.healthFor(id);
             level = health.level();
-            cause = health.notes().isEmpty() ? null : health.notes().getFirst();
+            notes = health.notes().stream().limit(MAX_NOTES).toList();
+            notesTruncated = Math.max(0, health.notes().size() - MAX_NOTES);
         } catch (RuntimeException e) {
             log.debug("Health of cluster {} not judged: {}", id, e.toString());
         }
@@ -222,11 +262,14 @@ public class EstateDigests {
                 && reach.state() != ClusterReach.ReachState.NEVER_CONTACTED
                 && cluster.getCreatedAt() != null
                 && cluster.getCreatedAt().isBefore(now.minus(staleAfter));
+        boolean reportsAdded = kinds.reports(id, ENQUEUED);
         List<Bucket> rate = null;
-        try {
-            rate = samples.rateSeries(id, ENQUEUED, null, now.minus(RATE_WINDOW), now, RATE_STEP);
-        } catch (RuntimeException e) {
-            log.debug("Rate of cluster {} not read: {}", id, e.toString());
+        if (reportsAdded) {
+            try {
+                rate = samples.rateSeries(id, ENQUEUED, null, now.minus(RATE_WINDOW), now, RATE_STEP);
+            } catch (RuntimeException e) {
+                log.debug("Rate of cluster {} not read: {}", id, e.toString());
+            }
         }
         List<StalledRow> stalled = List.of();
         try {
@@ -249,12 +292,17 @@ public class EstateDigests {
                 now,
                 null,
                 level,
-                cause,
+                notes.isEmpty() ? null : notes.getFirst(),
+                notes,
+                notesTruncated,
+                sinceOf(id, level, reach.state(), now),
                 reach,
                 slim,
                 asOf,
                 stale,
                 emptyIsKnown,
+                reportsAdded,
+                kinds.reports(id, IN_FLIGHT),
                 rate,
                 stalled,
                 deadLetters.of(id));

@@ -14,6 +14,7 @@
             "kernel.audit",
             "kernel.audit :: web",
             "kernel.gate",
+            "kernel.lifecycle",
             "kernel.core",
             "kernel.plugin",
             "kernel.security",
