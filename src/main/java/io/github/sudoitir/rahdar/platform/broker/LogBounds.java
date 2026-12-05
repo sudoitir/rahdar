@@ -16,7 +16,13 @@ import java.util.UUID;
 public interface LogBounds extends SystemExtension {
 
     /** The first offset still in the partition, and the one after its last. */
-    record Bounds(long start, long end) {}
+    record Bounds(long start, long end, boolean estimated) {
+
+        /** Bounds the system reports exactly. */
+        public Bounds(long start, long end) {
+            this(start, end, false);
+        }
+    }
 
     Bounds of(UUID clusterId, ResourceId log, int partition);
 

@@ -137,7 +137,13 @@ public final class MessageViews {
             UUID ticket,
 
             @Schema(requiredMode = REQUIRED, description = "The partitions followed, each from its end offset.")
-            List<Integer> partitions) {}
+            List<Integer> partitions,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when the end Follow starts from is an estimate, as on a RabbitMQ 4.x stream"
+                            + " that reports no committed offset.")
+            boolean endEstimated) {}
 
     /** What to follow. */
     public record LogTailRequest(

@@ -61,7 +61,9 @@ class RabbitMqLogBounds implements LogBounds {
             Optional<Long> start = start(cluster, log);
             long end = end(stream, start);
             long first = start.orElse(end);
-            return new Bounds(Math.min(first, end), end);
+            // With no committed offset (RabbitMQ 4.x) the end is the start plus a sampled count: an estimate.
+            boolean estimated = stream.attributes().raw(COMMITTED_OFFSET).isEmpty();
+            return new Bounds(Math.min(first, end), end, estimated);
         } catch (BrokerException e) {
             throw BrokerFailures.translate(e);
         }

@@ -122,7 +122,10 @@ public class LogTails {
             throw new IllegalStateException(e);
         }
         UUID id = tickets.issue(clusterId, KIND, payload, tickets.currentOwner());
-        return new LogTailTicketView(id, new ArrayList<>(next.keySet()));
+        boolean estimated = partitions.entrySet().stream()
+                .filter(e -> next.containsKey(e.getKey()))
+                .anyMatch(e -> e.getValue().estimated());
+        return new LogTailTicketView(id, new ArrayList<>(next.keySet()), estimated);
     }
 
     /**
