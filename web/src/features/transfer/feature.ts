@@ -11,13 +11,15 @@ import { TransferSubscriptionMessages } from './rowActions.tsx';
 const runsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'transfers',
-  component: lazyFeatureView('transfer', () => import('./TransfersView.tsx'), 'TransfersView', 'artemis'),
+  component: lazyFeatureView('transfer', () => import('./TransfersView.tsx'), 'TransfersView', { view: 'transfers' }),
 });
 
 const runRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'transfers/$runId',
-  component: lazyFeatureView('transfer', () => import('./TransferRunView.tsx'), 'TransferRunView', 'artemis'),
+  component: lazyFeatureView('transfer', () => import('./TransferRunView.tsx'), 'TransferRunView', {
+    view: 'transfers',
+  }),
 });
 
 /** Move or copy messages to a subscription on another node or another cluster, as a resumable run (ADR-0097). */
@@ -32,7 +34,7 @@ export const transferFeature = defineFeature({
       label: 'Transfers',
       icon: IconTransfer,
       path: 'transfers',
-      system: 'artemis',
+      view: 'transfers',
       hotkey: 'x',
       permission: 'message:read',
     },

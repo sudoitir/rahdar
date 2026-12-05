@@ -62,7 +62,9 @@ const messagesRoute = createRoute({
 const deadLettersRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'dead-letters',
-  component: lazyFeatureView('messages', () => import('./DeadLettersView.tsx'), 'DeadLettersView', 'artemis'),
+  component: lazyFeatureView('messages', () => import('./DeadLettersView.tsx'), 'DeadLettersView', {
+    view: 'dead-letters',
+  }),
 });
 
 /** Browsing, sending, moving and deleting messages, and the dead-letter view. */
@@ -77,7 +79,7 @@ export const messagesFeature = defineFeature({
       label: 'Dead letters',
       icon: IconAlertTriangle,
       path: 'dead-letters',
-      system: 'artemis',
+      view: 'dead-letters',
       hotkey: 'd',
       permission: 'message:read',
     },

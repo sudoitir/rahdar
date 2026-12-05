@@ -32,6 +32,7 @@ function cluster(id: string, name: string, over: Partial<ClusterSummary> = {}): 
     environmentId: null,
     system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
     kinds: [],
+    views: [],
     ...over,
   };
 }

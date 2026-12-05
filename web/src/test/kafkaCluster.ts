@@ -29,6 +29,7 @@ export function mockKafkaCluster(permissions: string[] = ['*']) {
             environmentId: null,
             system: KAFKA_SYSTEM,
             kinds: KAFKA_KINDS,
+            views: ['dead-letters', 'transfers'],
           },
         ]),
       ),
@@ -42,6 +43,7 @@ export function mockKafkaCluster(permissions: string[] = ['*']) {
         description: null,
         system: KAFKA_SYSTEM,
         kinds: KAFKA_KINDS,
+        views: ['dead-letters', 'transfers'],
         topology: { clusterId: 'k1', nodes: [] },
         capabilities: {
           managementRead: AVAILABLE,

@@ -65,7 +65,10 @@ export function CapabilityLedger({
     key: f.capability,
     label: f.capability,
     cap: { status: f.status, reason: f.reason },
-    word: statusWord('managementRead', { status: f.status, reason: f.reason }),
+    // Not applicable is a fact about the system, not a gap in the connection: it is never worded as unavailable.
+    word: f.applicable
+      ? statusWord('managementRead', { status: f.status, reason: f.reason })
+      : { text: 'Not applicable' },
   }));
   const rows: Row[] =
     own.length > 0

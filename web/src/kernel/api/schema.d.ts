@@ -5808,6 +5808,8 @@ export interface components {
             snippet?: string | null;
             /** @description The driver's remedy, with its media type, where it gives one. */
             remedy?: components["schemas"]["AccessRemedy"] | null;
+            /** @description False when the system has no such thing (Routing on Kafka): shown as Not applicable with its reason, never as unavailable. */
+            applicable: boolean;
         };
         AccessRemedy: {
             text: string;
@@ -5974,6 +5976,8 @@ export interface components {
             connection?: components["schemas"]["ClusterConnectionDetail"] | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
+            /** @description The views the cluster's system declares (dead-letters, transfers). */
+            views: string[];
         };
         CredentialRejectionView: {
             /** @enum {string} */
@@ -6131,6 +6135,8 @@ export interface components {
         TransferRunView: {
             /** Format: uuid */
             id: string;
+            /** @enum {string} */
+            engine?: "RELAY";
             /** @enum {string} */
             mode: "MOVE" | "COPY";
             /** @enum {string} */
@@ -8945,6 +8951,8 @@ export interface components {
             lastSeenAt?: string | null;
             /** Format: int32 */
             nodeCount: number;
+            /** @description The views the cluster's system declares (dead-letters, transfers). */
+            views: string[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: uuid */
@@ -10630,6 +10638,163 @@ export interface components {
             /** @description dead-letter or expiry. */
             purpose: string;
             subscriptions: components["schemas"]["DeadLetterSubscription"][];
+            /**
+             * @description Who named it: the broker's own declaration, or an operator mapping.
+             * @enum {string}
+             */
+            source: "broker" | "operator";
+            /** @description Topic canonical ids whose records land here. */
+            origins: string[];
+            /**
+             * Format: int64
+             * @description Records held; null when not known.
+             */
+            depth?: number | null;
+            /** @description Per partition, the offset up to which a re-drive has copied. */
+            redrivenThrough: components["schemas"]["PartitionOffset"][];
+            /** Format: uuid */
+            mappingId?: string | null;
+        };
+        PartitionOffset: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            offset: number;
+        };
+        DeadLetterMapping: {
+            /** Format: uuid */
+            id: string;
+            /** @description The dead-letter topic's canonical id. */
+            deadLetter: string;
+            origins: string[];
+            redrivenThrough: components["schemas"]["PartitionOffset"][];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DeadLetterMappingRequest: {
+            deadLetter: string;
+            /** @description At least one topic canonical id. */
+            origins: string[];
+        };
+        DeadLetterSuggestion: {
+            deadLetter: string;
+            origins: string[];
+            /** @description The name pattern that suggested it. */
+            pattern: string;
+        };
+        LogSelection: {
+            ids?: components["schemas"]["PartitionOffset"][] | null;
+            range?: components["schemas"]["LogRange"] | null;
+            /** @description The WHERE dialect of ADR-0241; a range only. */
+            filter?: string | null;
+        };
+        LogRange: {
+            /** Format: int32 */
+            partition?: number | null;
+            /** Format: int64 */
+            fromOffset?: number | null;
+            /** Format: int64 */
+            untilOffset?: number | null;
+            /** Format: date-time */
+            fromTime?: string | null;
+            /** Format: date-time */
+            untilTime?: string | null;
+        };
+        LogTransferPreviewRequest: {
+            /** @enum {string} */
+            purpose: "COPY" | "REDRIVE";
+            /** @enum {string} */
+            mode: "COPY";
+            source: string;
+            selection: components["schemas"]["LogSelection"];
+            /** Format: uuid */
+            targetClusterId: string;
+            /** @description Null for a re-drive: resolved per record. */
+            targetTopic?: string | null;
+            keepPartitions: boolean;
+        };
+        LogEnd: {
+            /** Format: uuid */
+            clusterId: string;
+            clusterName: string;
+            topic?: string | null;
+        };
+        LogTarget: {
+            topic: string;
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            resolution: "HEADER" | "MAPPING";
+        };
+        LogSpan: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            until: number;
+        };
+        LogProgress: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            next: number;
+            /** Format: int64 */
+            until: number;
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            missing: number;
+            /** Format: int64 */
+            inDoubtUntil?: number | null;
+            /** Format: int64 */
+            targetEndBefore?: number | null;
+            /** Format: int64 */
+            targetEndAfter?: number | null;
+        };
+        LogTransferRunView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            engine: "LOG";
+            /** @enum {string} */
+            purpose: "COPY" | "REDRIVE";
+            /** @enum {string} */
+            state: "PREVIEWED" | "QUEUED" | "RUNNING" | "PARTIAL" | "INTERRUPTED" | "STOPPED" | "DONE" | "FAILED";
+            source: components["schemas"]["LogEnd"];
+            target: components["schemas"]["LogEnd"];
+            targets: components["schemas"]["LogTarget"][];
+            /** Format: int32 */
+            unresolved: number;
+            /** Format: int64 */
+            estimate?: number | null;
+            /** Format: int64 */
+            estimateBytes?: number | null;
+            /** @enum {string} */
+            partitionRule: "KEEP" | "BY_KEY";
+            partitionRuleWords: string;
+            spans: components["schemas"]["LogSpan"][];
+            planHash: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            findings: components["schemas"]["Finding"][];
+            progress: components["schemas"]["LogProgress"][];
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            missing: number;
+            /** @description Up to this many records are possibly duplicated. */
+            inDoubt: number;
+            resumable: boolean;
+            returnable: boolean;
+            returnableReason?: string | null;
+            auditEventId?: string | null;
+            targetAuditEventId?: string | null;
+            lastError?: string | null;
+            stale: boolean;
         };
         DeadLetterSubscription: {
             /** @description The subscription's canonical id. */

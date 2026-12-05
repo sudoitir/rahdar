@@ -50,10 +50,16 @@ export function useCurrentView(): CurrentView | null {
  * The address of the same view on another cluster (ADR-0109): an operator comparing two clusters
  * stays on Subscriptions. The view's search is not carried — its filter and its open resource name things
  * that may not exist there. Without a current view, or when the view is for one system and the cluster runs
- * another (`system`), the cluster's landing page.
+ * another (`system`) or does not declare it (`view`), the cluster's landing page.
  */
-export function sameViewOn(clusterId: string, view: CurrentView | null, system?: string): string {
+export function sameViewOn(
+  clusterId: string,
+  view: CurrentView | null,
+  system?: string,
+  views?: readonly string[],
+): string {
   const item = view?.item;
-  if (!item || (item.system && item.system !== system)) return `/clusters/${clusterId}`;
+  if (!item || (item.system && item.system !== system) || (item.view && !views?.includes(item.view)))
+    return `/clusters/${clusterId}`;
   return `/clusters/${clusterId}/${item.path}`;
 }
