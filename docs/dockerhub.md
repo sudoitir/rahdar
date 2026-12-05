@@ -93,7 +93,7 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
 
 | Variable | Required | Notes |

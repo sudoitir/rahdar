@@ -1,48 +1,55 @@
 ---
 title: Quickstart
-description: Run Rahdar and its Postgres from the published image, register your first cluster, and sign in.
+description: Run Rahdar and its Postgres from the published image, sign in, and register your first Kafka, RabbitMQ or Artemis cluster.
 ---
 
 # Quickstart
 
 Rahdar needs two things: a PostgreSQL database, and network reach to your
-brokers' management endpoints. Your Artemis clusters already exist and are
-registered through the UI — nothing here starts a broker.
+brokers' management endpoints. Your Kafka, RabbitMQ and Artemis clusters already exist and are
+registered through the UI. Nothing here starts a broker.
 
-## With `just`, from a clone
+## Run it
 
-[`just`](https://github.com/casey/just#packages) is the task runner this repo
-uses. `just` on its own lists every task, grouped.
-
-```bash
-git clone https://github.com/sudoitir/rahdar && cd rahdar
-just up
-```
-
-`just up` runs `just setup` first: on a clean checkout it writes
-`deploy/compose/.env` with a random `SECRET_KEY` and `DB_PASSWORD`, and pins
-`RAHDAR_IMAGE` to the newest published release tag. Then it starts two Rahdar
-replicas behind HAProxy, on one Postgres, and waits until they answer (`just up-single` starts one
-replica and no load balancer). Open <http://localhost:8080>.
-
-Run `just setup` again later to move the version pin forward.
-
-## Without `just`
+Rahdar and its Postgres, from the published image:
 
 ```bash
 base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
 mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres
 curl -sO "$base/compose.prod.yaml"
 for f in postgresql.conf 10-pg-stat-statements.sql; do curl -s "${base%/compose}/postgres/$f" -o "../postgres/$f"; done
-curl -s "$base/.env.example" -o .env   # then edit it — see Configuration
+curl -s "$base/.env.example" | sed \
+  -e "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -base64 32)|" \
+  -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" > .env
 docker compose -f compose.prod.yaml --env-file .env up -d
+docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
 ```
+
+Open <http://localhost:8080> and sign in as `admin` with the password the last line
+prints. It is shown once: you choose your own at the first sign-in, and set up two-step verification, which the
+admin role requires.
 
 Postgres reads `postgresql.conf` and the SQL file as its own user, not as you. If your umask makes new
 files owner-only (`077`), it stops with `could not open configuration file … Permission denied`: run
 `chmod a+r ../postgres/*` and start it again. `just up` does this for you.
 
-Or a bare container against a Postgres you already have:
+<details>
+<summary>From a clone with <code>just</code>, or a bare container against your own Postgres</summary>
+
+[`just`](https://github.com/casey/just#packages) is the task runner this repo uses. `just` on its own lists
+every task, grouped.
+
+```bash
+git clone https://github.com/sudoitir/rahdar && cd rahdar
+just up
+```
+
+`just up` runs `just setup` first: on a clean checkout it writes `deploy/compose/.env` with a random
+`SECRET_KEY` and `DB_PASSWORD`, and pins `RAHDAR_IMAGE` to the newest published release tag. Then it starts two
+Rahdar replicas behind HAProxy, on one Postgres, and waits until they answer (`just up-single` starts one replica
+and no load balancer). Run `just setup` again later to move the version pin forward.
+
+A bare container against a Postgres you already have:
 
 ```bash
 docker run -p 8080:8080 \
@@ -50,17 +57,15 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
+
+</details>
 
 ## First login
 
 The username is `admin`. The first run against an empty database generates the
-password and prints it **once** to the container log:
-
-```bash
-docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
-```
+password and prints it **once** to the container log. Run the last command of the block above again to read it.
 
 You are forced to set a new password on first login. Lose that first password
 before changing it and the only recovery is resetting the row directly in
@@ -126,69 +131,20 @@ and others were not, you can still register after a warning that the cluster wil
 A Kafka cluster is registered once, by the cluster id its brokers report. If the check finds a cluster that is
 already registered, even under another name, it links to that cluster and **Register cluster** stays disabled.
 
+### RabbitMQ
+
+The management URLs, the optional AMQP endpoints and the account are on [RabbitMQ](/guide/rabbitmq#register-a-cluster).
+
 ### Apache Artemis
 
-One broker's management URL is enough: give Rahdar that URL and the
-management account (and a separate Core account, if the brokers use one), and it finds the rest of the
-cluster from the broker itself. Type several URLs in the same box, separated by commas, spaces or new lines,
-to give more than one seed; each is shown as Rahdar will use it.
-
-Artemis advertises only its Core connectors, never where a broker's management endpoint is. Rahdar
-therefore keeps a **management URL pattern** for the cluster (`http://{host}:8161/console/jolokia`: your
-URL with the host left free, editable under *Advanced*), puts each other node's host into it, and asks
-that address which broker answers. The address is kept only when the answering broker reports the node's
-NodeID; otherwise the node is listed as found, with the reason, and you can give it a URL by hand. If your
-host name resolves to several addresses, Rahdar tries each one as a seed.
-
-**Check connection** lists every node it found, with its role, NodeID, version, management URL (and whether
-it came from your seed, from the pattern or was set by hand), and what the management account and the Core
-account each did there: accepted, rejected, unreachable or not tried. A refused Core account does not hide
-an accepted management account. When the brokers' running configuration can be read, the check also offers
-to **adopt** it as the cluster's first declared revision: the switch is on when the nodes agree, and off,
-with the differences listed, when they do not. Nothing is written to a broker either way.
-
-Artemis brokers are registered once. Rahdar knows a broker by the NodeID it reports, not by the URL you
-typed, so the same broker reached by its IP address, another port or with a trailing slash is still the
-same broker. If any broker the check reaches or discovers already belongs to a registered cluster,
-**Check connection** says which cluster, links to it, and **Register cluster** stays disabled. That holds
-when only some of the brokers overlap, and when two people register the same brokers at the same moment:
-one cluster is created and the other registration is refused the same way. A broker cloned or restored from
-another broker's data directory carries the same NodeID, so Rahdar takes it for that broker; give it a
-fresh journal and it gets its own.
-
-If an Artemis capability is missing — the Core client is not reachable, or a management
-operation is not exposed — Rahdar tells you which one and shows the exact
-`broker.xml` snippet that enables it, rather than hiding the feature.
-
-## Behind a reverse proxy
-
-The live UI stream is Server-Sent Events at `GET /api/v1/stream`, and a proxy in
-front of Rahdar **must not buffer it**:
-
-- nginx — `proxy_buffering off;` on that path
-- Apache — no output buffering on that path
-- Traefik — works as-is
-
-Without this the topology graph and the queue grid only update on the 5-second
-poll, which looks like a product that is barely alive.
-
-A resource is addressed by its id in one URL segment, so a name that holds a slash
-or a percent sign arrives as `%2F` or `%25`
-(`/api/v1/clusters/…/resources/artemis.queue/orders%252Feu`). The proxy must pass
-those through as they came, or such a resource cannot be reached:
-
-- nginx — `proxy_pass` **without** a URI part (`proxy_pass http://rahdar:8080;`, not
-  `http://rahdar:8080/`), which forwards the request line unchanged
-- Apache — `AllowEncodedSlashes NoDecode` and `ProxyPass … nocanon`
-- HAProxy and Traefik — work as they are
+One broker's management URL is enough. Registration and the capability gaps a first launch reports are on [Apache Artemis](/guide/artemis#register-a-cluster).
 
 ## Try it against throwaway brokers
 
-If you want to see it working before pointing it at anything real, the
-repository ships a dev stack that builds Rahdar from source and starts two real
-live/backup Artemis pairs, then fills them with traffic that looks like a
-working estate — including one address with no consumer so depth climbs, a real
-dead-letter backlog, and one stopped node.
+If you want to see it working before pointing it at anything real, the repository ships a dev stack. It **builds
+Rahdar from source** and starts **Artemis pairs only**: two live/backup pairs, filled with traffic that looks like
+a working estate, including one address with no consumer so depth climbs, a real dead-letter backlog, and one
+stopped node. It starts no Kafka or RabbitMQ cluster.
 
 ```bash
 just dev-up                          # Postgres + an Artemis pair + Rahdar
@@ -207,8 +163,8 @@ are measurements rather than fiction.
 
 ## Next
 
-- [Configuration](/guide/configuration) — every variable it reads
-- [Broker configuration](/guide/broker-configuration) — declaring what a cluster
+- [Configuration](/guide/configuration): every variable it reads, and what a reverse proxy needs
+- [Broker configuration](/guide/broker-configuration): declaring what an Artemis cluster
   should run, and closing the capability gaps a first launch reports
-- [SQL Console](/guide/sql-console) — asking a question that spans queues
-- [MCP server](/guide/mcp) — the same capabilities for an assistant
+- [SQL Console](/guide/sql-console): asking a question that spans queues
+- [MCP server](/guide/mcp): the same capabilities for an assistant

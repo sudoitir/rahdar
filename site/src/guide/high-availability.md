@@ -101,7 +101,7 @@ Any HTTP load balancer works if it:
   Traefik work as they are;
 - keeps idle connections open for longer than 20 s, the stream's keep-alive interval;
 - passes `%2F` and `%25` in a path through unchanged, as a resource id needs them (see
-  [Behind a reverse proxy](./quickstart.md#behind-a-reverse-proxy));
+  [Behind a reverse proxy](./configuration.md#reverse-proxy));
 - needs no session affinity.
 
 `deploy/compose/ha/haproxy.cfg` is a working example.

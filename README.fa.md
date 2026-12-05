@@ -81,7 +81,7 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
 
 </details>
@@ -185,7 +185,7 @@ LIMIT 50
 - **وضعیت از بروکرها می‌آید، نه از پیکربندی.** نقش‌های HA در Artemis از تک‌تک نودها poll می‌شود، و سلامت یک کلاستر Kafka از بروکرها و quorumش ساخته می‌شود.
 - **صداقت دربارهٔ قابلیت‌ها.** اگر قابلیتی در دسترس نباشد، همین را می‌گوید و دقیقاً همان `broker.xml` لازم برای فعال‌کردنش را نشان می‌دهد. هیچ‌چیز بی‌صدا ناپدید نمی‌شود.
 
-Java 25 · Spring Boot 4.1 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
+Java 25 · Spring Boot 4.2 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
 
 ## مشارکت
 

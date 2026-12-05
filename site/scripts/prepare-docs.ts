@@ -138,7 +138,7 @@ await rm(join(SRC, 'public/img'), { recursive: true, force: true });
 await rm(join(SRC, 'public/brand'), { recursive: true, force: true });
 
 // Only these top-level pages are for readers of the site; the other files in `docs/` are notes for the repository.
-const PUBLISHED = new Set(['architecture.md', 'external-database.md']);
+const PUBLISHED = new Set(['architecture.md', 'external-database.md', 'sizing.md']);
 await copyMarkdown(join(REPO, 'docs'), REFERENCE, (name) => !PUBLISHED.has(name));
 // `000-template.md` is a form to fill in, not a decision anyone needs to read.
 await copyMarkdown(join(REPO, 'docs/adr'), join(REFERENCE, 'adr'), (name) => name === '000-template.md');

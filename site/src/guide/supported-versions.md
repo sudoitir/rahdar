@@ -1,13 +1,31 @@
 ---
-title: Supported broker versions
-description: Which Apache Artemis, Apache Kafka and RabbitMQ releases Rahdar supports, how that range was established, and what happens outside it.
+title: Supported versions and features
+description: Which Apache Artemis, Apache Kafka and RabbitMQ releases Rahdar supports, which features each system has, how the range was established, and what happens outside it.
 ---
 
-# Supported broker versions
+# Supported versions and features
 
 Rahdar manages three broker systems. Each has its own range, and a cluster is checked against the range of the
 system it runs.
 
+## Features by system
+
+A feature is offered only where the system can do it. Where it cannot, the screen is not shown for that system,
+or says why.
+
+| Feature | Kafka | RabbitMQ | Artemis |
+| --- | --- | --- | --- |
+| Browse messages | Topics | Streams only | Queues |
+| SQL Console | Topics | Streams only | Queues, with an optional message index |
+| Message capture | No | No | Yes |
+| Message transfer | No | No | Yes |
+| Broker configuration | No | No | Yes |
+| Setup review | No | No | Yes |
+| Offset reset | Yes | No | No |
+| Transactions | Yes | No | No |
+
+Classic and quorum queues on RabbitMQ cannot be browsed or queried: RabbitMQ can only hand their messages to a
+consumer.
 ## Apache Kafka
 
 | | Kafka release |

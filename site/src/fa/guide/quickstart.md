@@ -1,13 +1,34 @@
 ---
 title: شروع سریع
-description: اجرای Rahdar و Postgres آن از ایمیج منتشرشده، ثبت اولین کلاستر، و ورود به سیستم.
+description: اجرای Rahdar و Postgres آن از ایمیج منتشرشده، ورود به سیستم، و ثبت اولین کلاستر Kafka، RabbitMQ یا Artemis.
 ---
 
 # شروع سریع
 
-Rahdar دو چیز لازم دارد: یک پایگاه‌دادهٔ PostgreSQL، و دسترسی شبکه به endpointهای مدیریتی بروکرهایتان. کلاسترهای Artemis شما از پیش وجود دارند و از طریق رابط کاربری ثبت می‌شوند — هیچ‌چیز در اینجا بروکری را بالا نمی‌آورد.
+Rahdar دو چیز لازم دارد: یک پایگاه‌دادهٔ PostgreSQL، و دسترسی شبکه به endpointهای مدیریتی بروکرهایتان. کلاسترهای Kafka، RabbitMQ و Artemis شما از پیش وجود دارند و از طریق رابط کاربری ثبت می‌شوند، و هیچ‌چیز در اینجا بروکری را بالا نمی‌آورد.
 
-## با `just`، از روی یک clone
+## اجرا
+
+Rahdar و Postgres آن، از ایمیج منتشرشده:
+
+```bash
+base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
+mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres
+curl -sO "$base/compose.prod.yaml"
+for f in postgresql.conf 10-pg-stat-statements.sql; do curl -s "${base%/compose}/postgres/$f" -o "../postgres/$f"; done
+curl -s "$base/.env.example" | sed \
+  -e "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -base64 32)|" \
+  -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" > .env
+docker compose -f compose.prod.yaml --env-file .env up -d
+docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
+```
+
+آدرس <http://localhost:8080> را باز کنید و با `admin` وارد شوید؛ رمز همان است که آخرین خط چاپ می‌کند. فقط یک بار نشان داده می‌شود: در اولین ورود رمز خودتان را تعیین می‌کنید و تأیید دومرحله‌ای (که نقش admin می‌خواهد) را راه می‌اندازید.
+
+Postgres فایل‌های `postgresql.conf` و SQL را با کاربر خودش می‌خواند، نه با کاربر شما. اگر umask شما فایل‌های تازه را فقط برای مالک خوانا می‌کند (`077`)، با `could not open configuration file … Permission denied` متوقف می‌شود: `chmod a+r ../postgres/*` را اجرا کنید و دوباره راه بیندازید. `just up` این کار را برای شما می‌کند.
+
+<details>
+<summary>از روی یک clone با <code>just</code>، یا یک کانتینر تنها روی Postgres خودتان</summary>
 
 [`just`](https://github.com/casey/just#packages) همان task runner ای است که این مخزن استفاده می‌کند. اجرای `just` به‌تنهایی همهٔ taskها را گروه‌بندی‌شده فهرست می‌کند.
 
@@ -16,22 +37,9 @@ git clone https://github.com/sudoitir/rahdar && cd rahdar
 just up
 ```
 
-`just up` ابتدا `just setup` را اجرا می‌کند: روی یک checkout تازه، فایل `deploy/compose/.env` را با یک `SECRET_KEY` و `DB_PASSWORD` تصادفی می‌نویسد و `RAHDAR_IMAGE` را به تازه‌ترین تگ منتشرشده پین می‌کند. سپس دو replica از Rahdar، HAProxy و Postgres را بالا می‌آورد و منتظر می‌ماند تا آماده شوند (`just up-single` فقط یک replica و بدون load balancer بالا می‌آورد). آدرس <http://localhost:8080> را باز کنید.
+`just up` ابتدا `just setup` را اجرا می‌کند: روی یک checkout تازه، فایل `deploy/compose/.env` را با یک `SECRET_KEY` و `DB_PASSWORD` تصادفی می‌نویسد و `RAHDAR_IMAGE` را به تازه‌ترین تگ منتشرشده پین می‌کند. سپس دو replica از Rahdar، HAProxy و Postgres را بالا می‌آورد و منتظر می‌ماند تا آماده شوند (`just up-single` فقط یک replica و بدون load balancer بالا می‌آورد). بعداً برای جلو بردن پین نسخه، دوباره `just setup` را اجرا کنید.
 
-بعداً برای جلو بردن پین نسخه، دوباره `just setup` را اجرا کنید.
-
-## بدون `just`
-
-```bash
-base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
-mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres
-curl -sO "$base/compose.prod.yaml"
-for f in postgresql.conf 10-pg-stat-statements.sql; do curl -s "${base%/compose}/postgres/$f" -o "../postgres/$f"; done
-curl -s "$base/.env.example" -o .env   # سپس ویرایشش کنید — بخش پیکربندی را ببینید
-docker compose -f compose.prod.yaml --env-file .env up -d
-```
-
-یا یک کانتینر تنها، روی Postgres ای که از پیش دارید:
+یک کانتینر تنها، روی Postgres ای که از پیش دارید:
 
 ```bash
 docker run -p 8080:8080 \
@@ -39,18 +47,16 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
+
+</details>
 
 ## اولین ورود
 
-نام کاربری `admin` است. اولین اجرا روی یک پایگاه‌دادهٔ خالی رمز عبور را می‌سازد و **فقط یک بار** در لاگ کانتینر چاپ می‌کند:
+نام کاربری `admin` است. اولین اجرا روی یک پایگاه‌دادهٔ خالی رمز عبور را می‌سازد و **فقط یک بار** در لاگ کانتینر چاپ می‌کند. آخرین دستور بلوک بالا را دوباره اجرا کنید تا آن را بخوانید.
 
-```bash
-docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
-```
-
-در اولین ورود مجبور می‌شوید رمز تازه‌ای تعیین کنید. اگر آن رمز اولیه را پیش از تغییرش گم کنید، تنها راه بازیابی، بازنشانی مستقیم همان سطر در Postgres است — هنوز جریانی برای بازیابی رمز وجود ندارد.
+در اولین ورود مجبور می‌شوید رمز تازه‌ای تعیین کنید. اگر آن رمز اولیه را پیش از تغییرش گم کنید، تنها راه بازیابی، بازنشانی مستقیم همان سطر در Postgres است، هنوز جریانی برای بازیابی رمز وجود ندارد.
 
 نقش داخلی **ADMIN** تأیید دومرحله‌ای می‌خواهد؛ پس بلافاصله بعد از تعیین رمز، Rahdar از شما می‌خواهد یک برنامهٔ احراز هویت (کد QR را اسکن کنید و با یک کد تأیید کنید) یا یک passkey راه بیندازید، و ده کد بازیابی یک‌بارمصرف را **فقط یک بار** نشان می‌دهد. آن‌ها را نگه دارید: اگر دستگاه گم شود، راه بازگشت شما هستند. از آن به بعد هر ورود، رمز و سپس یک کد می‌خواهد.
 
@@ -74,35 +80,17 @@ docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrato
 
 یک کلاستر Kafka فقط یک بار ثبت می‌شود، بر اساس شناسهٔ کلاستری که بروکرهایش گزارش می‌کنند. اگر بررسی کلاستری را بیابد که از قبل ثبت شده (حتی با نامی دیگر)، پیوندی به آن می‌دهد و **Register cluster** غیرفعال می‌ماند.
 
+### RabbitMQ
+
+آدرس‌های مدیریت، endpointهای اختیاری AMQP و حساب در [RabbitMQ](/guide/rabbitmq#register-a-cluster) (انگلیسی) آمده‌اند.
+
 ### Apache Artemis
 
-فقط endpoint مدیریتی یک نود seed و اعتبارنامه‌اش را می‌دهید؛ باقی توپولوژی از خود بروکر کشف می‌شود. برای دادن چند seed، چند URL را در همان فیلد با ویرگول، فاصله یا خط جدید جدا کنید؛ هر کدام همان‌طور که Rahdar به‌کار می‌برد نشان داده می‌شود.
-
-اگر قابلیتی در دسترس نباشد — کلاینت Core قابل دسترسی نباشد، یا عملیات مدیریتی‌ای در معرض نباشد — Rahdar می‌گوید کدام قابلیت است و دقیقاً همان قطعهٔ `broker.xml` را که آن را فعال می‌کند نشان می‌دهد، به‌جای پنهان‌کردن آن قابلیت.
-
-## پشت یک reverse proxy
-
-جریان زندهٔ رابط کاربری، Server-Sent Events روی `GET /api/v1/stream` است و پروکسی جلوی Rahdar **نباید آن را بافر کند**:
-
-- nginx — روی همان مسیر `proxy_buffering off;`
-- Apache — بافر خروجی روی آن مسیر خاموش
-- Traefik — بدون تغییر کار می‌کند
-
-بدون این، گراف توپولوژی و جدول صف‌ها فقط با poll پنج‌ثانیه‌ای به‌روز می‌شوند، که شبیه محصولی به‌نظر می‌رسد که به‌زحمت زنده است.
-
-هر منبع با id خود در یک بخش از URL آدرس‌دهی می‌شود؛ پس نامی که اسلش یا درصد داشته باشد
-به‌صورت `%2F` یا `%25` می‌رسد
-(`/api/v1/clusters/…/resources/artemis.queue/orders%252Feu`). پروکسی باید اینها را همان‌طور که
-آمده‌اند عبور دهد، وگرنه چنین منبعی در دسترس نیست:
-
-- nginx — `proxy_pass` **بدون** بخش URI (`proxy_pass http://rahdar:8080;` و نه
-  `http://rahdar:8080/`)، که خط درخواست را بدون تغییر ارسال می‌کند
-- Apache — `AllowEncodedSlashes NoDecode` و `ProxyPass … nocanon`
-- HAProxy و Traefik — همین‌طور که هستند کار می‌کنند
+آدرس مدیریتی یک بروکر کافی است. ثبت و شکاف‌های قابلیتی که نخستین اجرا گزارش می‌کند در [Apache Artemis](/guide/artemis#register-a-cluster) (انگلیسی) آمده‌اند.
 
 ## با بروکرهای یک‌بارمصرف امتحانش کنید
 
-اگر می‌خواهید پیش از وصل‌کردن به هر چیز واقعی آن را در عمل ببینید، مخزن یک dev stack دارد که Rahdar را از سورس می‌سازد، دو جفت واقعی live/backup آرتمیس بالا می‌آورد و آن‌ها را با ترافیکی پر می‌کند که شبیه یک estate واقعی است — از جمله یک آدرس بدون مصرف‌کننده که عمقش بالا می‌رود، یک انباشت واقعی dead-letter، و یک نود متوقف‌شده.
+اگر می‌خواهید پیش از وصل‌کردن به هر چیز واقعی آن را در عمل ببینید، مخزن یک dev stack دارد. این stack Rahdar را **از سورس می‌سازد** و **فقط جفت‌های Artemis** را بالا می‌آورد: دو جفت واقعی live/backup که با ترافیکی پر می‌شوند که شبیه یک estate واقعی است، از جمله یک آدرس بدون مصرف‌کننده که عمقش بالا می‌رود، یک انباشت واقعی dead-letter، و یک نود متوقف‌شده. هیچ کلاستر Kafka یا RabbitMQ بالا نمی‌آورد.
 
 ```bash
 just dev-up                          # Postgres، یک جفت آرتمیس، و Rahdar
@@ -111,11 +99,11 @@ ADMIN_PASSWORD=… just demo           # جفت دوم، به‌همراه تر�
 
 رمزی که `just dev-up` چاپ می‌کند یک‌بارمصرف است. در اولین اجرا، seed به `NEW_ADMIN_PASSWORD=…` (رمزی که خودتان انتخاب می‌کنید) نیاز دارد؛ رمز را عوض می‌کند، برای `admin` برنامهٔ احراز هویتی را که نقشش می‌خواهد راه می‌اندازد و `ADMIN_TOTP_SECRET` را چاپ می‌کند. اجراهای بعدی، از جمله `just shots`، به `ADMIN_PASSWORD` برابر رمز جدید و `ADMIN_TOTP_SECRET` برابر همان کلید نیاز دارند.
 
-هیچ‌چیز در آن seed مستقیماً در `metric_sample` یا `subscription_snapshot` نمی‌نویسد — ترافیک با CLI خود بروکر تولید و مصرف می‌شود، پس نمودارها اندازه‌گیری‌اند، نه داستان.
+هیچ‌چیز در آن seed مستقیماً در `metric_sample` یا `subscription_snapshot` نمی‌نویسد، ترافیک با CLI خود بروکر تولید و مصرف می‌شود، پس نمودارها اندازه‌گیری‌اند، نه داستان.
 
 ## ادامه
 
-- [پیکربندی](/fa/guide/configuration) — هر متغیری که می‌خواند
-- [پیکربندی بروکر](/fa/guide/broker-configuration) — اعلام اینکه یک کلاستر چه باید اجرا کند، و بستن شکاف‌های قابلیتی که نخستین اجرا گزارش می‌کند
-- [کنسول SQL](/fa/guide/sql-console) — پرسیدن پرسشی که از مرز صف‌ها عبور می‌کند
-- [سرور MCP](/fa/guide/mcp) — همان قابلیت‌ها برای یک دستیار
+- [پیکربندی](/guide/configuration) (انگلیسی): هر متغیری که می‌خواند، و آنچه یک reverse proxy لازم دارد
+- [پیکربندی بروکر](/guide/broker-configuration) (انگلیسی): اعلام اینکه یک کلاستر Artemis چه باید اجرا کند، و بستن شکاف‌های قابلیتی که نخستین اجرا گزارش می‌کند
+- [کنسول SQL](/guide/sql-console) (انگلیسی): پرسیدن پرسشی که از مرز صف‌ها عبور می‌کند
+- [سرور MCP](/guide/mcp) (انگلیسی): همان قابلیت‌ها برای یک دستیار

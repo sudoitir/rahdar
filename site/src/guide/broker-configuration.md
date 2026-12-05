@@ -5,6 +5,8 @@ description: Declare the address settings, security settings, diverts, addresses
 
 # Broker configuration
 
+Broker configuration is an Artemis feature. See [Features by system](/guide/supported-versions#features-by-system).
+
 Artemis lets you change a running broker's address settings, security settings
 and diverts over its management API, and it keeps those changes across a restart.
 That is useful and it is a trap: nothing in the broker records that the change
