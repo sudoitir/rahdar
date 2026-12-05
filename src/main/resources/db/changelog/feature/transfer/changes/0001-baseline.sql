@@ -80,6 +80,7 @@ CREATE TABLE transfer_run (
     same_node boolean NOT NULL,
     override_cap boolean DEFAULT false NOT NULL,
     replica_id uuid,
+    previewed_by uuid,
     CONSTRAINT ck_transfer_run_mode CHECK ((mode = ANY (ARRAY['MOVE'::text, 'COPY'::text]))),
     CONSTRAINT ck_transfer_run_state CHECK ((state = ANY (ARRAY['PREVIEWED'::text, 'RUNNING'::text, 'WAITING_FOR_CAPACITY'::text, 'RETURNING'::text, 'SUCCEEDED'::text, 'PARTIAL'::text, 'STOPPED'::text, 'INTERRUPTED'::text, 'FAILED'::text, 'RETURNED'::text, 'DONE'::text]))),
     CONSTRAINT ck_transfer_run_engine CHECK ((engine = ANY (ARRAY['RELAY'::text, 'LOG'::text]))),

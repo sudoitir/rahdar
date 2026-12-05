@@ -45,13 +45,14 @@ class LogTransferServiceTest {
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final BrokerMessages messages = mock(BrokerMessages.class);
     private final FilterGovernance governance = mock(FilterGovernance.class);
+    private final ClusterEnvironmentIndex clusters = mock(ClusterEnvironmentIndex.class);
     private final LogTransferService service = new LogTransferService(
             mock(TransferRunRepository.class),
             mock(LogCursors.class),
             mock(LogCopyRunner.class),
             access,
             kinds,
-            mock(ClusterEnvironmentIndex.class),
+            clusters,
             mock(SystemExtensions.class),
             messages,
             mock(BrokerRelay.class),
@@ -143,5 +144,39 @@ class LogTransferServiceTest {
         assertThatThrownBy(() -> service.preview(source, request(TransferMode.COPY)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain(target.toString()));
+    }
+
+    @Test
+    void theSavedSummaryNamesTheSourceAndNeverADifferentTargetCluster() {
+        when(clusters.labelOf(source)).thenReturn("prod-kafka");
+        when(clusters.labelOf(target)).thenReturn("secret-kafka");
+
+        String summary = service.summary(previewedBy("alice"));
+
+        assertThat(summary)
+                .contains("prod-kafka")
+                .contains("another Kafka cluster")
+                .doesNotContain("secret-kafka");
+    }
+
+    @Test
+    void theSavedSummaryNamesTheClusterWhenSourceAndTargetAreOne() {
+        when(clusters.labelOf(source)).thenReturn("prod-kafka");
+        TransferRunEntity run = TransferRunEntity.builder()
+                .mode(TransferMode.COPY)
+                .engine(TransferRunEntity.ENGINE_LOG)
+                .purpose("COPY")
+                .sourceClusterId(source)
+                .targetClusterId(source)
+                .selection(
+                        "{\"purpose\":\"COPY\",\"source\":\"kafka.topic/orders\",\"targetTopic\":\"kafka.topic/orders-copy\",\"keepPartitions\":true,\"unresolved\":0,\"wholeRange\":false,\"targets\":[],\"spans\":[]}")
+                .findings("[]")
+                .planHash("hash")
+                .username("alice")
+                .createdAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
+
+        assertThat(service.summary(run)).doesNotContain("another Kafka cluster").contains("on prod-kafka to topic");
     }
 }

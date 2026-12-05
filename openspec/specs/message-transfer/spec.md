@@ -368,7 +368,7 @@ Executing a log copy SHALL be the gated operation `transfer.execute` whose scope
 #### Scenario: Gate holds a copy
 
 - **WHEN** a policy selects `transfer.execute`
-- **THEN** execute answers 202 held, naming both clusters in its summary, and nothing is sent
+- **THEN** execute answers 202 held, with a summary that names the source cluster and its topic, and says "another Kafka cluster" for a different target (the summary is saved once and every approver reads it), and nothing is sent
 
 #### Scenario: Approver needs both clusters
 

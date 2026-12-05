@@ -81,6 +81,7 @@ import tools.jackson.databind.ObjectMapper;
 public class LogTransferService {
 
     static final Duration PREVIEW_LIFETIME = Duration.ofMinutes(10);
+    static final String ANOTHER_CLUSTER = "another Kafka cluster";
     static final String AUDIT_ACTION = "message.transfer";
     static final String RETURN_UNAVAILABLE = "A copy on a log cannot be returned: the target keeps its records.";
     private static final String MOVE_CAPABILITY = "messages.move";
@@ -219,6 +220,7 @@ public class LogTransferService {
                 .planHash(hash(planJson))
                 .estimate(estimate)
                 .username(actors.resolve().displayName())
+                .previewedBy(actors.resolve().userId())
                 .createdAt(now)
                 .expiresAt(now.plus(PREVIEW_LIFETIME))
                 .build();
@@ -707,19 +709,19 @@ public class LogTransferService {
                         what,
                         run.getEstimate() == null ? "records" : count + " records",
                         ResourceId.parse(plan.source()).name(),
-                        shownLabel(run.getSourceClusterId()),
+                        clusters.labelOf(run.getSourceClusterId()),
                         to,
-                        shownLabel(run.getTargetClusterId()));
+                        targetLabel(run));
     }
 
-    /** A cluster's name for the viewer, or a neutral phrase when they cannot see it, so a gate row never names it. */
-    String shownLabel(UUID clusterId) {
-        try {
-            access.requireVisible(clusterId);
-            return clusters.labelOf(clusterId);
-        } catch (RuntimeException _) {
-            return "another cluster";
-        }
+    /**
+     * The target cluster's name when it is the source, else a neutral phrase: the summary is saved once, in the
+     * requester's context, and every approver reads it, so it never names a cluster the approver may not see.
+     */
+    private String targetLabel(TransferRunEntity run) {
+        return run.getTargetClusterId().equals(run.getSourceClusterId())
+                ? clusters.labelOf(run.getTargetClusterId())
+                : ANOTHER_CLUSTER;
     }
 
     LogPlan plan(TransferRunEntity run) {

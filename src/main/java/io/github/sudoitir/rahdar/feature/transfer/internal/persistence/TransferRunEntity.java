@@ -166,6 +166,10 @@ public class TransferRunEntity {
     @Column(name = "replica_id")
     private UUID replicaId;
 
+    /** The user id of who previewed it, which a plan hash is matched to; null for a preview with no signed-in user. */
+    @Column(name = "previewed_by", updatable = false)
+    private UUID previewedBy;
+
     @Column(name = "override_cap", nullable = false)
     private boolean overrideCap;
 
@@ -233,6 +237,7 @@ public class TransferRunEntity {
             Long estimate,
             Long estimateBytes,
             String username,
+            UUID previewedBy,
             Instant createdAt,
             Instant expiresAt) {
         this.mode = mode;
@@ -260,6 +265,7 @@ public class TransferRunEntity {
         this.estimate = estimate;
         this.estimateBytes = estimateBytes;
         this.username = username;
+        this.previewedBy = previewedBy;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
     }

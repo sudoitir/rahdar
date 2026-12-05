@@ -66,8 +66,13 @@ class TransferGatedOperations {
 
             private String relaySummary(TransferExecuteParams p) {
                 return (p.mode() == TransferMode.MOVE ? "Move" : "Copy") + " messages from queue " + p.sourceQueue()
-                        + " on " + transfers.shownLabel(p.clusterId()) + " to queue " + p.targetQueue() + " on "
-                        + transfers.shownLabel(p.targetClusterId());
+                        + " on " + clusters.labelOf(p.clusterId()) + " to queue " + p.targetQueue() + " on "
+                        + targetLabel(p, "another cluster");
+            }
+
+            /** The saved summary is read by every approver, so it names the target only when it is the source. */
+            private String targetLabel(TransferExecuteParams p, String elsewhere) {
+                return p.targetClusterId().equals(p.clusterId()) ? clusters.labelOf(p.clusterId()) : elsewhere;
             }
 
             @Override
@@ -75,16 +80,16 @@ class TransferGatedOperations {
                 if (transfers.logSummary(p.clusterId(), p.runId()).isPresent()) {
                     return List.of(
                             DisplayRow.of("Mode", "copy on a log"),
-                            DisplayRow.of("From", p.sourceQueue() + " on " + transfers.shownLabel(p.clusterId())),
+                            DisplayRow.of("From", p.sourceQueue() + " on " + clusters.labelOf(p.clusterId())),
                             DisplayRow.of(
                                     "To",
                                     (p.targetQueue() == null ? "the topics they came from" : p.targetQueue()) + " on "
-                                            + transfers.shownLabel(p.targetClusterId())));
+                                            + targetLabel(p, LogTransferService.ANOTHER_CLUSTER)));
                 }
                 return List.of(
                         DisplayRow.of("Mode", p.mode() == TransferMode.MOVE ? "move" : "copy"),
-                        DisplayRow.of("From", p.sourceQueue() + " on " + transfers.shownLabel(p.clusterId())),
-                        DisplayRow.of("To", p.targetQueue() + " on " + transfers.shownLabel(p.targetClusterId())));
+                        DisplayRow.of("From", p.sourceQueue() + " on " + clusters.labelOf(p.clusterId())),
+                        DisplayRow.of("To", p.targetQueue() + " on " + targetLabel(p, "another cluster")));
             }
 
             @Override

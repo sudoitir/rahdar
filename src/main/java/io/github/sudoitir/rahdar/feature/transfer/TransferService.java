@@ -239,6 +239,7 @@ public class TransferService {
                 .estimate(count)
                 .estimateBytes(bytes)
                 .username(handoff.capture().actor().displayName())
+                .previewedBy(handoff.capture().actor().userId())
                 .createdAt(now)
                 .expiresAt(now.plus(PREVIEW_LIFETIME))
                 .build());
@@ -825,15 +826,15 @@ public class TransferService {
      * confirmation of what that preview said. A plan that is not previewed, or whose preview expired, is refused.
      */
     public TransferRun executeByPlan(UUID clusterId, String planHash) {
-        List<TransferRunEntity> mine = runs
-                .findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
-                        clusterId,
-                        planHash,
-                        TransferState.PREVIEWED,
-                        handoff.capture().actor().displayName())
-                .stream()
-                .filter(TransferRunEntity::log)
-                .toList();
+        UUID userId = handoff.capture().actor().userId();
+        List<TransferRunEntity> mine = userId == null
+                ? List.of()
+                : runs
+                        .findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
+                                clusterId, planHash, TransferState.PREVIEWED, userId)
+                        .stream()
+                        .filter(TransferRunEntity::log)
+                        .toList();
         // The same plan previewed twice by one user is one plan: the newest preview is the one that runs.
         TransferRunEntity run = mine.stream()
                 .findFirst()
@@ -892,11 +893,6 @@ public class TransferService {
             case TransferRunView r -> r.createdAt();
             case LogTransferRunView r -> r.createdAt();
         };
-    }
-
-    /** A cluster's name for the viewer, or a neutral phrase when they cannot see it. */
-    public String shownLabel(UUID clusterId) {
-        return logs.shownLabel(clusterId);
     }
 
     /** The gate's one-line summary of a held log run, or empty for a queue transfer. */

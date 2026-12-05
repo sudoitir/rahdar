@@ -21,9 +21,9 @@ public interface TransferRunRepository extends JpaRepository<TransferRunEntity, 
 
     boolean existsById(UUID id);
 
-    /** The caller's own runs in this state with that plan hash, newest first. */
-    List<TransferRunEntity> findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
-            UUID sourceClusterId, String planHash, TransferState state, String username);
+    /** The runs this user previewed in this state with that plan hash, newest first. */
+    List<TransferRunEntity> findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
+            UUID sourceClusterId, String planHash, TransferState state, UUID previewedBy);
 
     /** Runs where the cluster is the source or the target, newest first, previews excluded. */
     @Query("select r from TransferRunEntity r where (r.sourceClusterId = :cluster or r.targetClusterId = :cluster)"

@@ -55,38 +55,53 @@ class TransferServiceByPlanTest {
             mock(ResourceIdTexts.class),
             logs);
 
-    private void signedInAs(String username) {
-        when(handoff.capture()).thenReturn(new Operator(null, new Actor(username, null, null, null, null), null));
+    private final UUID aliceId = UUID.randomUUID();
+    private final UUID bobId = UUID.randomUUID();
+
+    private void signedInAs(String username, UUID userId) {
+        when(handoff.capture()).thenReturn(new Operator(null, new Actor(username, null, null, userId, null), null));
     }
 
     @Test
     void anotherUsersPlanHashIsNotFoundLikeAnUnknownPlan() {
-        signedInAs("bob");
-        when(runs.findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
-                        cluster, "hash", TransferState.PREVIEWED, "bob"))
+        signedInAs("bob", bobId);
+        when(runs.findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
+                        cluster, "hash", TransferState.PREVIEWED, bobId))
                 .thenReturn(List.of());
 
         assertThatThrownBy(() -> service.executeByPlan(cluster, "hash"))
                 .isInstanceOfSatisfying(
                         ConflictException.class, e -> assertThat(e.slug()).isEqualTo("stale-preview"));
         verify(runs)
-                .findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
-                        cluster, "hash", TransferState.PREVIEWED, "bob");
+                .findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
+                        cluster, "hash", TransferState.PREVIEWED, bobId);
         verify(logs, never()).execute(any(), any(), any());
     }
 
     @Test
     void theCallersOwnPreviewRunsWithItsOwnWarningsAcknowledged() {
-        signedInAs("alice");
+        signedInAs("alice", aliceId);
         TransferRunEntity mine = mock(TransferRunEntity.class);
         when(mine.log()).thenReturn(true);
-        when(runs.findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
-                        cluster, "hash", TransferState.PREVIEWED, "alice"))
+        when(runs.findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
+                        cluster, "hash", TransferState.PREVIEWED, aliceId))
                 .thenReturn(List.of(mine));
         when(logs.findings(mine)).thenReturn(List.of());
 
         service.executeByPlan(cluster, "hash");
 
         verify(logs).execute(any(), any(), any());
+    }
+
+    @Test
+    void aCallerWithNoUserIdMatchesNoPreview() {
+        signedInAs("system", null);
+
+        assertThatThrownBy(() -> service.executeByPlan(cluster, "hash"))
+                .isInstanceOfSatisfying(
+                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("stale-preview"));
+        verify(runs, never())
+                .findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
+                        any(), any(), any(), any());
     }
 }
