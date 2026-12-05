@@ -48,16 +48,18 @@ export function lazyFeatureView<K extends string>(
 /**
  * A slot contribution whose code, and what it pulls in, loads when the slot first renders it. The
  * contribution carries its own loading state, so the screen that hosts the slot never waits for it;
- * until its code arrives a frame of `blockSize` (a CSS length) holds its place.
+ * until its code arrives a frame of `blockSize` (a CSS length) holds its place, or `fallback` when the contribution
+ * knows the shape of what it will draw and can reserve it exactly.
  */
 export function lazySlot<K extends string, P extends object>(
   load: () => Promise<{ [Name in NoInfer<K>]: (props: P) => ReactNode }>,
   exportName: K,
   blockSize = '12rem',
+  fallback?: ReactNode,
 ): ComponentType<P> & { preload: () => void } {
   const Contribution = namedExport(load, exportName);
   const LazySlot = (props: P) => (
-    <Suspense fallback={<LoadingState label="Loading" blockSize={blockSize} />}>
+    <Suspense fallback={fallback ?? <LoadingState label="Loading" blockSize={blockSize} />}>
       <Contribution {...props} />
     </Suspense>
   );
