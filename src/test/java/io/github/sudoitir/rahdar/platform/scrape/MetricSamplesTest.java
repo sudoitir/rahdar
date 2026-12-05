@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TestPartitions;
@@ -110,6 +111,58 @@ class MetricSamplesTest extends PostgresIntegrationTest {
 
         assertThat(buckets).hasSize(1);
         assertThat(buckets.get(0).value()).isEqualTo(150.0 / 60.0); // (100 + 50) messages over the bucket
+    }
+
+    @Test
+    void theBatchedReadsEqualTheOneClusterReadsAndKeepClustersApart() {
+        Instant base = Instant.parse("2026-01-01T00:00:00Z");
+        UUID other = UUID.randomUUID();
+        sampleOnTwoNodes(base);
+        sample("openbroker.backlog", "orders", base, 10.0);
+        sample("openbroker.backlog", "orders", base.plusSeconds(60), 30.0);
+        jdbc.update("""
+                INSERT INTO metric_sample (ts, value, subject_kind, subject_path, metric, cluster_id, node_id)
+                VALUES (:ts, 7, 'QUEUE', 'q', 'openbroker.backlog', :c, :n)
+                """, Map.of("ts", Timestamp.from(base), "c", other, "n", nodeId));
+        Instant to = base.plusSeconds(120);
+        Duration step = Duration.ofSeconds(60);
+        try {
+            List<MetricSamples.ClusterBucket> gauges =
+                    repository.gaugeTotalByCluster(List.of(clusterId, other), "openbroker.backlog", base, to, step);
+            List<MetricSamples.ClusterBucket> rates = repository.rateSeriesByCluster(
+                    List.of(clusterId, other), List.of("openbroker.enqueued"), base, to, step);
+
+            assertThat(gauges.stream().filter(b -> b.clusterId().equals(clusterId)))
+                    .extracting(MetricSamples.ClusterBucket::ts, MetricSamples.ClusterBucket::value)
+                    .containsExactlyElementsOf(
+                            repository.clusterGaugeTotal(clusterId, "openbroker.backlog", base, to, step).stream()
+                                    .map(b -> tuple(b.ts(), b.value()))
+                                    .toList());
+            assertThat(gauges.stream().filter(b -> b.clusterId().equals(other)).findFirst())
+                    .hasValueSatisfying(b -> assertThat(b.value()).isEqualTo(7.0));
+            assertThat(rates).hasSize(1);
+            assertThat(rates.get(0).clusterId()).isEqualTo(clusterId);
+            assertThat(rates.get(0).metric()).isEqualTo("openbroker.enqueued");
+            assertThat(rates.get(0).value())
+                    .isEqualTo(repository
+                            .rateSeries(clusterId, "openbroker.enqueued", null, base, to, step)
+                            .get(0)
+                            .value());
+        } finally {
+            jdbc.update("DELETE FROM metric_sample WHERE cluster_id = :c", Map.of("c", other));
+        }
+    }
+
+    @Test
+    void anEmptyClusterListReadsNothing() {
+        Instant base = Instant.parse("2026-01-01T00:00:00Z");
+
+        assertThat(repository.gaugeTotalByCluster(
+                        List.of(), "openbroker.backlog", base, base.plusSeconds(60), Duration.ofSeconds(60)))
+                .isEmpty();
+        assertThat(repository.rateSeriesByCluster(
+                        List.of(), List.of("m"), base, base.plusSeconds(60), Duration.ofSeconds(60)))
+                .isEmpty();
     }
 
     @Test
