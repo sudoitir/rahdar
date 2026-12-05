@@ -405,7 +405,9 @@ export function LogCopyDialog({
     blockedReason = `A selection by record takes at most ${MAX_RECORD_IDS.toLocaleString()} records. Copy a range of the topic instead.`;
   }
 
-  const clusterName = (id: string) => clusters.data?.find((c) => c.id === id)?.name ?? 'another cluster';
+  // While the list loads an id is not yet known to be foreign, so it does not read as another cluster.
+  const clusterName = (id: string) =>
+    clusters.data?.find((c) => c.id === id)?.name ?? (clusters.isPending ? 'the cluster' : 'another cluster');
 
   const takePreview = form.onSubmit((values) => {
     if (blockedReason) return;
@@ -423,12 +425,10 @@ export function LogCopyDialog({
   }, focusFirstInvalid(form.getInputNode));
 
   const data = preview.data;
-  const warnings = (data?.findings ?? []).filter((f) => f.kind === 'WARN');
-
   const start = () => {
     if (!data) return;
     execute.mutate(
-      { runId: data.id, body: { planHash: data.planHash, acknowledged: warnings.map((f) => f.code) } },
+      { runId: data.id, body: { planHash: data.planHash, acknowledged: [...acked] } },
       {
         onSuccess: (run) => {
           close();

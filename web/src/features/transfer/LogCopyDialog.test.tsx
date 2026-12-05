@@ -314,6 +314,33 @@ describe('LogCopyDialog preview and confirmation', () => {
     expect(within(d).getByRole('button', { name: 'Re-drive 90 records' })).toBeInTheDocument();
   });
 
+  it('does not call a cluster another cluster while the cluster list is still loading', async () => {
+    mockWorld();
+    server.use(
+      http.get('*/api/v1/clusters', () => new Promise(() => {})),
+      http.post('*/api/v1/clusters/c1/transfers/preview', () =>
+        HttpResponse.json(
+          logRun({
+            purpose: 'REDRIVE',
+            state: 'PREVIEWED',
+            target: { clusterId: 'c1', clusterName: 'primary', topic: null },
+            estimate: 90,
+          }),
+          { status: 201 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    open('REDRIVE');
+    const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(
+      await within(d).findByText(/on the cluster to the topics they came from on the cluster/),
+    ).toBeInTheDocument();
+    expect(within(d).queryByText(/another cluster/)).not.toBeInTheDocument();
+  });
+
   it('says a run held by the approval gate waits, and links to its request', async () => {
     mockWorld();
     const heldId = '5e6f1c2e-0000-4000-8000-000000000001';
