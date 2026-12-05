@@ -5808,6 +5808,8 @@ export interface components {
             snippet?: string | null;
             /** @description The driver's remedy, with its media type, where it gives one. */
             remedy?: components["schemas"]["AccessRemedy"] | null;
+            /** @description False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable. */
+            applicable: boolean;
         };
         AccessRemedy: {
             text: string;
@@ -5974,6 +5976,8 @@ export interface components {
             connection?: components["schemas"]["ClusterConnectionDetail"] | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
+            /** @description The views the cluster's system declares, such as dead-letters and transfers. */
+            views: string[];
         };
         CredentialRejectionView: {
             /** @enum {string} */
@@ -8951,6 +8955,8 @@ export interface components {
             environmentId?: string | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
+            /** @description The views the cluster's system declares, such as dead-letters and transfers. */
+            views: string[];
         };
         PagedViewClusterSummary: {
             data: components["schemas"]["ClusterSummary"][];

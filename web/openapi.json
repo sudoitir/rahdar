@@ -40068,9 +40068,13 @@
               "type" : "null"
             } ],
             "description" : "The driver's remedy, with its media type, where it gives one."
+          },
+          "applicable" : {
+            "type" : "boolean",
+            "description" : "False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable."
           }
         },
-        "required" : [ "capability", "reason", "status" ]
+        "required" : [ "applicable", "capability", "reason", "status" ]
       },
       "AccessRemedy" : {
         "type" : "object",
@@ -40531,9 +40535,16 @@
             "items" : {
               "$ref" : "#/components/schemas/KindView"
             }
+          },
+          "views" : {
+            "type" : "array",
+            "description" : "The views the cluster's system declares, such as dead-letters and transfers.",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "capabilities", "health", "id", "kinds", "name", "system", "topology" ]
+        "required" : [ "capabilities", "health", "id", "kinds", "name", "system", "topology", "views" ]
       },
       "CredentialRejectionView" : {
         "type" : "object",
@@ -47652,9 +47663,16 @@
             "items" : {
               "$ref" : "#/components/schemas/KindView"
             }
+          },
+          "views" : {
+            "type" : "array",
+            "description" : "The views the cluster's system declares, such as dead-letters and transfers.",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "health", "id", "kinds", "name", "nodeCount", "reachability", "system", "updatedAt" ]
+        "required" : [ "health", "id", "kinds", "name", "nodeCount", "reachability", "system", "updatedAt", "views" ]
       },
       "PagedViewClusterSummary" : {
         "type" : "object",
