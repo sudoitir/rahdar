@@ -14,6 +14,7 @@ import type { EstateOverview } from './api.ts';
 import classes from './Attention.module.css';
 import { verdictSentence, type AttentionRowData } from './attentionVerdict.ts';
 import { Panel } from './Panel.tsx';
+import { SystemMark } from './SystemMark.tsx';
 
 export type { AttentionRowData } from './attentionVerdict.ts';
 
@@ -123,6 +124,14 @@ export function Attention({
     return byCluster;
   }, [overview.systems, environmentNames]);
 
+  const systemOf = useMemo(() => {
+    const byCluster = new Map<string, { id: string; name: string }>();
+    for (const { system, clusters } of overview.systems) {
+      for (const c of clusters) byCluster.set(c.id, system);
+    }
+    return byCluster;
+  }, [overview.systems]);
+
   const columns = useMemo<Column<AttentionRowData>[]>(
     () => [
       {
@@ -141,10 +150,18 @@ export function Attention({
         accessor: (i) => i.subject,
         cell: (i) => {
           const env = i.clusterId ? environmentOf.get(i.clusterId) : undefined;
+          const system = i.clusterId ? systemOf.get(i.clusterId) : undefined;
           return (
             <span className={classes.cluster}>
               {arrived.has(keyOf(i)) ? <StatusBadge tone="info">New</StatusBadge> : null}
-              <span>{i.subject}</span>
+              {system ? <SystemMark system={system} /> : null}
+              {i.clusterId ? (
+                <Link to={`/clusters/${i.clusterId}`} className={linkClasses.link}>
+                  {i.subject}
+                </Link>
+              ) : (
+                <span>{i.subject}</span>
+              )}
               {env ? <span className={classes.env}>{env}</span> : null}
             </span>
           );
@@ -172,7 +189,7 @@ export function Attention({
         priority: 'essential',
       },
     ],
-    [arrived, environmentOf, now],
+    [arrived, environmentOf, systemOf, now],
   );
 
   const total = items.length + truncated;

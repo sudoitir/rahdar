@@ -1,0 +1,14 @@
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 1px solid var(--as-border-strong);
+  border-radius: var(--mantine-radius-sm);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  line-height: 1;
+}

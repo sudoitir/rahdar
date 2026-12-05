@@ -91,6 +91,7 @@ describe('the Dashboard', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual([
       'Needs attention',
+      'Over time',
       'Throughput',
       'Backlog',
       'Clusters by system',
@@ -98,6 +99,14 @@ describe('the Dashboard', () => {
       'Stalled subscriptions',
       'Recent changes',
     ]);
+  });
+
+  it('puts the contributors switch in the Over time header, labelled', async () => {
+    mockReads(() => overview());
+    renderWithProviders(<EstateOverview />);
+    await screen.findByText(/Nothing needs attention/);
+    const region = screen.getByRole('region', { name: 'Over time' });
+    expect(within(region).getByRole('switch', { name: 'Show the largest contributors' })).toBeInTheDocument();
   });
 
   it('never animates a finding in: nothing on the page is marked as new arrival', async () => {
@@ -183,7 +192,9 @@ describe('the Dashboard', () => {
     renderWithProviders(<EstateOverview />);
 
     const totals = await screen.findByRole('region', { name: 'Totals' });
-    expect(within(totals).getByText('Estimate: edge-eu could not be read and is left out.')).toBeInTheDocument();
+    expect(
+      within(totals).getByRole('button', { name: /^Estimate: see why: Estimate: edge-eu could not be read/ }),
+    ).toBeInTheDocument();
     expect(within(totals).getByText('≈ 900')).toBeInTheDocument();
   });
 

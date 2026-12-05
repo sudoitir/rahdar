@@ -6,8 +6,30 @@ import type { EstateMeasure, EstateOverview } from './api.ts';
 import { count, measure } from './figures.ts';
 import classes from './KpiBand.module.css';
 import { MiniLine } from './MiniLine.tsx';
+import { Reasoned } from './Reasoned.tsx';
 import { BACKLOG, comparison, find, gridRows, seriesGrid } from './trendData.ts';
 import type { SeriesRead } from './Trends.tsx';
+
+type Line = string | { words: string; reason: string };
+
+/** A caption longer than this is shortened to a few words, and its full text moves behind the words. */
+const BRIEF = 40;
+
+/**
+ * A caption of at most a few words. A long estimate or exclusion keeps its key word ("Estimate", "Excludes 1 cluster")
+ * and the full per-cluster detail moves into the reason that words carry: a button a keyboard reaches, which a screen
+ * reader hears with the words.
+ */
+function brief(text: string): Line {
+  if (text.length <= BRIEF) return text;
+  const excluded = /^excludes (\d+) clusters?/i.exec(text);
+  if (excluded) {
+    const n = Number(excluded[1]);
+    return { words: `Excludes ${n} ${n === 1 ? 'cluster' : 'clusters'}`, reason: text };
+  }
+  if (/^estimat/i.test(text)) return { words: 'Estimate: see why', reason: text };
+  return text;
+}
 
 /** One tile: a figure, the words that qualify it, and a slot for a sparkline that is reserved whether it is drawn or not. */
 function Tile({
@@ -22,19 +44,22 @@ function Tile({
   value: ReactNode;
   unit?: string;
   unavailableReason?: string;
-  lines?: (string | null | undefined | false)[];
+  lines?: (Line | null | undefined | false)[];
   spark?: ReactNode;
 }>) {
-  const shown = lines.filter((l): l is string => Boolean(l));
+  const shown = lines.filter((l): l is Line => Boolean(l));
   return (
     <div className={classes.tile}>
       <Stat label={label} value={value} unit={unit} unavailableReason={unavailableReason} />
       <div className={classes.lines}>
-        {shown.map((l) => (
-          <p key={l} className={classes.line}>
-            {l}
-          </p>
-        ))}
+        {shown.map((l) => {
+          const words = typeof l === 'string' ? l : l.words;
+          return (
+            <p key={words} className={classes.line}>
+              {typeof l === 'string' ? l : <Reasoned words={l.words} reason={l.reason} />}
+            </p>
+          );
+        })}
       </div>
       <div className={classes.spark} aria-hidden="true">
         {spark}
@@ -49,7 +74,7 @@ function MeasureTile({
   m,
   extra,
   spark,
-}: Readonly<{ label: string; m: EstateMeasure; extra?: (string | null | undefined | false)[]; spark?: ReactNode }>) {
+}: Readonly<{ label: string; m: EstateMeasure; extra?: (Line | null | undefined | false)[]; spark?: ReactNode }>) {
   const shown = measure(m);
   const unknown = shown.accuracy === 'UNAVAILABLE';
   return (
@@ -59,7 +84,7 @@ function MeasureTile({
       unavailableReason={m.reason ?? 'It could not be read.'}
       lines={[
         // An exact figure's reason is an exclusion ("Excludes 1 unreachable"); an estimate's starts with the word.
-        !unknown && (shown.note ?? m.reason),
+        !unknown && brief(shown.note ?? m.reason ?? ''),
         ...(extra ?? []),
       ]}
       spark={spark}

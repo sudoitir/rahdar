@@ -171,6 +171,29 @@ describe('Attention', () => {
   });
 });
 
+it("gives a finding's cluster its system mark and a link to the cluster, and leaves a held operation bare", () => {
+  const o = overview([
+    item({ subject: 'kafka-prod-eu', clusterId: 'k1' }),
+    item({
+      subject: 'Purge orders',
+      kind: 'APPROVAL',
+      severity: 'info',
+      clusterId: null,
+      target: { view: 'approval', id: 'a9' },
+    }),
+  ]);
+  (o as unknown as { systems: unknown[] }).systems = [
+    { system: { id: 'kafka', name: 'Apache Kafka' }, clusters: [{ id: 'k1', environmentId: null }] },
+  ];
+  renderWithProviders(<Attention overview={o} now={NOW} />);
+  const row = screen.getByRole('row', { name: /kafka-prod-eu/ });
+  expect(within(row).getByRole('img', { name: 'Apache Kafka' })).toHaveTextContent('K');
+  expect(within(row).getByRole('link', { name: 'kafka-prod-eu' })).toHaveAttribute('href', '/clusters/k1');
+  const held = screen.getByRole('row', { name: /Purge orders/ });
+  expect(within(held).queryByRole('img')).not.toBeInTheDocument();
+  expect(within(held).queryByRole('link', { name: 'Purge orders' })).not.toBeInTheDocument();
+});
+
 describe('verdictSentence', () => {
   it('counts a cluster once, by its worst finding', () => {
     const items = [

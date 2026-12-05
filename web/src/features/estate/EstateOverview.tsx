@@ -61,12 +61,17 @@ export function EstateOverview() {
       <DashToolbar overview={overview} now={now} failed={query.isError} onRetry={() => void query.refetch()} />
       <Attention overview={overview} now={now} environmentNames={names} />
       <KpiBand overview={overview} read={read} range={search.range} />
-      <SplitToggle
-        checked={search.split === 'cluster'}
-        clusters={included}
-        onChange={(on) => update({ split: on ? 'cluster' : undefined })}
+      <Trends
+        read={read}
+        range={search.range}
+        control={
+          <SplitToggle
+            checked={search.split === 'cluster'}
+            clusters={included}
+            onChange={(on) => update({ split: on ? 'cluster' : undefined })}
+          />
+        }
       />
-      <Trends read={read} range={search.range} />
       {search.split === 'cluster' ? <ContributorStrip read={read} range={search.range} /> : null}
       <ClusterGrid overview={overview} now={now} />
       <div className={classes.bottom}>

@@ -181,6 +181,21 @@ describe('the Over time panels', () => {
   });
 });
 
+describe('the Over time header', () => {
+  it('holds the contributors switch, labelled, in the header of both panels', () => {
+    renderWithProviders(
+      <Trends
+        read={read(estateSeries({ metrics: [] }))}
+        range="1h"
+        control={<SplitToggle checked={false} clusters={5} onChange={() => {}} />}
+      />,
+    );
+    const region = screen.getByRole('region', { name: 'Over time' });
+    expect(within(region).getByRole('switch', { name: 'Show the largest contributors' })).toBeInTheDocument();
+    expect(within(region).getByRole('heading', { level: 2, name: 'Throughput' })).toBeInTheDocument();
+  });
+});
+
 describe('the split toggle', () => {
   it('is off and says why with one cluster', () => {
     renderWithProviders(<SplitToggle checked={false} clusters={1} onChange={() => {}} />);

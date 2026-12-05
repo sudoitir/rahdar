@@ -11,7 +11,7 @@ export function HomeView() {
       <Page>
         <PageHeader
           title="Dashboard"
-          description="What needs attention across every cluster you may read, then the totals, the estate over time and each system's clusters."
+          description="What needs attention across every cluster you may read, then the totals and the clusters."
         />
         {content.map(({ id, Component }) => (
           <Component key={id} />

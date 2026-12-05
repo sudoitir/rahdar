@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { estateSeries, measure, metricSeries, overview, TOTALS } from './fixtures.ts';
@@ -75,7 +76,23 @@ describe('the KPI band', () => {
     });
     expect(within(totals).getByText(/^≈ 1\.8/)).toBeInTheDocument();
     expect(within(totals).getByText('Estimate: Kafka lag.')).toBeInTheDocument();
-    expect(within(totals).getByText(/Excludes 8 clusters/)).toBeInTheDocument();
+    expect(within(totals).getByRole('button', { name: /^Excludes 8 clusters/ })).toBeInTheDocument();
+  });
+
+  it('keeps a long caption to a few words and puts the full detail behind a button, in words', async () => {
+    const detail =
+      'events: 6 subscriptions report an estimated backlog; rabbit: 5 subscriptions report an estimated backlog.';
+    const totals = band({
+      ...TOTALS,
+      backlog: measure(252_900, 'ESTIMATE', detail),
+      deadLetters: measure(348, 'EXACT', 'Excludes 1 cluster whose system keeps no default dead-letter destinations.'),
+    });
+    const estimate = within(totals).getByRole('button', { name: /^Estimate: see why/ });
+    expect(estimate).toHaveAccessibleName(`Estimate: see why: Estimate: ${detail}`);
+    expect(within(totals).getByRole('button', { name: /^Excludes 1 cluster/ })).toBeInTheDocument();
+    expect(within(totals).queryByText(detail)).not.toBeInTheDocument();
+    await userEvent.click(estimate);
+    expect(await screen.findByText(`Estimate: ${detail}`, { selector: 'p' })).toBeInTheDocument();
   });
 
   it('counts the clusters by health, in words', () => {

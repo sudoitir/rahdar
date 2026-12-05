@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { LineChart } from '@mantine/charts';
 import { Switch, Text } from '@mantine/core';
@@ -10,6 +10,7 @@ import { CHART_HEIGHT, ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
 import { rangeSpec, type MetricRange } from '../../kernel/time/ranges.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import type { Column } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -378,7 +379,7 @@ function BacklogPanel({ read, range }: Readonly<{ read: SeriesRead; range: Metri
   );
 }
 
-/** Switches the contributors strip on; with one cluster in the charts there is nothing to split. */
+/** The "Over time" header's control: switches the contributors strip on; with one cluster in the charts there is nothing to split. */
 export function SplitToggle({
   checked,
   clusters,
@@ -487,11 +488,17 @@ export function ContributorStrip({ read, range }: Readonly<{ read: SeriesRead; r
 }
 
 /** The Dashboard's "Over time": throughput and backlog side by side, on one shared crosshair. */
-export function Trends({ read, range }: Readonly<{ read: SeriesRead; range: MetricRange }>) {
+export function Trends({
+  read,
+  range,
+  control,
+}: Readonly<{ read: SeriesRead; range: MetricRange; control?: ReactNode }>) {
   return (
-    <div className={classes.charts}>
-      <ThroughputPanel read={read} range={range} />
-      <BacklogPanel read={read} range={range} />
-    </div>
+    <Section title="Over time" actions={control}>
+      <div className={classes.charts}>
+        <ThroughputPanel read={read} range={range} />
+        <BacklogPanel read={read} range={range} />
+      </div>
+    </Section>
   );
 }

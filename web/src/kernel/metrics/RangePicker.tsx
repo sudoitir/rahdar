@@ -1,6 +1,7 @@
 import { SegmentedControl } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
+import classes from './RangePicker.module.css';
 import { METRIC_RANGES, type MetricRange } from '../time/ranges.ts';
 
 const LABEL: Record<MetricRange, string> = {
@@ -20,6 +21,7 @@ export function RangePicker() {
   return (
     <SegmentedControl
       size="xs"
+      classNames={{ root: classes.root, indicator: classes.indicator, label: classes.label }}
       value={current}
       // Merged into the existing search rather than replacing it: choosing a range
       // must not silently drop a subscription scope, and picking a relative range is how
