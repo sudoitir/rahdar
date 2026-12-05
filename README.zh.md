@@ -4,14 +4,11 @@
 
 # Rahdar
 
-<sub><em>Rahdar</em>（波斯语 راهدار，意为“守路人”）= <em>rah</em>（路）+ <em>dar</em>（守护者）：守护消息走过的每一条路，让它畅通而安全。</sub>
-
-**一个开源控制台，管好你的 Apache ActiveMQ® Artemis、Apache Kafka® 与 RabbitMQ 集群。**
+**面向 Apache Kafka®、RabbitMQ 与 Apache ActiveMQ® Artemis 的开源运维控制台。**
 
 你运行的每一个集群都在同一个资产视图中，延迟如实标为估算值，破坏性操作先预览，审批闸门对人和助手一视同仁。
 
-<a href="https://rahdar.dev/"><img src="https://img.shields.io/badge/Play%20the%20story-One%20night%20on%20call%20across%20Artemis%20and%20Kafka-0b7285?style=for-the-badge&labelColor=0b1418&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJhaGRhciI+PHBhdGggZmlsbD0iIzBjODU5OSIgZD0iTTAgOTAgQTkwIDkwIDAgMCAxIDkwIDAgSDI0MCBWNjAgSDE1MCBBOTAgOTAgMCAwIDAgNjAgMTUwIFYyNDAgSDAgWiBNMTA1IDI0MCBWMTUwIEE0NSA0NSAwIDAgMSAxNTAgMTA1IEgyNDAgVjE1MCBBOTAgOTAgMCAwIDEgMTUwIDI0MCBIMTA1IFoiLz48L3N2Zz4K" alt="Play the story: one night on call across Artemis and Kafka" height="36"></a><br>
-<sub>一场交互式的值班之夜 · 约 2 分钟 · 直接在浏览器里运行</sub>
+**[快速开始](#快速开始)** · **[跟随一条消息，2 分钟（英文）](https://rahdar.dev/)** · **[文档](https://rahdar.dev/zh/guide/)**
 
 [English](README.md) · **简体中文** · [فارسی](README.fa.md)
 
@@ -19,27 +16,13 @@
 [![Latest release](https://img.shields.io/github/v/release/sudoitir/rahdar?sort=semver&label=release)](https://github.com/sudoitir/rahdar/releases)
 [![Docker pulls](https://img.shields.io/docker/pulls/sudoit1/rahdar?logo=docker&label=pulls)](https://hub.docker.com/r/sudoit1/rahdar)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sudoitir/rahdar/badge)](https://scorecard.dev/viewer/?uri=github.com/sudoitir/rahdar)
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
-
-[文档](https://rahdar.dev/zh/guide/) ·
-[快速开始](#快速开始) ·
-[Kafka](https://rahdar.dev/guide/kafka) ·
-[RabbitMQ](https://rahdar.dev/guide/rabbitmq) ·
-[Flow](https://rahdar.dev/guide/flow) ·
-[SQL Console](https://rahdar.dev/zh/guide/sql-console) ·
-[MCP](https://rahdar.dev/zh/guide/mcp) ·
-[讨论区](https://github.com/sudoitir/rahdar/discussions)
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/estate-dark.webp"><img src="docs/img/readme/estate-light.webp" alt="资产视图：一个 Apache Artemis 集群和一个 Apache Kafka 集群及其健康状况，下方是一张按积压排序的订阅表，Kafka 的延迟标为估算值。"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：先是“需要关注”表格，列出集群与原因；然后是汇总卡片：集群数、可达节点、标注为估算并附原因的积压、在途消息、消费者、死信和正在触发的告警。"></picture>
 
-<sub>所有集群在同一个资产视图中：Artemis 与 Kafka 并列，积压最严重的排在最前。</sub>
+<sub>所有集群在同一个资产视图中：先看谁需要人处理，再看会说明自身把握程度的汇总数字。</sub>
 
 ## 快速开始
 
@@ -80,16 +63,6 @@ docker run -p 8080:8080 \
 
 所有环境变量、反向代理为支持 SSE 流需要做的设置，以及首次登录信息丢失后如何恢复，都写在[配置指南](https://rahdar.dev/zh/guide/configuration)里。
 
-## 为什么做这个
-
-凌晨 02:51，两条告警同时响起：Kafka 的一个消费者组在 `payments` 上越落越远，Artemis 的一对节点上 `ORDERS.DLQ` 正在堆积。没有 Rahdar 的话，就是每个 Artemis Broker 开一个管理控制台标签页，终端里跑 `kafka-consumer-groups.sh` 和 `kafka-transactions.sh`，中间还得自己心算。
-
-Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Broker 是哪种。健康状况按同一标尺判断，所有积压汇总在一张表里、最严重的排最前：Artemis 队列与 Kafka 消费者组并列，各自使用自己的名称。每个数字都会说明它有多确定：Artemis 队列的深度是精确值，Kafka 消费者组的延迟是估算值，并附逐分区明细；Rahdar 读不到的数字会如实说明，而不是显示为 0。任何破坏性操作在你看到它将做什么之前都不会执行；启用审批闸门后，还需要第二个人批准。
-
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="故事从 02:51 的两条告警开始：Kafka 的一个消费者组在 payments 上越落越远，Artemis 的一对节点上 ORDERS.DLQ 正在上涨。在浏览器里亲自体验。"></a>
-
-**[▶ 体验这个故事（英文）](https://rahdar.dev/)**：找出延迟背后那个挂起的事务并中止它，用一次按住确认的审批重置一个消费者组，再清空 Artemis 的死信队列，全部在同一个资产视图里完成。
-
 ## 功能一览
 
 | | |
@@ -98,20 +71,24 @@ Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Br
 | Kafka 的延迟是估算值，展开即可看到每个分区，最慢的在前。 | 一个消费者组每个分区的延迟及其成员。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="重置偏移量的预览：每个分区当前与新的偏移量、将跳过的记录数，以及写明分区数量的按住确认按钮。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="事务页面标出了一个挂起的事务，中止预览列出它将解除阻塞的分区，并说明生产者会被隔离（fenced）。"></picture> |
 | 偏移量重置先逐分区预览，再按住按钮确认。 | 找到挂起的事务，先说明影响范围，再中止它。 |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="检查通过后的 Kafka 注册页面：版本与模式、每个 Broker 及其通告地址均已连通，以及控制器仲裁。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：主备节点对及其复制状态，其中一个节点已停止。"></picture> |
-| 注册时会检查每一个 Broker 在其通告地址上是否可达。 | Artemis 拓扑，HA 角色从每个节点轮询得到。 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="RabbitMQ 拓扑：一个三节点集群，每个节点的状态、内存、剩余磁盘与文件描述符，处于告警、分区状态的节点数以及 shovel 与联邦链接的计数，还有一个节点的详情面板；虚线框按主机与端口标出另一个 Broker。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：主备节点对及其复制状态，其中一个节点已停止。"></picture> |
+| RabbitMQ 拓扑：节点及其负载、告警、shovel 与联邦链接。 | Artemis 拓扑，HA 角色从每个节点轮询得到。 |
 
 Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，这是一个开源的 Broker SDK，每个系统一个驱动。各系统共有的界面（资产视图、订阅与目的地、消息浏览、清空、审计记录、API 与 MCP）在每个系统上都能用，并使用该系统自己的术语；某个系统做不到的操作依然可见，置灰并说明原因。
 
 | 系统 | 支持版本 | 指南 |
 | --- | --- | --- |
-| Apache ActiveMQ® Artemis | 2.33.0 及以上 | [指南](https://rahdar.dev/zh/guide/) |
 | Apache Kafka® | 2.8 及以上，KRaft 与 ZooKeeper 模式 | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | 3.13 及以上（已测试 4.x） | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
+| Apache ActiveMQ® Artemis | 2.33.0 及以上 | [指南](https://rahdar.dev/zh/guide/) |
 
 详情，以及超出这些范围时会发生什么：[支持的 Broker 版本](https://rahdar.dev/guide/supported-versions)。
 
 ### Apache Kafka
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="检查通过后的 Kafka 注册页面：版本与模式、每个 Broker 及其通告地址均已连通，以及控制器仲裁。"></picture>
+
+<sub>注册时会检查每一个 Broker 在其通告地址上是否可达。</sub>
 
 - **[消费者组](https://rahdar.dev/guide/kafka#consumer-groups)**——classic、consumer 和 share 消费者组，含状态、成员和延迟。延迟是估算值，并明确标出：展开即可看到每个分区，最慢的在前，附已提交偏移量、末尾偏移量和采样时间。
 - **[重置偏移量](https://rahdar.dev/guide/kafka#reset-offsets)**——重置到最早、最新、某个时间或某个偏移量，逐分区预览消费者组将跳过或重读多少记录。有成员的消费者组会被拒绝，并列出成员；重置针对的是预览时的状态，通过按住确认，启用闸门时等待审批，并在审计中记录前后的偏移量。
@@ -153,6 +130,18 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 - **[MCP 服务器](https://rahdar.dev/zh/guide/mcp)**——把同样的能力开放给 AI 助手，适用同样的授权，留下同样的审计记录。它的 `kafka_*` 工具不会改动任何事先没有预览过的内容，并在启用审批闸门时等待人来批准。
 - **[插件](https://rahdar.dev/guide/plugins)**——在界面里直接安装插件的 `.jar`：它可以带来自己的页面、API、助手工具和数据。确认之前，它能做的一切都会展示给你；除非确有需要，否则无需重启。更新时会列出变化并支持回滚；插件出错也绝不会拖垮 Rahdar。可以从[插件模板](examples/plugin-template)开始写一个。
 
+## 为什么做这个
+
+*Rahdar*（波斯语 راهدار，意为“守路人”）= *rah*（路）+ *dar*（守护者）：守护消息走过的每一条路，让它畅通而安全。
+
+凌晨 02:51，两条告警同时响起：Kafka 的一个消费者组在 `payments` 上越落越远，Artemis 的一对节点上 `ORDERS.DLQ` 正在堆积。没有 Rahdar 的话，就是每个 Artemis Broker 开一个管理控制台标签页，终端里跑 `kafka-consumer-groups.sh` 和 `kafka-transactions.sh`，中间还得自己心算。
+
+Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Broker 是哪种。健康状况按同一标尺判断，所有积压汇总在一张表里、最严重的排最前：Artemis 队列与 Kafka 消费者组并列，各自使用自己的名称。每个数字都会说明它有多确定：Artemis 队列的深度是精确值，Kafka 消费者组的延迟是估算值，并附逐分区明细；Rahdar 读不到的数字会如实说明，而不是显示为 0。任何破坏性操作在你看到它将做什么之前都不会执行；启用审批闸门后，还需要第二个人批准。
+
+<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="rahdar.dev 首页：跟随一条消息穿过 Kafka、RabbitMQ 与 Artemis。在浏览器里亲自体验。"></a>
+
+**[▶ 跟随一条消息](https://rahdar.dev/)**（英文）：让一笔订单穿过 Kafka、RabbitMQ 和 Artemis，看它在哪里停下、为什么停，再亲手按住按钮重新打通这条路。全程在浏览器里约两分钟，其中的名称和数字都是虚构的。
+
 ## 工作原理
 
 四条原则贯穿整个产品：
@@ -166,7 +155,15 @@ Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantin
 
 ## 参与贡献
 
-问题和想法请发到[讨论区](https://github.com/sudoitir/rahdar/discussions)，bug 请提 [issue](https://github.com/sudoitir/rahdar/issues/new/choose)，安全漏洞请走[私密报告](https://github.com/sudoitir/rahdar/security/advisories/new)（见 [SECURITY.md](SECURITY.md)）。自行构建需要 JDK 25、Node 24、Docker 和 [`just`](https://github.com/casey/just#packages)；仓库自带 dev container。
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+
+问题和想法请发到[讨论区](https://github.com/sudoitir/rahdar/discussions/categories/q-a)，bug 请提 [issue](https://github.com/sudoitir/rahdar/issues/new/choose)，安全漏洞请走[私密报告](https://github.com/sudoitir/rahdar/security/advisories/new)（见 [SECURITY.md](SECURITY.md)）。自行构建需要 JDK 25、Node 24、Docker 和 [`just`](https://github.com/casey/just#packages)；仓库自带 dev container。
+
+工程笔记（英文）：<https://rahdar.dev/blog/>
 
 ```bash
 just dev-up          # Postgres + 一对真实的 Artemis 主备节点 + 一个 Kafka 节点 + 从源码构建的 Rahdar

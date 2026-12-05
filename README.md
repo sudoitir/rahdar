@@ -4,15 +4,12 @@
 
 # Rahdar
 
-<sub><em>Rahdar</em> (Persian راهدار, "road-keeper") is <em>rah</em> (route) + <em>dar</em> (keeper): it keeps every route your messages travel open and safe.</sub>
-
-**One open-source console for your Apache ActiveMQ® Artemis, Apache Kafka® and RabbitMQ clusters.**
+**Open-source operations console for Apache Kafka®, RabbitMQ and Apache ActiveMQ® Artemis.**
 
 Every cluster you run in one estate, lag shown as the estimate it is, a preview before
 anything destructive, and an approval gate that holds people and assistants alike.
 
-<a href="https://rahdar.dev/"><img src="https://img.shields.io/badge/Play%20the%20story-One%20night%20on%20call%20across%20Artemis%20and%20Kafka-0b7285?style=for-the-badge&labelColor=0b1418&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJhaGRhciI+PHBhdGggZmlsbD0iIzBjODU5OSIgZD0iTTAgOTAgQTkwIDkwIDAgMCAxIDkwIDAgSDI0MCBWNjAgSDE1MCBBOTAgOTAgMCAwIDAgNjAgMTUwIFYyNDAgSDAgWiBNMTA1IDI0MCBWMTUwIEE0NSA0NSAwIDAgMSAxNTAgMTA1IEgyNDAgVjE1MCBBOTAgOTAgMCAwIDEgMTUwIDI0MCBIMTA1IFoiLz48L3N2Zz4K" alt="Play the story: one night on call across Artemis and Kafka" height="36"></a><br>
-<sub>An interactive on-call night · about 2 minutes · runs in your browser</sub>
+**[Quickstart](#quickstart)** · **[Follow one message, 2 min](https://rahdar.dev/)** · **[Docs](https://rahdar.dev/guide/)**
 
 **English** · [简体中文](README.zh.md) · [فارسی](README.fa.md)
 
@@ -20,27 +17,13 @@ anything destructive, and an approval gate that holds people and assistants alik
 [![Latest release](https://img.shields.io/github/v/release/sudoitir/rahdar?sort=semver&label=release)](https://github.com/sudoitir/rahdar/releases)
 [![Docker pulls](https://img.shields.io/docker/pulls/sudoit1/rahdar?logo=docker&label=pulls)](https://hub.docker.com/r/sudoit1/rahdar)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sudoitir/rahdar/badge)](https://scorecard.dev/viewer/?uri=github.com/sudoitir/rahdar)
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
-
-[Docs](https://rahdar.dev/guide/) ·
-[Quickstart](#quickstart) ·
-[Kafka](https://rahdar.dev/guide/kafka) ·
-[RabbitMQ](https://rahdar.dev/guide/rabbitmq) ·
-[Flow](https://rahdar.dev/guide/flow) ·
-[SQL Console](https://rahdar.dev/guide/sql-console) ·
-[MCP](https://rahdar.dev/guide/mcp) ·
-[Discussions](https://github.com/sudoitir/rahdar/discussions)
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/estate-dark.webp"><img src="docs/img/readme/estate-light.webp" alt="The estate with an Apache Artemis cluster and an Apache Kafka cluster and their health, above one table of subscriptions sorted by backlog, where Kafka lag is marked as an estimate."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: a Needs attention table naming the cluster and cause, then tiles for clusters, nodes reachable, backlog marked as an estimate with its reason, messages in flight, consumers, dead letters and firing alerts."></picture>
 
-<sub>Every cluster in one estate: Artemis and Kafka side by side, the worst backlog first.</sub>
+<sub>Every cluster in one estate: what needs someone first, then totals that say how sure they are.</sub>
 
 ## Quickstart
 
@@ -77,7 +60,7 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
 
 </details>
@@ -88,46 +71,6 @@ is not a superuser: see [Running Rahdar on an external PostgreSQL](docs/external
 Every variable, what a reverse proxy needs for the SSE stream, and how to recover a lost
 first login are in the [configuration guide](https://rahdar.dev/guide/configuration).
 
-## Hardware requirements
-
-Measured with a load test on a 4 vCPU / 8 GB machine, Postgres on the same host ([sizing guide](docs/sizing.md),
-which also lists what each size carries and what degrades first). Sizes per host:
-
-| | Minimum | Recommended |
-| --- | --- | --- |
-| **Rahdar node** (single instance, or each replica of a replicated deployment) | 2 vCPU, 2 GB | 4 vCPU, 4 GB |
-| **PostgreSQL 18** (single instance, or the shared server of a replicated deployment) | 2 vCPU, 2 GB, SSD | 4 vCPU, 4 GB, SSD |
-
-A replicated deployment runs two or more Rahdar nodes of that size on one Postgres of that size. The minimum is the observed peak (a Rahdar
-replica 1.3 GiB and about 1.2 cores, Postgres 0.6 GB and one core) with little headroom, derived from the runs on the
-reference machine rather than measured on a smaller one. It carries a few clusters of up to four nodes with around a thousand queues per node, a few dozen browsers and
-about a hundred event-stream subscribers; the recommended size keeps interactive reads under a second
-at 3,000 queues per node and absorbs a burst of sign-ins. CPU is what runs out first, not memory. Postgres
-needs about 0.6 GB of its memory for the shipped configuration (`deploy/postgres/postgresql.conf`); how much
-disk depends on how long you keep history. The server requirements and settings of an existing PostgreSQL are in
-[Running Rahdar on an external PostgreSQL](docs/external-database.md).
-
-## Why
-
-It's 02:51 and two things page you at once: a Kafka consumer group is falling behind on
-`payments`, and `ORDERS.DLQ` is backing up somewhere on an Artemis pair. Without Rahdar
-that is a management console tab per Artemis broker, `kafka-consumer-groups.sh` and
-`kafka-transactions.sh` in a terminal, and your own arithmetic in between.
-
-Rahdar puts **every cluster you run in one estate**, whatever the broker. Health is judged
-on one scale, and every backlog is in one table, sorted worst first: Artemis queues and
-Kafka groups side by side, each under its own name. A number says how sure it is: an
-Artemis queue's depth is exact, a Kafka group's lag is an estimate with its per-partition
-breakdown, and a number Rahdar cannot read says so instead of showing zero. Nothing
-destructive runs before you have seen what it will do, and where the approval gate is on,
-a second person approves it.
-
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="The story opens at 02:51 with two alerts: a Kafka consumer group falling behind on payments, and ORDERS.DLQ rising on an Artemis pair. Play it in your browser."></a>
-
-**[▶ Play the story](https://rahdar.dev/)**: find the hanging transaction behind the lag,
-abort it, reset a group with a held approval, and clear the Artemis dead-letter queue, all in
-one estate.
-
 ## What it does
 
 | | |
@@ -136,8 +79,8 @@ one estate.
 | Kafka lag is an estimate, and opens to every partition, slowest first. | A consumer group's lag per partition and its members. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="The reset-offsets preview: each partition's current and new offset and the records skipped, with a press-and-hold button that names the partition count."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="The transactions page with a hanging transaction flagged, and its abort preview naming the partitions it unblocks and that the producer is fenced."></picture> |
 | An offset reset is previewed per partition before it is held to confirm. | A hanging transaction, found and aborted with its reach stated first. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="The Kafka registration page after a passed check: the version and mode, every broker with its advertised address reached, and the controller quorum."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="The Artemis topology: live and backup pairs with their replication state, one node stopped."></picture> |
-| Registration checks every broker on the address it advertises. | Artemis topology, with HA roles polled from every node. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a dashed box names another broker by host and port."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="The Artemis topology: live and backup pairs with their replication state, one node stopped."></picture> |
+| RabbitMQ topology: nodes with their load, alarms, shovels and federation links. | Artemis topology, with HA roles polled from every node. |
 
 Rahdar talks to brokers through [OpenBroker](https://github.com/sudoitir/openbroker), an
 open-source broker SDK with a driver per system. The screens every system shares (the
@@ -147,13 +90,17 @@ disabled, with the reason.
 
 | System | Supported | Guide |
 | --- | --- | --- |
-| Apache ActiveMQ® Artemis | 2.33.0 and later | [Guide](https://rahdar.dev/guide/) |
 | Apache Kafka® | 2.8 and later, KRaft and ZooKeeper mode | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | 3.13 and later (4.x tested) | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
+| Apache ActiveMQ® Artemis | 2.33.0 and later | [Guide](https://rahdar.dev/guide/) |
 
 Details and what happens outside those ranges: [supported broker versions](https://rahdar.dev/guide/supported-versions).
 
 ### Apache Kafka
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="The Kafka registration page after a passed check: the version and mode, every broker with its advertised address reached, and the controller quorum."></picture>
+
+<sub>Registration checks every broker on the address it advertises.</sub>
 
 - **[Consumer groups](https://rahdar.dev/guide/kafka#consumer-groups)** — classic, consumer and
   share groups with their state, members and lag. Lag is an estimate and is marked as one: open it
@@ -262,6 +209,46 @@ Details and what happens outside those ranges: [supported broker versions](https
   Updates show what changes and roll back; a failing plugin never stops Rahdar. Start
   a plugin from [the template](examples/plugin-template).
 
+## Why
+
+*Rahdar* (Persian راهدار, "road-keeper") is *rah* (route) + *dar* (keeper): it keeps every route your messages travel open and safe.
+
+It's 02:51 and two things page you at once: a Kafka consumer group is falling behind on
+`payments`, and `ORDERS.DLQ` is backing up somewhere on an Artemis pair. Without Rahdar
+that is a management console tab per Artemis broker, `kafka-consumer-groups.sh` and
+`kafka-transactions.sh` in a terminal, and your own arithmetic in between.
+
+Rahdar puts **every cluster you run in one estate**, whatever the broker. Health is judged
+on one scale, and every backlog is in one table, sorted worst first: Artemis queues and
+Kafka groups side by side, each under its own name. A number says how sure it is: an
+Artemis queue's depth is exact, a Kafka group's lag is an estimate with its per-partition
+breakdown, and a number Rahdar cannot read says so instead of showing zero. Nothing
+destructive runs before you have seen what it will do, and where the approval gate is on,
+a second person approves it.
+
+<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="The rahdar.dev home: one message followed across Kafka, RabbitMQ and Artemis. Play it in your browser."></a>
+
+**[▶ Follow one message](https://rahdar.dev/)**: ride one order across Kafka, RabbitMQ and Artemis, see where it stops and why, then hold a button to reopen the road. It runs in your browser in about two minutes; the names and numbers in it are made up.
+
+## Hardware requirements
+
+Measured with a load test on a 4 vCPU / 8 GB machine, Postgres on the same host ([sizing guide](docs/sizing.md),
+which also lists what each size carries and what degrades first). Sizes per host:
+
+| | Minimum | Recommended |
+| --- | --- | --- |
+| **Rahdar node** (single instance, or each replica of a replicated deployment) | 2 vCPU, 2 GB | 4 vCPU, 4 GB |
+| **PostgreSQL 18** (single instance, or the shared server of a replicated deployment) | 2 vCPU, 2 GB, SSD | 4 vCPU, 4 GB, SSD |
+
+A replicated deployment runs two or more Rahdar nodes of that size on one Postgres of that size. The minimum is the observed peak (a Rahdar
+replica 1.3 GiB and about 1.2 cores, Postgres 0.6 GB and one core) with little headroom, derived from the runs on the
+reference machine rather than measured on a smaller one. It carries a few clusters of up to four nodes with around a thousand queues per node, a few dozen browsers and
+about a hundred event-stream subscribers; the recommended size keeps interactive reads under a second
+at 3,000 queues per node and absorbs a burst of sign-ins. CPU is what runs out first, not memory. Postgres
+needs about 0.6 GB of its memory for the shipped configuration (`deploy/postgres/postgresql.conf`); how much
+disk depends on how long you keep history. The server requirements and settings of an existing PostgreSQL are in
+[Running Rahdar on an external PostgreSQL](docs/external-database.md).
+
 ## How it works
 
 Four rules hold everywhere in the product:
@@ -278,7 +265,7 @@ Four rules hold everywhere in the product:
 - **Honest capability gating.** An unavailable feature says so and shows the exact
   `broker.xml` that enables it. Nothing silently disappears.
 
-Java 25 · Spring Boot 4.1 · PostgreSQL with Liquibase · React 19 + Vite + Mantine 9 ·
+Java 25 · Spring Boot 4.2 · PostgreSQL with Liquibase · React 19 + Vite + Mantine 9 ·
 TanStack Router/Query/Table · React Flow · the [OpenBroker](https://github.com/sudoitir/openbroker)
 SDK and its Artemis, Kafka and RabbitMQ drivers · SSE · one container image. Read the
 [architecture](https://rahdar.dev/reference/architecture) and
@@ -286,11 +273,19 @@ SDK and its Artemis, Kafka and RabbitMQ drivers · SSE · one container image. R
 
 ## Contributing
 
-Questions and ideas go to [Discussions](https://github.com/sudoitir/rahdar/discussions),
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+
+Questions and ideas go to [Discussions](https://github.com/sudoitir/rahdar/discussions/categories/q-a),
 bugs to [issues](https://github.com/sudoitir/rahdar/issues/new/choose), and
 vulnerabilities to [private reporting](https://github.com/sudoitir/rahdar/security/advisories/new)
 ([SECURITY.md](SECURITY.md)). To build it, you need JDK 25, Node 24, Docker and
 [`just`](https://github.com/casey/just#packages); a dev container is included.
+
+Engineering notes: <https://rahdar.dev/blog/>
 
 ```bash
 just dev-up          # Postgres + a real Artemis primary/backup pair + a Kafka node + Rahdar, from source
