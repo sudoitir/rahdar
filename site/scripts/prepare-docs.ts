@@ -135,6 +135,7 @@ async function addPublishedReleases(dir: string) {
 
 await rm(REFERENCE, { recursive: true, force: true });
 await rm(join(SRC, 'public/img'), { recursive: true, force: true });
+await rm(join(SRC, 'public/brand'), { recursive: true, force: true });
 
 // Only these top-level pages are for readers of the site; the other files in `docs/` are notes for the repository.
 const PUBLISHED = new Set(['architecture.md', 'external-database.md']);
@@ -149,4 +150,9 @@ await cp(join(REPO, 'docs/img'), join(SRC, 'public/img'), { recursive: true });
 // The product's mark has one home, the app's own public folder; the site and the README use it.
 await cp(join(REPO, 'web/public/favicon.svg'), join(SRC, 'public/favicon.svg'));
 
-console.log('prepared src/reference and src/public/img from docs/ and changelog/');
+// The lockups are never retyped: the home's header takes them from the brand folder (ADR-0243).
+for (const name of ['rahdar-horizontal-light.svg', 'rahdar-horizontal-dark.svg']) {
+  await cp(join(REPO, 'brand', name), join(SRC, 'public/brand', name));
+}
+
+console.log('prepared src/reference, src/public/img and src/public/brand from docs/, brand/ and changelog/');

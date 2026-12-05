@@ -1,0 +1,61 @@
+/* rahdar.dev tokens, shared by the home and the docs (art direction, sections 1 and 3).
+ * Every text pair was measured with the WCAG 2 formula; --ink-3 is for lines and borders, never for text. */
+:root {
+  --sky-0: #f1f6f7;
+  --sky-1: #f4f7f4;
+  --sky-2: #f6f7f2;
+  --wall: #d4e2e5;
+  --surface: #fbfdfd;
+  --line: rgb(11 20 24 / 0.1);
+  --ink: #0b1418;
+  --ink-2: #4a5e65;
+  --ink-3: #7d939a;
+  --accent: #0b7285;
+  --accent-fill: #0b7285;
+  --on-accent: #f4feff;
+  --warn: #8a5a00;
+  --crit: #b42318;
+  --on-crit: #ffffff;
+  --panel-shadow: 0 1px 0 rgb(11 20 24 / 0.04), 0 16px 40px -20px rgb(11 114 133 / 0.22);
+
+  --font-next: 'Atkinson Hyperlegible Next', 'Atkinson Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 140ms;
+  --dur-fast: 180ms;
+  --dur-ui: 240ms;
+  --dur-scene: 400ms;
+  --dur-travel: 600ms;
+  --hold: 1500ms;
+  --stagger: 60ms;
+
+  /* z-index scale, one place: sky, road, panels, pinned scene, header, skip link */
+  --z-sky: 0;
+  --z-road: 1;
+  --z-panel: 2;
+  --z-pin: 3;
+  --z-header: 10;
+  --z-skip: 20;
+}
+
+.dark {
+  --sky-0: #0b1418;
+  --sky-1: #0f1a20;
+  --sky-2: #1a2632;
+  --wall: #1c2f37;
+  --surface: #101d23;
+  --line: rgb(228 238 240 / 0.1);
+  --ink: #e4eef0;
+  --ink-2: #93a8ae;
+  --ink-3: #5b7178;
+  --accent: #7ceaf5;
+  --accent-fill: #22b8cf;
+  --on-accent: #0b1418;
+  --warn: #f0b54a;
+  --crit: #ff9180;
+  --on-crit: #2a0b08;
+  --panel-shadow: inset 0 1px 0 rgb(228 238 240 / 0.04);
+}

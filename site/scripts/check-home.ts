@@ -1,0 +1,85 @@
+/**
+ * Checks the home page's own contract before it is built (ADR-0243).
+ *
+ * The home is Vue components, so nothing else looks at what its copy links to or quotes:
+ *  - every internal link in `content.ts` resolves to a page under `src/` (a renamed guide must not ship a 404);
+ *  - the quickstart it shows is the README's, line for line;
+ *  - no origin outside the allowlist is named in the home's sources (ADR-0217: no third-party origin);
+ *  - no em dash, en dash or middle dot in copy (the house style).
+ */
+import { access, readFile, readdir } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SITE = resolve(HERE, '..');
+const SRC = join(SITE, 'src');
+const HOME = join(SRC, '.vitepress/theme/home');
+const ALLOWED = [/rahdar\.dev/, /github\.com\/sudoitir/, /raw\.githubusercontent\.com\/sudoitir/, /localhost:8080/];
+
+const content = await import(join(HOME, 'content.ts'));
+const { QUICKSTART } = await import(join(HOME, 'quickstart.ts'));
+
+const problems: string[] = [];
+
+function strings(value: unknown, out: string[] = []): string[] {
+  if (typeof value === 'string') out.push(value);
+  else if (Array.isArray(value)) value.forEach((v) => strings(v, out));
+  else if (value && typeof value === 'object') Object.values(value).forEach((v) => strings(v, out));
+  return out;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 1. internal links
+const links = new Set(strings(content).filter((s) => /^\/[a-z]/.test(s) && !s.startsWith('/img/')));
+for (const link of links) {
+  const path = link.split('#')[0].replace(/\/$/, '');
+  const candidates = [join(SRC, path + '.md'), join(SRC, path, 'index.md')];
+  const found = await Promise.all(candidates.map(exists));
+  if (!found.some(Boolean)) problems.push('link does not resolve to a page: ' + link);
+}
+
+// 2. quickstart verbatim
+const readme = (await readFile(resolve(SITE, '..', 'README.md'), 'utf8')).split('\n');
+let at = readme.indexOf(QUICKSTART[0]);
+if (at < 0) problems.push('quickstart: first line not found in README.md');
+else
+  QUICKSTART.forEach((line: string, i: number) => {
+    if (readme[at + i] !== line) problems.push('quickstart line ' + (i + 1) + ' differs from README.md: ' + line);
+  });
+
+// 3 and 4. sources
+async function walk(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...(await walk(p)));
+    else if (/\.(vue|ts|css)$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+for (const file of [...(await walk(HOME)), ...(await walk(join(SRC, '.vitepress/theme/styles')))]) {
+  const text = await readFile(file, 'utf8');
+  for (const m of text.matchAll(/https?:\/\/[^"'\s)`]+/g)) {
+    if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
+  }
+}
+for (const file of await walk(HOME)) {
+  if (file.endsWith('.css')) continue;
+  const text = await readFile(file, 'utf8');
+  if (/[—–·]/.test(text)) problems.push(file.replace(SITE + '/', '') + ': contains an em dash, en dash or middle dot');
+}
+
+if (problems.length) {
+  console.error('check-home failed:\n  ' + problems.join('\n  '));
+  process.exit(1);
+}
+console.log('check-home: ' + links.size + ' links resolve, quickstart matches README.md, no foreign origin, no banned dash');
