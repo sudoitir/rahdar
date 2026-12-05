@@ -127,7 +127,8 @@ export const settle = (page: Page) => page.waitForTimeout(500);
 /** Answers GETs of a path with a body, then reloads so the page asks again. */
 export async function stubGet(page: Page, path: RegExp, body: unknown) {
   await page.route(
-    (url) => path.test(url.pathname),
+    // Only the API: a path such as /dead-letters is also the page's own address, and answering that is a JSON page.
+    (url) => url.pathname.startsWith('/api/') && path.test(url.pathname),
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ status: 200, contentType: 'application/json', json: body })
@@ -1356,6 +1357,9 @@ const KAFKA_COPY_SCENES: Scene[] = [
       await dialogOf(page).waitFor();
       await press(page, 'Preview');
       await page.waitForTimeout(500);
+      // The first invalid field takes focus and opens its list over its message; the heading takes the focus off it.
+      await dialogOf(page).getByRole('heading').first().click();
+      await page.waitForTimeout(200);
     },
   },
   {
@@ -1423,6 +1427,8 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
         act: async (page) => {
           await press(page, 'Map dead-letter topic');
           await page.waitForTimeout(500);
+          await page.getByRole('heading', { name: 'Map a dead-letter topic' }).click();
+          await page.waitForTimeout(200);
         },
       },
       {
@@ -1435,6 +1441,8 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
           await page.getByRole('option', { name: 'orders', exact: true }).click();
           await press(page, 'Map dead-letter topic');
           await page.waitForTimeout(500);
+          await page.getByRole('heading', { name: 'Map a dead-letter topic' }).click();
+          await page.waitForTimeout(200);
         },
       },
       {
