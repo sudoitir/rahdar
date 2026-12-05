@@ -24,6 +24,7 @@ import {
   SETTINGS_DRAFT_SCENES,
   TEAMS_SCENES,
 } from './scenes.ts';
+import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { TOPOLOGY_ROUTES } from './topology.ts';
@@ -96,12 +97,17 @@ const EMPTY_OVERVIEW = {
   partialReasons: [],
   totals: {
     clusters: 0,
+    health: { ok: 0, degraded: 0, critical: 0, unknown: 0, unreachable: 0 },
+    nodes: { total: 0, reachable: 0, accuracy: 'EXACT', reason: null },
     backlog: { value: 0, accuracy: 'EXACT', reason: null },
     inFlight: { value: 0, accuracy: 'EXACT', reason: null },
     consumers: { value: 0, accuracy: 'EXACT', reason: null },
+    deadLetters: { value: 0, accuracy: 'EXACT', reason: null },
+    firingAlerts: { state: 'OK', count: 0, clusters: 0, reason: null },
   },
   systems: [],
   clustersTruncated: 0,
+  environments: [],
   attention: { items: [], truncated: 0 },
   topBacklogs: { items: [], truncated: 0 },
   stalled: { items: [], truncated: 0 },
@@ -164,8 +170,8 @@ export const ROUTES: RouteSpec[] = [
     area: 'shell',
     id: 'home',
     path: '/',
-    data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
-    scenes: ESTATE_UNREACHABLE_SCENES,
+    data: DASHBOARD_DATA(EMPTY_OVERVIEW),
+    scenes: [...ESTATE_UNREACHABLE_SCENES, ...DASHBOARD_SCENES],
   },
   // The Dashboard as a user granted one cluster of the three: only that cluster, its totals and its attention.
   {
@@ -173,7 +179,7 @@ export const ROUTES: RouteSpec[] = [
     id: 'home-one-cluster',
     path: '/',
     auth: 'one',
-    data: [{ path: '/estate/overview', empty: EMPTY_OVERVIEW }],
+    data: DASHBOARD_DATA(EMPTY_OVERVIEW),
   },
   // The estate's own pages (ADR-0235).
   {
