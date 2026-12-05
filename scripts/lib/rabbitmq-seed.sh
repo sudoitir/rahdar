@@ -29,16 +29,7 @@ rabbitmqadmin() { # args…, run in the first node against its own management AP
 
 # Registers the cluster as "rabbit" through Rahdar's API, replacing a previous registration of that name.
 rabbitmq_register() {
-  local existing
-  existing=$(api GET "/clusters?size=500" | python3 -c 'import json,sys; print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["name"]=="rabbit"), ""))')
-  if [ -n "$existing" ]; then
-    echo "removing the previous registration: $existing"
-    api DELETE "/clusters/$existing" >/dev/null
-  fi
-  # The nodes may still be joining one another when the stack reports healthy, and the registration checks them,
-  # so a refused registration is tried again, and its answer is shown if it never succeeds.
-  local body answer try=1
-  body="{
+  rabbitmq_cluster=$(register_cluster rabbit "{
     \"system\": \"rabbitmq\",
     \"name\": \"rabbit\",
     \"description\": \"RabbitMQ — three queue types, a policy, a shovel and an exchange nothing is bound to\",
@@ -48,23 +39,7 @@ rabbitmq_register() {
       \"amqpEndpoints\": $RABBITMQ_AMQP,
       \"credentials\": {\"username\": \"rahdar\", \"password\": \"rahdar\"}
     }
-  }"
-  while :; do
-    answer=$(api POST /clusters -d "$body" || true)
-    rabbitmq_cluster=$(printf '%s' "$answer" | python3 -c 'import json, sys
-try:
-    print(json.load(sys.stdin).get("id", ""))
-except Exception:
-    print("")')
-    [ -z "$rabbitmq_cluster" ] || break
-    if [ "$try" -ge 6 ]; then
-      echo "the RabbitMQ registration was refused: $answer" >&2
-      return 1
-    fi
-    echo "  the registration was refused (try $try of 6), trying again in 15s"
-    try=$((try + 1))
-    sleep 15
-  done
+  }") || return 1
   echo "registered: $rabbitmq_cluster"
 }
 

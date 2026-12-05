@@ -63,16 +63,11 @@ rahdar_sign_in "${NEW_ADMIN_PASSWORD:-}" NEW_ADMIN_PASSWORD || exit 1
 say "registering the demo cluster"
 # Re-registered rather than reused, so a second run cannot inherit a half-built
 # registration from the first.
-existing=$(api GET "/clusters?size=500" | python3 -c 'import json,sys; print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["name"]=="demo"), ""))')
-if [ -n "$existing" ]; then
-  echo "removing the previous registration: $existing"
-  api DELETE "/clusters/$existing" >/dev/null
-fi
 # Every node is seeded. Discovery finds the others from the first, but a node
 # discovered through a cluster connection carries no management URL, so it cannot
 # be scraped — it would render as an unreachable node in a cluster that is in fact
 # healthy.
-cluster=$(api POST /clusters -d '{
+cluster=$(register_cluster demo '{
   "system": "artemis",
   "name": "demo",
   "description": "Six-node replication estate — three live/backup pairs",
@@ -89,7 +84,7 @@ cluster=$(api POST /clusters -d '{
     "credentials": {"username": "artemis", "password": "artemis"},
     "coreCredentials": {"username": "artemis", "password": "artemis"}
   }
-}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+}') || exit 1
 echo "registered: $cluster"
 
 say "registering the Kafka cluster"
