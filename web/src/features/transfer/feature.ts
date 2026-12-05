@@ -5,6 +5,7 @@ import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
+import { LogCopyDeadLetter, LogCopySelection } from './LogCopyActions.tsx';
 import { TransferActions } from './TransferActions.tsx';
 import { TransferSubscriptionMessages } from './rowActions.tsx';
 
@@ -49,7 +50,11 @@ export const transferFeature = defineFeature({
         Component: TransferSubscriptionMessages,
       },
     ],
-    'messages.selection': [{ id: 'transfer-actions', system: 'artemis', order: 10, Component: TransferActions }],
+    'messages.selection': [
+      { id: 'transfer-actions', system: 'artemis', order: 10, Component: TransferActions },
+      { id: 'log-copy', system: 'kafka', order: 10, Component: LogCopySelection },
+    ],
+    'dead-letters.actions': [{ id: 'log-copy', system: 'kafka', order: 10, Component: LogCopyDeadLetter }],
   },
   streamTopics: {
     transfer: ({ clusterId, invalidate }) => invalidate(keys.all(clusterId)),

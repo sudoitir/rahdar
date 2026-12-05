@@ -1,20 +1,39 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
-import { server } from '../../test/setup.ts';
+import { EventSourceStub, server } from '../../test/setup.ts';
 import { RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
 
 let subscriptionName = 'rabbitmq.classic-queue/orders';
+let searchState: Record<string, unknown> = {};
+const searchListeners = new Set<() => void>();
+afterEach(() => {
+  searchState = {};
+});
 
-vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  useParams: () => ({ clusterId: 'r1', subscriptionName }),
-  useSearch: () => ({}),
-  useNavigate: () => vi.fn(),
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
-}));
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+    useParams: () => ({ clusterId: 'r1', subscriptionName }),
+    useSearch: () =>
+      useSyncExternalStore(
+        (listener) => {
+          searchListeners.add(listener);
+          return () => searchListeners.delete(listener);
+        },
+        () => searchState,
+      ),
+    useNavigate: () => (options: { search?: unknown }) => {
+      if (typeof options.search === 'function') searchState = options.search(searchState);
+      searchListeners.forEach((listener) => listener());
+    },
+    Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  };
+});
 
 const { MessagesView } = await import('./MessagesView.tsx');
 
@@ -128,5 +147,34 @@ describe('MessagesView on a RabbitMQ cluster', () => {
     expect(screen.queryByRole('combobox', { name: 'Partition' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Start from' })).toBeInTheDocument();
     expect(screen.getByText('Stream')).toBeInTheDocument();
+  });
+
+  it('follows a stream from its end, and says the end is an estimate', async () => {
+    subscriptionName = 'rabbitmq.stream/orders';
+    mockRabbit();
+    server.use(
+      http.post('*/api/v1/clusters/r1/resources/rabbitmq.stream/orders/messages/tail', () =>
+        HttpResponse.json({ ticket: 't-1', partitions: [0] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-0');
+
+    await user.click(screen.getByRole('switch', { name: 'Follow' }));
+    await waitFor(() => expect(EventSourceStub.instances).toHaveLength(1));
+    act(() => EventSourceStub.emit('caughtUp', {}));
+
+    expect(await screen.findByText(/an end RabbitMQ can only estimate/)).toBeInTheDocument();
+    expect(EventSourceStub.instances[0].url).toContain('/rabbitmq.stream/orders/messages/tail/stream');
+  });
+
+  it('offers no Follow on a queue, which cannot be read without consuming', async () => {
+    subscriptionName = 'rabbitmq.quorum-queue/orders';
+    mockRabbit();
+    renderWithProviders(<MessagesView />);
+
+    await screen.findByText('RabbitMQ quorum queues cannot be browsed.');
+    expect(screen.queryByRole('switch', { name: 'Follow' })).not.toBeInTheDocument();
   });
 });
