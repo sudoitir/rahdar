@@ -23,7 +23,8 @@ import {
   type DeadLetterDestination,
   type DeadLetterSuggestion,
 } from './api.ts';
-import { kafkaDeadLetterColumns, originWords } from './kafkaDeadLetterColumns.tsx';
+import { kafkaDeadLetterColumns } from './kafkaDeadLetterColumns.tsx';
+import { originWords } from './kafkaDeadLetterWords.ts';
 import { MapDeadLetter, type MappingValues } from './MapDeadLetter.tsx';
 
 const UNMAP = { verb: 'Remove', past: 'Removed', progressive: 'Removing' } as const;

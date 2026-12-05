@@ -30,7 +30,7 @@ import {
 import { bytes, plural, PURPOSE } from './words.ts';
 
 /** A selection by id takes at most this many records; a range has no such limit. */
-export const MAX_RECORD_IDS = 1000;
+const MAX_RECORD_IDS = 1000;
 
 /** How many topics the picker offers at once; the operator narrows by typing. */
 const TOPIC_LIMIT = 50;
@@ -44,7 +44,7 @@ const GROUPS: { kind: Finding['kind']; title: string }[] = [
 ];
 
 /** What the copy reads, as a phrase that completes "From …". */
-export function selectionWords(selection: LogSelection, topicName: string, purpose: LogPurpose): string {
+function selectionWords(selection: LogSelection, topicName: string, purpose: LogPurpose): string {
   if (selection.ids) return `the ${plural(selection.ids.length, 'selected record')} of ${topicName}`;
   const range = selection.range;
   const where = range?.partition == null ? '' : ` on partition ${range.partition}`;
@@ -69,7 +69,7 @@ function blastRadius(run: LogTransferRunView, clusterName: (id: string) => strin
 }
 
 /** The action the confirm control names: the verb and how many records it covers. */
-export function confirmWords(run: LogTransferRunView): string {
+function confirmWords(run: LogTransferRunView): string {
   return `${PURPOSE[run.purpose]} ${run.estimate == null ? 'records' : plural(run.estimate, 'record')}`;
 }
 

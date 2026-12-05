@@ -25,7 +25,7 @@ export interface MappingValues {
   origins: string[];
 }
 
-export const EMPTY_MAPPING: MappingValues = { deadLetter: '', origins: [] };
+const EMPTY_MAPPING: MappingValues = { deadLetter: '', origins: [] };
 
 /** The only rule that spans both fields: a topic cannot be dead-lettered into itself. The message is on origins. */
 function ownOrigin(values: MappingValues): string | null {
