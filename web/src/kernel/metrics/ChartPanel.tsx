@@ -62,7 +62,9 @@ export function ChartPanel({
   children: React.ReactNode;
 }>) {
   const plot = (
-    <div style={{ blockSize: CHART_HEIGHT }}>{chartNotice(title, error, isPending, isEmpty, emptyLabel) ?? children}</div>
+    <div style={{ blockSize: CHART_HEIGHT }}>
+      {chartNotice(title, error, isPending, isEmpty, emptyLabel) ?? children}
+    </div>
   );
   if (bare) {
     return (

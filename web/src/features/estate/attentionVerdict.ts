@@ -39,4 +39,3 @@ export function verdictSentence(items: AttentionRowData[], truncated: number): s
     sentences.push(`${items.length} ${items.length === 1 ? 'finding needs' : 'findings need'} attention.`);
   return sentences.join(' ');
 }
-
