@@ -200,6 +200,7 @@ function PreviewPanel({
   onStart,
   onPreviewAgain,
   onChangeDestination,
+  purpose,
 }: Readonly<{
   run: LogTransferRunView;
   acked: ReadonlySet<string>;
@@ -209,6 +210,7 @@ function PreviewPanel({
   onStart: () => void;
   onPreviewAgain: () => void;
   onChangeDestination: () => void;
+  purpose: LogPurpose;
 }>) {
   const refused = run.findings.some((f) => f.kind === 'REFUSE');
   const warnings = run.findings.filter((f) => f.kind === 'WARN');
@@ -322,7 +324,7 @@ function PreviewPanel({
 
       <Group>
         <Button size="xs" variant="subtle" onClick={onChangeDestination}>
-          Change the destination
+          {purpose === 'REDRIVE' ? 'Back' : 'Change the destination'}
         </Button>
       </Group>
     </Stack>
@@ -467,7 +469,14 @@ export function LogCopyDialog({
             <LoadingState label="Reading the topic and checking the target" blockSize="6rem" />
           ) : null}
           {preview.isError ? (
-            <ErrorState error={preview.error} next="Nothing was copied. Change the destination, or preview again." />
+            <ErrorState
+              error={preview.error}
+              next={
+                purpose === 'REDRIVE'
+                  ? 'Nothing was re-driven. Preview again.'
+                  : 'Nothing was copied. Change the destination, or preview again.'
+              }
+            />
           ) : null}
         </div>
 
@@ -480,6 +489,7 @@ export function LogCopyDialog({
             clusterName={clusterName}
             onStart={start}
             onPreviewAgain={() => takePreview()}
+            purpose={purpose}
             onChangeDestination={() => {
               preview.reset();
               execute.reset();
