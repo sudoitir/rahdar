@@ -6192,6 +6192,104 @@ export interface components {
             words: string;
             snippet?: string | null;
         };
+        LogEnd: {
+            /** Format: uuid */
+            clusterId: string;
+            clusterName: string;
+            topic?: string | null;
+        };
+        LogProgress: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            next: number;
+            /** Format: int64 */
+            until: number;
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            missing: number;
+            /** Format: int64 */
+            inDoubtUntil?: number | null;
+            /** Format: int64 */
+            targetEndBefore?: number | null;
+            /** Format: int64 */
+            targetEndAfter?: number | null;
+        };
+        LogSpan: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            until: number;
+        };
+        LogTarget: {
+            topic: string;
+            /** Format: int64 */
+            count: number;
+            /** @enum {string|null} */
+            resolution?: "HEADER" | "MAPPING" | null;
+        };
+        LogTransferRunView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            engine: "LOG";
+            /** @enum {string} */
+            purpose: "COPY" | "REDRIVE";
+            /** @enum {string} */
+            state: "PREVIEWED" | "RUNNING" | "WAITING_FOR_CAPACITY" | "RETURNING" | "SUCCEEDED" | "DONE" | "PARTIAL" | "STOPPED" | "INTERRUPTED" | "FAILED" | "RETURNED";
+            source: components["schemas"]["LogEnd"];
+            target: components["schemas"]["LogEnd"];
+            targets: components["schemas"]["LogTarget"][];
+            /**
+             * Format: int64
+             * @description A re-drive only: records with no origin, never sent.
+             */
+            unresolved: number;
+            /**
+             * Format: int64
+             * @description Exact, or null for not known.
+             */
+            estimate?: number | null;
+            /** Format: int64 */
+            estimateBytes?: number | null;
+            /** @enum {string} */
+            partitionRule: "KEEP" | "BY_KEY";
+            partitionRuleWords: string;
+            spans: components["schemas"]["LogSpan"][];
+            planHash: string;
+            username: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            findings: components["schemas"]["Finding"][];
+            progress: components["schemas"]["LogProgress"][];
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            missing: number;
+            /**
+             * Format: int64
+             * @description Up to this many records are possibly duplicated.
+             */
+            inDoubt: number;
+            resumable: boolean;
+            returnable: boolean;
+            returnableReason: string;
+            /** Format: int64 */
+            auditEventId?: number | null;
+            /** Format: int64 */
+            targetAuditEventId?: number | null;
+            lastError?: string | null;
+            stale: boolean;
+        };
         TransferEnd: {
             /** Format: uuid */
             clusterId: string;
@@ -6201,9 +6299,12 @@ export interface components {
             subscription: string;
             destination: string;
         };
+        TransferRun: components["schemas"]["TransferRunView"] | components["schemas"]["LogTransferRunView"];
         TransferRunView: {
             /** Format: uuid */
             id: string;
+            /** @enum {string} */
+            engine: "RELAY";
             /** @enum {string} */
             mode: "MOVE" | "COPY";
             /** @enum {string} */
@@ -6274,6 +6375,51 @@ export interface components {
             acknowledged?: string[] | null;
             confirmSubscription?: string | null;
         };
+        LogSelection: {
+            ids?: components["schemas"]["RecordId"][] | null;
+            range?: components["schemas"]["RecordRange"] | null;
+            filter?: string | null;
+        };
+        LogTransferPreviewRequest: {
+            /** @enum {string} */
+            purpose: "COPY" | "REDRIVE";
+            /**
+             * @description COPY. MOVE is refused as append-only.
+             * @enum {string}
+             */
+            mode: "MOVE" | "COPY";
+            /** @description The topic's canonical id. */
+            source: string;
+            selection: components["schemas"]["LogSelection"];
+            /**
+             * Format: uuid
+             * @description The source cluster for a copy within it.
+             */
+            targetClusterId: string;
+            /** @description The topic's canonical id; null for a re-drive. */
+            targetTopic?: string | null;
+            /** @description Honoured only when the partition counts match. */
+            keepPartitions: boolean;
+        };
+        RecordId: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            offset: number;
+        };
+        RecordRange: {
+            /** Format: int32 */
+            partition?: number | null;
+            /** Format: int64 */
+            fromOffset?: number | null;
+            /** Format: int64 */
+            untilOffset?: number | null;
+            /** Format: date-time */
+            fromTime?: string | null;
+            /** Format: date-time */
+            untilTime?: string | null;
+        };
+        TransferPreviewBody: components["schemas"]["TransferPreviewRequest"] | components["schemas"]["LogTransferPreviewRequest"];
         TransferPreviewRequest: {
             /** @enum {string} */
             mode: "MOVE" | "COPY";
@@ -6676,6 +6822,8 @@ export interface components {
             ticket: string;
             /** @description The partitions followed, each from its end offset. */
             partitions: number[];
+            /** @description True when the end Follow starts from is an estimate, as on a RabbitMQ 4.x stream that reports no committed offset. */
+            endEstimated: boolean;
         };
         ProduceHeader: {
             name: string;
@@ -9056,8 +9204,8 @@ export interface components {
         UnownedView: {
             name: string;
         };
-        PagedViewTransferRunView: {
-            data: components["schemas"]["TransferRunView"][];
+        PagedViewTransferRun: {
+            data: components["schemas"]["TransferRun"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -10749,11 +10897,37 @@ export interface components {
             destinations: components["schemas"]["DeadLetterDestination"][];
             settingsAvailable: boolean;
         };
+        PagedViewDeadLetterMapping: {
+            data: components["schemas"]["DeadLetterMapping"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
         DeadLetterSuggestion: {
             deadLetter: string;
             origins: string[];
             /** @description The name pattern that made the suggestion. */
             pattern: string;
+        };
+        PagedViewDeadLetterSuggestion: {
+            data: components["schemas"]["DeadLetterSuggestion"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
         ConsumerView: {
             /** Format: uuid */
@@ -13788,7 +13962,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["DeadLetterMapping"][];
+                    "*/*": components["schemas"]["PagedViewDeadLetterMapping"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16641,7 +16815,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16702,7 +16876,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16763,7 +16937,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16830,7 +17004,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"] | components["schemas"]["HeldOutcome"];
+                    "*/*": components["schemas"]["TransferRun"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16884,7 +17058,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TransferPreviewRequest"];
+                "application/json": components["schemas"]["TransferPreviewBody"];
             };
         };
         responses: {
@@ -16894,7 +17068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -27594,7 +27768,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PagedViewTransferRunView"];
+                    "*/*": components["schemas"]["PagedViewTransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -27652,7 +27826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -30066,7 +30240,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["DeadLetterSuggestion"][];
+                    "*/*": components["schemas"]["PagedViewDeadLetterSuggestion"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

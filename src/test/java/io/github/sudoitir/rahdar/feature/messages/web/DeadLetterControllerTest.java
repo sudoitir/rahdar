@@ -161,10 +161,10 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
     void theMappingsOfAClusterStartEmpty() throws Exception {
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters/mappings", clusterId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.data.length()").value(0));
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters/mappings/suggestions", clusterId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test

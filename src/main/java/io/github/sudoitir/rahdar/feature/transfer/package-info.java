@@ -19,6 +19,7 @@
             "kernel.stream",
             "platform.broker",
             "platform.clusters",
+            "platform.mcp",
             "platform.scrape"
         })
 package io.github.sudoitir.rahdar.feature.transfer;

@@ -6,8 +6,9 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMap
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMappingRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterSuggestion;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterView;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -39,13 +40,13 @@ public class DeadLetterController {
     }
 
     @GetMapping("/mappings")
-    public List<DeadLetterMapping> mappings(@PathVariable UUID clusterId) {
-        return mappings.list(clusterId);
+    public PagedView<DeadLetterMapping> mappings(@PathVariable UUID clusterId) {
+        return ResourceQuery.ofPage(null, null).paginate(mappings.list(clusterId), null);
     }
 
     @GetMapping("/mappings/suggestions")
-    public List<DeadLetterSuggestion> suggestions(@PathVariable UUID clusterId) {
-        return mappings.suggestions(clusterId);
+    public PagedView<DeadLetterSuggestion> suggestions(@PathVariable UUID clusterId) {
+        return ResourceQuery.ofPage(null, null).paginate(mappings.suggestions(clusterId), null);
     }
 
     @PutMapping("/mappings")

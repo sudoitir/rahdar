@@ -5,6 +5,9 @@ import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.feature.transfer.TransferRunMapper.Derived;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunEntity;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunRepository;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogTransferPreviewRequest;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogTransferRunView;
+import io.github.sudoitir.rahdar.feature.transfer.web.TransferRun;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.Finding;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.FindingKind;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.OrphanReturnRequest;
@@ -63,6 +66,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -111,6 +115,7 @@ public class TransferService {
     private final ReplicaRegistry replicas;
     private final OperationGate gate;
     private final ResourceIdTexts ids;
+    private final LogTransferService logs;
 
     /**
      * What the gate holds of a transfer: the run, the plan it was previewed with (its hash, mode and ends, so an
@@ -576,6 +581,10 @@ public class TransferService {
      */
     public Reach reach(UUID clusterId, UUID runId) {
         TransferRunEntity run = load(clusterId, runId);
+        if (run.log()) {
+            logs.requirePermissions(run);
+            return new Reach(run.getEstimate(), run.getPlanHash());
+        }
         requireRunPermissions(run);
         return new Reach(run.getEstimate(), run.getPlanHash());
     }
@@ -798,6 +807,89 @@ public class TransferService {
         return params;
     }
 
+    // ---- either engine ---------------------------------------------------------
+
+    /** Previews a copy on a log; a queue transfer is previewed by {@link #preview}. */
+    public TransferRun previewLog(UUID clusterId, LogTransferPreviewRequest request) {
+        return logs.preview(clusterId, request);
+    }
+
+    /** Starts the run, whichever engine it uses. */
+    public TransferRun executeRun(UUID clusterId, UUID runId, TransferExecuteRequest request) {
+        TransferRunEntity run = load(clusterId, runId);
+        return run.log() ? logs.execute(clusterId, run, request) : execute(clusterId, runId, request);
+    }
+
+    /**
+     * Starts the previewed log run of this plan hash, acknowledging the warnings the preview showed: the hash is the
+     * confirmation of what that preview said. A plan that is not previewed, or whose preview expired, is refused.
+     */
+    public TransferRun executeByPlan(UUID clusterId, String planHash) {
+        TransferRunEntity run = runs.findFirstBySourceClusterIdAndPlanHashAndState(
+                        clusterId, planHash, TransferState.PREVIEWED)
+                .filter(TransferRunEntity::log)
+                .orElseThrow(() -> new ConflictException(
+                        "stale-preview", "No preview has this plan hash. Run a dry run and send its planHash."));
+        List<String> warnings = logs.findings(run).stream()
+                .filter(f -> f.kind() == FindingKind.WARN)
+                .map(Finding::code)
+                .toList();
+        return logs.execute(clusterId, run, new TransferExecuteRequest(planHash, false, warnings, null));
+    }
+
+    public TransferRun stopRun(UUID clusterId, UUID runId) {
+        TransferRunEntity run = load(clusterId, runId);
+        return run.log() ? logs.stop(clusterId, run) : stop(clusterId, runId);
+    }
+
+    public TransferRun resumeRun(UUID clusterId, UUID runId) {
+        TransferRunEntity run = load(clusterId, runId);
+        return run.log() ? logs.resume(clusterId, run) : resume(clusterId, runId);
+    }
+
+    /** A log run keeps what it copied, so there is nothing to return (409). */
+    public TransferRun returnRun(UUID clusterId, UUID runId) {
+        TransferRunEntity run = load(clusterId, runId);
+        if (run.log()) {
+            throw new ConflictException("action-unavailable", LogTransferService.RETURN_UNAVAILABLE);
+        }
+        return returnToSource(clusterId, runId);
+    }
+
+    public TransferRun getRun(UUID clusterId, UUID runId) {
+        access.requireVisible(clusterId);
+        TransferRunEntity run = load(clusterId, runId);
+        if (run.log()) {
+            logs.requireReadable(run);
+            return logs.view(run);
+        }
+        return get(clusterId, runId);
+    }
+
+    /** Runs of both engines where this cluster is the source or the target, newest first. */
+    public List<TransferRun> historyRuns(UUID clusterId) {
+        access.requireVisible(clusterId);
+        List<TransferRun> out = new ArrayList<>(history(clusterId));
+        runs.history(clusterId, Limit.of(HISTORY)).stream()
+                .filter(TransferRunEntity::log)
+                .filter(logs::mayRead)
+                .forEach(r -> out.add(logs.view(r)));
+        out.sort(Comparator.comparing(TransferService::createdAt).reversed());
+        return out;
+    }
+
+    private static Instant createdAt(TransferRun run) {
+        return switch (run) {
+            case TransferRunView r -> r.createdAt();
+            case LogTransferRunView r -> r.createdAt();
+        };
+    }
+
+    /** The gate's one-line summary of a held log run, or empty for a queue transfer. */
+    public Optional<String> logSummary(UUID clusterId, UUID runId) {
+        return runs.findById(runId).filter(TransferRunEntity::log).map(logs::summary);
+    }
+
     // ---- read ---------------------------------------------------------------
 
     public TransferRunView get(UUID clusterId, UUID runId) {
@@ -811,6 +903,7 @@ public class TransferService {
     public List<TransferRunView> history(UUID clusterId) {
         access.requireVisible(clusterId);
         return runs.history(clusterId, Limit.of(HISTORY)).stream()
+                .filter(r -> !r.log())
                 .filter(r -> permissions.can(
                                 r.getSourceClusterId(),
                                 ResourceRef.subscription(r.getSourceQueue()),

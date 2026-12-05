@@ -76,6 +76,27 @@ public class DeadLetterMappings {
         return mappings.findByClusterIdOrderByDeadLetterAsc(clusterId);
     }
 
+    /** What a re-drive needs of a dead-letter topic's mapping, without the persistence type. */
+    public record Mapped(String deadLetter, List<String> origins, Map<String, Long> redrivenThrough) {
+
+        /** The only origin topic, when there is exactly one; a mapping of several resolves no record by itself. */
+        public Optional<String> singleOrigin() {
+            return origins.size() == 1 ? Optional.of(origins.getFirst()) : Optional.empty();
+        }
+
+        public long watermark(int partition) {
+            return redrivenThrough.getOrDefault(String.valueOf(partition), 0L);
+        }
+    }
+
+    /** The mapping of the dead-letter topic (a canonical id), when an operator made one. */
+    @Transactional(readOnly = true)
+    public Optional<Mapped> mappingOf(UUID clusterId, String deadLetter) {
+        return mappings.findByClusterIdAndDeadLetter(clusterId, deadLetter)
+                .map(m ->
+                        new Mapped(m.getDeadLetter(), List.copyOf(m.getOrigins()), Map.copyOf(m.getRedrivenThrough())));
+    }
+
     /** Topics whose names look like dead-letter topics of another topic that exists. Never a mapping. */
     @Transactional(readOnly = true)
     public List<DeadLetterSuggestion> suggestions(UUID clusterId) {

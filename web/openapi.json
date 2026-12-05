@@ -3826,10 +3826,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/DeadLetterMapping"
-                  }
+                  "$ref" : "#/components/schemas/PagedViewDeadLetterMapping"
                 }
               }
             }
@@ -8454,7 +8451,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -8559,7 +8556,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -8664,7 +8661,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -8789,7 +8786,7 @@
               "*/*" : {
                 "schema" : {
                   "oneOf" : [ {
-                    "$ref" : "#/components/schemas/TransferRunView"
+                    "$ref" : "#/components/schemas/TransferRun"
                   }, {
                     "$ref" : "#/components/schemas/HeldOutcome"
                   } ]
@@ -8887,7 +8884,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/TransferPreviewRequest"
+                "$ref" : "#/components/schemas/TransferPreviewBody"
               }
             }
           },
@@ -8899,7 +8896,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -26986,7 +26983,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PagedViewTransferRunView"
+                  "$ref" : "#/components/schemas/PagedViewTransferRun"
                 }
               }
             }
@@ -27081,7 +27078,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -31306,10 +31303,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/DeadLetterSuggestion"
-                  }
+                  "$ref" : "#/components/schemas/PagedViewDeadLetterSuggestion"
                 }
               }
             }
@@ -41365,6 +41359,226 @@
         },
         "required" : [ "code", "kind", "words" ]
       },
+      "LogEnd" : {
+        "type" : "object",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clusterName" : {
+            "type" : "string"
+          },
+          "topic" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "clusterId", "clusterName" ]
+      },
+      "LogProgress" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "next" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "until" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "copied" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inDoubtUntil" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "targetEndBefore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "targetEndAfter" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        },
+        "required" : [ "copied", "missing", "next", "partition", "until" ]
+      },
+      "LogSpan" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "from" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "until" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "from", "partition", "until" ]
+      },
+      "LogTarget" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "resolution" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "HEADER", "MAPPING", null ]
+          }
+        },
+        "required" : [ "count", "topic" ]
+      },
+      "LogTransferRunView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "engine" : {
+            "type" : "string",
+            "enum" : [ "LOG" ]
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "COPY", "REDRIVE" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "PREVIEWED", "RUNNING", "WAITING_FOR_CAPACITY", "RETURNING", "SUCCEEDED", "DONE", "PARTIAL", "STOPPED", "INTERRUPTED", "FAILED", "RETURNED" ]
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/LogEnd"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/LogEnd"
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LogTarget"
+            }
+          },
+          "unresolved" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A re-drive only: records with no origin, never sent."
+          },
+          "estimate" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Exact, or null for not known."
+          },
+          "estimateBytes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "partitionRule" : {
+            "type" : "string",
+            "enum" : [ "KEEP", "BY_KEY" ]
+          },
+          "partitionRuleWords" : {
+            "type" : "string"
+          },
+          "spans" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LogSpan"
+            }
+          },
+          "planHash" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "finishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Finding"
+            }
+          },
+          "progress" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LogProgress"
+            }
+          },
+          "copied" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inDoubt" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Up to this many records are possibly duplicated."
+          },
+          "resumable" : {
+            "type" : "boolean"
+          },
+          "returnable" : {
+            "type" : "boolean"
+          },
+          "returnableReason" : {
+            "type" : "string"
+          },
+          "auditEventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "targetAuditEventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "lastError" : {
+            "type" : [ "string", "null" ]
+          },
+          "stale" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "copied", "createdAt", "engine", "expiresAt", "findings", "id", "inDoubt", "missing", "partitionRule", "partitionRuleWords", "planHash", "progress", "purpose", "resumable", "returnable", "returnableReason", "source", "spans", "stale", "state", "target", "targets", "unresolved", "username" ]
+      },
       "TransferEnd" : {
         "type" : "object",
         "properties" : {
@@ -41388,12 +41602,23 @@
         },
         "required" : [ "clusterId", "destination", "nodeId", "nodeName", "subscription" ]
       },
+      "TransferRun" : {
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/TransferRunView"
+        }, {
+          "$ref" : "#/components/schemas/LogTransferRunView"
+        } ]
+      },
       "TransferRunView" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "engine" : {
+            "type" : "string",
+            "enum" : [ "RELAY" ]
           },
           "mode" : {
             "type" : "string",
@@ -41531,7 +41756,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "bytes", "cap", "createdAt", "delivered", "expired", "expiresAt", "findings", "held", "id", "mode", "notTransferred", "notes", "overCap", "overrideCap", "planHash", "resumable", "returnable", "returned", "sameNode", "selection", "source", "staged", "state", "t0", "target", "username" ]
+        "required" : [ "bytes", "cap", "createdAt", "delivered", "engine", "expired", "expiresAt", "findings", "held", "id", "mode", "notTransferred", "notes", "overCap", "overrideCap", "planHash", "resumable", "returnable", "returned", "sameNode", "selection", "source", "staged", "state", "t0", "target", "username" ]
       },
       "TransferSelection" : {
         "type" : "object",
@@ -41573,6 +41798,111 @@
           }
         },
         "required" : [ "override", "planHash" ]
+      },
+      "LogSelection" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RecordId"
+            },
+            "maxItems" : 1000,
+            "minItems" : 1
+          },
+          "range" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RecordRange"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "filter" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "LogTransferPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "COPY", "REDRIVE" ]
+          },
+          "mode" : {
+            "type" : "string",
+            "description" : "COPY. MOVE is refused as append-only.",
+            "enum" : [ "MOVE", "COPY" ]
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "The topic's canonical id.",
+            "minLength" : 1
+          },
+          "selection" : {
+            "$ref" : "#/components/schemas/LogSelection"
+          },
+          "targetClusterId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The source cluster for a copy within it."
+          },
+          "targetTopic" : {
+            "type" : [ "string", "null" ],
+            "description" : "The topic's canonical id; null for a re-drive."
+          },
+          "keepPartitions" : {
+            "type" : "boolean",
+            "description" : "Honoured only when the partition counts match."
+          }
+        },
+        "required" : [ "keepPartitions", "mode", "purpose", "selection", "source", "targetClusterId" ]
+      },
+      "RecordId" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "offset", "partition" ]
+      },
+      "RecordRange" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "fromOffset" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "untilOffset" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "fromTime" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "untilTime" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
+      },
+      "TransferPreviewBody" : {
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/TransferPreviewRequest"
+        }, {
+          "$ref" : "#/components/schemas/LogTransferPreviewRequest"
+        } ]
       },
       "TransferPreviewRequest" : {
         "type" : "object",
@@ -42379,9 +42709,13 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "endEstimated" : {
+            "type" : "boolean",
+            "description" : "True when the end Follow starts from is an estimate, as on a RabbitMQ 4.x stream that reports no committed offset."
           }
         },
-        "required" : [ "partitions", "ticket" ]
+        "required" : [ "endEstimated", "partitions", "ticket" ]
       },
       "ProduceHeader" : {
         "type" : "object",
@@ -48187,13 +48521,13 @@
         },
         "required" : [ "name" ]
       },
-      "PagedViewTransferRunView" : {
+      "PagedViewTransferRun" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/TransferRunView"
+              "$ref" : "#/components/schemas/TransferRun"
             }
           },
           "page" : {
@@ -52217,6 +52551,34 @@
         },
         "required" : [ "destinations", "settingsAvailable" ]
       },
+      "PagedViewDeadLetterMapping" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterMapping"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
       "DeadLetterSuggestion" : {
         "type" : "object",
         "properties" : {
@@ -52235,6 +52597,34 @@
           }
         },
         "required" : [ "deadLetter", "origins", "pattern" ]
+      },
+      "PagedViewDeadLetterSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterSuggestion"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "ConsumerView" : {
         "type" : "object",
