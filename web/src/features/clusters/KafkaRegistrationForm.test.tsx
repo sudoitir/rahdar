@@ -34,9 +34,15 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
     ],
     quorum: { available: false, reason: 'the cluster runs ZooKeeper' },
     access: [
-      { capability: 'Describe the cluster', status: 'AVAILABLE', reason: 'The account may describe the cluster.' },
+      {
+        applicable: true,
+        capability: 'Describe the cluster',
+        status: 'AVAILABLE',
+        reason: 'The account may describe the cluster.',
+      },
       {
         capability: 'Read consumer group offsets',
+        applicable: true,
         status: 'UNAVAILABLE',
         reason: 'The account may not describe groups',
         remedy: {

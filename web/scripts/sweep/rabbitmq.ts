@@ -388,6 +388,17 @@ const RABBIT_SHARED: RouteSpec[] = [
     path: rabbit(`subscriptions/${resource('stream', '/', 'audit-log')}/messages`),
     data: [{ path: rabbit('resources/rabbitmq.stream/*/messages') }],
     forbidden: true,
+    scenes: [
+      {
+        // Follow on a stream: the switch, and the line that says its end is an estimate.
+        id: 'follow',
+        act: async (page) => {
+          await page.getByRole('switch', { name: 'Follow' }).click();
+          await page.getByText(/an end RabbitMQ can only estimate/).waitFor();
+          await page.waitForTimeout(500);
+        },
+      },
+    ],
   },
   {
     area: 'rabbitmq-shared',

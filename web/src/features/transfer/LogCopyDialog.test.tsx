@@ -1,0 +1,424 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { Notifications, notifications } from '@mantine/notifications';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+
+import { paged } from '../../kernel/api/paging.ts';
+import { holdButton } from '../../test/hold.ts';
+import { renderWithProviders } from '../../test/render.tsx';
+import { server } from '../../test/setup.ts';
+import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+import type { LogPurpose, LogSelection } from './api.ts';
+import { finding, logRun, meHandler, problem } from './fixtures.ts';
+
+const navigate = vi.fn();
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => navigate,
+  useParams: () => ({ clusterId: 'c1' }),
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
+
+const { LogCopyDialog } = await import('./LogCopyDialog.tsx');
+const { LogCopyDeadLetter, LogCopySelection } = await import('./LogCopyActions.tsx');
+
+afterEach(() => {
+  navigate.mockClear();
+  act(() => notifications.clean());
+});
+
+const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
+
+const WHOLE: LogSelection = {
+  ids: null,
+  range: { partition: null, fromOffset: null, untilOffset: null, fromTime: null, untilTime: null },
+  filter: null,
+};
+
+const summary = (id: string, name: string, system = KAFKA_SYSTEM) => ({
+  id,
+  name,
+  nodeCount: 3,
+  updatedAt: '2026-12-05T10:00:00Z',
+  environmentId: null,
+  system,
+  kinds: KAFKA_KINDS,
+  views: ['dead-letters', 'transfers'],
+});
+
+const topic = (name: string, allowed = true) => ({
+  nodeId: 'n1',
+  nodeName: '1',
+  id: `kafka.topic/${name}`,
+  kind: 'kafka.topic',
+  kindLabel: { singular: 'Topic', plural: 'Topics' },
+  name,
+  delivery: ['PUBLISH_SUBSCRIBE'],
+  subscriptionCount: 0,
+  messageCount: 0,
+  allowedActions: allowed ? ['message:produce'] : [],
+});
+
+/** Two Kafka clusters and an Artemis one; the target cluster's topics are listed with what the caller may do. */
+function mockWorld(permissions?: string[]) {
+  const detail = (id: string, name: string) => ({
+    ...summary(id, name),
+    description: null,
+    topology: { clusterId: id, nodes: [] },
+    capabilities: {
+      managementRead: AVAILABLE,
+      managementWrite: AVAILABLE,
+      notifications: AVAILABLE,
+      messageIo: AVAILABLE,
+      slowConsumerDetection: AVAILABLE,
+      versionGates: [],
+    },
+    health: { level: 'OK', reasons: [] },
+  });
+  server.use(
+    meHandler(permissions),
+    http.get('*/api/v1/clusters/c1', () => HttpResponse.json(detail('c1', 'primary'))),
+    http.get('*/api/v1/clusters/c2', () => HttpResponse.json(detail('c2', 'dr-site'))),
+    http.get('*/api/v1/clusters', () =>
+      HttpResponse.json(
+        paged([summary('c1', 'primary'), summary('c2', 'dr-site'), summary('a1', 'legacy', ARTEMIS_SYSTEM)]),
+      ),
+    ),
+    http.get('*/api/v1/clusters/c1/destinations', () =>
+      HttpResponse.json(paged([topic('orders'), topic('orders-copy')])),
+    ),
+    http.get('*/api/v1/clusters/c2/destinations', () =>
+      HttpResponse.json(paged([topic('orders-copy'), topic('audit-only', false)])),
+    ),
+  );
+}
+
+function open(purpose: LogPurpose = 'COPY', selection: LogSelection = WHOLE) {
+  const onClose = vi.fn();
+  renderWithProviders(
+    <>
+      <Notifications />
+      <LogCopyDialog
+        clusterId="c1"
+        topicId="kafka.topic/orders"
+        purpose={purpose}
+        selection={selection}
+        opened
+        onClose={onClose}
+      />
+    </>,
+  );
+  return onClose;
+}
+
+const dialog = () => screen.findByRole('dialog', { name: /Copy records from orders/ });
+
+async function chooseTarget(user: ReturnType<typeof userEvent.setup>, cluster = 'dr-site', topicName = 'orders-copy') {
+  const d = await dialog();
+  await user.click(within(d).getByLabelText('Target cluster'));
+  await user.click(await screen.findByRole('option', { name: cluster }));
+  await user.click(within(d).getByLabelText(/Target topic/));
+  await user.click(await screen.findByRole('option', { name: topicName }));
+}
+
+describe('LogCopyDialog destination', () => {
+  it('names what is copied, and asks for a target topic before it previews anything', async () => {
+    mockWorld();
+    let previews = 0;
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', () => {
+        previews += 1;
+        return HttpResponse.json(logRun({ state: 'PREVIEWED' }), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    open();
+
+    const d = await dialog();
+    expect(within(d).getByText('From every record of orders.')).toBeInTheDocument();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(await within(d).findByText('Choose the topic the records go to.')).toBeInTheDocument();
+    expect(previews).toBe(0);
+  });
+
+  it('summarises a selection by record', async () => {
+    mockWorld();
+    open('COPY', {
+      ids: [
+        { partition: 0, offset: 5 },
+        { partition: 1, offset: 9 },
+      ],
+      range: null,
+      filter: null,
+    });
+
+    expect(await screen.findByText('From the 2 selected records of orders.')).toBeInTheDocument();
+  });
+
+  it('lists a cluster of another system, and one the caller may not write to, disabled with the reason', async () => {
+    mockWorld();
+    const user = userEvent.setup();
+    open();
+
+    const d = await dialog();
+    await user.click(within(d).getByLabelText('Target cluster'));
+    const other = await screen.findByRole('option', { name: /legacy: a copy stays within one system/ });
+    expect(other).toHaveAttribute('data-combobox-disabled', 'true');
+  });
+
+  it('lists a target topic the caller may not produce to, disabled', async () => {
+    mockWorld();
+    const user = userEvent.setup();
+    open();
+
+    const d = await dialog();
+    await user.click(within(d).getByLabelText('Target cluster'));
+    await user.click(await screen.findByRole('option', { name: 'dr-site' }));
+    await user.click(within(d).getByLabelText(/Target topic/));
+
+    expect(await screen.findByRole('option', { name: /audit-only: you may not produce to it/ })).toHaveAttribute(
+      'data-combobox-disabled',
+      'true',
+    );
+  });
+
+  it('asks a re-drive for no target: each record goes back to its origin', async () => {
+    mockWorld();
+    open('REDRIVE');
+
+    expect(await screen.findByText(/Each record goes back to the topic it came from/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Target topic/)).not.toBeInTheDocument();
+  });
+
+  it('says why it cannot preview when the caller may not read the source', async () => {
+    mockWorld(['message:produce']);
+    const user = userEvent.setup();
+    open();
+
+    const d = await dialog();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(await within(d).findAllByText(/Browse messages/)).not.toHaveLength(0);
+  });
+});
+
+describe('LogCopyDialog preview and confirmation', () => {
+  it('previews, states the partition rule and the count, and starts only when the hold completes', async () => {
+    mockWorld();
+    const bodies: unknown[] = [];
+    const executes: unknown[] = [];
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          logRun({
+            state: 'PREVIEWED',
+            findings: [finding('WARN', 'partition-count-differs', 'The topics have 2 and 3 partitions.')],
+          }),
+          { status: 201 },
+        );
+      }),
+      http.post('*/api/v1/clusters/c1/transfers/runs/r1/execute', async ({ request }) => {
+        executes.push(await request.json());
+        return HttpResponse.json(logRun({ state: 'QUEUED' }), { status: 202 });
+      }),
+    );
+    const user = userEvent.setup();
+    const onClose = open();
+    await chooseTarget(user);
+    const d = await dialog();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(
+      await within(d).findByText(/Copy 1,000 records \(4.1 KB\) from orders on primary to orders-copy on dr-site/),
+    ).toBeInTheDocument();
+    expect(bodies[0]).toMatchObject({
+      purpose: 'COPY',
+      mode: 'COPY',
+      source: 'kafka.topic/orders',
+      targetClusterId: 'c2',
+      targetTopic: 'kafka.topic/orders-copy',
+      keepPartitions: true,
+    });
+    expect(within(d).getByText('Keeps partitions: both topics have 2.')).toBeInTheDocument();
+
+    // A warning is acknowledged first; the hold names the count and a plain click does nothing.
+    const hold = within(d).getByRole('button', { name: 'Copy 1,000 records' });
+    expect(hold).toBeDisabled();
+    await user.click(within(d).getByRole('checkbox', { name: 'The topics have 2 and 3 partitions.' }));
+    expect(hold).toBeEnabled();
+    await user.click(hold);
+    expect(executes).toHaveLength(0);
+
+    await holdButton(hold);
+
+    await waitFor(() => expect(executes).toHaveLength(1));
+    expect(executes[0]).toEqual({ planHash: 'hash-1', acknowledged: ['partition-count-differs'] });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/transfers/r1' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('arms nothing when the target refuses, and says why', async () => {
+    mockWorld();
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', () =>
+        HttpResponse.json(
+          logRun({
+            state: 'PREVIEWED',
+            findings: [finding('REFUSE', 'target-missing', 'The topic orders-copy does not exist on dr-site.')],
+          }),
+          { status: 201 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    open();
+    await chooseTarget(user);
+    const d = await dialog();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(await within(d).findByText('The topic orders-copy does not exist on dr-site.')).toBeInTheDocument();
+    expect(within(d).getByText(/nothing will run/)).toBeInTheDocument();
+    expect(within(d).queryByRole('button', { name: /^Copy .* records$/ })).not.toBeInTheDocument();
+  });
+
+  it('shows a re-drive with the topics it resolves to and the records it will not send', async () => {
+    mockWorld();
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', async ({ request }) => {
+        expect(await request.json()).toMatchObject({ purpose: 'REDRIVE', targetTopic: null, targetClusterId: 'c1' });
+        return HttpResponse.json(
+          logRun({
+            purpose: 'REDRIVE',
+            state: 'PREVIEWED',
+            target: { clusterId: 'c1', clusterName: 'primary', topic: null },
+            targets: [{ topic: 'kafka.topic/payments', count: 90, resolution: 'HEADER' }],
+            unresolved: 3,
+            estimate: 90,
+          }),
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    open('REDRIVE');
+    const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(await within(d).findByText('90 records')).toBeInTheDocument();
+    expect(within(d).getByText('3 records')).toBeInTheDocument();
+    expect(within(d).getByText(/their origin topic could not be resolved/i)).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Re-drive 90 records' })).toBeInTheDocument();
+  });
+
+  it('says a run held by the approval gate waits, and links to its request', async () => {
+    mockWorld();
+    const heldId = '5e6f1c2e-0000-4000-8000-000000000001';
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', () =>
+        HttpResponse.json(logRun({ state: 'PREVIEWED' }), { status: 201 }),
+      ),
+      http.post('*/api/v1/clusters/c1/transfers/runs/r1/execute', () =>
+        HttpResponse.json(
+          {
+            outcome: 'held',
+            heldOperation: {
+              id: heldId,
+              summary: 'Copy 1,000 records from orders on primary to orders-copy on dr-site',
+            },
+          },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': heldId } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    const onClose = open();
+    await chooseTarget(user);
+    const d = await dialog();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+    await holdButton(await within(d).findByRole('button', { name: 'Copy 1,000 records' }));
+
+    expect(await within(d).findByText('Sent for approval')).toBeInTheDocument();
+    expect(within(d).getByRole('link', { name: 'View request' })).toHaveAttribute('href', `/approvals/${heldId}`);
+    expect(within(d).getByText(/Nothing has been copied yet/)).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers a new preview when the plan went stale', async () => {
+    mockWorld();
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', () =>
+        HttpResponse.json(logRun({ state: 'PREVIEWED' }), { status: 201 }),
+      ),
+      http.post('*/api/v1/clusters/c1/transfers/runs/r1/execute', () =>
+        problem(409, 'stale-preview', 'The preview is out of date', 'The topic changed since the preview.'),
+      ),
+    );
+    const user = userEvent.setup();
+    open();
+    await chooseTarget(user);
+    const d = await dialog();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+    await holdButton(await within(d).findByRole('button', { name: 'Copy 1,000 records' }));
+
+    expect(await within(d).findByText(/Nothing was copied\. Preview again/)).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Preview again' })).toBeInTheDocument();
+  });
+});
+
+describe('the entry points', () => {
+  it('copies the picked records of a topic from "Copy to topic…"', async () => {
+    mockWorld();
+    server.use(http.get('*/api/v1/clusters/c1/subscriptions', () => HttpResponse.json(paged([]))));
+    const user = userEvent.setup();
+    renderWithProviders(
+      <LogCopySelection
+        clusterId="c1"
+        subscription={{ id: 'kafka.topic/orders', kind: 'kafka.topic', name: 'orders' }}
+        selection={{ kind: 'all' }}
+        records={[
+          { partition: 0, offset: 5 },
+          { partition: 1, offset: 9 },
+        ]}
+        total={2}
+        clear={() => {}}
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Copy to topic…' }));
+
+    expect(await screen.findByText('From the 2 selected records of orders.')).toBeInTheDocument();
+  });
+
+  it('re-drives or copies a dead-letter topic from its row', async () => {
+    mockWorld();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <LogCopyDeadLetter
+        clusterId="c1"
+        destination={{
+          id: 'kafka.topic/orders.dlt',
+          kind: 'kafka.topic',
+          kindLabel: { singular: 'Topic', plural: 'Topics' },
+          name: 'orders.dlt',
+          purpose: 'dead-letter',
+          subscriptions: [],
+          source: 'broker',
+          origins: ['kafka.topic/orders'],
+          depth: 12,
+          redrivenThrough: [],
+          mappingId: null,
+        }}
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Re-drive orders.dlt' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Re-drive records from orders.dlt' })).toBeInTheDocument();
+    expect(screen.getByText('From the records not yet re-driven of orders.dlt.')).toBeInTheDocument();
+  });
+});

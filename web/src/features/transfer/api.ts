@@ -9,6 +9,16 @@ export type TransferRunView = Schemas['TransferRunView'];
 export type TransferPreviewRequest = Schemas['TransferPreviewRequest'];
 export type TransferExecuteRequest = Schemas['TransferExecuteRequest'];
 export type TransferMode = TransferRunView['mode'];
+export type LogTransferRunView = Schemas['LogTransferRunView'];
+export type LogTransferPreviewRequest = Schemas['LogTransferPreviewRequest'];
+export type LogProgress = Schemas['LogProgress'];
+export type LogSelection = Schemas['LogSelection'];
+export type LogState = LogTransferRunView['state'];
+export type LogPurpose = LogTransferRunView['purpose'];
+/** A run of either engine: a relay between nodes, or a copy of a log's records (`engine`). */
+export type AnyTransferRun = TransferRunView | LogTransferRunView;
+
+export const isLogRun = (run: AnyTransferRun): run is LogTransferRunView => run.engine === 'LOG';
 export type TransferState = TransferRunView['state'];
 export type Finding = Schemas['Finding'];
 export type OrphanView = Schemas['OrphanView'];
@@ -45,28 +55,52 @@ export function useTransferExecute(clusterId: string) {
   });
 }
 
-/** Stop, resume or return: each takes no body and answers with the run. */
+/** Freezes a copy of a log's records: the end offsets, the targets, the partition rule and the findings. Touches no broker. */
+export function useLogTransferPreview(clusterId: string) {
+  return useMutation<LogTransferRunView, ApiError, LogTransferPreviewRequest>({
+    mutationFn: (body) =>
+      request<LogTransferRunView>(`${base(clusterId)}/preview`, { method: 'POST', body: JSON.stringify(body) }),
+  });
+}
+
+/** What executing a log run takes: the plan it was previewed with and every warning the operator acknowledged. */
+export type LogExecuteBody = Pick<TransferExecuteRequest, 'planHash' | 'acknowledged'>;
+
+/** A held response (the approval gate) arrives as an `OperationHeldError`, read with `heldOf`. */
+export function useLogTransferExecute(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<LogTransferRunView, ApiError, { runId: string; body: LogExecuteBody }>({
+    mutationFn: ({ runId, body }) =>
+      request<LogTransferRunView>(`${base(clusterId)}/runs/${runId}/execute`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(clusterId) }),
+  });
+}
+
+/** Stop, resume or return: each takes no body and answers with the run. A log run cannot be returned (409). */
 export function useTransferCommand(clusterId: string, runId: string, command: 'stop' | 'resume' | 'return') {
   const qc = useQueryClient();
-  return useMutation<TransferRunView, ApiError, void>({
-    mutationFn: () => request<TransferRunView>(`${base(clusterId)}/runs/${runId}/${command}`, { method: 'POST' }),
+  return useMutation<AnyTransferRun, ApiError, void>({
+    mutationFn: () => request<AnyTransferRun>(`${base(clusterId)}/runs/${runId}/${command}`, { method: 'POST' }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.all(clusterId) }),
   });
 }
 
 /** Kept current by the `transfer` stream topic, which invalidates it per batch and per state change. */
-export function useTransferRun(clusterId: string, runId: string): UseQueryResult<TransferRunView, ApiError> {
+export function useTransferRun(clusterId: string, runId: string): UseQueryResult<AnyTransferRun, ApiError> {
   return useQuery({
     queryKey: keys.run(clusterId, runId),
-    queryFn: () => request<TransferRunView>(`${base(clusterId)}/runs/${runId}`),
+    queryFn: () => request<AnyTransferRun>(`${base(clusterId)}/runs/${runId}`),
   });
 }
 
 /** Runs with this cluster as the source or the target, newest first. */
-export function useTransferRuns(clusterId: string): UseQueryResult<TransferRunView[], ApiError> {
+export function useTransferRuns(clusterId: string): UseQueryResult<AnyTransferRun[], ApiError> {
   return useQuery({
     queryKey: keys.runs(clusterId),
-    queryFn: () => requestAll<TransferRunView>(`${base(clusterId)}/runs`),
+    queryFn: () => requestAll<AnyTransferRun>(`${base(clusterId)}/runs`),
   });
 }
 

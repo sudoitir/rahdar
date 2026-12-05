@@ -46,6 +46,7 @@ function cluster(id: string, name: string, over: Partial<ClusterSummary> = {}): 
     environmentId: null,
     system: ARTEMIS_SYSTEM,
     kinds: ARTEMIS_KINDS,
+    views: ['dead-letters', 'transfers'],
     ...over,
   };
 }

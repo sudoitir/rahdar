@@ -19,8 +19,9 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { Stat } from '../../ui/Stat.tsx';
-import { useTransferCommand, useTransferRun, type TransferRunView as Run } from './api.ts';
+import { isLogRun, useTransferCommand, useTransferRun, type TransferRunView as Run } from './api.ts';
 import classes from './TransferRunView.module.css';
+import { TransferRunLog } from './TransferRunLog.tsx';
 import { ACTIVE, MODE, plural, stages, stateWords, toneColor } from './words.ts';
 
 const STOP: ActionVerb = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' };
@@ -307,12 +308,8 @@ export function TransferRunView() {
   useDisplayZone();
   const { clusterId, runId } = useParams({ strict: false }) as { clusterId: string; runId: string };
   const query = useTransferRun(clusterId, runId);
-  const clusters = useClusters();
-  const stop = useTransferCommand(clusterId, runId, 'stop');
-  const resume = useTransferCommand(clusterId, runId, 'resume');
-  const back = useTransferCommand(clusterId, runId, 'return');
-  const { canAnywhere, loading } = useCan();
-  const [dialog, setDialog] = useState<'stop' | 'return' | null>(null);
+  // The pages below name clusters; asking now, alongside the run, means the names are there when the run is.
+  useClusters();
 
   if (!query.data) {
     return (
@@ -327,7 +324,23 @@ export function TransferRunView() {
     );
   }
 
-  const run = query.data;
+  // A copy of a log's records has its own page: partitions, not nodes, and no staging.
+  return isLogRun(query.data) ? (
+    <TransferRunLog clusterId={clusterId} run={query.data} />
+  ) : (
+    <RelayRun clusterId={clusterId} runId={runId} run={query.data} />
+  );
+}
+
+/** A relay run: the pipeline from the selection through staging to the target. */
+function RelayRun({ clusterId, runId, run }: Readonly<{ clusterId: string; runId: string; run: Run }>) {
+  const clusters = useClusters();
+  const stop = useTransferCommand(clusterId, runId, 'stop');
+  const resume = useTransferCommand(clusterId, runId, 'resume');
+  const back = useTransferCommand(clusterId, runId, 'return');
+  const { canAnywhere, loading } = useCan();
+  const [dialog, setDialog] = useState<'stop' | 'return' | null>(null);
+
   const state = stateWords(run.state);
   const clusterName = (id: string) => clusters.data?.find((c) => c.id === id)?.name ?? 'another cluster';
   const staging = stages(run);

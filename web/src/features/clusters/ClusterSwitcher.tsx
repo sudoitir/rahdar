@@ -215,7 +215,10 @@ export function ClusterSwitcher({ collapsed }: Readonly<{ collapsed: boolean }>)
     else if (value === RETRY) void clusters.refetch();
     else if (value === ALL) void navigate({ to: '/' });
     else if (!view && place?.clusterId === value) void navigate({ to: place.to, search: place.search as never });
-    else void navigate({ to: sameViewOn(value, view, all.find((c) => c.id === value)?.system.id) });
+    else {
+      const target = all.find((c) => c.id === value);
+      void navigate({ to: sameViewOn(value, view, target?.system.id, target?.views) });
+    }
   }
 
   let empty: string | null = null;

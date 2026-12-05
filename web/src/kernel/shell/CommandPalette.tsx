@@ -62,6 +62,7 @@ export function CommandPalette() {
   const cluster = useClusterKinds(clusterId);
   const systemId = cluster?.system?.id;
   const classes = useMemo(() => cluster?.kinds?.map((k) => k.resourceClass), [cluster?.kinds]);
+  const views = cluster?.views;
   const { can, canAnywhere, loading: grantsLoading } = useCan();
   const [query, setQuery] = useState('');
   const [debounced] = useDebouncedValue(query.trim(), 200);
@@ -135,7 +136,7 @@ export function CommandPalette() {
 
     // The views under the rail's own groups, so a view is found where the rail shows it.
     if (clusterId) {
-      for (const navGroup of navGroups(features, systemId, classes)) {
+      for (const navGroup of navGroups(features, systemId, classes, views)) {
         out.push({
           group: navGroup.label,
           actions: navGroup.items.map((item): SpotlightActionData => {
@@ -166,6 +167,7 @@ export function CommandPalette() {
     features,
     systemId,
     classes,
+    views,
     contributed,
     recents,
     can,
