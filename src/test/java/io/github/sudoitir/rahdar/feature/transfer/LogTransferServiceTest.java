@@ -9,11 +9,13 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.FilterGovernance;
+import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunEntity;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunRepository;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogPurpose;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogSelection;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogTransferPreviewRequest;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.RecordId;
+import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExecuteRequest;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -27,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerRelay;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +44,7 @@ class LogTransferServiceTest {
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final BrokerMessages messages = mock(BrokerMessages.class);
+    private final FilterGovernance governance = mock(FilterGovernance.class);
     private final LogTransferService service = new LogTransferService(
             mock(TransferRunRepository.class),
             mock(LogCursors.class),
@@ -52,7 +56,7 @@ class LogTransferServiceTest {
             messages,
             mock(BrokerRelay.class),
             mock(DeadLetterMappings.class),
-            mock(FilterGovernance.class),
+            governance,
             mock(OperationGate.class),
             mock(OperatorHandoff.class),
             mock(ActorResolver.class),
@@ -69,6 +73,43 @@ class LogTransferServiceTest {
                 target,
                 "kafka.topic/orders-copy",
                 true);
+    }
+
+    private TransferRunEntity previewedBy(String username) {
+        String plan =
+                "{\"purpose\":\"COPY\",\"source\":\"kafka.topic/orders\",\"keepPartitions\":true,\"unresolved\":0,\"wholeRange\":false,\"targets\":[],\"spans\":[]}";
+        return TransferRunEntity.builder()
+                .mode(TransferMode.COPY)
+                .engine(TransferRunEntity.ENGINE_LOG)
+                .purpose("COPY")
+                .sourceClusterId(source)
+                .targetClusterId(target)
+                .selection(plan)
+                .findings("[]")
+                .planHash("hash")
+                .username(username)
+                .createdAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
+    }
+
+    @Test
+    void aCallerWithoutUnmaskedReadCannotExecuteAnotherUsersPreviewedRun() {
+        when(governance.clearAccess(source, "orders")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.execute(
+                        source, previewedBy("alice"), new TransferExecuteRequest("hash", false, List.of(), null)))
+                .isInstanceOfSatisfying(
+                        TransferRefusedException.class,
+                        e -> assertThat(e.getMessage()).contains("masked for you"));
+    }
+
+    @Test
+    void aCallerWithoutUnmaskedReadCannotResumeARun() {
+        TransferRunEntity run = previewedBy("alice");
+        run.begin(TransferState.STOPPED, "alice", null, null, Instant.now());
+
+        assertThatThrownBy(() -> service.resume(source, run)).isInstanceOf(TransferRefusedException.class);
     }
 
     @Test

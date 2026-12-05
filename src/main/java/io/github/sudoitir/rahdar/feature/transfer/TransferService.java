@@ -825,9 +825,18 @@ public class TransferService {
      * confirmation of what that preview said. A plan that is not previewed, or whose preview expired, is refused.
      */
     public TransferRun executeByPlan(UUID clusterId, String planHash) {
-        TransferRunEntity run = runs.findFirstBySourceClusterIdAndPlanHashAndState(
-                        clusterId, planHash, TransferState.PREVIEWED)
+        List<TransferRunEntity> mine = runs
+                .findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
+                        clusterId,
+                        planHash,
+                        TransferState.PREVIEWED,
+                        handoff.capture().actor().displayName())
+                .stream()
                 .filter(TransferRunEntity::log)
+                .toList();
+        // The same plan previewed twice by one user is one plan: the newest preview is the one that runs.
+        TransferRunEntity run = mine.stream()
+                .findFirst()
                 .orElseThrow(() -> new ConflictException(
                         "stale-preview", "No preview has this plan hash. Run a dry run and send its planHash."));
         List<String> warnings = logs.findings(run).stream()
@@ -883,6 +892,11 @@ public class TransferService {
             case TransferRunView r -> r.createdAt();
             case LogTransferRunView r -> r.createdAt();
         };
+    }
+
+    /** A cluster's name for the viewer, or a neutral phrase when they cannot see it. */
+    public String shownLabel(UUID clusterId) {
+        return logs.shownLabel(clusterId);
     }
 
     /** The gate's one-line summary of a held log run, or empty for a queue transfer. */

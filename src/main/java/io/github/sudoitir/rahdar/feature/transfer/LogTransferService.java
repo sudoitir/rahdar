@@ -87,6 +87,10 @@ public class LogTransferService {
     private static final String APPEND_ONLY =
             "A Kafka log is append-only: a record cannot be removed from it, so it cannot be moved or deleted."
                     + " Copy it to another topic instead.";
+    private static final String MASKED_SOURCE =
+            "This copy writes records to a topic that is not where they came from, and the source's content"
+                    + " is masked for you, so a copy would carry values you cannot read. Ask for unmasked"
+                    + " read on the source.";
     private static final int PAGE = 500;
     private static final long SCAN_CAP = 200_000;
 
@@ -163,14 +167,8 @@ public class LogTransferService {
         SortedMap<Integer, Bounds> ends = bounds.partitions(clusterId, source);
         boolean cross = !clusterId.equals(targetCluster);
         List<Finding> findings = new ArrayList<>();
-        if ((request.purpose() == LogPurpose.COPY || cross) && !governance.clearAccess(clusterId, source.name())) {
-            findings.add(new Finding(
-                    FindingKind.REFUSE,
-                    "masked-source",
-                    "This copy writes records to a topic that is not where they came from, and the source's content"
-                            + " is masked for you, so a copy would carry values you cannot read. Ask for unmasked"
-                            + " read on the source.",
-                    null));
+        if (carriesMasked(request.purpose(), cross, clusterId, source)) {
+            findings.add(new Finding(FindingKind.REFUSE, "masked-source", MASKED_SOURCE, null));
         }
         Mapped mapping = mappings.mappingOf(clusterId, source.format()).orElse(null);
         List<LogSpan> spans = spans(clusterId, source, request, ends, mapping, findings);
@@ -234,6 +232,20 @@ public class LogTransferService {
     private record Targets(List<LogTarget> targets, long unresolved, Set<ResourceId> topics) {}
 
     private record Rule(PartitionRule rule, String words, Map<Integer, Long> targetEnds) {}
+
+    /** A copy to another topic carries the source's values, so the caller must read them unmasked. */
+    private boolean carriesMasked(LogPurpose purpose, boolean cross, UUID clusterId, ResourceId source) {
+        return (purpose == LogPurpose.COPY || cross) && !governance.clearAccess(clusterId, source.name());
+    }
+
+    /** The masked-source check again, for the caller now: the preview's finding belongs to whoever previewed. */
+    void requireClearSource(TransferRunEntity run) {
+        LogPlan plan = plan(run);
+        boolean cross = !run.getSourceClusterId().equals(run.getTargetClusterId());
+        if (carriesMasked(plan.purpose(), cross, run.getSourceClusterId(), ResourceId.parse(plan.source()))) {
+            throw new TransferRefusedException(HttpStatus.UNPROCESSABLE_ENTITY, "transfer-refused", MASKED_SOURCE);
+        }
+    }
 
     private Targets copyTarget(UUID targetCluster, ResourceId target, List<LogSpan> spans, List<Finding> findings) {
         long count = spans.stream().mapToLong(s -> s.until() - s.from()).sum();
@@ -494,6 +506,7 @@ public class LogTransferService {
 
     public LogTransferRunView execute(UUID clusterId, TransferRunEntity run, TransferExecuteRequest request) {
         requirePermissions(run);
+        requireClearSource(run);
         if (run.getState() != TransferState.PREVIEWED) {
             throw new ConflictException(
                     "transfer-run-started", "This transfer has already been started. Preview again to run it again.");
@@ -560,6 +573,7 @@ public class LogTransferService {
     }
 
     private LogTransferRunView start(TransferRunEntity preview) {
+        requireClearSource(preview);
         Operator operator = handoff.capture();
         if (runs.transition(preview.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING) == 0) {
             throw new ConflictException("transfer-run-started", "This transfer has already been started.");
@@ -603,6 +617,7 @@ public class LogTransferService {
 
     public LogTransferRunView resume(UUID clusterId, TransferRunEntity run) {
         requirePermissions(run);
+        requireClearSource(run);
         if (!run.getState().resumable()) {
             throw new ConflictException(
                     "transfer-run-not-resumable", "Only a run that stopped, was interrupted or failed can be resumed.");
@@ -692,9 +707,19 @@ public class LogTransferService {
                         what,
                         run.getEstimate() == null ? "records" : count + " records",
                         ResourceId.parse(plan.source()).name(),
-                        clusters.labelOf(run.getSourceClusterId()),
+                        shownLabel(run.getSourceClusterId()),
                         to,
-                        clusters.labelOf(run.getTargetClusterId()));
+                        shownLabel(run.getTargetClusterId()));
+    }
+
+    /** A cluster's name for the viewer, or a neutral phrase when they cannot see it, so a gate row never names it. */
+    String shownLabel(UUID clusterId) {
+        try {
+            access.requireVisible(clusterId);
+            return clusters.labelOf(clusterId);
+        } catch (RuntimeException _) {
+            return "another cluster";
+        }
     }
 
     LogPlan plan(TransferRunEntity run) {

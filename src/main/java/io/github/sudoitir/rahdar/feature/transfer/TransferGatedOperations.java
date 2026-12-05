@@ -66,8 +66,8 @@ class TransferGatedOperations {
 
             private String relaySummary(TransferExecuteParams p) {
                 return (p.mode() == TransferMode.MOVE ? "Move" : "Copy") + " messages from queue " + p.sourceQueue()
-                        + " on " + clusters.labelOf(p.clusterId()) + " to queue " + p.targetQueue() + " on "
-                        + clusters.labelOf(p.targetClusterId());
+                        + " on " + transfers.shownLabel(p.clusterId()) + " to queue " + p.targetQueue() + " on "
+                        + transfers.shownLabel(p.targetClusterId());
             }
 
             @Override
@@ -75,16 +75,16 @@ class TransferGatedOperations {
                 if (transfers.logSummary(p.clusterId(), p.runId()).isPresent()) {
                     return List.of(
                             DisplayRow.of("Mode", "copy on a log"),
-                            DisplayRow.of("From", p.sourceQueue() + " on " + clusters.labelOf(p.clusterId())),
+                            DisplayRow.of("From", p.sourceQueue() + " on " + transfers.shownLabel(p.clusterId())),
                             DisplayRow.of(
                                     "To",
                                     (p.targetQueue() == null ? "the topics they came from" : p.targetQueue()) + " on "
-                                            + clusters.labelOf(p.targetClusterId())));
+                                            + transfers.shownLabel(p.targetClusterId())));
                 }
                 return List.of(
                         DisplayRow.of("Mode", p.mode() == TransferMode.MOVE ? "move" : "copy"),
-                        DisplayRow.of("From", p.sourceQueue() + " on " + clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("To", p.targetQueue() + " on " + clusters.labelOf(p.targetClusterId())));
+                        DisplayRow.of("From", p.sourceQueue() + " on " + transfers.shownLabel(p.clusterId())),
+                        DisplayRow.of("To", p.targetQueue() + " on " + transfers.shownLabel(p.targetClusterId())));
             }
 
             @Override

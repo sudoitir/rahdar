@@ -4,7 +4,6 @@ import io.github.sudoitir.rahdar.feature.transfer.TransferState;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,8 +21,9 @@ public interface TransferRunRepository extends JpaRepository<TransferRunEntity, 
 
     boolean existsById(UUID id);
 
-    Optional<TransferRunEntity> findFirstBySourceClusterIdAndPlanHashAndState(
-            UUID sourceClusterId, String planHash, TransferState state);
+    /** The caller's own runs in this state with that plan hash, newest first. */
+    List<TransferRunEntity> findBySourceClusterIdAndPlanHashAndStateAndUsernameOrderByCreatedAtDescIdAsc(
+            UUID sourceClusterId, String planHash, TransferState state, String username);
 
     /** Runs where the cluster is the source or the target, newest first, previews excluded. */
     @Query("select r from TransferRunEntity r where (r.sourceClusterId = :cluster or r.targetClusterId = :cluster)"
