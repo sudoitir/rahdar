@@ -1,0 +1,21 @@
+/* The meta line of a panel header: age, bound, the explanation and the link to the full view. It wraps. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  min-inline-size: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.about {
+  flex: none;
+}
+
+.about:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
