@@ -9,10 +9,11 @@
 
 # Sets RABBITMQ_MANAGEMENT and RABBITMQ_AMQP (JSON lists, as Rahdar reaches the nodes) and RABBITMQ_NODE, the
 # service the seed's tools run in.
+# RABBITMQ_AMQP set beforehand replaces the AMQP endpoints the demo stack registers.
 rabbitmq_init() {
   if $COMPOSE config --services 2>/dev/null | grep -qx rabbitmq-1; then
     RABBITMQ_MANAGEMENT='["http://rabbitmq-1:15672","http://rabbitmq-2:15672","http://rabbitmq-3:15672"]'
-    RABBITMQ_AMQP='["amqp://rabbitmq-1:5672","amqp://rabbitmq-2:5672","amqp://rabbitmq-3:5672"]'
+    RABBITMQ_AMQP=${RABBITMQ_AMQP:-'["amqp://rabbitmq-1:5672","amqp://rabbitmq-2:5672","amqp://rabbitmq-3:5672"]'}
     RABBITMQ_NODE=rabbitmq-1
   else
     RABBITMQ_MANAGEMENT='["http://rabbitmq:15672"]'
