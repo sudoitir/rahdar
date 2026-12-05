@@ -10795,6 +10795,11 @@ export interface components {
             targetAuditEventId?: string | null;
             lastError?: string | null;
             stale: boolean;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            username?: string | null;
         };
         DeadLetterSubscription: {
             /** @description The subscription's canonical id. */

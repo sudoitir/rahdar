@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 
-import type { Finding, TransferRunView } from './api.ts';
+import type { Finding, LogTransferRunView, TransferRunView } from './api.ts';
 import { paged } from '../../kernel/api/paging.ts';
 
 /** Test fixtures for the transfer screens. Placeholder names only. */
@@ -150,6 +150,50 @@ export function run(over: Partial<TransferRunView> = {}): TransferRunView {
     targetAuditEventId: 8,
     lastError: null,
     errorSnippet: null,
+    ...over,
+  };
+}
+
+/** A copy of a log's records from one topic to another cluster's topic, running with nothing in doubt. */
+export function logRun(over: Partial<LogTransferRunView> = {}): LogTransferRunView {
+  return {
+    id: 'r1',
+    engine: 'LOG',
+    purpose: 'COPY',
+    state: 'RUNNING',
+    source: { clusterId: 'c1', clusterName: 'primary', topic: 'kafka.topic/orders' },
+    target: { clusterId: 'c2', clusterName: 'dr-site', topic: 'kafka.topic/orders-copy' },
+    targets: [{ topic: 'kafka.topic/orders-copy', count: 1000, resolution: 'HEADER' }],
+    unresolved: 0,
+    estimate: 1000,
+    estimateBytes: 4096,
+    partitionRule: 'KEEP',
+    partitionRuleWords: 'Keeps partitions: both topics have 2.',
+    spans: [
+      { partition: 0, from: 0, until: 500 },
+      { partition: 1, from: 0, until: 500 },
+    ],
+    planHash: 'hash-1',
+    createdAt: '2026-12-05T10:00:00Z',
+    expiresAt: '2026-12-05T10:30:00Z',
+    findings: [],
+    progress: [
+      { partition: 0, next: 300, until: 500, copied: 300, missing: 0, targetEndBefore: 10, targetEndAfter: 310 },
+      { partition: 1, next: 120, until: 500, copied: 120, missing: 0, targetEndBefore: 0, targetEndAfter: null },
+    ],
+    copied: 420,
+    missing: 0,
+    inDoubt: 0,
+    resumable: false,
+    returnable: false,
+    returnableReason: 'A copy on a log cannot be returned: the target keeps its records.',
+    auditEventId: null,
+    targetAuditEventId: null,
+    lastError: null,
+    stale: false,
+    startedAt: '2026-12-05T10:01:00Z',
+    finishedAt: null,
+    username: 'admin',
     ...over,
   };
 }
