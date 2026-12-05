@@ -8,6 +8,7 @@ import {
   gridProps,
   labelFormatter,
   mergeByTimestamp,
+  rangeGrid,
   timeAxisProps,
   yAxisProps,
 } from './axis.ts';
@@ -45,7 +46,9 @@ export function MetricChart({
   const result = usePluginSeries(clusterId, metric, subject, range);
   const series = result.data?.series[0];
   const unit = UNITS[series?.unit ?? 'count'] ?? UNITS.count;
-  const data = mergeByTimestamp([{ name: 'value', series }]);
+  const fromMs = Date.parse(result.window.from);
+  const toMs = Date.parse(result.window.to);
+  const data = mergeByTimestamp([{ name: 'value', series }], { fill: rangeGrid(range, fromMs, toMs) });
   const error = result.isError ? result.error : null;
   const isPending = result.isPending && !result.data;
 
@@ -65,7 +68,7 @@ export function MetricChart({
         connectNulls={false}
         withDots={false}
         valueFormatter={unit.format}
-        xAxisProps={timeAxisProps(range, Date.parse(result.window.from), Date.parse(result.window.to))}
+        xAxisProps={timeAxisProps(range, fromMs, toMs)}
         yAxisProps={yAxisProps()}
         gridProps={gridProps()}
         tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}

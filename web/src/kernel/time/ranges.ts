@@ -35,7 +35,7 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 
 export const RANGE_SPEC: Record<MetricRange, RangeSpec> = {
-  '15m': { windowMs: 15 * MINUTE, step: 'PT15S', stepMs: 15 * SECOND },
+  '15m': { windowMs: 15 * MINUTE, step: 'PT1M', stepMs: MINUTE },
   '1h': { windowMs: HOUR, step: 'PT1M', stepMs: MINUTE },
   '6h': { windowMs: 6 * HOUR, step: 'PT5M', stepMs: 5 * MINUTE },
   '24h': { windowMs: 24 * HOUR, step: 'PT15M', stepMs: 15 * MINUTE },

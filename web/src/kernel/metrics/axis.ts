@@ -116,17 +116,50 @@ export function bucketCount(range: MetricRange): number {
 }
 
 /**
+ * The bucket instants a window of `stepSeconds` buckets holds: every multiple of the step from `from` (inclusive)
+ * to `to` (exclusive), the way the server bins them. A bucket nobody has a sample for is still a slot here.
+ */
+export function bucketGrid(from: number, to: number, stepSeconds: number): number[] {
+  const stepMs = stepSeconds * 1_000;
+  if (!(stepMs > 0) || !(to > from)) return [];
+  const grid: number[] = [];
+  for (let ts = Math.ceil(from / stepMs) * stepMs; ts < to; ts += stepMs) grid.push(ts);
+  return grid;
+}
+
+/** The grid of a live range over its window, at the bucket width the range asks for. */
+export function rangeGrid(range: MetricRange, from: number, to: number): number[] {
+  return bucketGrid(from, to, rangeSpec(range).stepMs / 1_000);
+}
+
+/**
  * Merge any number of series onto one row per timestamp, keyed by epoch ms.
  *
  * Series are merged by timestamp rather than by index because a metric with no
  * samples in a bucket is simply omitted from its series, so two series over the
  * same window can carry different bucket sets. Zipping them by position would
  * silently pair a value with the wrong instant.
+ *
+ * With `fill` (a {@link bucketGrid}) every slot of the window gets a row, empty where no series has a value, so a
+ * bucket missing from every series is a gap in the line and not a stretch the line is drawn across. The grid is
+ * used only when every point sits on a multiple of its step: a server that widened the bucket (an absolute window
+ * over many days) would otherwise leave false gaps between its wider buckets.
  */
 export function mergeByTimestamp(
   named: Array<{ name: string; series: MetricSeries | undefined; field?: 'value' | 'peak' }>,
+  { fill }: { fill?: number[] } = {},
 ): Array<Record<string, number>> {
   const rows = new Map<number, Record<string, number>>();
+  const step = fill && fill.length > 1 ? fill[1] - fill[0] : 0;
+  const onGrid =
+    step > 0 &&
+    named.every(({ series }) =>
+      (series?.points ?? []).every((point) => {
+        const ts = Date.parse(point.ts);
+        return Number.isNaN(ts) || ts % step === 0;
+      }),
+    );
+  if (onGrid) for (const ts of fill!) rows.set(ts, { ts });
   for (const { name, series, field = 'value' } of named) {
     for (const point of series?.points ?? []) {
       const ts = Date.parse(point.ts);

@@ -16,6 +16,7 @@ import {
   labelFormatter,
   latest,
   mergeByTimestamp,
+  rangeGrid,
   timeAxisProps,
   yAxisProps,
 } from '../../kernel/metrics/axis.ts';
@@ -59,6 +60,7 @@ export function NodeSplitCharts({
   const nodes = response.byNode ?? [];
   const depthMax = peak(nodes, ['openbroker.backlog']);
   const rateMax = peak(nodes, ['openbroker.enqueued', 'openbroker.acknowledged']);
+  const fill = rangeGrid(range, from, to);
   const common = {
     h: SMALL_HEIGHT,
     dataKey: 'ts',
@@ -112,7 +114,7 @@ export function NodeSplitCharts({
                   </Text>
                   <CompositeChart
                     {...common}
-                    data={mergeByTimestamp([{ name: 'depth', series: series(node, 'openbroker.backlog') }])}
+                    data={mergeByTimestamp([{ name: 'depth', series: series(node, 'openbroker.backlog') }], { fill })}
                     valueFormatter={formatCount}
                     yAxisProps={{ ...yAxisProps(), domain: [0, depthMax] }}
                     series={[{ name: 'depth', label: 'Depth (avg)', color: 'var(--as-chart-1)', type: 'line' }]}
@@ -122,10 +124,13 @@ export function NodeSplitCharts({
                   </Text>
                   <CompositeChart
                     {...common}
-                    data={mergeByTimestamp([
-                      { name: 'added', series: series(node, 'openbroker.enqueued') },
-                      { name: 'acked', series: series(node, 'openbroker.acknowledged') },
-                    ])}
+                    data={mergeByTimestamp(
+                      [
+                        { name: 'added', series: series(node, 'openbroker.enqueued') },
+                        { name: 'acked', series: series(node, 'openbroker.acknowledged') },
+                      ],
+                      { fill },
+                    )}
                     withLegend
                     legendProps={{ verticalAlign: 'top', height: 28 }}
                     h={`calc(${SMALL_HEIGHT} + ${LEGEND})`}

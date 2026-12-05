@@ -8,6 +8,7 @@ import {
   gridProps,
   labelFormatter,
   mergeByTimestamp,
+  rangeGrid,
   timeAxisProps,
   yAxisProps,
 } from '../../kernel/metrics/axis.ts';
@@ -29,7 +30,7 @@ export function ConsumersChart({
 }>) {
   // Axis ticks and tooltips are formatted in the display zone (`app/timezone.ts`).
   useDisplayZone();
-  const data = mergeByTimestamp([{ name: 'consumers', series }]);
+  const data = mergeByTimestamp([{ name: 'consumers', series }], { fill: rangeGrid(range, from, to) });
 
   return (
     <AreaChart
