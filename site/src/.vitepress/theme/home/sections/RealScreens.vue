@@ -21,7 +21,7 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
-  <section class="rd-section rd-screens" aria-labelledby="sa-h">
+  <section id="screens" class="rd-section rd-screens" aria-labelledby="sa-h">
     <div class="rd-box">
       <h2 id="sa-h" class="rd-h2s rv">{{ screens.headline }}</h2>
       <div class="rd-tabs" role="tablist" aria-label="Screens">
@@ -52,7 +52,7 @@ function onKey(e: KeyboardEvent, i: number) {
           :class="{ 'is-active': active === i }"
           :aria-labelledby="'tab-' + t.id"
         >
-          <ShotFrame :id="t.id" :alt="t.alt" />
+          <ShotFrame :id="t.id" :alt="t.alt" :dir="t.dir" />
           <p class="rd-caption">{{ t.note }} {{ screens.caption }}</p>
         </div>
       </div>

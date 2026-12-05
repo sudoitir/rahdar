@@ -740,6 +740,13 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
   gap: 14px;
   inline-size: 100%;
 }
+/* The six partition lanes run the full width under the copy, and the road cuts through them. */
+.rd-s2 > .rd-plane-band {
+  margin-block-start: 56px;
+}
+.rd-plane-band .rd-plane {
+  gap: 20px;
+}
 .rd-plane-line {
   display: block;
   block-size: 4px;
@@ -1745,9 +1752,13 @@ html[data-motion='io'] .rd-s8 .rd-s8-shot,
 html[data-motion='io'] .rd-s8 .rd-callout {
   transition: opacity 400ms var(--ease-drawer) calc(var(--n, 0) * 60ms), transform 400ms var(--ease-drawer) calc(var(--n, 0) * 60ms);
 }
-html[data-motion='io'] .rd-s8:not(.is-in) .rd-s8-shot,
 html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
   opacity: 0;
+  transform: scale(1.02);
+}
+/* The mat is on the page from the first paint, at reduced opacity, so scene 8 is never an empty gap under its headline. */
+html[data-motion='io'] .rd-s8:not(.is-in) .rd-s8-shot {
+  opacity: 0.4;
   transform: scale(1.02);
 }
 @media (min-width: 1024px) and (min-height: 640px) {
@@ -1814,7 +1825,7 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
     opacity: 1;
   }
   html[data-motion='timeline'] .rd-s8-shot {
-    animation: lift linear both;
+    animation: lift-shot linear both;
     animation-timeline: --s8;
     animation-range: contain 4% contain 30%;
   }
@@ -1839,6 +1850,16 @@ html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
   100% {
     transform: scale(1);
     opacity: 0;
+  }
+}
+@keyframes lift-shot {
+  from {
+    opacity: 0.4;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes lift {
@@ -2156,6 +2177,16 @@ html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
 }
 .rd-close .rd-actions {
   justify-content: center;
+}
+.rd-trust {
+  margin-block: 8px 20px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.rd-trust a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 .rd-footer {
   position: relative;

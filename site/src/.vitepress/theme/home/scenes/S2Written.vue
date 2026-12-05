@@ -9,9 +9,6 @@ const lens = [46, 72, 58, 88, 100, 64];
   <section class="rd-scene rd-s2" data-scene="2" aria-labelledby="s2-h">
     <div class="rd-lane" data-lane>
       <RoadSign :lines="s2.sign" />
-      <div class="rd-plane" aria-hidden="true">
-        <span v-for="(n, i) in lens" :key="i" class="rd-plane-line" :style="{ '--len': n + '%', '--i': i }" :data-stop="i === 4 ? '2' : undefined"></span>
-      </div>
     </div>
 
     <div class="rd-copy">
@@ -39,6 +36,11 @@ const lens = [46, 72, 58, 88, 100, 64];
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+    <div class="rd-wide rd-plane-band" aria-hidden="true">
+      <div class="rd-plane">
+        <span v-for="(n, i) in lens" :key="i" class="rd-plane-line" :style="{ '--len': n + '%', '--i': i }" :data-stop="i === 4 ? '2' : undefined"></span>
       </div>
     </div>
     <p class="rd-sr">{{ s2.sr }}</p>

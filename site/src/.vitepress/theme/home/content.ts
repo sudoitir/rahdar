@@ -25,9 +25,10 @@ export const hero = {
   eyebrow: 'Open source, Apache-2.0',
   lines: ['One message.', 'Three brokers.', 'Follow it.'],
   lead:
-    NAME + ' is an operations console for Apache Kafka®, RabbitMQ and Apache ActiveMQ® Artemis. Every cluster in one estate. Every number says how sure it is. Nothing destructive runs before you have seen what it will do.',
+    NAME + ' is an operations console for Apache Kafka®, RabbitMQ and Apache ActiveMQ® Artemis. Every cluster in one estate. Every number says how sure it is. Nothing destructive runs before you have seen what it will do, and an AI assistant waits at the same approval gate as you.',
   follow: 'Follow order ' + ORDER,
   install: 'Install it',
+  screens: 'See the real screens',
   caption: 'Made-up names. Real behaviour.',
   captionFull: 'The clusters, names and numbers in this story are made up. The behaviour is not.',
   support: ['Apache Kafka® 2.8+', 'RabbitMQ 3.13+', 'Apache ActiveMQ® Artemis 2.33.0+'],
@@ -163,14 +164,18 @@ export const s8 = {
   headline: 'That was one message. You have a few billion.',
   body: 'The Dashboard is the first page. It lists what needs someone now, across every cluster and system you may see. Each total says whether it is exact or an estimate, and why. A cluster that could not be read is named, and its figures read “Unavailable”, never 0. Opening it sends nothing to a broker.',
   callouts: [
-    // Percent of the frame, measured on the current estate capture (1600 x 1000): the firing badge, an estimated
-    // backlog, a degraded cluster. Re-measure all three when the redesigned Dashboard capture replaces it.
-    { n: 1, x: 11, y: 0.5, text: 'Needs attention: alerts firing, unreachable, degraded, approvals waiting' },
-    { n: 2, x: 75, y: 88.7, text: 'Exact or estimate, stated on every total' },
-    { n: 3, x: 71.4, y: 31.2, text: 'A cluster that could not be read is named, not skipped' },
+    // Percent of the frame, measured on the Dashboard capture (1600 x 1000): the Needs attention table, the Backlog
+    // tile with its estimate text, and Nodes reachable. Re-measure all three when the capture is replaced.
+    { n: 1, x: 85.8, y: 27.4, text: 'Needs attention: what needs someone now, across every cluster you may see' },
+    { n: 2, x: 74.5, y: 53.8, text: 'Backlog is marked as an estimate, and the reason is printed under it' },
+    { n: 3, x: 46.1, y: 55, text: 'Nodes reachable 11 of 12: a node that did not answer is counted, not hidden' },
   ],
   link: { text: 'The Dashboard', href: '/guide/dashboard' },
-  shot: { id: 'estate', alt: 'The ' + NAME + ' estate page: every cluster of every system with its health, and the subscriptions across them.' },
+  shot: {
+    id: 'dashboard',
+    dir: 'home',
+    alt: 'The ' + NAME + ' Dashboard: a Needs attention table of what needs someone now, seven tiles of totals with Backlog marked as an estimate, and Nodes reachable 11 of 12.',
+  },
 };
 
 export const s9 = {
@@ -188,9 +193,8 @@ export const s9 = {
 export const screens = {
   headline: 'Nothing above was staged, except the order.',
   caption: 'Captured from a running estate with traffic.',
-  // PLACEHOLDER captures: the first six existing 16:10 captures. The critique round swaps in the redesigned set.
   tabs: [
-    { id: 'estate', label: 'Dashboard', note: 'Every cluster of every system, with its health.', alt: 'The estate page: all clusters with their health, and the subscriptions across them.' },
+    { id: 'dashboard', dir: 'home', label: 'Dashboard', note: 'What needs someone now, then the totals, each exact or estimated.', alt: 'The Dashboard: a Needs attention table, seven tiles of totals, and the Backlog tile marked as an estimate.' },
     { id: 'kafka-group', label: 'Kafka group lag', note: 'A group’s backlog opened per partition, slowest first.', alt: 'The backlog of a Kafka consumer group opened per partition, with committed offset, end offset and lag.' },
     { id: 'offset-reset', label: 'Offset reset', note: 'The preview of an offset reset, per partition.', alt: 'The preview of a Kafka offset reset, stating how many records each partition would skip or reread.' },
     { id: 'artemis-topology', label: 'Artemis topology', note: 'Live and backup pairs, with roles asked of each node.', alt: 'The topology of an Artemis cluster with its live and backup brokers.' },
@@ -282,6 +286,7 @@ export const also = {
 
 export const close = {
   headline: 'Put your own clusters on the road.',
+  trust: { text: 'Signed images, attested on GitHub. OpenSSF Scorecard. Apache-2.0.', href: '/guide/verify-releases' },
   lead: NAME + ' and its Postgres, from the published image. Your brokers stay as they are: you register them in the UI, and nothing here starts one.',
   copy: 'Copy',
   copied: 'Copied',
@@ -306,5 +311,6 @@ export const footer = {
     'Apache Kafka, Apache ActiveMQ and Apache ActiveMQ Artemis are trademarks of the Apache Software Foundation. ' + NAME + ' is an independent project. It is not produced by, endorsed by, or affiliated with the Apache Software Foundation. References to “Kafka” and “Artemis” in this project describe the brokers that ' + NAME + ' manages, as nominative use under trademark law.',
     'RabbitMQ is a trademark of its owner. ' + NAME + ' is not affiliated with or endorsed by it. References to “RabbitMQ” in this project describe the broker that ' + NAME + ' manages, as nominative use under trademark law.',
   ],
+  name: 'Rahdar is Persian for road-keeper.',
   last: 'Illustrations are drawn in the page. Screenshots are captured from a running estate.',
 };

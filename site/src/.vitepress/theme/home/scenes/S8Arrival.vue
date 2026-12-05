@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { s8 } from '../content';
 import { threads } from '../road';
 import { useStory } from '../useStory';
@@ -7,6 +7,27 @@ import ShotFrame from '../parts/ShotFrame.vue';
 
 const story = useStory();
 const lines = threads();
+// The capture is fetched as soon as scene 7 is near, so the mat never waits for it when scene 8 arrives.
+const near = ref(false);
+let watcher: IntersectionObserver | undefined;
+onMounted(() => {
+  const s7 = document.querySelector('[data-scene="7"]');
+  if (!s7 || !('IntersectionObserver' in window)) {
+    near.value = true;
+    return;
+  }
+  watcher = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        near.value = true;
+        watcher?.disconnect();
+      }
+    },
+    { rootMargin: '100% 0px' },
+  );
+  watcher.observe(s7);
+});
+onBeforeUnmount(() => watcher?.disconnect());
 const pill = computed(() => (story.held ? s8.pillAfter : story.skipped ? s8.pillSkipped : s8.pillBefore));
 </script>
 
@@ -31,7 +52,7 @@ const pill = computed(() => (story.held ? s8.pillAfter : story.skipped ? s8.pill
           </p>
           <h2 id="s8-h" class="rd-h2 rv" style="--i: 0">{{ s8.headline }}</h2>
           <div class="rd-s8-shot">
-            <ShotFrame :id="s8.shot.id" :alt="s8.shot.alt">
+            <ShotFrame :id="s8.shot.id" :alt="s8.shot.alt" :dir="s8.shot.dir" :eager="near">
               <template #overlay>
                 <span v-for="k in s8.callouts" :key="k.n" class="rd-callout" :style="{ insetInlineStart: k.x + '%', insetBlockStart: k.y + '%', '--n': k.n }">{{ k.n }}</span>
               </template>

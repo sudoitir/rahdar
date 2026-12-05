@@ -21,6 +21,7 @@ function follow() {
       <div class="rd-actions load" style="--i: 5">
         <button type="button" class="rd-btn" @click="follow">{{ hero.follow }}</button>
         <a class="rd-textlink" href="#install">{{ hero.install }}</a>
+        <a class="rd-textlink" href="#screens">{{ hero.screens }}</a>
       </div>
     </div>
 

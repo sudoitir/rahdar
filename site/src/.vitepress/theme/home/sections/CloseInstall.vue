@@ -27,6 +27,7 @@ function goBack(e: Event) {
       </svg>
       <h2 id="close-h" class="rd-h2s rv">{{ close.headline }}</h2>
       <p class="rd-lead rv" style="--i: 1">{{ close.lead }}</p>
+      <p class="rd-trust"><a :href="close.trust.href">{{ close.trust.text }}</a></p>
       <CodeBlock :lines="QUICKSTART" :copy="close.copy" :copied="close.copied" />
       <p class="rd-body">{{ close.after }}</p>
       <p class="rd-caption">{{ close.size }}</p>
