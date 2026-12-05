@@ -124,3 +124,16 @@ Input `{ cluster, topic, selection, targetCluster?, targetTopic?, purpose?, dryR
 - Share-group dead-letter config exists only on recent Kafka; the mapping covers older clusters.
 - Baseline edits require recreating the database (ADR-0192).
 - At-least-once with one in-doubt batch is a stated limit, not an exactly-once promise.
+
+## Deviations made while building the backend
+
+- **Lists are paged.** `GET …/dead-letters/mappings` and `…/mappings/suggestions` answer the paged envelope (`items`), because no GET returns a bare array (ADR-0149).
+- **Problem code is the problem `type`** (`…/problems/<code>`), as every other problem of the API; there is no separate `code` member. Mapping problems also carry `field`.
+- **State.** A log run ends `DONE` (a relay run still ends `SUCCEEDED`). `QUEUED` is not emitted: a run goes from `PREVIEWED` to `RUNNING`.
+- **`LogTransferRunView`** also carries `username`, `startedAt` and `finishedAt`. Both run views carry `engine` (`RELAY` or `LOG`); previews, executes, stops, resumes, reads and the history answer `TransferRun`, the union of the two, and the preview body is the union of the two requests, told apart by their fields.
+- **`masked-source` is a REFUSE finding** of the preview (so the run is not created executable), not a problem. `append-only`, `different-system` and `not-a-log` are 409 problems at preview.
+- **Time ranges** resolve to offsets per partition at preview (a browse at that time). **A WHERE filter is not offered with a copy yet** (400).
+- **Gate scope** is the source cluster; the summary and the display rows name both. `OperationScope` holds one cluster and widening it is a kernel change outside this change.
+- **`copy_records`** runs by `planHash` alone (the dry run's hash finds its preview) and acknowledges the preview's warnings: the hash is the confirmation of what that preview said.
+- **Follow.** `LogTailTicketView` gains `endEstimated`, true when the stream's end is not a committed offset (RabbitMQ 4.x).
+- **Capabilities.** The not-applicable row is `routing`; `views` is on both `ClusterSummary` and `ClusterDetail`.
