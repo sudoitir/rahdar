@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.estate;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
 import io.github.sudoitir.rahdar.feature.estate.EstateHistory.Read;
 import io.github.sudoitir.rahdar.feature.estate.EstateScope.Scope;
+import io.github.sudoitir.rahdar.feature.estate.EstateScope.Standing;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterSeries;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateClusterRef;
@@ -112,9 +113,12 @@ public class EstateSeriesService {
                 }
             }
         }
-        for (Digest d : scope.cut()) {
+        for (Standing s : scope.cut()) {
             leftOut.add(new LeftOut(
-                    ref(d),
+                    new EstateClusterRef(
+                            s.clusterId(),
+                            s.name(),
+                            kinds.systemOf(s.clusterId()).name()),
                     LeftOutCause.BEYOND_LIMIT,
                     "The estate lists the " + EstateScope.MAX_CLUSTERS + " clusters that most need attention."));
         }

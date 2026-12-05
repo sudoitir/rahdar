@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.estate.EstateDigests.StalledRow;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.SubscriptionRow;
 import io.github.sudoitir.rahdar.feature.estate.EstateScope.Firing;
 import io.github.sudoitir.rahdar.feature.estate.EstateScope.Scope;
+import io.github.sudoitir.rahdar.feature.estate.EstateScope.Standing;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Attention;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionKind;
@@ -435,13 +436,13 @@ public class EstateOverviewService {
     }
 
     /** How many visible clusters are at each level; an unreachable cluster is counted only as unreachable. */
-    private static HealthCounts health(List<Digest> visible) {
+    private static HealthCounts health(List<Standing> visible) {
         int ok = 0;
         int degraded = 0;
         int critical = 0;
         int unknown = 0;
         int unreachable = 0;
-        for (Digest d : visible) {
+        for (Standing d : visible) {
             ClusterReach.ReachState reach = d.reach().state();
             if (reach == ClusterReach.ReachState.UNREACHABLE || reach == ClusterReach.ReachState.NEVER_CONTACTED) {
                 unreachable++;
@@ -457,7 +458,7 @@ public class EstateOverviewService {
         return new HealthCounts(ok, degraded, critical, unknown, unreachable);
     }
 
-    private static NodeTotals nodes(List<Digest> visible) {
+    private static NodeTotals nodes(List<Standing> visible) {
         int total = visible.stream().mapToInt(d -> d.reach().nodes()).sum();
         int reachable = visible.stream().mapToInt(d -> d.reach().reachable()).sum();
         long unread = visible.stream().filter(d -> !d.readable()).count();
@@ -555,7 +556,7 @@ public class EstateOverviewService {
         long total = firing.installation() == null ? 0 : firing.installation();
         int withFiring = 0;
         int readers = 0;
-        for (Digest d : scope.visible()) {
+        for (Standing d : scope.visible()) {
             if (clusterAccess.holds(d.clusterId(), AlertPermissions.ALERT_READ)) {
                 readers++;
                 int n = firing.byCluster().getOrDefault(d.clusterId(), 0);

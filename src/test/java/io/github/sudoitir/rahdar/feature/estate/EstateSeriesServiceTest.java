@@ -62,6 +62,7 @@ class EstateSeriesServiceTest {
     @BeforeEach
     void everythingReportedAndReadable() {
         when(kinds.reports(any(), any())).thenReturn(true);
+        when(kinds.systemOf(any())).thenReturn(new SystemView("artemis", "Artemis"));
         ResourceFilter everything = mock(ResourceFilter.class);
         when(everything.everything()).thenReturn(true);
         when(permissions.filter(any(), eq(ResourceType.SUBSCRIPTION))).thenReturn(everything);
@@ -113,7 +114,9 @@ class EstateSeriesServiceTest {
     private EstateSeries run(String failure) {
         when(estate.scope())
                 .thenReturn(new Scope(
-                        Stream.concat(shown.stream(), cut.stream()).toList(),
+                        Stream.concat(shown.stream(), cut.stream())
+                                .map(EstateScope.Standing::of)
+                                .toList(),
                         shown,
                         new Firing(Map.of(), Map.of(), null, null, false, false)));
         when(history.of(RANGE))

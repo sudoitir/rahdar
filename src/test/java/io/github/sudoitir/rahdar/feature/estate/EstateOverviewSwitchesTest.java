@@ -29,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
@@ -102,7 +103,8 @@ class EstateOverviewSwitchesTest {
     }
 
     private Overview overview(AlertService alerts, ConsumerHealthService health) {
-        EstateScope scope = new EstateScope(directory, digests, permissions, provider(alerts));
+        EstateScope scope =
+                new EstateScope(directory, digests, permissions, provider(alerts), mock(ClusterService.class));
         return new EstateOverviewService(
                         scope,
                         mock(ClusterEnvironmentIndex.class),
