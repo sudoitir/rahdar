@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Checkbox, Group, Modal, Select, Stack, Switch, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { useForm } from '@mantine/form';
+import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useNavigate } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -93,7 +93,7 @@ function DestinationForm({
   clusterId: string;
   purpose: LogPurpose;
   sourceSystem: string | undefined;
-  form: ReturnType<typeof useForm<Destination>>;
+  form: UseFormReturnType<Destination>;
   blockedReason: string | null;
   previewing: boolean;
   onCancel: () => void;
