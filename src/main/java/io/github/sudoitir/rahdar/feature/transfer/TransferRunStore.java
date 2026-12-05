@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 class TransferRunStore implements ManagedStore, HousekeepingContributor {
 
     private static final String RUNS = "transfer_run";
-    private static final String PREDICATE = "(state IN ('SUCCEEDED', 'PARTIAL', 'RETURNED')"
+    private static final String PREDICATE = "(state IN ('SUCCEEDED', 'DONE', 'PARTIAL', 'RETURNED')"
             + " AND coalesce(finished_at, created_at) < ?) OR (state = 'PREVIEWED' AND expires_at < now())";
 
     private final JdbcTemplate jdbc;

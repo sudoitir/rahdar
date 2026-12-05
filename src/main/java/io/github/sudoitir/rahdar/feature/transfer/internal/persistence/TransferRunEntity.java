@@ -32,6 +32,9 @@ import org.hibernate.type.SqlTypes;
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class TransferRunEntity {
 
+    public static final String ENGINE_RELAY = "RELAY";
+    public static final String ENGINE_LOG = "LOG";
+
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     @Column(name = "id", nullable = false, updatable = false)
@@ -42,6 +45,18 @@ public class TransferRunEntity {
     @Column(name = "mode", nullable = false, updatable = false)
     private TransferMode mode;
 
+    /** RELAY for a node-to-node queue transfer, LOG for a cursor over a partitioned log (ADR-0243). */
+    @Column(name = "engine", nullable = false, updatable = false)
+    private String engine = ENGINE_RELAY;
+
+    /** COPY or REDRIVE for a log run; null for a relay run. */
+    @Column(name = "purpose", updatable = false)
+    private String purpose;
+
+    /** Records a crash left possibly duplicated on the target of a log run. */
+    @Column(name = "in_doubt", nullable = false)
+    private long inDoubt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "state", nullable = false)
     private TransferState state = TransferState.PREVIEWED;
@@ -49,13 +64,13 @@ public class TransferRunEntity {
     @Column(name = "source_cluster_id", nullable = false, updatable = false)
     private UUID sourceClusterId;
 
-    @Column(name = "source_node_id", nullable = false, updatable = false)
+    @Column(name = "source_node_id", updatable = false)
     private UUID sourceNodeId;
 
-    @Column(name = "source_node_name", nullable = false, updatable = false)
+    @Column(name = "source_node_name", updatable = false)
     private String sourceNodeName;
 
-    @Column(name = "source_native_node_id", nullable = false, updatable = false)
+    @Column(name = "source_native_node_id", updatable = false)
     private String sourceNativeNodeId;
 
     @Column(name = "source_subscription", nullable = false, updatable = false)
@@ -72,16 +87,16 @@ public class TransferRunEntity {
     @Column(name = "target_cluster_id", nullable = false, updatable = false)
     private UUID targetClusterId;
 
-    @Column(name = "target_node_id", nullable = false, updatable = false)
+    @Column(name = "target_node_id", updatable = false)
     private UUID targetNodeId;
 
-    @Column(name = "target_node_name", nullable = false, updatable = false)
+    @Column(name = "target_node_name", updatable = false)
     private String targetNodeName;
 
-    @Column(name = "target_native_node_id", nullable = false, updatable = false)
+    @Column(name = "target_native_node_id", updatable = false)
     private String targetNativeNodeId;
 
-    @Column(name = "target_subscription", nullable = false, updatable = false)
+    @Column(name = "target_subscription", updatable = false)
     private String targetQueue;
 
     @Column(name = "target_destination", updatable = false)
@@ -194,6 +209,8 @@ public class TransferRunEntity {
     @Builder
     public TransferRunEntity(
             TransferMode mode,
+            String engine,
+            String purpose,
             UUID sourceClusterId,
             UUID sourceNodeId,
             String sourceNodeName,
@@ -219,6 +236,8 @@ public class TransferRunEntity {
             Instant createdAt,
             Instant expiresAt) {
         this.mode = mode;
+        this.engine = engine == null ? ENGINE_RELAY : engine;
+        this.purpose = purpose;
         this.sourceClusterId = sourceClusterId;
         this.sourceNodeId = sourceNodeId;
         this.sourceNodeName = sourceNodeName;
@@ -291,6 +310,14 @@ public class TransferRunEntity {
         this.delivered += messages;
         this.bytes += bytes;
         this.updatedAt = now;
+    }
+
+    public void inDoubt(long messages) {
+        this.inDoubt = messages;
+    }
+
+    public boolean log() {
+        return ENGINE_LOG.equals(engine);
     }
 
     public void notTransferred(long messages) {
