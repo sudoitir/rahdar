@@ -47,6 +47,9 @@ export function UserMenu({ me }: Readonly<UserMenuProps>) {
           <Menu.Item component={Link} to="/account">
             Account
           </Menu.Item>
+          <Menu.Item component={Link} to="/design-system">
+            Design system
+          </Menu.Item>
           {dialogs.map(({ id, title }) => (
             <Menu.Item key={id} onClick={() => setOpenDialog(id)}>
               {title}

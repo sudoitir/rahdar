@@ -110,6 +110,12 @@ export function CommandPalette() {
           },
           { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
           {
+            id: 'open-design-system',
+            label: 'Open the design system',
+            description: 'Every shared part and token, in every state',
+            onClick: () => navigate({ to: '/design-system' }),
+          },
+          {
             id: 'toggle-table-density',
             label: densityToggleLabel(density),
             onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),

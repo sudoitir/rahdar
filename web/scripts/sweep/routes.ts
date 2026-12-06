@@ -28,6 +28,7 @@ import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { TOPOLOGY_ROUTES } from './topology.ts';
+import { designSystemRoutes } from './designSystem.ts';
 
 export interface DataCall {
   path: string;
@@ -165,6 +166,8 @@ const HELD_STATES = ['HELD', 'SUCCEEDED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'R
 const heldList = (path: string): DataCall => ({ path, empty: { items: [], next: null } });
 
 export const ROUTES: RouteSpec[] = [
+  // The design system's own page, one capture per shared part and state; it makes no API call (ADR-0249).
+  ...designSystemRoutes(),
   // The shell
   {
     area: 'shell',
