@@ -202,6 +202,7 @@ Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplicat
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Clusters, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Datalifecycle, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.MCPserver, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Resources, "uses", $techn="", $tags="", $link="")
