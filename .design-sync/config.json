@@ -1,0 +1,92 @@
+{
+  "pkg": "rahdar-web",
+  "globalName": "Rahdar",
+  "shape": "package",
+  "srcDir": "src/ui",
+  "tsconfig": "tsconfig.app.json",
+  "extraEntries": [
+    "../../../.design-sync/provider.tsx"
+  ],
+  "provider": {
+    "component": "RahdarProvider"
+  },
+  "componentSrcMap": {
+    "Measurer": null,
+    "HeaderCell": null,
+    "GridTable": null,
+    "Row": null,
+    "Rows": null,
+    "StateSlot": null,
+    "FocusableScroll": null,
+    "ColumnsMenu": null,
+    "GridFind": null,
+    "DiagramView": null,
+    "ActionMenuItem": null,
+    "AnchoredMenu": null,
+    "DialogActions": null
+  },
+  "dtsPropsFor": {
+    "BacklogCell": "backlog: { value?: number | null; accuracy: \"EXACT\" | \"ESTIMATE\" | \"UNAVAILABLE\"; reason?: string | null; breakdown: boolean; }; /** What the figure belongs to, such as the subscription's name, for the popover's name. */ subject: string; /** Opens the breakdown; offered when `backlog.breakdown` is true. */ onBreakdown?: (() => void) | undefined",
+    "CapabilityGate": "verdict: { kind: \"allowed\"; uncertain: boolean } | { kind: \"blocked\"; reason: string; snippet?: string | null }; /** \"applying address setting orders.#\"; defaults to \"this\". */ what?: string | undefined; children: React.ReactNode",
+    "CapabilityReason": "reason: string; snippet?: string | null | undefined; /** `xs` in a popover; `sm` where the explanation is the whole dialog. */ size?: \"xs\" | \"sm\" | undefined",
+    "CodeEditor": "value: string; /** Omitted, the editor is read-only. */ onChange?: ((value: string) => void) | undefined; language: \"yaml\" | \"json\"; diagnostics?: { line: number; column: number; message: string; severity: \"error\" | \"warning\" }[] | undefined; readOnly?: boolean | undefined; /** The visible label, which is also the editor's accessible name. */ label: string; /** A CSS length. */ minHeight?: string | undefined; /** A CSS length; past this height the editor scrolls inside itself. */ maxHeight?: string | undefined; /** Wrap long lines instead of scrolling them sideways. */ lineWrapping?: boolean | undefined",
+    "ConfirmDialog": "opened: boolean; onClose: () => void; /** The action as a plain line, such as \"Delete subscription\". */ title: string; /** What it affects: the resource, the nodes and how much data goes. */ consequence: React.ReactNode; /** The exact action, such as \"Delete subscription\". */ confirmLabel: string; /** A wider dialog for a consequence that holds a table. */ size?: \"md\" | \"lg\" | undefined; /** `top` keeps the top edge where it opened, for a consequence that grows as it is read; the default centres it. */ align?: \"center\" | \"top\" | undefined; /** The button that dismisses without acting; defaults to \"Cancel\". Name what is kept, such as \"Keep request\", when the action itself is a cancel, so the two buttons never both read \"Cancel\". */ dismissLabel?: string | undefined; /** `danger` for an action that removes or overwrites, confirmed by holding; defaults to `default`. */ tone?: \"default\" | \"danger\" | undefined; /** Hold to confirm without the danger colour, for a create that is not destruction. */ hold?: boolean | undefined; /** The action is running: the button is busy and the dialog cannot be dismissed. */ pending?: boolean | undefined; /** Why the action cannot be armed right now, in a sentence that says what to do about it. The button is disabled and the reason is shown beside it, in words; Cancel and Escape still dismiss. */ blocked?: string | undefined; /** What happened, once the action ran: replaces the confirm controls, leaving Close. Pass the outcome as a `Notice`, an `ErrorState` or a `NodeOutcomeSummary`. */ result?: React.ReactNode; onConfirm: () => void",
+    "DescriptionList": "items: readonly Readonly<{ term: string; value: React.ReactNode; hint?: React.ReactNode; }>[]; columns?: 1 | 2 | undefined; label?: string | undefined; oneLine?: boolean | undefined",
+    "EmptyState": "kind: \"empty\" | \"filtered\" | \"unreachable\"; /** What is missing, such as \"No subscriptions\". */ title: string; /** What the resource is and why there is none. Filtered and unreachable states have a default. */ description?: React.ReactNode; /** The control that creates one; omit it where the operator may not. */ action?: React.ReactNode; /** `filtered` only: called by the Clear filters button the state shows. */ onClearFilters?: () => void; /** Required when `kind` is `unreachable`: the nodes that could not be reached, listed by name. */ nodes?: string[]",
+    "ErrorState": "/** The thrown error, typically an `ApiError`; read structurally, so any value is safe. */ error: unknown; /** Called by the Retry button. Omit it where retrying makes no sense. */ onRetry?: (() => void) | undefined; /** The next step, replacing the one read from the error. */ next?: React.ReactNode; /** Further next-step controls, after Retry. */ actions?: React.ReactNode; /** `block` is a panel standing in for a view; `inline` is one wrapping line inside a section. */ variant?: \"block\" | \"inline\" | undefined; /** The least height to hold, as a CSS length such as `12rem`: the size of the loading frame this replaces. */ blockSize?: string | undefined",
+    "FieldRow": "children: React.ReactNode",
+    "HeldRequestLink": "id: string",
+    "HoldToConfirm": "/** The exact action, such as \"Delete subscription ORDERS\" or \"Apply to 2 nodes\". */ label: string; onConfirm: () => void; loading?: boolean | undefined; disabled?: boolean | undefined; /** The id of text that says why the button is disabled, for assistive technology. */ describedBy?: string | undefined; /** `danger` for an action that removes or overwrites (the default); `default` for one that does not. */ tone?: \"default\" | \"danger\" | undefined",
+    "IdentityBasisNote": "basis: IdentityBasis | null | undefined",
+    "KindField": "label: string; data: { value: V; label: string; disabled?: boolean; }[]; value: V; onChange: (next: V) => void; disabled?: boolean | undefined",
+    "LoadingState": "/** What is loading, such as \"Loading subscriptions\". Read aloud, not shown. */ label: string; /** `block` fills the width it is in; `inline` sits in a line of text. */ variant?: \"block\" | \"inline\" | undefined; /** The height to hold, as a CSS length such as `12rem`. */ blockSize?: string | undefined; /** The width to hold, as a CSS length. */ inlineSize?: string | undefined",
+    "NodeOutcomeSummary": "outcome: { dryRun: boolean; cap: number; overCap: boolean; partial: boolean; totalAffected: number; nodes: Array<Record<string, unknown>>; identityBasis: \"INCARNATION\" | \"CONFIGURATION\"; }; /** A destroy shows the message counts; a pause has none worth a column. */ destructive?: boolean | undefined; /** What `ALREADY` means for this command. It defaults to the lifecycle wording, but a connection close needs \"already gone\" — \"already in this state\" reads as though the operator had asked for something else. */ alreadyLabel?: string | undefined; /** What the counts are counting, and the verb for them. Defaults to the subscription delete's wording; a connection close affects consumers, not messages, and saying \"destroyed\" there would overstate what happened. */ countNoun?: string | undefined; verbFuture?: string | undefined; verbPast?: string | undefined",
+    "OutcomeSummary": "verdict: string; verdictTone?: \"danger\" | \"warning\" | undefined; total?: string | undefined; rows: OutcomeRow[]",
+    "Notice": "/** What the notice is about, in words: \"Rahdar needs a restart\". */ title: string; tone?: \"danger\" | \"warning\" | \"neutral\" | \"info\" | undefined; /** The next step, as a control. */ action?: React.ReactNode; /** The body: what it means and what to do. */ children?: React.ReactNode",
+    "Page": "/** The last child takes the remaining window height instead of its content height. */ fill?: boolean | undefined; children: React.ReactNode",
+    "PageHeader": "/** Names the view; rendered as the page's h1. */ title: string; /** One or two sentences on what the view shows. */ description?: React.ReactNode; /** Context beside the title, such as the cluster and its environment. */ meta?: React.ReactNode; /** The page's own actions, on the end side. */ actions?: React.ReactNode",
+    "Pager": "/** 1-based. */ page: number; pageSize: number; total: number; onChange: (page: number) => void; /** Plural noun for the rows, e.g. `flows`. */ label: string",
+    "RedactionMarks": "redactions: { location: string; path: string; dataClass: string; label: string; action: string; clear: boolean; }[]",
+    "GovernedValue": "value: unknown; redactions: { location: string; path: string; dataClass: string; label: string; action: string; clear: boolean; }[]",
+    "WithheldNotice": "withheld: { location: string; reason: string; settingKey?: string | null; }[]",
+    "ReplicaLagNotice": "mayLag: boolean | undefined",
+    "Section": "title: string; /** 2 for a section of the page, 3 for one nested in a section. */ headingLevel?: 2 | 3 | undefined; description?: React.ReactNode; /** Controls for the section as a whole, on the end side of the heading. */ actions?: React.ReactNode; variant?: \"plain\" | \"card\" | undefined; ref?: Ref<HTMLElement> | undefined; tabIndex?: number | undefined; children?: React.ReactNode",
+    "Stat": "label: string; /** The figure, or `null` when it is not known. */ value: React.ReactNode; /** Shown after the figure, such as \"msg/s\". Omitted while the figure is unavailable. */ unit?: string | undefined; /** Why the figure is not known; shown only when `value` is `null`. */ unavailableReason?: string | undefined; loading?: boolean | undefined",
+    "StatusBadge": "/** `neutral` for a state that needs no attention, `info` for a notable one, `warning` and `danger` for a fault. */ tone?: \"danger\" | \"warning\" | \"neutral\" | \"info\" | undefined; /** The state, as a word or short phrase. */ children: string",
+    "Toolbar": "/** Names the toolbar for assistive technology, such as \"Subscription filters\". */ label: string; /** Controls that act on the view, on the start side. */ start?: React.ReactNode; /** Controls for the page's state or layout, on the end side. */ end?: React.ReactNode; /** Makes it an ARIA toolbar with a single tab stop and arrow-key movement. */ arrowNavigation?: boolean | undefined",
+    "ViewControls": "fit: FitViewOptions; /** What the fit button fits, as a noun: \"diagram\", \"topology\". */ subject?: string | undefined; /** Added to the group's own class, for a diagram that moves the controls aside. */ className?: string | undefined; /** The operator zoomed or fitted the view with one of these buttons. */ onViewChange?: ((change: \"zoom\" | \"fit\") => void) | undefined",
+    "DataTable": "variant?: \"grid\" | \"static\" | undefined; columns: Array<{ id: string; header: string; accessor: (row: any) => unknown; cell?: (row: any) => React.ReactNode; kind: \"text\" | \"identifier\" | \"code\" | \"number\" | \"time\" | \"status\"; priority: \"essential\" | \"high\" | \"low\"; short?: string; min?: number; max?: number; grow?: boolean; badge?: boolean; wrap?: boolean; sortKey?: string; description?: string }>; data: any[]; rowKey: (row: any) => string; /** What the table lists, as its accessible name: \"Subscriptions\", \"Connections\". */ label: string; /** Shown in place of the rows when there are none: an `EmptyState`. */ empty: React.ReactNode; /** The first load: the header and placeholder rows. Once there are rows it is a refetch, and they stay. */ loading?: boolean | undefined; /** Shown below the rows in place of them when set: an `ErrorState`. */ error?: React.ReactNode; /** Remembers the widths, hidden columns and order each viewer chooses, in this browser. Stable and unique per table; a plugin prefixes its id. Read again whenever it changes. Without one, the choices last as long as the table is shown. */ storageKey?: string | undefined; /** The current `sort` query value: a column's `sortKey`, with a leading `-` for descending. The URL owns it. */ sort?: string | undefined; onSortChange?: ((sort: string | undefined) => void) | undefined; /** An extra class per row, for state the caller owns, such as a live tail's fresh rows. A class that tints the row sets `--row-tint`, so the sticky cells carry the tint too. */ rowClassName?: ((row: any) => string | undefined) | undefined; /** `'fill'` takes the height its parent gives it; `{ maxRows }` is as tall as its rows, up to that many. */ height?: \"fill\" | { maxRows: number; } | undefined; toolbar?: unknown | undefined",
+    "MiddleTruncate": "text: string; tooltip?: boolean | undefined",
+    "StaticTable": "model: TableModel<T>; caption?: React.ReactNode",
+    "SkeletonRows": "tracks: number",
+    "SkeletonTableRows": "columns: number",
+    "LoadingLabel": "label: string",
+    "RefetchBar": "active: boolean"
+  },
+  "overrides": {
+    "ConfirmDialog": {
+      "cardMode": "single",
+      "primaryStory": "DangerHold",
+      "viewport": "900x520"
+    },
+    "DataTable": {
+      "cardMode": "column"
+    },
+    "Page": {
+      "cardMode": "column"
+    },
+    "PageHeader": {
+      "cardMode": "column"
+    },
+    "Section": {
+      "cardMode": "column"
+    },
+    "Toolbar": {
+      "cardMode": "column"
+    },
+    "Notice": {
+      "cardMode": "column"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}
