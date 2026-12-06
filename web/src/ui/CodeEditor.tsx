@@ -182,11 +182,11 @@ export function CodeEditor({
 
   return (
     <div>
-      <Text id={labelId} component="label" size="xs" fw={600} c="dimmed" display="block" mb={4}>
+      <Text id={labelId} component="label" size="xs" fw="strong" c="dimmed" display="block" mb="xs">
         {label}
       </Text>
       <div ref={host} style={{ minInlineSize: 0 }} />
-      <Text id={hintId} size="xs" c="dimmed" mt={4}>
+      <Text id={hintId} size="xs" c="dimmed" mt="xs">
         {editable ? 'Tab indents. Press Escape, then Tab, to leave the editor. Ctrl+F searches.' : 'Ctrl+F searches.'}
       </Text>
       <VisuallyHidden aria-live="polite">{diagnosticsSummary(diagnostics)}</VisuallyHidden>

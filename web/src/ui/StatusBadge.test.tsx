@@ -39,9 +39,9 @@ describe('the chrome the table measures', () => {
   );
 
   it('is measured with the same border width', () => {
-    expect(css('src/ui/StatusBadge.module.css')).toMatch(/border: 1px solid/);
+    expect(css('src/ui/StatusBadge.module.css')).toMatch(/border: var\(--as-border-w\) solid/);
     expect(css('src/ui/table/DataTable.module.css').split('.measureCell[data-badge]::before')[1]).toMatch(
-      /border: 1px solid/,
+      /border: var\(--as-border-w\) solid/,
     );
   });
 });

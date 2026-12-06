@@ -5,7 +5,7 @@
 
 .current {
   color: var(--as-text);
-  font-weight: 500;
+  font-weight: var(--as-font-weight-medium);
 }
 
 .dimmed,

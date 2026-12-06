@@ -17,8 +17,8 @@ export function KindField<V extends string>({
 }>) {
   const id = useId();
   return (
-    <Stack gap={4} align="flex-start">
-      <Text size="sm" fw={500} id={id}>
+    <Stack gap="xs" align="flex-start">
+      <Text size="sm" fw="medium" id={id}>
         {label}
       </Text>
       <SegmentedControl

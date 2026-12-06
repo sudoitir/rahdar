@@ -7,10 +7,11 @@
   align-items: flex-start;
   gap: var(--mantine-spacing-sm);
   min-inline-size: 0;
-  border: 1px solid var(--as-border);
-  border-inline-start: 0.25rem solid var(--as-danger);
-  border-radius: var(--mantine-radius-md);
-  background: var(--as-surface-raised);
+  border: var(--as-border-w) solid var(--as-border);
+  border-color: color-mix(in srgb, var(--as-tone-danger-fg) 40%, var(--as-tone-danger-border));
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-danger-fg);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-tone-danger-bg);
   padding: var(--mantine-spacing-lg);
 }
 
@@ -20,7 +21,7 @@
   align-items: baseline;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   border: 0;
-  border-inline-start: 0.25rem solid var(--as-danger);
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-danger-fg);
   border-radius: 0;
   background: transparent;
   padding-block: var(--mantine-spacing-xs);
@@ -28,7 +29,7 @@
 }
 
 .title {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .root[data-variant='block'] .title {

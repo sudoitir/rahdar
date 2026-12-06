@@ -34,8 +34,8 @@
   padding: 0;
   border: 0;
   background: none;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: var(--as-border-w);
+  block-size: var(--as-border-w);
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;

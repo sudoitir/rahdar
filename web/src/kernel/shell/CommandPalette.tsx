@@ -14,6 +14,7 @@ import { estateAccess, estateNavGroups } from '../nav/estateNav.ts';
 import { densityToggleLabel, useDensity } from '../../ui/table/density.ts';
 import { useColorSchemeToggle } from './useColorSchemeToggle.ts';
 import { readRecents } from './recents.ts';
+import { ICON } from '../../ui/icons.ts';
 
 type Report = (feature: ModuleId, groups: SpotlightActionGroupData[]) => void;
 
@@ -210,7 +211,7 @@ export function CommandPalette() {
         searchProps={{
           placeholder: 'Jump to a cluster, view, or subscription…',
           'aria-label': 'Search views, clusters and subscriptions',
-          leftSection: <IconSearch size={16} aria-hidden />,
+          leftSection: <IconSearch size={ICON.md} aria-hidden />,
         }}
       />
     </>

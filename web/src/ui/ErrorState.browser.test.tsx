@@ -51,7 +51,7 @@ describe('ErrorState', () => {
     const alert = screen.getByRole('alert');
     const style = getComputedStyle(alert);
     expect(alert.getBoundingClientRect().width).toBeCloseTo(960, 0);
-    expect(Number.parseFloat(style.borderInlineStartWidth)).toBe(4);
+    expect(Number.parseFloat(style.borderInlineStartWidth)).toBe(2);
     const title = screen.getByText('Some values are not valid').getBoundingClientRect();
     const field = screen.getByText(/must not be blank/).getBoundingClientRect();
     const next = screen.getByText(/Correct the fields listed here/).getBoundingClientRect();

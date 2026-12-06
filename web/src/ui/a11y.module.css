@@ -1,9 +1,9 @@
 /* Text for assistive technology only: out of the layout and the eye, still in the accessibility tree. */
 .visuallyHidden {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
+  inline-size: var(--as-border-w);
+  block-size: var(--as-border-w);
+  margin: calc(-1 * var(--as-border-w));
   padding: 0;
   border: 0;
   overflow: hidden;

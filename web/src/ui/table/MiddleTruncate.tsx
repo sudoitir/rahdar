@@ -81,7 +81,7 @@ function Shortened({
       openDelay={400}
       withArrow
       multiline
-      w={320}
+      classNames={{ tooltip: classes.tooltip }}
       style={{ overflowWrap: 'anywhere' }}
     >
       {shown}

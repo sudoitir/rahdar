@@ -1,0 +1,6 @@
+/* A quiet icon control: the dimmed ink, a neutral hover step, no accent until it is pressed. */
+.toggle {
+  --ai-color: var(--as-text-dimmed);
+  --ai-hover: var(--as-row-hover);
+  --ai-hover-color: var(--as-text);
+}

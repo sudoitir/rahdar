@@ -9,7 +9,7 @@
   padding-inline: var(--mantine-spacing-md);
   background: var(--as-surface-raised);
   color: var(--as-text);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: 0 0 var(--mantine-radius-sm) 0;
   transform: translateY(-110%);
   transition: transform var(--as-duration-fast) var(--as-ease);
@@ -31,15 +31,22 @@
   block-size: 100dvh;
 }
 
-/* The header is one line that never wraps: when the window is narrow (or zoomed) the brand side
-   shrinks and truncates, so a word changing in the freshness state cannot reflow the band. */
+/* The header is one line that never wraps, in three zones on one control height: the place (brand and the
+   context switcher), the command search, and the console's own status and controls. When the window is narrow
+   (or zoomed) the place side shrinks and truncates, so a word changing in the freshness state cannot reflow
+   the band. */
 .header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 30rem) minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--mantine-spacing-md);
   block-size: 100%;
   padding-inline: var(--mantine-spacing-md);
+}
+
+.headerCentre {
+  display: flex;
+  min-inline-size: 0;
 }
 
 .headerStart {
@@ -99,34 +106,35 @@
 .headerEnd {
   display: flex;
   flex: none;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--mantine-spacing-sm);
 }
 
-/* The strip above a page outside any cluster, level with that page's own padding. */
-/* The estate's trail sits where a cluster's does: on the page's start edge, a page gap above the page's h1. */
-.global {
-  padding-block-end: var(--mantine-spacing-lg);
-}
-
-/* The palette's trigger reads as a search field, at the height of every other header control (28px,
-   Mantine's default ActionIcon), so the band has one control height. */
+/* The palette's trigger reads as a search field, wide enough to be found, at the one control height of the
+   header band. It gives under a press and lifts its edge on hover. */
 .search {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   box-sizing: border-box;
-  block-size: 1.75rem;
-  min-inline-size: 14rem;
+  block-size: var(--as-control-h-xs);
+  min-inline-size: 0;
   padding-inline: var(--mantine-spacing-xs);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-sm);
   transition:
-    border-color var(--as-duration-fast) var(--as-ease),
-    color var(--as-duration-fast) var(--as-ease);
+    border-color var(--as-duration-fast) var(--as-ease-out),
+    color var(--as-duration-fast) var(--as-ease-out),
+    transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.search:active {
+  transform: scale(0.98);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -147,11 +155,11 @@
   white-space: nowrap;
 }
 
-/* 200% zoom is a 640px layout. The search field's 14rem minimum then squeezes the brand and wraps the
+/* 200% zoom is a 640px layout. The search field's minimum width then squeezes the brand and wraps the
    firing count onto a second line, which pushes the page. The words go; the icon and the shortcut stay. */
 @media (max-width: 40rem) {
-  .search {
-    min-inline-size: 0;
+  .header {
+    grid-template-columns: minmax(0, 1fr) auto max-content;
   }
 
   .searchText {
@@ -161,7 +169,13 @@
 
 /* A key hint is a label, not a key cap: flat, without Mantine's raised lower edge. */
 .kbd {
-  border-block-end-width: 1px;
+  border-block-end-width: var(--as-border-w);
+}
+
+/* The sidebar sits on the sunken surface, one step below the page, separated by a hairline. */
+.navbar {
+  background: var(--as-surface-sunken);
+  border-inline-end: var(--as-border-w) solid var(--as-border);
 }
 
 /* The sidebar's own control sits at its foot: centred on the rail, at the inline end when expanded. */

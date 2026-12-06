@@ -14,8 +14,8 @@
 /* Under the header, taller than the window it scrolls itself. */
 .list {
   position: sticky;
-  inset-block-start: calc(var(--app-shell-header-offset, 0px) + var(--mantine-spacing-xs));
-  max-block-size: calc(100dvh - var(--app-shell-header-offset, 0px) - var(--mantine-spacing-xl));
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs));
+  max-block-size: calc(100dvh - var(--app-shell-header-offset, 0rem) - var(--mantine-spacing-xl));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-inline-end: var(--mantine-spacing-xs);
@@ -27,7 +27,7 @@
 .panel {
   min-inline-size: 0;
   min-block-size: 60dvh;
-  scroll-margin-block-start: calc(var(--app-shell-header-offset, 0px) + var(--mantine-spacing-md));
+  scroll-margin-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
 }
 
 .panel:focus-visible {

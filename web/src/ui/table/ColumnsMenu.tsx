@@ -70,7 +70,7 @@ export function ColumnsMenu({
           else buttons.current.delete(`${column.id}:${direction}`);
         }}
         variant="subtle"
-        color="graphite"
+        className={classes.iconButton}
         size="sm"
         aria-label={`Move ${column.header} ${direction}`}
         disabled={index === 0 || atBound}
@@ -109,7 +109,7 @@ export function ColumnsMenu({
                   disabled={column.locked}
                   onChange={(e) => onToggle(column.id, e.currentTarget.checked)}
                 />
-                <Group gap={2} wrap="nowrap">
+                <Group gap="xxs" wrap="nowrap">
                   {moveButton(column, index, 'earlier')}
                   {moveButton(column, index, 'later')}
                 </Group>

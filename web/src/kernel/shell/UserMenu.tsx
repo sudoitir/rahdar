@@ -31,14 +31,14 @@ export function UserMenu({ me }: Readonly<UserMenuProps>) {
       <Menu position="bottom-end">
         <Menu.Target>
           <UnstyledButton aria-label="User menu" className={classes.trigger}>
-            <Avatar radius="xl" size={28}>
+            <Avatar radius="xl" size="var(--as-control-h-xs)">
               {me.username.slice(0, 2).toUpperCase()}
             </Avatar>
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Label>
-            <Text size="sm" fw={600}>
+            <Text size="sm" fw="strong">
               {me.username}
             </Text>
           </Menu.Label>
@@ -67,7 +67,7 @@ export function UserMenu({ me }: Readonly<UserMenuProps>) {
           </Menu.RadioGroup>
           <Menu.Divider />
           <Menu.Item
-            color="signal"
+            className={classes.danger}
             onClick={() => logout.mutate(undefined, { onSuccess: () => navigate({ to: '/login' }) })}
           >
             Log out
