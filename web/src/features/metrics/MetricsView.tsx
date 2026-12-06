@@ -9,7 +9,7 @@ import duration from 'dayjs/plugin/duration';
 import { useRoleIds } from '../clusters/index.ts';
 import { elapsedLabel, useServerNow } from '../../kernel/time/time.ts';
 import { rangeSpec, type MetricRange } from './ranges.ts';
-import { RangePicker } from './RangePicker.tsx';
+import { RangePicker } from '../../kernel/metrics/RangePicker.tsx';
 import { ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
 import { DepthChart } from './DepthChart.tsx';
 import { ThroughputChart } from './ThroughputChart.tsx';

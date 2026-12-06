@@ -8,6 +8,7 @@ import {
   gridProps,
   labelFormatter,
   mergeByTimestamp,
+  rangeGrid,
   timeAxisProps,
   yAxisProps,
 } from '../../kernel/metrics/axis.ts';
@@ -38,10 +39,13 @@ export function ThroughputChart({
 }>) {
   // Axis ticks and tooltips are formatted in the display zone (`app/timezone.ts`).
   useDisplayZone();
-  const data = mergeByTimestamp([
-    { name: 'added', series: added },
-    { name: 'acked', series: acked },
-  ]);
+  const data = mergeByTimestamp(
+    [
+      { name: 'added', series: added },
+      { name: 'acked', series: acked },
+    ],
+    { fill: rangeGrid(range, from, to) },
+  );
 
   return (
     <CompositeChart

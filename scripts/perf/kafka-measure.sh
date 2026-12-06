@@ -245,7 +245,7 @@ if [ "$HOURS" != 0 ]; then
     before_e=$(row_count broker_event)
     subs=$(api GET "/clusters/$C/subscriptions?size=1" | json "d.get('count') or 0")
     seconds=$((HOURS * 3600))
-    if $COMPOSE config --services 2>/dev/null | grep -qx kafka-1; then
+    if grep -qx kafka-1 <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
       boot=kafka-1:9092
       svc=kafka-1
     else

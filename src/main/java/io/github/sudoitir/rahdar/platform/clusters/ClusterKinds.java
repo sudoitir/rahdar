@@ -16,6 +16,9 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -50,6 +53,14 @@ public class ClusterKinds {
 
     private final ClusterKindStore store;
 
+    private final Clock clock;
+
+    /** How long a cluster with no stored kind is believed to have none, before the database is asked again. */
+    static final Duration EMPTY_TTL = Duration.ofSeconds(30);
+
+    /** When each cluster whose store answered empty is asked again. Replaced by the kinds once they arrive. */
+    private final Map<UUID, Instant> emptyUntil = new ConcurrentHashMap<>();
+
     /**
      * The cluster's kinds from its driver, loaded through its connection and kept in the database for every replica.
      * Asked of the driver once per replica: a system's kinds do not change while Rahdar runs. Only a request path with
@@ -74,24 +85,46 @@ public class ClusterKinds {
             store.replace(clusterId, infos);
             known.put(clusterId, infos);
         }
+        emptyUntil.remove(clusterId);
         loaded.put(clusterId, fresh);
         return fresh;
     }
 
     /**
      * The kinds some replica loaded for the cluster, empty before any did. From the database on first use, so a replica
-     * that holds no connection to the cluster has them too. Never touches a broker connection.
+     * that holds no connection to the cluster has them too. An empty answer is kept for {@link #EMPTY_TTL}, so a cluster
+     * never contacted does not cost a query per read. Never touches a broker connection.
      */
     public List<KindInfo> registered(UUID clusterId) {
         List<KindInfo> cached = known.get(clusterId);
         if (cached != null) {
             return cached;
         }
+        Instant now = clock.instant();
+        Instant until = emptyUntil.get(clusterId);
+        if (until != null && now.isBefore(until)) {
+            return List.of();
+        }
         List<KindInfo> stored = store.load(clusterId);
-        if (!stored.isEmpty()) {
+        if (stored.isEmpty()) {
+            emptyUntil.put(clusterId, now.plus(EMPTY_TTL));
+        } else {
             known.put(clusterId, stored);
+            emptyUntil.remove(clusterId);
         }
         return stored;
+    }
+
+    /**
+     * Whether the cluster's system reports the metric: some subscription kind declares it. True while no kind is
+     * registered yet, because unknown is not unavailable.
+     */
+    public boolean reports(UUID clusterId, String metric) {
+        List<KindInfo> registered = registered(clusterId);
+        return registered.isEmpty()
+                || registered.stream()
+                        .anyMatch(k -> k.resourceClass() == ResourceClass.SUBSCRIPTION
+                                && k.metrics().contains(metric));
     }
 
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */

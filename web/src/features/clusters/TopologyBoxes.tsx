@@ -5,7 +5,7 @@ import { useSlot } from '../../kernel/slots.ts';
 import type { GraphGroup } from './api.ts';
 import { CanvasContext } from './canvasContext.ts';
 import { toneWords } from './graphFacts.ts';
-import type { BandData, BoxData, FrameData } from './layout.ts';
+import { DENSE_NODE_H, type BandData, type BoxData, type FrameData } from './layout.ts';
 import { MeasureRow } from './Measures.tsx';
 import styles from './TopologyCanvas.module.css';
 
@@ -157,6 +157,9 @@ export function BoxNode({ id, data }: NodeProps) {
         ref={(el) => register(id, el)}
         type="button"
         className={styles.node}
+        // A compact box (an outside broker, or every box of a dense graph) takes the height layout.ts reserved for it;
+        // the canvas-wide height is a full box's, which overflowed the frame of the brokers outside the cluster.
+        style={d.dense ? { blockSize: DENSE_NODE_H } : undefined}
         data-mark={d.node.mark ?? undefined}
         data-tone={d.node.tone}
         data-kind={d.node.kind}

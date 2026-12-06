@@ -149,5 +149,10 @@ public final class AlertViews {
             @Schema(nullable = true, description = "Null for the installation's own firings (ADR-0135)")
             UUID clusterId,
 
-            @Schema(requiredMode = REQUIRED) long firing) {}
+            @Schema(requiredMode = REQUIRED) long firing,
+
+            @Schema(
+                    nullable = true,
+                    description = "When the earliest open firing started; null when the caller sees only some of them")
+            Instant since) {}
 }

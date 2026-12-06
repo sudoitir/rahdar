@@ -21,6 +21,39 @@ api() {
     -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $(csrf)" "$@"
 }
 
+# Registers a cluster under a name, replacing a previous registration of that name, and prints its id.
+# A refusal is tried again (the brokers may still be starting, or the previous registration still being removed),
+# and Rahdar's answer is shown on stderr when it never succeeds. Usage: id=$(register_cluster <name> '<json body>')
+register_cluster() {
+  local cname=$1 cbody=$2 previous answer cid try=1
+  previous=$(api GET "/clusters?size=500" | python3 -c 'import json, sys
+name = sys.argv[1]
+print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["name"] == name), ""))' "$cname")
+  if [ -n "$previous" ]; then
+    echo "removing the previous registration: $previous" >&2
+    api DELETE "/clusters/$previous" >/dev/null
+  fi
+  while :; do
+    answer=$(api POST /clusters -d "$cbody" || true)
+    cid=$(printf '%s' "$answer" | python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin).get("id", ""))
+except Exception:
+    print("")')
+    if [ -n "$cid" ]; then
+      printf '%s\n' "$cid"
+      return 0
+    fi
+    if [ "$try" -ge 8 ]; then
+      echo "the registration of $cname was refused: $answer" >&2
+      return 1
+    fi
+    echo "  the registration of $cname was refused (try $try of 8), trying again in 15s: $answer" >&2
+    try=$((try + 1))
+    sleep 15
+  done
+}
+
 # The next code Rahdar has not seen; TOTP_LAST_STEP is the step of the one before.
 _next_code() {
   local out

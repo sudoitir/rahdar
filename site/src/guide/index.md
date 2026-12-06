@@ -5,17 +5,16 @@ description: Cluster-wide management and observability for Apache Kafka, RabbitM
 
 # What Rahdar is
 
-Apache ActiveMQ Artemis ships with a console that manages **one broker at a
-time** and has no idea a cluster exists. That is fine until the question you
-have spans nodes — which it always does, because the interesting questions are
-"which node is live", "where is the depth", and "where did that message go".
+Most broker consoles manage **one broker at a time** and know one system. That is fine until the question you
+have spans nodes, clusters or systems, which it always does, because the interesting questions are "which node is
+live", "where is the depth", and "where did that message go".
 
-Rahdar is the other thing: **one instance across many clusters**, with
-the cluster as the unit of everything.
+Rahdar is one instance across many clusters of **Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis**: one estate,
+one vocabulary, one set of totals that each say how exact they are, and screens that appear only where a system
+can do the thing.
 
-It works against your **existing** brokers. There is no `broker.xml` rewrite
-beyond enabling the management endpoints you almost certainly already run, and
-nothing here starts a broker.
+It works against your **existing** brokers. It asks for a management endpoint and an account, and nothing here
+starts a broker.
 
 ## What it does
 
@@ -34,10 +33,9 @@ nothing here starts a broker.
 
 These are not aspirations; they are constraints the code is held to.
 
-**Broker-friendly by construction.** Reads are batched — one Jolokia POST per
-node, never one per queue — and tiered by how fast a thing actually changes,
-behind a per-node rate limiter. Rahdar must never be the reason a broker falls
-over.
+**Broker-friendly by construction.** Reads are batched per node and tiered by how fast a thing
+actually changes, behind a per-node rate limiter. On Artemis that is one Jolokia POST per node, never one per
+queue. Rahdar must never be the reason a broker falls over.
 
 **Safe by default.** Every destructive operation takes `?dryRun=true` and
 returns the affected count without acting. Purge and delete are confirmed by
@@ -49,8 +47,8 @@ the outcome — so a crash mid-operation leaves a record that it was attempted.
 nodes, asked on every poll.
 
 **Honest capability gating.** When a feature is unavailable because the
-connection lacks a capability, the UI says so and shows the exact `broker.xml`
-snippet that would enable it. Nothing is silently missing, and a capability that
+connection lacks a capability, the UI says so and states what would enable it. On Artemis that is the exact
+`broker.xml` snippet. Nothing is silently missing, and a capability that
 has not been established *yet* leaves the control enabled with the uncertainty
 stated — an absence of evidence is not evidence of absence.
 
@@ -59,14 +57,12 @@ stated — an absence of evidence is not evidence of absence.
 - **Not a broker installer or configurer.** It manages brokers you run.
 - **Not a message-queue client.** The SQL Console is `SELECT`-only and the live
   tail is a poll, never a consume; neither can mutate anything.
-- **Not JMX.** Jolokia HTTP is the primary transport, with the Artemis Core
-  client as the second channel for notifications and faithful message I/O.
 
 ## Screenshots
 
-| Cluster topology | Cross-node queues |
+| The Dashboard | Clusters by system |
 |---|---|
-| ![Live/backup topology with replication and shared-NodeID axis](/img/topology.png) | ![Every queue across every node in one virtualised grid](/img/queues.png) |
+| ![The Dashboard: what needs attention, then seven totals that each say whether they are exact or an estimate, and the charts over time](/img/readme/dashboard-light.webp) | ![The clusters grouped by system, the one that needs attention first with its cause, then the top backlogs and stalled subscriptions](/img/readme/dashboard-clusters-light.webp) |
 
 ## Next
 

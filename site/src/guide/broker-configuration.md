@@ -5,6 +5,8 @@ description: Declare the address settings, security settings, diverts, addresses
 
 # Broker configuration
 
+Broker configuration is an Artemis feature. See [Features by system](/guide/supported-versions#features-by-system).
+
 Artemis lets you change a running broker's address settings, security settings
 and diverts over its management API, and it keeps those changes across a restart.
 That is useful and it is a trap: nothing in the broker records that the change
@@ -16,7 +18,7 @@ This page is about the feature that closes that gap. A cluster gets a
 against it, applies it where you ask, and tells you in words when a node has
 drifted.
 
-![A cluster with live nodes and no declaration, offering to adopt what it runs as revision 1, with the counts per section and the reason Rahdar will not do it on its own](/img/config-first-run.png)
+![A cluster with live nodes and no declaration, offering to adopt what it runs as revision 1, with the counts per section and the reason Rahdar will not do it on its own](/img/readme/config-first-run-light.webp)
 
 ## What a declaration is
 
@@ -113,7 +115,7 @@ management API accepts at runtime. The **Recommended** tab turns those into a
 declaration you can apply, instead of a snippet you have to go and paste
 (ADR-0068).
 
-![The Recommended tab: two settings Rahdar can apply, each shown as the whole entry the node runs today with the recommended keys in bold above the keys the write also carries](/img/config-recommended.png)
+![The Recommended tab: two settings Rahdar can apply, each shown as the whole entry the node runs today with the recommended keys in bold above the keys the write also carries](/img/readme/config-recommended-light.webp)
 
 Three are appliable today — returning whole message bodies to Rahdar
 (`management-message-attribute-size-limit`), slow-consumer detection, and the

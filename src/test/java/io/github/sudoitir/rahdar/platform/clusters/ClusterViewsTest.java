@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,7 +28,8 @@ class ClusterViewsTest {
             mock(BrokerGateway.class),
             extensions,
             mock(ClusterDirectory.class),
-            mock(ClusterKindStore.class));
+            mock(ClusterKindStore.class),
+            Clock.systemUTC());
     private final UUID cluster = UUID.randomUUID();
 
     private static KindView kind(String... verbs) {

@@ -1,0 +1,2409 @@
+/* rahdar.dev home: "the road at night" (ADR-0246). Tokens come from tokens.css; logical properties only
+ * (transform-origin has no logical form: the home is read left to right). */
+
+.rd {
+  overflow-x: clip;
+  --gutter: clamp(20px, 4vw, 64px);
+  --road: 28px;
+  --wall-span: calc(var(--road) * 5);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background: var(--sky-0);
+  color: var(--ink);
+  font-family: var(--font-next);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
+}
+@media (max-width: 720px) {
+  .rd {
+    --road: 20px;
+    --wall-span: calc(var(--road) + 4px);
+    font-size: 16px;
+  }
+}
+.rd *,
+.rd *::before,
+.rd *::after {
+  box-sizing: border-box;
+}
+.rd :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+  padding: 0;
+}
+.rd :where(ul, ol) {
+  list-style: none;
+}
+.rd a {
+  color: var(--accent);
+}
+.rd :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.rd-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rd-skip {
+  position: absolute;
+  z-index: var(--z-skip);
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent) !important;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.rd-skip:focus {
+  transform: none;
+}
+.rd-top-sentinel {
+  position: absolute;
+  inset-block-start: 0;
+  block-size: 160px;
+  inline-size: 1px;
+  pointer-events: none;
+}
+.rd-box {
+  max-inline-size: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* ── sky: night to dawn, three stacked layers, compositor-only opacity ─────────────────────────── */
+.rd-sky {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sky);
+  pointer-events: none;
+}
+.rd-sky i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.rd-sky-1 {
+  background: var(--sky-1);
+}
+.rd-sky-2 {
+  background: var(--sky-2);
+}
+@keyframes sky-in {
+  to {
+    opacity: 1;
+  }
+}
+html[data-motion='timeline'] .rd-sky-1 {
+  animation: sky-in linear both;
+  animation-timeline: scroll(root);
+  animation-range: 25% 45%;
+}
+html[data-motion='timeline'] .rd-sky-2 {
+  animation: sky-in linear both;
+  animation-timeline: scroll(root);
+  animation-range: 70% 92%;
+}
+html[data-motion='io'] .rd-sky i {
+  transition: opacity 400ms var(--ease-out);
+}
+html[data-motion='io'] .rd:has(.rd-s4.is-in) .rd-sky-1,
+html[data-motion='io'] .rd:has(.rd-s9 .in, .rd-screens .in) .rd-sky-2 {
+  opacity: 1;
+}
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-sky {
+  display: none;
+}
+/* The still page paints one tone per section instead (no fixed layer); the road layer paints the scenes' bands. */
+html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-footer) {
+  background: var(--sky-2);
+}
+.rd-band-1 {
+  fill: var(--sky-1);
+}
+.rd-band-2 {
+  fill: var(--sky-2);
+}
+
+/* ── header ──────────────────────────────────────────────────────────────────────────────────── */
+.rd-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-header);
+  block-size: 64px;
+  border-block-end: 1px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.rd-header.is-scrolled {
+  background: var(--sky-0);
+  border-block-end-color: var(--line);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .rd-header.is-scrolled {
+    background: color-mix(in srgb, var(--sky-0) 86%, transparent);
+    backdrop-filter: blur(12px);
+  }
+}
+.rd-header-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  block-size: 100%;
+  max-inline-size: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.rd-lockup {
+  display: block;
+  line-height: 0;
+}
+.rd-lockup img {
+  block-size: 24px;
+  inline-size: auto;
+}
+.rd-logo-dark,
+.dark .rd-logo-light {
+  display: none;
+}
+.dark .rd-logo-dark {
+  display: block;
+}
+.rd-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.rd-nav a:not(.rd-btn) {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 15px;
+}
+.rd-nav a:not(.rd-btn):hover {
+  color: var(--accent);
+}
+/* A ghost button, no border: it must weigh less than Install. */
+.rd-themebtn {
+  min-block-size: 36px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 14px var(--font-next);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.rd-themebtn:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rd-themebtn:hover {
+    color: var(--ink);
+    background: var(--line);
+  }
+}
+.rd-themebtn .rd-tl,
+.dark .rd-themebtn .rd-td {
+  display: none;
+}
+.dark .rd-themebtn .rd-tl {
+  display: inline;
+}
+@media (max-width: 720px) {
+  .rd-nav {
+    gap: 16px;
+  }
+  .rd-nav-extra,
+  .rd-themebtn {
+    display: none;
+  }
+}
+
+/* ── buttons, links, type ───────────────────────────────────────────────────────────────────── */
+.rd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding-inline: 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent) !important;
+  font: 600 16px/1 var(--font-next);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.rd-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rd-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .rd-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+.rd-btn-sm {
+  min-block-size: 36px;
+  padding-inline: 16px;
+  font-size: 15px;
+}
+.rd-btn-ghost,
+.rd-btn-ghost:disabled {
+  background: transparent;
+  border-color: var(--ink-3);
+  color: var(--ink-2) !important;
+}
+.rd-btn:disabled {
+  cursor: not-allowed;
+}
+.rd-textlink,
+.rd-link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.rd-link {
+  display: inline-block;
+  margin-block-start: 16px;
+}
+.rd-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.rd-eyebrow {
+  font-size: 15px;
+  color: var(--ink-2);
+  margin-block-end: 20px;
+}
+.rd-display {
+  font-weight: 650;
+  font-size: clamp(46px, 5.3vw, 76px);
+  line-height: 0.98;
+  letter-spacing: -0.028em;
+}
+.rd-line {
+  display: block;
+}
+.rd-lead {
+  font-size: clamp(18px, 1.5vw, 21px);
+  line-height: 1.5;
+  max-inline-size: 56ch;
+  margin-block-start: 24px;
+}
+.rd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin-block-start: 32px;
+}
+.rd-h2 {
+  font-weight: 600;
+  font-size: clamp(30px, 3.2vw, 46px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.rd-h2s {
+  font-weight: 600;
+  font-size: clamp(26px, 2.5vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.rd-scene .rd-h2 {
+  margin-block-end: 24px;
+}
+.rd-stage .rd-h2 {
+  margin-block-end: 0;
+}
+.rd-h2s {
+  margin-block-end: 16px;
+}
+.rd h3 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.rd-body {
+  max-inline-size: 62ch;
+  margin-block-start: 20px;
+}
+.rd-caption,
+.rd-illus {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin-block-start: 12px;
+  max-inline-size: 62ch;
+}
+.rd-illus {
+  margin-block-start: 28px;
+}
+.rd-fine a,
+.rd-alsop a,
+.rd-skipped a,
+.rd-marks a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.rd-aside,
+.rd-honest {
+  margin-block-start: 20px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--line);
+  color: var(--ink-2);
+  max-inline-size: 56ch;
+}
+.rd-fine {
+  margin-block-start: 56px;
+  color: var(--ink-2);
+}
+.rd-support {
+  grid-area: support;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 48px;
+  align-self: end;
+  padding-block-start: 40px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  /* Above the road, which bends under this line at some widths: each item sits on the page's ground. */
+  position: relative;
+  z-index: 1;
+}
+.rd-support li {
+  background: var(--sky-0);
+  box-shadow: 0 0 0 6px var(--sky-0);
+}
+
+/* ── the road ──────────────────────────────────────────────────────────────────────────────── */
+.rd-story {
+  position: relative;
+}
+.rd-roadlayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* The layer makes no stacking context, so the dot can rest on a pill (above panels) while the walls stay below. */
+.rd-road {
+  z-index: var(--z-road);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+.rd-walls {
+  stroke: var(--wall);
+  stroke-width: var(--wall-span);
+  stroke-linecap: butt;
+}
+.rd-cut {
+  stroke: #000;
+  stroke-width: var(--road);
+}
+.rd-cut-return {
+  stroke-width: calc(var(--road) * 0.6);
+}
+.rd-idle {
+  stroke: var(--ink-3);
+  stroke-width: 2;
+  stroke-dasharray: 4 8;
+}
+.rd-stopdot {
+  fill: var(--accent);
+  stroke: var(--sky-0);
+  stroke-width: 2;
+}
+.rd-stopdot-reply {
+  fill: var(--ink-2);
+}
+.rd-dot {
+  z-index: var(--z-pin);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--sky-0);
+  offset-rotate: 0deg;
+}
+.rd-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  opacity: 0;
+}
+.rd-dot-reply {
+  inline-size: 8px;
+  block-size: 8px;
+  background: var(--ink-2);
+  opacity: 0;
+}
+.rd-dot-reply::after {
+  display: none;
+}
+html[data-motion='io'] .rd-dot {
+  transition: offset-distance var(--dur-travel) var(--ease-in-out), opacity var(--dur-ui) var(--ease-out);
+}
+@keyframes ring {
+  from {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes open {
+  from {
+    stroke-width: calc(var(--road) * 0.45);
+  }
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-dot:not(.rd-dot-reply)::after {
+  animation: ring var(--dur-travel) var(--ease-out) 1000ms both;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-cut {
+  animation: open var(--dur-scene) var(--ease-out) both;
+}
+
+/* ── scene frame: copy, lane, panel on a 12-column grid; a rail on small screens ───────────────── */
+.rd-scene {
+  position: relative;
+  z-index: var(--z-panel);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 5fr);
+  grid-template-areas: 'copy lane panel' 'wide wide wide';
+  column-gap: 24px;
+  align-content: center;
+  min-block-size: 100svh;
+  padding-block: 128px;
+  padding-inline: max(var(--gutter), calc((100% - 1280px) / 2 + var(--gutter)));
+}
+.rd-scene > .rd-copy {
+  grid-area: copy;
+  align-self: start;
+  position: relative;
+  z-index: var(--z-panel);
+}
+.rd-scene > .rd-lane,
+.rd-s8-pin > .rd-lane {
+  grid-area: lane;
+  position: relative;
+  z-index: var(--z-panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  align-self: stretch;
+}
+.rd-scene > .rd-panel-area {
+  grid-area: panel;
+  align-self: start;
+  margin-block-start: 8px;
+  position: relative;
+  z-index: var(--z-panel);
+}
+.rd-scene > .rd-wide {
+  grid-area: wide;
+  position: relative;
+  z-index: var(--z-panel);
+  margin-block-start: 72px;
+}
+.rd-sign {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.rd-sign span:first-child {
+  font-weight: 600;
+}
+.rd-sign span + span {
+  color: var(--ink-2);
+}
+.rd-sign-m {
+  display: none;
+}
+.rd-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rd-panel {
+  position: relative;
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.rd-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block-end: 12px;
+  color: var(--ink-2);
+}
+.rd-panel-head strong {
+  color: var(--ink);
+}
+.rd-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.rd-table th {
+  text-align: start;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ink-2);
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--line);
+}
+.rd-table td {
+  padding: 9px 10px;
+  border-block-end: 1px solid var(--line);
+}
+.rd-table tr.is-sel td {
+  font-weight: 600;
+}
+.rd-table tr.is-sel td:first-child,
+.rd-table tr.is-mine td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.rd-table tr.is-outside td {
+  color: var(--ink-3);
+  font-style: italic;
+}
+@media (max-width: 720px) {
+  .rd-panel {
+    padding: 14px;
+    font-size: 14px;
+  }
+  .rd-table {
+    font-size: 13.5px;
+  }
+  .rd-table th,
+  .rd-table td {
+    padding: 7px 6px;
+  }
+}
+@media (max-width: 480px) {
+  .rd-table {
+    font-size: 12.5px;
+  }
+  .rd-table th,
+  .rd-table td {
+    padding-inline: 4px;
+  }
+}
+
+/* queue dots: other messages, 8 px, grey; ours is the only coloured mark */
+.rd-queue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.rd-queue span {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--ink-2);
+  opacity: 0.7;
+}
+.rd-qstop {
+  display: block;
+  inline-size: 1px;
+  block-size: 1px;
+}
+.rd-forkmark {
+  display: block;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+/* ── scene 1 ────────────────────────────────────────────────────────────────────────────────── */
+.rd-s1 {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas: 'copy lane' 'support lane';
+  grid-template-rows: 1fr auto;
+  min-block-size: calc(100svh - 64px);
+  padding-block-start: 64px;
+  padding-block-end: 32px;
+  align-content: stretch;
+}
+.rd-s1 .rd-copy {
+  align-self: center;
+}
+.rd-s2 {
+  align-content: start;
+  padding-block-start: 128px;
+}
+.rd-audit .rd-caption {
+  max-inline-size: 46ch;
+}
+.rd-hero-copy {
+  grid-area: copy;
+  align-self: center;
+  padding-block-end: 12svh;
+  position: relative;
+  z-index: var(--z-panel);
+}
+.rd-scene > .rd-lane.rd-lane-h {
+  grid-area: lane;
+  grid-row: 1 / 3;
+  justify-content: flex-start;
+}
+.rd-lane-h .rd-pill-start {
+  position: absolute;
+  inset-block-start: 22%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+/* A pill with a seat: the dot rests on the seat, above the label. */
+.rd-pill[data-stopwrap] {
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 10px 6px;
+  border-radius: 22px;
+}
+.rd-seat {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  /* a socket, so the pill is not an empty box while the dot is elsewhere on the road */
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+}
+/* The waypoint plates stand beside the road, 8 px off the outer wall, on the side away from the copy. */
+.rd-waypoint {
+  position: absolute;
+  inset-block-start: calc(36% + var(--n) * 11%);
+  inset-inline-start: calc(50% + var(--wall-span) / 2 + 8px);
+  padding: 4px 12px;
+}
+.rd-roadcap {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* ── scene 2 ────────────────────────────────────────────────────────────────────────────────── */
+.rd-plane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  inline-size: 100%;
+}
+/* The six partition lanes run the full width under the copy, and the road cuts through them. */
+.rd-s2 > .rd-plane-band {
+  margin-block-start: 56px;
+}
+.rd-plane-band .rd-plane {
+  gap: 20px;
+}
+.rd-plane-line {
+  display: block;
+  block-size: 4px;
+  inline-size: var(--len);
+  border-radius: 2px;
+  background: var(--ink-3);
+  transform-origin: 0 50%;
+}
+.rd-plane-line:nth-child(odd) {
+  margin-inline-start: auto;
+  transform-origin: 100% 50%;
+}
+html[data-motion='timeline'] .rd-plane-line {
+  animation: draw linear both;
+  animation-timeline: view();
+  animation-range: entry calc(8% + var(--i) * 3%) entry calc(45% + var(--i) * 3%);
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+html[data-motion='io'] .rd-plane-line {
+  transition: transform 400ms var(--ease-out) calc(var(--i) * 40ms);
+}
+html[data-motion='io'] .rd-s2:not(.is-in) .rd-plane-line {
+  transform: scaleX(0);
+}
+.rd-table tr.is-sel td:first-child {
+  position: relative;
+}
+
+/* ── scene 3 ────────────────────────────────────────────────────────────────────────────────── */
+.rd-qwrap {
+  position: relative;
+  inline-size: 100%;
+  block-size: 520px;
+  container-type: size;
+}
+.rd-qwrap .rd-queue {
+  position: absolute;
+  inset-block-start: 40px;
+  inset-inline: 0;
+}
+.rd-qwrap .rd-qstop {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+}
+.rd-marker {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  transform: translate(-50%, calc(100cqh - 56px));
+  padding: 4px 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  z-index: 1;
+}
+.rd-s3 .rd-queue span {
+  opacity: 0.25;
+}
+.rd-strip {
+  display: none;
+}
+/* From 1024 px the queue is the page's one full-bleed strip: 28 dots from the screen edge to the road,
+   where our dot waits at the back. Below that it stays a column along the rail. */
+@media (min-width: 1024px) {
+  .rd-s3 .rd-qwrap-v,
+  .rd-s3 .rd-lane .rd-qnote {
+    display: none;
+  }
+  .rd-s3 .rd-strip {
+    display: block;
+    margin-inline-start: calc(50% - 50vw);
+  }
+  .rd-qwrap-h {
+    --dir: 1;
+    inline-size: 50vw;
+    block-size: 76px;
+    container-type: inline-size;
+  }
+  [dir='rtl'] .rd-qwrap-h {
+    --dir: -1;
+  }
+  .rd-qwrap-h .rd-queue {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 0;
+    inset-block-start: 44px;
+    padding-inline: 8px 40px;
+  }
+  .rd-qwrap-h .rd-qstop {
+    inset-block: 48px auto;
+    inset-inline-start: 100%;
+  }
+  .rd-qwrap-h .rd-marker {
+    inset-inline-start: 0;
+    transform: translateX(calc(var(--dir) * (100cqw - 140px)));
+  }
+  .rd-strip .rd-qnote {
+    max-inline-size: none;
+    text-align: start;
+    padding-inline-start: 8px;
+  }
+  html[data-motion='timeline'] .rd-s3 .rd-qwrap-h .rd-marker {
+    animation: marchx linear both;
+    animation-timeline: view();
+    animation-range: cover 28% cover 68%;
+  }
+  html[data-motion='io'] .rd-s3 .rd-qwrap-h .rd-marker {
+    transition: transform var(--dur-travel) var(--ease-in-out);
+  }
+  html[data-motion='io'] .rd-s3:not(.is-in) .rd-qwrap-h .rd-marker {
+    transform: translateX(calc(var(--dir) * 8px));
+  }
+}
+@keyframes marchx {
+  from {
+    transform: translateX(calc(var(--dir) * 8px));
+  }
+  to {
+    transform: translateX(calc(var(--dir) * (100cqw - 140px)));
+  }
+}
+.rd-qnote {
+  text-align: center;
+  max-inline-size: 22ch;
+}
+@keyframes march {
+  from {
+    transform: translate(-50%, 0);
+  }
+  to {
+    transform: translate(-50%, calc(100cqh - 56px));
+  }
+}
+@keyframes passed {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+  }
+}
+html[data-motion='timeline'] .rd-s3 .rd-marker {
+  animation: march linear both;
+  animation-timeline: view();
+  animation-range: cover 28% cover 68%;
+}
+html[data-motion='timeline'] .rd-s3 .rd-queue span {
+  animation: passed linear both;
+  animation-timeline: view();
+  animation-range: cover calc(28% + var(--i) * 1.35%) cover calc(31% + var(--i) * 1.35%);
+}
+html[data-motion='io'] .rd-s3 .rd-marker {
+  transition: transform var(--dur-travel) var(--ease-in-out);
+}
+html[data-motion='io'] .rd-s3 .rd-queue span {
+  transition: opacity var(--dur-fast) var(--ease-out) calc(var(--i) * 12ms);
+}
+html[data-motion='io'] .rd-s3:not(.is-in) .rd-marker {
+  transform: translate(-50%, 0);
+}
+html[data-motion='io'] .rd-s3:not(.is-in) .rd-queue span {
+  opacity: 0.7;
+}
+.rd-approx {
+  color: var(--ink-2);
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s3:not(.is-in) .rd-approx,
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s3:not(.is-in) .rd-num {
+  opacity: 0;
+}
+.rd-approx,
+.rd-num {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.rd-num {
+  transition-delay: 150ms;
+}
+.rd-disabled {
+  margin-block-start: 20px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--line);
+}
+.rd-why {
+  margin-block-start: 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* ── scene 4 ────────────────────────────────────────────────────────────────────────────────── */
+.rd-barrierwrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  padding-block-start: 8px;
+}
+.rd-barrier {
+  inline-size: calc(var(--road) * 3);
+  block-size: 4px;
+  background: var(--warn);
+  border-radius: 2px;
+}
+.rd-blocked-word {
+  color: var(--warn) !important;
+  font-weight: 600;
+}
+.rd-nodes {
+  display: grid;
+  gap: 12px;
+}
+.rd-node {
+  position: relative;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  overflow: hidden;
+}
+.rd-node.is-alarm::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 6px;
+  background: var(--warn);
+}
+.rd-node-name {
+  font-weight: 600;
+  font-size: 15px;
+}
+.rd-node-state {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.rd-node-extra {
+  font-size: 14px;
+  color: var(--ink-2);
+  font-style: normal;
+}
+.rd-node-flip {
+  display: grid;
+}
+.rd-node-flip span {
+  grid-area: 1 / 1;
+}
+.rd-st-alarm {
+  color: var(--warn);
+  font-weight: 600;
+}
+.rd-st-ok {
+  opacity: 0;
+}
+.rd-pair {
+  display: none;
+}
+.rd-pair figure {
+  display: block;
+}
+.rd-is-raised .rd-st-ok,
+.is-raised .rd-st-ok {
+  opacity: 0;
+}
+.is-cleared .rd-st-alarm {
+  opacity: 0;
+}
+.is-cleared .rd-st-ok {
+  opacity: 1;
+}
+.is-cleared .rd-node.is-alarm::before {
+  opacity: 0;
+}
+/* the still tier shows two stills; animated tiers show one node set that changes */
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .is-live {
+  display: none;
+}
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .rd-pair {
+  display: grid;
+  gap: 24px;
+}
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .rd-barrier {
+  inline-size: calc(var(--road) * 3);
+}
+@media (min-width: 1024px) {
+  html:not([data-motion='timeline']):not([data-motion='io']) .rd-s4 .rd-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@keyframes gate {
+  0% {
+    transform: translateY(-300%);
+  }
+  22% {
+    transform: translateY(0);
+  }
+  62% {
+    transform: translateY(0);
+  }
+  82% {
+    transform: translateY(-300%);
+  }
+  100% {
+    transform: translateY(-300%);
+  }
+}
+@keyframes alarm-out {
+  0%,
+  62% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ok-in {
+  0%,
+  62% {
+    opacity: 0;
+  }
+  80%,
+  100% {
+    opacity: 1;
+  }
+}
+html[data-motion='timeline'] .rd-s4 .rd-barrier {
+  animation: gate var(--ease-in-out) both;
+  animation-timing-function: linear;
+  animation-timeline: view();
+  animation-range: entry 15% exit 45%;
+}
+html[data-motion='timeline'] .rd-s4 .is-live .rd-st-alarm,
+html[data-motion='timeline'] .rd-s4 .is-live .is-alarm::before {
+  animation: alarm-out linear both;
+  animation-timeline: view();
+  animation-range: entry 15% exit 45%;
+}
+html[data-motion='timeline'] .rd-s4 .is-live .rd-st-ok {
+  animation: ok-in linear both;
+  animation-timeline: view();
+  animation-range: entry 15% exit 45%;
+}
+html[data-motion='io'] .rd-s4 .rd-barrier {
+  transform: translateY(-300%);
+  transition: transform 400ms var(--ease-out);
+}
+html[data-motion='io'] .rd-s4.is-in .rd-barrier {
+  transform: none;
+  transition-duration: var(--dur-ui);
+  transition-timing-function: var(--ease-in-out);
+}
+html[data-motion='io'] .rd-s4.is-after .rd-barrier {
+  transform: translateY(-300%);
+  transition-duration: 400ms;
+  transition-timing-function: var(--ease-out);
+}
+html[data-motion='io'] .rd-s4.is-after .is-live .rd-st-alarm,
+html[data-motion='io'] .rd-s4.is-after .is-live .is-alarm::before {
+  opacity: 0;
+}
+html[data-motion='io'] .rd-s4.is-after .is-live .rd-st-ok {
+  opacity: 1;
+}
+html[data-motion='io'] .rd-s4 .is-live :is(.rd-st-alarm, .rd-st-ok, .is-alarm::before) {
+  transition: opacity 400ms var(--ease-out);
+}
+.rd-after {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+}
+.rd-sentinel {
+  position: absolute;
+  inset-block-end: 0;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+/* ── scene 5 ────────────────────────────────────────────────────────────────────────────────── */
+.rd-timer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 12px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.rd-arc {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 2.5;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+.rd-timer-a {
+  display: none;
+}
+/* The label stands outside the outer wall, on the side away from the copy, never on the road. */
+.rd-timer-a,
+.rd-timer-b {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(100% + (var(--wall-span) - var(--road)) / 2 + 12px);
+  translate: 0 -50%;
+  white-space: nowrap;
+}
+.rd-timer-m {
+  display: none;
+}
+@keyframes arc {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-timer-a {
+  display: inline;
+  animation: fade-out 1ms linear 2000ms both;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-timer-b {
+  opacity: 0;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s5.is-in .rd-arc {
+  animation: arc 2000ms linear both;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s5.is-in .rd-timer-a {
+  animation: fade-out 1ms linear 2000ms both;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s5.is-in .rd-timer-b {
+  animation: fade-in 180ms var(--ease-out) 2000ms both;
+  opacity: 1;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s5:not(.is-in) .rd-arc {
+  stroke-dashoffset: 100;
+}
+.rd-trace {
+  margin-block-start: 28px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  max-inline-size: 440px;
+  font-variant-numeric: tabular-nums;
+}
+.rd-trace > div {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-inline-start: 12px;
+}
+.rd-trace dt {
+  font-weight: 600;
+}
+.rd-pairchip {
+  inline-size: min(100%, 236px);
+  padding: 10px 20px;
+  border-radius: 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  font-size: 15px;
+}
+.rd-pairchip ul {
+  display: grid;
+  gap: 4px;
+}
+.rd-pairchip li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rd-pairchip span {
+  color: var(--ink-2);
+}
+.rd-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px 20px;
+}
+.rd-flow-tag {
+  font-weight: 600;
+  font-size: 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ink-3);
+}
+.rd-flow-box {
+  min-inline-size: min(100%, 360px);
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+}
+.rd-flow-name {
+  font-weight: 600;
+}
+.rd-flow-bar {
+  margin-block: 10px 6px;
+  block-size: 6px;
+}
+.rd-flow-bar span {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 3px;
+  background: var(--warn);
+  transform-origin: 0 50%;
+}
+.rd-flow-n {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.beat {
+  opacity: 1;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-scene:not(.is-in) .beat {
+  opacity: 0;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-scene.is-in .beat {
+  animation: rise var(--dur-ui) var(--ease-out) var(--d, 0ms) both;
+}
+.rd-s5 .rd-trace.beat {
+  --d: 2200ms;
+}
+.rd-s5 .rd-caption.beat {
+  --d: 2500ms;
+}
+.rd-s5 .rd-flow-box .beat {
+  --d: 2800ms;
+}
+.rd-s6 .rd-cost.beat {
+  --d: 2500ms;
+}
+.rd-s6 .rd-result.beat {
+  --d: 2740ms;
+}
+.rd-s7 .rd-answered.beat {
+  --d: 0ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── scene 6 ────────────────────────────────────────────────────────────────────────────────── */
+.rd-s6 {
+  display: block;
+  text-align: start;
+}
+.rd-s6::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--sky-1);
+  opacity: 0.72;
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  pointer-events: none;
+}
+.rd-s6 .rd-lane {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+  block-size: 1px;
+}
+.rd-stage {
+  position: relative;
+  z-index: var(--z-panel);
+  max-inline-size: 840px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rd-stage .rd-body {
+  text-align: start;
+}
+.rd-console {
+  inline-size: 100%;
+  /* the end state's height, kept from the first frame: typing fills a box, it does not grow one */
+  min-block-size: 168px;
+  margin-block-start: 36px;
+  padding: 22px 26px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  text-align: start;
+}
+.rd-query {
+  margin: 0;
+  font: 400 15px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+.rd-query code {
+  font: inherit;
+}
+.rd-query b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rd-query i {
+  font-style: normal;
+  color: var(--accent);
+}
+.rd-q-line + .rd-q-line::before {
+  content: ' ';
+}
+.rd-cost {
+  margin-block-start: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.rd-result {
+  margin-block-start: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-inline-start: 12px;
+}
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s6.is-in .rd-query {
+  animation: type 2290ms steps(64, end) 300ms both;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s6:not(.is-in) .rd-query {
+  clip-path: inset(0 100% 0 0);
+}
+.rd-console .rd-qstop {
+  margin-block-start: -14px;
+}
+@media (max-width: 720px) {
+  .rd-q-line {
+    display: block;
+  }
+  .rd-q-line + .rd-q-line::before {
+    content: none;
+  }
+  .rd-query {
+    font-size: 13.5px;
+  }
+  html:is([data-motion='timeline'], [data-motion='io']) .rd-s6.is-in .rd-query {
+    animation: rise var(--dur-ui) var(--ease-out) both;
+  }
+}
+
+/* ── scene 7: the hold ─────────────────────────────────────────────────────────────────────── */
+.rd-field {
+  display: grid;
+  gap: 6px;
+  margin-block-end: 14px;
+}
+.rd-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.rd-field input {
+  min-block-size: 40px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ink-3);
+  background: transparent;
+  color: var(--ink);
+  font: 400 15px var(--font-mono);
+}
+.rd-preview {
+  display: grid;
+  gap: 12px;
+  padding-inline-start: 12px;
+  box-shadow: inset 2px 0 0 var(--line);
+}
+.rd-preview dt {
+  font-weight: 600;
+}
+.rd-preview dd {
+  color: var(--ink-2);
+}
+.rd-preview dd:first-of-type strong {
+  color: var(--ink);
+}
+.rd-hold {
+  margin-block-start: 18px;
+}
+.rd-holdbtn {
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 52px;
+  border-radius: 999px;
+  border: 1.5px solid var(--crit);
+  background: transparent;
+  color: var(--crit);
+  font: 600 16px var(--font-next);
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.rd-holdbtn.is-holding {
+  transform: scale(0.97);
+}
+.rd-holdbtn:disabled {
+  cursor: default;
+}
+.rd-hold-label {
+  position: relative;
+  z-index: 0;
+}
+.rd-hold-fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--crit);
+  color: var(--on-crit);
+  clip-path: inset(0 100% 0 0);
+}
+.rd-holdbtn:disabled .rd-hold-fill {
+  clip-path: inset(0 0 0 0);
+}
+.rd-hint {
+  margin-block-start: 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+  min-block-size: 1.45em;
+}
+.rd-readout {
+  display: none;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-readout {
+  display: block;
+}
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-hold-fill {
+  display: none;
+}
+html:not([data-motion='timeline']):not([data-motion='io']) .rd-holdbtn.is-holding {
+  background: color-mix(in srgb, var(--crit) 18%, transparent);
+}
+.rd-outcome {
+  min-block-size: 1.5em;
+  margin-block-start: 6px;
+  font-weight: 600;
+  font-size: 15px;
+  outline: none;
+}
+/* The skipped note and the answered line arrive below the fold of a reader who is scrolling: on a narrow screen
+   their room is kept from the start, so the page never moves under them. */
+.rd-slot {
+  display: flow-root;
+}
+@media (max-width: 1023px) {
+  .rd-slot {
+    min-block-size: 132px;
+  }
+}
+.rd-skipped {
+  margin-block-start: 20px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--ink-3);
+  color: var(--ink-2);
+}
+.rd-answered {
+  margin-block-start: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-inline-start: 12px;
+}
+.rd-s7.is-held .rd-column span {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out) calc(var(--i) * 12ms);
+}
+.rd-empty-row td {
+  block-size: 48px;
+  color: var(--ink-2);
+}
+.rd-audit-table {
+  min-block-size: 132px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.rd-audit {
+  min-block-size: 220px;
+}
+.rd-audit-row {
+  animation: fade-in 150ms linear both;
+  animation-delay: calc(var(--i) * 120ms);
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-audit-row {
+  animation: rise var(--dur-ui) var(--ease-out) both;
+  animation-delay: calc(var(--i) * 120ms + 300ms);
+}
+.rd-audit .rd-table td,
+.rd-audit .rd-table th {
+  white-space: nowrap;
+}
+.rd-audit {
+  overflow-x: auto;
+}
+.rd-pill-quote,
+.rd-pill-warehouse {
+  margin-block-start: 6px;
+}
+
+/* ── scene 8: arrival and the pull-back ─────────────────────────────────────────────────────── */
+.rd-s8 {
+  display: block;
+  min-block-size: 0;
+  padding-block: 0 128px;
+}
+.rd-s8-track {
+  position: relative;
+}
+.rd-s8-pin {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 5fr);
+  column-gap: 24px;
+  /* 64 px of sticky offset in the pinned tier, plus this: nothing sits against the header's hairline. */
+  padding-block: 32px 24px;
+}
+.rd-s8-pin .rd-lane {
+  grid-column: 2;
+  grid-row: 1;
+  justify-content: flex-start;
+  padding-block-start: 0;
+  gap: 16px;
+}
+/* The status pill is in the lane's flow, 16 px under the warehouse pill and centred on it. */
+.rd-arrival {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  text-align: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 14px;
+  position: relative;
+  z-index: var(--z-panel);
+}
+.rd-arrival-m {
+  display: none;
+}
+.rd-arrival.is-quiet {
+  color: var(--ink-2);
+}
+.rd-threads {
+  display: none;
+}
+.rd-threads svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.rd-s8-body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  z-index: var(--z-panel);
+  padding-block-start: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rd-s8-body .rd-h2 {
+  max-inline-size: 18ch;
+}
+.rd-s8-shot {
+  inline-size: min(100%, 1040px);
+  margin-block-start: 40px;
+}
+.rd-callouts {
+  inline-size: min(100%, 1040px);
+  margin-block-start: 28px;
+  display: grid;
+  gap: 8px;
+  text-align: start;
+  font-size: 15px;
+}
+.rd-callouts b {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  margin-inline-end: 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: var(--surface);
+  font-size: 13px;
+}
+.rd-s8-after {
+  inline-size: min(100%, 1040px);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  padding-block-start: 8px;
+  position: relative;
+  z-index: var(--z-panel);
+}
+/* frames: 16:10, on a mat cut into the wall */
+.rd-frame {
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--wall);
+}
+.rd-frame-in {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.rd-frame-in img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.rd-shot-dark,
+.dark .rd-shot-light {
+  display: none;
+}
+.dark .rd-shot-dark {
+  display: block;
+}
+.rd-callout {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-motion='io'] .rd-s8 .rd-s8-shot,
+html[data-motion='io'] .rd-s8 .rd-callout {
+  transition: opacity 400ms var(--ease-drawer) calc(var(--n, 0) * 60ms), transform 400ms var(--ease-drawer) calc(var(--n, 0) * 60ms);
+}
+html[data-motion='io'] .rd-s8:not(.is-in) .rd-callout {
+  opacity: 0;
+  transform: scale(1.02);
+}
+/* The mat is on the page from the first paint, at reduced opacity, so scene 8 is never an empty gap under its headline. */
+html[data-motion='io'] .rd-s8:not(.is-in) .rd-s8-shot {
+  opacity: 0.4;
+  transform: scale(1.02);
+}
+@media (min-width: 1024px) and (min-height: 640px) {
+  html[data-motion='timeline'] .rd-s8-track {
+    view-timeline: --s8 block;
+    block-size: 260vh;
+  }
+  html[data-motion='timeline'] .rd-s8-pin {
+    position: sticky;
+    inset-block-start: 64px;
+    block-size: calc(100svh - 64px);
+    overflow: hidden;
+    grid-template-rows: auto 1fr;
+  }
+  html[data-motion='timeline'] .rd-s8-body {
+    padding-block-start: 24px;
+    justify-content: flex-start;
+  }
+  html[data-motion='timeline'] .rd-s8-body .rd-h2 {
+    max-inline-size: 26ch;
+    font-size: clamp(30px, 3vw, 44px);
+  }
+  html[data-motion='timeline'] .rd-s8-shot {
+    inline-size: auto;
+    block-size: calc(100svh - 64px - 360px);
+    aspect-ratio: 16 / 10;
+    max-inline-size: 100%;
+    margin-block-start: 24px;
+  }
+  html[data-motion='timeline'] .rd-s8-shot .rd-frame,
+  html[data-motion='timeline'] .rd-s8-shot .rd-frame-in {
+    block-size: 100%;
+  }
+  html[data-motion='timeline'] .rd-s8-shot .rd-frame {
+    aspect-ratio: auto;
+  }
+  html[data-motion='timeline'] .rd-s8-shot .rd-frame-in {
+    aspect-ratio: auto;
+  }
+  html[data-motion='timeline'] .rd-threads {
+    display: block;
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    z-index: 0;
+    pointer-events: none;
+    transform-origin: 50% 12%;
+    /* the threads never cross the headline, and are gone by 60% of the pin */
+    mask-image: linear-gradient(to bottom, transparent 0 30%, #000 42%);
+    animation: pull linear both;
+    animation-timeline: --s8;
+    animation-range: contain 0% contain 60%;
+  }
+  .rd-threads path {
+    stroke: var(--ink-3);
+    stroke-width: 1.5;
+    opacity: 0.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .rd-threads path.is-ours {
+    stroke: var(--accent);
+    stroke-width: 2;
+    opacity: 1;
+  }
+  html[data-motion='timeline'] .rd-s8-shot {
+    animation: lift-shot linear both;
+    animation-timeline: --s8;
+    animation-range: contain 4% contain 30%;
+  }
+  html[data-motion='timeline'] .rd-s8 .rd-callout {
+    animation: lift linear both;
+    animation-timeline: --s8;
+    animation-range: contain calc(var(--n) * 7% + 30%) contain calc(var(--n) * 7% + 36%);
+  }
+}
+@keyframes pull {
+  0% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes lift-shot {
+  from {
+    opacity: 0.4;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── scene 9 and the supporting sections ───────────────────────────────────────────────────── */
+.rd-section {
+  position: relative;
+  z-index: var(--z-panel);
+  padding-block: 128px 0;
+}
+.rd-s9-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 24px 96px;
+  align-items: center;
+}
+.rd-transcript {
+  max-inline-size: 440px;
+  inline-size: 100%;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+.rd-transcript ol {
+  display: grid;
+  gap: 18px;
+}
+.rd-call {
+  display: block;
+  color: var(--ink);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.rd-arrow {
+  color: var(--ink-3);
+}
+.rd-res {
+  display: block;
+  color: var(--ink-2);
+  font-family: var(--font-next);
+  font-size: 15px;
+}
+.rd-chip {
+  display: inline-block;
+  margin-inline-end: 8px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--warn);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+html:is([data-motion='timeline'], [data-motion='io']) .rd-s9:not(.in) .rd-tline {
+  opacity: 0;
+}
+.rd-tline {
+  transition: opacity var(--dur-ui) var(--ease-out) calc(var(--i) * 120ms + 200ms);
+}
+html[data-motion='timeline'] .rd-tline {
+  animation: rise linear both;
+  animation-timeline: view();
+  animation-range: entry calc(30% + var(--i) * 10%) entry calc(60% + var(--i) * 10%);
+}
+.rd-screens .rd-h2s,
+.rd-systems .rd-h2s,
+.rd-rules .rd-h2s,
+.rd-no .rd-h2s {
+  margin-block-end: 40px;
+}
+.rd-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-block: 4px 16px;
+  scrollbar-width: thin;
+}
+.rd-tab {
+  flex: none;
+  scroll-snap-align: start;
+  min-block-size: 40px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 15px var(--font-next);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.rd-tab:active {
+  transform: scale(0.97);
+}
+.rd-tab[aria-selected='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.rd-tabstack {
+  display: grid;
+}
+.rd-tabpanel {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  filter: blur(2px);
+  transition: opacity var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out), visibility 0s linear var(--dur-fast);
+}
+.rd-tabpanel.is-active {
+  opacity: 1;
+  visibility: visible;
+  filter: none;
+  transition-delay: 0s;
+}
+.rd-cols3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px;
+}
+.rd-cols3 h3 {
+  font-size: 22px;
+}
+.rd-cols3 article {
+  display: flex;
+  flex-direction: column;
+}
+.rd-cols3 .rd-links {
+  margin-block-start: auto;
+  padding-block-start: 16px;
+}
+.rd-version {
+  margin-block: 6px 14px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.rd-grid22 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rd-grid22 li {
+  padding: 40px 40px 44px;
+}
+.rd-grid22 li:nth-child(1),
+.rd-grid22 li:nth-child(4) {
+  background: var(--surface);
+  border-radius: 12px;
+}
+.rd-bignum {
+  display: block;
+  font-size: 64px;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  margin-block-end: 16px;
+}
+.rd-grid22 p {
+  margin-block-start: 8px;
+  max-inline-size: 46ch;
+}
+.rd-nogroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px 72px;
+}
+.rd-nogroups > div:nth-child(2) {
+  grid-row: span 2;
+}
+.rd-nogroups h3 {
+  font-size: 15px;
+  color: var(--ink-2);
+  font-weight: 600;
+  margin-block-end: 14px;
+}
+.rd-nogroups ul {
+  display: grid;
+  gap: 14px;
+}
+.rd-nogroups li {
+  max-inline-size: 54ch;
+}
+.rd-alsop {
+  max-inline-size: 70ch;
+  color: var(--ink-2);
+}
+.rd-also {
+  padding-block-start: 96px;
+}
+
+/* ── close ─────────────────────────────────────────────────────────────────────────────────── */
+.rd-close {
+  padding-block: 160px 128px;
+  outline: none;
+}
+.rd-close-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rd-symbol {
+  inline-size: 160px;
+  block-size: 160px;
+  fill: var(--ink);
+  margin-block-end: 40px;
+}
+@keyframes close-a {
+  from {
+    transform: translate(-8px, -8px);
+  }
+}
+@keyframes close-b {
+  from {
+    transform: translate(8px, 8px);
+  }
+}
+html[data-motion='timeline'] .rd-sym-0 {
+  animation: close-a linear both;
+  animation-timeline: view();
+  animation-range: entry 20% entry 90%;
+}
+html[data-motion='timeline'] .rd-sym-1 {
+  animation: close-b linear both;
+  animation-timeline: view();
+  animation-range: entry 20% entry 90%;
+}
+html[data-motion='io'] .rd-sym-0,
+html[data-motion='io'] .rd-sym-1 {
+  transition: transform var(--dur-scene) var(--ease-out);
+}
+html[data-motion='io'] .rd-close:not(.in) .rd-sym-0 {
+  transform: translate(-8px, -8px);
+}
+html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
+  transform: translate(8px, 8px);
+}
+.rd-close .rd-lead {
+  margin-block-end: 32px;
+  text-align: center;
+}
+.rd-code {
+  position: relative;
+  inline-size: min(100%, 820px);
+  text-align: start;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+}
+.rd-code pre {
+  margin: 0;
+  padding: 22px 24px;
+  padding-inline-end: 96px;
+  overflow-x: auto;
+  font: 400 15px/1.6 var(--font-mono);
+  color: var(--ink);
+  white-space: pre;
+}
+.rd-code code {
+  font: inherit;
+}
+.rd-copybtn {
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-block-size: 32px;
+  min-inline-size: 72px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ink-3);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 14px var(--font-next);
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.rd-copybtn:active {
+  transform: scale(0.97);
+}
+.rd-copybtn > span:not(.rd-sr) {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-fast) ease, filter var(--dur-fast) ease;
+}
+.rd-copy-b {
+  opacity: 0;
+  filter: blur(2px);
+}
+.rd-copy-b.is-in {
+  opacity: 1;
+  filter: none;
+}
+.rd-copybtn > .is-out {
+  opacity: 0;
+  filter: blur(2px);
+}
+.rd-close .rd-body {
+  text-align: start;
+  inline-size: min(100%, 820px);
+}
+.rd-close .rd-caption {
+  inline-size: min(100%, 820px);
+  text-align: start;
+}
+.rd-close .rd-actions {
+  justify-content: center;
+}
+.rd-trust {
+  margin-block: 8px 20px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.rd-trust a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.rd-footer {
+  position: relative;
+  z-index: var(--z-panel);
+  padding-block: 40px 64px;
+  border-block-start: 1px solid var(--line);
+}
+.rd-footnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-block-end: 28px;
+  font-weight: 500;
+  font-size: 15px;
+}
+.rd-marks {
+  max-inline-size: 80ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin-block-start: 12px;
+}
+
+/* ── reveals and load-in ───────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='timeline'] .rv {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry calc(8% + var(--i, 0) * 4%) entry calc(46% + var(--i, 0) * 4%);
+  }
+  html[data-motion='io'] .rv {
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity var(--dur-scene) var(--ease-out) calc(var(--i, 0) * var(--stagger)),
+      transform var(--dur-scene) var(--ease-out) calc(var(--i, 0) * var(--stagger));
+  }
+  html[data-motion='io'] .rv.in {
+    opacity: 1;
+    transform: none;
+  }
+  html:is([data-motion='timeline'], [data-motion='io']) .load {
+    animation: rise var(--dur-scene) var(--ease-out) calc(var(--i, 0) * var(--stagger) + 120ms) both;
+  }
+}
+
+/* ── narrow screens: one column, the road is a rail on the inline-start edge ─────────────────── */
+@media (max-width: 1023px) {
+  .rd-scene {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas: 'lane copy' 'lane panel' 'lane wide';
+    column-gap: 12px;
+    row-gap: 32px;
+    padding-block: 96px;
+    min-block-size: 0;
+  }
+  .rd-wide {
+    margin-block-start: 0;
+  }
+  .rd-lane {
+    justify-content: flex-start;
+    padding-block-start: 8px;
+  }
+  /* labels sit beside the road on a wide screen; here the copy says what they say */
+  .rd-lane > .rd-sign,
+  .rd-lane .rd-marker,
+  .rd-lane .rd-qnote,
+  .rd-lane .rd-timer-a,
+  .rd-lane .rd-timer-b,
+  .rd-lane .rd-blocked,
+  .rd-roadcap,
+  .rd-waypoint {
+    display: none;
+  }
+  .rd-pill[data-stop],
+  .rd-pill[data-stopwrap] {
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    font-size: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .rd-s1 {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas: 'lane copy' 'lane support';
+    grid-template-rows: auto auto;
+    padding-block: 64px 0;
+    min-block-size: auto;
+  }
+  .rd-hero-copy {
+    padding-block-end: 0;
+  }
+  .rd-support {
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 32px 0;
+  }
+  .rd-s2 {
+    padding-block-start: 64px;
+  }
+  .rd-timer-m {
+    display: block;
+    margin-block-start: 24px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .rd-lane-h .rd-pill-start {
+    inset-block-start: 8px;
+    position: static;
+    transform: none;
+  }
+  .rd-qwrap {
+    block-size: 400px;
+  }
+  .rd-qwrap .rd-queue {
+    gap: 5px;
+    inset-block-start: 8px;
+  }
+  .rd-s6 {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas: 'lane stage';
+    column-gap: 12px;
+  }
+  .rd-s6 .rd-lane {
+    position: relative;
+    inset: auto;
+    inline-size: auto;
+    block-size: auto;
+  }
+  .rd-s6 .rd-stage {
+    grid-area: stage;
+  }
+  .rd-sign-m {
+    display: inline-flex;
+    margin-block-end: 20px;
+  }
+  .rd-barrier {
+    inline-size: calc(var(--road) + 10px);
+  }
+  .rd-s7 {
+    grid-template-areas: 'lane copy' 'lane panel' 'lane wide';
+  }
+  .rd-s8 {
+    padding-block: 0 96px;
+  }
+  .rd-s8-pin {
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .rd-s8-pin .rd-lane {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .rd-lane .rd-arrival {
+    display: none;
+  }
+  /* the three sentences share one cell, so the pill is as tall as the longest and nothing moves when it changes */
+  .rd-arrival-m {
+    display: inline-grid;
+    white-space: normal;
+    margin-block-end: 16px;
+  }
+  .rd-arrival-m span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .rd-arrival-m span.on {
+    visibility: visible;
+  }
+  .rd-s8-body {
+    grid-column: 2;
+    padding-block-start: 24px;
+    align-items: flex-start;
+    text-align: start;
+  }
+  .rd-s8-after {
+    margin-inline-start: 36px;
+    padding-inline: 0;
+    inline-size: auto;
+  }
+  .rd-s9-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+  .rd-cols3 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+  .rd-grid22,
+  .rd-nogroups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rd-nogroups > div:nth-child(2) {
+    grid-row: auto;
+  }
+  .rd-grid22 li {
+    padding: 28px 24px;
+  }
+  .rd-section {
+    padding-block: 96px 0;
+  }
+  .rd-close {
+    padding-block: 112px 96px;
+  }
+  .rd-code pre {
+    font-size: 13.5px;
+    padding-block-start: 56px;
+    padding-inline-end: 24px;
+  }
+}

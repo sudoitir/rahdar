@@ -1,3 +1,8 @@
+---
+title: Teams and permissions
+description: Roles granted for the installation, an environment or one cluster, and teams that own subscriptions and destinations by name, so several teams can share a cluster and each sees only what it owns.
+---
+
 # Teams and permissions
 
 Rahdar decides who may see and do what with roles, granted for the whole installation, one

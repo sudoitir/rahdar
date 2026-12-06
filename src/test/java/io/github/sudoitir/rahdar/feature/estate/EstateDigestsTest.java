@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
@@ -17,8 +19,10 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
@@ -39,6 +43,7 @@ class EstateDigestsTest {
     private final ClusterService clusterService = mock(ClusterService.class);
     private final MetricSamples samples = mock(MetricSamples.class);
     private final ConsumerHealthService healthService = mock(ConsumerHealthService.class);
+    private final ClusterKinds kinds = mock(ClusterKinds.class);
 
     @SuppressWarnings("unchecked")
     private ObjectProvider<ConsumerHealthService> healthProvider = emptyProvider();
@@ -62,9 +67,10 @@ class EstateDigestsTest {
         when(scrape.tierCInterval()).thenReturn(Duration.ofMinutes(5));
         when(cluster.getId()).thenReturn(id);
         when(cluster.getName()).thenReturn("prod");
+        when(kinds.reports(any(), any())).thenReturn(true);
         digests = new EstateDigests(
                 directory,
-                mock(ClusterKinds.class),
+                kinds,
                 clusterService,
                 aggregator,
                 healthProvider,
@@ -196,6 +202,73 @@ class EstateDigestsTest {
 
         assertThat(again.readable()).isTrue();
         verify(aggregator, times(2)).rollUp(id);
+    }
+
+    @Test
+    void healthNotesAreKeptMostSevereFirstUpToFiveAndTheRestAreCounted() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        when(clusterService.healthFor(id))
+                .thenReturn(new ClusterHealth(
+                        id,
+                        ClusterHealth.Level.CRITICAL,
+                        List.of(),
+                        SplitBrainStatus.NONE,
+                        false,
+                        List.of("a", "b", "c", "d", "e", "f", "g"),
+                        List.of()));
+
+        EstateDigests.Digest digest = digests.of(cluster);
+
+        assertThat(digest.healthNotes()).containsExactly("a", "b", "c", "d", "e");
+        assertThat(digest.healthNotesTruncated()).isEqualTo(2);
+        assertThat(digest.healthCause()).isEqualTo("a");
+    }
+
+    @Test
+    void aSystemThatDoesNotReportMessagesAddedGetsNoRateAndIsFlagged() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        when(kinds.reports(id, MetricKeys.ENQUEUED.name())).thenReturn(false);
+        when(kinds.reports(id, MetricKeys.IN_FLIGHT.name())).thenReturn(false);
+
+        EstateDigests.Digest digest = digests.of(cluster);
+
+        assertThat(digest.reportsAdded()).isFalse();
+        assertThat(digest.reportsInFlight()).isFalse();
+        assertThat(digest.rate()).isNull();
+        verify(samples, never()).rateSeries(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void healthSinceHoldsWhileTheLevelHoldsAndStartsAgainWhenItChanges() {
+        build();
+        Instant first = Instant.parse("2026-12-05T10:00:00Z");
+
+        assertThat(digests.sinceOf(id, ClusterHealth.Level.CRITICAL, ClusterReach.ReachState.REACHABLE, first))
+                .isEqualTo(first);
+        assertThat(digests.sinceOf(
+                        id, ClusterHealth.Level.CRITICAL, ClusterReach.ReachState.REACHABLE, first.plusSeconds(60)))
+                .isEqualTo(first);
+        assertThat(digests.sinceOf(
+                        id, ClusterHealth.Level.OK, ClusterReach.ReachState.REACHABLE, first.plusSeconds(120)))
+                .isEqualTo(first.plusSeconds(120));
+        assertThat(digests.sinceOf(
+                        id, ClusterHealth.Level.OK, ClusterReach.ReachState.UNREACHABLE, first.plusSeconds(180)))
+                .isEqualTo(first.plusSeconds(180));
+    }
+
+    @Test
+    void healthSinceIsDroppedWithItsClusterAndNeverGrowsWithRemovedOnes() {
+        build();
+        Instant first = Instant.parse("2026-12-05T10:00:00Z");
+        digests.sinceOf(id, ClusterHealth.Level.CRITICAL, ClusterReach.ReachState.REACHABLE, first);
+
+        digests.retainOnly(List.of());
+
+        assertThat(digests.sinceOf(
+                        id, ClusterHealth.Level.CRITICAL, ClusterReach.ReachState.REACHABLE, first.plusSeconds(60)))
+                .isEqualTo(first.plusSeconds(60));
     }
 
     @Test

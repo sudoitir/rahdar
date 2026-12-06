@@ -2,6 +2,9 @@ package io.github.sudoitir.rahdar.feature.estate.web;
 
 import io.github.sudoitir.rahdar.feature.estate.EstateFindService;
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
+import io.github.sudoitir.rahdar.feature.estate.EstateRange;
+import io.github.sudoitir.rahdar.feature.estate.EstateSeriesService;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateSeries;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FindResult;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import java.util.List;
@@ -21,12 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class EstateController {
 
     private final EstateOverviewService overview;
+    private final EstateSeriesService series;
     private final EstateFindService find;
 
     /** Everything the Dashboard shows, in one bounded read of the scrape cache. */
     @GetMapping("/overview")
     public Overview overview() {
         return overview.overview();
+    }
+
+    /** The estate's throughput and backlog over a range, summed over the clusters the caller may read in full. */
+    @GetMapping("/series")
+    public EstateSeries series(@RequestParam(defaultValue = "1h") EstateRange range) {
+        return series.series(range);
     }
 
     /** Destinations and subscriptions across the visible clusters whose name matches {@code q}. */

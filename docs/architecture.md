@@ -196,7 +196,7 @@ it is contained at runtime instead:
   ──────────────────────────────────┤  JSON-RPC over HTTP, /mcp
    (Bearer as_…)                    │  (ADR-0045, ADR-0046)
                     ┌───────────────▼─────────────────────────────┐
-                    │  Spring Boot 4.1 · Java 25                   │
+                    │  Spring Boot 4.2 · Java 25                   │
                     │  kernel · platform · features (above)        │
                     └──────┬──────────────────────────────┬────────┘
                            │                              │

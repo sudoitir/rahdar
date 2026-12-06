@@ -272,6 +272,17 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
     expect(r).toBeGreaterThanOrEqual(STATUS_APART_MIN);
   });
 
+  it(`gives the range picker's selected segment its label at ${TEXT_MIN}:1 and its edge ${NON_TEXT_MIN}:1`, () => {
+    // The trough is the sunken canvas; the selected segment is the selection tint laid over it, edged by the accent.
+    const trough = all.get('--as-canvas-sunken') as Rgba;
+    const segment = over(parse(value(vars, '--as-selected')), trough);
+    const label = parse(value(vars, '--as-text'));
+    const edge = parse(value(vars, '--as-accent'));
+    expect(ratio(over(label, segment), segment)).toBeGreaterThanOrEqual(TEXT_MIN);
+    expect(ratio(edge, trough)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+    expect(ratio(edge, segment)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  });
+
   it(`gives the strong border ${NON_TEXT_MIN}:1 on every row tint`, () => {
     const on = new Map(ROW_ON.map((name) => [name, all.get(name) as Rgba]));
     expect(below(vars, ['--as-border-strong'], on, NON_TEXT_MIN)).toEqual([]);

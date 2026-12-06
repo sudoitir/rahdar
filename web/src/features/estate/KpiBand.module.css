@@ -1,0 +1,50 @@
+.band {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--as-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--as-surface-raised);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-inline-end: 1px solid var(--as-border);
+}
+
+.tile:last-child {
+  border-inline-end: 0;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.line {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Every tile reserves the sparkline's slot, so a tile that draws one does not move the others. */
+.spark {
+  margin-block-start: auto;
+  block-size: 1.5rem;
+}
+
+/* Seven figures stay one row from a 1280px window; below that they wrap four and three. */
+@container (max-width: 56rem) {
+  .band {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tile {
+    border-block-end: 1px solid var(--as-border);
+  }
+}

@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiri
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -122,6 +124,36 @@ class FiringAcrossClustersIntegrationTest extends PostgresIntegrationTest {
         assertThat(alertService.firingAcrossClusters(null))
                 .extracting(AlertFiringView::subjectKey)
                 .containsExactly("audit", "b", "q", "a");
+    }
+
+    @Test
+    void theCountsCarryTheEarliestOpenStartAndTheInstallationsOwnEntry() {
+        List<ClusterFiringCountView> counts = alertService.firingCounts();
+
+        assertThat(counts)
+                .filteredOn(c -> eu.equals(c.clusterId()))
+                .singleElement()
+                .satisfies(c -> {
+                    assertThat(c.firing()).isEqualTo(2);
+                    assertThat(c.since()).isNotNull();
+                    assertThat(c.since())
+                            .isEqualTo(firings.findAll().stream()
+                                    .filter(f -> eu.equals(f.getClusterId()))
+                                    .map(AlertFiringEntity::getStartedAt)
+                                    .min(Comparator.naturalOrder())
+                                    .orElseThrow());
+                });
+        assertThat(counts)
+                .filteredOn(c -> c.clusterId() == null)
+                .singleElement()
+                .satisfies(c -> assertThat(c.firing()).isGreaterThanOrEqualTo(1));
+    }
+
+    @Test
+    void theInstallationEntryNeedsTheGlobalGrant() {
+        signInWith(Set.of(alertRead(eu)));
+
+        assertThat(alertService.firingCounts()).noneMatch(c -> c.clusterId() == null);
     }
 
     @Test

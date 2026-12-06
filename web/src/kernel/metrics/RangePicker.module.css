@@ -1,0 +1,20 @@
+/* The chosen range reads without colour: the trough is the sunken canvas, and the selected segment wears the selection
+   tint inside the accent's edge, which is 3:1 against that trough in both schemes (theme.contrast.test.ts). */
+.root {
+  background: var(--as-canvas-sunken);
+}
+
+.indicator {
+  border: 1px solid var(--as-accent);
+  background: var(--as-selected);
+  box-shadow: none;
+}
+
+.label {
+  color: var(--as-text-dimmed);
+}
+
+.label[data-active] {
+  color: var(--as-text);
+  font-weight: 600;
+}

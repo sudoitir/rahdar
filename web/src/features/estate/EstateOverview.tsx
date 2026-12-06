@@ -1,20 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Button } from '@mantine/core';
-import { IconSearch } from '@tabler/icons-react';
-import { spotlight } from '@mantine/spotlight';
+import { useEffect, useMemo, useState } from 'react';
 
-import { Ago } from '../../kernel/time/Ago.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { NoClusters, RegisterCluster } from '../clusters/index.ts';
-import { useEstateOverview } from './api.ts';
-import { AttentionStrip } from './AttentionStrip.tsx';
-import { ClusterTable } from './ClusterTable.tsx';
-import { RecentChanges } from './RecentChanges.tsx';
-import { Totals } from './Totals.tsx';
-import { TopLists } from './TopLists.tsx';
+import { environmentNames, useEstateOverview, useEstateSeries } from './api.ts';
+import { Attention } from './Attention.tsx';
+import { ClusterGrid } from './ClusterGrid.tsx';
+import { DashToolbar } from './DashToolbar.tsx';
+import { KpiBand } from './KpiBand.tsx';
 import classes from './Overview.module.css';
+import { OverviewSkeleton } from './OverviewSkeleton.tsx';
+import { RecentChanges } from './RecentChanges.tsx';
+import { TopLists } from './TopLists.tsx';
+import { ContributorStrip, SplitToggle, Trends } from './Trends.tsx';
+import { useDashboardSearch } from './useDashboardSearch.ts';
+import { find, includedClusters, ADDED } from './trendData.ts';
 
 /** The clock the figures' ages read: the age of a read moves on between reads. */
 function useNow(everyMs = 5_000): number {
@@ -27,48 +26,58 @@ function useNow(everyMs = 5_000): number {
 }
 
 /**
- * The Dashboard's content (`estate.dashboard`): one read of the whole estate, shown as what needs attention, the
- * totals, the clusters by system, the top lists and the recent changes. `HomeView` owns the page and its h1. With no
- * cluster it explains what a cluster is and offers to register one.
+ * The Dashboard's content (`estate.dashboard`): what needs attention first, then the totals, the estate over time, the
+ * clusters by system, the top lists and the recent changes. `HomeView` owns the page and its h1. It makes two reads
+ * whatever the number of clusters: the overview and the history of the range in the URL. With no cluster it explains
+ * what a cluster is and offers to register one.
  */
 export function EstateOverview() {
   const query = useEstateOverview();
+  const { search, update } = useDashboardSearch();
+  const seriesQuery = useEstateSeries(search.range);
   const now = useNow();
   const overview = query.data;
+  const names = useMemo(() => (overview ? environmentNames(overview) : new Map<string, string>()), [overview]);
 
   if (!overview) {
     if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-    return <LoadingState label="Loading the estate" blockSize="24rem" />;
+    return <OverviewSkeleton />;
   }
   if (overview.totals.clusters === 0 && overview.systems.length === 0) {
     return <NoClusters action={<RegisterCluster />} />;
   }
 
+  const read = {
+    data: seriesQuery.data,
+    isPending: seriesQuery.isPending,
+    error: seriesQuery.error,
+    refetch: () => void seriesQuery.refetch(),
+  };
+  const added = read.data ? find(read.data, ADDED) : undefined;
+  const included = read.data && added ? includedClusters(read.data, added) : undefined;
+
   return (
-    <>
-      <div className={classes.bar}>
-        <Button variant="default" leftSection={<IconSearch size={16} aria-hidden />} onClick={() => spotlight.open()}>
-          Find across clusters
-        </Button>
+    <div className={classes.page}>
+      <DashToolbar overview={overview} now={now} failed={query.isError} onRetry={() => void query.refetch()} />
+      <Attention overview={overview} now={now} environmentNames={names} />
+      <KpiBand overview={overview} read={read} range={search.range} />
+      <Trends
+        read={read}
+        range={search.range}
+        control={
+          <SplitToggle
+            checked={search.split === 'cluster'}
+            clusters={included}
+            onChange={(on) => update({ split: on ? 'cluster' : undefined })}
+          />
+        }
+      />
+      {search.split === 'cluster' ? <ContributorStrip read={read} range={search.range} /> : null}
+      <ClusterGrid overview={overview} now={now} />
+      <div className={classes.bottom}>
+        <TopLists overview={overview} now={now} />
+        <RecentChanges overview={overview} now={now} />
       </div>
-      {query.isError ? (
-        <Notice
-          tone="warning"
-          title="The latest read failed"
-          action={
-            <Button variant="default" size="xs" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          What is shown is from the last read that worked, {<Ago at={overview.asOf} now={now} />}.
-        </Notice>
-      ) : null}
-      <AttentionStrip overview={overview} />
-      <Totals overview={overview} />
-      <ClusterTable overview={overview} now={now} />
-      <TopLists overview={overview} />
-      <RecentChanges overview={overview} now={now} />
-    </>
+    </div>
   );
 }

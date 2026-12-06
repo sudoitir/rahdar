@@ -1,0 +1,109 @@
+.headline {
+  /* Holds the figure's line while it loads, so nothing below moves when it arrives. */
+  min-block-size: calc(var(--mantine-font-size-xl) * var(--mantine-line-height));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure {
+  font-size: var(--mantine-font-size-xl);
+  font-weight: 700;
+}
+
+.unit,
+.change {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs, 0.125rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+/* The plot's own box reads left to right in a right-to-left page: time and the crosshair are not mirrored. */
+.plot {
+  direction: ltr;
+}
+
+.split {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.reason {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xl);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contributor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 7rem;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-xxs, 0.25rem);
+  border-block-end: 1px solid var(--as-border);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mean {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini {
+  display: block;
+  direction: ltr;
+}
+
+.leftOut {
+  margin: 0;
+  padding-inline-start: var(--mantine-spacing-md);
+  font-size: var(--mantine-font-size-xs);
+}
+
+@container (max-width: 60rem) {
+  .charts,
+  .lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

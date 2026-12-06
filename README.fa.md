@@ -4,14 +4,11 @@
 
 # Rahdar
 
-<sub>«راهدار» از «راه» + «دار» (نگه‌دارنده) ساخته شده است: نگهبانی که همهٔ راه‌هایی را که پیام‌هایتان می‌پیمایند باز و امن نگه می‌دارد.</sub>
-
-**یک کنسول متن‌باز برای کلاسترهای Apache ActiveMQ® Artemis، Apache Kafka® و RabbitMQ شما.**
+**کنسول عملیاتی متن‌باز برای Apache Kafka®، RabbitMQ و Apache ActiveMQ® Artemis.**
 
 هر کلاستری که اجرا می‌کنید در یک estate است، lag به‌عنوان همان تخمینی که هست نشان داده می‌شود، پیش از هر کار مخرب پیش‌نمایش می‌بینید، و دروازهٔ تأییدی که هم انسان‌ها و هم دستیارها را نگه می‌دارد.
 
-<a href="https://rahdar.dev/"><img src="https://img.shields.io/badge/Play%20the%20story-One%20night%20on%20call%20across%20Artemis%20and%20Kafka-0b7285?style=for-the-badge&labelColor=0b1418&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJhaGRhciI+PHBhdGggZmlsbD0iIzBjODU5OSIgZD0iTTAgOTAgQTkwIDkwIDAgMCAxIDkwIDAgSDI0MCBWNjAgSDE1MCBBOTAgOTAgMCAwIDAgNjAgMTUwIFYyNDAgSDAgWiBNMTA1IDI0MCBWMTUwIEE0NSA0NSAwIDAgMSAxNTAgMTA1IEgyNDAgVjE1MCBBOTAgOTAgMCAwIDEgMTUwIDI0MCBIMTA1IFoiLz48L3N2Zz4K" alt="Play the story: one night on call across Artemis and Kafka" height="36"></a><br>
-<sub>یک شب تعاملی کشیک · حدود ۲ دقیقه · در مرورگر خودتان اجرا می‌شود</sub>
+**[شروع سریع](#شروع-سریع)** · **[یک پیام را دنبال کنید، ۲ دقیقه](https://rahdar.dev/)** · **[مستندات](https://rahdar.dev/fa/guide/)**
 
 [English](README.md) · [简体中文](README.zh.md) · **فارسی**
 
@@ -19,27 +16,13 @@
 [![Latest release](https://img.shields.io/github/v/release/sudoitir/rahdar?sort=semver&label=release)](https://github.com/sudoitir/rahdar/releases)
 [![Docker pulls](https://img.shields.io/docker/pulls/sudoit1/rahdar?logo=docker&label=pulls)](https://hub.docker.com/r/sudoit1/rahdar)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sudoitir/rahdar/badge)](https://scorecard.dev/viewer/?uri=github.com/sudoitir/rahdar)
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
-[![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
-
-[مستندات](https://rahdar.dev/fa/guide/) ·
-[شروع سریع](#شروع-سریع) ·
-[Kafka](https://rahdar.dev/guide/kafka) ·
-[RabbitMQ](https://rahdar.dev/guide/rabbitmq) ·
-[Flow](https://rahdar.dev/guide/flow) ·
-[SQL Console](https://rahdar.dev/fa/guide/sql-console) ·
-[MCP](https://rahdar.dev/fa/guide/mcp) ·
-[گفت‌وگوها](https://github.com/sudoitir/rahdar/discussions)
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/estate-dark.webp"><img src="docs/img/readme/estate-light.webp" alt="estate با یک کلاستر Apache Artemis و یک کلاستر Apache Kafka و سلامتشان، بالای یک جدول از subscriptionها که بر اساس backlog مرتب شده و lag در Kafka در آن به‌عنوان تخمین علامت خورده است."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="داشبورد: جدول «نیاز به توجه» با نام هر کلاستر و علت، کاشی‌هایی برای کلاسترها، نودهای در دسترس، backlog که به‌عنوان تخمین علامت خورده، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارهای فعال، و در زیر نمودارهای توان عملیاتی و backlog."></picture>
 
-<sub>همهٔ کلاسترها در یک estate: ‏Artemis و Kafka کنار هم، بدترین backlog اول.</sub>
+<sub>همهٔ کلاسترها در یک estate: اول آنچه به کسی نیاز دارد، بعد مجموع‌هایی که می‌گویند چقدر مطمئن‌اند.</sub>
 
 <div dir="rtl" align="right">
 
@@ -81,7 +64,7 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
 
 </details>
@@ -90,28 +73,22 @@ docker run -p 8080:8080 \
 
 همهٔ متغیرها، تنظیمی که reverse proxy برای جریان SSE لازم دارد و راه بازیابی اولین ورودِ ازدست‌رفته در [راهنمای پیکربندی](https://rahdar.dev/fa/guide/configuration) آمده است.
 
-## چرا
-
-ساعت ۰۲:۵۱ است و دو چیز هم‌زمان شما را بیدار می‌کنند: یک consumer group در Kafka روی `payments` دارد عقب می‌افتد و `ORDERS.DLQ` جایی روی یک جفت Artemis دارد پر می‌شود. بدون Rahdar یعنی یک تب کنسول مدیریت برای هر بروکر Artemis، `kafka-consumer-groups.sh` و `kafka-transactions.sh` در ترمینال، و حساب‌وکتاب خودتان در میانهٔ آن‌ها.
-
-Rahdar **هر کلاستری را که اجرا می‌کنید در یک estate** می‌گذارد، بروکرش هر چه باشد. سلامت روی یک مقیاس سنجیده می‌شود و همهٔ backlogها در یک جدول‌اند، بدترین اول: صف‌های Artemis و groupهای Kafka کنار هم، هر کدام با نام خودش. هر عدد می‌گوید چقدر مطمئن است: عمق یک صف Artemis دقیق است، lag یک group در Kafka تخمین است و تفکیک هر partition را همراه دارد، و عددی که Rahdar نتواند بخواند همین را می‌گوید، نه اینکه صفر نشان بدهد. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود، و جایی که دروازهٔ تأیید روشن است، نفر دوم باید تأییدش کند.
-
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="داستان ساعت ۰۲:۵۱ با دو هشدار شروع می‌شود: یک consumer group در Kafka روی payments عقب می‌افتد و ORDERS.DLQ روی یک جفت Artemis بالا می‌رود. آن را در مرورگرتان بازی کنید."></a>
-
-**[▶ داستان را بازی کنید (انگلیسی)](https://rahdar.dev/)**: تراکنش معلقِ پشت lag را پیدا کنید و abort کنید، یک group را با تأییدِ نگه‌داشته reset کنید و صف dead-letter در Artemis را پاک کنید، همه در یک estate.
-
 ## چه کارهایی می‌کند
 
 </div>
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/subscriptions-dark.webp"><img src="docs/img/readme/subscriptions-light.webp" alt="جدول subscriptionها روی یک کلاستر Kafka با تفکیک backlog یک group که باز شده است: offset ثبت‌شده، offset انتها و lag هر partition، کندترین اول، با سن نمونه."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/kafka-group-dark.webp"><img src="docs/img/readme/kafka-group-light.webp" alt="صفحهٔ یک consumer group در Kafka: نوع و وضعیت، lag هر partition به تفکیک topic، و اعضا."></picture> |
-| lag در Kafka یک تخمین است و با باز کردنش همهٔ partitionها، کندترین اول، دیده می‌شوند. | lag یک consumer group برای هر partition و اعضای آن. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="پنل‌های «در طول زمان»: پیام‌های افزوده و تأییدشده در ثانیه و backlog در ۱۵ دقیقهٔ اخیر، هر کدام با شمار کلاسترهایی که پوشش می‌دهد و دلیل کنار ماندن بقیه."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="کلاسترها به تفکیک سیستم: یک کلاستر Artemis که نیاز به توجه دارد به‌طور کامل با علت، نودها، backlog، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارها، کلاسترهای سالم Kafka و RabbitMQ به‌صورت فشرده، و در زیر بیشترین backlogها و subscriptionهای متوقف با علتشان."></picture> |
+| توان عملیاتی و backlog در همهٔ کلاسترها، با این‌که هر نمودار کدام کلاسترها را پوشش می‌دهد. | کلاسترها به تفکیک سیستم، آن‌هایی که نیاز به توجه دارند اول، سپس بیشترین backlogها و subscriptionهای متوقف. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="پیش‌نمایش reset کردن offsetها: offset فعلی و جدید هر partition و تعداد رکوردهای ردشده، با دکمه‌ای که با نگه‌داشتن تأیید می‌شود و تعداد partitionها را نام می‌برد."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="صفحهٔ تراکنش‌ها با یک تراکنش معلقِ علامت‌خورده، و پیش‌نمایش abort آن که partitionهایی را که آزاد می‌کند و fence شدن producer را نام می‌برد."></picture> |
 | reset کردن offset پیش از تأیید با نگه‌داشتن دکمه، برای هر partition پیش‌نمایش می‌شود. | یک تراکنش معلق، پیدا و abort شده، با دامنه‌ای که اول گفته می‌شود. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="صفحهٔ ثبت Kafka پس از بررسی موفق: نسخه و حالت، رسیدن به هر بروکر روی آدرس اعلام‌شده‌اش، و کوئوروم کنترلر."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="توپولوژی Artemis: جفت‌های live و backup با وضعیت replication، و یک نود متوقف."></picture> |
-| ثبت کلاستر بررسی می‌کند که به هر بروکر روی آدرسی که اعلام می‌کند می‌رسد. | توپولوژی Artemis، با نقش HA که از هر نود poll می‌شود. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="پیش‌نمایش بازگرداندن یک topic dead letter در Kafka: چند رکورد به کدام topic برمی‌گردند، چند رکورد چون مبدأشان معلوم نیست می‌مانند، قاعدهٔ partition، و هشداری که پیش از دکمهٔ نگه‌داشتنی باید تأیید شود."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/sql-dark.webp"><img src="docs/img/readme/sql-light.webp" alt="کنسول SQL روی یک کلاستر Artemis: یک کوئری روی subscriptionهای زیر ORDERS.* که شرطش را بروکرها ارزیابی می‌کنند، پاسخ هر نود، و ردیف‌های یافته‌شده."></picture> |
+| dead letterها پس از پیش‌نمایش به topicهایی که از آن آمده‌اند بازگردانده می‌شوند. | یک کوئری SQL فقط‌خواندنی روی subscriptionهای یک کلاستر. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="توپولوژی RabbitMQ: یک کلاستر سه‌نودی با وضعیت، حافظه، دیسک آزاد و file descriptorهای هر نود، شمارش نودهای دارای alarm یا partition و shovelها و federation linkها، و پنل جزئیات یک نود؛ جعبهٔ خط‌چین یک بروکر دیگر را با host و port نام می‌برد."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="توپولوژی Artemis: سه جفت live و backup با وضعیت replication، یک backup دردسترس‌نبودنی با دلیلش، و پنل جزئیات یک نود."></picture> |
+| توپولوژی RabbitMQ: نودها با بارشان، alarmها، shovelها و federation linkها. | توپولوژی Artemis، با نقش HA که از هر نود poll می‌شود. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="صفحهٔ Flow یک کلاستر Artemis: مجموع‌ها در همهٔ مسیرها، لایه‌های قابل نمایش، و گراف destinationها و subscriptionهایی که به آن‌ها مسیر می‌دهند، هر مسیر با نرخش."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="پیام‌های یک topic در Kafka که از offset ۵ مرور شده‌اند: partition، offset، زمان، کلید، اندازه، headerها و بدنهٔ هر رکورد، زیر یک فیلتر SQL WHERE."></picture> |
+| Flow: از producerها از راه destinationها و مسیرها تا subscriptionها و مصرف‌کننده‌ها. | رکوردهای هر topic از یک offset، با فیلتر SQL WHERE. |
 
 <div dir="rtl" align="right">
 
@@ -121,9 +98,9 @@ Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک
 
 | سیستم | پشتیبانی‌شده | راهنما |
 | --- | --- | --- |
-| Apache ActiveMQ® Artemis | نسخهٔ ۲٫۳۳٫۰ و بالاتر | [راهنما](https://rahdar.dev/fa/guide/) |
 | Apache Kafka® | نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده) | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
+| Apache ActiveMQ® Artemis | نسخهٔ ۲٫۳۳٫۰ و بالاتر | [راهنما](https://rahdar.dev/fa/guide/) |
 
 <div dir="rtl" align="right">
 
@@ -176,6 +153,16 @@ LIMIT 50
 - **[سرور MCP](https://rahdar.dev/fa/guide/mcp)**: همین قابلیت‌ها برای دستیار هوش مصنوعی، با همان مجوزها و همان گزارش ممیزی. ابزارهای `kafka_*` آن چیزی را تغییر نمی‌دهند که پیش‌تر پیش‌نمایش داده نشده باشد، و هرجا دروازهٔ تأیید روشن است منتظر یک انسان می‌مانند.
 - **[پلاگین‌ها](https://rahdar.dev/guide/plugins)**: فایل `.jar` یک پلاگین را از رابط کاربری نصب کنید؛ با صفحه‌ها، API، ابزارهای دستیار و داده‌های مخصوص خودش. پیش از تأیید، هر کاری که می‌تواند بکند نشان داده می‌شود و جز در صورت نیاز، راه‌اندازی مجدد لازم نیست. به‌روزرسانی‌ها نشان می‌دهند چه چیزی عوض می‌شود و قابل بازگشت‌اند؛ پلاگینی که خطا بدهد هرگز Rahdar را از کار نمی‌اندازد. برای شروع یک پلاگین از [قالب آماده](examples/plugin-template) استفاده کنید.
 
+## چرا
+
+«راهدار» (*Rahdar*) از «راه» + «دار» (نگه‌دارنده) ساخته شده است: نگهبانی که همهٔ راه‌هایی را که پیام‌هایتان می‌پیمایند باز و امن نگه می‌دارد.
+
+Rahdar **هر کلاستری را که اجرا می‌کنید در یک estate** می‌گذارد، بروکرش هر چه باشد. سلامت روی یک مقیاس سنجیده می‌شود و همهٔ backlogها در یک جدول‌اند، بدترین اول: صف‌های Artemis و groupهای Kafka کنار هم، هر کدام با نام خودش. هر عدد می‌گوید چقدر مطمئن است: عمق یک صف Artemis دقیق است، lag یک group در Kafka تخمین است و تفکیک هر partition را همراه دارد، و عددی که Rahdar نتواند بخواند همین را می‌گوید، نه اینکه صفر نشان بدهد. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود، و جایی که دروازهٔ تأیید روشن است، نفر دوم باید تأییدش کند.
+
+<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="صفحهٔ اصلی rahdar.dev: دنبال کردن یک پیام در Kafka، RabbitMQ و Artemis. آن را در مرورگرتان بازی کنید."></a>
+
+**[▶ یک پیام را دنبال کنید](https://rahdar.dev/)** (انگلیسی): یک سفارش را از Kafka و RabbitMQ و Artemis عبور دهید، ببینید کجا می‌ایستد و چرا، و سپس با نگه‌داشتن یک دکمه راه را دوباره باز کنید. همه در مرورگر و در حدود دو دقیقه؛ نام‌ها و عددهای داستان ساختگی‌اند.
+
 ## چطور کار می‌کند
 
 چهار قاعده در سراسر محصول برقرار است:
@@ -185,13 +172,21 @@ LIMIT 50
 - **وضعیت از بروکرها می‌آید، نه از پیکربندی.** نقش‌های HA در Artemis از تک‌تک نودها poll می‌شود، و سلامت یک کلاستر Kafka از بروکرها و quorumش ساخته می‌شود.
 - **صداقت دربارهٔ قابلیت‌ها.** اگر قابلیتی در دسترس نباشد، همین را می‌گوید و دقیقاً همان `broker.xml` لازم برای فعال‌کردنش را نشان می‌دهد. هیچ‌چیز بی‌صدا ناپدید نمی‌شود.
 
-Java 25 · Spring Boot 4.1 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
+Java 25 · Spring Boot 4.2 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
 
 ## مشارکت
 
-پرسش‌ها و ایده‌ها را در [Discussions](https://github.com/sudoitir/rahdar/discussions)، باگ‌ها را در [issues](https://github.com/sudoitir/rahdar/issues/new/choose) و آسیب‌پذیری‌ها را از طریق [گزارش خصوصی](https://github.com/sudoitir/rahdar/security/advisories/new) ([SECURITY.md](SECURITY.md)) مطرح کنید. برای بیلد به JDK 25، Node 24، Docker و [`just`](https://github.com/casey/just#packages) نیاز دارید؛ یک dev container هم آماده است.
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=coverage)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
+
+پرسش‌ها و ایده‌ها را در [Discussions](https://github.com/sudoitir/rahdar/discussions/categories/q-a)، باگ‌ها را در [issues](https://github.com/sudoitir/rahdar/issues/new/choose) و آسیب‌پذیری‌ها را از طریق [گزارش خصوصی](https://github.com/sudoitir/rahdar/security/advisories/new) ([SECURITY.md](SECURITY.md)) مطرح کنید. برای بیلد به JDK 25، Node 24، Docker و [`just`](https://github.com/casey/just#packages) نیاز دارید؛ یک dev container هم آماده است.
 
 </div>
+
+یادداشت‌های مهندسی (انگلیسی): <https://rahdar.dev/blog/>
 
 ```bash
 just dev-up          # Postgres + یک جفت واقعی primary/backup از Artemis + یک نود Kafka + Rahdar، از روی سورس
@@ -207,14 +202,14 @@ just verify          # همهٔ بررسی‌های CI
 
 ## انتشار نسخه‌ها
 
-هر merge به `main` که اپلیکیشن را تغییر دهد `sudoit1/rahdar:dev` را منتشر می‌کند؛ این تگ متحرک است. نسخهٔ پایدار را با دست می‌سازیم: Actions → Release، یا `gh workflow run release.yml -f ref=main`. آن اجرا کامیت را با CalVer (`YYYY.MM.PATCH`) تگ می‌کند و یک ایمیج را با چهار نام می‌فرستد: `2026.11.0` (تغییرناپذیر)، `2026.11` (پایدار همان ماه)، `latest` و `stable` (همان ایمیج). فایل jar و `.sha256` آن به [GitHub Release](https://github.com/sudoitir/rahdar/releases) پیوست می‌شود و یادداشت‌ها از پیام‌های commit ساخته می‌شوند. npm بستهٔ `@rahdar/plugin-sdk` را وقتی نسخهٔ پایدار آن را تغییر داده باشد منتشر می‌کند، و `@rahdar/client` را با هر نسخهٔ پایدار. API پلاگین و کلاینت جاوا وقتی به Maven Central می‌رسند که نگهدارنده همان نسخه را آنجا منتشر کند.
+هر شبی که `main` اپلیکیشن را تغییر داده باشد، `sudoit1/rahdar:nightly` از آن ساخته می‌شود: آنچه نسخهٔ بعدی خواهد داشت. نسخهٔ پایدار را با دست می‌سازیم: Actions → Release، یا `gh workflow run release.yml -f ref=main`. آن اجرا کامیت را با CalVer (`YYYY.MM.PATCH`) تگ می‌کند و یک ایمیج را با سه نام می‌فرستد: `2026.12.0` (تغییرناپذیر)، `2026.12` (تازه‌ترین نسخهٔ همان ماه) و `latest`، و GitHub Release با عنوان «Rahdar 2026.12.0» را باز می‌کند. فایل jar و `.sha256` آن به [GitHub Release](https://github.com/sudoitir/rahdar/releases) پیوست می‌شود و یادداشت‌ها از پیام‌های commit ساخته می‌شوند. npm بستهٔ `@rahdar/plugin-sdk` را وقتی نسخهٔ پایدار آن را تغییر داده باشد منتشر می‌کند، و `@rahdar/client` را با هر نسخهٔ پایدار. API پلاگین و کلاینت جاوا وقتی به Maven Central می‌رسند که نگهدارنده همان نسخه را آنجا منتشر کند.
 
 | تگ | چیست |
 | --- | --- |
-| `:dev` | تازه‌ترین بیلد `main`؛ با تغییر اپلیکیشن جابه‌جا می‌شود |
-| `:latest`، `:stable` | نسخهٔ پایدار جاری؛ هر دو نام یک ایمیج‌اند |
+| `:latest` | نسخهٔ پایدار جاری |
 | `:YYYY.MM` | تازه‌ترین نسخهٔ پایدار آن ماه |
 | `:YYYY.MM.N` | یک نسخهٔ پایدار؛ تغییرناپذیر |
+| `:nightly` | `main` در شب گذشته؛ نسخهٔ انتشار نیست، برای امتحان آنچه در راه است |
 
 برای نصبی که نباید جابه‌جا شود یک تگ نسخه را پین کنید. تغییرات ناسازگار بالای یادداشت همان نسخه آمده‌اند.
 

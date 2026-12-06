@@ -120,22 +120,22 @@ public class HaStateEvaluator {
                 .anyMatch(e ->
                         e.manageable() && ("STOPPED".equals(e.state()) || e.unreachable()) && !e.credentialsRejected());
 
-        List<String> notes = new ArrayList<>();
+        ClusterHealth.Notes notes = new ClusterHealth.Notes();
         if (worst == SplitBrainStatus.CRITICAL) {
-            notes.add("Two nodes are live in one pair. Producers may be splitting across them and the"
+            notes.critical("Two nodes are live in one pair. Producers may be splitting across them and the"
                     + " journals are diverging — check the cluster's quorum configuration.");
         } else if (worst == SplitBrainStatus.SUSPECTED) {
-            notes.add("Checking — two nodes are reporting active. This is normal for a few seconds"
+            notes.degraded("Checking — two nodes are reporting active. This is normal for a few seconds"
                     + " during a failover.");
         }
         if (behind) {
-            notes.add("The backup is not caught up. A failover right now would lose whatever has not"
+            notes.degraded("The backup is not caught up. A failover right now would lose whatever has not"
                     + " replicated yet.");
         }
         if (stoppedManageable) {
-            notes.add("A managed endpoint is stopped or unreachable.");
+            notes.degraded("A managed endpoint is stopped or unreachable.");
         }
-        rejections.forEach(r -> notes.add(rejectionNote(r, endpoints.size())));
+        rejections.forEach(r -> notes.degraded(rejectionNote(r, endpoints.size())));
 
         ClusterHealth.Level level;
         if (worst == SplitBrainStatus.CRITICAL) {
@@ -146,7 +146,7 @@ public class HaStateEvaluator {
             level = ClusterHealth.Level.OK;
         }
 
-        return new ClusterHealth(clusterId, level, live, worst, behind, List.copyOf(notes), List.copyOf(rejections));
+        return new ClusterHealth(clusterId, level, live, worst, behind, notes.ordered(), List.copyOf(rejections));
     }
 
     private static void rejectionOf(

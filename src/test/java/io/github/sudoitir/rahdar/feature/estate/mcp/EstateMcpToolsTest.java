@@ -11,11 +11,16 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ChangesState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetters;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EnvironmentRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringTotal;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.HealthCounts;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Measure;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodeCount;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodeTotals;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint;
@@ -47,12 +52,14 @@ class EstateMcpToolsTest {
                 null,
                 ClusterHealth.Level.OK,
                 null,
+                List.of(),
+                0,
                 ClusterReach.ReachState.REACHABLE,
                 AT,
                 new Freshness(AT, FreshnessState.LIVE, null),
                 new NodeCount(2, 2),
                 new Measure(10L, EstateAccuracy.EXACT, null),
-                1L,
+                new Measure(1L, EstateAccuracy.EXACT, null),
                 2L,
                 3,
                 new Rate(RateState.OK, null, 3600, 120, List.of(new RatePoint(AT, 1.0), new RatePoint(AT, 2.0))),
@@ -66,9 +73,18 @@ class EstateMcpToolsTest {
                 AT,
                 false,
                 List.of(),
-                new Totals(1, m, m, m),
+                new Totals(
+                        1,
+                        new HealthCounts(1, 0, 0, 0, 0),
+                        new NodeTotals(2, 2, EstateAccuracy.EXACT, null),
+                        m,
+                        m,
+                        m,
+                        m,
+                        new FiringTotal(FiringState.OK, 0L, 0, null)),
                 List.of(new SystemGroup(new SystemView("artemis", "Apache ActiveMQ Artemis"), List.of(row()))),
                 0,
+                List.of(new EnvironmentRef(UUID.randomUUID(), "prod")),
                 new Attention(List.of(), 0),
                 new TopBacklogs(List.of(), 0),
                 new Stalled(List.of(), 0),
@@ -87,6 +103,8 @@ class EstateMcpToolsTest {
         assertThat(result.isError()).isNotEqualTo(true);
         EstateOverviewResult body = (EstateOverviewResult) result.structuredContent();
         assertThat(body.totals().clusters()).isEqualTo(1);
+        assertThat(body.totals().health().ok()).isEqualTo(1);
+        assertThat(body.environments()).extracting(EnvironmentRef::name).containsExactly("prod");
         ClusterRow shown = body.systems().getFirst().clusters().getFirst();
         assertThat(shown.rate().state()).isEqualTo(RateState.OK);
         assertThat(shown.rate().points()).isEmpty();

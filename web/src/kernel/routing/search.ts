@@ -1,3 +1,15 @@
+/**
+ * The search a route keeps without knowing its keys: string and number values stay, anything else (an array, an
+ * object, a boolean, a null) is dropped. The Dashboard's own parser, in its feature, validates the values.
+ */
+export function keepScalarParams(raw: Record<string, unknown>): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) out[key] = value;
+  }
+  return out;
+}
+
 /** A listing's navigable state: filter, sort and page live in the URL, not in local state (non-negotiable #9). */
 export interface ResourceSearch {
   q?: string;

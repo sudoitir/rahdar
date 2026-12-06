@@ -5,7 +5,9 @@ description: Query the messages across an Artemis cluster in SQL — including t
 
 # SQL Console
 
-![The SQL Console: a query across the subscriptions under ORDERS.*, its predicate pushed down to the brokers, and the rows found with each node's answer, one of them refused](/img/sql.png)
+SQL Console reads Artemis queues, Kafka topics and RabbitMQ streams; the message index is Artemis only. See [Features by system](/guide/supported-versions#features-by-system).
+
+![The SQL Console: a query across the subscriptions under ORDERS.*, its predicate pushed down to the brokers, each node's answer, and the rows found](/img/readme/sql-light.webp)
 
 The question an operator actually arrives with is *"where did order 4471 go?"*.
 Artemis cannot answer it. Its only server-side filter is a JMS selector, which

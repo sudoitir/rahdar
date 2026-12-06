@@ -165,6 +165,7 @@ CREATE TABLE cluster_kind (
     label_singular text NOT NULL,
     label_plural text NOT NULL,
     parent text,
+    metrics text[] DEFAULT '{}'::text[] NOT NULL,
     cluster_id uuid NOT NULL
 );
 

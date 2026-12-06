@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
@@ -152,7 +153,9 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         assertThat(row.subscriptions()).isEqualTo(3);
         assertThat(row.backlog().value()).isEqualTo(30);
         assertThat(row.backlog().accuracy()).isEqualTo(EstateAccuracy.EXACT);
-        assertThat(row.inFlight()).isEqualTo(6);
+        assertThat(row.inFlight().value()).isEqualTo(6);
+        assertThat(row.inFlight().accuracy()).isEqualTo(EstateAccuracy.EXACT);
+        assertThat(row.healthNotes()).isEmpty();
         assertThat(row.consumers()).isEqualTo(3);
         assertThat(row.freshness().state()).isEqualTo(FreshnessState.LIVE);
         assertThat(row.reachability()).isEqualTo(ClusterReach.ReachState.REACHABLE);
@@ -205,14 +208,71 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         assertThat(row.backlog().value()).isNull();
         assertThat(row.backlog().accuracy()).isEqualTo(EstateAccuracy.UNAVAILABLE);
         assertThat(row.backlog().reason()).isNotBlank();
-        assertThat(row.inFlight()).isNull();
+        assertThat(row.inFlight().value()).isNull();
+        assertThat(row.inFlight().accuracy()).isEqualTo(EstateAccuracy.UNAVAILABLE);
         assertThat(row.consumers()).isNull();
         assertThat(row.freshness().state()).isEqualTo(FreshnessState.UNAVAILABLE);
         assertThat(o.attention().items()).anySatisfy(i -> {
             assertThat(i.kind()).isEqualTo(AttentionKind.CLUSTER_UNREACHABLE);
             assertThat(i.clusterId()).isEqualTo(id);
+            assertThat(i.since()).isNotNull();
+            assertThat(i.sinceKind()).isEqualTo(SinceKind.FIRST_SEEN);
         });
+        assertThat(o.totals().health().unreachable()).isGreaterThanOrEqualTo(1);
         assertThat(o.partial()).isTrue();
+    }
+
+    @Test
+    void aClusterNamedLateInTheAlphabetIsKeptWhenTheCapCutsAndEveryClusterCutIsHealthy() {
+        int others = (int) clusters.count();
+        List<UUID> healthy = new ArrayList<>();
+        for (int i = 0; i < EstateOverviewService.MAX_CLUSTERS + 11 - others; i++) {
+            healthy.add(cluster("aa", true, "q", 1, 1));
+        }
+        UUID late = cluster("zz-never", false, "none", 0, 0);
+
+        Overview o = service.overview();
+
+        assertThat(o.totals().clusters()).isEqualTo(EstateOverviewService.MAX_CLUSTERS + 12);
+        assertThat(o.clustersTruncated()).isEqualTo(12);
+        assertThat(o.partialReasons()).contains("12 more clusters are not shown.");
+        assertThat(lists(o, late)).isTrue();
+        // Worst first: the unreachable cluster comes before every healthy one. Clusters other tests left in the shared
+        // database may be as bad and sort earlier by name, so its place is compared with the healthy ones only.
+        List<UUID> order = o.systems().stream()
+                .flatMap(s -> s.clusters().stream())
+                .map(c -> c.id())
+                .toList();
+        int firstHealthy = healthy.stream()
+                .mapToInt(order::indexOf)
+                .filter(i -> i >= 0)
+                .min()
+                .orElseThrow();
+        assertThat(order.indexOf(late)).isLessThan(firstHealthy);
+        long listed = o.systems().stream().mapToLong(s -> s.clusters().size()).sum();
+        assertThat(listed).isEqualTo(EstateOverviewService.MAX_CLUSTERS);
+        List<UUID> cut = healthy.stream().filter(id -> !lists(o, id)).toList();
+        assertThat(cut).hasSize(12);
+        // The totals count every visible cluster, the cut ones included; other tests' clusters may be in any state.
+        assertThat(o.totals().health().ok()).isGreaterThanOrEqualTo(healthy.size());
+        assertThat(o.totals().health().unreachable()).isGreaterThanOrEqualTo(1);
+        assertThat(o.totals().health().ok() + o.totals().health().unreachable())
+                .isLessThanOrEqualTo(EstateOverviewService.MAX_CLUSTERS + 12);
+    }
+
+    @Test
+    void theTotalsCoverEveryVisibleClusterAndNameWhatTheyLeaveOut() {
+        UUID id = cluster("totals", true, "orders", 2, 10);
+
+        Overview o = service.overview();
+
+        assertThat(o.totals().health().ok()).isGreaterThanOrEqualTo(1);
+        assertThat(o.totals().nodes().total()).isGreaterThanOrEqualTo(1);
+        assertThat(o.totals().nodes().reachable()).isGreaterThanOrEqualTo(1);
+        assertThat(o.totals().deadLetters().accuracy()).isNotNull();
+        assertThat(o.totals().firingAlerts().state()).isNotNull();
+        assertThat(o.environments()).isNotNull();
+        assertThat(lists(o, id)).isTrue();
     }
 
     @Test

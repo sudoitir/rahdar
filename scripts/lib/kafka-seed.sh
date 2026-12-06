@@ -9,7 +9,7 @@
 
 # Sets KAFKA_BOOTSTRAP (as Rahdar reaches the brokers), KAFKA_RF and the services the seed's tools run in.
 kafka_init() {
-  if $COMPOSE config --services 2>/dev/null | grep -qx kafka-1; then
+  if grep -qx kafka-1 <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
     KAFKA_BOOTSTRAP=kafka-1:9092,kafka-2:9092,kafka-3:9092
     KAFKA_RF=3
     KAFKA_A=kafka-1 KAFKA_B=kafka-2 KAFKA_C=kafka-3
@@ -29,25 +29,20 @@ kafka() { # tool args…, run in the first broker
 
 # Registers the cluster as "events" through Rahdar's API, replacing a previous registration of that name.
 kafka_register() {
-  local existing servers
-  existing=$(api GET "/clusters?size=500" | python3 -c 'import json,sys; print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["name"]=="events"), ""))')
-  if [ -n "$existing" ]; then
-    echo "removing the previous registration: $existing"
-    api DELETE "/clusters/$existing" >/dev/null
-  fi
+  local servers
   servers=$(printf '%s' "$KAFKA_BOOTSTRAP" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split(",")))')
   # A schema registry when the stack has one (compose.qa-registry.yaml). Without it the cluster registers with
   # none, which is the no-registry state the sweep captures.
   local registry=''
-  if $COMPOSE config --services 2>/dev/null | grep -qx apicurio; then
+  if grep -qx apicurio <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
     registry=', "registryKind": "confluent", "registryUrl": "http://apicurio:8080/apis/ccompat/v7"'
   fi
-  kafka_cluster=$(api POST /clusters -d "{
+  kafka_cluster=$(register_cluster events "{
     \"system\": \"kafka\",
     \"name\": \"events\",
     \"description\": \"Kafka — topics, consumer groups, a share group and a transaction left open\",
     \"connection\": {\"system\": \"kafka\", \"bootstrapServers\": $servers, \"securityProtocol\": \"PLAINTEXT\"$registry}
-  }" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+  }") || return 1
   echo "registered: $kafka_cluster"
 }
 

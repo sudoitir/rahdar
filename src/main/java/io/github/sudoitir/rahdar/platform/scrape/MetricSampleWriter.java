@@ -3,9 +3,11 @@ package io.github.sudoitir.rahdar.platform.scrape;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,7 +21,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Appends {@code metric_sample} rows for swept queues (ADR-0006 — Rahdar owns the
  * timeseries in Postgres). Six metrics per queue, stored once per {@link SampleGate#HEARTBEAT}
- * and never faster (ADR-0220), whether or not the value changed. Append-only, JDBC batch —
+ * and never faster (ADR-0220), whether or not the value changed. A metric the cluster's system does not declare is
+ * not stored: a counter it does not report would otherwise read as a flat zero. Append-only, JDBC batch —
  * the table is range-partitioned and insert-tuned. Its key is the lookup (cluster, subject,
  * metric, time), so a sample the key already holds is skipped.
  *
@@ -51,6 +54,7 @@ public class MetricSampleWriter {
     private final NamedParameterJdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final PartitionProvisioner partitions;
+    private final ClusterKinds kinds;
     private final Clock clock;
     private final SampleGate gate = new SampleGate();
 
@@ -124,6 +128,10 @@ public class MetricSampleWriter {
                     now,
                     r);
         }
+        Map<String, Boolean> declared = new HashMap<>();
+        params.removeIf(p -> !declared.computeIfAbsent(
+                p.getValue("clusterId") + "/" + p.getValue("metric"),
+                key -> kinds.reports((UUID) p.getValue("clusterId"), String.valueOf(p.getValue("metric")))));
         if (!params.isEmpty()) {
             write(INSERT, params.toArray(SqlParameterSource[]::new));
         }

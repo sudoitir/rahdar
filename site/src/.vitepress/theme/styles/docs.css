@@ -1,0 +1,165 @@
+/* The docs theme: the shared tokens mapped onto VitePress variables, and the Persian locale.
+ *
+ * ADR-0061 D1 chose the VitePress default theme so there would be less to own; nothing structural changes here.
+ * Logical properties throughout (`inline-start`, never `left`), per the project's eighth non-negotiable and
+ * because the RTL locale depends on it.
+ */
+
+:root {
+  --vp-c-brand-1: #0b7285;
+  --vp-c-brand-2: #0a6475;
+  --vp-c-brand-3: #095868;
+  --vp-c-brand-soft: rgba(11, 114, 133, 0.14);
+  --vp-button-brand-bg: #0b7285;
+  --vp-button-brand-hover-bg: #0a6475;
+  --vp-button-brand-active-bg: #095868;
+  --vp-button-brand-text: #f4feff;
+  --vp-button-brand-hover-text: #f4feff;
+  --vp-button-brand-active-text: #f4feff;
+
+  --vp-c-bg-alt: #f1f6f7;
+
+  --vp-font-family-base: var(--font-next);
+  --vp-font-family-mono: var(--font-mono);
+
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+.dark {
+  --vp-c-brand-1: #7ceaf5;
+  --vp-c-brand-2: #5fdde9;
+  --vp-c-brand-3: #22b8cf;
+  --vp-c-brand-soft: rgba(124, 234, 245, 0.14);
+  --vp-button-brand-bg: #22b8cf;
+  --vp-button-brand-hover-bg: #5fdde9;
+  --vp-button-brand-active-bg: #7ceaf5;
+  --vp-button-brand-text: #0b1418;
+  --vp-button-brand-hover-text: #0b1418;
+  --vp-button-brand-active-text: #0b1418;
+
+  --vp-c-bg: #0b1418;
+  --vp-c-bg-alt: #0f1a20;
+  --vp-c-bg-elv: #101d23;
+  --vp-c-bg-soft: #13222a;
+  --vp-c-divider: rgb(228 238 240 / 0.1);
+  --vp-c-gutter: #060b0e;
+}
+
+/* A screenshot on a docs page is evidence, not decoration: give it the frame that separates it from the page
+ * in both colour schemes, the radius and hairline of the home's frames. */
+.vp-doc img:not([src$='.svg']) {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+}
+
+/* ── The blog ─────────────────────────────────────────────────────────────
+ * A post reads like a docs page with a longer measure and quieter chrome; the index is a plain list. */
+.blog-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.blog-post .vp-doc h1 {
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.blog-post .vp-doc h2 {
+  margin-top: 40px;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.blog-post .vp-doc p,
+.blog-post .vp-doc li {
+  line-height: 1.7;
+}
+.blog-post .vp-doc img {
+  inline-size: 100%;
+  block-size: auto;
+}
+.blog-post .vp-doc blockquote {
+  border-inline-start: 2px solid var(--vp-c-brand-1);
+  margin: 20px 0;
+  padding-inline-start: 16px;
+}
+.vp-doc .blog-list {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 32px;
+}
+.vp-doc .blog-list li {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  max-inline-size: 68ch;
+}
+.blog-list time {
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.blog-list a {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--vp-c-text-1);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: color 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .blog-list a:hover {
+    color: var(--vp-c-brand-1);
+  }
+}
+.blog-list p {
+  margin: 0;
+  color: var(--vp-c-text-2);
+  line-height: 1.6;
+}
+
+/* ── Persian ──────────────────────────────────────────────────────────────
+ * `dir="rtl"` on <html> handles flow. What it does not handle is the script:
+ * the default stack has no Persian face, so `ی` and `ک` fall back to an Arabic
+ * form that a Persian reader reads as wrong rather than as foreign. */
+html[dir='rtl'] {
+  --vp-font-family-base: 'Vazirmatn', 'Noto Naskh Arabic', 'IRANSans', 'Tahoma', ui-sans-serif,
+    system-ui, sans-serif;
+  line-height: 1.9;
+}
+
+/* Code, commands, identifiers and URLs are LTR even inside Persian prose —
+ * a shell command mirrored into RTL is not a shell command. */
+html[dir='rtl'] .vp-doc code,
+html[dir='rtl'] .vp-doc pre,
+html[dir='rtl'] div[class*='language-'],
+html[dir='rtl'] .vp-code-group {
+  direction: ltr;
+  text-align: start;
+}
+
+html[dir='rtl'] .vp-doc table {
+  direction: rtl;
+}
+
+/* The default theme anchors these to the physical left. */
+html[dir='rtl'] .vp-doc blockquote {
+  border-inline-start: 2px solid var(--vp-c-divider);
+  border-inline-end: none;
+  padding-inline-start: 16px;
+  padding-inline-end: 0;
+}
+
+html[dir='rtl'] .vp-doc ul,
+html[dir='rtl'] .vp-doc ol {
+  padding-inline-start: 1.25rem;
+  padding-inline-end: 0;
+}

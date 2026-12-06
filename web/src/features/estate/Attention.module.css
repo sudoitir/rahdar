@@ -1,0 +1,25 @@
+.verdict {
+  margin: 0;
+  font-weight: 600;
+}
+
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--mantine-spacing-xs);
+}
+
+.env {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.since {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.more {
+  align-self: flex-start;
+}

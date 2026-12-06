@@ -8,6 +8,7 @@ import {
   gridProps,
   labelFormatter,
   mergeByTimestamp,
+  rangeGrid,
   timeAxisProps,
   yAxisProps,
 } from '../../kernel/metrics/axis.ts';
@@ -43,10 +44,13 @@ export function DepthChart({
 }>) {
   // Axis ticks and tooltips are formatted in the display zone (`app/timezone.ts`).
   useDisplayZone();
-  const data = mergeByTimestamp([
-    { name: 'depth', series },
-    { name: 'peak', series, field: 'peak' },
-  ]);
+  const data = mergeByTimestamp(
+    [
+      { name: 'depth', series },
+      { name: 'peak', series, field: 'peak' },
+    ],
+    { fill: rangeGrid(range, from, to) },
+  );
 
   return (
     <CompositeChart

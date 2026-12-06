@@ -137,6 +137,47 @@ class EstateControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theOverviewCarriesTheNewTotalsAndTheEnvironmentsOfWhatItLists() throws Exception {
+        mvc.perform(get("/api/v1/estate/overview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.health").exists())
+                .andExpect(jsonPath("$.totals.nodes.total").value(1))
+                .andExpect(jsonPath("$.totals.deadLetters.accuracy").exists())
+                .andExpect(jsonPath("$.totals.firingAlerts.state").value("OK"))
+                .andExpect(jsonPath("$.environments").isArray())
+                .andExpect(
+                        jsonPath("$.systems[0].clusters[0].inFlight.accuracy").exists())
+                .andExpect(jsonPath("$.systems[0].clusters[0].healthNotes").isArray());
+    }
+
+    @Test
+    void theSeriesDefaultsToAnHourAndNamesOnlyTheClustersTheUserMaySee() throws Exception {
+        mvc.perform(get("/api/v1/estate/series"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.range").value("1h"))
+                .andExpect(jsonPath("$.stepSeconds").value(60))
+                .andExpect(jsonPath("$.clusters").value(1))
+                .andExpect(jsonPath("$.metrics", hasSize(3)))
+                .andExpect(jsonPath("$.metrics[*].leftOut[*].cluster.id", not(hasItem(other.toString()))))
+                .andExpect(jsonPath("$.metrics[*].leftOut[*].cluster.id", not(hasItem(third.toString()))));
+    }
+
+    @Test
+    void aRangeIsReadAtItsOwnStep() throws Exception {
+        mvc.perform(get("/api/v1/estate/series").param("range", "6h"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.range").value("6h"))
+                .andExpect(jsonPath("$.stepSeconds").value(300));
+    }
+
+    @Test
+    void aRangeThatIsNotOfferedIsAProblemOfTypeRangeUnknown() throws Exception {
+        mvc.perform(get("/api/v1/estate/series").param("range", "3h"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://rahdar.dev/problems/range-unknown"));
+    }
+
+    @Test
     void findDoesNotRevealAClusterTheUserMayNotSee() throws Exception {
         mvc.perform(get("/api/v1/estate/find").param("q", "billing").param("kinds", "subscription"))
                 .andExpect(status().isOk())

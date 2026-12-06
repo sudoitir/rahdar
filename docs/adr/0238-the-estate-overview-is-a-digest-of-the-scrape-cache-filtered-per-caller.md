@@ -1,6 +1,6 @@
 # ADR-0238: The estate overview is a digest of the scrape cache, filtered per caller
 
-- **Status**: accepted
+- **Status**: accepted; decisions 1 and 4 superseded by [ADR-0245](0245-the-estate-charts-read-history-in-one-cached-per-caller-read.md)
 - **Date**: 2026-12-02
 - **Deciders**: Mahdi Amirabdollahi
 - **Change**: `openspec/changes/39-estate-dashboard`

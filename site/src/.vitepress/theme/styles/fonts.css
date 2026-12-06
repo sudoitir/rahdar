@@ -1,0 +1,24 @@
+/* Self-hosted, SIL OFL (public/fonts/OFL.txt). No third-party origin (ADR-0246). */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/atkinson-next.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Mono';
+  src: url('/fonts/atkinson-mono.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+/* The fallback is sized to the face, so the swap does not move the page. Measured from the font files (fontkit):
+ * the letter-frequency weighted advance of Atkinson Hyperlegible Next against Arial (Liberation Sans carries
+ * Arial's metrics), and the face's hhea ascent and descent over that scale. Re-measure when the face is replaced. */
+@font-face {
+  font-family: 'Atkinson Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans');
+  size-adjust: 99.12%;
+  ascent-override: 99.28%;
+  descent-override: 31.88%;
+  line-gap-override: 0%;
+}

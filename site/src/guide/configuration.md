@@ -189,6 +189,28 @@ Postgres owns configuration, users and the audit trail. The broker-derived
 tables — `subscription_snapshot`, `metric_sample` — are a **disposable cache**: losing
 them costs you history, never truth.
 
+## Reverse proxy
+
+The live UI stream is Server-Sent Events at `GET /api/v1/stream`, and a proxy in
+front of Rahdar **must not buffer it**:
+
+- nginx: `proxy_buffering off;` on that path
+- Apache: no output buffering on that path
+- Traefik: works as it is
+
+Without this the topology graph and the queue grid only update on the 5-second
+poll, which looks like a product that is barely alive.
+
+A resource is addressed by its id in one URL segment, so a name that holds a slash
+or a percent sign arrives as `%2F` or `%25`
+(`/api/v1/clusters/…/resources/artemis.queue/orders%252Feu`). The proxy must pass
+those through as they came, or such a resource cannot be reached:
+
+- nginx: `proxy_pass` **without** a URI part (`proxy_pass http://rahdar:8080;`, not
+  `http://rahdar:8080/`), which forwards the request line unchanged
+- Apache: `AllowEncodedSlashes NoDecode` and `ProxyPass … nocanon`
+- HAProxy and Traefik: work as they are
+
 ## Monitoring
 
 `/actuator/prometheus` exports Rahdar's own health and its load on each broker, and OTLP export

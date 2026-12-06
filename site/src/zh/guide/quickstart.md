@@ -1,13 +1,34 @@
 ---
 title: 快速开始
-description: 用已发布的镜像运行 Rahdar 与它的 Postgres，注册第一个集群并登录。
+description: 用已发布的镜像运行 Rahdar 与它的 Postgres，登录，并注册第一个 Kafka、RabbitMQ 或 Artemis 集群。
 ---
 
 # 快速开始
 
-Rahdar 需要两样东西：一个 PostgreSQL 数据库，以及能够访问你的 Broker 管理端点的网络连通性。你的 Artemis 集群本来就存在，通过界面注册即可——这里没有任何东西会启动一个 Broker。
+Rahdar 需要两样东西：一个 PostgreSQL 数据库，以及能够访问你的 Broker 管理端点的网络连通性。你的 Kafka、RabbitMQ 与 Artemis 集群本来就存在，通过界面注册即可，这里没有任何东西会启动一个 Broker。
 
-## 从克隆仓库开始，使用 `just`
+## 运行
+
+用已发布的镜像运行 Rahdar 与它的 Postgres：
+
+```bash
+base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
+mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres
+curl -sO "$base/compose.prod.yaml"
+for f in postgresql.conf 10-pg-stat-statements.sql; do curl -s "${base%/compose}/postgres/$f" -o "../postgres/$f"; done
+curl -s "$base/.env.example" | sed \
+  -e "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -base64 32)|" \
+  -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" > .env
+docker compose -f compose.prod.yaml --env-file .env up -d
+docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
+```
+
+打开 <http://localhost:8080>，以 `admin` 登录，密码就是最后一行打印出来的那个。它只显示一次：首次登录时你会自己设置密码，并设置两步验证（admin 角色要求）。
+
+Postgres 以它自己的用户而不是你的用户读取 `postgresql.conf` 与 SQL 文件。如果你的 umask 让新文件只有所有者可读（`077`），它会以 `could not open configuration file … Permission denied` 停止：运行 `chmod a+r ../postgres/*` 后重新启动即可。`just up` 会替你做这件事。
+
+<details>
+<summary>从克隆的仓库用 <code>just</code>，或针对你自己的 Postgres 直接跑一个容器</summary>
 
 [`just`](https://github.com/casey/just#packages) 是本仓库使用的任务运行器。单独执行 `just` 会分组列出全部任务。
 
@@ -16,22 +37,9 @@ git clone https://github.com/sudoitir/rahdar && cd rahdar
 just up
 ```
 
-`just up` 会先执行 `just setup`：在干净的检出上，它会写入 `deploy/compose/.env`，其中包含随机生成的 `SECRET_KEY` 与 `DB_PASSWORD`，并把 `RAHDAR_IMAGE` 固定到最新的发布标签。随后启动两个 Rahdar 副本、HAProxy 与 Postgres 并等待其就绪（`just up-single` 只启动一个副本，不含负载均衡）。打开 <http://localhost:8080>。
+`just up` 会先执行 `just setup`：在干净的检出上，它会写入 `deploy/compose/.env`，其中包含随机生成的 `SECRET_KEY` 与 `DB_PASSWORD`，并把 `RAHDAR_IMAGE` 固定到最新的发布标签。随后启动两个 Rahdar 副本、HAProxy 与 Postgres 并等待其就绪（`just up-single` 只启动一个副本，不含负载均衡）。之后再次运行 `just setup` 即可把版本固定向前推进。
 
-之后再次运行 `just setup` 即可把版本固定向前推进。
-
-## 不使用 `just`
-
-```bash
-base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
-mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres
-curl -sO "$base/compose.prod.yaml"
-for f in postgresql.conf 10-pg-stat-statements.sql; do curl -s "${base%/compose}/postgres/$f" -o "../postgres/$f"; done
-curl -s "$base/.env.example" -o .env   # 然后按"配置"一节编辑它
-docker compose -f compose.prod.yaml --env-file .env up -d
-```
-
-或者，针对你已有的 Postgres 直接跑一个容器：
+针对你已有的 Postgres 直接跑一个容器：
 
 ```bash
 docker run -p 8080:8080 \
@@ -39,18 +47,16 @@ docker run -p 8080:8080 \
   -e RAHDAR_DB_USER=rahdar \
   -e RAHDAR_DB_PASSWORD=... \
   -e RAHDAR_SECRET_KEY="$(openssl rand -base64 32)" \
-  sudoit1/rahdar:dev
+  sudoit1/rahdar:latest
 ```
+
+</details>
 
 ## 首次登录
 
-用户名是 `admin`。针对空数据库的首次运行会生成密码，并**仅打印一次**到容器日志：
+用户名是 `admin`。针对空数据库的首次运行会生成密码，并**仅打印一次**到容器日志。再运行一次上面代码块的最后一条命令就能读到它。
 
-```bash
-docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
-```
-
-首次登录时会强制你设置新密码。如果在修改之前弄丢了这个初始密码，唯一的恢复办法是直接在 Postgres 中重置对应行——目前还没有找回密码的流程。
+首次登录时会强制你设置新密码。如果在修改之前弄丢了这个初始密码，唯一的恢复办法是直接在 Postgres 中重置对应行，目前还没有找回密码的流程。
 
 内置的 **ADMIN** 角色要求两步验证，所以设置好新密码后，Rahdar 会马上让你设置验证器应用（扫描二维码，再输入一个验证码确认）或通行密钥（passkey），并**仅显示一次**十个一次性恢复码。请妥善保存：设备丢失时，它们是你重新登录的办法。之后每次登录都会先要密码，再要一个验证码。
 
@@ -74,34 +80,17 @@ Bootstrap 服务器可能已经应答，而某个 Broker 通告了 Rahdar 无法
 
 Kafka 集群只能注册一次，以其 Broker 报告的集群 id 为准。如果检查发现该集群已经注册（即使名称不同），会给出指向它的链接，且 **Register cluster** 保持禁用。
 
+### RabbitMQ
+
+管理 URL、可选的 AMQP 端点与账号见 [RabbitMQ](/guide/rabbitmq#register-a-cluster)（英文）。
+
 ### Apache Artemis
 
-只需提供一个种子节点的管理端点及其凭据；拓扑中的其余部分会从 Broker 自身发现。要提供多个种子，可在同一输入框中用逗号、空格或换行分隔多个 URL，每一个都会按 Rahdar 实际使用的形式显示出来。
-
-如果某项能力缺失——Core 客户端不可达，或某个管理操作未暴露——Rahdar 会告诉你缺的是哪一项，并给出可以启用它的确切 `broker.xml` 片段，而不是把功能藏起来。
-
-## 部署在反向代理之后
-
-界面的实时流是 `GET /api/v1/stream` 上的 Server-Sent Events，Rahdar 前面的代理**绝不能对它做缓冲**：
-
-- nginx —— 对该路径设置 `proxy_buffering off;`
-- Apache —— 对该路径关闭输出缓冲
-- Traefik —— 无需改动即可工作
-
-否则拓扑图和队列表格只会在 5 秒轮询时更新，看起来就像一个半死不活的产品。
-
-资源在一个 URL 段中以其 id 寻址，因此包含斜杠或百分号的名称会以 `%2F` 或 `%25` 到达
-（`/api/v1/clusters/…/resources/artemis.queue/orders%252Feu`）。代理必须原样转发这些内容，
-否则无法访问这类资源：
-
-- nginx —— `proxy_pass` **不带** URI 部分（`proxy_pass http://rahdar:8080;`，而不是
-  `http://rahdar:8080/`），这样请求行会原样转发
-- Apache —— `AllowEncodedSlashes NoDecode` 与 `ProxyPass … nocanon`
-- HAProxy 与 Traefik —— 无需改动即可工作
+只需提供一个 Broker 的管理 URL。注册方式，以及首次启动时报告的能力缺口，见 [Apache Artemis](/guide/artemis#register-a-cluster)（英文）。
 
 ## 先拿一次性的 Broker 试试
 
-如果你想在把它接到任何真实系统之前先看看效果，仓库自带一套开发栈：从源码构建 Rahdar，启动两对真实的 Artemis 主备节点，并灌入看起来像真实生产环境的流量——包括一个没有消费者、堆积持续增长的地址，一份真实的死信积压，以及一个被停掉的节点。
+如果你想在把它接到任何真实系统之前先看看效果，仓库自带一套开发栈。它**从源码构建 Rahdar**，并且**只启动 Artemis 主备节点对**：两对真实的主备节点，灌入看起来像真实生产环境的流量，包括一个没有消费者、堆积持续增长的地址，一份真实的死信积压，以及一个被停掉的节点。它不会启动 Kafka 或 RabbitMQ 集群。
 
 ```bash
 just dev-up                          # Postgres + 一对 Artemis + Rahdar
@@ -110,11 +99,11 @@ ADMIN_PASSWORD=… just demo           # 第二对节点，加上真实流量
 
 `just dev-up` 打印的密码是一次性的。第一次运行时，种子脚本需要 `NEW_ADMIN_PASSWORD=…`（你选的新密码），它会替你改掉密码，并为 `admin` 设置其角色所要求的验证器应用，然后打印 `ADMIN_TOTP_SECRET`。之后再运行（包括 `just shots`）需要把 `ADMIN_PASSWORD` 设为新密码，并把 `ADMIN_TOTP_SECRET` 设为该密钥。
 
-这套种子脚本不会直接写 `metric_sample` 或 `subscription_snapshot`——流量是通过 Broker 自带的 CLI 真实生产与消费的，所以图表是测量结果，而不是编造的。
+这套种子脚本不会直接写 `metric_sample` 或 `subscription_snapshot`：流量是通过 Broker 自带的 CLI 真实生产与消费的，所以图表是测量结果，而不是编造的。
 
 ## 接下来
 
-- [配置](/zh/guide/configuration)——它读取的每一个变量
-- [Broker 配置](/zh/guide/broker-configuration)——声明集群应当运行什么，并关闭首次启动时报告的能力缺口
-- [SQL 控制台](/zh/guide/sql-console)——提出一个跨队列的问题
-- [MCP 服务器](/zh/guide/mcp)——把同样的能力交给助手
+- [配置](/guide/configuration)（英文）：它读取的每一个变量，以及反向代理需要什么
+- [Broker 配置](/guide/broker-configuration)（英文）：声明 Artemis 集群应当运行什么，并关闭首次启动时报告的能力缺口
+- [SQL 控制台](/guide/sql-console)（英文）：提出一个跨队列的问题
+- [MCP 服务器](/guide/mcp)（英文）：把同样的能力交给助手

@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth.Level;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth.Notes;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealthEvaluator;
 import io.github.sudoitir.rahdar.platform.clusters.LogicalNode;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
@@ -84,7 +85,7 @@ class KafkaHealth implements ClusterHealthEvaluator {
     /** The verdict for what the driver described; separate from the read so it is tested on its own. */
     static ClusterHealth judge(
             UUID clusterId, Partial<List<NodeDescription>> described, OptionalLong offline, boolean tried) {
-        List<String> notes = new ArrayList<>();
+        Notes notes = new Notes();
         List<String> serving = new ArrayList<>();
         Level level = Level.OK;
         boolean behind = false;
@@ -98,7 +99,7 @@ class KafkaHealth implements ClusterHealthEvaluator {
             leader |= effect.leader();
             behind |= effect.behind();
             level = worst(level, effect.level());
-            notes.addAll(effect.notes());
+            effect.notes().forEach(notes::degraded);
             if (effect.serving() != null) {
                 serving.add(effect.serving());
             }
@@ -106,7 +107,7 @@ class KafkaHealth implements ClusterHealthEvaluator {
         level = noteFailures(described, notes, level);
         level = noteBrokers(brokers, voters, leader, notes, level);
         level = noteOffline(offline, tried, notes, level);
-        return verdict(clusterId, level, serving, notes, behind);
+        return verdict(clusterId, level, serving, notes.ordered(), behind);
     }
 
     private record NodeEffect(
@@ -174,9 +175,9 @@ class KafkaHealth implements ClusterHealthEvaluator {
         return expected.equals(type) && condition.status() == status;
     }
 
-    private static Level noteFailures(Partial<List<NodeDescription>> described, List<String> notes, Level level) {
+    private static Level noteFailures(Partial<List<NodeDescription>> described, Notes notes, Level level) {
         described.failures().forEach((node, failure) -> {
-            notes.add("Node " + node.value() + " is unreachable: " + failure.getMessage());
+            notes.degraded("Node " + node.value() + " is unreachable: " + failure.getMessage());
         });
         if (!described.failures().isEmpty()) {
             return worst(level, Level.DEGRADED);
@@ -184,31 +185,32 @@ class KafkaHealth implements ClusterHealthEvaluator {
         return level;
     }
 
-    private static Level noteBrokers(int brokers, int voters, boolean leader, List<String> notes, Level level) {
+    private static Level noteBrokers(int brokers, int voters, boolean leader, Notes notes, Level level) {
         if (brokers == 0) {
             level = Level.CRITICAL;
-            notes.add("No broker answered.");
+            notes.critical("No broker answered.");
         }
         if (voters == 0) {
-            notes.add("The controller quorum cannot be read (a ZooKeeper-mode cluster has none to read), so it is not"
-                    + " counted as healthy.");
+            notes.unread(
+                    "The controller quorum cannot be read (a ZooKeeper-mode cluster has none to read), so it is not"
+                            + " counted as healthy.");
         } else if (!leader) {
             level = Level.CRITICAL;
-            notes.add("The controller quorum has no leader.");
+            notes.critical("The controller quorum has no leader.");
         }
         return level;
     }
 
-    private static Level noteOffline(OptionalLong offline, boolean tried, List<String> notes, Level level) {
+    private static Level noteOffline(OptionalLong offline, boolean tried, Notes notes, Level level) {
         if (offline.isPresent() && offline.getAsLong() > 0) {
-            notes.add(offline.getAsLong()
+            notes.critical(offline.getAsLong()
                     + " partitions have no leader, so their records can be neither read nor written.");
             return Level.CRITICAL;
         }
         if (offline.isEmpty() && !tried) {
-            notes.add("The partitions have not been sampled yet, so offline partitions are not ruled out.");
+            notes.unread("The partitions have not been sampled yet, so offline partitions are not ruled out.");
         } else if (offline.isEmpty()) {
-            notes.add("The partitions' leaders could not be read, so offline partitions are not ruled out.");
+            notes.unread("The partitions' leaders could not be read, so offline partitions are not ruled out.");
         }
         return level;
     }

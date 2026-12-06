@@ -69,12 +69,14 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
             environmentId: null,
             health: 'UNKNOWN',
             healthCause: 'No broker has answered.',
+            healthNotes: ['No broker has answered.'],
+            healthNotesTruncated: 0,
             reachability: 'NEVER_CONTACTED',
             lastSeenAt: null,
             freshness: { asOf: null, state: 'UNAVAILABLE', reason: 'Nothing has been read from this cluster.' },
             nodes: { total: 3, reachable: 0 },
             backlog: { value: null, accuracy: 'UNAVAILABLE', reason: 'The cluster has never answered.' },
-            inFlight: null,
+            inFlight: { value: null, accuracy: 'UNAVAILABLE', reason: 'The cluster has never answered.' },
             consumers: null,
             subscriptions: 0,
             rate: {
@@ -1349,8 +1351,15 @@ const showRun = (page: Page, over: Record<string, unknown>) =>
 
 /** Opens a dead-letter topic's Re-drive dialog and takes its preview, answered with `run`. */
 async function redriveWith(page: Page, run: Record<string, unknown>) {
+  // A re-drive stays on the cluster of the page: the stub's placeholder id would read as "another cluster".
+  const cluster = /\/clusters\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1];
+  const here = (end: unknown) => ({ ...(end as Record<string, unknown>), ...(cluster ? { clusterId: cluster } : {}) });
   await stubGet(page, /\/dead-letters$/, DEAD_LETTERS);
-  await stubCall(page, 'POST', /\/transfers\/preview$/, 201, run);
+  await stubCall(page, 'POST', /\/transfers\/preview$/, 201, {
+    ...run,
+    source: here(run.source),
+    target: here(run.target),
+  });
   await page.getByRole('button', { name: 'Re-drive orders.dlt' }).click();
   await dialogOf(page).waitFor();
   await press(page, 'Preview');

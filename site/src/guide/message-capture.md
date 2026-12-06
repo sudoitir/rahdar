@@ -5,6 +5,8 @@ description: Capture every message an address routes into a Rahdar-owned, ring-b
 
 # Message capture
 
+Message capture is an Artemis feature. See [Features by system](/guide/supported-versions#features-by-system).
+
 The live tail and the message index both answer a weaker question than they look
 like they answer. Both **poll**: they browse a queue every few seconds and record
 what was sitting on it at that instant. A queue that drains faster than the

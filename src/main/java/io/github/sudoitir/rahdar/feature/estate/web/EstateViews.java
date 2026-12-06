@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.estate.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.feature.estate.EstateRange;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
@@ -46,7 +47,26 @@ public final class EstateViews {
         INSUFFICIENT,
         /** The caller does not read every subscription of the cluster. */
         RESTRICTED,
-        UNAVAILABLE
+        UNAVAILABLE,
+        /** The cluster's system does not report messages added; the reason names it. Never a flat zero line. */
+        NOT_REPORTED
+    }
+
+    /** What the firing alerts total can say. */
+    public enum FiringState {
+        OK,
+        /** Alerting is turned off in this installation. */
+        OFF,
+        /** The caller reads no alerts, or they could not be read; the reason says which. */
+        WITHHELD
+    }
+
+    /** How a finding's {@code since} was learnt. */
+    public enum SinceKind {
+        /** A recorded start, such as when an alert began firing. */
+        EXACT,
+        /** When this server first saw the current level: a lower bound that resets on a restart. */
+        FIRST_SEEN
     }
 
     /** Whether a cluster has dead-letter destinations to count. */
@@ -80,13 +100,48 @@ public final class EstateViews {
             @Schema(nullable = true, description = "Why the figure is an estimate or unavailable.")
             String reason) {}
 
+    /** How many of the visible clusters are at each level; unreachable clusters are counted only there. */
+    public record HealthCounts(
+            @Schema(requiredMode = REQUIRED) int ok,
+            @Schema(requiredMode = REQUIRED) int degraded,
+            @Schema(requiredMode = REQUIRED) int critical,
+            @Schema(requiredMode = REQUIRED) int unknown,
+            @Schema(requiredMode = REQUIRED) int unreachable) {}
+
+    /** Nodes across the visible clusters. */
+    public record NodeTotals(
+            @Schema(requiredMode = REQUIRED) int total,
+            @Schema(requiredMode = REQUIRED) int reachable,
+            @Schema(requiredMode = REQUIRED) EstateAccuracy accuracy,
+            @Schema(nullable = true) String reason) {}
+
+    /** Open firing alerts across what the caller may read, the installation's own included. */
+    public record FiringTotal(
+            @Schema(requiredMode = REQUIRED) FiringState state,
+
+            @Schema(nullable = true, description = "Null unless the state is OK.")
+            Long count,
+
+            @Schema(nullable = true, description = "How many clusters have at least one; null unless the state is OK.")
+            Integer clusters,
+
+            @Schema(nullable = true) String reason) {}
+
     public record Totals(
             @Schema(requiredMode = REQUIRED, description = "The clusters the caller may see.")
             int clusters,
 
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Over every cluster the caller may see, not only the rows listed.")
+            HealthCounts health,
+
+            @Schema(requiredMode = REQUIRED) NodeTotals nodes,
             @Schema(requiredMode = REQUIRED) Measure backlog,
             @Schema(requiredMode = REQUIRED) Measure inFlight,
-            @Schema(requiredMode = REQUIRED) Measure consumers) {}
+            @Schema(requiredMode = REQUIRED) Measure consumers,
+            @Schema(requiredMode = REQUIRED) Measure deadLetters,
+            @Schema(requiredMode = REQUIRED) FiringTotal firingAlerts) {}
 
     public record Freshness(
             @Schema(nullable = true, description = "When the cache was last written.")
@@ -122,13 +177,30 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(nullable = true) UUID environmentId,
             @Schema(requiredMode = REQUIRED) ClusterHealth.Level health,
-            @Schema(nullable = true) String healthCause,
+
+            @Schema(nullable = true, description = "The first of the health notes.")
+            String healthCause,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Why the cluster is not healthy, most severe first; at most five, empty when healthy.")
+            List<String> healthNotes,
+
+            @Schema(requiredMode = REQUIRED, description = "How many more notes there were than the list holds.")
+            int healthNotesTruncated,
+
             @Schema(requiredMode = REQUIRED) ClusterReach.ReachState reachability,
             @Schema(nullable = true) Instant lastSeenAt,
             @Schema(requiredMode = REQUIRED) Freshness freshness,
             @Schema(requiredMode = REQUIRED) NodeCount nodes,
             @Schema(requiredMode = REQUIRED) Measure backlog,
-            @Schema(nullable = true) Long inFlight,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Unavailable with a reason where the system does not report it.")
+            Measure inFlight,
+
             @Schema(nullable = true) Long consumers,
 
             @Schema(requiredMode = REQUIRED, description = "The subscriptions the caller may read.")
@@ -149,6 +221,8 @@ public final class EstateViews {
                 r.environmentId(),
                 r.health(),
                 r.healthCause(),
+                r.healthNotes(),
+                r.healthNotesTruncated(),
                 r.reachability(),
                 r.lastSeenAt(),
                 r.freshness(),
@@ -192,6 +266,10 @@ public final class EstateViews {
             String words,
 
             @Schema(nullable = true) Instant since,
+
+            @Schema(nullable = true, description = "How `since` was learnt; null when `since` is.")
+            SinceKind sinceKind,
+
             @Schema(requiredMode = REQUIRED) Target target) {}
 
     public record Attention(
@@ -246,6 +324,11 @@ public final class EstateViews {
             @Schema(nullable = true) String reason,
             @Schema(requiredMode = REQUIRED) List<RecentChange> items) {}
 
+    /** An environment a listed cluster lives in. */
+    public record EnvironmentRef(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) String name) {}
+
     public record Overview(
             @Schema(requiredMode = REQUIRED) Instant asOf,
 
@@ -261,6 +344,9 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED, description = "Clusters beyond the 200 rows.")
             int clustersTruncated,
 
+            @Schema(requiredMode = REQUIRED, description = "The environments of the clusters listed.")
+            List<EnvironmentRef> environments,
+
             @Schema(requiredMode = REQUIRED) Attention attention,
             @Schema(requiredMode = REQUIRED) TopBacklogs topBacklogs,
             @Schema(requiredMode = REQUIRED) Stalled stalled,
@@ -275,6 +361,104 @@ public final class EstateViews {
                     requiredMode = REQUIRED,
                     description = "False when consumer health is turned off: no stalled subscription is listed.")
             boolean consumerHealthEnabled) {}
+
+    /** Whether a series is a rate or a gauge. */
+    public enum SeriesKind {
+        RATE,
+        GAUGE
+    }
+
+    /** Why a cluster is not in a series. */
+    public enum LeftOutCause {
+        /** The caller reads only some of the cluster's subscriptions. */
+        WITHHELD,
+        /** The cluster's system does not report the metric. */
+        NOT_REPORTED,
+        /** The cluster has no sample in the window. */
+        NO_SAMPLES,
+        /** The history could not be read. */
+        UNREADABLE,
+        /** The cluster is beyond the 200 the estate lists. */
+        BEYOND_LIMIT
+    }
+
+    /** One bucket. A bucket with nothing behind it is absent, never zero. */
+    public record SeriesPoint(
+            @Schema(requiredMode = REQUIRED) Instant ts,
+            @Schema(requiredMode = REQUIRED) double value) {}
+
+    public record ClusterSeries(
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+
+            @Schema(requiredMode = REQUIRED, description = "The mean over the buckets that have a value.")
+            double mean,
+
+            @Schema(requiredMode = REQUIRED) List<SeriesPoint> points) {}
+
+    public record OthersSeries(
+            @Schema(requiredMode = REQUIRED, description = "How many clusters are summed here.")
+            int clusters,
+
+            @Schema(requiredMode = REQUIRED) List<SeriesPoint> points) {}
+
+    public record LeftOut(
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+            @Schema(requiredMode = REQUIRED) LeftOutCause cause,
+            @Schema(requiredMode = REQUIRED) String reason) {}
+
+    public record EstateMetricSeries(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The metric's name, as the cluster metrics name it.",
+                    allowableValues = {"openbroker.enqueued", "openbroker.acknowledged", "openbroker.backlog"})
+            String metric,
+
+            @Schema(requiredMode = REQUIRED) SeriesKind kind,
+            @Schema(requiredMode = REQUIRED) String unit,
+            @Schema(requiredMode = REQUIRED) EstateAccuracy accuracy,
+            @Schema(nullable = true) String reason,
+
+            @Schema(requiredMode = REQUIRED, description = "The sum over the clusters included, per bucket.")
+            List<SeriesPoint> total,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The same sum over the window before this one, at its own times.")
+            List<SeriesPoint> previous,
+
+            @Schema(requiredMode = REQUIRED, description = "The share of this window's buckets that hold a value.")
+            double coverage,
+
+            @Schema(requiredMode = REQUIRED, description = "The share of the previous window's buckets that do.")
+            double previousCoverage,
+
+            @Schema(requiredMode = REQUIRED, description = "At most five clusters, by mean, largest first.")
+            List<ClusterSeries> top,
+
+            @Schema(nullable = true, description = "The other included clusters, summed; null when there are none.")
+            OthersSeries others,
+
+            @Schema(requiredMode = REQUIRED, description = "At most twenty clusters left out, and why.")
+            List<LeftOut> leftOut,
+
+            @Schema(requiredMode = REQUIRED, description = "How many more were left out than the list holds.")
+            int leftOutTruncated) {}
+
+    public record EstateSeries(
+            @Schema(requiredMode = REQUIRED) EstateRange range,
+            @Schema(requiredMode = REQUIRED) Instant from,
+
+            @Schema(requiredMode = REQUIRED, description = "The end of the newest complete bucket.")
+            Instant to,
+
+            @Schema(requiredMode = REQUIRED) int stepSeconds,
+            @Schema(requiredMode = REQUIRED) boolean adjusted,
+            @Schema(nullable = true) String adjustedReason,
+
+            @Schema(requiredMode = REQUIRED, description = "The clusters the series considered.")
+            int clusters,
+
+            @Schema(requiredMode = REQUIRED) List<EstateMetricSeries> metrics) {}
 
     public record FindItem(
             @Schema(

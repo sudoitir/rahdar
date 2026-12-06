@@ -32,7 +32,7 @@ LOAD_BROKER_HEAP=${LOAD_BROKER_HEAP:-256}
 # installation's, never less.
 LOAD_TIER_C=${LOAD_TIER_C:-15s}
 export LOAD_TIER_C
-LOAD_RUNTIME_IMAGE=${LOAD_RUNTIME_IMAGE:-sudoit1/rahdar:dev}
+LOAD_RUNTIME_IMAGE=${LOAD_RUNTIME_IMAGE:-sudoit1/rahdar:nightly}
 out=$root/load/target
 stack=$out/stack
 project=rahdar-load

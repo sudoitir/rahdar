@@ -2,10 +2,12 @@ package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
-import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.StalledRow;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.SubscriptionRow;
+import io.github.sudoitir.rahdar.feature.estate.EstateScope.Firing;
+import io.github.sudoitir.rahdar.feature.estate.EstateScope.Scope;
+import io.github.sudoitir.rahdar.feature.estate.EstateScope.Standing;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Attention;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionKind;
@@ -13,18 +15,24 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ChangesState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetters;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EnvironmentRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateClusterRef;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringTotal;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.HealthCounts;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Measure;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodeCount;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodeTotals;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Overview;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RecentChange;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RecentChanges;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Stalled;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.StalledSubscription;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SystemGroup;
@@ -43,26 +51,22 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
-import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -81,7 +85,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class EstateOverviewService {
 
-    static final int MAX_CLUSTERS = 200;
+    static final int MAX_CLUSTERS = EstateScope.MAX_CLUSTERS;
     static final int MAX_ATTENTION = 50;
     static final int MAX_TOP_BACKLOGS = 10;
     static final int MAX_STALLED = 10;
@@ -91,8 +95,8 @@ public class EstateOverviewService {
     private static final String SEVERITY_WARNING = "warning";
     private static final String SEVERITY_INFO = "info";
 
-    private final ClusterDirectory directory;
-    private final EstateDigests digests;
+    private final EstateScope estate;
+    private final ClusterEnvironmentIndex environments;
     private final PermissionResolver permissions;
     private final ClusterAccessGuard clusterAccess;
     private final ObjectProvider<AlertService> alerts;
@@ -111,18 +115,15 @@ public class EstateOverviewService {
             String backlogNote) {}
 
     public Overview overview() {
-        List<RegisteredCluster> registered = directory.clusters();
-        digests.retainOnly(registered.stream().map(RegisteredCluster::getId).toList());
-        List<RegisteredCluster> visible = registered.stream()
-                .filter(c -> permissions.canSeeCluster(c.getId()))
-                .sorted(Comparator.comparing(RegisteredCluster::getName, String.CASE_INSENSITIVE_ORDER))
-                .toList();
-        List<RegisteredCluster> shown = visible.size() > MAX_CLUSTERS ? visible.subList(0, MAX_CLUSTERS) : visible;
-        int truncatedClusters = visible.size() - shown.size();
-
+        Scope scope = estate.scope();
+        Firing firing = scope.firing();
         List<String> partial = new ArrayList<>();
-        Map<UUID, Integer> firing = firingByCluster(partial);
-        List<Seen> seen = digestsOf(shown).stream().map(d -> see(d, firing)).toList();
+        if (firing.failed()) {
+            partial.add("Firing alerts could not be read.");
+        }
+        List<Seen> seen =
+                scope.shown().stream().map(d -> see(d, firing.byCluster())).toList();
+        int truncatedClusters = scope.cut().size();
 
         Map<String, List<ClusterRow>> bySystem = new LinkedHashMap<>();
         Map<String, SystemView> systems = new LinkedHashMap<>();
@@ -140,7 +141,7 @@ public class EstateOverviewService {
         if (truncatedClusters > 0) {
             partial.add(truncatedClusters + " more clusters are not shown.");
         }
-        Totals totals = totals(visible.size(), seen, truncatedClusters);
+        Totals totals = totals(scope, seen, truncatedClusters);
         Attention attention = attention(seen, firing, partial);
         RecentChanges changes = recentChanges(seen, partial);
         return new Overview(
@@ -150,6 +151,7 @@ public class EstateOverviewService {
                 totals,
                 groups,
                 truncatedClusters,
+                environments(seen),
                 attention,
                 topBacklogs(seen),
                 stalled(seen),
@@ -158,19 +160,16 @@ public class EstateOverviewService {
                 consumerHealth.getIfAvailable() != null);
     }
 
-    // ---- digests ----------------------------------------------------------------------------
-
-    /** The digests of these clusters, built side by side when they are not yet kept. */
-    private List<Digest> digestsOf(List<RegisteredCluster> clusters) {
-        if (clusters.size() <= 1) {
-            return clusters.stream().map(digests::of).toList();
-        }
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<CompletableFuture<Digest>> futures = clusters.stream()
-                    .map(c -> CompletableFuture.supplyAsync(() -> digests.of(c), pool))
-                    .toList();
-            return futures.stream().map(CompletableFuture::join).toList();
-        }
+    /** The environments the listed clusters live in, named for any caller who sees the cluster. */
+    private List<EnvironmentRef> environments(List<Seen> seen) {
+        Set<UUID> ids = seen.stream()
+                .map(s -> s.digest().environmentId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return environments.environmentNames(ids).entrySet().stream()
+                .map(e -> new EnvironmentRef(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparing(EnvironmentRef::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     // ---- one cluster, for this caller ------------------------------------------------------------
@@ -229,7 +228,7 @@ public class EstateOverviewService {
         } else {
             backlogMeasure = new Measure(backlog, EstateAccuracy.EXACT, null);
         }
-        long inFlight = readable.stream().mapToLong(SubscriptionRow::delivering).sum();
+        Measure inFlight = inFlight(d, readable, freshness, figures);
         long consumers = readable.stream().mapToLong(SubscriptionRow::consumers).sum();
 
         boolean alertsOn = alerts.getIfAvailable() != null;
@@ -240,18 +239,38 @@ public class EstateOverviewService {
                 d.environmentId(),
                 d.health(),
                 d.healthCause(),
+                d.healthNotes(),
+                d.healthNotesTruncated(),
                 d.reach().state(),
                 d.reach().lastSeenAt(),
                 freshness,
                 new NodeCount(d.reach().nodes(), d.reach().reachable()),
                 backlogMeasure,
-                figures ? inFlight : null,
+                inFlight,
                 figures ? consumers : null,
                 figures ? readable.size() : 0,
                 rate(d, filter, figures),
                 deadLetters(d, readableRaw, destinations, figures),
                 alertReader && alertsOn ? firing.getOrDefault(id, 0) : null);
         return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
+    }
+
+    /** In flight for the readable subscriptions, or why there is none: unread, or never reported by the system. */
+    private static Measure inFlight(Digest d, List<SubscriptionRow> readable, Freshness freshness, boolean figures) {
+        if (!figures) {
+            return new Measure(null, EstateAccuracy.UNAVAILABLE, freshness.reason());
+        }
+        if (!d.reportsInFlight()) {
+            return new Measure(null, EstateAccuracy.UNAVAILABLE, notReported(d));
+        }
+        long sum = readable.stream().mapToLong(SubscriptionRow::delivering).sum();
+        return freshness.state() == FreshnessState.STALE
+                ? new Measure(sum, EstateAccuracy.ESTIMATE, freshness.reason())
+                : new Measure(sum, EstateAccuracy.EXACT, null);
+    }
+
+    private static String notReported(Digest d) {
+        return "Not reported by " + d.system().name() + ".";
     }
 
     private Freshness freshness(Digest d) {
@@ -277,6 +296,14 @@ public class EstateOverviewService {
     private static Rate rate(Digest d, ResourceFilter filter, boolean figures) {
         int window = (int) EstateDigests.RATE_WINDOW.toSeconds();
         int step = (int) EstateDigests.RATE_STEP.toSeconds();
+        if (!d.reportsAdded()) {
+            return new Rate(
+                    RateState.NOT_REPORTED,
+                    d.system().name() + " does not report messages added.",
+                    window,
+                    step,
+                    List.of());
+        }
         if (!filter.everything()) {
             return new Rate(
                     RateState.RESTRICTED,
@@ -343,15 +370,19 @@ public class EstateOverviewService {
 
     // ---- totals -----------------------------------------------------------------------------
 
-    private Totals totals(int clusters, List<Seen> seen, int truncatedClusters) {
+    private Totals totals(Scope scope, List<Seen> seen, int truncatedClusters) {
+        int clusters = scope.visible().size();
+        HealthCounts health = health(scope.visible());
+        NodeTotals nodes = nodes(scope.visible());
+        FiringTotal firingTotal = firingTotal(scope);
         List<Seen> readable = seen.stream().filter(Seen::figures).toList();
         if (clusters == 0) {
             Measure none = new Measure(0L, EstateAccuracy.EXACT, null);
-            return new Totals(0, none, none, none);
+            return new Totals(0, health, nodes, none, none, none, none, firingTotal);
         }
         if (readable.isEmpty()) {
             Measure none = new Measure(null, EstateAccuracy.UNAVAILABLE, "No cluster could be read.");
-            return new Totals(clusters, none, none, none);
+            return new Totals(clusters, health, nodes, none, none, none, none, firingTotal);
         }
         List<String> left = seen.stream()
                 .filter(s -> !s.figures())
@@ -367,7 +398,6 @@ public class EstateOverviewService {
         }
         String leftOut = leftCauses.isEmpty() ? null : String.join("; ", leftCauses);
         long backlog = 0;
-        long inFlight = 0;
         long consumers = 0;
         List<String> inexact = new ArrayList<>();
         int withBacklog = 0;
@@ -376,7 +406,6 @@ public class EstateOverviewService {
                 backlog += s.row().backlog().value();
                 withBacklog++;
             }
-            inFlight += s.row().inFlight();
             consumers += s.row().consumers();
             if (!s.backlogExact()) {
                 inexact.add(s.digest().name() + (s.backlogNote() == null ? "" : ": " + s.backlogNote()));
@@ -396,9 +425,155 @@ public class EstateOverviewService {
                                                         .toList())
                                         + ".");
         boolean staleAny = readable.stream().anyMatch(s -> s.row().freshness().state() == FreshnessState.STALE);
-        Measure inFlightTotal = plain(inFlight, leftOut, staleAny);
         Measure consumersTotal = plain(consumers, leftOut, staleAny);
-        return new Totals(clusters, backlogTotal, inFlightTotal, consumersTotal);
+        return new Totals(
+                clusters,
+                health,
+                nodes,
+                backlogTotal,
+                inFlightTotal(readable, leftOut, staleAny),
+                consumersTotal,
+                deadLettersTotal(readable, leftOut, staleAny),
+                firingTotal);
+    }
+
+    /** How many visible clusters are at each level; an unreachable cluster is counted only as unreachable. */
+    private static HealthCounts health(List<Standing> visible) {
+        int ok = 0;
+        int degraded = 0;
+        int critical = 0;
+        int unknown = 0;
+        int unreachable = 0;
+        for (Standing d : visible) {
+            ClusterReach.ReachState reach = d.reach().state();
+            if (reach == ClusterReach.ReachState.UNREACHABLE || reach == ClusterReach.ReachState.NEVER_CONTACTED) {
+                unreachable++;
+            } else {
+                switch (d.health()) {
+                    case OK -> ok++;
+                    case DEGRADED -> degraded++;
+                    case CRITICAL -> critical++;
+                    case UNKNOWN -> unknown++;
+                }
+            }
+        }
+        return new HealthCounts(ok, degraded, critical, unknown, unreachable);
+    }
+
+    private static NodeTotals nodes(List<Standing> visible) {
+        int total = visible.stream().mapToInt(d -> d.reach().nodes()).sum();
+        int reachable = visible.stream().mapToInt(d -> d.reach().reachable()).sum();
+        long unread = visible.stream().filter(d -> !d.readable()).count();
+        return unread == 0
+                ? new NodeTotals(total, reachable, EstateAccuracy.EXACT, null)
+                : new NodeTotals(
+                        total,
+                        reachable,
+                        EstateAccuracy.ESTIMATE,
+                        count((int) unread, "cluster") + " could not be read.");
+    }
+
+    /** Messages in flight over the clusters whose system reports them; the others are named and left out. */
+    private static Measure inFlightTotal(List<Seen> readable, String leftOut, boolean stale) {
+        List<Seen> reporting =
+                readable.stream().filter(s -> s.digest().reportsInFlight()).toList();
+        int excluded = readable.size() - reporting.size();
+        if (reporting.isEmpty()) {
+            return new Measure(null, EstateAccuracy.UNAVAILABLE, "No cluster's system reports messages in flight.");
+        }
+        long sum = reporting.stream().mapToLong(s -> s.row().inFlight().value()).sum();
+        return noted(
+                plain(sum, leftOut, stale),
+                excluded == 0
+                        ? null
+                        : "Excludes " + count(excluded, "cluster")
+                                + " whose system does not report messages in flight.");
+    }
+
+    /** Dead letters over the clusters whose system keeps default dead-letter destinations. */
+    private static Measure deadLettersTotal(List<Seen> readable, String leftOut, boolean stale) {
+        long sum = 0;
+        int counted = 0;
+        int notApplicable = 0;
+        int unread = 0;
+        boolean partlyReadable = false;
+        for (Seen s : readable) {
+            DeadLetters dl = s.row().deadLetters();
+            switch (dl.state()) {
+                case OK -> {
+                    sum += dl.count();
+                    counted++;
+                    partlyReadable |= dl.reason() != null;
+                }
+                case NOT_APPLICABLE -> notApplicable++;
+                case UNAVAILABLE -> unread++;
+            }
+        }
+        String excluded = notApplicable == 0
+                ? null
+                : "Excludes " + count(notApplicable, "cluster") + " whose system keeps no default dead-letter"
+                        + " destinations.";
+        if (counted == 0) {
+            String reason = unread > 0
+                    ? "The dead-letter settings of " + count(unread, "cluster") + " have not been read yet."
+                    : "No cluster's system keeps default dead-letter destinations.";
+            return new Measure(null, EstateAccuracy.UNAVAILABLE, reason);
+        }
+        List<String> causes = new ArrayList<>();
+        if (unread > 0) {
+            causes.add("the dead-letter settings of " + count(unread, "cluster") + " have not been read yet");
+        }
+        if (partlyReadable) {
+            causes.add("only the dead-letter destinations you may read are counted");
+        }
+        if (leftOut != null) {
+            causes.add(leftOut);
+        }
+        if (stale) {
+            causes.add("a cluster's figures are from an earlier read");
+        }
+        Measure measure = causes.isEmpty()
+                ? new Measure(sum, EstateAccuracy.EXACT, null)
+                : new Measure(sum, EstateAccuracy.ESTIMATE, capitalised(String.join("; ", causes)) + ".");
+        return noted(measure, excluded);
+    }
+
+    /** The measure with a note that names what it leaves out, without lowering its accuracy. */
+    private static Measure noted(Measure measure, String note) {
+        if (note == null) {
+            return measure;
+        }
+        return new Measure(
+                measure.value(), measure.accuracy(), measure.reason() == null ? note : measure.reason() + " " + note);
+    }
+
+    private FiringTotal firingTotal(Scope scope) {
+        Firing firing = scope.firing();
+        if (firing.off()) {
+            return new FiringTotal(FiringState.OFF, null, null, "Alerting is turned off in this installation.");
+        }
+        if (firing.failed()) {
+            return new FiringTotal(FiringState.WITHHELD, null, null, "Firing alerts could not be read.");
+        }
+        long total = firing.installation() == null ? 0 : firing.installation();
+        int withFiring = 0;
+        int readers = 0;
+        for (Standing d : scope.visible()) {
+            if (clusterAccess.holds(d.clusterId(), AlertPermissions.ALERT_READ)) {
+                readers++;
+                int n = firing.byCluster().getOrDefault(d.clusterId(), 0);
+                total += n;
+                if (n > 0) {
+                    withFiring++;
+                }
+            }
+        }
+        if (readers == 0 && firing.installation() == null) {
+            return new FiringTotal(
+                    FiringState.WITHHELD, null, null, "You may not read alerts on any cluster you can see.");
+        }
+        String reason = readers < scope.visible().size() ? "Counts only the clusters whose alerts you may read." : null;
+        return new FiringTotal(FiringState.OK, total, withFiring, reason);
     }
 
     private static Measure plain(long value, String leftOut, boolean stale) {
@@ -430,28 +605,7 @@ public class EstateOverviewService {
 
     // ---- attention --------------------------------------------------------------------------
 
-    /** Firing alerts by cluster, for the clusters whose alerts the caller may read. */
-    private Map<UUID, Integer> firingByCluster(List<String> partial) {
-        try {
-            Map<UUID, Integer> out = new HashMap<>();
-            AlertService service = alerts.getIfAvailable();
-            if (service == null) {
-                return Map.of();
-            }
-            for (ClusterFiringCountView c : service.firingCounts()) {
-                if (c.clusterId() != null) {
-                    out.merge(c.clusterId(), (int) Math.min(Integer.MAX_VALUE, c.firing()), Integer::sum);
-                }
-            }
-            return out;
-        } catch (RuntimeException e) {
-            log.warn("Firing alerts could not be counted: {}", e.toString());
-            partial.add("Firing alerts could not be read.");
-            return Map.of();
-        }
-    }
-
-    private Attention attention(List<Seen> seen, Map<UUID, Integer> firing, List<String> partial) {
+    private Attention attention(List<Seen> seen, Firing firing, List<String> partial) {
         List<AttentionItem> items = new ArrayList<>();
         Map<UUID, String> names = seen.stream()
                 .collect(Collectors.toMap(
@@ -470,7 +624,8 @@ public class EstateOverviewService {
                         reach == ClusterReach.ReachState.NEVER_CONTACTED
                                 ? "Unreachable: no broker has answered yet."
                                 : "Unreachable: no broker answers.",
-                        d.reach().lastSeenAt(),
+                        d.healthSince(),
+                        SinceKind.FIRST_SEEN,
                         new Target("cluster", id.toString())));
             } else if (d.health() == ClusterHealth.Level.DEGRADED || d.health() == ClusterHealth.Level.CRITICAL) {
                 boolean critical = d.health() == ClusterHealth.Level.CRITICAL;
@@ -481,11 +636,14 @@ public class EstateOverviewService {
                         d.name(),
                         d.name(),
                         (critical ? "Critical" : "Degraded") + (d.healthCause() == null ? "." : ": " + d.healthCause()),
-                        null,
+                        d.healthSince(),
+                        SinceKind.FIRST_SEEN,
                         new Target("cluster", id.toString())));
             }
-            Integer alertsFiring = s.row().firingAlerts() == null ? null : firing.get(id);
+            Integer alertsFiring =
+                    s.row().firingAlerts() == null ? null : firing.byCluster().get(id);
             if (alertsFiring != null && alertsFiring > 0) {
+                Instant since = firing.since().get(id);
                 items.add(new AttentionItem(
                         AttentionKind.ALERT,
                         SEVERITY_WARNING,
@@ -493,16 +651,18 @@ public class EstateOverviewService {
                         d.name(),
                         d.name(),
                         alertsFiring + (alertsFiring == 1 ? " alert firing" : " alerts firing"),
-                        null,
+                        since,
+                        since == null ? null : SinceKind.EXACT,
                         new Target("alerts", id.toString())));
             }
         }
+        items.addAll(approvalItems(names, partial));
+        // Most severe first; within a severity the longest-standing first, a finding with no start last.
         items.sort(Comparator.comparing((AttentionItem i) -> severityRank(i.severity()))
+                .thenComparing(AttentionItem::since, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
                 .thenComparing(i -> i.clusterName() == null ? "" : i.clusterName(), String.CASE_INSENSITIVE_ORDER));
-        List<AttentionItem> all = new ArrayList<>(items);
-        all.addAll(approvalItems(names, partial));
-        int truncated = Math.max(0, all.size() - MAX_ATTENTION);
-        return new Attention(all.size() > MAX_ATTENTION ? all.subList(0, MAX_ATTENTION) : all, truncated);
+        int truncated = Math.max(0, items.size() - MAX_ATTENTION);
+        return new Attention(items.size() > MAX_ATTENTION ? items.subList(0, MAX_ATTENTION) : items, truncated);
     }
 
     private static int severityRank(String severity) {
@@ -534,6 +694,7 @@ public class EstateOverviewService {
                                 h.summary(),
                                 "Waiting for your decision." + by,
                                 h.requestedAt(),
+                                h.requestedAt() == null ? null : SinceKind.EXACT,
                                 new Target("approval", h.id().toString()));
                     })
                     .toList();

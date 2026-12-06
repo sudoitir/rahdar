@@ -22,7 +22,21 @@ The first list holds what needs someone now:
 
 ## Totals
 
-The Dashboard shows four totals: clusters, backlog, messages in flight and consumers. Each total says whether it is **exact** or an **estimate**, and why. A total is an estimate when a cluster could not be read, or when a backlog is itself an estimate (a Kafka group with a partition that has no committed offset). A figure that cannot be read reads *Unavailable*, never 0.
+Seven tiles show the estate in figures:
+
+| Tile | What it counts |
+| --- | --- |
+| **Clusters** | The clusters you may see, with how many are OK, Degraded, Critical, Unknown or Unreachable. |
+| **Nodes reachable** | Nodes that answered, "11 of 12", and how many did not. |
+| **Backlog** | Messages waiting across your subscriptions. |
+| **In flight** | Messages delivered and not yet acknowledged. |
+| **Consumers** | Consumers attached across the clusters. |
+| **Dead letters** | Messages sitting in dead-letter destinations. |
+| **Firing alerts** | Alerts firing now, and in how many clusters. It reads *Off* when alerting is turned off, and *Withheld* when you lack the `alert:read` permission. |
+
+Each figure says whether it is **exact** or an **estimate**, and why. A total is an estimate when a cluster could not be read, or when a backlog is itself an estimate (a Kafka group with a partition that has no committed offset). An estimate is marked with ≈ and has a line under it that starts "Estimate:" with the reason. A figure that cannot be read reads *Unavailable*, never 0.
+
+A system that does not report a figure is named under it, not counted as zero. In flight prints "Excludes N clusters whose system does not report messages in flight", and Dead letters prints "Excludes N clusters whose system keeps no default dead-letter destinations".
 
 ## Clusters
 

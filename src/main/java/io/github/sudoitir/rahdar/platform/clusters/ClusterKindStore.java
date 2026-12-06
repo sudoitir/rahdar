@@ -4,8 +4,11 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import java.sql.Array;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -24,14 +27,19 @@ public class ClusterKindStore {
     @Transactional(readOnly = true)
     public List<KindInfo> load(UUID clusterId) {
         return jdbc.query(
-                "SELECT kind, resource_class, label_singular, label_plural, parent FROM cluster_kind"
+                "SELECT kind, resource_class, label_singular, label_plural, parent, metrics FROM cluster_kind"
                         + " WHERE cluster_id = :clusterId ORDER BY kind",
                 Map.of("clusterId", clusterId),
                 (rs, i) -> new KindInfo(
                         KindId.of(rs.getString("kind")),
                         new KindName(rs.getString("label_singular"), rs.getString("label_plural")),
                         ResourceClass.valueOf(rs.getString("resource_class")),
-                        rs.getString("parent") == null ? null : KindId.of(rs.getString("parent"))));
+                        rs.getString("parent") == null ? null : KindId.of(rs.getString("parent")),
+                        metrics(rs.getArray("metrics"))));
+    }
+
+    private static Set<String> metrics(Array stored) throws SQLException {
+        return stored == null ? Set.of() : Set.of((String[]) stored.getArray());
     }
 
     /**
@@ -58,14 +66,17 @@ public class ClusterKindStore {
                         .addValue("singular", k.label().singular())
                         .addValue("plural", k.label().plural())
                         .addValue(
-                                "parent", k.parent() == null ? null : k.parent().value()))
+                                "parent", k.parent() == null ? null : k.parent().value())
+                        .addValue(
+                                "metrics",
+                                String.join(",", k.metrics().stream().sorted().toList())))
                 .toArray(SqlParameterSource[]::new);
         jdbc.batchUpdate(
-                "INSERT INTO cluster_kind (kind, resource_class, label_singular, label_plural, parent, cluster_id)"
-                        + " VALUES (:kind, :class, :singular, :plural, :parent, :clusterId)"
+                "INSERT INTO cluster_kind (kind, resource_class, label_singular, label_plural, parent, metrics, cluster_id)"
+                        + " VALUES (:kind, :class, :singular, :plural, :parent, string_to_array(:metrics, ','), :clusterId)"
                         + " ON CONFLICT (cluster_id, kind) DO UPDATE SET resource_class = EXCLUDED.resource_class,"
                         + " label_singular = EXCLUDED.label_singular, label_plural = EXCLUDED.label_plural,"
-                        + " parent = EXCLUDED.parent",
+                        + " parent = EXCLUDED.parent, metrics = EXCLUDED.metrics",
                 rows);
     }
 }

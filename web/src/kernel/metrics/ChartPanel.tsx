@@ -45,6 +45,7 @@ export function ChartPanel({
   isEmpty,
   emptyLabel,
   note,
+  bare = false,
   children,
 }: Readonly<{
   title: string;
@@ -56,8 +57,23 @@ export function ChartPanel({
   emptyLabel: string;
   /** A coverage caveat that belongs beside the title, not inside a tooltip. */
   note?: React.ReactNode;
+  /** The plot and its states without the card and title row, for a panel that supplies its own chrome. */
+  bare?: boolean;
   children: React.ReactNode;
 }>) {
+  const plot = (
+    <div style={{ blockSize: CHART_HEIGHT }}>
+      {chartNotice(title, error, isPending, isEmpty, emptyLabel) ?? children}
+    </div>
+  );
+  if (bare) {
+    return (
+      <Stack gap="xs">
+        {plot}
+        {note}
+      </Stack>
+    );
+  }
   return (
     <Card withBorder padding="md" radius="md">
       <Stack gap="xs">
@@ -70,9 +86,7 @@ export function ChartPanel({
           </Text>
         </Group>
         {note}
-        <div style={{ blockSize: CHART_HEIGHT }}>
-          {chartNotice(title, error, isPending, isEmpty, emptyLabel) ?? children}
-        </div>
+        {plot}
       </Stack>
     </Card>
   );

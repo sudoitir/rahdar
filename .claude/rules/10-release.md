@@ -19,7 +19,7 @@ See [ADR-0042](../../docs/adr/0042-calver-releases-on-docker-hub.md) for why.
   sequence is expected and fine; a republished tag is not.
 - Do not tag manually and do not add a version-bump commit.
 
-## A push to `main` publishes `:dev`
+## `main` is published each night as `:nightly`
 
 Pull requests carry the whole verification; `main` does not re-test ([ADR-0126](../../docs/adr/0126-pull-requests-verify-main-releases-what-changed.md)).
 The ruleset requires the one `ci-ok` check on a branch that is up to date with `main`,
@@ -27,18 +27,18 @@ so the merge commit is the tree CI verified. A ready PR gets `gh pr merge <n> --
 `pr-auto-update` workflow brings it up to date in its turn (one PR at a time, oldest auto-merge first), and it merges when CI is green
 ([ADR-0170](../../docs/adr/0170-auto-update-keeps-pull-requests-up-to-date.md)).
 
-A push to `main` publishes `sudoit1/rahdar:dev` when it changes what the image is built from
-(`src/`, `web/`, `clients/`, `pom.xml`, the Maven wrapper, `Dockerfile`, `.dockerignore`). A docs-,
-site- or CI-only push publishes no image; its commits appear in the next stable release's
-notes. The path lists live in the `changes` job of `ci.yml`
-([ADR-0088](../../docs/adr/0088-path-filtered-ci-and-releases.md)).
+`nightly.yml` runs at 02:17 UTC (and by hand, with `force` to build regardless). It publishes
+`sudoit1/rahdar:nightly` when `main` changed what the image is built from (`src/`, `web/`, `clients/`,
+`pom.xml`, the Maven wrapper, `Dockerfile`, `.dockerignore`) since the commit of the last nightly that
+succeeded. A night with only docs-, site- or CI-only commits publishes nothing; those commits appear in the next
+stable release's notes ([ADR-0248](../../docs/adr/0248-images-are-published-as-nightly-and-stable-channels.md)).
+It does that and nothing else:
 
-The `dev` job in `ci.yml` does that and nothing else ([ADR-0229](../../docs/adr/0229-stable-releases-are-cut-by-hand.md)):
-
-- sets the project version to `dev` in the working tree and commits nothing;
-- pushes `sudoit1/rahdar:dev` (`linux/amd64` + `linux/arm64`) and writes the build cache
-  `sudoit1/rahdar:buildcache`;
-- attests the image keylessly with `actions/attest` (ADR-0139). The signer workflow is `ci.yml`.
+- sets the project version to `nightly-<YYYYMMDD>-<sha7>` in the working tree and commits nothing (not a
+  CalVer, so a plugin's version range is not checked against it);
+- pushes `sudoit1/rahdar:nightly` (`linux/amd64` + `linux/arm64`) and writes the build cache, which lives in
+  its own repository, `sudoit1/rahdar-cache:buildcache`, so the image's tag list holds only what people run;
+- attests the image keylessly with `actions/attest` (ADR-0139). The signer workflow is `nightly.yml`.
 
 No git tag, no GitHub Release, and no npm publish.
 
@@ -51,10 +51,10 @@ Actions → Release → Run workflow, with a commit on `main` (the default is `m
 - computes the CalVer, tags that commit and pushes only the tag, before the image. It commits
   nothing, so `main` never moves and no open pull request falls behind
   ([ADR-0129](../../docs/adr/0129-releases-tag-the-merge-commit-and-commit-nothing.md));
-- pushes one image as `:<version>` (immutable), `:<YYYY.MM>` (the month's stable), `:latest` and
-  `:stable` (the same digest). It does not move `:dev` and does not write the build cache;
+- pushes one image as `:<version>` (immutable), `:<YYYY.MM>` (the month's newest) and `:latest` (the same
+  digest). It does not move `:nightly` and does not write the build cache;
 - attests the image and the jar (signer workflow `release.yml`), opens the GitHub Release
-  (`prerelease: false`) with the notes and the same assets as before, verifies the attestations,
+  "Rahdar <version>" (`prerelease: false`) with the notes and the same assets as before, verifies the attestations,
   and dispatches `pages.yml`;
 - publishes npm from this file: `@rahdar/plugin-sdk` when `web/packages`, `web/src/sdk`,
   `web/src/kernel` or the web manifests changed since the newest version on npm, and
@@ -76,9 +76,9 @@ rejects a repo-scoped token with `Forbidden`.
 A pull request that changes the image inputs scans the built image with Grype and fails on a
 critical or high finding that has a fix; bump the base-image digest or the dependency.
 
-The compose fallback and `.env.example` stay on `:dev`, because `:latest` exists only after the
-first run of `release.yml`. `just setup` pins `RAHDAR_IMAGE` to the newest CalVer tag, which is a
-stable release.
+The compose fallback and `.env.example` run `:latest`; the QA and load stacks that need what is on
+`main` run `:nightly`. `just setup` pins `RAHDAR_IMAGE` to the newest CalVer tag, which is a stable
+release.
 
 ## Maven Central is a maintainer's step
 

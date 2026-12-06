@@ -1,12 +1,13 @@
 /**
- * Capture the guides' screenshots against a running Rahdar.
+ * Capture the guide screenshot the README set (`readme-shots.ts`) does not cover, against a running Rahdar: the
+ * configuration plan, which declares a change first and so needs a cluster nothing else photographs.
  *
  *   ADMIN_PASSWORD=… ADMIN_TOTP_SECRET=… npm --prefix web run shots      (or: just shots)
  *
  * Point it at whatever `just demo` left running. It signs in as a real operator
  * would (`session.ts`), waits for each view's own evidence of having loaded —
  * never a fixed sleep, which produces a screenshot of a skeleton often enough to
- * matter — and writes over `docs/img/*.png`.
+ * matter — and writes over `docs/img/config-plan.png`.
  *
  * The viewport is fixed so the images crop identically on the guide pages, and
  * `deviceScaleFactor: 2` so they stay legible when a page scales them down.
@@ -21,14 +22,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(HERE, '../../docs/img');
 
 password(); // fail before launching a browser if it is missing
-
-// A query with one pushdown predicate and one target wildcard: the cost line
-// then has something to classify, which is the part of this screen worth showing.
-// No ORDER BY: sorting reads every message under ORDERS.*, which on a demo that has run for a while
-// runs to the console's 30 s bound. Unsorted, the scan stops at the limit.
-const SQL = `SELECT * FROM "ORDERS.*"
-WHERE props.tenant = 'acme'
-LIMIT 200`;
 
 /**
  * The double-submit CSRF token, read back out of the session's own cookie jar.
@@ -62,91 +55,10 @@ async function main() {
     /**
      * Say so and move on rather than failing the run. The configuration shots
      * depend on the cluster's state — the first-run offer only exists before
-     * anything is declared — and a re-run against an already-declared cluster
-     * should still refresh the other eight images.
+     * anything is declared.
      */
     optional?: boolean;
   }> = [
-    {
-      file: 'topology.png',
-      path: `/clusters/${clusterId}/topology`,
-      // A node box, not the frame: the frame renders before the data arrives. Then one node is chosen,
-      // so the picture shows the panel that says what that broker is, in words.
-      before: async () => {
-        const node = page.locator('.react-flow__node button').first();
-        await node.waitFor({ timeout: 30_000 });
-        await node.click();
-      },
-      ready: () => page.getByRole('heading', { name: 'Its pair' }).waitFor({ timeout: 10_000 }),
-    },
-    {
-      file: 'queues.png',
-      path: `/clusters/${clusterId}/subscriptions`,
-      ready: () => page.getByRole('row').nth(1).waitFor({ timeout: 30_000 }),
-    },
-    {
-      file: 'flow.png',
-      // The flow view samples clients only while it is open, and rates need two samples: open it,
-      // wait for real nodes, then give the sampler two sweeps before photographing.
-      path: `/clusters/${clusterId}/flow`,
-      // Wide: the columns and their routing hops only fit side by side at a legible zoom on a wide screen.
-      width: 1920,
-      height: 1300,
-      ready: async () => {
-        await page.locator('.react-flow__node-subscription').first().waitFor({ timeout: 60_000 });
-        // Client nodes arrive with the sampler's first sweep and their rates with the second. Reload
-        // once both exist, so the layout orders every column busiest first.
-        await page
-          .locator('.react-flow__node-client')
-          .first()
-          .waitFor({ timeout: 90_000 })
-          .catch(() => console.warn('flow.png: no sampled clients yet — the seed may not be running'));
-        await page.waitForTimeout(35_000);
-        await page.reload();
-        await page.locator('.react-flow__node-subscription').first().waitFor({ timeout: 60_000 });
-        await page.waitForTimeout(2_000);
-      },
-    },
-    {
-      file: 'sql.png',
-      path: `/clusters/${clusterId}/sql`,
-      height: 1100,
-      // The console is an empty form until a query has been run, so this one is
-      // driven rather than merely visited: an empty editor is a screenshot of nothing.
-      before: async () => {
-        await page.getByRole('textbox', { name: /query/i }).click();
-        // The console restores the last query, so a click leaves the cursor in
-        // the middle of it and typing would splice the two together.
-        await page.keyboard.press('ControlOrMeta+a');
-        await page.keyboard.type(SQL);
-        await page.getByRole('button', { name: 'Run', exact: true }).click();
-      },
-      // Longer than the console's own 30 s query bound, so a slow broker still yields its rows.
-      ready: () => page.getByRole('row').nth(1).waitFor({ timeout: 60_000 }),
-    },
-    // ── declared configuration (ADR-0067) ────────────────────────────────
-    // Ordered on purpose: the first-run offer only exists while the cluster has
-    // no declaration, so it is photographed before anything declares one.
-    {
-      file: 'config-first-run.png',
-      path: `/clusters/${clusterId}/artemis/configuration`,
-      optional: true,
-      ready: () =>
-        page
-          .getByText(/entr(y|ies) would be declared/)
-          .first()
-          .waitFor({ timeout: 30_000 }),
-    },
-    {
-      file: 'config-recommended.png',
-      path: `/clusters/${clusterId}/artemis/configuration?tab=recommended`,
-      height: 1100,
-      ready: () =>
-        page
-          .getByText(/Rahdar can apply|still need a broker.xml|nothing to recommend/i)
-          .first()
-          .waitFor({ timeout: 30_000 }),
-    },
     {
       file: 'config-plan.png',
       path: `/clusters/${clusterId}/artemis/configuration`,
@@ -181,25 +93,6 @@ async function main() {
         page
           .getByRole('dialog')
           .getByText(/ steps? · |Nothing to apply/)
-          .first()
-          .waitFor({ timeout: 30_000 }),
-    },
-    {
-      file: 'config-drift.png',
-      path: `/clusters/${clusterId}/artemis/configuration`,
-      height: 1100,
-      // Each node's drift is on the declared tab once the nodes are evaluated.
-      before: async () => {
-        await page.request
-          .post(`${BASE}/api/v1/clusters/${clusterId}/artemis/config/drift/evaluate`, {
-            headers: { 'X-XSRF-TOKEN': await xsrf(page) },
-          })
-          .catch(() => undefined);
-        await page.reload();
-      },
-      ready: () =>
-        page
-          .getByText(/nodes evaluated/)
           .first()
           .waitFor({ timeout: 30_000 }),
     },

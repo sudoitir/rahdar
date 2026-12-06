@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -40,9 +41,13 @@ public class MetricSamples {
     public static final String PLUGIN_SUBJECT = "rahdar.plugin";
 
     private static final String NODE_ID = "node_id";
+    private static final String CLUSTER_ID = "cluster_id";
     private static final String BUCKET = "bucket";
 
     public record Bucket(Instant ts, double value, Double peak) {}
+
+    /** One cluster's bucket of a read over several clusters; the value is a rate or a gauge total by the read's kind. */
+    public record ClusterBucket(UUID clusterId, String metric, Instant ts, double value) {}
 
     /** One node's bucket of a per-node series (ADR-0110). */
     public record NodeBucket(UUID nodeId, Instant ts, double value, Double peak) {}
@@ -219,18 +224,39 @@ public class MetricSamples {
      * bucket is not a sum of the queues' maxima. A bucket with no sample at all is left out.
      */
     public List<Bucket> clusterGaugeTotal(UUID clusterId, String metric, Instant from, Instant to, Duration step) {
+        return gaugeTotalByCluster(List.of(clusterId), metric, from, to, step).stream()
+                .map(b -> new Bucket(b.ts(), b.value(), null))
+                .toList();
+    }
+
+    /**
+     * {@link #clusterGaugeTotal} for several clusters in one statement, each cluster's total kept apart. The same
+     * rule per cluster: the queues' last still-fresh samples, summed at each bucket's end. An empty list reads
+     * nothing and asks the database nothing.
+     */
+    public List<ClusterBucket> gaugeTotalByCluster(
+            Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step) {
+        return gaugeTotalByCluster(clusterIds, metric, from, to, step, null);
+    }
+
+    /** As {@link #gaugeTotalByCluster(Collection, String, Instant, Instant, Duration)}; the statement gives up after {@code timeout}. */
+    public List<ClusterBucket> gaugeTotalByCluster(
+            Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step, Duration timeout) {
+        if (clusterIds.isEmpty()) {
+            return List.of();
+        }
         String sql = """
                 WITH samples AS (
-                  SELECT ts, value,
+                  SELECT cluster_id, ts, value,
                          lead(ts) OVER w AS next_ts,
                          ts - lag(ts) OVER w AS gap
                     FROM metric_sample
-                   WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
+                   WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric = :metric
                      AND ts >= :lookbackFrom AND ts < :to
-                  WINDOW w AS (PARTITION BY subject_path, node_id ORDER BY ts)
+                  WINDOW w AS (PARTITION BY cluster_id, subject_path, node_id ORDER BY ts)
                 ), spans AS (
                   -- The bucket ends at which this sample is the queue's latest, still-fresh value.
-                  SELECT value,
+                  SELECT cluster_id, value,
                          date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01')
                              + make_interval(secs => :stepSeconds) AS first_end,
                          LEAST(COALESCE(next_ts, 'infinity'),
@@ -238,16 +264,93 @@ public class MetricSamples {
                                CAST(:to AS timestamptz) + make_interval(secs => :stepSeconds)) AS last_end
                     FROM samples
                 )
-                SELECT bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
+                SELECT cluster_id, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
                   FROM spans, generate_series(first_end, last_end, make_interval(secs => :stepSeconds)) AS bucket_end
                  WHERE bucket_end - make_interval(secs => :stepSeconds)
                            >= date_bin(make_interval(secs => :stepSeconds), CAST(:from AS timestamptz), TIMESTAMPTZ '2000-01-01')
                    AND bucket_end - make_interval(secs => :stepSeconds) < :to
-                 GROUP BY bucket_end ORDER BY bucket_end
+                 GROUP BY cluster_id, bucket_end ORDER BY cluster_id, bucket_end
                 """;
-        MapSqlParameterSource p = rateParams(clusterId, metric, null, from, to, step)
+        MapSqlParameterSource p = clusterParams(clusterIds, metric, from, to, step)
                 .addValue("fallbackSeconds", (double) lookback().toSeconds());
-        return jdbc.query(sql, p, (rs, i) -> new Bucket(rs.getTimestamp(BUCKET).toInstant(), rs.getDouble("v"), null));
+        return template(timeout)
+                .query(
+                        sql,
+                        p,
+                        (rs, i) -> new ClusterBucket(
+                                rs.getObject(CLUSTER_ID, UUID.class),
+                                metric,
+                                rs.getTimestamp(BUCKET).toInstant(),
+                                rs.getDouble("v")));
+    }
+
+    /**
+     * Counter rates for several clusters and metrics in one statement: the same per-subject, per-node deltas as
+     * {@link #rateSeries}, summed into each cluster's and metric's bucket, so a cluster's value equals its own
+     * {@link #rateSeries} total. An empty list reads nothing and asks the database nothing.
+     */
+    public List<ClusterBucket> rateSeriesByCluster(
+            Collection<UUID> clusterIds, Collection<String> metrics, Instant from, Instant to, Duration step) {
+        return rateSeriesByCluster(clusterIds, metrics, from, to, step, null);
+    }
+
+    /** As {@link #rateSeriesByCluster(Collection, Collection, Instant, Instant, Duration)}; the statement gives up after {@code timeout}. */
+    public List<ClusterBucket> rateSeriesByCluster(
+            Collection<UUID> clusterIds,
+            Collection<String> metrics,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout) {
+        if (clusterIds.isEmpty() || metrics.isEmpty()) {
+            return List.of();
+        }
+        String sql = """
+                SELECT cluster_id, metric, bucket, sum(delta) / :stepSeconds AS v
+                  FROM (SELECT cluster_id, metric, bucket, GREATEST(value - previous, 0) AS delta
+                          FROM (SELECT cluster_id, metric, ts, value,
+                                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                                       lag(value) OVER (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts) AS previous
+                                  FROM metric_sample
+                                 WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
+                                   AND ts >= :lookbackFrom AND ts < :to) samples
+                         -- Tested before the clamp: GREATEST skips NULLs, so it would read "no predecessor" as 0.
+                         WHERE ts >= :from AND previous IS NOT NULL) deltas
+                 GROUP BY cluster_id, metric, bucket ORDER BY cluster_id, metric, bucket
+                """;
+        MapSqlParameterSource p =
+                clusterParams(clusterIds, null, from, to, step).addValue("metrics", metrics);
+        return template(timeout)
+                .query(
+                        sql,
+                        p,
+                        (rs, i) -> new ClusterBucket(
+                                rs.getObject(CLUSTER_ID, UUID.class),
+                                rs.getString("metric"),
+                                rs.getTimestamp(BUCKET).toInstant(),
+                                rs.getDouble("v")));
+    }
+
+    /** The template, or one over the same pool whose statements give up after {@code timeout}. */
+    private NamedParameterJdbcTemplate template(Duration timeout) {
+        if (timeout == null) {
+            return jdbc;
+        }
+        JdbcTemplate bounded = new JdbcTemplate(jdbc.getJdbcTemplate().getDataSource());
+        bounded.setQueryTimeout((int) Math.max(1, timeout.toSeconds()));
+        return new NamedParameterJdbcTemplate(bounded);
+    }
+
+    private MapSqlParameterSource clusterParams(
+            Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step) {
+        // pgjdbc cannot infer a SQL type for a bare Instant; see windowParams.
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("clusterIds", clusterIds)
+                .addValue("from", Timestamp.from(from))
+                .addValue("to", Timestamp.from(to))
+                .addValue("lookbackFrom", Timestamp.from(from.minus(lookback())))
+                .addValue("stepSeconds", (double) step.toSeconds());
+        return metric == null ? p : p.addValue("metric", metric);
     }
 
     /** A plugin metric's gauge buckets for one subject (ADR-0113). */
