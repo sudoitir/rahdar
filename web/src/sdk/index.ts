@@ -46,6 +46,14 @@ export {
   type SlotName,
   type SlotProps,
 } from '../kernel/slots.ts';
+/**
+ * The design system a plugin shares with Rahdar (ADR-0252): the Mantine theme and its CSS-variable resolver (for a
+ * test or a preview that renders outside Rahdar; inside it the host's own are in force), the icon sizes, and the
+ * `--as-*` token names. `@rahdar/plugin-sdk/theme.css` carries the matching stylesheet.
+ */
+export { cssVariablesResolver, theme } from '../theme.ts';
+export { ICON, type IconSize } from '../ui/icons.ts';
+export { cssVar, tokens, type TokenName } from './tokens.ts';
 export { NAV_GROUPS, type NavGroupId } from '../kernel/nav/groups.ts';
 export { ESTATE_NAV_GROUPS, type EstateNavGroupId } from '../kernel/nav/estateGroups.ts';
 export { clusterRoute, rootRoute } from '../kernel/routing/roots.ts';
