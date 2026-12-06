@@ -470,14 +470,14 @@ public class EstateOverviewService {
                         total,
                         reachable,
                         EstateAccuracy.ESTIMATE,
-                        count((int) unread, "cluster") + (unread == 1 ? " could" : " could") + " not be read.");
+                        count((int) unread, "cluster") + " could not be read.");
     }
 
     /** Messages in flight over the clusters whose system reports them; the others are named and left out. */
     private static Measure inFlightTotal(List<Seen> readable, String leftOut, boolean stale) {
         List<Seen> reporting =
                 readable.stream().filter(s -> s.digest().reportsInFlight()).toList();
-        long excluded = readable.size() - reporting.size();
+        int excluded = readable.size() - reporting.size();
         if (reporting.isEmpty()) {
             return new Measure(null, EstateAccuracy.UNAVAILABLE, "No cluster's system reports messages in flight.");
         }
@@ -486,7 +486,7 @@ public class EstateOverviewService {
                 plain(sum, leftOut, stale),
                 excluded == 0
                         ? null
-                        : "Excludes " + count((int) excluded, "cluster")
+                        : "Excludes " + count(excluded, "cluster")
                                 + " whose system does not report messages in flight.");
     }
 
