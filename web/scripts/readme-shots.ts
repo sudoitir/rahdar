@@ -40,7 +40,9 @@ async function sqlQuery(page: Page) {
   await page.getByRole('textbox', { name: 'Query' }).click();
   // The editor opens with an example query: it is replaced, not typed into.
   await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type('SELECT * FROM "ORDERS.events.audit" LIMIT 50');
+  // One pushdown predicate and one wildcard, so the cost line has something to classify; no ORDER BY, which would
+  // read every message under ORDERS.*.
+  await page.keyboard.type(`SELECT * FROM "ORDERS.*"\nWHERE props.tenant = 'acme'\nLIMIT 200`);
   await page.keyboard.press('ControlOrMeta+Enter');
   await page
     .getByText('Running query')
