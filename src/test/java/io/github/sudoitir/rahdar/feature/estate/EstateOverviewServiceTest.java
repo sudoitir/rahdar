@@ -253,8 +253,11 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         assertThat(listed).isEqualTo(EstateOverviewService.MAX_CLUSTERS);
         List<UUID> cut = healthy.stream().filter(id -> !lists(o, id)).toList();
         assertThat(cut).hasSize(12);
-        assertThat(o.totals().health().ok()).isEqualTo(EstateOverviewService.MAX_CLUSTERS + 11);
-        assertThat(o.totals().health().unreachable()).isEqualTo(1);
+        // The totals count every visible cluster, the cut ones included; other tests' clusters may be in any state.
+        assertThat(o.totals().health().ok()).isGreaterThanOrEqualTo(healthy.size());
+        assertThat(o.totals().health().unreachable()).isGreaterThanOrEqualTo(1);
+        assertThat(o.totals().health().ok() + o.totals().health().unreachable())
+                .isLessThanOrEqualTo(EstateOverviewService.MAX_CLUSTERS + 12);
     }
 
     @Test
