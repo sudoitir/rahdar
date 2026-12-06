@@ -98,8 +98,8 @@ function Face({
 }: Readonly<{ collapsed: boolean; entry?: Entry; loading?: boolean }>) {
   if (loading) {
     return (
-      <div className={styles.face} data-collapsed={collapsed || undefined}>
-        <LoadingState label="Loading clusters" inlineSize="100%" />
+      <div className={styles.face} data-collapsed={collapsed || undefined} data-loading>
+        <LoadingState label="Loading clusters" blockSize="100%" inlineSize="100%" />
       </div>
     );
   }

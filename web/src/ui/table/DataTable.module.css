@@ -607,8 +607,14 @@
   font-weight: var(--as-font-weight-strong);
 }
 
-/* Measured as the header is drawn: the eyebrow style. */
-.measureHead {
+/* Measured as the header is drawn: the eyebrow style. It is on the sample, not on the cell, so the cell's
+   `ch` bounds stay in the body typeface like every other cell's: a cap in the header's smaller `ch` would
+   hold the track's reported width under the cap the values are given. */
+.measureHead .sortMark {
+  font-size: var(--as-font-size-xs);
+}
+
+.measureHead::before {
   font-size: var(--as-font-size-xs);
   font-weight: var(--as-font-weight-medium);
   letter-spacing: var(--as-tracking-label);

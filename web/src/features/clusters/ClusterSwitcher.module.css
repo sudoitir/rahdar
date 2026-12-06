@@ -50,6 +50,18 @@ button.face:focus-visible {
   border-color: transparent;
 }
 
+/* Loading: the status fills the whole box, so the box has no padding or border of its own; the outline is
+   drawn inside it, and the box is the same size as with a cluster in it. */
+.face[data-loading] {
+  padding-inline: 0;
+  border: 0;
+  box-shadow: inset 0 0 0 var(--as-border-w) var(--as-border);
+}
+
+.face[data-loading][data-collapsed] {
+  box-shadow: none;
+}
+
 .text {
   display: flex;
   flex-direction: column;
