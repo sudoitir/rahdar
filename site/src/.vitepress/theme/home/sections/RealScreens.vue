@@ -52,7 +52,7 @@ function onKey(e: KeyboardEvent, i: number) {
           :class="{ 'is-active': active === i }"
           :aria-labelledby="'tab-' + t.id"
         >
-          <ShotFrame :id="t.id" :alt="t.alt" :dir="t.dir" />
+          <ShotFrame :id="t.id" :alt="t.alt" />
           <p class="rd-caption">{{ t.note }} {{ screens.caption }}</p>
         </div>
       </div>

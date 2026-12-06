@@ -3,7 +3,7 @@
  * 1440x900 and scale 2. Every picture has the same 16:10 shape, so a set reads as one series; a shot that needs a
  * part lower on the page scrolls to it instead of growing the picture.
  *
- *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--only id,id] [--out DIR]
+ *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--set readme] [--only id,id] [--out DIR]
  *
  * Each shot is a route of the sweep (`sweep/routes.ts`) with, where it has one, the scene that acts on the page, so
  * the picture is the state the sweep reviews. Writes `<out>/<set>/<id>-<scheme>.png`, by default under `web/.shots`.

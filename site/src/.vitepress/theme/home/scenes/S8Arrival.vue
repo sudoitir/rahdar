@@ -52,7 +52,7 @@ const pill = computed(() => (story.held ? s8.pillAfter : story.skipped ? s8.pill
           </p>
           <h2 id="s8-h" class="rd-h2 rv" style="--i: 0">{{ s8.headline }}</h2>
           <div class="rd-s8-shot">
-            <ShotFrame :id="s8.shot.id" :alt="s8.shot.alt" :dir="s8.shot.dir" :eager="near">
+            <ShotFrame :id="s8.shot.id" :alt="s8.shot.alt" :eager="near">
               <template #overlay>
                 <span v-for="k in s8.callouts" :key="k.n" class="rd-callout" :style="{ insetInlineStart: k.x + '%', insetBlockStart: k.y + '%', '--n': k.n }">{{ k.n }}</span>
               </template>
