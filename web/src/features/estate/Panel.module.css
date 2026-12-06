@@ -1,14 +1,20 @@
-/* The meta line of a panel header: age, bound, the explanation and the link to the full view. It wraps. */
+/* A panel's caption under its title: how fresh it is and how much of the whole it shows. It keeps its line while empty. */
 .meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
+  align-items: baseline;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-  min-inline-size: 0;
+  min-block-size: calc(var(--mantine-font-size-sm) * var(--mantine-line-height));
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* The explanation and the link to the full view, on the header's end side. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
 }
 
 .about {

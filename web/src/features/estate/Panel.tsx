@@ -43,10 +43,16 @@ export function Panel({
       title={title}
       variant="card"
       headingLevel={2}
-      actions={
-        <div className={classes.meta}>
+      // Under the title and always laid out, even before a read: a caption that arrives with the data grows the line
+      // towards its end and moves nothing, where on the end side it pushed the header's controls.
+      description={
+        <span className={classes.meta}>
           {asOf ? <span>{asOf}</span> : null}
           {bound ? <span>{bound}</span> : null}
+        </span>
+      }
+      actions={
+        <div className={classes.controls}>
           <Popover
             opened={opened}
             onChange={setOpened}

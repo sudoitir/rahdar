@@ -59,8 +59,8 @@ export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview;
         ) : (
           <ul className={classes.list}>
             {topBacklogs.items.map((item) => (
-              <li key={`${item.cluster.id}:${item.subscriptionId}`} className={classes.row}>
-                <span className={classes.subject}>
+              <li key={`${item.cluster.id}:${item.subscriptionId}`} className={classes.entry}>
+                <span className={classes.entrySubject} title={item.name}>
                   <SubscriptionLink clusterId={item.cluster.id} subscriptionId={item.subscriptionId} name={item.name} />
                 </span>
                 <span className={classes.dimmed}>{item.cluster.name}</span>
@@ -88,13 +88,13 @@ export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview;
         ) : (
           <ul className={classes.list}>
             {stalled.items.map((item) => (
-              <li key={`${item.cluster.id}:${item.subscriptionId}`} className={classes.row}>
-                <span className={classes.subject}>
+              <li key={`${item.cluster.id}:${item.subscriptionId}`} className={classes.entry}>
+                <span className={classes.entrySubject} title={item.name}>
                   <SubscriptionLink clusterId={item.cluster.id} subscriptionId={item.subscriptionId} name={item.name} />
                 </span>
                 <span className={classes.dimmed}>{item.cluster.name}</span>
                 <StatusBadge tone={verdictWords(item.verdict).tone}>{verdictWords(item.verdict).label}</StatusBadge>
-                <span className={classes.words}>{item.cause}</span>
+                <span className={classes.entryCause}>{item.cause}</span>
               </li>
             ))}
           </ul>

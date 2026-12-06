@@ -1,4 +1,6 @@
 .headline {
+  /* Holds the figure's line while it loads, so nothing below moves when it arrives. */
+  min-block-size: calc(var(--mantine-font-size-xl) * var(--mantine-line-height));
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

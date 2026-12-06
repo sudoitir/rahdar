@@ -175,7 +175,11 @@ function TrendChart({
         xAxisProps={timeAxisProps(range, from, to)}
         yAxisProps={yAxisProps()}
         gridProps={gridProps()}
-        tooltipProps={{ labelFormatter: (label) => timeOf(range)(Number(label)) }}
+        // Recharts renders its hidden tooltip before any point is hovered, with no label: say nothing, not "Invalid Date".
+        tooltipProps={{
+          labelFormatter: (label) =>
+            Number.isFinite(Number(label)) && label !== '' ? timeOf(range)(Number(label)) : '',
+        }}
         series={lines.map((l) => ({
           name: l.name,
           label: l.label,
@@ -229,13 +233,14 @@ function ThroughputPanel({ read, range }: Readonly<{ read: SeriesRead; range: Me
       asOf={data ? bucketWords(data.stepSeconds) : undefined}
       bound={data && added ? `${includedClusters(data, added)} of ${data.clusters} clusters` : undefined}
     >
-      {data && added && now !== null ? (
-        <Headline change={compared?.phrase ? compared.text : null}>
+      {/* Always laid out, so the chart does not move down when the first read arrives. */}
+      <Headline change={data && added && now !== null && compared?.phrase ? compared.text : null}>
+        {data && added && now !== null ? (
           <span>
             <span className={classes.figure}>{count(now)}</span> <span className={classes.unit}>msg/s added now</span>
           </span>
-        </Headline>
-      ) : null}
+        ) : null}
+      </Headline>
       <ChartPanel
         bare
         title="Throughput"
@@ -321,13 +326,13 @@ function BacklogPanel({ read, range }: Readonly<{ read: SeriesRead; range: Metri
       asOf={data ? bucketWords(data.stepSeconds) : undefined}
       bound={data && metric ? `${includedClusters(data, metric)} of ${data.clusters} clusters` : undefined}
     >
-      {headline ? (
-        <Headline change={compared?.phrase ? compared.text : null}>
+      <Headline change={headline && compared?.phrase ? compared.text : null}>
+        {headline ? (
           <span>
             <span className={classes.figure}>{headline.text}</span> <span className={classes.unit}>messages now</span>
           </span>
-        </Headline>
-      ) : null}
+        ) : null}
+      </Headline>
       <ChartPanel
         bare
         title="Backlog"

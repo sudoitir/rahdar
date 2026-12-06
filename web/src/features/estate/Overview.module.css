@@ -40,6 +40,38 @@
   font-weight: 600;
 }
 
+/*
+ * A row of the top lists: the name takes what the row leaves and is cut with an ellipsis, so a long queue name
+ * stays on one line; the cluster and the figure or verdict keep their own columns; a cause reads under the row.
+ */
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xxs, 0.125rem) var(--mantine-spacing-md);
+  padding-block: var(--mantine-spacing-xs);
+  border-block-end: 1px solid var(--as-border);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.entrySubject {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The figure or verdict lines up at the row's end. */
+.entry > :nth-child(3) {
+  justify-self: end;
+}
+
+.entryCause {
+  grid-column: 1 / -1;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
 .words {
   flex: 1 1 16rem;
   min-inline-size: 0;
