@@ -237,7 +237,18 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         assertThat(o.clustersTruncated()).isEqualTo(12);
         assertThat(o.partialReasons()).contains("12 more clusters are not shown.");
         assertThat(lists(o, late)).isTrue();
-        assertThat(o.systems().getFirst().clusters().getFirst().id()).isEqualTo(late);
+        // Worst first: the unreachable cluster comes before every healthy one. Clusters other tests left in the shared
+        // database may be as bad and sort earlier by name, so its place is compared with the healthy ones only.
+        List<UUID> order = o.systems().stream()
+                .flatMap(s -> s.clusters().stream())
+                .map(c -> c.id())
+                .toList();
+        int firstHealthy = healthy.stream()
+                .mapToInt(order::indexOf)
+                .filter(i -> i >= 0)
+                .min()
+                .orElseThrow();
+        assertThat(order.indexOf(late)).isLessThan(firstHealthy);
         long listed = o.systems().stream().mapToLong(s -> s.clusters().size()).sum();
         assertThat(listed).isEqualTo(EstateOverviewService.MAX_CLUSTERS);
         List<UUID> cut = healthy.stream().filter(id -> !lists(o, id)).toList();
