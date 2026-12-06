@@ -1495,7 +1495,7 @@ On the estate's Settings and a cluster's Settings, the section list SHALL be ope
 - **THEN** Rahdar asks whether to discard the edits, and staying keeps them
 
 ### Requirement: The Dashboard's layout and states
-The Dashboard SHALL show, in order: its freshness and find across clusters, the attention list, the totals, the clusters by system, top backlogs and stalled subscriptions, and recent changes. A healthy estate SHALL read near-monochrome, colour never the only carrier of a state. It SHALL have loading, empty, error-with-retry and partial states. A refresh SHALL NOT animate figures or rows, and under reduced motion nothing SHALL move.
+The Dashboard SHALL show, in order: a toolbar (range, freshness, find), attention, totals, the estate over time, clusters by system, top backlogs with stalled subscriptions, and recent changes, each panel with one chrome. A healthy estate SHALL read near-monochrome. It has loading (at final geometry), empty, error-with-retry and partial states. A refresh SHALL NOT animate; under reduced motion nothing SHALL move. Range and filters live in the address.
 
 #### Scenario: An error with retry
 - **WHEN** the overview request fails
@@ -1504,6 +1504,18 @@ The Dashboard SHALL show, in order: its freshness and find across clusters, the 
 #### Scenario: A refresh does not move the page
 - **WHEN** the Dashboard refreshes while an operator reads it
 - **THEN** the figures change in place, with no animation and no change in scroll position
+
+#### Scenario: History fails alone
+- **WHEN** the history request fails while the overview succeeds
+- **THEN** the charts show the error with a retry and every other panel keeps its figures
+
+#### Scenario: No layout shift on load
+- **WHEN** the Dashboard finishes loading a healthy estate
+- **THEN** nothing on the page changes size or position
+
+#### Scenario: A new finding is announced, not animated
+- **WHEN** a refresh adds an attention entry
+- **THEN** the entry appears without animation and is announced politely
 
 ### Requirement: A view is listed by what the cluster's system declares
 
