@@ -394,12 +394,14 @@ export function SplitToggle({
   return (
     <div className={classes.split}>
       <Switch
+        // md is 24px tall: the default sm is 20px, under the 24px target size axe asks for.
+        size="md"
         label="Show the largest contributors"
         checked={checked && !disabled}
         disabled={disabled}
         onChange={(e) => onChange(e.currentTarget.checked)}
       />
-      {disabled ? <span className={classes.reason}>Only one cluster</span> : null}
+      {disabled ? <span className={classes.reason}>Only one cluster reports throughput</span> : null}
     </div>
   );
 }

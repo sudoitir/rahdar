@@ -205,7 +205,7 @@ describe('the split toggle', () => {
   it('is off and says why with one cluster', () => {
     renderWithProviders(<SplitToggle checked={false} clusters={1} onChange={() => {}} />);
     expect(screen.getByRole('switch', { name: 'Show the largest contributors' })).toBeDisabled();
-    expect(screen.getByText('Only one cluster')).toBeInTheDocument();
+    expect(screen.getByText('Only one cluster reports throughput')).toBeInTheDocument();
   });
 
   it('switches on with several clusters', async () => {
