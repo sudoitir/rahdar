@@ -72,7 +72,8 @@ jobs:
 
   image:
     needs: changed
-    if: needs.changed.outputs.build == 'true'
+    # Only main is the nightly: a manual run from another branch must not publish it or write the cache.
+    if: github.ref == 'refs/heads/main' && needs.changed.outputs.build == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
