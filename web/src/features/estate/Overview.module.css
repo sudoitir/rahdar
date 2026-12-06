@@ -52,6 +52,8 @@
   padding-block: var(--mantine-spacing-xs);
   border-block-end: 1px solid var(--as-border);
   font-size: var(--mantine-font-size-sm);
+  /* 24px lines: the subscription and figure links are then 24px targets, as WCAG 2.5.8 and axe ask. */
+  line-height: 1.5rem;
 }
 
 .entrySubject {
@@ -70,6 +72,7 @@
   grid-column: 1 / -1;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height);
 }
 
 .words {
