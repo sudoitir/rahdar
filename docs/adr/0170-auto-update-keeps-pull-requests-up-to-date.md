@@ -88,3 +88,11 @@ usable, and the `merge_group` trigger it added to `ci.yml` was dead weight.
   is not tied to one, but needs an app, a private key and a token-minting step. It can replace the
   token later without changing the workflow's shape.
 - **`GITHUB_TOKEN`.** Its pushes do not trigger workflows.
+
+## Amendment (2026-12-06)
+
+Pull requests are no longer marked with `gh pr merge --auto`. Auto-merge merges the moment `ci-ok` is green, and
+Sonar's findings arrive after CI, so the check for a real bug or vulnerability never got a chance to block a merge.
+A pull request is now merged with `gh pr merge <n> --merge` once `ci-ok` is green and Sonar has reported nothing of
+that kind, after its author has rebased it onto the latest `main`. The decision above stands for any pull request
+that still has auto-merge on: `pr-auto-update` keeps updating those, in the order it always did.

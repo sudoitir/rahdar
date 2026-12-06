@@ -21,7 +21,7 @@ need no separate approval. Stop only for a blocker or a question only the user c
 | Verify | The checks the change touches pass, and every task in `tasks.md` is checked. CI runs `just verify` on the pull request. |
 | Archive | `/opsx:archive` on the same branch, commit `docs(openspec): archive <change>`, so specs and code land together. |
 | PR | Rebase on a fresh `main`, push, `gh pr create`. |
-| Merge | `gh pr merge <n> --merge --auto` merges the PR when every CI check is green; the `pr-auto-update` workflow updates it from `main` in its turn, one PR at a time (ADR-0170), and the repo deletes the branch. A red check is fixed on the branch. |
+| Merge | merge with `gh pr merge <n> --merge` once every CI check is green and Sonar has reported no bug or vulnerability (ADR-0170, amended); the repo deletes the branch. A red check is fixed on the branch. |
 | Finish | `git switch main && git pull --ff-only`, delete the local branch. |
 
 ## Red Flags
