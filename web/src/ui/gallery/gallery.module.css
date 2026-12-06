@@ -72,7 +72,7 @@
 
 .tokens {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
   gap: var(--mantine-spacing-md);
 }
 
@@ -225,7 +225,7 @@
 
 .toneRow {
   display: grid;
-  grid-template-columns: minmax(8rem, auto) repeat(3, 2.5rem);
+  grid-template-columns: minmax(0, 8rem) repeat(3, 2.5rem);
   gap: var(--mantine-spacing-sm);
   align-items: center;
 }

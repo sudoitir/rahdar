@@ -329,6 +329,9 @@ export const theme = createTheme({
         },
         shadow: 'md',
         offset: 6,
+        // Mantine's default adds an invisible role="presentation" focus target as the first child of
+        // role="menu", which axe reports as aria-required-children. Focus lands on the first item instead.
+        withInitialFocusPlaceholder: false,
       },
     }),
     // A tooltip waits for a pointer that has settled, so sweeping across a toolbar does not set off

@@ -64,6 +64,11 @@ export interface RouteSpec {
    * `one` for the user `scripts/qa-seed.sh` granted one cluster of the three.
    */
   auth?: 'admin' | 'requester' | 'one' | 'none';
+  /**
+   * The route shows a spinner, a skeleton or a busy control on purpose (a design-system state that demonstrates
+   * loading): it is captured as a loading state is, without waiting for the page to stop being busy.
+   */
+  busy?: boolean;
   /** The calls that fill the route. Without any, the loading, error and empty states are skipped. */
   data?: DataCall[];
   /** A query string that matches nothing the seed made, for the filtered-empty state. */

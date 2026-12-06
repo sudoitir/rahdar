@@ -80,7 +80,7 @@ export function galleryProblems(): string[] {
 }
 
 /** One route per part and state, in the shape of `RouteSpec`; throws, naming each part that is missing. */
-export function designSystemRoutes(): { area: string; id: string; path: string }[] {
+export function designSystemRoutes(): { area: string; id: string; path: string; busy?: true }[] {
   const problems = galleryProblems();
   if (problems.length > 0) throw new Error(`design system: ${problems.join('; ')}`);
   return GALLERY.flatMap((part) =>
@@ -88,6 +88,7 @@ export function designSystemRoutes(): { area: string; id: string; path: string }
       area: 'design-system',
       id: `${part.id}--${state.id}`,
       path: `/design-system?part=${part.id}&state=${state.id}`,
+      ...('busy' in state && state.busy ? { busy: true as const } : {}),
     })),
   );
 }

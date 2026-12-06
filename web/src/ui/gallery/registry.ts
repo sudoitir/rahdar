@@ -10,6 +10,11 @@ export interface GalleryState {
   /** The `?state=` value: lower-case words joined by hyphens. */
   readonly id: string;
   readonly label: string;
+  /**
+   * The state shows a spinner, a skeleton or an `aria-busy` control on purpose, so the sweep does not wait for the
+   * page to stop reporting that it is busy; it still checks the capture for axe, overflow and layout shift.
+   */
+  readonly busy?: true;
 }
 
 export interface GalleryPart {
@@ -67,7 +72,7 @@ export const GALLERY = [
     states: [
       { id: 'variants', label: 'Variants' },
       { id: 'sizes', label: 'Sizes' },
-      { id: 'disabled-and-loading', label: 'Disabled and loading' },
+      { id: 'disabled-and-loading', label: 'Disabled and loading', busy: true },
     ],
   },
   {
@@ -202,7 +207,7 @@ export const GALLERY = [
       { id: 'with-unit', label: 'With a unit' },
       { id: 'zero', label: 'A real zero' },
       { id: 'unavailable', label: 'Unavailable' },
-      { id: 'loading', label: 'Loading' },
+      { id: 'loading', label: 'Loading', busy: true },
     ],
   },
   {
@@ -250,7 +255,7 @@ export const GALLERY = [
     rule: 'One table, as a grid or a static table, with its loading, empty, filtered-empty and error states in place of its rows.',
     states: [
       { id: 'grid', label: 'Grid' },
-      { id: 'grid-loading', label: 'Grid, loading' },
+      { id: 'grid-loading', label: 'Grid, loading', busy: true },
       { id: 'grid-empty', label: 'Grid, empty' },
       { id: 'grid-filtered-empty', label: 'Grid, filtered empty' },
       { id: 'grid-error', label: 'Grid, error' },
@@ -346,8 +351,8 @@ export const GALLERY = [
     covers: ['LoadingState'],
     rule: 'Reserves the size of what will arrive and names what is loading; never a bare spinner.',
     states: [
-      { id: 'block', label: 'Block' },
-      { id: 'inline', label: 'Inline' },
+      { id: 'block', label: 'Block', busy: true },
+      { id: 'inline', label: 'Inline', busy: true },
     ],
   },
   {
@@ -443,7 +448,7 @@ export const GALLERY = [
       { id: 'danger', label: 'Danger' },
       { id: 'hold', label: 'Hold to confirm' },
       { id: 'blocked', label: 'Blocked' },
-      { id: 'pending', label: 'Pending' },
+      { id: 'pending', label: 'Pending', busy: true },
       { id: 'result', label: 'With a result' },
     ],
   },
@@ -457,7 +462,7 @@ export const GALLERY = [
     states: [
       { id: 'danger', label: 'Danger' },
       { id: 'default', label: 'Default tone' },
-      { id: 'loading', label: 'Loading' },
+      { id: 'loading', label: 'Loading', busy: true },
       { id: 'disabled', label: 'Disabled' },
     ],
   },

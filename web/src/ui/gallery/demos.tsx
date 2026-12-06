@@ -135,6 +135,7 @@ function DialogDemo(props: Readonly<Partial<ConfirmDialogProps>>) {
 function MenuDemo({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className={classes.menuFrame}>
+      {/* A specimen: Mantine's focus placeholder, a tabindex child with no role, is axe-invalid inside role=menu. */}
       <Menu opened withinPortal={false} position="bottom-start">
         <Menu.Target>
           <Button variant="default">Actions for ORDERS</Button>
