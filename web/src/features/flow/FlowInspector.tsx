@@ -194,7 +194,7 @@ export function FlowInspector({
         }
       >
         {faults.length ? (
-          <Text size="sm" fw={600} className={classes.alarm}>
+          <Text size="sm" fw="strong" className={classes.alarm}>
             {faults.join(', ')}
           </Text>
         ) : null}

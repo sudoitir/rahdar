@@ -7,8 +7,8 @@
 - [x] 1.6 Write ADR-0249 (supersedes 0157) and ADR-0250 (supersedes 0158, amends 0189)
 
 ## 2. Shell and parts
-- [ ] 2.1 Reshape the header, sidebar, `NavItem`, `NavGroup` and `SectionNav`; ADR-0251
-- [ ] 2.2 Restyle `PageHeader` (breadcrumb inside), `Section`, `Toolbar`, `Notice`, `StatusBadge`, `Stat`, `DataTable` header and the other `ui/` parts; update their browser tests
+- [x] 2.1 Reshape the header, sidebar, `NavItem`, `NavGroup` and `SectionNav`; ADR-0251
+- [x] 2.2 Restyle `PageHeader` (breadcrumb inside), `Section`, `Toolbar`, `Notice`, `StatusBadge`, `Stat`, `DataTable` header and the other `ui/` parts; update their browser tests
 
 ## 3. Apply the system to the product
 - [ ] 3.1 Remove every raw colour, px length, numeric weight, icon size and gap in `features/` and `kernel/`; list canvas exemptions with reasons
@@ -20,9 +20,9 @@
 - [ ] 4.3 Write `docs/design-system.md`, including what changed and why
 
 ## 5. Plugin SDK
-- [ ] 5.1 Export `theme`, `cssVariablesResolver`, `ICON` and `tokens`; ship `theme.css` from `build.mjs`
-- [ ] 5.2 Extend the npm publish filter in `release.yml`
-- [ ] 5.3 Update the plugin template and the plugin docs; ADR-0252 with the notes on ADR-0100 and ADR-0102
+- [x] 5.1 Export `theme`, `cssVariablesResolver`, `ICON` and `tokens`; ship `theme.css` from `build.mjs`
+- [x] 5.2 Extend the npm publish filter in `release.yml`
+- [x] 5.3 Update the plugin template and the plugin docs; ADR-0252 with the notes on ADR-0100 and ADR-0102
 
 ## 6. Verify and deliver
 - [ ] 6.1 Switch the guard to fail mode; lint, format check and type-check clean

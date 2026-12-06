@@ -15,6 +15,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { useSettings } from './api.ts';
 import { ApplyBar } from './ApplyBar.tsx';
 import { useApplyFlow } from './useApplyFlow.ts';
@@ -141,7 +142,7 @@ function SearchBox({ value, onChange }: Readonly<{ value: string; onChange: (val
     <TextInput
       label="Search settings"
       placeholder="Name, key or description"
-      leftSection={<IconSearch size={14} aria-hidden />}
+      leftSection={<IconSearch size={ICON.sm} aria-hidden />}
       value={typed}
       onChange={(event) => {
         setTyped(event.currentTarget.value);
@@ -243,7 +244,7 @@ function TabAside({ matches, edits, title }: Readonly<{ matches: number | undefi
           {matches}
         </span>
       )}
-      {edits === 0 ? null : <IconPencil size={14} aria-hidden className={classes.editMark} />}
+      {edits === 0 ? null : <IconPencil size={ICON.sm} aria-hidden className={classes.editMark} />}
       <VisuallyHidden>, {words.join(', ')}</VisuallyHidden>
     </span>
   );

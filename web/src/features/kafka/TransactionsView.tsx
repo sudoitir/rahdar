@@ -163,8 +163,7 @@ function transactionColumns(
         <CapabilityGate verdict={gate} what={`aborting ${transaction.id}`}>
           <Button
             size="compact-xs"
-            variant="subtle"
-            color="red"
+            variant="danger"
             disabled={gate.kind === 'blocked'}
             aria-label={`Abort ${transaction.id}`}
             onClick={() => onAbort(transaction)}

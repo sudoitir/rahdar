@@ -72,7 +72,7 @@ function Form({
   return (
     <form noValidate onSubmit={submit}>
       <Stack gap="sm">
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           {finding.title}
         </Text>
         <Text size="sm">

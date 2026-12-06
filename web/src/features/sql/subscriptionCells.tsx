@@ -40,7 +40,7 @@ function CaptureNodes({ subscription }: Readonly<{ subscription: SqlIndexSubscri
     );
   }
   return (
-    <Stack gap={2}>
+    <Stack gap="xxs">
       {nodes.map((node) => (
         <Text key={node.nodeId} size="xs" c={node.state === 'ACTIVE' ? undefined : 'var(--as-warning)'}>
           {node.nodeName ?? node.nodeId}: {captureStateWords(node)}
@@ -80,8 +80,8 @@ function SubscriptionNotes({ subscription }: Readonly<{ subscription: SqlIndexSu
 /** The subscriptions a subscription covers, since when, by whom, and what each node is doing about it. */
 export function SubscriptionsCell({ subscription }: Readonly<{ subscription: SqlIndexSubscriptionView }>) {
   return (
-    <Stack gap={2}>
-      <Text size="sm" fw={600}>
+    <Stack gap="xxs">
+      <Text size="sm" fw="strong">
         {subscription.subscriptionPattern}
       </Text>
       <Text size="xs" c="dimmed">
@@ -100,7 +100,7 @@ export function HeldCell({ subscription }: Readonly<{ subscription: SqlIndexSubs
   const held = subscription.messagesHeld;
   const size = subscription.bytesHeld;
   return (
-    <Stack gap={2}>
+    <Stack gap="xxs">
       <Text size="sm" className={classes.numeric}>
         {held == null ? 'Unavailable' : `${held.toLocaleString()} message${held === 1 ? '' : 's'}`}
       </Text>
@@ -170,7 +170,7 @@ export function DeleteCell({
 
   return (
     <>
-      <Button size="compact-xs" color="signal" variant="light" disabled={!canWrite} onClick={() => setConfirming(true)}>
+      <Button size="compact-xs" variant="danger" disabled={!canWrite} onClick={() => setConfirming(true)}>
         Delete
       </Button>
       <ConfirmDialog

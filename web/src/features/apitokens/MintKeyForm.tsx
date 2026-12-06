@@ -171,7 +171,7 @@ export function MintKeyForm({
         />
         {/* The marker `form.getInputNode` looks for, so a rejected submit can focus the grants. */}
         <div data-path="chosen" tabIndex={-1} className={classes.group}>
-          <Text size="sm" fw={500}>
+          <Text size="sm" fw="medium">
             Permissions
           </Text>
           <Text size="xs" c="dimmed" mb="xs">

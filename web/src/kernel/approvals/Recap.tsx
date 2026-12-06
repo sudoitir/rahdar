@@ -30,7 +30,7 @@ export function Recap({ detail, reason }: Readonly<{ detail: HeldOperationDetail
   if (reason !== undefined) items.push({ term: 'Your reason', value: reason || 'None given' });
   return (
     <div className={classes.recap}>
-      <Text size="sm" fw={600} mb="xs">
+      <Text size="sm" fw="strong" mb="xs">
         {detail.operation.summary}
       </Text>
       <DescriptionList items={items} label="The request" />

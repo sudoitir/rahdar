@@ -1,7 +1,7 @@
 /* The one destructive section in a cluster's settings: set apart by a danger border, not by colour alone
    (its copy says what it does). */
 .danger {
-  border: 1px solid var(--as-danger);
+  border: var(--as-border-w) solid var(--as-danger);
   border-radius: var(--mantine-radius-md);
   padding-block: var(--mantine-spacing-md);
   padding-inline: var(--mantine-spacing-md);

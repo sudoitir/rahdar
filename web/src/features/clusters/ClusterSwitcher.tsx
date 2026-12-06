@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { ColorSwatch, Combobox, Skeleton, VisuallyHidden, useCombobox } from '@mantine/core';
+import { ColorSwatch, Combobox, useCombobox } from '@mantine/core';
 import {
   IconAlertOctagon,
   IconAlertTriangle,
@@ -16,6 +16,7 @@ import { sameViewOn, useCurrentView } from '../../kernel/nav/currentView.ts';
 import { useLastPlace } from '../../kernel/shell/lastPlace.ts';
 import { useClusters, useEnvironments, type ClusterSummary, type EnvironmentView } from './api.ts';
 import { HEALTH_WORD } from './clusterHealth.ts';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import styles from './ClusterSwitcher.module.css';
 
 const REGISTER = 'register';
@@ -97,20 +98,9 @@ function Face({
 }: Readonly<{ collapsed: boolean; entry?: Entry; loading?: boolean }>) {
   if (loading) {
     return (
-      <output className={styles.face} data-collapsed={collapsed || undefined}>
-        <VisuallyHidden>Loading clusters</VisuallyHidden>
-        {collapsed ? (
-          <Skeleton className={styles.monogram} />
-        ) : (
-          <>
-            <div className={styles.text}>
-              <Skeleton height="1rem" width="60%" />
-              <Skeleton height="0.75rem" width="85%" />
-            </div>
-            <Skeleton className={styles.icon} />
-          </>
-        )}
-      </output>
+      <div className={styles.face} data-collapsed={collapsed || undefined}>
+        <LoadingState label="Loading clusters" inlineSize="100%" />
+      </div>
     );
   }
   if (!entry) {

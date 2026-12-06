@@ -42,7 +42,7 @@ function rowsFor(declaration: ConfigDeclarationView, node: RoutingNodeView): Row
 function NothingSelected() {
   return (
     <Stack gap="xs">
-      <Text size="sm" fw={600}>
+      <Text size="sm" fw="strong">
         Nothing selected
       </Text>
       <Text size="sm" c="dimmed">
@@ -140,7 +140,7 @@ export function RoutingInspector({
         <Text size="sm" c="dimmed">
           {KIND_WORDS[node.kind]}
         </Text>
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           {node.name}
         </Text>
         <Text size="sm" c="dimmed">

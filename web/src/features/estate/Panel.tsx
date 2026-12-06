@@ -6,6 +6,7 @@ import { IconQuestionMark } from '@tabler/icons-react';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Section } from '../../ui/Section.tsx';
 import classes from './Panel.module.css';
+import { ICON } from '../../ui/icons.ts';
 
 /**
  * The one chrome of every Dashboard panel, over `ui/Section` (an SDK export, so it does not change): the title, a
@@ -66,7 +67,7 @@ export function Panel({
             <Popover.Target>
               <ActionIcon
                 variant="subtle"
-                color="gray"
+                color="var(--as-text-dimmed)"
                 size="sm"
                 className={classes.about}
                 aria-label={`About ${title}`}
@@ -75,7 +76,7 @@ export function Panel({
                 aria-expanded={opened}
                 onClick={() => setOpened((o) => !o)}
               >
-                <IconQuestionMark size={16} aria-hidden />
+                <IconQuestionMark size={ICON.md} aria-hidden />
               </ActionIcon>
             </Popover.Target>
             <Popover.Dropdown aria-label={`About ${title}`} tabIndex={-1}>

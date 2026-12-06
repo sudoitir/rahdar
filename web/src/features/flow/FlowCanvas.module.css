@@ -203,7 +203,7 @@
 
 .label {
   font-size: var(--mantine-font-size-sm);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -211,7 +211,7 @@
 
 .count,
 .meta {
-  font-size: 0.6875rem;
+  font-size: var(--mantine-font-size-xs);
   color: var(--as-text-dimmed);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -220,8 +220,8 @@
 }
 
 .fault {
-  font-size: 0.6875rem;
-  font-weight: 600;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-flow-fault);
   white-space: nowrap;
   overflow: hidden;
@@ -261,8 +261,8 @@
   align-items: center;
   gap: 0.5rem;
   block-size: 100%;
-  font-size: 0.6875rem;
-  font-weight: 700;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--as-font-weight-display);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--as-flow-lane);
@@ -271,7 +271,7 @@
 
 .laneCount {
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: var(--as-font-weight-medium);
 }
 
 /* ── edges ─────────────────────────────────────────────────────────────── */
@@ -358,7 +358,7 @@
   border-radius: 100vmax;
   background: var(--as-graph-node-bg);
   border: 1px solid var(--as-border);
-  font-size: 0.625rem;
+  font-size: var(--mantine-font-size-xs);
   font-variant-numeric: tabular-nums;
   color: var(--as-text-dimmed);
   white-space: nowrap;
@@ -397,7 +397,7 @@
 
 .minimapButton {
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--mantine-font-size-xs);
   color: var(--as-text-dimmed);
   background: var(--as-surface-raised);
   border: 1px solid var(--as-border);
@@ -423,7 +423,7 @@
   align-items: flex-start;
   gap: 0.5rem 1.5rem;
   padding-block-start: 0.5rem;
-  font-size: 0.6875rem;
+  font-size: var(--mantine-font-size-xs);
   color: var(--as-text-dimmed);
 }
 
@@ -436,7 +436,7 @@
 }
 
 .legendTitle {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-text);
 }
 

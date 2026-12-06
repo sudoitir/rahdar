@@ -1,5 +1,6 @@
 import { IconClipboard, IconTrash } from '@tabler/icons-react';
 
+import { ICON } from '../../ui/icons.ts';
 import type { ActionProps, RouteTarget } from '../../kernel/actions/types.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { DeleteDivertDialog } from './DivertActions.tsx';
@@ -10,7 +11,7 @@ export function CopyRouteName({ target, host }: Readonly<ActionProps<RouteTarget
   return (
     <ActionMenuItem
       label="Copy route name"
-      icon={<IconClipboard size={16} aria-hidden />}
+      icon={<IconClipboard size={ICON.md} aria-hidden />}
       onSelect={() => host.copy(target.name, 'route name')}
     />
   );
@@ -38,7 +39,7 @@ export function DeleteDivert({ clusterId, target, host }: Readonly<ActionProps<R
   return (
     <ActionMenuItem
       label="Delete divert…"
-      icon={<IconTrash size={16} aria-hidden />}
+      icon={<IconTrash size={ICON.md} aria-hidden />}
       tone="danger"
       verdict={verdict}
       onExplain={(v) => host.explain(v, 'deleting this divert')}

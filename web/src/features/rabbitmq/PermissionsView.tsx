@@ -65,7 +65,7 @@ function columns(
       header: 'Change',
       accessor: () => 'Edit Clear',
       cell: (p) => (
-        <Group gap={4} wrap="nowrap">
+        <Group gap="xs" wrap="nowrap">
           <CapabilityGate verdict={gate} what="changing permissions">
             <Button
               size="compact-xs"

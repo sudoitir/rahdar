@@ -2,3 +2,8 @@
 .numeric {
   font-variant-numeric: tabular-nums;
 }
+
+/* The form reads as a column of fields, not the width of the page. */
+.form {
+  max-inline-size: 32.5rem;
+}

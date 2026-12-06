@@ -109,7 +109,7 @@ function pickerNotice(groupCount: number, visibleCount: number, query: string, c
   }
   if (visibleCount > 0) return null;
   return (
-    <Stack gap={4} align="flex-start">
+    <Stack gap="xs" align="flex-start">
       <Text size="sm">No permission matches “{query}”.</Text>
       <Button size="xs" variant="subtle" onClick={clear}>
         Clear search
@@ -234,7 +234,7 @@ export function PermissionPicker({
       ) : null}
 
       {added.length > 0 ? (
-        <Stack gap={2} role="status" aria-label="Permissions added">
+        <Stack gap="xxs" role="status" aria-label="Permissions added">
           {added.map((a) => (
             <Text key={a.permission} size="sm">
               Added {a.permission}, required by {a.requiredBy}
@@ -283,7 +283,7 @@ export function PermissionPicker({
                   />
                   <Accordion.Control aria-label={`${group.title}, ${held} of ${all.length} selected`}>
                     <Group justify="space-between" wrap="nowrap">
-                      <Text size="sm" fw={500}>
+                      <Text size="sm" fw="medium">
                         {group.title}
                       </Text>
                       <Text size="sm" c="dimmed" className={classes.figure}>
@@ -301,7 +301,7 @@ export function PermissionPicker({
                         <Checkbox
                           key={e.action}
                           label={
-                            <Group gap={6} wrap="nowrap">
+                            <Group gap="sm" wrap="nowrap">
                               <Text size="sm" ff="monospace">
                                 {e.action}
                               </Text>

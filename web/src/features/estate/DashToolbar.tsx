@@ -9,6 +9,7 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import type { EstateOverview } from './api.ts';
 import { clustersOf } from './clusterState.ts';
 import classes from './Overview.module.css';
+import { ICON } from '../../ui/icons.ts';
 
 /** "22 of 24 clusters current, 1 stale, 1 unavailable": how many of the clusters listed answer with current figures. */
 function freshnessSummary(overview: EstateOverview): string {
@@ -69,7 +70,11 @@ export function DashToolbar({
         </>
       }
       end={
-        <Button variant="default" leftSection={<IconSearch size={16} aria-hidden />} onClick={() => spotlight.open()}>
+        <Button
+          variant="default"
+          leftSection={<IconSearch size={ICON.md} aria-hidden />}
+          onClick={() => spotlight.open()}
+        >
           Find across clusters
         </Button>
       }

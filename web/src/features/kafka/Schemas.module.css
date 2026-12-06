@@ -9,10 +9,10 @@
   white-space: pre-wrap;
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  line-height: 1.5;
+  line-height: var(--mantine-line-height-lg);
   color: var(--as-text);
   background: var(--as-surface-raised);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
 }
 
 .lines {

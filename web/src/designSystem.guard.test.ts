@@ -20,7 +20,7 @@ import { EXEMPTIONS, GUARD_RULES, type GuardRule } from './designSystem.exemptio
  * While the screens are moved onto the tokens the guard only reports: it writes .guard-report.json and logs
  * the counts. The change that finishes that move sets this to true, and every violation then fails.
  */
-const GUARD_ENFORCE = false;
+const GUARD_ENFORCE = true;
 
 interface Violation {
   readonly path: string;

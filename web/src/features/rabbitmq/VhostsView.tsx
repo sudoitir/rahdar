@@ -87,7 +87,7 @@ function columns(
       header: 'Change',
       accessor: () => 'Edit Delete',
       cell: (v) => (
-        <Group gap={4} wrap="nowrap">
+        <Group gap="xs" wrap="nowrap">
           <CapabilityGate verdict={gate} what="changing a virtual host">
             <Button
               size="compact-xs"

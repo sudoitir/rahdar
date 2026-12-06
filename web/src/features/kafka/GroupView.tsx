@@ -137,7 +137,7 @@ export function GroupView() {
           <Stack gap="md">
             {data.topics.map((topic) => (
               <Stack key={topic.topic} gap="xs">
-                <Text fw={600} size="sm">
+                <Text fw="strong" size="sm">
                   {topic.topic}
                 </Text>
                 {topic.deleted ? (

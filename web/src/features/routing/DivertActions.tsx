@@ -48,7 +48,7 @@ export function BrokerXmlRemedy({ xml }: Readonly<{ xml: string }>) {
   return (
     <Stack gap="xs">
       <Group justify="space-between" align="center">
-        <Text size="xs" fw={600} c="dimmed">
+        <Text size="xs" fw="strong" c="dimmed">
           Add this to broker.xml to make the configuration match
         </Text>
         <CopyButton value={xml}>

@@ -19,7 +19,7 @@
   padding-block: var(--mantine-spacing-sm);
   padding-inline: var(--mantine-spacing-md);
   background: var(--as-surface);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
 }
 
@@ -91,7 +91,7 @@
   min-inline-size: 0;
   padding-block: var(--mantine-spacing-md);
   padding-inline: var(--mantine-spacing-md);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-inline-start: 0.1875rem solid var(--as-border-strong);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);

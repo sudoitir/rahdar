@@ -64,7 +64,7 @@
 
 .frameLabel {
   font-size: var(--mantine-font-size-sm);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-text);
   /* Two lines, then an ellipsis; the whole title is the element's title. */
   display: -webkit-box;
@@ -200,7 +200,7 @@
 }
 
 .state[data-tone='danger'] {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-danger);
 }
 
@@ -307,7 +307,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   font-size: var(--mantine-font-size-md);
 }
 
@@ -374,7 +374,7 @@
 }
 
 .bandFacts[data-tone='danger'] {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-danger);
 }
 
@@ -399,7 +399,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .voterLag {

@@ -86,7 +86,7 @@ export function DisplayPreferences() {
       */}
       <Text size="xs" c="dimmed">
         Right now this reads{' '}
-        <Text span ff="monospace" fw={500} c="var(--as-text)">
+        <Text span ff="monospace" fw="medium" c="var(--as-text)">
           {absoluteLabel(now)}
         </Text>
       </Text>

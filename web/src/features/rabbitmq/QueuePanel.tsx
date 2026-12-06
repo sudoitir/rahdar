@@ -23,7 +23,7 @@ type Placement = NonNullable<components['schemas']['SubscriptionConfiguration'][
 /** The replicas of a replicated queue, each marked with its role, and in sync or not where the broker says. */
 function Members({ placements }: Readonly<{ placements: Placement[] }>) {
   return (
-    <Stack gap={2} component="ul" m={0} pl={0} style={{ listStyle: 'none' }} aria-label="Members">
+    <Stack gap="xxs" component="ul" m={0} pl={0} style={{ listStyle: 'none' }} aria-label="Members">
       {placements.map((m) => (
         <Text key={m.node} component="li" size="sm">
           {m.node} {m.role === 'leader' ? <StatusBadge tone="info">Leader</StatusBadge> : null}{' '}

@@ -410,7 +410,7 @@ function RelayRun({ clusterId, runId, run }: Readonly<{ clusterId: string; runId
       <Section title="State">
         {/* Only the state is announced; the figures change every batch and would drown it out. */}
         <div role="status" aria-live="polite" aria-label="Transfer state">
-          <Text size="sm" fw={600} c={toneColor(state.tone)}>
+          <Text size="sm" fw="strong" c={toneColor(state.tone)}>
             {sentence(run)}
           </Text>
         </div>
@@ -419,7 +419,7 @@ function RelayRun({ clusterId, runId, run }: Readonly<{ clusterId: string; runId
             <Text size="sm">{run.lastError}</Text>
             {run.errorSnippet ? (
               <>
-                <Text size="xs" fw={600}>
+                <Text size="xs" fw="strong">
                   Add this to <Code>broker.xml</Code>:
                 </Text>
                 <Code block>{run.errorSnippet}</Code>

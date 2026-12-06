@@ -15,7 +15,7 @@
 .stage {
   padding-block: var(--mantine-spacing-sm);
   padding-inline: var(--mantine-spacing-md);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);
 }

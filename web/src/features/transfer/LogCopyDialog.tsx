@@ -220,7 +220,7 @@ function PreviewPanel({
   return (
     <Stack gap="md">
       <Stack gap="xs" aria-live="polite">
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           {blastRadius(run, clusterName)}
         </Text>
         <Text size="sm">

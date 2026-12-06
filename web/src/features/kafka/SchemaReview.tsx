@@ -31,11 +31,11 @@ export function ReviewSummary({ preview }: Readonly<{ preview: SchemaPreview }>)
   return (
     <Stack gap="sm">
       <DescriptionList items={items} label="What this would change" />
-      <Text size="sm" fw={600}>
+      <Text size="sm" fw="strong">
         Before
       </Text>
       <Lines lines={preview.before ?? []} />
-      <Text size="sm" fw={600}>
+      <Text size="sm" fw="strong">
         After
       </Text>
       <Lines lines={preview.after ?? []} empty={preview.action === 'delete' ? 'Removed' : undefined} />

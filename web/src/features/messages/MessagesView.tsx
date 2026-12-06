@@ -912,7 +912,7 @@ export function MessagesView() {
           <>
             {followable ? (
               // The controls, then the help under them: a sentence beside them would crowd them at a narrow width.
-              <Stack gap={4} align="flex-end">
+              <Stack gap="xs" align="flex-end">
                 <Group gap="md" wrap="nowrap">
                   <Switch
                     size="xs"

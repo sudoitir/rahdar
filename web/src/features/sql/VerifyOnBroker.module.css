@@ -1,0 +1,4 @@
+/* The explanation is a column of prose, so it gets a reading width instead of one line. */
+.tip {
+  inline-size: 18.75rem;
+}

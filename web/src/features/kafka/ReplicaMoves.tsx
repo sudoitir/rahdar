@@ -83,7 +83,7 @@ function ActionControl({
 }>) {
   const reasonId = useId();
   return (
-    <Stack gap={4} align="flex-start">
+    <Stack gap="xs" align="flex-start">
       <CapabilityGate verdict={gate} what={what}>
         <Button
           type="button"
@@ -336,7 +336,7 @@ function ReassignDialog({
             ) : null}
           </Group>
           {suggestion ? (
-            <Stack gap={4}>
+            <Stack gap="xs">
               <StatusBadge>{suggestion.label}</StatusBadge>
               <Text size="sm">{suggestion.note}</Text>
             </Stack>

@@ -10,7 +10,7 @@ import { factorWords, grantText, sourceText, twoStepText, type ScopeLabel } from
 /** A user's name, with what is wrong with the account beside it: a lock, or a password to change. */
 export function UserName({ user }: Readonly<{ user: UserView }>) {
   return (
-    <Stack gap={2} align="flex-start">
+    <Stack gap="xxs" align="flex-start">
       <Text size="sm">{user.username}</Text>
       {user.mustChangePassword ? (
         <Text size="xs" c="dimmed">
@@ -31,7 +31,7 @@ export function TwoStepStatus({ user, onReset }: Readonly<{ user: UserView; onRe
   const nothing = factorWords(user).length === 0;
   const warn = user.passwordAccount && nothing && user.secondFactorRequired;
   return (
-    <Stack gap={2} align="flex-start">
+    <Stack gap="xxs" align="flex-start">
       {warn ? (
         <StatusBadge tone="warning">{text}</StatusBadge>
       ) : (
@@ -98,7 +98,7 @@ export function GrantedThrough({ permission }: Readonly<{ permission: EffectiveP
 export function Effect({ permission }: Readonly<{ permission: EffectivePermissionView }>) {
   if (permission.effective) return <Text size="sm">Granted</Text>;
   return (
-    <Stack gap={2} align="flex-start">
+    <Stack gap="xxs" align="flex-start">
       <StatusBadge tone="warning">No effect at this scope</StatusBadge>
       <Text size="xs">{permission.reason}</Text>
     </Stack>

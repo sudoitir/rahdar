@@ -322,7 +322,7 @@ export function AddressSettingEditor({
 
       {templates.length > 0 ? (
         <Stack gap="xs">
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw="strong">
             Start from a template
           </Text>
           <Group gap="xs" wrap="wrap">

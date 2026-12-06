@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
+import { ICON } from '../../ui/icons.ts';
 import { SchemaReview } from './SchemaReview.tsx';
 import classes from './Schemas.module.css';
 import {
@@ -120,7 +121,7 @@ export function RegisterSchemaDialog({
                 allowDeselect={false}
                 {...form.getInputProps('type')}
               />
-              <Stack gap={4}>
+              <Stack gap="xs">
                 <UnstyledButton
                   onClick={() => setExpanded((open) => !open)}
                   aria-expanded={expanded}
@@ -128,11 +129,11 @@ export function RegisterSchemaDialog({
                   className={classes.disclosure}
                 >
                   <IconChevronRight
-                    size={14}
+                    size={ICON.sm}
                     className={`${classes.chevron} ${expanded ? classes.chevronOpen : ''}`}
                     aria-hidden
                   />
-                  <Text size="sm" fw={500}>
+                  <Text size="sm" fw="medium">
                     Schema text
                   </Text>
                 </UnstyledButton>

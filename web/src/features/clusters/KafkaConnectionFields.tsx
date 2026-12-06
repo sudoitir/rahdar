@@ -10,6 +10,7 @@ import { parseBootstrapServers } from './bootstrapServers.ts';
 import classes from './Clusters.module.css';
 import { KAFKA_PAIRS, MECHANISMS, PROTOCOLS, usesSasl, usesTls, type KafkaFields } from './kafkaConnection.ts';
 import type { SecurityProtocol } from './api.ts';
+import { ICON } from '../../ui/icons.ts';
 
 function ProtocolNote({ protocol }: Readonly<{ protocol: SecurityProtocol }>) {
   if (protocol === 'SASL_PLAINTEXT') {
@@ -173,7 +174,12 @@ export function KafkaConnectionFields({
         onClick={() => setAdvancedOpen((o) => !o)}
         aria-expanded={advancedOpen}
         leftSection={
-          <IconChevronRight size={16} aria-hidden className={classes.chevron} data-open={advancedOpen || undefined} />
+          <IconChevronRight
+            size={ICON.md}
+            aria-hidden
+            className={classes.chevron}
+            data-open={advancedOpen || undefined}
+          />
         }
       >
         Advanced: client id

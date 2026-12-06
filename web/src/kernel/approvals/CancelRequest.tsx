@@ -62,7 +62,7 @@ export function CancelRequest({
             {detail ? (
               <Recap detail={detail} />
             ) : (
-              <Text size="sm" fw={600}>
+              <Text size="sm" fw="strong">
                 {summary}
               </Text>
             )}

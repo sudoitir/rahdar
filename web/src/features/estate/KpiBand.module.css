@@ -1,7 +1,7 @@
 .band {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);
 }
@@ -12,7 +12,7 @@
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  border-inline-end: 1px solid var(--as-border);
+  border-inline-end: var(--as-border-w) solid var(--as-border);
 }
 
 .tile:last-child {
@@ -45,6 +45,6 @@
   }
 
   .tile {
-    border-block-end: 1px solid var(--as-border);
+    border-block-end: var(--as-border-w) solid var(--as-border);
   }
 }

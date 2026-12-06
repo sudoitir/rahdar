@@ -432,7 +432,7 @@ function ContributorList({
   );
   return (
     <div>
-      <Text size="sm" fw={600}>
+      <Text size="sm" fw="strong">
         {title}
       </Text>
       <ul className={classes.list}>

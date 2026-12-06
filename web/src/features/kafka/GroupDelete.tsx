@@ -76,8 +76,7 @@ export function GroupDelete({
     <>
       <CapabilityGate verdict={verdict} what="deleting this group">
         <Button
-          color="red"
-          variant="light"
+          variant="danger"
           disabled={verdict.kind === 'blocked'}
           leftSection={<IconTrash size="1rem" aria-hidden />}
           onClick={() => {

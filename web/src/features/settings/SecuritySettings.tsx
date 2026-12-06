@@ -136,7 +136,7 @@ export function SecuritySettings() {
         variant="card"
         description="Rahdar reads its key versions from here; the keys themselves never reach Rahdar’s database or this screen."
       >
-        <Text fw={600}>{PROVIDERS[s.provider] ?? s.provider}</Text>
+        <Text fw="strong">{PROVIDERS[s.provider] ?? s.provider}</Text>
       </Section>
 
       <MissingVersions s={s} />
@@ -184,7 +184,7 @@ function MissingVersions({ s }: Readonly<{ s: SecretsStatus }>) {
   if (s.missingVersions.length === 0) return null;
   return (
     <div className={classes.fault} role="alert" aria-labelledby={titleId}>
-      <Text fw={600} id={titleId}>
+      <Text fw="strong" id={titleId}>
         A key version is missing from the provider
       </Text>
       <Text size="sm">
@@ -301,7 +301,7 @@ function RotationSummary({ rotation: r }: Readonly<{ rotation: RotationView }>) 
   const settling = r.status === 'RUNNING' && !counting && r.remaining === 0;
   return (
     <Section title={`Last rotation: ${STATUSES[r.status] ?? r.status}`} headingLevel={3} variant="card">
-      <Stack gap={2}>
+      <Stack gap="xxs">
         <Text size="sm" className={classes.figure}>
           Version {r.fromVersion} to version {r.toVersion}, started by {r.startedBy} at {absoluteLabel(r.startedAt)}.
         </Text>

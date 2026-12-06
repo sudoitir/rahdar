@@ -52,7 +52,7 @@ function knownLevel(level: string | null | undefined): string {
 function SchemaBlock({ name, text }: Readonly<{ name: string; text: string | null | undefined }>) {
   return (
     <section>
-      <Text size="sm" fw={600} mb="xs">
+      <Text size="sm" fw="strong" mb="xs">
         Schema
       </Text>
       <section className={classes.schema} tabIndex={0} aria-label={`Schema of ${name}`}>
@@ -348,7 +348,7 @@ export function SubjectView() {
             <CapabilityGate verdict={gate} what="permanently deleting this subject">
               <Button
                 size="xs"
-                color="signal"
+                variant="danger"
                 disabled={gate.kind === 'blocked' || previewLevel.isPending || (previewDelete.isPending && !permanent)}
                 loading={previewDelete.isPending && permanent}
                 onClick={() => fetchDelete(true)}
