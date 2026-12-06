@@ -388,6 +388,13 @@ html:not([data-motion='timeline']):not([data-motion='io']) :is(.rd-section, .rd-
   color: var(--ink-2);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
+  /* Above the road, which bends under this line at some widths: each item sits on the page's ground. */
+  position: relative;
+  z-index: 1;
+}
+.rd-support li {
+  background: var(--sky-0);
+  box-shadow: 0 0 0 6px var(--sky-0);
 }
 
 /* ── the road ──────────────────────────────────────────────────────────────────────────────── */
