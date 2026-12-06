@@ -11,7 +11,9 @@
 # service the seed's tools run in.
 # RABBITMQ_AMQP set beforehand replaces the AMQP endpoints the demo stack registers.
 rabbitmq_init() {
-  if $COMPOSE config --services 2>/dev/null | grep -qx rabbitmq-1; then
+  # The service list is read whole before grep: piped into `grep -q`, compose gets SIGPIPE once grep has matched,
+  # and under pipefail the test came out false, so a three-node stack registered the single node's address.
+  if grep -qx rabbitmq-1 <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
     RABBITMQ_MANAGEMENT='["http://rabbitmq-1:15672","http://rabbitmq-2:15672","http://rabbitmq-3:15672"]'
     RABBITMQ_AMQP=${RABBITMQ_AMQP:-'["amqp://rabbitmq-1:5672","amqp://rabbitmq-2:5672","amqp://rabbitmq-3:5672"]'}
     RABBITMQ_NODE=rabbitmq-1
