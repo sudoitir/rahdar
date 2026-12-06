@@ -99,7 +99,7 @@ export function points(
 const WINDOW_MINUTES = 60;
 
 export function metricSeries(
-  metric: string,
+  metric: EstateMetricSeries['metric'],
   kind: 'RATE' | 'GAUGE',
   over: Partial<EstateMetricSeries> = {},
 ): EstateMetricSeries {
@@ -131,9 +131,9 @@ export function estateSeries(over: Partial<EstateSeries> = {}): EstateSeries {
     adjustedReason: null,
     clusters: 3,
     metrics: [
-      metricSeries('ENQUEUED', 'RATE'),
-      metricSeries('ACKNOWLEDGED', 'RATE'),
-      metricSeries('BACKLOG', 'GAUGE', { accuracy: 'ESTIMATE', reason: 'includes Kafka lag.' }),
+      metricSeries('openbroker.enqueued', 'RATE'),
+      metricSeries('openbroker.acknowledged', 'RATE'),
+      metricSeries('openbroker.backlog', 'GAUGE', { accuracy: 'ESTIMATE', reason: 'includes Kafka lag.' }),
     ],
     ...over,
   };

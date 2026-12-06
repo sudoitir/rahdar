@@ -3,10 +3,13 @@ import type { MetricRange } from '../../kernel/time/ranges.ts';
 import { change } from './figures.ts';
 import type { EstateLeftOut, EstateMetricSeries, EstateSeries, EstateSeriesPoint } from './api.ts';
 
-/** The server's names for the three estate series. */
-export const ADDED = 'ENQUEUED';
-export const ACKED = 'ACKNOWLEDGED';
-export const BACKLOG = 'BACKLOG';
+/**
+ * The server's names for the three estate series: the cluster metrics' own names, which the API lists as the
+ * metric's allowed values, so a name the server does not send is a type error here.
+ */
+export const ADDED: EstateMetricSeries['metric'] = 'openbroker.enqueued';
+export const ACKED: EstateMetricSeries['metric'] = 'openbroker.acknowledged';
+export const BACKLOG: EstateMetricSeries['metric'] = 'openbroker.backlog';
 
 /** One row per bucket of the window; `null` where a series has no value, so its line breaks there. */
 export type TrendRow = { ts: number } & Record<string, number | null>;

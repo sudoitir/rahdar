@@ -45,7 +45,7 @@ const read = (data = estateSeries(), over = {}) => ({
 describe('the history rows', () => {
   it('lays every series on the same grid, with null rows where a bucket is missing', () => {
     const series = estateSeries({
-      metrics: [metricSeries('ENQUEUED', 'RATE', { total: points(60, () => 5, { skip: [10, 11] }) })],
+      metrics: [metricSeries('openbroker.enqueued', 'RATE', { total: points(60, () => 5, { skip: [10, 11] }) })],
     });
     const grid = seriesGrid(series);
     expect(grid).toHaveLength(60);
@@ -74,7 +74,7 @@ describe('the history rows', () => {
   });
 
   it('says what was left out, by cause', () => {
-    const metric = metricSeries('ENQUEUED', 'RATE', {
+    const metric = metricSeries('openbroker.enqueued', 'RATE', {
       leftOut: [
         {
           cluster: { id: 'a', name: 'a', system: 'kafka' },
@@ -97,7 +97,7 @@ describe('the Over time panels', () => {
     const data = estateSeries({
       clusters: 5,
       metrics: [
-        metricSeries('ENQUEUED', 'RATE', {
+        metricSeries('openbroker.enqueued', 'RATE', {
           leftOut: [
             {
               cluster: { id: 'k', name: 'events', system: 'kafka' },
@@ -111,8 +111,8 @@ describe('the Over time panels', () => {
             },
           ],
         }),
-        metricSeries('ACKNOWLEDGED', 'RATE'),
-        metricSeries('BACKLOG', 'GAUGE', { accuracy: 'ESTIMATE', reason: 'includes Kafka lag.' }),
+        metricSeries('openbroker.acknowledged', 'RATE'),
+        metricSeries('openbroker.backlog', 'GAUGE', { accuracy: 'ESTIMATE', reason: 'includes Kafka lag.' }),
       ],
     });
     renderWithProviders(<Trends read={read(data)} range="1h" />);
@@ -131,9 +131,9 @@ describe('the Over time panels', () => {
     const user = userEvent.setup();
     const data = estateSeries({
       metrics: [
-        metricSeries('ENQUEUED', 'RATE', { total: points(60, () => 5, { skip: [20] }) }),
-        metricSeries('ACKNOWLEDGED', 'RATE'),
-        metricSeries('BACKLOG', 'GAUGE'),
+        metricSeries('openbroker.enqueued', 'RATE', { total: points(60, () => 5, { skip: [20] }) }),
+        metricSeries('openbroker.acknowledged', 'RATE'),
+        metricSeries('openbroker.backlog', 'GAUGE'),
       ],
     });
     renderWithProviders(<Trends read={read(data)} range="1h" />);
@@ -147,9 +147,9 @@ describe('the Over time panels', () => {
   it('says why there is no comparison when the previous window is under-sampled', () => {
     const data = estateSeries({
       metrics: [
-        metricSeries('ENQUEUED', 'RATE', { previousCoverage: 0.2 }),
-        metricSeries('ACKNOWLEDGED', 'RATE'),
-        metricSeries('BACKLOG', 'GAUGE'),
+        metricSeries('openbroker.enqueued', 'RATE', { previousCoverage: 0.2 }),
+        metricSeries('openbroker.acknowledged', 'RATE'),
+        metricSeries('openbroker.backlog', 'GAUGE'),
       ],
     });
     renderWithProviders(<Trends read={read(data)} range="1h" />);
@@ -162,10 +162,15 @@ describe('the Over time panels', () => {
     ];
     const data = estateSeries({
       clusters: 1,
-      metrics: ['ENQUEUED', 'ACKNOWLEDGED']
+      metrics: (['openbroker.enqueued', 'openbroker.acknowledged'] as const)
         .map((m) => metricSeries(m, 'RATE', { total: [], previous: [], accuracy: 'UNAVAILABLE', leftOut: everyone }))
         .concat(
-          metricSeries('BACKLOG', 'GAUGE', { total: [], previous: [], accuracy: 'UNAVAILABLE', leftOut: everyone }),
+          metricSeries('openbroker.backlog', 'GAUGE', {
+            total: [],
+            previous: [],
+            accuracy: 'UNAVAILABLE',
+            leftOut: everyone,
+          }),
         ),
     });
     renderWithProviders(<Trends read={read(data)} range="1h" />);

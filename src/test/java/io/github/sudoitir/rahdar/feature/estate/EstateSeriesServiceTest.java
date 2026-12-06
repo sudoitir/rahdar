@@ -29,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach.ReachState;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,6 +47,19 @@ import org.junit.jupiter.api.Test;
 class EstateSeriesServiceTest {
 
     private static final Instant TO = Instant.parse("2026-12-05T10:00:00Z");
+
+    /**
+     * The web finds each series by the name the API lists as the metric's allowed values; a series named otherwise is
+     * a chart that says it has nothing to plot.
+     */
+    @Test
+    void theMetricNamesAreTheOnesTheApiLists() throws NoSuchFieldException {
+        Schema schema = EstateMetricSeries.class.getDeclaredField("metric").getAnnotation(Schema.class);
+
+        assertThat(schema.allowableValues())
+                .containsExactlyInAnyOrder(EstateHistory.ENQUEUED, EstateHistory.ACKNOWLEDGED, EstateHistory.BACKLOG);
+    }
+
     private static final EstateRange RANGE = EstateRange.ONE_HOUR;
     private static final Instant FROM = TO.minus(RANGE.window());
 

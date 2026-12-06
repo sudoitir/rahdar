@@ -243,7 +243,7 @@ function series(over: Json = {}): Json {
     adjustedReason: null,
     clusters: 24,
     metrics: [
-      metric('ENQUEUED', 'RATE', (i) => 3_000 + Math.sin(i / 6) * 300, {
+      metric('openbroker.enqueued', 'RATE', (i) => 3_000 + Math.sin(i / 6) * 300, {
         top,
         others: { clusters: 4, points: pts(() => 265, [20, 21, 22]) },
         leftOut: [
@@ -259,8 +259,8 @@ function series(over: Json = {}): Json {
           },
         ],
       }),
-      metric('ACKNOWLEDGED', 'RATE', (i) => 2_950 + Math.sin(i / 6) * 280),
-      metric('BACKLOG', 'GAUGE', (i) => 5_000_000 + i * 2_500, {
+      metric('openbroker.acknowledged', 'RATE', (i) => 2_950 + Math.sin(i / 6) * 280),
+      metric('openbroker.backlog', 'GAUGE', (i) => 5_000_000 + i * 2_500, {
         accuracy: 'ESTIMATE',
         reason: 'includes Kafka lag.',
         top,
@@ -295,8 +295,8 @@ const kafkaSeries = (): Json => {
   return series({
     clusters: 2,
     metrics: [
-      empty('ENQUEUED', 'RATE'),
-      empty('ACKNOWLEDGED', 'RATE'),
+      empty('openbroker.enqueued', 'RATE'),
+      empty('openbroker.acknowledged', 'RATE'),
       { ...(series().metrics as Json[])[2], total: [], previous: [], coverage: 0 },
     ],
   });

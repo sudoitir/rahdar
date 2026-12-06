@@ -407,7 +407,10 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) String reason) {}
 
     public record EstateMetricSeries(
-            @Schema(requiredMode = REQUIRED, description = "The metric's name, as the cluster metrics name it.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The metric's name, as the cluster metrics name it.",
+                    allowableValues = {"openbroker.enqueued", "openbroker.acknowledged", "openbroker.backlog"})
             String metric,
 
             @Schema(requiredMode = REQUIRED) SeriesKind kind,

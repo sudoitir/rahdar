@@ -47803,7 +47803,8 @@
         "properties" : {
           "metric" : {
             "type" : "string",
-            "description" : "The metric's name, as the cluster metrics name it."
+            "description" : "The metric's name, as the cluster metrics name it.",
+            "enum" : [ "openbroker.enqueued", "openbroker.acknowledged", "openbroker.backlog" ]
           },
           "kind" : {
             "type" : "string",

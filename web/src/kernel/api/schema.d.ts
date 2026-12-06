@@ -8885,8 +8885,11 @@ export interface components {
             system: string;
         };
         EstateMetricSeries: {
-            /** @description The metric's name, as the cluster metrics name it. */
-            metric: string;
+            /**
+             * @description The metric's name, as the cluster metrics name it.
+             * @enum {string}
+             */
+            metric: "openbroker.enqueued" | "openbroker.acknowledged" | "openbroker.backlog";
             /** @enum {string} */
             kind: "RATE" | "GAUGE";
             unit: string;

@@ -11,9 +11,9 @@ const noHistory: SeriesRead = { data: undefined, isPending: true, error: null, r
 const history = (backlogOver = {}) => ({
   data: estateSeries({
     metrics: [
-      metricSeries('ENQUEUED', 'RATE'),
-      metricSeries('ACKNOWLEDGED', 'RATE'),
-      metricSeries('BACKLOG', 'GAUGE', backlogOver),
+      metricSeries('openbroker.enqueued', 'RATE'),
+      metricSeries('openbroker.acknowledged', 'RATE'),
+      metricSeries('openbroker.backlog', 'GAUGE', backlogOver),
     ],
   }),
   isPending: false,
