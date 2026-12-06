@@ -38,6 +38,8 @@ interface Shot {
 /** A query in the SQL Console, run, so the picture shows rows and each node's answer rather than an empty editor. */
 async function sqlQuery(page: Page) {
   await page.getByRole('textbox', { name: 'Query' }).click();
+  // The editor opens with an example query: it is replaced, not typed into.
+  await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.type('SELECT * FROM "ORDERS.events.audit" LIMIT 50');
   await page.keyboard.press('ControlOrMeta+Enter');
   await page
@@ -63,12 +65,12 @@ const SETS: Record<string, Shot[]> = {
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
     { id: 'transactions', route: 'transactions', scene: 'abort-dialog' },
     { id: 'dead-letters', route: 'dead-letters', scene: 'redrive-preview-stub' },
-    { id: 'follow', route: 'messages-orders', scene: 'follow-running' },
+    // Browsed from an offset, so the table has records: following live shows rows only while traffic runs.
+    { id: 'messages', route: 'messages-orders', scene: 'from-offset' },
     { id: 'flow', route: 'flow' },
     { id: 'sql', route: 'sql', before: sqlQuery },
     { id: 'config-first-run', route: 'configuration-addresses' },
-    { id: 'config-recommended', route: 'configuration-recommended' },
-    { id: 'config-plan', route: 'config-diff' },
+    { id: 'config-recommended', route: 'configuration-recommended', section: 'Rahdar can apply these' },
   ],
 };
 
