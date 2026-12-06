@@ -27,7 +27,7 @@ the stable channel is `latest` with immutable version tags; build caches live ou
   `nightly.yml`. `ci.yml` no longer publishes an image.
 - **Stable.** A release (`release.yml`, by hand) pushes `:<YYYY.MM.N>` (immutable), `:<YYYY.MM>` (the month's
   newest) and `:latest`. `:stable` is no longer published. The GitHub Release and the tag annotation are titled
-  "Rahdar <version>".
+  `Rahdar <version>`.
 - **Cache.** The registry build cache moves to its own public repository, `sudoit1/rahdar-cache:buildcache`, written
   only by `nightly.yml` and read by pull-request builds and releases. A failed cache write does not fail the nightly.
 - **Defaults.** The operator compose files and `.env.example` default to `:latest`; the QA and load stacks that need
