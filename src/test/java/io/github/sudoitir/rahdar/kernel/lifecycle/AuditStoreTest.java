@@ -235,7 +235,11 @@ class AuditStoreTest extends PostgresIntegrationTest {
     @Test
     void recordsAReceiverHasNotAcknowledgedAreKeptUntilTheMaximumAgeThenPurgedWithAGap() {
         String pluginId = "audit-store-test-receiver";
-        FakeHandle handle = new FakeHandle(pluginId, true, false, Map.of(AuditReceiver.class, new TestReceiver()));
+        // The receiver refuses every batch, so the scheduled delivery job can never acknowledge the gap and remove it
+        // between the purge and the assertion, as it did when the job ran in that window.
+        TestReceiver receiver = new TestReceiver();
+        receiver.failure = new IllegalStateException("not acknowledging");
+        FakeHandle handle = new FakeHandle(pluginId, true, false, Map.of(AuditReceiver.class, receiver));
         receivers.attach(handle);
         try {
             settings.put(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE, "90d");
