@@ -89,6 +89,12 @@ export interface NavContribution {
    */
   system?: string;
   /**
+   * The id of a view the cluster's system declares (`dead-letters`, `transfers`), from the cluster's `views`
+   * (ADR-0244). Where a feature belongs to every system that declares it, this names it instead of `system`; the
+   * route address is unchanged.
+   */
+  view?: string;
+  /**
    * The resource class (`CONNECTION`) the view lists. The navigation offers the view only on a cluster whose
    * system has a kind of that class, so a system without connections has no empty Connections page.
    */

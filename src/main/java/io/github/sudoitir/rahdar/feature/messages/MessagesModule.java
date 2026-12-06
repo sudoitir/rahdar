@@ -43,6 +43,11 @@ public final class MessagesModule {
                     ResourceType.SUBSCRIPTION,
                     Permissions.SUBSCRIPTION_READ))
             .permission(PermissionDef.resource(
+                    MessagePermissions.DEAD_LETTER_MANAGE,
+                    "Map dead-letter topics",
+                    ResourceType.DESTINATION,
+                    Permissions.DESTINATION_READ))
+            .permission(PermissionDef.resource(
                     MessagePermissions.SUBSCRIPTION_PURGE,
                     "Purge subscriptions",
                     ResourceType.SUBSCRIPTION,

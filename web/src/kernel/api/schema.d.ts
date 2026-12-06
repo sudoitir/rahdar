@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/dead-letters/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mappings"];
+        put: operations["map"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/artemis/config": {
         parameters: {
             query?: never;
@@ -3796,6 +3812,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/dead-letters/mappings/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/consumers": {
         parameters: {
             query?: never;
@@ -4612,6 +4644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/dead-letters/mappings/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unmap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/artemis/diverts/{name}": {
         parameters: {
             query?: never;
@@ -5058,6 +5106,27 @@ export interface components {
         AssignEnvironmentRequest: {
             /** Format: uuid */
             environmentId?: string;
+        };
+        DeadLetterMappingRequest: {
+            deadLetter: string;
+            origins: string[];
+        };
+        DeadLetterMapping: {
+            /** Format: uuid */
+            id: string;
+            /** @description The dead-letter topic's canonical id. */
+            deadLetter: string;
+            origins: string[];
+            redrivenThrough: components["schemas"]["DeadLetterWatermark"][];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DeadLetterWatermark: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            offset: number;
         };
         /** @description One address-setting match; values are keyed by the catalogue's JSON names and hold only declared keys */
         ConfigAddressSettingView: {
@@ -5808,6 +5877,8 @@ export interface components {
             snippet?: string | null;
             /** @description The driver's remedy, with its media type, where it gives one. */
             remedy?: components["schemas"]["AccessRemedy"] | null;
+            /** @description False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable. */
+            applicable: boolean;
         };
         AccessRemedy: {
             text: string;
@@ -5974,6 +6045,8 @@ export interface components {
             connection?: components["schemas"]["ClusterConnectionDetail"] | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
+            /** @description The views the cluster's system declares, such as dead-letters and transfers. */
+            views: string[];
         };
         CredentialRejectionView: {
             /** @enum {string} */
@@ -6119,6 +6192,104 @@ export interface components {
             words: string;
             snippet?: string | null;
         };
+        LogEnd: {
+            /** Format: uuid */
+            clusterId: string;
+            clusterName: string;
+            topic?: string | null;
+        };
+        LogProgress: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            next: number;
+            /** Format: int64 */
+            until: number;
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            missing: number;
+            /** Format: int64 */
+            inDoubtUntil?: number | null;
+            /** Format: int64 */
+            targetEndBefore?: number | null;
+            /** Format: int64 */
+            targetEndAfter?: number | null;
+        };
+        LogSpan: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            until: number;
+        };
+        LogTarget: {
+            topic: string;
+            /** Format: int64 */
+            count: number;
+            /** @enum {string|null} */
+            resolution?: "HEADER" | "MAPPING" | null;
+        };
+        LogTransferRunView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            engine: "LOG";
+            /** @enum {string} */
+            purpose: "COPY" | "REDRIVE";
+            /** @enum {string} */
+            state: "PREVIEWED" | "RUNNING" | "WAITING_FOR_CAPACITY" | "RETURNING" | "SUCCEEDED" | "DONE" | "PARTIAL" | "STOPPED" | "INTERRUPTED" | "FAILED" | "RETURNED";
+            source: components["schemas"]["LogEnd"];
+            target: components["schemas"]["LogEnd"];
+            targets: components["schemas"]["LogTarget"][];
+            /**
+             * Format: int64
+             * @description A re-drive only: records with no origin, never sent.
+             */
+            unresolved: number;
+            /**
+             * Format: int64
+             * @description Exact, or null for not known.
+             */
+            estimate?: number | null;
+            /** Format: int64 */
+            estimateBytes?: number | null;
+            /** @enum {string} */
+            partitionRule: "KEEP" | "BY_KEY";
+            partitionRuleWords: string;
+            spans: components["schemas"]["LogSpan"][];
+            planHash: string;
+            username: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            findings: components["schemas"]["Finding"][];
+            progress: components["schemas"]["LogProgress"][];
+            /** Format: int64 */
+            copied: number;
+            /** Format: int64 */
+            missing: number;
+            /**
+             * Format: int64
+             * @description Up to this many records are possibly duplicated.
+             */
+            inDoubt: number;
+            resumable: boolean;
+            returnable: boolean;
+            returnableReason: string;
+            /** Format: int64 */
+            auditEventId?: number | null;
+            /** Format: int64 */
+            targetAuditEventId?: number | null;
+            lastError?: string | null;
+            stale: boolean;
+        };
         TransferEnd: {
             /** Format: uuid */
             clusterId: string;
@@ -6128,13 +6299,16 @@ export interface components {
             subscription: string;
             destination: string;
         };
+        TransferRun: components["schemas"]["TransferRunView"] | components["schemas"]["LogTransferRunView"];
         TransferRunView: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
+            engine: "RELAY";
+            /** @enum {string} */
             mode: "MOVE" | "COPY";
             /** @enum {string} */
-            state: "PREVIEWED" | "RUNNING" | "WAITING_FOR_CAPACITY" | "RETURNING" | "SUCCEEDED" | "PARTIAL" | "STOPPED" | "INTERRUPTED" | "FAILED" | "RETURNED";
+            state: "PREVIEWED" | "RUNNING" | "WAITING_FOR_CAPACITY" | "RETURNING" | "SUCCEEDED" | "DONE" | "PARTIAL" | "STOPPED" | "INTERRUPTED" | "FAILED" | "RETURNED";
             source: components["schemas"]["TransferEnd"];
             target: components["schemas"]["TransferEnd"];
             sameNode: boolean;
@@ -6201,6 +6375,51 @@ export interface components {
             acknowledged?: string[] | null;
             confirmSubscription?: string | null;
         };
+        LogSelection: {
+            ids?: components["schemas"]["RecordId"][] | null;
+            range?: components["schemas"]["RecordRange"] | null;
+            filter?: string | null;
+        };
+        LogTransferPreviewRequest: {
+            /** @enum {string} */
+            purpose: "COPY" | "REDRIVE";
+            /**
+             * @description COPY. MOVE is refused as append-only.
+             * @enum {string}
+             */
+            mode: "MOVE" | "COPY";
+            /** @description The topic's canonical id. */
+            source: string;
+            selection: components["schemas"]["LogSelection"];
+            /**
+             * Format: uuid
+             * @description The source cluster for a copy within it.
+             */
+            targetClusterId: string;
+            /** @description The topic's canonical id; null for a re-drive. */
+            targetTopic?: string | null;
+            /** @description Honoured only when the partition counts match. */
+            keepPartitions: boolean;
+        };
+        RecordId: {
+            /** Format: int32 */
+            partition: number;
+            /** Format: int64 */
+            offset: number;
+        };
+        RecordRange: {
+            /** Format: int32 */
+            partition?: number | null;
+            /** Format: int64 */
+            fromOffset?: number | null;
+            /** Format: int64 */
+            untilOffset?: number | null;
+            /** Format: date-time */
+            fromTime?: string | null;
+            /** Format: date-time */
+            untilTime?: string | null;
+        };
+        TransferPreviewBody: components["schemas"]["TransferPreviewRequest"] | components["schemas"]["LogTransferPreviewRequest"];
         TransferPreviewRequest: {
             /** @enum {string} */
             mode: "MOVE" | "COPY";
@@ -6603,6 +6822,8 @@ export interface components {
             ticket: string;
             /** @description The partitions followed, each from its end offset. */
             partitions: number[];
+            /** @description True when the end Follow starts from is an estimate, as on a RabbitMQ 4.x stream that reports no committed offset. */
+            endEstimated: boolean;
         };
         ProduceHeader: {
             name: string;
@@ -8951,6 +9172,8 @@ export interface components {
             environmentId?: string | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
+            /** @description The views the cluster's system declares, such as dead-letters and transfers. */
+            views: string[];
         };
         PagedViewClusterSummary: {
             data: components["schemas"]["ClusterSummary"][];
@@ -8981,8 +9204,8 @@ export interface components {
         UnownedView: {
             name: string;
         };
-        PagedViewTransferRunView: {
-            data: components["schemas"]["TransferRunView"][];
+        PagedViewTransferRun: {
+            data: components["schemas"]["TransferRun"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -10629,7 +10852,24 @@ export interface components {
             name: string;
             /** @description dead-letter or expiry. */
             purpose: string;
+            /** @description Empty on a log system, where the topic itself is the dead letters. */
             subscriptions: components["schemas"]["DeadLetterSubscription"][];
+            /** @description broker when the brokers declare it, operator when mapped. */
+            source: string;
+            /** @description The canonical ids of the topics it collects for. */
+            origins: string[];
+            /**
+             * Format: int64
+             * @description The records in the topic; null when not known.
+             */
+            depth?: number | null;
+            /** @description The offset each partition was re-driven up to. */
+            redrivenThrough: components["schemas"]["DeadLetterWatermark"][];
+            /**
+             * Format: uuid
+             * @description The operator's mapping, when there is one.
+             */
+            mappingId?: string | null;
         };
         DeadLetterSubscription: {
             /** @description The subscription's canonical id. */
@@ -10656,6 +10896,38 @@ export interface components {
         DeadLetterView: {
             destinations: components["schemas"]["DeadLetterDestination"][];
             settingsAvailable: boolean;
+        };
+        PagedViewDeadLetterMapping: {
+            data: components["schemas"]["DeadLetterMapping"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
+        DeadLetterSuggestion: {
+            deadLetter: string;
+            origins: string[];
+            /** @description The name pattern that made the suggestion. */
+            pattern: string;
+        };
+        PagedViewDeadLetterSuggestion: {
+            data: components["schemas"]["DeadLetterSuggestion"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
         ConsumerView: {
             /** Format: uuid */
@@ -13673,6 +13945,127 @@ export interface operations {
             };
         };
     };
+    mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewDeadLetterMapping"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    map: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeadLetterMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadLetterMapping"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     get_1: {
         parameters: {
             query?: never;
@@ -16422,7 +16815,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16483,7 +16876,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16544,7 +16937,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16611,7 +17004,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"] | components["schemas"]["HeldOutcome"];
+                    "*/*": components["schemas"]["TransferRun"] | components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -16665,7 +17058,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TransferPreviewRequest"];
+                "application/json": components["schemas"]["TransferPreviewBody"];
             };
         };
         responses: {
@@ -16675,7 +17068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -27375,7 +27768,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PagedViewTransferRunView"];
+                    "*/*": components["schemas"]["PagedViewTransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -27433,7 +27826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransferRunView"];
+                    "*/*": components["schemas"]["TransferRun"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -29791,6 +30184,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DeadLetterView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewDeadLetterSuggestion"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33002,6 +33452,65 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["RabbitMqChangePreview"];
                 };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    unmap: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {

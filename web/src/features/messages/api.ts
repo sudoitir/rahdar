@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { requestAll } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import { resourcePath } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
@@ -10,6 +11,10 @@ export type AffectedView = Schemas['AffectedView'];
 export type InDoubtView = Schemas['InDoubtView'];
 export type DeadLetterSubscription = Schemas['DeadLetterSubscription'];
 export type DeadLetterView = Schemas['DeadLetterView'];
+export type DeadLetterDestination = Schemas['DeadLetterDestination'];
+export type DeadLetterMapping = Schemas['DeadLetterMapping'];
+export type DeadLetterMappingRequest = Schemas['DeadLetterMappingRequest'];
+export type DeadLetterSuggestion = Schemas['DeadLetterSuggestion'];
 export type DryRunView = Schemas['DryRunView'];
 export type MessageActionRequest = Schemas['MessageActionRequest'];
 export type MessageDetailView = Schemas['MessageDetailView'];
@@ -235,6 +240,55 @@ export function useDeadLetters(clusterId: string): UseQueryResult<DeadLetterView
     queryKey: ['clusters', clusterId, 'dead-letters'],
     queryFn: () => request<DeadLetterView>(`/clusters/${clusterId}/dead-letters`),
     refetchInterval: 10_000,
+  });
+}
+
+const deadLettersBase = (clusterId: string) => `/clusters/${clusterId}/dead-letters`;
+
+/** The operator's own mappings of a dead-letter topic to the topics whose records land on it. */
+export function useDeadLetterMappings(
+  clusterId: string,
+  enabled = true,
+): UseQueryResult<DeadLetterMapping[], ApiError> {
+  return useQuery({
+    queryKey: ['clusters', clusterId, 'dead-letters', 'mappings'],
+    queryFn: () => requestAll<DeadLetterMapping>(`${deadLettersBase(clusterId)}/mappings`),
+    enabled,
+  });
+}
+
+/** Topics whose names look like a dead-letter topic. Never listed in the view until the operator confirms one. */
+export function useDeadLetterSuggestions(
+  clusterId: string,
+  enabled = true,
+): UseQueryResult<DeadLetterSuggestion[], ApiError> {
+  return useQuery({
+    queryKey: ['clusters', clusterId, 'dead-letters', 'suggestions'],
+    queryFn: () => requestAll<DeadLetterSuggestion>(`${deadLettersBase(clusterId)}/mappings/suggestions`),
+    enabled,
+  });
+}
+
+/** Maps a dead-letter topic to its origins; upserts on the dead-letter topic. Needs `dead-letter:manage`. */
+export function useMapDeadLetter(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<DeadLetterMapping, ApiError, DeadLetterMappingRequest>({
+    mutationFn: (body) =>
+      request<DeadLetterMapping>(`${deadLettersBase(clusterId)}/mappings`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
+  });
+}
+
+/** Removes a mapping. The topic and its records are untouched. */
+export function useUnmapDeadLetter(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (mappingId) =>
+      request<void>(`${deadLettersBase(clusterId)}/mappings/${mappingId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
   });
 }
 

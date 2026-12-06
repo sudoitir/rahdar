@@ -12,6 +12,8 @@ public enum TransferState {
     RETURNING,
     /** Every selected message was transferred. */
     SUCCEEDED,
+    /** A log run copied every selected record (a relay run ends SUCCEEDED). */
+    DONE,
     /** Finished, with some selected messages not transferred; the run says how many and why. */
     PARTIAL,
     /** Stopped by the operator, a withdrawn permission, or a target that stayed full. Resumable. */

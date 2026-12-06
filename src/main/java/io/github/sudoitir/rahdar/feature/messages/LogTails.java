@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageProblemAdvice;
@@ -59,7 +60,7 @@ public class LogTails {
     /** A tail follows at most this many partitions; beyond that one partition can be chosen. */
     public static final int MAX_PARTITIONS = 64;
 
-    private record Payload(String log, Map<Integer, Long> next, String filter) {}
+    private record Payload(String log, boolean subscription, Map<Integer, Long> next, String filter) {}
 
     private final ClusterAccessGuard clusterAccess;
     private final SystemExtensions extensions;
@@ -89,10 +90,13 @@ public class LogTails {
     /**
      * Checks the caller may read the log, parses and guards the filter, and pins each followed partition at its
      * end offset, so nothing written between this call and the stream opening is missed. The filter is refused
-     * here, before any ticket exists, and again when the stream opens.
+     * here, before any ticket exists, and again when the stream opens. A log that is a subscription, such as a
+     * RabbitMQ stream, is read as the subscription it is.
      */
-    public LogTailTicketView prepare(UUID clusterId, ResourceId log, Integer partition, String filter) {
-        clusterAccess.requireResource(clusterId, ResourceRef.destination(log.name()), MessagePermissions.MESSAGE_READ);
+    public LogTailTicketView prepare(
+            UUID clusterId, ResourceId log, ResourceClass resourceClass, Integer partition, String filter) {
+        boolean subscription = resourceClass == ResourceClass.SUBSCRIPTION;
+        clusterAccess.requireResource(clusterId, readOf(log, subscription), MessagePermissions.MESSAGE_READ);
         boolean filtered = filter != null && !filter.isBlank();
         if (filtered) {
             filters.parse(clusterId, log.name(), filter);
@@ -117,12 +121,15 @@ public class LogTails {
         }
         String payload;
         try {
-            payload = json.writeValueAsString(new Payload(log.format(), next, filtered ? filter : null));
+            payload = json.writeValueAsString(new Payload(log.format(), subscription, next, filtered ? filter : null));
         } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
         UUID id = tickets.issue(clusterId, KIND, payload, tickets.currentOwner());
-        return new LogTailTicketView(id, new ArrayList<>(next.keySet()));
+        boolean estimated = partitions.entrySet().stream()
+                .filter(e -> next.containsKey(e.getKey()))
+                .anyMatch(e -> e.getValue().estimated());
+        return new LogTailTicketView(id, new ArrayList<>(next.keySet()), estimated);
     }
 
     /**
@@ -143,7 +150,8 @@ public class LogTails {
             throw new IllegalStateException(e);
         }
         ResourceId log = ResourceId.parse(payload.log());
-        clusterAccess.requireResource(clusterId, ResourceRef.destination(log.name()), MessagePermissions.MESSAGE_READ);
+        ResourceRef read = readOf(log, payload.subscription());
+        clusterAccess.requireResource(clusterId, read, MessagePermissions.MESSAGE_READ);
         Predicate where = payload.filter() == null ? null : filters.parse(clusterId, log.name(), payload.filter());
         GovernContext context = policy.context(clusterId, log.name(), log.name());
         Actor actor = actors.resolve();
@@ -161,7 +169,7 @@ public class LogTails {
         try {
             Future<?> loop = polls.get().submit(() -> {
                 try {
-                    run(tail, sink, interval, clusterId, log, actor);
+                    run(tail, sink, interval, clusterId, read, actor);
                 } finally {
                     release.run();
                 }
@@ -174,6 +182,10 @@ public class LogTails {
             release.run();
             throw e;
         }
+    }
+
+    private static ResourceRef readOf(ResourceId log, boolean subscription) {
+        return subscription ? ResourceRef.subscription(log.name()) : ResourceRef.destination(log.name());
     }
 
     /**
@@ -195,7 +207,7 @@ public class LogTails {
         };
     }
 
-    private void run(LogTail tail, LogTail.Sink sink, long interval, UUID clusterId, ResourceId log, Actor actor) {
+    private void run(LogTail tail, LogTail.Sink sink, long interval, UUID clusterId, ResourceRef read, Actor actor) {
         try {
             while (!sink.isCancelled()) {
                 tail.poll();
@@ -209,9 +221,9 @@ public class LogTails {
         } finally {
             clearViews.recordClear(
                     actor,
-                    new GovernContext(clusterId, log.name(), true),
-                    "DESTINATION",
-                    log.name(),
+                    new GovernContext(clusterId, read.name(), true),
+                    read.type().name(),
+                    read.name(),
                     tail.clearServed(),
                     tail.clearRows());
         }

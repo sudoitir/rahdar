@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
+import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
 import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
@@ -39,4 +40,8 @@ class TransferModuleTest extends ModuleIntegrationTest {
 
     @MockitoBean
     QueueSnapshots queueSnapshots;
+
+    /** The log engine reads the messages module's services, whose expiry is a system's own to provide. */
+    @MockitoBean
+    MessageExpiry messageExpiry;
 }

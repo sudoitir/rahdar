@@ -3807,6 +3807,198 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/dead-letters/mappings" : {
+      "get" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "mappings",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewDeadLetterMapping"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "map",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeadLetterMappingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeadLetterMapping"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/artemis/config" : {
       "get" : {
         "tags" : [ "broker-config-controller" ],
@@ -8259,7 +8451,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -8364,7 +8556,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -8469,7 +8661,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -8594,7 +8786,7 @@
               "*/*" : {
                 "schema" : {
                   "oneOf" : [ {
-                    "$ref" : "#/components/schemas/TransferRunView"
+                    "$ref" : "#/components/schemas/TransferRun"
                   }, {
                     "$ref" : "#/components/schemas/HeldOutcome"
                   } ]
@@ -8692,7 +8884,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/TransferPreviewRequest"
+                "$ref" : "#/components/schemas/TransferPreviewBody"
               }
             }
           },
@@ -8704,7 +8896,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -26791,7 +26983,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PagedViewTransferRunView"
+                  "$ref" : "#/components/schemas/PagedViewTransferRun"
                 }
               }
             }
@@ -26886,7 +27078,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransferRunView"
+                  "$ref" : "#/components/schemas/TransferRun"
                 }
               }
             }
@@ -31025,6 +31217,93 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DeadLetterView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/dead-letters/mappings/suggestions" : {
+      "get" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "suggestions",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewDeadLetterSuggestion"
                 }
               }
             }
@@ -36434,6 +36713,104 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/dead-letters/mappings/{mappingId}" : {
+      "delete" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "unmap",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "mappingId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/artemis/diverts/{name}" : {
       "delete" : {
         "tags" : [ "divert-controller" ],
@@ -38054,6 +38431,71 @@
             "format" : "uuid"
           }
         }
+      },
+      "DeadLetterMappingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "deadLetter" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "origins" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "minLength" : 1
+            },
+            "minItems" : 1
+          }
+        },
+        "required" : [ "deadLetter", "origins" ]
+      },
+      "DeadLetterMapping" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "deadLetter" : {
+            "type" : "string",
+            "description" : "The dead-letter topic's canonical id."
+          },
+          "origins" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "redrivenThrough" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterWatermark"
+            }
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "deadLetter", "id", "origins", "redrivenThrough" ]
+      },
+      "DeadLetterWatermark" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "offset", "partition" ]
       },
       "ConfigAddressSettingView" : {
         "type" : "object",
@@ -40068,9 +40510,13 @@
               "type" : "null"
             } ],
             "description" : "The driver's remedy, with its media type, where it gives one."
+          },
+          "applicable" : {
+            "type" : "boolean",
+            "description" : "False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable."
           }
         },
-        "required" : [ "capability", "reason", "status" ]
+        "required" : [ "applicable", "capability", "reason", "status" ]
       },
       "AccessRemedy" : {
         "type" : "object",
@@ -40531,9 +40977,16 @@
             "items" : {
               "$ref" : "#/components/schemas/KindView"
             }
+          },
+          "views" : {
+            "type" : "array",
+            "description" : "The views the cluster's system declares, such as dead-letters and transfers.",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "capabilities", "health", "id", "kinds", "name", "system", "topology" ]
+        "required" : [ "capabilities", "health", "id", "kinds", "name", "system", "topology", "views" ]
       },
       "CredentialRejectionView" : {
         "type" : "object",
@@ -40906,6 +41359,226 @@
         },
         "required" : [ "code", "kind", "words" ]
       },
+      "LogEnd" : {
+        "type" : "object",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clusterName" : {
+            "type" : "string"
+          },
+          "topic" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "clusterId", "clusterName" ]
+      },
+      "LogProgress" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "next" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "until" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "copied" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inDoubtUntil" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "targetEndBefore" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "targetEndAfter" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        },
+        "required" : [ "copied", "missing", "next", "partition", "until" ]
+      },
+      "LogSpan" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "from" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "until" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "from", "partition", "until" ]
+      },
+      "LogTarget" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "resolution" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "HEADER", "MAPPING", null ]
+          }
+        },
+        "required" : [ "count", "topic" ]
+      },
+      "LogTransferRunView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "engine" : {
+            "type" : "string",
+            "enum" : [ "LOG" ]
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "COPY", "REDRIVE" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "PREVIEWED", "RUNNING", "WAITING_FOR_CAPACITY", "RETURNING", "SUCCEEDED", "DONE", "PARTIAL", "STOPPED", "INTERRUPTED", "FAILED", "RETURNED" ]
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/LogEnd"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/LogEnd"
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LogTarget"
+            }
+          },
+          "unresolved" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A re-drive only: records with no origin, never sent."
+          },
+          "estimate" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Exact, or null for not known."
+          },
+          "estimateBytes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "partitionRule" : {
+            "type" : "string",
+            "enum" : [ "KEEP", "BY_KEY" ]
+          },
+          "partitionRuleWords" : {
+            "type" : "string"
+          },
+          "spans" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LogSpan"
+            }
+          },
+          "planHash" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "finishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Finding"
+            }
+          },
+          "progress" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LogProgress"
+            }
+          },
+          "copied" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inDoubt" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Up to this many records are possibly duplicated."
+          },
+          "resumable" : {
+            "type" : "boolean"
+          },
+          "returnable" : {
+            "type" : "boolean"
+          },
+          "returnableReason" : {
+            "type" : "string"
+          },
+          "auditEventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "targetAuditEventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "lastError" : {
+            "type" : [ "string", "null" ]
+          },
+          "stale" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "copied", "createdAt", "engine", "expiresAt", "findings", "id", "inDoubt", "missing", "partitionRule", "partitionRuleWords", "planHash", "progress", "purpose", "resumable", "returnable", "returnableReason", "source", "spans", "stale", "state", "target", "targets", "unresolved", "username" ]
+      },
       "TransferEnd" : {
         "type" : "object",
         "properties" : {
@@ -40929,6 +41602,13 @@
         },
         "required" : [ "clusterId", "destination", "nodeId", "nodeName", "subscription" ]
       },
+      "TransferRun" : {
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/TransferRunView"
+        }, {
+          "$ref" : "#/components/schemas/LogTransferRunView"
+        } ]
+      },
       "TransferRunView" : {
         "type" : "object",
         "properties" : {
@@ -40936,13 +41616,17 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "engine" : {
+            "type" : "string",
+            "enum" : [ "RELAY" ]
+          },
           "mode" : {
             "type" : "string",
             "enum" : [ "MOVE", "COPY" ]
           },
           "state" : {
             "type" : "string",
-            "enum" : [ "PREVIEWED", "RUNNING", "WAITING_FOR_CAPACITY", "RETURNING", "SUCCEEDED", "PARTIAL", "STOPPED", "INTERRUPTED", "FAILED", "RETURNED" ]
+            "enum" : [ "PREVIEWED", "RUNNING", "WAITING_FOR_CAPACITY", "RETURNING", "SUCCEEDED", "DONE", "PARTIAL", "STOPPED", "INTERRUPTED", "FAILED", "RETURNED" ]
           },
           "source" : {
             "$ref" : "#/components/schemas/TransferEnd"
@@ -41072,7 +41756,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "bytes", "cap", "createdAt", "delivered", "expired", "expiresAt", "findings", "held", "id", "mode", "notTransferred", "notes", "overCap", "overrideCap", "planHash", "resumable", "returnable", "returned", "sameNode", "selection", "source", "staged", "state", "t0", "target", "username" ]
+        "required" : [ "bytes", "cap", "createdAt", "delivered", "engine", "expired", "expiresAt", "findings", "held", "id", "mode", "notTransferred", "notes", "overCap", "overrideCap", "planHash", "resumable", "returnable", "returned", "sameNode", "selection", "source", "staged", "state", "t0", "target", "username" ]
       },
       "TransferSelection" : {
         "type" : "object",
@@ -41114,6 +41798,111 @@
           }
         },
         "required" : [ "override", "planHash" ]
+      },
+      "LogSelection" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RecordId"
+            },
+            "maxItems" : 1000,
+            "minItems" : 1
+          },
+          "range" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RecordRange"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "filter" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "LogTransferPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "COPY", "REDRIVE" ]
+          },
+          "mode" : {
+            "type" : "string",
+            "description" : "COPY. MOVE is refused as append-only.",
+            "enum" : [ "MOVE", "COPY" ]
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "The topic's canonical id.",
+            "minLength" : 1
+          },
+          "selection" : {
+            "$ref" : "#/components/schemas/LogSelection"
+          },
+          "targetClusterId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The source cluster for a copy within it."
+          },
+          "targetTopic" : {
+            "type" : [ "string", "null" ],
+            "description" : "The topic's canonical id; null for a re-drive."
+          },
+          "keepPartitions" : {
+            "type" : "boolean",
+            "description" : "Honoured only when the partition counts match."
+          }
+        },
+        "required" : [ "keepPartitions", "mode", "purpose", "selection", "source", "targetClusterId" ]
+      },
+      "RecordId" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "offset", "partition" ]
+      },
+      "RecordRange" : {
+        "type" : "object",
+        "properties" : {
+          "partition" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "fromOffset" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "untilOffset" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "fromTime" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "untilTime" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
+      },
+      "TransferPreviewBody" : {
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/TransferPreviewRequest"
+        }, {
+          "$ref" : "#/components/schemas/LogTransferPreviewRequest"
+        } ]
       },
       "TransferPreviewRequest" : {
         "type" : "object",
@@ -41920,9 +42709,13 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "endEstimated" : {
+            "type" : "boolean",
+            "description" : "True when the end Follow starts from is an estimate, as on a RabbitMQ 4.x stream that reports no committed offset."
           }
         },
-        "required" : [ "partitions", "ticket" ]
+        "required" : [ "endEstimated", "partitions", "ticket" ]
       },
       "ProduceHeader" : {
         "type" : "object",
@@ -47652,9 +48445,16 @@
             "items" : {
               "$ref" : "#/components/schemas/KindView"
             }
+          },
+          "views" : {
+            "type" : "array",
+            "description" : "The views the cluster's system declares, such as dead-letters and transfers.",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "health", "id", "kinds", "name", "nodeCount", "reachability", "system", "updatedAt" ]
+        "required" : [ "health", "id", "kinds", "name", "nodeCount", "reachability", "system", "updatedAt", "views" ]
       },
       "PagedViewClusterSummary" : {
         "type" : "object",
@@ -47721,13 +48521,13 @@
         },
         "required" : [ "name" ]
       },
-      "PagedViewTransferRunView" : {
+      "PagedViewTransferRun" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/TransferRunView"
+              "$ref" : "#/components/schemas/TransferRun"
             }
           },
           "page" : {
@@ -51659,12 +52459,41 @@
           },
           "subscriptions" : {
             "type" : "array",
+            "description" : "Empty on a log system, where the topic itself is the dead letters.",
             "items" : {
               "$ref" : "#/components/schemas/DeadLetterSubscription"
             }
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "broker when the brokers declare it, operator when mapped."
+          },
+          "origins" : {
+            "type" : "array",
+            "description" : "The canonical ids of the topics it collects for.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "depth" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The records in the topic; null when not known."
+          },
+          "redrivenThrough" : {
+            "type" : "array",
+            "description" : "The offset each partition was re-driven up to.",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterWatermark"
+            }
+          },
+          "mappingId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The operator's mapping, when there is one."
           }
         },
-        "required" : [ "id", "kind", "kindLabel", "name", "purpose", "subscriptions" ]
+        "required" : [ "id", "kind", "kindLabel", "name", "origins", "purpose", "redrivenThrough", "source", "subscriptions" ]
       },
       "DeadLetterSubscription" : {
         "type" : "object",
@@ -51721,6 +52550,81 @@
           }
         },
         "required" : [ "destinations", "settingsAvailable" ]
+      },
+      "PagedViewDeadLetterMapping" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterMapping"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "DeadLetterSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "deadLetter" : {
+            "type" : "string"
+          },
+          "origins" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pattern" : {
+            "type" : "string",
+            "description" : "The name pattern that made the suggestion."
+          }
+        },
+        "required" : [ "deadLetter", "origins", "pattern" ]
+      },
+      "PagedViewDeadLetterSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterSuggestion"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "ConsumerView" : {
         "type" : "object",

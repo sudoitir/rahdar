@@ -50,6 +50,7 @@ export const server = setupServer(
       },
       system: { id: 'artemis', name: 'Artemis' },
       kinds: ARTEMIS_KINDS,
+      views: ['dead-letters', 'transfers'],
     }),
   ),
   http.get('*/api/v1/systems', () => HttpResponse.json(paged(LOADED_SYSTEMS))),

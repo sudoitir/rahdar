@@ -534,10 +534,11 @@ public class ClusterService {
                 cluster.getEnvironmentId(),
                 connectionView(clusterId, cluster),
                 clusterKinds.systemOf(clusterId),
+                List.of(),
                 List.of()));
     }
 
-    private static ClusterDetail withKinds(ClusterDetail d, List<KindView> kinds) {
+    private ClusterDetail withKinds(ClusterDetail d, List<KindView> kinds) {
         return new ClusterDetail(
                 d.id(),
                 d.name(),
@@ -548,7 +549,8 @@ public class ClusterService {
                 d.environmentId(),
                 d.connection(),
                 d.system(),
-                kinds);
+                kinds,
+                clusterKinds.viewsOf(d.id(), kinds));
     }
 
     // ---- one registration per set of brokers (ADR-0167) ---------------------
@@ -644,6 +646,7 @@ public class ClusterService {
             var logical = evaluator.toLogicalNodes(nodeMapper.toEndpoints(rows), SplitBrainStatus.byNodeId(rows));
             var health = healthOf(c.getId(), logical);
             ClusterReach reach = ClusterReach.of(rows);
+            List<KindView> kinds = clusterKinds.kindsOf(c.getId());
             out.add(new ClusterSummary(
                     c.getId(),
                     c.getName(),
@@ -656,7 +659,8 @@ public class ClusterService {
                     c.getUpdatedAt(),
                     c.getEnvironmentId(),
                     clusterKinds.systemOf(c.getId()),
-                    clusterKinds.kindsOf(c.getId())));
+                    kinds,
+                    clusterKinds.viewsOf(c.getId(), kinds)));
         }
         return out;
     }
@@ -690,7 +694,8 @@ public class ClusterService {
                             ? connectionView(clusterId, cluster)
                             : null,
                     clusterKinds.systemOf(clusterId),
-                    kinds);
+                    kinds,
+                    clusterKinds.viewsOf(clusterId, kinds));
         });
     }
 

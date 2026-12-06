@@ -142,7 +142,7 @@ export function MessageActions({
         start={
           // Every item is unavailable on a system that offers none of these, and axe reports Mantine's focus
           // placeholder as a child a menu may not have; without it the first item takes the focus.
-          <Menu withInitialFocusPlaceholder={false}>
+          <Menu withInitialFocusPlaceholder={false} position="bottom-start">
             <Menu.Target>
               <Button size="xs" variant="default">
                 By selector…

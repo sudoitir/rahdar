@@ -127,7 +127,8 @@ export const settle = (page: Page) => page.waitForTimeout(500);
 /** Answers GETs of a path with a body, then reloads so the page asks again. */
 export async function stubGet(page: Page, path: RegExp, body: unknown) {
   await page.route(
-    (url) => path.test(url.pathname),
+    // Only the API: a path such as /dead-letters is also the page's own address, and answering that is a JSON page.
+    (url) => url.pathname.startsWith('/api/') && path.test(url.pathname),
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ status: 200, contentType: 'application/json', json: body })
@@ -518,6 +519,43 @@ const RESET_SCENES: Scene[] = [
 ];
 
 export const KAFKA_ROUTES: RouteSpec[] = [
+  {
+    // The capability ledger of a Kafka cluster with a feature this system cannot have: that row says "Not applicable"
+    // and gives its reason, and is never worded as unavailable. The live answer plus that one row (-stub).
+    area: 'kafka',
+    id: 'capabilities',
+    path: kafka('settings?tab=clusters-capabilities'),
+    forbidden: true,
+    scenes: [
+      {
+        id: 'not-applicable-stub',
+        act: async (page) => {
+          await page.route(
+            (url) => url.pathname.startsWith('/api/') && /^\/api\/v1\/clusters\/[0-9a-f-]+$/.test(url.pathname),
+            async (route) => {
+              const body = await (await route.fetch()).json();
+              body.capabilities.findings = [
+                ...body.capabilities.findings,
+                {
+                  capability: 'routing',
+                  status: 'UNAVAILABLE',
+                  reason: 'Routing (diverts and bridges) does not exist on Kafka: a topic is a partitioned log.',
+                  applicable: false,
+                },
+              ];
+              await route.fulfill({ status: 200, contentType: 'application/json', json: body });
+            },
+          );
+          await page.reload();
+          await settle(page);
+          const row = page.getByRole('button', { name: /^routing\s*Not applicable/ });
+          await row.scrollIntoViewIfNeeded();
+          await row.click();
+          await page.waitForTimeout(400);
+        },
+      },
+    ],
+  },
   {
     area: 'kafka',
     id: 'groups',
@@ -1204,5 +1242,434 @@ export const KAFKA_ROUTES: RouteSpec[] = [
     id: 'bindings',
     path: kafka('kafka/schemas?tab=bindings'),
     data: [{ path: kafka('kafka/schemas/bindings'), empty: { items: [] } }],
+  },
+];
+
+// ── Dead letters, copying records and re-driving them (46-kafka-dead-letters-transfer-bulk-tail) ─────────────────────
+
+/** The one dead-letter topic of a stack with none, as the API answers once a broker declares one, and an operator maps one. */
+const DEAD_LETTERS = {
+  settingsAvailable: true,
+  destinations: [
+    {
+      id: 'kafka.topic/orders.dlt',
+      kind: 'kafka.topic',
+      kindLabel: { singular: 'Topic', plural: 'Topics' },
+      name: 'orders.dlt',
+      purpose: 'dead-letter',
+      subscriptions: [],
+      source: 'broker',
+      origins: ['kafka.topic/orders'],
+      depth: 12,
+      redrivenThrough: [{ partition: 0, offset: 3 }],
+      mappingId: null,
+    },
+    {
+      id: 'kafka.topic/payments.dlt',
+      kind: 'kafka.topic',
+      kindLabel: { singular: 'Topic', plural: 'Topics' },
+      name: 'payments.dlt',
+      purpose: 'dead-letter',
+      subscriptions: [],
+      source: 'operator',
+      origins: ['kafka.topic/payments', 'kafka.topic/inventory'],
+      depth: null,
+      redrivenThrough: [],
+      mappingId: '00000000-0000-0000-0000-0000000000d1',
+    },
+  ],
+};
+
+/** A name-based suggestion, listed only as a suggestion until an operator maps it. */
+const SUGGESTIONS = [{ deadLetter: 'kafka.topic/audit-log.dlt', origins: ['kafka.topic/audit-log'], pattern: '*.dlt' }];
+
+const FINDINGS = {
+  warn: {
+    kind: 'WARN',
+    code: 'partition-count-differs',
+    words: 'The topics have 3 and 6 partitions, so records follow their key.',
+  },
+  refuse: { kind: 'REFUSE', code: 'target-missing', words: 'The topic orders-copy does not exist on this cluster.' },
+};
+
+/** A log run as the API answers one: a copy of orders to another topic of the same cluster. */
+function logRunOf(over: Record<string, unknown> = {}) {
+  return {
+    id: '00000000-0000-0000-0000-0000000000a1',
+    engine: 'LOG',
+    purpose: 'COPY',
+    state: 'PREVIEWED',
+    source: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: 'events', topic: 'kafka.topic/orders' },
+    target: {
+      clusterId: '00000000-0000-0000-0000-0000000000c1',
+      clusterName: 'events',
+      topic: 'kafka.topic/orders-copy',
+    },
+    targets: [{ topic: 'kafka.topic/orders-copy', count: 1200, resolution: 'HEADER' }],
+    unresolved: 0,
+    estimate: 1200,
+    estimateBytes: 480_000,
+    partitionRule: 'KEEP',
+    partitionRuleWords: 'Keeps partitions: both topics have 3.',
+    spans: [0, 1, 2].map((partition) => ({ partition, from: 0, until: 400 })),
+    planHash: 'sweep-plan',
+    createdAt: new Date(Date.now() - 600_000).toISOString(),
+    expiresAt: new Date(Date.now() + 1_200_000).toISOString(),
+    findings: [],
+    progress: [0, 1, 2].map((partition) => ({
+      partition,
+      next: 400,
+      until: 400,
+      copied: 400,
+      missing: 0,
+      inDoubtUntil: null,
+      targetEndBefore: 0,
+      targetEndAfter: 400,
+    })),
+    copied: 1200,
+    missing: 0,
+    inDoubt: 0,
+    resumable: false,
+    returnable: false,
+    returnableReason: 'A copy on a log cannot be returned: the target keeps its records.',
+    auditEventId: null,
+    targetAuditEventId: null,
+    lastError: null,
+    stale: false,
+    startedAt: new Date(Date.now() - 540_000).toISOString(),
+    finishedAt: new Date(Date.now() - 60_000).toISOString(),
+    username: 'admin',
+    ...over,
+  };
+}
+
+/** Answers the run's page with a log run, on the real page. */
+const showRun = (page: Page, over: Record<string, unknown>) =>
+  stubGet(page, /\/transfers\/runs\/[0-9a-f-]+$/, logRunOf(over));
+
+/** Opens a dead-letter topic's Re-drive dialog and takes its preview, answered with `run`. */
+async function redriveWith(page: Page, run: Record<string, unknown>) {
+  await stubGet(page, /\/dead-letters$/, DEAD_LETTERS);
+  await stubCall(page, 'POST', /\/transfers\/preview$/, 201, run);
+  await page.getByRole('button', { name: 'Re-drive orders.dlt' }).click();
+  await dialogOf(page).waitFor();
+  await press(page, 'Preview');
+  await dialogOf(page)
+    .getByText(/The source topic is unchanged/)
+    .waitFor();
+  await page.waitForTimeout(300);
+}
+
+const REDRIVE = {
+  purpose: 'REDRIVE',
+  source: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: 'events', topic: 'kafka.topic/orders.dlt' },
+  target: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: 'events', topic: null },
+  targets: [{ topic: 'kafka.topic/orders', count: 9, resolution: 'HEADER' }],
+  unresolved: 3,
+  estimate: 9,
+  estimateBytes: 3_600,
+};
+
+/** Opens the copy dialog of the topic's page and chooses a target, which the destinations list offers. */
+async function chooseCopyTarget(page: Page) {
+  await clickShown(page, 'Copy to topic…');
+  const dialog = dialogOf(page);
+  await dialog.waitFor();
+  await dialog.getByLabel(/Target topic/).click();
+  await page.getByRole('option', { name: 'payments', exact: true }).click();
+}
+
+const KAFKA_COPY_SCENES: Scene[] = [
+  {
+    id: 'copy-dialog',
+    act: async (page) => {
+      await clickShown(page, 'Copy to topic…');
+      await dialogOf(page).waitFor();
+    },
+  },
+  {
+    id: 'copy-needs-a-topic',
+    act: async (page) => {
+      await clickShown(page, 'Copy to topic…');
+      await dialogOf(page).waitFor();
+      await press(page, 'Preview');
+      await page.waitForTimeout(500);
+      // The first invalid field takes focus and opens its list over its message; the heading takes the focus off it.
+      await dialogOf(page).getByRole('heading').first().click();
+      await page.waitForTimeout(200);
+    },
+  },
+  {
+    id: 'copy-preview-warning-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/transfers\/preview$/, 201, logRunOf({ findings: [FINDINGS.warn] }));
+      await chooseCopyTarget(page);
+      await press(page, 'Preview');
+      await dialogOf(page)
+        .getByText(/The source topic is unchanged/)
+        .waitFor();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: 'copy-preview-refused-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/transfers\/preview$/, 201, logRunOf({ findings: [FINDINGS.refuse] }));
+      await chooseCopyTarget(page);
+      await press(page, 'Preview');
+      await dialogOf(page).getByText(FINDINGS.refuse.words).waitFor();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: 'copy-held-stub',
+    act: async (page) => {
+      const response = held('Copy 1,200 records from orders on events to payments on events');
+      await stubCall(page, 'POST', /\/transfers\/preview$/, 201, logRunOf());
+      await stubCall(
+        page,
+        'POST',
+        /\/transfers\/runs\/[0-9a-f-]+\/execute$/,
+        response.status,
+        response.json,
+        response.headers,
+      );
+      await chooseCopyTarget(page);
+      await press(page, 'Preview');
+      await dialogOf(page)
+        .getByText(/The source topic is unchanged/)
+        .waitFor();
+      await holdConfirm(page, 'Copy 1,200 records');
+    },
+  },
+];
+
+export const KAFKA_COPY_ROUTES: RouteSpec[] = [
+  {
+    area: 'kafka-copy',
+    id: 'dead-letters',
+    path: kafka('dead-letters'),
+    data: [{ path: kafka('dead-letters'), empty: { destinations: [], settingsAvailable: true } }],
+    forbidden: true,
+    scenes: [
+      { id: 'topics-stub', act: (page) => stubGet(page, /\/dead-letters$/, DEAD_LETTERS) },
+      {
+        id: 'suggestion-stub',
+        act: async (page) => {
+          await stubGet(page, /\/dead-letters\/mappings\/suggestions$/, SUGGESTIONS);
+        },
+      },
+      {
+        id: 'map-form-invalid',
+        act: async (page) => {
+          await press(page, 'Map dead-letter topic');
+          await page.waitForTimeout(500);
+          await page.getByRole('heading', { name: 'Map a dead-letter topic' }).click();
+          await page.waitForTimeout(200);
+        },
+      },
+      {
+        id: 'map-form-own-origin',
+        act: async (page) => {
+          const form = page.getByRole('form', { name: 'Map a dead-letter topic' });
+          await form.getByLabel(/Dead-letter topic/).click();
+          await page.getByRole('option', { name: 'orders', exact: true }).click();
+          await form.getByLabel(/Origin topics/).click();
+          await page.getByRole('option', { name: 'orders', exact: true }).click();
+          await press(page, 'Map dead-letter topic');
+          await page.waitForTimeout(500);
+          await page.getByRole('heading', { name: 'Map a dead-letter topic' }).click();
+          await page.waitForTimeout(200);
+        },
+      },
+      {
+        id: 'unmap-review-stub',
+        act: async (page) => {
+          await stubGet(page, /\/dead-letters$/, DEAD_LETTERS);
+          await page.getByRole('button', { name: /^Actions for dead-letter topic payments.dlt/ }).click();
+          await page.getByRole('menuitem', { name: /^Remove mapping/ }).click();
+          await dialogOf(page).waitFor();
+        },
+      },
+      {
+        id: 'redrive-preview-stub',
+        act: (page) => redriveWith(page, logRunOf({ ...REDRIVE, findings: [FINDINGS.warn] })),
+      },
+      {
+        id: 'redrive-nothing-resolves-stub',
+        act: (page) =>
+          redriveWith(
+            page,
+            logRunOf({
+              ...REDRIVE,
+              targets: [],
+              unresolved: 12,
+              estimate: 0,
+              findings: [
+                {
+                  kind: 'REFUSE',
+                  code: 'no-origin',
+                  words:
+                    'No record names a topic it came from, and no mapping does either, so nothing can be re-driven.',
+                },
+              ],
+            }),
+          ),
+      },
+      {
+        id: 'redrive-overlap-stub',
+        act: (page) =>
+          redriveWith(
+            page,
+            logRunOf({
+              ...REDRIVE,
+              findings: [
+                {
+                  kind: 'WARN',
+                  code: 'redrive-overlap',
+                  words: 'Partition 0 was already re-driven up to offset 3. Records from there are sent again.',
+                },
+              ],
+            }),
+          ),
+      },
+    ],
+  },
+  {
+    area: 'kafka-copy',
+    id: 'messages-copy',
+    path: kafka(`subscriptions/${subscription('billing', 'orders')}/messages`),
+    data: [{ path: kafka('resources/kafka.group-topic/*/messages') }],
+    scenes: KAFKA_COPY_SCENES,
+  },
+  {
+    area: 'kafka-copy',
+    id: 'transfer-run-log',
+    path: kafka('transfers/00000000-0000-0000-0000-0000000000a1'),
+    data: [{ path: kafka('transfers/runs/*') }],
+    expectedStatus: [404],
+    scenes: [
+      {
+        id: 'running-stub',
+        act: (page) =>
+          showRun(page, {
+            state: 'RUNNING',
+            finishedAt: null,
+            copied: 700,
+            progress: [
+              {
+                partition: 0,
+                next: 400,
+                until: 400,
+                copied: 400,
+                missing: 0,
+                inDoubtUntil: null,
+                targetEndBefore: 0,
+                targetEndAfter: 400,
+              },
+              {
+                partition: 1,
+                next: 300,
+                until: 400,
+                copied: 300,
+                missing: 0,
+                inDoubtUntil: null,
+                targetEndBefore: 0,
+                targetEndAfter: null,
+              },
+              {
+                partition: 2,
+                next: 0,
+                until: 400,
+                copied: 0,
+                missing: 0,
+                inDoubtUntil: null,
+                targetEndBefore: 0,
+                targetEndAfter: null,
+              },
+            ],
+          }),
+      },
+      { id: 'done-stub', act: (page) => showRun(page, { state: 'DONE' }) },
+      {
+        id: 'partial-stub',
+        act: (page) =>
+          showRun(page, {
+            state: 'PARTIAL',
+            missing: 40,
+            copied: 1160,
+            progress: [0, 1, 2].map((partition) => ({
+              partition,
+              next: 400,
+              until: 400,
+              copied: partition === 0 ? 360 : 400,
+              missing: partition === 0 ? 40 : 0,
+              inDoubtUntil: null,
+              targetEndBefore: 0,
+              targetEndAfter: 400,
+            })),
+          }),
+      },
+      {
+        id: 'interrupted-in-doubt-stub',
+        act: (page) =>
+          showRun(page, {
+            state: 'INTERRUPTED',
+            resumable: true,
+            inDoubt: 500,
+            copied: 700,
+            finishedAt: null,
+            lastError: 'The target broker stopped answering.',
+            progress: [
+              {
+                partition: 0,
+                next: 400,
+                until: 400,
+                copied: 400,
+                missing: 0,
+                inDoubtUntil: null,
+                targetEndBefore: 0,
+                targetEndAfter: 400,
+              },
+              {
+                partition: 1,
+                next: 300,
+                until: 400,
+                copied: 300,
+                missing: 0,
+                inDoubtUntil: 400,
+                targetEndBefore: 0,
+                targetEndAfter: null,
+              },
+              {
+                partition: 2,
+                next: 0,
+                until: 400,
+                copied: 0,
+                missing: 0,
+                inDoubtUntil: null,
+                targetEndBefore: 0,
+                targetEndAfter: null,
+              },
+            ],
+          }),
+      },
+      {
+        id: 'stop-review-stub',
+        act: async (page) => {
+          await showRun(page, { state: 'RUNNING', finishedAt: null, copied: 700 });
+          await press(page, 'Stop');
+          await dialogOf(page).waitFor();
+        },
+      },
+      {
+        id: 'return-unavailable-stub',
+        act: async (page) => {
+          await showRun(page, { state: 'DONE' });
+          await page.getByRole('button', { name: 'Why returning this copy is unavailable' }).click();
+          await page.waitForTimeout(500);
+        },
+      },
+    ],
   },
 ];

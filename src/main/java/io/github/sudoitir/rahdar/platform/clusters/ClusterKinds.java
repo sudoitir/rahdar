@@ -6,6 +6,8 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
@@ -125,6 +127,23 @@ public class ClusterKinds {
                 .filter(k -> ResourceClass.SUBSCRIPTION.name().equals(k.resourceClass()))
                 .map(KindView::id)
                 .toList();
+    }
+
+    /**
+     * The views the cluster's system declares: dead letters when it reports a dead-letter destination, transfers when
+     * one of its kinds can move or copy messages (ADR-0244). The same ids on every system that declares them.
+     */
+    public List<String> viewsOf(UUID clusterId, List<KindView> kinds) {
+        List<String> views = new ArrayList<>();
+        if (extensions.forCluster(clusterId, DeadLetterDestinations.class).isPresent()
+                || extensions.forCluster(clusterId, DeadLetterTopics.class).isPresent()) {
+            views.add("dead-letters");
+        }
+        if (kinds.stream()
+                .anyMatch(k -> k.verbs().contains("move-messages") || k.verbs().contains("copy-messages"))) {
+            views.add("transfers");
+        }
+        return views;
     }
 
     /** The id of the system the cluster runs. */

@@ -83,7 +83,12 @@ public interface ClusterViews {
             @Schema(requiredMode = REQUIRED) Instant updatedAt,
             @Schema(nullable = true) UUID environmentId,
             @Schema(requiredMode = REQUIRED) SystemView system,
-            @Schema(requiredMode = REQUIRED) List<KindView> kinds) {}
+            @Schema(requiredMode = REQUIRED) List<KindView> kinds,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The views the cluster's system declares, such as dead-letters and transfers.")
+            List<String> views) {}
 
     /**
      * What a check of a connection found, before anything is stored (ADR-0219): the version, every node with the
@@ -243,7 +248,19 @@ public interface ClusterViews {
             String snippet,
 
             @Schema(nullable = true, description = "The driver's remedy, with its media type, where it gives one.")
-            AccessRemedy remedy) {}
+            AccessRemedy remedy,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when the feature cannot exist on this system, so it is shown as not"
+                            + " applicable with its reason and never as unavailable.")
+            boolean applicable) {
+
+        /** A finding for a feature the system could offer: applicable. */
+        public AccessFinding(String capability, String status, String reason, String snippet, AccessRemedy remedy) {
+            this(capability, status, reason, snippet, remedy, true);
+        }
+    }
 
     /** A driver's remedy for an unavailable capability. */
     record AccessRemedy(
@@ -292,7 +309,12 @@ public interface ClusterViews {
             ClusterConnectionDetail connection,
 
             @Schema(requiredMode = REQUIRED) SystemView system,
-            @Schema(requiredMode = REQUIRED) List<KindView> kinds) {}
+            @Schema(requiredMode = REQUIRED) List<KindView> kinds,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The views the cluster's system declares, such as dead-letters and transfers.")
+            List<String> views) {}
 
     /** {@code PATCH /clusters/{id}}: the cluster as the edit left it. */
     record ClusterConnectionView(
@@ -510,7 +532,7 @@ public interface ClusterViews {
                     bare(slowConsumerDetection),
                     versionGates,
                     findings.stream()
-                            .map(f -> new AccessFinding(f.capability(), f.status(), "", null, null))
+                            .map(f -> new AccessFinding(f.capability(), f.status(), "", null, null, f.applicable()))
                             .toList());
         }
 

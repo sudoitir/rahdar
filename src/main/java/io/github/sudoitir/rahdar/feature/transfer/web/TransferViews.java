@@ -45,7 +45,8 @@ public final class TransferViews {
             @Schema(requiredMode = REQUIRED) @NotNull @Valid TransferSelection selection,
             @Schema(requiredMode = REQUIRED) @NotNull UUID targetClusterId,
             @Schema(requiredMode = REQUIRED) @NotNull UUID targetNodeId,
-            @Schema(requiredMode = REQUIRED) @NotBlank String target) {}
+            @Schema(requiredMode = REQUIRED) @NotBlank String target)
+            implements TransferPreviewBody {}
 
     /**
      * @param planHash the preview's {@code planHash}, echoed to prove this is the plan being confirmed
@@ -106,6 +107,10 @@ public final class TransferViews {
      */
     public record TransferRunView(
             @Schema(requiredMode = REQUIRED) UUID id,
+
+            @Schema(requiredMode = REQUIRED, allowableValues = "RELAY")
+            String engine,
+
             @Schema(requiredMode = REQUIRED) TransferMode mode,
             @Schema(requiredMode = REQUIRED) TransferState state,
             @Schema(requiredMode = REQUIRED) TransferEnd source,
@@ -141,7 +146,8 @@ public final class TransferViews {
             @Schema(nullable = true) Long auditEventId,
             @Schema(nullable = true) Long targetAuditEventId,
             @Schema(nullable = true) String lastError,
-            @Schema(nullable = true) String errorSnippet) {}
+            @Schema(nullable = true) String errorSnippet)
+            implements TransferRun {}
 
     /** The {@code transfer} stream topic's payload: one per batch and one per state change, on both clusters. */
     public record TransferProgress(

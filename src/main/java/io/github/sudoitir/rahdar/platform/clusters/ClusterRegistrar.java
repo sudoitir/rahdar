@@ -1,12 +1,18 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.openbroker.Endpoint;
+import io.github.sudoitir.openbroker.access.Assessment;
+import io.github.sudoitir.openbroker.access.Capability;
+import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtension;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessRemedy;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemConnectionDetail;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -64,6 +70,26 @@ public interface ClusterRegistrar extends SystemExtension {
 
     /** Stores the system's own rows for the cluster, replacing any, in the caller's transaction. */
     void store(UUID clusterId, Connection connection);
+
+    /**
+     * What the account may do, one finding per capability the driver assessed, sorted by capability. A system
+     * overrides it to say what its own model changes: a feature it cannot have is not applicable, and a reason the
+     * driver words generally is worded for the system.
+     */
+    default List<AccessFinding> access(Map<Capability, Assessment> assessed) {
+        return assessed.entrySet().stream()
+                .map(e -> new AccessFinding(
+                        e.getKey().id(),
+                        e.getValue().status().name(),
+                        e.getValue().reason(),
+                        e.getValue().remedy().map(Remedy::snippet).orElse(null),
+                        e.getValue()
+                                .remedy()
+                                .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
+                                .orElse(null)))
+                .sorted(Comparator.comparing(AccessFinding::capability))
+                .toList();
+    }
 
     /** How the registered cluster is reached, for the connection settings: never a secret. */
     SystemConnectionDetail detail(UUID clusterId);

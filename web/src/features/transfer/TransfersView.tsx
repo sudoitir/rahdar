@@ -18,7 +18,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { useOrphans, useReturnOrphan, useTransferRuns, type OrphanView, type TransferRunView } from './api.ts';
+import { useOrphans, useReturnOrphan, useTransferRuns, type AnyTransferRun, type OrphanView } from './api.ts';
 import { transferColumns } from './columns.ts';
 import classes from './TransfersView.module.css';
 import { plural } from './words.ts';
@@ -145,7 +145,7 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
   );
 }
 
-const rowKey = (r: TransferRunView) => r.id;
+const rowKey = (r: AnyTransferRun) => r.id;
 
 /** Transfers where this cluster is the source or the target, newest first, and any stranded staging. */
 export function TransfersView() {

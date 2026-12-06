@@ -103,7 +103,8 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
  */
 export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: ConnectionCheck; selfId?: string }>) {
   const endpoints = check.endpoints ?? [];
-  const lacking = check.access.filter((a) => a.status !== 'AVAILABLE');
+  // A feature the system cannot have is a fact about it, not something this account lacks.
+  const lacking = check.access.filter((a) => a.status !== 'AVAILABLE' && a.applicable !== false);
   const passiveBackup = check.nodes.some((n) => n.artemis?.core === 'NOT_TRIED' && n.artemis.haRole === 'BACKUP');
   return (
     <Stack gap="sm" aria-live="polite">

@@ -54,6 +54,9 @@ const PAGE_SIZE = 200;
 
 const NO_ROWS: MessageSummaryView[] = [];
 
+/** The kind of a RabbitMQ stream: an append-only log read by offset. */
+const STREAM_KIND = 'rabbitmq.stream';
+
 /** An offset repeats across partitions, so a merged row is named by both. A queue has only its position. */
 const messageKey = (m: MessageSummaryView) => (m.partition == null ? m.position : `${m.partition}:${m.position}`);
 
@@ -67,6 +70,14 @@ function countLabel(page: { count?: number | null; countUnavailable?: string | n
 function selectionOf(pickedIds: number[], filter: string | undefined): MessageSelection {
   if (pickedIds.length > 0) return { kind: 'ids', ids: pickedIds };
   return filter ? { kind: 'filter', filter } : { kind: 'all' };
+}
+
+/** The picked rows of a partitioned log as records: a merged row's key is `partition:offset`, which no number can hold. */
+function recordsOf(keys: ReadonlySet<string>): { partition: number; offset: number }[] {
+  return [...keys].flatMap((key) => {
+    const match = /^(\d+):(\d+)$/.exec(key);
+    return match ? [{ partition: Number(match[1]), offset: Number(match[2]) }] : [];
+  });
 }
 
 /** The last page of a total, or none while the total is not known. */
@@ -370,6 +381,7 @@ function SelectionSlots({
   subscription,
   node,
   selection,
+  records,
   total,
   onClear,
 }: Readonly<{
@@ -377,6 +389,7 @@ function SelectionSlots({
   subscription: ReturnType<typeof refOf> | undefined;
   node: string | undefined;
   selection: MessageSelection;
+  records: { partition: number; offset: number }[] | undefined;
   total: number | null;
   onClear: () => void;
 }>) {
@@ -389,6 +402,7 @@ function SelectionSlots({
       subscription={subscription}
       node={node}
       selection={selection}
+      records={records}
       total={total}
       clear={onClear}
     />
@@ -710,14 +724,18 @@ export function MessagesView() {
   );
 
   // Following reads a topic from its end through a stream, in place of the browse page.
-  const following = Boolean(search.follow) && topicLogOf(partitioned, singleLog);
+  // A RabbitMQ stream is one log with no partitions to choose, and it can be followed as well.
+  const stream = kindInfo?.id === STREAM_KIND;
+  const followable = topicLogOf(partitioned, singleLog) || stream;
+  const following = Boolean(search.follow) && followable;
   // Following and producing act on the topic, which is the subscription's destination: the resource the broker
   // reads and writes. Only a topic's page asks for it.
   const topicId = useSubscription(
     clusterId,
     topicLogOf(partitioned, singleLog) && roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined,
   ).subscription?.destination;
-  const tail = useLogTail(clusterId, topicId ?? undefined, {
+  const tailId = stream && roleIds.loaded ? roleIds.subscription(subscriptionName) : topicId;
+  const tail = useLogTail(clusterId, tailId ?? undefined, {
     enabled: following,
     partition: browse.partition ?? undefined,
     filter: search.filter,
@@ -836,7 +854,8 @@ export function MessagesView() {
   // A log's filter is Rahdar's own dialect, which no selection slot can carry to a broker.
   const selection = selectionOf(pickedIds, partitioned ? undefined : search.filter);
   // A selector's match count is the preview's to establish; the page's total is the whole subscription.
-  const selectionTotal = selectionTotalOf(selection, total);
+  const pickedRecords = partitioned ? recordsOf(selected) : [];
+  const selectionTotal = pickedRecords.length > 0 ? pickedRecords.length : selectionTotalOf(selection, total);
 
   // A node Rahdar could not reach contributes no rows, which looks exactly like a subscription with none.
   const unreachable = (cluster.data?.topology.nodes ?? [])
@@ -891,7 +910,7 @@ export function MessagesView() {
         }
         end={
           <>
-            {topicLogOf(partitioned, singleLog) ? (
+            {followable ? (
               // The controls, then the help under them: a sentence beside them would crowd them at a narrow width.
               <Stack gap={4} align="flex-end">
                 <Group gap="md" wrap="nowrap">
@@ -913,6 +932,7 @@ export function MessagesView() {
               subscription={subscription}
               node={search.node}
               selection={selection}
+              records={pickedRecords.length > 0 ? pickedRecords : undefined}
               total={selectionTotal}
               onClear={() => setSelected(new Set())}
             />
@@ -930,7 +950,7 @@ export function MessagesView() {
 
       {/* Below the controls, so what the read has to say arrives under them and never pushes them down. */}
       {following ? (
-        <FollowStatus tail={tail} onFollowPartition={followPartition} />
+        <FollowStatus tail={tail} onFollowPartition={followPartition} estimatedEnd={stream} />
       ) : (
         <>{mergedOrderNotice(allPartitions)}</>
       )}

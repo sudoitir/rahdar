@@ -35,6 +35,7 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
     access: [
       {
         capability: 'Read consumer group offsets',
+        applicable: true,
         status: 'UNAVAILABLE',
         reason: 'The account may not describe groups',
       },

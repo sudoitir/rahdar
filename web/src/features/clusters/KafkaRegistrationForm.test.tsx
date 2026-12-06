@@ -34,9 +34,15 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
     ],
     quorum: { available: false, reason: 'the cluster runs ZooKeeper' },
     access: [
-      { capability: 'Describe the cluster', status: 'AVAILABLE', reason: 'The account may describe the cluster.' },
+      {
+        applicable: true,
+        capability: 'Describe the cluster',
+        status: 'AVAILABLE',
+        reason: 'The account may describe the cluster.',
+      },
       {
         capability: 'Read consumer group offsets',
+        applicable: true,
         status: 'UNAVAILABLE',
         reason: 'The account may not describe groups',
         remedy: {
@@ -187,6 +193,28 @@ describe('KafkaRegistrationForm', () => {
     expect(screen.getByText(/The account may not describe groups/)).toBeInTheDocument();
     expect(screen.getByText('Grant Describe on groups')).toBeInTheDocument();
     expect(screen.getByText(/kafka-acls\.sh --add --operation Describe/)).toBeInTheDocument();
+  });
+
+  it('does not list a feature the system cannot have among what the account cannot do', async () => {
+    const user = userEvent.setup();
+    const base = check();
+    answer(
+      check({
+        access: [
+          ...base.access,
+          {
+            capability: 'routing',
+            applicable: false,
+            status: 'UNAVAILABLE',
+            reason: 'Routing does not exist on Kafka.',
+          },
+        ],
+      }),
+    );
+    renderWithProviders(<KafkaRegistrationForm />);
+    await fillAndCheck(user);
+    await screen.findByText(/Read consumer group offsets/);
+    expect(screen.queryByText(/Routing does not exist on Kafka/)).not.toBeInTheDocument();
   });
 
   it('keeps Register disabled, with its reason, until a check passed on these exact inputs', async () => {

@@ -271,6 +271,8 @@ Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.Rahda
 Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Core, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Datalifecycle, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Eventstream, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.MCPserver, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Messages, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagetransfer, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")

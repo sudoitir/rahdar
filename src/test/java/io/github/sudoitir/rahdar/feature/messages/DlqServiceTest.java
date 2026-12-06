@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterMappingEntity;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterView;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -19,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
@@ -40,6 +42,7 @@ class DlqServiceTest {
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final DeadLetterDestinations own = mock(DeadLetterDestinations.class);
     private final PermissionResolver permissions = mock(PermissionResolver.class);
+    private final DeadLetterMappings mappings = mock(DeadLetterMappings.class);
     private DlqService service;
 
     private static KindInfo kind(String id, ResourceClass resourceClass, String singular) {
@@ -48,7 +51,15 @@ class DlqServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DlqService(snapshots, nodes, cache, kinds, mock(ClusterAccessGuard.class), permissions);
+        service = new DlqService(
+                snapshots,
+                nodes,
+                cache,
+                kinds,
+                mock(ClusterAccessGuard.class),
+                permissions,
+                mappings,
+                mock(SystemExtensions.class));
         ResourceFilter everything = mock(ResourceFilter.class);
         when(everything.readable(any())).thenReturn(true);
         when(permissions.filter(eq(clusterId), any(ResourceType.class))).thenReturn(everything);
@@ -97,5 +108,21 @@ class DlqServiceTest {
         assertThat(view.settingsAvailable()).isFalse();
         assertThat(view.destinations()).isEmpty();
         verifyNoInteractions(own);
+    }
+
+    @Test
+    void anOperatorMappingIsListedWithItsSourceAndAnUnmappedBrokerDeclarationIsNot() {
+        when(cache.of(clusterId))
+                .thenReturn(
+                        new DeadLetterCache.Entry(Map.of("declared.dlt", "dead-letter"), Instant.now(), null, true));
+        DeadLetterMappingEntity mapping = new DeadLetterMappingEntity(
+                clusterId, "artemis.address/mapped.dlt", List.of("artemis.address/orders"), "operator");
+        when(mappings.entities(clusterId)).thenReturn(List.of(mapping));
+
+        DeadLetterView view = service.view(clusterId);
+
+        assertThat(view.destinations())
+                .extracting(d -> d.name() + ":" + d.source() + ":" + d.origins())
+                .containsExactlyInAnyOrder("declared.dlt:broker:[]", "mapped.dlt:operator:[artemis.address/orders]");
     }
 }

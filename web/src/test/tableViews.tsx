@@ -395,6 +395,7 @@ const auditEvent = (f: Fixture, i: number): AuditEventView => ({
 
 const transfer = (f: Fixture, i: number): TransferRunView => ({
   id: `run-${i + 1}`,
+  engine: 'RELAY',
   mode: i % 2 ? 'COPY' : 'MOVE',
   state: (['SUCCEEDED', 'RUNNING', 'PARTIAL', 'FAILED', 'STOPPED', 'RETURNED'] as const)[i],
   source: {

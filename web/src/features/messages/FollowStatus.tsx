@@ -18,7 +18,7 @@ const TOO_MANY = /tail follows at most/;
 const FIRST_PARTITION = 0;
 
 /** What the tail is doing, in words, and the control that pauses it. A behind tail is never called live. */
-function FollowLine({ tail }: Readonly<{ tail: LogTail }>) {
+function FollowLine({ tail, estimatedEnd }: Readonly<{ tail: LogTail; estimatedEnd: boolean }>) {
   let state: { tone: 'neutral' | 'info' | 'warning'; text: string };
   if (tail.status === 'connecting') state = { tone: 'neutral', text: 'Connecting' };
   else if (tail.paused)
@@ -38,6 +38,9 @@ function FollowLine({ tail }: Readonly<{ tail: LogTail }>) {
       ) : null}
       <Text size="xs" c="dimmed">
         From the end of the log, in the order the server read it. No consumer group joins and no offset is committed.
+        {estimatedEnd
+          ? ' A stream with no committed offset has an end RabbitMQ can only estimate, so the first records may start a little before or after it.'
+          : ''}
       </Text>
     </Group>
   );
@@ -77,7 +80,13 @@ function GapNotice({ tail }: Readonly<{ tail: LogTail }>) {
 export function FollowStatus({
   tail,
   onFollowPartition,
-}: Readonly<{ tail: LogTail; onFollowPartition: (partition: number) => void }>) {
+  estimatedEnd = false,
+}: Readonly<{
+  tail: LogTail;
+  onFollowPartition: (partition: number) => void;
+  /** The log's end is an estimate (a RabbitMQ stream with no committed offset), and the line says so. */
+  estimatedEnd?: boolean;
+}>) {
   if (tail.status === 'failed' && tail.error) {
     const refused = TOO_MANY.test(tail.error.message);
     return (
@@ -110,7 +119,7 @@ export function FollowStatus({
           Following stopped, and records written since may be missing here. Retry follows again from the end of the log.
         </Notice>
       ) : (
-        <FollowLine tail={tail} />
+        <FollowLine tail={tail} estimatedEnd={estimatedEnd} />
       )}
       <BehindNotice tail={tail} />
       <GapNotice tail={tail} />

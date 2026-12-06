@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
@@ -59,6 +60,11 @@ class DiscoveryReads {
     }
 
     private void readDeadLetters(UUID clusterId) {
+        Optional<DeadLetterTopics> topics = extensions.forCluster(clusterId, DeadLetterTopics.class);
+        if (topics.isPresent()) {
+            readDeclaredTopics(clusterId, topics.get());
+            return;
+        }
         Optional<DeadLetterDestinations> own = extensions.forCluster(clusterId, DeadLetterDestinations.class);
         if (own.isEmpty()) {
             return;
@@ -83,6 +89,20 @@ class DiscoveryReads {
                             : "The address settings could not be read from any node.");
         } catch (RuntimeException e) {
             log.warn("Dead-letter destinations of cluster {} not recorded: {}", clusterId, e.toString());
+        }
+    }
+
+    private void readDeclaredTopics(UUID clusterId, DeadLetterTopics topics) {
+        try {
+            Optional<Map<String, String>> declared = topics.declared(clusterId);
+            if (declared.isPresent()) {
+                deadLetters.replace(clusterId, declared.get());
+            } else {
+                deadLetters.failed(clusterId, "The cluster could not report its dead-letter topics.");
+            }
+        } catch (RuntimeException e) {
+            log.warn("Dead-letter topics of cluster {} not recorded: {}", clusterId, e.toString());
+            deadLetters.failed(clusterId, "The cluster could not report its dead-letter topics.");
         }
     }
 

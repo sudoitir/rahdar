@@ -31,7 +31,8 @@ import org.junit.jupiter.api.Test;
 class LogTailsTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();
-    private static final String PAYLOAD = "{\"log\":\"kafka.topic/orders\",\"next\":{\"0\":0},\"filter\":null}";
+    private static final String PAYLOAD =
+            "{\"log\":\"kafka.topic/orders\",\"subscription\":false,\"next\":{\"0\":0},\"filter\":null}";
 
     private final StreamTickets tickets = mock(StreamTickets.class);
     private final LogTail.Sink sink = new LogTail.Sink() {
