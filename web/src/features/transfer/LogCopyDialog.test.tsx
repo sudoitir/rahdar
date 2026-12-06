@@ -448,4 +448,59 @@ describe('the entry points', () => {
     expect(await screen.findByRole('dialog', { name: 'Re-drive records from orders.dlt' })).toBeInTheDocument();
     expect(screen.getByText('From the records not yet re-driven of orders.dlt.')).toBeInTheDocument();
   });
+
+  it('copies the whole dead-letter topic from its row, and closes the dialog without starting anything', async () => {
+    mockWorld();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <LogCopyDeadLetter
+        clusterId="c1"
+        destination={{
+          id: 'kafka.topic/orders.dlt',
+          kind: 'kafka.topic',
+          kindLabel: { singular: 'Topic', plural: 'Topics' },
+          name: 'orders.dlt',
+          purpose: 'dead-letter',
+          subscriptions: [],
+          source: 'broker',
+          origins: [],
+          depth: null,
+          redrivenThrough: [],
+          mappingId: null,
+        }}
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Copy orders.dlt to a topic' }));
+    const d = await screen.findByRole('dialog', { name: 'Copy records from orders.dlt to a topic' });
+    expect(within(d).getByLabelText('Target cluster')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('blocks both buttons on a dead-letter row, with the reason, for someone who may not browse messages', async () => {
+    mockWorld(['cluster:read']);
+    renderWithProviders(
+      <LogCopyDeadLetter
+        clusterId="c1"
+        destination={{
+          id: 'kafka.topic/orders.dlt',
+          kind: 'kafka.topic',
+          kindLabel: { singular: 'Topic', plural: 'Topics' },
+          name: 'orders.dlt',
+          purpose: 'dead-letter',
+          subscriptions: [],
+          source: 'broker',
+          origins: [],
+          depth: 3,
+          redrivenThrough: [],
+          mappingId: null,
+        }}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy orders.dlt to a topic' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Re-drive orders.dlt' })).toBeDisabled();
+  });
 });

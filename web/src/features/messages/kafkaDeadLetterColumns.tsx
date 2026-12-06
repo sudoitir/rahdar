@@ -31,7 +31,7 @@ export function kafkaDeadLetterColumns(clusterId: string): Column<DeadLetterDest
       id: 'source',
       header: 'Named by',
       accessor: sourceWords,
-      cell: (d) => createElement(StatusBadge, { tone: 'neutral', children: sourceWords(d) }),
+      cell: (d) => <StatusBadge tone="neutral">{sourceWords(d)}</StatusBadge>,
       kind: 'status',
       badge: true,
       priority: 'high',
