@@ -166,14 +166,13 @@ export const s8 = {
   callouts: [
     // Percent of the frame, measured on the Dashboard capture (1600 x 1000): the Needs attention table, the Backlog
     // tile with its estimate text, and Nodes reachable. Re-measure all three when the capture is replaced.
-    { n: 1, x: 85.8, y: 27.4, text: 'Needs attention: what needs someone now, across every cluster you may see' },
-    { n: 2, x: 74.5, y: 53.8, text: 'Backlog is marked as an estimate, and the reason is printed under it' },
-    { n: 3, x: 46.1, y: 55, text: 'Nodes reachable 11 of 12: a node that did not answer is counted, not hidden' },
+    { n: 1, x: 47, y: 26, text: 'Needs attention: what needs someone now, across every cluster you may see' },
+    { n: 2, x: 51, y: 56, text: 'Backlog is marked as an estimate, and the link under it says why' },
+    { n: 3, x: 39.5, y: 56, text: 'Nodes reachable 11 of 12: a node that did not answer is counted, not hidden' },
   ],
   link: { text: 'The Dashboard', href: '/guide/dashboard' },
   shot: {
     id: 'dashboard',
-    dir: 'home',
     alt: 'The ' + NAME + ' Dashboard: a Needs attention table of what needs someone now, seven tiles of totals with Backlog marked as an estimate, and Nodes reachable 11 of 12.',
   },
 };
@@ -194,12 +193,12 @@ export const screens = {
   headline: 'Nothing above was staged, except the order.',
   caption: 'Captured from a running estate with traffic.',
   tabs: [
-    { id: 'dashboard', dir: 'home', label: 'Dashboard', note: 'What needs someone now, then the totals, each exact or estimated.', alt: 'The Dashboard: a Needs attention table, seven tiles of totals, and the Backlog tile marked as an estimate.' },
-    { id: 'kafka-group', label: 'Kafka group lag', note: 'A group’s backlog opened per partition, slowest first.', alt: 'The backlog of a Kafka consumer group opened per partition, with committed offset, end offset and lag.' },
+    { id: 'dashboard', label: 'Dashboard', note: 'What needs someone now, then the totals, each exact or estimated.', alt: 'The Dashboard: a Needs attention table, seven tiles of totals with the Backlog tile marked as an estimate, and the throughput and backlog charts.' },
+    { id: 'dashboard-trends', label: 'Over time', note: 'Throughput and backlog across every cluster, with the clusters each covers.', alt: 'The Dashboard’s Over time panels: messages added and acknowledged per second and the backlog over 15 minutes, each naming how many clusters it covers.' },
     { id: 'offset-reset', label: 'Offset reset', note: 'The preview of an offset reset, per partition.', alt: 'The preview of a Kafka offset reset, stating how many records each partition would skip or reread.' },
-    { id: 'artemis-topology', label: 'Artemis topology', note: 'Live and backup pairs, with roles asked of each node.', alt: 'The topology of an Artemis cluster with its live and backup brokers.' },
-    { id: 'subscriptions', label: 'Subscriptions', note: 'Backlog and consumers of every subscription in a cluster.', alt: 'The subscriptions of a Kafka cluster with backlog and consumers, and a side panel with one group’s partitions.' },
-    { id: 'transactions', label: 'Transactions', note: 'Open Kafka transactions, with the ones that hang.', alt: 'The open transactions of a Kafka cluster.' },
+    { id: 'dead-letters', label: 'Dead letters', note: 'Records re-driven to the topics they came from, previewed first.', alt: 'The re-drive preview of a Kafka dead-letter topic: the records going back per topic, the ones that stay, and a warning to acknowledge.' },
+    { id: 'artemis-topology', label: 'Artemis topology', note: 'Live and backup pairs, with roles asked of each node.', alt: 'The topology of an Artemis cluster: three live and backup pairs, one backup unreachable with the reason.' },
+    { id: 'flow', label: 'Flow', note: 'Who produces to what, how it routes, and who consumes it.', alt: 'The Flow page of an Artemis cluster: totals across every path and the graph of destinations and the subscriptions they route to.' },
   ],
 };
 

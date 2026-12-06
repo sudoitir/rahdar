@@ -36,17 +36,17 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 ## Screenshots
 
-**Every cluster in one estate: Artemis and Kafka side by side, the worst backlog first.**
+**Every cluster in one estate: what needs someone first, then totals that say how sure they are.**
 
-[![The estate with an Apache Artemis cluster and an Apache Kafka cluster and their health, above one table of subscriptions sorted by backlog, where Kafka lag is marked as an estimate.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/estate-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/estate-light.webp)
+[![The Dashboard: a Needs attention table naming each cluster and its cause, tiles for clusters, nodes reachable, backlog marked as an estimate, messages in flight, consumers, dead letters and firing alerts, and the throughput and backlog charts below.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
 
-**Kafka lag is an estimate, and opens to every partition, slowest first.**
+**Throughput and backlog across every cluster, saying which clusters each covers.**
 
-[![The subscriptions table on a Kafka cluster with a group's backlog breakdown open: each partition's committed offset, end offset and lag, slowest first, with the sample's age.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/subscriptions-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/subscriptions-light.webp)
+[![The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)
 
-**A consumer group's lag per partition and its members.**
+**Clusters by system, the ones that need attention first, then the top backlogs and stalled subscriptions.**
 
-[![A Kafka consumer group's page: its type and state, lag per partition topic by topic, and its members.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/kafka-group-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/kafka-group-light.webp)
+[![Clusters by system: an Artemis cluster that needs attention shown in full with its cause, nodes, backlog, messages in flight, consumers, dead letters and alerts, the healthy Kafka and RabbitMQ clusters compact, and below them the top backlogs and the stalled subscriptions with their causes.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)
 
 **An offset reset is previewed per partition before it is held to confirm.**
 
@@ -56,13 +56,25 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 [![The transactions page with a hanging transaction flagged, and its abort preview naming the partitions it unblocks and that the producer is fenced.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/transactions-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/transactions-light.webp)
 
-**Registration checks every broker on the address it advertises.**
+**Dead letters re-driven to the topics they came from, previewed first.**
 
-[![The Kafka registration page after a passed check: the version and mode, every broker with its advertised address reached, and the controller quorum.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/register-kafka-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/register-kafka-light.webp)
+[![The re-drive preview of a Kafka dead-letter topic: how many records go back to which topic, how many stay because their origin is unknown, the partition rule, and a warning to acknowledge before the press-and-hold button.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dead-letters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dead-letters-light.webp)
+
+**One read-only SQL query across a cluster's subscriptions.**
+
+[![The SQL Console on an Artemis cluster: a query across the subscriptions under ORDERS.* whose predicate the brokers evaluate, each node's answer, and the rows found.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/sql-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/sql-light.webp)
 
 **Artemis topology, with HA roles polled from every node.**
 
-[![The Artemis topology: live and backup pairs with their replication state, one node stopped.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/artemis-topology-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/artemis-topology-light.webp)
+[![The Artemis topology: three live and backup pairs with their replication state, one backup unreachable with the reason, and a detail panel for one node.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/artemis-topology-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/artemis-topology-light.webp)
+
+**RabbitMQ topology: nodes with their load, alarms, shovels and federation links.**
+
+[![The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a dashed box names another broker by host and port.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/rabbitmq-topology-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/rabbitmq-topology-light.webp)
+
+**Flow: from producers through destinations and routes to subscriptions and consumers.**
+
+[![The Flow page of an Artemis cluster: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/flow-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/flow-light.webp)
 
 ---
 

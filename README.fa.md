@@ -20,7 +20,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="داشبورد: جدول «نیاز به توجه» با نام کلاستر و علت، و زیر آن کاشی‌هایی برای کلاسترها، نودهای در دسترس، backlog که به‌عنوان تخمین و با دلیلش علامت خورده، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارهای فعال."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="داشبورد: جدول «نیاز به توجه» با نام هر کلاستر و علت، کاشی‌هایی برای کلاسترها، نودهای در دسترس، backlog که به‌عنوان تخمین علامت خورده، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارهای فعال، و در زیر نمودارهای توان عملیاتی و backlog."></picture>
 
 <sub>همهٔ کلاسترها در یک estate: اول آنچه به کسی نیاز دارد، بعد مجموع‌هایی که می‌گویند چقدر مطمئن‌اند.</sub>
 
@@ -79,12 +79,16 @@ docker run -p 8080:8080 \
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/subscriptions-dark.webp"><img src="docs/img/readme/subscriptions-light.webp" alt="جدول subscriptionها روی یک کلاستر Kafka با تفکیک backlog یک group که باز شده است: offset ثبت‌شده، offset انتها و lag هر partition، کندترین اول، با سن نمونه."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/kafka-group-dark.webp"><img src="docs/img/readme/kafka-group-light.webp" alt="صفحهٔ یک consumer group در Kafka: نوع و وضعیت، lag هر partition به تفکیک topic، و اعضا."></picture> |
-| lag در Kafka یک تخمین است و با باز کردنش همهٔ partitionها، کندترین اول، دیده می‌شوند. | lag یک consumer group برای هر partition و اعضای آن. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="پنل‌های «در طول زمان»: پیام‌های افزوده و تأییدشده در ثانیه و backlog در ۱۵ دقیقهٔ اخیر، هر کدام با شمار کلاسترهایی که پوشش می‌دهد و دلیل کنار ماندن بقیه."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="کلاسترها به تفکیک سیستم: یک کلاستر Artemis که نیاز به توجه دارد به‌طور کامل با علت، نودها، backlog، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارها، کلاسترهای سالم Kafka و RabbitMQ به‌صورت فشرده، و در زیر بیشترین backlogها و subscriptionهای متوقف با علتشان."></picture> |
+| توان عملیاتی و backlog در همهٔ کلاسترها، با این‌که هر نمودار کدام کلاسترها را پوشش می‌دهد. | کلاسترها به تفکیک سیستم، آن‌هایی که نیاز به توجه دارند اول، سپس بیشترین backlogها و subscriptionهای متوقف. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="پیش‌نمایش reset کردن offsetها: offset فعلی و جدید هر partition و تعداد رکوردهای ردشده، با دکمه‌ای که با نگه‌داشتن تأیید می‌شود و تعداد partitionها را نام می‌برد."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="صفحهٔ تراکنش‌ها با یک تراکنش معلقِ علامت‌خورده، و پیش‌نمایش abort آن که partitionهایی را که آزاد می‌کند و fence شدن producer را نام می‌برد."></picture> |
 | reset کردن offset پیش از تأیید با نگه‌داشتن دکمه، برای هر partition پیش‌نمایش می‌شود. | یک تراکنش معلق، پیدا و abort شده، با دامنه‌ای که اول گفته می‌شود. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="توپولوژی RabbitMQ: یک کلاستر سه‌نودی با وضعیت، حافظه، دیسک آزاد و file descriptorهای هر نود، شمارش نودهای دارای alarm یا partition و shovelها و federation linkها، و پنل جزئیات یک نود؛ جعبهٔ خط‌چین یک بروکر دیگر را با host و port نام می‌برد."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="توپولوژی Artemis: جفت‌های live و backup با وضعیت replication، و یک نود متوقف."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="پیش‌نمایش بازگرداندن یک topic dead letter در Kafka: چند رکورد به کدام topic برمی‌گردند، چند رکورد چون مبدأشان معلوم نیست می‌مانند، قاعدهٔ partition، و هشداری که پیش از دکمهٔ نگه‌داشتنی باید تأیید شود."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/sql-dark.webp"><img src="docs/img/readme/sql-light.webp" alt="کنسول SQL روی یک کلاستر Artemis: یک کوئری روی subscriptionهای زیر ORDERS.* که شرطش را بروکرها ارزیابی می‌کنند، پاسخ هر نود، و ردیف‌های یافته‌شده."></picture> |
+| dead letterها پس از پیش‌نمایش به topicهایی که از آن آمده‌اند بازگردانده می‌شوند. | یک کوئری SQL فقط‌خواندنی روی subscriptionهای یک کلاستر. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="توپولوژی RabbitMQ: یک کلاستر سه‌نودی با وضعیت، حافظه، دیسک آزاد و file descriptorهای هر نود، شمارش نودهای دارای alarm یا partition و shovelها و federation linkها، و پنل جزئیات یک نود؛ جعبهٔ خط‌چین یک بروکر دیگر را با host و port نام می‌برد."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="توپولوژی Artemis: سه جفت live و backup با وضعیت replication، یک backup دردسترس‌نبودنی با دلیلش، و پنل جزئیات یک نود."></picture> |
 | توپولوژی RabbitMQ: نودها با بارشان، alarmها، shovelها و federation linkها. | توپولوژی Artemis، با نقش HA که از هر نود poll می‌شود. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="صفحهٔ Flow یک کلاستر Artemis: مجموع‌ها در همهٔ مسیرها، لایه‌های قابل نمایش، و گراف destinationها و subscriptionهایی که به آن‌ها مسیر می‌دهند، هر مسیر با نرخش."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="پیام‌های یک topic در Kafka که از offset ۵ مرور شده‌اند: partition، offset، زمان، کلید، اندازه، headerها و بدنهٔ هر رکورد، زیر یک فیلتر SQL WHERE."></picture> |
+| Flow: از producerها از راه destinationها و مسیرها تا subscriptionها و مصرف‌کننده‌ها. | رکوردهای هر topic از یک offset، با فیلتر SQL WHERE. |
 
 <div dir="rtl" align="right">
 
@@ -103,10 +107,6 @@ Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک
 جزئیات و آنچه بیرون از این بازه‌ها رخ می‌دهد: [نسخه‌های پشتیبانی‌شدهٔ بروکر](https://rahdar.dev/guide/supported-versions).
 
 ### Apache Kafka
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="صفحهٔ ثبت Kafka پس از بررسی موفق: نسخه و حالت، رسیدن به هر بروکر روی آدرس اعلام‌شده‌اش، و کوئوروم کنترلر."></picture>
-
-<sub>ثبت کلاستر بررسی می‌کند که به هر بروکر روی آدرسی که اعلام می‌کند می‌رسد.</sub>
 
 - **[Consumer groupها](https://rahdar.dev/guide/kafka#consumer-groups)**: groupهای classic، consumer و share همراه با وضعیت، اعضا و lag. lag یک تخمین است و همین‌طور علامت‌گذاری می‌شود: بازش کنید تا همهٔ partitionها را ببینید، کندترین اول، با offset ثبت‌شده، انتهای لاگ و سن نمونه.
 - **[Reset کردن offsetها](https://rahdar.dev/guide/kafka#reset-offsets)**: به earliest، latest، یک زمان یا یک offset، با پیش‌نمایش برای هر partition از آنچه group رد می‌کند یا دوباره می‌خواند. groupی که عضو دارد، با نام اعضا، رد می‌شود؛ reset روی همان وضعیتی اجرا می‌شود که پیش‌نمایش شد، با نگه‌داشتن دکمه تأیید می‌شود، جایی که دروازه روشن است منتظر تأیید می‌ماند، و با offsetهای پیش و پس از آن ممیزی می‌شود.
@@ -159,7 +159,7 @@ LIMIT 50
 
 Rahdar **هر کلاستری را که اجرا می‌کنید در یک estate** می‌گذارد، بروکرش هر چه باشد. سلامت روی یک مقیاس سنجیده می‌شود و همهٔ backlogها در یک جدول‌اند، بدترین اول: صف‌های Artemis و groupهای Kafka کنار هم، هر کدام با نام خودش. هر عدد می‌گوید چقدر مطمئن است: عمق یک صف Artemis دقیق است، lag یک group در Kafka تخمین است و تفکیک هر partition را همراه دارد، و عددی که Rahdar نتواند بخواند همین را می‌گوید، نه اینکه صفر نشان بدهد. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود، و جایی که دروازهٔ تأیید روشن است، نفر دوم باید تأییدش کند.
 
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="صفحهٔ اصلی rahdar.dev: دنبال کردن یک پیام در Kafka، RabbitMQ و Artemis. آن را در مرورگرتان بازی کنید."></a>
+<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="صفحهٔ اصلی rahdar.dev: دنبال کردن یک پیام در Kafka، RabbitMQ و Artemis. آن را در مرورگرتان بازی کنید."></a>
 
 **[▶ یک پیام را دنبال کنید](https://rahdar.dev/)** (انگلیسی): یک سفارش را از Kafka و RabbitMQ و Artemis عبور دهید، ببینید کجا می‌ایستد و چرا، و سپس با نگه‌داشتن یک دکمه راه را دوباره باز کنید. همه در مرورگر و در حدود دو دقیقه؛ نام‌ها و عددهای داستان ساختگی‌اند.
 

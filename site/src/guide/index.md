@@ -60,9 +60,9 @@ stated — an absence of evidence is not evidence of absence.
 
 ## Screenshots
 
-| The Dashboard | Subscriptions across a cluster |
+| The Dashboard | Clusters by system |
 |---|---|
-| ![The Dashboard: what needs attention, then seven totals that each say whether they are exact or an estimate](/img/home/dashboard-light.webp) | ![The backlog of one Kafka consumer group opened per partition, slowest first](/img/readme/subscriptions-light.webp) |
+| ![The Dashboard: what needs attention, then seven totals that each say whether they are exact or an estimate, and the charts over time](/img/readme/dashboard-light.webp) | ![The clusters grouped by system, the one that needs attention first with its cause, then the top backlogs and stalled subscriptions](/img/readme/dashboard-clusters-light.webp) |
 
 ## Next
 

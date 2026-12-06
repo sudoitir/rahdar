@@ -43,9 +43,9 @@ Rahdar **یک نمونه است روی چندین کلاستر Apache Kafka، Ra
 
 ## تصاویر
 
-| داشبورد | اشتراک‌های یک کلاستر |
+| داشبورد | کلاسترها به تفکیک سیستم |
 |---|---|
-| ![داشبورد: ابتدا آنچه به توجه نیاز دارد، سپس هفت مجموع که هرکدام می‌گویند دقیق‌اند یا تخمین](/img/home/dashboard-light.webp) | ![backlog یک consumer group در Kafka به تفکیک partition، کندترین اول](/img/readme/subscriptions-light.webp) |
+| ![داشبورد: ابتدا آنچه به توجه نیاز دارد، سپس هفت مجموع که هرکدام می‌گویند دقیق‌اند یا تخمین، و نمودارهای در طول زمان](/img/readme/dashboard-light.webp) | ![کلاسترها به تفکیک سیستم: کلاستری که نیاز به توجه دارد اول با علتش، سپس بیشترین backlogها و subscriptionهای متوقف](/img/readme/dashboard-clusters-light.webp) |
 
 ## ادامه
 

@@ -43,9 +43,9 @@ Rahdar 是**一个实例，管理多个 Apache Kafka、RabbitMQ 与 Apache Activ
 
 ## 截图
 
-| 仪表盘 | 一个集群的订阅 |
+| 仪表盘 | 按系统分组的集群 |
 |---|---|
-| ![仪表盘：先是需要关注的事项，然后是七个总数，每个都说明自己是精确值还是估算值](/img/home/dashboard-light.webp) | ![一个 Kafka 消费组的积压，按分区展开，最慢的分区在前](/img/readme/subscriptions-light.webp) |
+| ![仪表盘：先是需要关注的事项，然后是七个总数，每个都说明自己是精确值还是估算值，以及随时间变化的图表](/img/readme/dashboard-light.webp) | ![按系统分组的集群：需要关注的集群在前并附原因，其后是积压最多的订阅与停滞的订阅](/img/readme/dashboard-clusters-light.webp) |
 
 ## 接下来
 

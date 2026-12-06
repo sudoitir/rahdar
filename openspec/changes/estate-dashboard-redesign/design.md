@@ -23,7 +23,7 @@ The redesign makes it a Grafana-grade operations overview. A tired on-call opera
 - `kernel/metrics/axis.ts:126` `mergeByTimestamp` emits a row only for timestamps that exist; a bucket missing from every series has no row and the line is drawn across it (breaks metrics "absent bucket" rule).
 - `platform/broker/QueueRow.java:106` returns `0L` for an absent metric and `MetricSampleWriter` stores it, so Kafka and RabbitMQ store messages added, acknowledged and expired as 0, and Kafka stores in-flight as 0. Their sparklines are a flat zero.
 - `kernel/routing/roots.ts:23`: the index route has no `validateSearch`.
-- The highest ADR is 0241. **0242 is free.**
+- The highest ADR was 0241 when this was written; main took 0242 to 0244 first, so this change's ADRs are 0245 to 0247.
 
 ### Figure inventory
 

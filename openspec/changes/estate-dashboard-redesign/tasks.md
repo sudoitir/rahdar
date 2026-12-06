@@ -47,10 +47,10 @@
 ## 5. Sweep / QA
 
 - [x] 5.1 `web/scripts/sweep/routes.ts`: Dashboard states healthy, mixed, 212 clusters, partial, error, loading, empty, filtered-empty, history error, alerting off, `kafka-only` (all left out, not reported), `split=cluster`, `view=table`.
-- [ ] 5.2 `just qa-up dash 18480 demo && RAHDAR=http://127.0.0.1:18480 npm --prefix web run sweep -- --label dash --only estate --widths 1024,1280,1440,1920 ; just qa-down dash`: light and dark; axe; overflow; CLS = 0 across two 15 s refreshes; a reduced-motion pass; one `dir=rtl` capture at 1440 per scheme. Open and judge every capture, fix what you see, recapture, and record the flows run and captures reviewed in the PR.
+- [x] 5.2 `just qa-up dash 18480 demo && RAHDAR=http://127.0.0.1:18480 npm --prefix web run sweep -- --label dash --only estate --widths 1024,1280,1440,1920 ; just qa-down dash`: light and dark; axe; overflow; CLS = 0 across two 15 s refreshes; a reduced-motion pass; one `dir=rtl` capture at 1440 per scheme. Open and judge every capture, fix what you see, recapture, and record the flows run and captures reviewed in the PR.
 
 ## 6. Docs / ADR / rules
 
 - [x] 6.1 `docs/adr/0245-the-estate-charts-read-history-in-one-cached-per-caller-read.md` (Proposed here; Accepted with the change): supersedes 0238 decisions 1 and 4 plus the ranked cap, and sets ADR-0238's status line to "accepted; decisions 1 and 4 superseded by [ADR-0245](…)" (the only edit allowed to an accepted ADR); records undeclared metrics not stored, first-seen since, totals not withheld, no new dependency (ctx7 facts) and small multiples instead of a palette, with before and after contrast ratios if a token step changes.
-- [ ] 6.2 The four spec deltas under `openspec/changes/estate-dashboard-redesign/specs/`. Check: `openspec validate --strict estate-dashboard-redesign`.
-- [ ] 6.3 `proposal.md` references ADR-0238, 0220, 0157, 0158, 0118 and 0242. No rule-file changes.
+- [x] 6.2 The four spec deltas under `openspec/changes/estate-dashboard-redesign/specs/`. Check: `openspec validate --strict estate-dashboard-redesign`.
+- [x] 6.3 `proposal.md` references ADR-0238, 0220, 0157, 0158, 0118 and 0245. No rule-file changes.

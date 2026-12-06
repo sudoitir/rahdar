@@ -21,7 +21,7 @@ anything destructive, and an approval gate that holds people and assistants alik
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: a Needs attention table naming the cluster and cause, then tiles for clusters, nodes reachable, backlog marked as an estimate with its reason, messages in flight, consumers, dead letters and firing alerts."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: a Needs attention table naming each cluster and its cause, tiles for clusters, nodes reachable, backlog marked as an estimate, messages in flight, consumers, dead letters and firing alerts, and the throughput and backlog charts below."></picture>
 
 <sub>Every cluster in one estate: what needs someone first, then totals that say how sure they are.</sub>
 
@@ -75,12 +75,16 @@ first login are in the [configuration guide](https://rahdar.dev/guide/configurat
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/subscriptions-dark.webp"><img src="docs/img/readme/subscriptions-light.webp" alt="The subscriptions table on a Kafka cluster with a group's backlog breakdown open: each partition's committed offset, end offset and lag, slowest first, with the sample's age."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/kafka-group-dark.webp"><img src="docs/img/readme/kafka-group-light.webp" alt="A Kafka consumer group's page: its type and state, lag per partition topic by topic, and its members."></picture> |
-| Kafka lag is an estimate, and opens to every partition, slowest first. | A consumer group's lag per partition and its members. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="Clusters by system: an Artemis cluster that needs attention shown in full with its cause, nodes, backlog, messages in flight, consumers, dead letters and alerts, the healthy Kafka and RabbitMQ clusters compact, and below them the top backlogs and the stalled subscriptions with their causes."></picture> |
+| Throughput and backlog across every cluster, saying which clusters each covers. | Clusters by system, the ones that need attention first, then the top backlogs and stalled subscriptions. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="The reset-offsets preview: each partition's current and new offset and the records skipped, with a press-and-hold button that names the partition count."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="The transactions page with a hanging transaction flagged, and its abort preview naming the partitions it unblocks and that the producer is fenced."></picture> |
 | An offset reset is previewed per partition before it is held to confirm. | A hanging transaction, found and aborted with its reach stated first. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a dashed box names another broker by host and port."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="The Artemis topology: live and backup pairs with their replication state, one node stopped."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="The re-drive preview of a Kafka dead-letter topic: how many records go back to which topic, how many stay because their origin is unknown, the partition rule, and a warning to acknowledge before the press-and-hold button."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/sql-dark.webp"><img src="docs/img/readme/sql-light.webp" alt="The SQL Console on an Artemis cluster: a query across the subscriptions under ORDERS.* whose predicate the brokers evaluate, each node's answer, and the rows found."></picture> |
+| Dead letters re-driven to the topics they came from, previewed first. | One read-only SQL query across a cluster's subscriptions. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a dashed box names another broker by host and port."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="The Artemis topology: three live and backup pairs with their replication state, one backup unreachable with the reason, and a detail panel for one node."></picture> |
 | RabbitMQ topology: nodes with their load, alarms, shovels and federation links. | Artemis topology, with HA roles polled from every node. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="The Flow page of an Artemis cluster: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="A Kafka topic's messages browsed from offset 5: each record's partition, offset, time, key, size, headers and body, under a SQL WHERE filter."></picture> |
+| Flow: from producers through destinations and routes to subscriptions and consumers. | Any topic's records from an offset, filtered with a SQL WHERE. |
 
 Rahdar talks to brokers through [OpenBroker](https://github.com/sudoitir/openbroker), an
 open-source broker SDK with a driver per system. The screens every system shares (the
@@ -97,10 +101,6 @@ disabled, with the reason.
 Details and what happens outside those ranges: [supported broker versions](https://rahdar.dev/guide/supported-versions).
 
 ### Apache Kafka
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="The Kafka registration page after a passed check: the version and mode, every broker with its advertised address reached, and the controller quorum."></picture>
-
-<sub>Registration checks every broker on the address it advertises.</sub>
 
 - **[Consumer groups](https://rahdar.dev/guide/kafka#consumer-groups)** — classic, consumer and
   share groups with their state, members and lag. Lag is an estimate and is marked as one: open it
@@ -221,7 +221,7 @@ breakdown, and a number Rahdar cannot read says so instead of showing zero. Noth
 destructive runs before you have seen what it will do, and where the approval gate is on,
 a second person approves it.
 
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="The rahdar.dev home: one message followed across Kafka, RabbitMQ and Artemis. Play it in your browser."></a>
+<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="The rahdar.dev home: one message followed across Kafka, RabbitMQ and Artemis. Play it in your browser."></a>
 
 **[▶ Follow one message](https://rahdar.dev/)**: ride one order across Kafka, RabbitMQ and Artemis, see where it stops and why, then hold a button to reopen the road. It runs in your browser in about two minutes; the names and numbers in it are made up.
 

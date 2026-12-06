@@ -20,7 +20,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：先是“需要关注”表格，列出集群与原因；然后是汇总卡片：集群数、可达节点、标注为估算并附原因的积压、在途消息、消费者、死信和正在触发的告警。"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：“需要关注”表格列出每个集群及其原因；汇总卡片：集群数、可达节点、标注为估算的积压、在途消息、消费者、死信和正在触发的告警；下方是吞吐量与积压图表。"></picture>
 
 <sub>所有集群在同一个资产视图中：先看谁需要人处理，再看会说明自身把握程度的汇总数字。</sub>
 
@@ -67,12 +67,16 @@ docker run -p 8080:8080 \
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/subscriptions-dark.webp"><img src="docs/img/readme/subscriptions-light.webp" alt="Kafka 集群上的订阅表，展开了一个消费者组的积压明细：每个分区的已提交偏移量、末尾偏移量与延迟，最慢的在前，并注明采样时间。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/kafka-group-dark.webp"><img src="docs/img/readme/kafka-group-light.webp" alt="Kafka 消费者组页面：类型与状态、按 topic 列出的每个分区的延迟，以及成员。"></picture> |
-| Kafka 的延迟是估算值，展开即可看到每个分区，最慢的在前。 | 一个消费者组每个分区的延迟及其成员。 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="“随时间变化”面板：最近 15 分钟每秒新增与确认的消息数以及积压，每张图都写明覆盖了几个集群、其余集群为何未计入。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="按系统分组的集群：需要关注的 Artemis 集群完整显示原因、节点、积压、在途消息、消费者、死信与告警，健康的 Kafka 与 RabbitMQ 集群以紧凑形式显示；下方是积压最多的订阅与停滞的订阅及其原因。"></picture> |
+| 所有集群的吞吐量与积压，并说明每张图覆盖了哪些集群。 | 按系统分组的集群，需要关注的在前，其后是积压最多的订阅与停滞的订阅。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="重置偏移量的预览：每个分区当前与新的偏移量、将跳过的记录数，以及写明分区数量的按住确认按钮。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="事务页面标出了一个挂起的事务，中止预览列出它将解除阻塞的分区，并说明生产者会被隔离（fenced）。"></picture> |
 | 偏移量重置先逐分区预览，再按住按钮确认。 | 找到挂起的事务，先说明影响范围，再中止它。 |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="RabbitMQ 拓扑：一个三节点集群，每个节点的状态、内存、剩余磁盘与文件描述符，处于告警、分区状态的节点数以及 shovel 与联邦链接的计数，还有一个节点的详情面板；虚线框按主机与端口标出另一个 Broker。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：主备节点对及其复制状态，其中一个节点已停止。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="Kafka 死信 topic 的重新投递预览：多少条记录回到哪个 topic，多少条因来源未知而留下，分区规则，以及在按住确认按钮之前需要确认的警告。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/sql-dark.webp"><img src="docs/img/readme/sql-light.webp" alt="Artemis 集群上的 SQL 控制台：跨 ORDERS.* 下所有订阅的查询，其条件由 Broker 评估，并列出每个节点的回答与找到的行。"></picture> |
+| 死信先预览，再重新投递回原来的 topic。 | 一条只读 SQL 查询，覆盖集群的订阅。 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="RabbitMQ 拓扑：一个三节点集群，每个节点的状态、内存、剩余磁盘与文件描述符，处于告警、分区状态的节点数以及 shovel 与联邦链接的计数，还有一个节点的详情面板；虚线框按主机与端口标出另一个 Broker。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：三对主备节点及其复制状态，一个备份节点不可达并附原因，以及一个节点的详情面板。"></picture> |
 | RabbitMQ 拓扑：节点及其负载、告警、shovel 与联邦链接。 | Artemis 拓扑，HA 角色从每个节点轮询得到。 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="Artemis 集群的 Flow 页面：所有路径的总数、可显示的图层，以及目的地与其路由到的订阅组成的图，每条路由标有速率。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="从偏移量 5 浏览的 Kafka topic 消息：每条记录的分区、偏移量、时间、键、大小、头部与正文，上方是 SQL WHERE 过滤器。"></picture> |
+| Flow：从生产者经目的地与路由，到订阅与消费者。 | 从任意偏移量浏览任意 topic 的记录，可用 SQL WHERE 过滤。 |
 
 Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，这是一个开源的 Broker SDK，每个系统一个驱动。各系统共有的界面（资产视图、订阅与目的地、消息浏览、清空、审计记录、API 与 MCP）在每个系统上都能用，并使用该系统自己的术语；某个系统做不到的操作依然可见，置灰并说明原因。
 
@@ -85,10 +89,6 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 详情，以及超出这些范围时会发生什么：[支持的 Broker 版本](https://rahdar.dev/guide/supported-versions)。
 
 ### Apache Kafka
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/register-kafka-dark.webp"><img src="docs/img/readme/register-kafka-light.webp" alt="检查通过后的 Kafka 注册页面：版本与模式、每个 Broker 及其通告地址均已连通，以及控制器仲裁。"></picture>
-
-<sub>注册时会检查每一个 Broker 在其通告地址上是否可达。</sub>
 
 - **[消费者组](https://rahdar.dev/guide/kafka#consumer-groups)**——classic、consumer 和 share 消费者组，含状态、成员和延迟。延迟是估算值，并明确标出：展开即可看到每个分区，最慢的在前，附已提交偏移量、末尾偏移量和采样时间。
 - **[重置偏移量](https://rahdar.dev/guide/kafka#reset-offsets)**——重置到最早、最新、某个时间或某个偏移量，逐分区预览消费者组将跳过或重读多少记录。有成员的消费者组会被拒绝，并列出成员；重置针对的是预览时的状态，通过按住确认，启用闸门时等待审批，并在审计中记录前后的偏移量。
@@ -136,7 +136,7 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 
 Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Broker 是哪种。健康状况按同一标尺判断，所有积压汇总在一张表里、最严重的排最前：Artemis 队列与 Kafka 消费者组并列，各自使用自己的名称。每个数字都会说明它有多确定：Artemis 队列的深度是精确值，Kafka 消费者组的延迟是估算值，并附逐分区明细；Rahdar 读不到的数字会如实说明，而不是显示为 0。任何破坏性操作在你看到它将做什么之前都不会执行；启用审批闸门后，还需要第二个人批准。
 
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="900" alt="rahdar.dev 首页：跟随一条消息穿过 Kafka、RabbitMQ 与 Artemis。在浏览器里亲自体验。"></a>
+<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="rahdar.dev 首页：跟随一条消息穿过 Kafka、RabbitMQ 与 Artemis。在浏览器里亲自体验。"></a>
 
 **[▶ 跟随一条消息](https://rahdar.dev/)**（英文）：让一笔订单穿过 Kafka、RabbitMQ 和 Artemis，看它在哪里停下、为什么停，再亲手按住按钮重新打通这条路。全程在浏览器里约两分钟，其中的名称和数字都是虚构的。
 
