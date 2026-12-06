@@ -1,0 +1,179 @@
+name: Nightly
+
+# The nightly image, sudoit1/rahdar:nightly: main as it stood that night, for whoever wants to run
+# what the next release will hold (ADR-0248). It is built once a night, and only when what the image
+# is built from changed since the last nightly that was published. A stable release is release.yml;
+# a pull request is verified by ci.yml, so this builds without re-testing, as main always has.
+on:
+  schedule:
+    # 02:17 UTC, off the hour, when scheduled runs queue the longest.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build even when nothing the image is built from changed since the last nightly"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# Persistent build cache, in its own Docker Hub repository so the image's tag list holds only
+# what a person runs. Anonymous pull works, so PR builds (no login) can still warm from it; only
+# this workflow writes it. Survives across runs without GHA's 10 GB eviction.
+env:
+  BUILDCACHE: sudoit1/rahdar-cache:buildcache
+
+# One nightly at a time, and never cancelled: cancelling a multi-arch push leaves a partial manifest.
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  # Whether main changed what the image is built from since the commit of the last nightly that
+  # succeeded. The paths are ci.yml's `build` filter plus the generated clients.
+  changed:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Compare main with the last nightly
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          if [ "$FORCE" = "true" ]; then
+            echo "→ forced"; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --branch main --status success \
+            --limit 20 --json headSha,databaseId --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)][0].headSha // \"\"")
+          if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "→ no earlier nightly to compare with"; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$last" HEAD -- src pom.xml mvnw .mvn web Dockerfile .dockerignore clients)
+          if [ -n "$changed" ]; then
+            echo "→ changed since $last:"; echo "$changed" | head -20
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "→ nothing the image is built from changed since $last"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  image:
+    needs: changed
+    if: needs.changed.outputs.build == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Keyless attestation of the image (ADR-0139).
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # The working tree only. Nothing is committed, and no tag is pushed. The image's own version
+      # names the night and the commit (nightly-20261206-1a2b3c4), which is not a CalVer, so a
+      # plugin's version range is not checked against it (RahdarVersion); a stable release bakes
+      # in the CalVer in its own build.
+      - name: Set the nightly version
+        id: date
+        run: |
+          set -euo pipefail
+          VERSION="nightly-$(date -u +%Y%m%d)-$(git rev-parse --short=7 HEAD)"
+          ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push the nightly image
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          # Buildkit's own attestations add `unknown/unknown` entries that clutter the Docker Hub
+          # tag view. The image is attested below instead, as OCI referrers (ADR-0139).
+          provenance: false
+          sbom: false
+          # Registry cache: not size-capped like GHA, shared across every run and
+          # readable by PR builds. mode=max caches the web/maven build stages too.
+          # This is the only job that writes the cache. A cache that cannot be written
+          # costs the next build time, not this image, so it never fails the run.
+          cache-from: |
+            type=registry,ref=${{ env.BUILDCACHE }}
+            type=gha
+          cache-to: type=registry,ref=${{ env.BUILDCACHE }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/rahdar:nightly
+          labels: |
+            org.opencontainers.image.title=Rahdar
+            org.opencontainers.image.description=Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis
+            org.opencontainers.image.version=${{ steps.date.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.date.outputs.date }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      # Provenance and a CycloneDX SBOM for the image, signed and stored next to it on Docker Hub.
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/rahdar@${{ steps.push.outputs.digest }}
+          format: cyclonedx-json
+          output-file: rahdar-nightly.image.cdx.json
+          upload-artifact: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: index.docker.io/${{ secrets.DOCKERHUB_USERNAME }}/rahdar
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: index.docker.io/${{ secrets.DOCKERHUB_USERNAME }}/rahdar
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: rahdar-nightly.image.cdx.json
+          push-to-registry: true
+
+      # What users run for :nightly (site/src/guide/verify-releases.md). Signer is this file.
+      - name: Verify the attestation as a user would
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/rahdar
+        run: |
+          set -euo pipefail
+          SIGNER=(--repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/nightly.yml")
+          gh attestation verify "oci://docker.io/$IMAGE:nightly" "${SIGNER[@]}"
+          gh attestation verify "oci://docker.io/$IMAGE:nightly" "${SIGNER[@]}" --predicate-type https://cyclonedx.org/bom
+          # Docker Hub lists a freshly pushed referrer only after a delay, which has run past a
+          # minute, so give it five.
+          for i in {1..30}; do
+            gh attestation verify "oci://docker.io/$IMAGE:nightly" "${SIGNER[@]}" --bundle-from-oci && break
+            [ "$i" -lt 30 ] || exit 1
+            sleep 10
+          done

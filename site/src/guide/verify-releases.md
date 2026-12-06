@@ -11,9 +11,9 @@ through [Sigstore](https://www.sigstore.dev/), so the signer is the workflow its
 
 | Artifact | Signed | SLSA provenance | CycloneDX SBOM | Signer workflow |
 | --- | --- | --- | --- | --- |
-| Stable image (`:<version>`, `:latest`, `:stable`) | yes | yes | yes, attached to the image and the release | `release.yml` |
+| Stable image (`:<version>`, `:<YYYY.MM>`, `:latest`) | yes | yes | yes, attached to the image and the release | `release.yml` |
 | Jar on the GitHub release | yes | yes, also as `.intoto.jsonl` | yes, attached to the release | `release.yml` |
-| Moving image `:dev` | yes | yes | yes, attached to the image | `ci.yml` |
+| Nightly image `:nightly` | yes | yes | yes, attached to the image | `nightly.yml` |
 | Plugin API and Java client on Maven Central | yes (and GPG) | yes | no | `publish-central.yml` |
 | `@rahdar/plugin-sdk` and `@rahdar/client` on npm | yes | yes (npm provenance) | no | `release.yml` |
 
@@ -37,12 +37,12 @@ A pass prints `✓ Verification succeeded!` and the attestation's source commit 
 `--bundle-from-oci` to read the attestation from Docker Hub instead of GitHub; it is stored next to
 the image. For a pinned digest, use `oci://docker.io/sudoit1/rahdar@sha256:…`.
 
-`:dev` is signed by `ci.yml`:
+`:nightly` is signed by `nightly.yml`:
 
 ```bash
-gh attestation verify oci://docker.io/sudoit1/rahdar:dev \
+gh attestation verify oci://docker.io/sudoit1/rahdar:nightly \
   --repo sudoitir/rahdar \
-  --signer-workflow sudoitir/rahdar/.github/workflows/ci.yml
+  --signer-workflow sudoitir/rahdar/.github/workflows/nightly.yml
 ```
 
 ## The jar

@@ -175,14 +175,14 @@ just verify          # 运行 CI 的全部检查
 
 ## 版本发布
 
-每次改动应用本身并合入 `main`，都会发布移动标签 `sudoit1/rahdar:dev`。稳定版由维护者手工发布：Actions → Release，或 `gh workflow run release.yml -f ref=main`。这一次会给该提交打上 CalVer（`YYYY.MM.PATCH`），并把同一个镜像推成四个名字：`2026.11.0`（不可变）、`2026.11`（该月的稳定版）、`latest` 和 `stable`（同一个镜像）。可运行的 jar 及其 `.sha256` 附在 [GitHub Release](https://github.com/sudoitir/rahdar/releases) 上，发布说明由提交信息生成。稳定版改动了 `@rahdar/plugin-sdk` 时 npm 会发布它，`@rahdar/client` 则随每个稳定版发布。插件 API 和 Java 客户端要等维护者把该版本发布到 Maven Central。
+`main` 在某天改动了应用，当晚就会据此重建 `sudoit1/rahdar:nightly`：即下一个版本将包含的内容。稳定版由维护者手工发布：Actions → Release，或 `gh workflow run release.yml -f ref=main`。这一次会给该提交打上 CalVer（`YYYY.MM.PATCH`），并把同一个镜像推成三个名字：`2026.12.0`（不可变）、`2026.12`（该月最新的版本）和 `latest`，同时创建名为“Rahdar 2026.12.0”的 GitHub Release。可运行的 jar 及其 `.sha256` 附在 [GitHub Release](https://github.com/sudoitir/rahdar/releases) 上，发布说明由提交信息生成。稳定版改动了 `@rahdar/plugin-sdk` 时 npm 会发布它，`@rahdar/client` 则随每个稳定版发布。插件 API 和 Java 客户端要等维护者把该版本发布到 Maven Central。
 
 | 标签 | 含义 |
 | --- | --- |
-| `:dev` | `main` 上的最新构建；应用一变它就动 |
-| `:latest`、`:stable` | 当前稳定版；两个名字是同一个镜像 |
+| `:latest` | 当前稳定版 |
 | `:YYYY.MM` | 该月最新的稳定版 |
 | `:YYYY.MM.N` | 一个稳定版；不可变，不会再次发布 |
+| `:nightly` | 昨晚的 `main`；不是正式版本，用于试用即将发布的内容 |
 
 安装若不能跟着动，请钉住版本标签。破坏性变更写在该版本说明的开头。
 

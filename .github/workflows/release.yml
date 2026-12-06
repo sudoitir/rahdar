@@ -2,10 +2,10 @@ name: Release
 
 # A maintainer cuts a stable release by hand: Actions → Release → Run workflow, with a commit
 # on main (the default is main), or `gh workflow run release.yml -f ref=main`.
-# One run tags that commit, pushes one image as the immutable version, the month, :latest and
-# :stable, opens the GitHub Release, and publishes npm. :dev and the build cache stay on
-# ci.yml. Maven Central stays on publish-central.yml. The Docker Hub landing page is
-# docs/dockerhub.md, pushed by ci.yml whenever that file changes (ADR-0229).
+# One run tags that commit, pushes one image as the immutable version, the month and :latest,
+# opens the GitHub Release "Rahdar <version>", and publishes npm. :nightly and the build cache
+# stay on nightly.yml. Maven Central stays on publish-central.yml. The Docker Hub landing page is
+# docs/dockerhub.md, pushed by ci.yml whenever that file changes (ADR-0229, ADR-0248).
 on:
   workflow_dispatch:
     inputs:
@@ -21,8 +21,8 @@ permissions:
 # Scripts read the ref from here, never from an expression pasted into them.
 env:
   REF: ${{ inputs.ref }}
-  # Read by the image build. Only the dev job in ci.yml writes this tag.
-  BUILDCACHE: sudoit1/rahdar:buildcache
+  # Read by the image build. Only nightly.yml writes this cache.
+  BUILDCACHE: sudoit1/rahdar-cache:buildcache
   # Pinned: the changelog is a published artifact, not a best-effort render.
   GIT_CLIFF: git-cliff@2.13.1
 
@@ -177,7 +177,7 @@ jobs:
           V=${{ steps.ver.outputs.version }}
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$V" -m "Release $V" "${{ needs.check.outputs.sha }}"
+          git tag -a "$V" -m "Rahdar $V" "${{ needs.check.outputs.sha }}"
           git push origin "refs/tags/$V"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -198,7 +198,7 @@ jobs:
           # tag view. The image is attested below instead, as OCI referrers (ADR-0139).
           provenance: false
           sbom: false
-          # Read the cache the dev job writes. This job does not write it: two writers race.
+          # Read the cache nightly.yml writes. This job does not write it: two writers race.
           cache-from: |
             type=registry,ref=${{ env.BUILDCACHE }}
             type=gha
@@ -206,7 +206,6 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/rahdar:${{ steps.ver.outputs.version }}
             ${{ secrets.DOCKERHUB_USERNAME }}/rahdar:${{ steps.ver.outputs.month }}
             ${{ secrets.DOCKERHUB_USERNAME }}/rahdar:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/rahdar:stable
           labels: |
             org.opencontainers.image.title=Rahdar
             org.opencontainers.image.description=Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis
@@ -239,7 +238,7 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ steps.ver.outputs.version }}
-          name: ${{ steps.ver.outputs.version }}
+          name: Rahdar ${{ steps.ver.outputs.version }}
           body_path: release-notes.md
           prerelease: false
           files: |

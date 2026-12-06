@@ -300,11 +300,12 @@ Every feature goes through **OpenSpec** and significant decisions are recorded a
 
 ## Releases
 
-A merge to `main` that changes the application publishes `sudoit1/rahdar:dev`, the moving
-build. A stable release is cut by hand: Actions → Release, or
-`gh workflow run release.yml -f ref=main`. That run tags the commit with CalVer
-`YYYY.MM.PATCH` and pushes one image under four names: `2026.11.0` (immutable), `2026.11`
-(that month's stable), `latest` and `stable` (the same image). The runnable jar and its
+Each night that `main` changed the application, `sudoit1/rahdar:nightly` is rebuilt from it:
+what the next release will hold, for trying a fix before it ships. A stable release is cut by hand:
+Actions → Release, or `gh workflow run release.yml -f ref=main`. That run tags the commit with
+CalVer `YYYY.MM.PATCH` and pushes one image under three names: `2026.12.0` (immutable),
+`2026.12` (that month's newest) and `latest`, and opens the GitHub Release "Rahdar 2026.12.0".
+The runnable jar and its
 `.sha256` are attached to the [GitHub Release](https://github.com/sudoitir/rahdar/releases),
 and the notes are generated from the commit messages
 ([changelog](https://rahdar.dev/reference/changelog/)). npm publishes `@rahdar/plugin-sdk`
@@ -313,10 +314,10 @@ API and the Java client reach Maven Central when a maintainer publishes that rel
 
 | Tag | What it is |
 | --- | --- |
-| `:dev` | the newest build from `main`; it moves when the application changes |
-| `:latest`, `:stable` | the current stable release; both names are the same image |
+| `:latest` | the current stable release |
 | `:YYYY.MM` | the newest stable release of that month |
 | `:YYYY.MM.N` | one stable release; immutable, never republished |
+| `:nightly` | `main` as it stood last night; not a release, for trying what is next |
 
 Pin a version tag for an install that must not move. A release's breaking changes are listed at the top of its notes.
 

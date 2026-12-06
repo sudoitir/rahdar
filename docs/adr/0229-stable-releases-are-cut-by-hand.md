@@ -4,7 +4,9 @@
   push), [ADR-0088](0088-path-filtered-ci-and-releases.md) and
   [ADR-0126](0126-pull-requests-verify-main-releases-what-changed.md) (main releases what changed),
   and [ADR-0205](0205-a-maintainer-publishes-releases-to-maven-central.md) (Docker Hub, the GitHub
-  Release and npm still come from every release)
+  Release and npm still come from every release); amended by
+  [ADR-0248](0248-images-are-published-as-nightly-and-stable-channels.md) (`:dev` becomes a scheduled `:nightly`,
+  `:stable` is dropped and the build cache leaves the image repository)
 - **Date**: 2026-11-17
 - **Deciders**: Mahdi Amirabdollahi
 

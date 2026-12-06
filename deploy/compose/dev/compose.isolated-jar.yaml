@@ -5,6 +5,6 @@
 services:
   rahdar:
     build: !reset null
-    image: ${QA_RUNTIME_IMAGE:-sudoit1/rahdar:dev}
+    image: ${QA_RUNTIME_IMAGE:-sudoit1/rahdar:nightly}
     volumes:
       - ${QA_JAR:?set QA_JAR to the jar to run}:/app/app.jar:ro

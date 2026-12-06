@@ -125,13 +125,13 @@ graph and queue grid only update on the 5-second poll.
 
 | Tag | What it is |
 |---|---|
-| `:dev` | the newest build from `main`; moves when the application changes |
-| `:latest`, `:stable` | the current stable release; both names are the same image |
+| `:latest` | the current stable release |
 | `:YYYY.MM` | the newest stable release of that calendar month |
 | `:YYYY.MM.N` | one stable release; **immutable**, never republished |
+| `:nightly` | `main` as it stood last night; not a release, for trying what is next |
 
-`linux/amd64` and `linux/arm64`. `:dev` is published on every application change to `main`.
-A stable release is cut by hand and moves `:latest`, `:stable` and the month tag.
+`linux/amd64` and `linux/arm64`. `:nightly` is rebuilt each night that `main` changed the
+application. A stable release is cut by hand and moves `:latest` and the month tag.
 Versioning is CalVer and the number carries no compatibility promise — a release's breaking
 changes are listed at the top of its [release notes](https://github.com/sudoitir/rahdar/releases).
 

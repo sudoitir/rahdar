@@ -85,7 +85,7 @@ setup:
         mv "$tmp" "$env"
         echo "→ pinned RAHDAR_IMAGE to :$latest"
     else
-        echo "→ no release tag found; RAHDAR_IMAGE stays :dev"
+        echo "→ no release tag found; RAHDAR_IMAGE stays :latest"
     fi
 
 # ── develop ──────────────────────────────────────────────────────────────────
