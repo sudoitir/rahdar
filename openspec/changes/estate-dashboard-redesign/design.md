@@ -77,7 +77,7 @@ The redesign makes it a Grafana-grade operations overview. A tired on-call opera
 **Non-Goals**
 
 - Mobile; a free-form draggable grid; thresholds or anomaly colouring; typed per-system fact fields; a de-duplicated producer rate; a rollup table; absolute windows on the Dashboard; a second pause control; changes to the plugin SDK exports or `Contract.VERSION`; a new chart palette or token.
-- No new dependency is needed. `@mantine/charts` and `recharts` cover every chart (ctx7 checks recorded in ADR-0242). If an implementer needs `syncMethod="value"` or another library, it is verified on ctx7 and added to the ADR.
+- No new dependency is needed. `@mantine/charts` and `recharts` cover every chart (ctx7 checks recorded in ADR-0245). If an implementer needs `syncMethod="value"` or another library, it is verified on ctx7 and added to the ADR.
 
 ## Decisions
 
@@ -115,7 +115,7 @@ No panel calls a broker. Two requests in all, whatever the number of clusters.
 - `ClusterRow`: add `healthNotes: List<String>` (REQUIRED, at most 5, most severe first, empty when healthy) and `healthNotesTruncated: int`; keep `healthCause` (= `healthNotes[0]`); **`inFlight: Long` becomes `Measure`** (breaking, `!`); keep `environmentId`.
 - `RateState`: add `NOT_REPORTED` (reason names the system).
 - `Totals` adds: `health: HealthCounts {ok, degraded, critical, unknown, unreachable}`; `nodes: {reachable, total}` with accuracy; `deadLetters: Measure` (leaves out not-applicable systems and says so); `firingAlerts: FiringTotal {state: OK|OFF|WITHHELD, count, clusters, reason}`, including the installation's alerts when the caller holds the global `alert:read`; an in-flight reason "Excludes N clusters whose system does not report messages in flight" that does not lower the accuracy.
-- `Totals.health` and `Totals.nodes` count the clusters the caller may see in the overview (the same filter as `systems[]`), over every visible cluster and not only the 200 listed. They are not withheld from partial readers, because they come from cluster-level, not subscription-level, data. ADR-0242 states this.
+- `Totals.health` and `Totals.nodes` count the clusters the caller may see in the overview (the same filter as `systems[]`), over every visible cluster and not only the 200 listed. They are not withheld from partial readers, because they come from cluster-level, not subscription-level, data. ADR-0245 states this.
 - `Overview` adds `environments: List<EnvironmentRef{id, name}>` (REQUIRED) for the shown clusters' environments.
 - `AttentionItem.since`: alerts take the earliest open firing start (`AlertService.firingCounts` returns it); health findings take when this server first saw the current level (in-memory `healthSince` in `EstateDigests`) with `sinceKind: FIRST_SEEN` versus `EXACT` so the UI says "Seen since"; otherwise null, shown as "Since unknown".
 - **The cap is ranked worst first before it cuts.** Rank: (1) unreachable / critical; (2) degraded / unknown / partly reachable; (3) stale / never contacted; (4) `firingAlerts > 0`; (5) healthy; then by name. `clustersTruncated` keeps its meaning. The UI keeps system groups and sorts within them. A shared `EstateScope.shown(visible, digest)` holds the rule so the series read considers the same 200.
@@ -167,7 +167,7 @@ No typed fields. The Kafka, Artemis and RabbitMQ conditions already exist as hea
 
 ### D8. Charts
 
-- **Library:** `@mantine/charts` 9.8.3 over `recharts` 3.11.3, both already present. ctx7 (`/mantinedev/mantine/9.0.0`) confirmed: `syncId` through `lineChartProps`/`composedChartProps`; `connectNulls` defaults to `true` and must be set to `false`; `ReferenceArea` works as a child since Mantine 8.1.0. **No new dependency**, recorded in ADR-0242.
+- **Library:** `@mantine/charts` 9.8.3 over `recharts` 3.11.3, both already present. ctx7 (`/mantinedev/mantine/9.0.0`) confirmed: `syncId` through `lineChartProps`/`composedChartProps`; `connectNulls` defaults to `true` and must be set to `false`; `ReferenceArea` works as a child since Mantine 8.1.0. **No new dependency**, recorded in ADR-0245.
 - **Throughput** (`ChartPanel`): Added/s (`--as-chart-1`), Acked/s (`--as-chart-2`), "Added, previous 1h" (`--as-chart-3`, `strokeDasharray 4 4`). The previous series is shifted onto the current axis by +window on the client; the tooltip names both times.
 - **Backlog:** the total (`--as-chart-1`) plus the dashed previous line.
 - **Crosshair:** one `syncId="estate-trends"` on both charts and the contributors sparklines. Recharts syncs by index, so every series is drawn on the same `bucketGrid(from, to, stepSeconds)` built from one response, with null in empty slots. `syncMethod="value"` is not verified here; confirm it through ctx7 before using it.
@@ -214,11 +214,11 @@ None. No consumer needs one, and the slot props stay `object`.
 - **No new tokens.** Panels: `--as-surface-raised` + 1px `--as-border`, radius sm, flat. Text `--as-text`; captions, units, ages `--as-text-dimmed`; links `--as-link`. Status: `--as-danger` (Critical, Unreachable, Failed) and `--as-warning` (Warning, Degraded, Stale, Partly reachable, firing > 0), always with a word and an aria-hidden glyph. Charts: `--as-chart-1/2/3`, `--as-chart-grid`, `--as-chart-axis`. Focus `--as-focus-ring`; skeleton `--as-skeleton`.
 - Dead letters above 0 are not coloured; a rising backlog is stated, not coloured; environment colour is not painted.
 - **Contrast:** `theme.contrast.test.ts` already measures `--as-chart-3` (lines 168 and 286) and lists `--as-surface-raised` as a surface. Read `theme.contrast.test.ts:160-195,280-295` first and add only pairs that are not there yet: the dashed ghost line at its stroke width, if the test measures solid fills only, and the warning/danger text tints on `--as-surface-raised` if `TINTED_ON` does not cover them. Otherwise state that the existing pairs cover this page.
-- A step change is a value change to an existing semantic token (not a new token). It is recorded in ADR-0242 with before and after ratios for both schemes, and every existing consumer of `--as-chart-3` is re-measured.
+- A step change is a value change to an existing semantic token (not a new token). It is recorded in ADR-0245 with before and after ratios for both schemes, and every existing consumer of `--as-chart-3` is re-measured.
 
 ### D16. Rule, spec and ADR changes
 
-- **ADR-0242** (`docs/adr/0242-the-estate-charts-read-history-in-one-cached-per-caller-read.md`) supersedes ADR-0238 decision 1 (ordered causes) and decision 4 (two requests), plus the ranked cap; it records undeclared metrics not stored, the per-replica "first seen" since, the health and node totals not being withheld, no new dependency with the ctx7 facts, small multiples instead of a categorical palette, and when to revisit a rollup table (past 200 clusters at 7d).
+- **ADR-0245** (`docs/adr/0245-the-estate-charts-read-history-in-one-cached-per-caller-read.md`) supersedes ADR-0238 decision 1 (ordered causes) and decision 4 (two requests), plus the ranked cap; it records undeclared metrics not stored, the per-replica "first seen" since, the health and node totals not being withheld, no new dependency with the ctx7 facts, small multiples instead of a categorical palette, and when to revisit a rollup table (past 200 clusters at 7d).
 - **Spec deltas:** estate-view (ordered causes; one read for state plus one for history; since; cards or table with the healthy fold; sparkline not reported; new totals; ADDED estate over time), operator-ui (the Dashboard layout and states), metrics (15m step; full bucket grid; ADDED "A counter a system does not report is not stored"), data-freshness (the Dashboard's own summary beside the global indicator).
 - **Rules:** none changed.
 

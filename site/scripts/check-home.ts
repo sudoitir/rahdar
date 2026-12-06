@@ -1,10 +1,10 @@
 /**
- * Checks the home page's own contract before it is built (ADR-0243).
+ * Checks the home page's own contract before it is built (ADR-0246).
  *
  * The home is Vue components, so nothing else looks at what its copy links to or quotes:
  *  - every internal link in `content.ts` resolves to a page under `src/` (a renamed guide must not ship a 404);
  *  - the quickstart it shows is the README's, line for line;
- *  - no origin outside the allowlist is named in the home's sources or in a blog post (ADR-0217, ADR-0244: no third-party origin);
+ *  - no origin outside the allowlist is named in the home's sources or in a blog post (ADR-0217, ADR-0247: no third-party origin);
  *  - no em dash, en dash or middle dot in copy (the house style).
  */
 import { access, readFile, readdir } from 'node:fs/promises';
@@ -72,7 +72,7 @@ for (const file of [...(await walk(HOME)), ...(await walk(join(SRC, '.vitepress/
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
   }
 }
-// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0244).
+// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247).
 async function walkMarkdown(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {

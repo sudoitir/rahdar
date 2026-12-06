@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The estate's history from {@code metric_sample}, one read for every registered cluster per range and bucket,
- * shared by every viewer (ADR-0242). A read is built once at a time (single flight, as {@link EstateDigests}), with no
+ * shared by every viewer (ADR-0245). A read is built once at a time (single flight, as {@link EstateDigests}), with no
  * signed-in caller, so it can never carry the permissions of whoever asked first; filtering it for a caller is
  * {@link EstateSeriesService}'s job. It holds for as long as its newest complete bucket is the newest: one step. A
  * statement that fails or runs past {@link #TIMEOUT} fails history alone, and is held for that one step so a slow

@@ -1,4 +1,4 @@
-# ADR-0242: The estate charts read history in one cached per-caller read
+# ADR-0245: The estate charts read history in one cached per-caller read
 
 - **Status**: accepted
 - **Date**: 2026-12-05

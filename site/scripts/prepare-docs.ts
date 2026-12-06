@@ -150,7 +150,7 @@ await cp(join(REPO, 'docs/img'), join(SRC, 'public/img'), { recursive: true });
 // The product's mark has one home, the app's own public folder; the site and the README use it.
 await cp(join(REPO, 'web/public/favicon.svg'), join(SRC, 'public/favicon.svg'));
 
-// The lockups are never retyped: the home's header takes them from the brand folder (ADR-0243).
+// The lockups are never retyped: the home's header takes them from the brand folder (ADR-0246).
 for (const name of ['rahdar-horizontal-light.svg', 'rahdar-horizontal-dark.svg']) {
   await cp(join(REPO, 'brand', name), join(SRC, 'public/brand', name));
 }

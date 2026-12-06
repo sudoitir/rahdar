@@ -5,6 +5,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import type { ModuleId } from '../feature.ts';
 import { FeatureGate } from '../shell/FeatureGate.tsx';
 import { SystemGate } from '../shell/SystemGate.tsx';
+import { ViewGate } from '../shell/ViewGate.tsx';
 
 /** The named export `exportName` of the module `load` imports, as the default export `lazyRouteComponent` expects. */
 function namedExport<K extends string, P extends object>(
@@ -16,31 +17,29 @@ function namedExport<K extends string, P extends object>(
   );
 }
 
+/** A view behind the gate that applies to it: a system's, a declared view's, or none. */
+function gated(gate: string | { view: string } | undefined, view: ReactNode): ReactNode {
+  if (gate === undefined) return view;
+  if (typeof gate === 'string') return <SystemGate system={gate}>{view}</SystemGate>;
+  return <ViewGate view={gate.view}>{view}</ViewGate>;
+}
+
 /**
  * A feature's view, loaded when its route is first opened or preloaded on intent, so its code and
  * everything only it uses is a chunk of its own. A feature's `feature.ts` registers its routes at
  * startup, which makes its views the one thing it must not import statically. Behind the same
  * {@link FeatureGate} as any view: a disabled feature shows the page explaining it. A view that exists
- * for one broker system (`system`) shows the not-found page on a cluster that runs another.
+ * for one broker system (`system`) shows the not-found page on a cluster that runs another, and one that belongs to
+ * every system declaring it (`{ view }`, ADR-0244) shows it on a cluster whose `views` lack it.
  */
 export function lazyFeatureView<K extends string>(
   feature: ModuleId,
   load: () => Promise<{ [Name in NoInfer<K>]: () => ReactNode }>,
   exportName: K,
-  system?: string,
+  gate?: string | { view: string },
 ) {
   const View = namedExport(load, exportName);
-  const FeatureView = () => (
-    <FeatureGate feature={feature}>
-      {system ? (
-        <SystemGate system={system}>
-          <View />
-        </SystemGate>
-      ) : (
-        <View />
-      )}
-    </FeatureGate>
-  );
+  const FeatureView = () => <FeatureGate feature={feature}>{gated(gate, <View />)}</FeatureGate>;
   FeatureView.preload = () => View.preload?.();
   return FeatureView;
 }

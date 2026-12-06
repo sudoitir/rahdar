@@ -10,6 +10,7 @@ import io.github.sudoitir.openbroker.messaging.Sender;
 import io.github.sudoitir.openbroker.messaging.SenderOptions;
 import io.github.sudoitir.openbroker.messaging.Transport;
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,6 +66,21 @@ public class BrokerRelay {
         } catch (BrokerException e) {
             throw new BrokerConnectionException(
                     BrokerConnectionException.Kind.UNREACHABLE, "Could not open a relay session: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * A relay between two logs of the same system, on one cluster or two, reading {@code source} by partition and
+     * offset and writing to topics of the target cluster, with no staging.
+     *
+     * @throws BrokerConnectionException when either cluster cannot be reached
+     */
+    public LogLink logLink(UUID sourceClusterId, ResourceId source, UUID targetClusterId) {
+        try {
+            return new LogLink(gateway.cluster(sourceClusterId), gateway.cluster(targetClusterId), source);
+        } catch (BrokerException e) {
+            throw new BrokerConnectionException(
+                    BrokerConnectionException.Kind.UNREACHABLE, "Could not open a log relay: " + e.getMessage(), e);
         }
     }
 

@@ -21,6 +21,7 @@ export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: s
     useFeatures(),
     cluster?.system?.id,
     cluster?.kinds?.map((k) => k.resourceClass),
+    cluster?.views,
   );
   // While grants are still loading the entries are offered: refusing before the answer arrives
   // would claim something that has not been checked.

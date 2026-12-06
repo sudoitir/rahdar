@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Which clusters the estate reads for a caller: those they may see, ranked worst first, and the 200 that most need
- * attention kept (ADR-0242). The overview and the series share it, so a chart sums the clusters the page lists. A
+ * attention kept (ADR-0245). The overview and the series share it, so a chart sums the clusters the page lists. A
  * critical cluster is never cut for being named late in the alphabet. The ranking and the cut read only what is cheap:
  * the stored node rows, the stored health level and the firing counts. A full digest is built for the clusters that are
  * listed and for no other, so the cap bounds the work; a cluster past the cut is counted from those cheap inputs.

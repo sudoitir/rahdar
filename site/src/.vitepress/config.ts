@@ -160,7 +160,7 @@ export default defineConfig({
     const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
     return css ? [['link', { rel: 'stylesheet', href: `${BASE}assets/${css}` }]] : undefined;
   },
-  // The blog's Atom feed is written by hand at the end of the build: no package, no third-party origin (ADR-0244).
+  // The blog's Atom feed is written by hand at the end of the build: no package, no third-party origin (ADR-0247).
   async buildEnd(siteConfig) {
     const posts = (await createContentLoader('blog/*.md', { render: true }).load())
       .filter((p) => !p.url.endsWith('/blog/') && !p.frontmatter.draft)
@@ -186,7 +186,7 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#f1f6f7', media: '(prefers-color-scheme: light)' }],
     ['meta', { name: 'theme-color', content: '#0b1418', media: '(prefers-color-scheme: dark)' }],
     ['link', { rel: 'preload', href: `${BASE}fonts/atkinson-next.woff2`, as: 'font', type: 'font/woff2', crossorigin: '' }],
-    // The motion tier, chosen before the first frame so the home never flashes its still page (ADR-0243).
+    // The motion tier, chosen before the first frame so the home never flashes its still page (ADR-0246).
     [
       'script',
       {},

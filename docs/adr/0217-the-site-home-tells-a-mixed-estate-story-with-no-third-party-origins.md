@@ -1,6 +1,6 @@
 # ADR-0217: The site home tells a mixed-estate story, with no third-party origins
 
-- **Status**: accepted, its story and its single hand-written file superseded by [ADR-0243](0243-the-site-home-follows-one-message-down-a-road-built-from-vitepress-components.md); its no-third-party-origin, font, light and dark, and reduced-motion rules stand
+- **Status**: accepted, its story and its single hand-written file superseded by [ADR-0246](0246-the-site-home-follows-one-message-down-a-road-built-from-vitepress-components.md); its no-third-party-origin, font, light and dark, and reduced-motion rules stand
 - **Date**: 2026-10-28
 - **Deciders**: Mahdi Amirabdollahi
 

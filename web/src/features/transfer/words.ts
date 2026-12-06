@@ -1,4 +1,11 @@
-import type { TransferMode, TransferRunView, TransferState } from './api.ts';
+import type {
+  AnyTransferRun,
+  LogState,
+  LogTransferRunView,
+  TransferMode,
+  TransferRunView,
+  TransferState,
+} from './api.ts';
 
 export type Tone = 'warning' | 'danger' | undefined;
 
@@ -31,6 +38,8 @@ export function stateWords(state: TransferState): { text: string; tone: Tone } {
       return { text: 'Previewed, never started', tone: undefined };
     case 'RUNNING':
       return { text: 'Running', tone: undefined };
+    case 'DONE':
+      return { text: 'Done', tone: undefined };
     case 'WAITING_FOR_CAPACITY':
       return { text: 'Waiting for the target to have room', tone: 'warning' };
     case 'RETURNING':
@@ -50,7 +59,38 @@ export function stateWords(state: TransferState): { text: string; tone: Tone } {
   }
 }
 
+/** A log run's state in words: its records are copied, and a partial run is one whose records were gone before they were read. */
+export function logStateWords(state: LogState): { text: string; tone: Tone } {
+  switch (state) {
+    case 'PREVIEWED':
+      return { text: 'Previewed, never started', tone: undefined };
+    case 'RUNNING':
+      return { text: 'Running', tone: undefined };
+    case 'PARTIAL':
+      return { text: 'Partial: some selected records were gone before they were read', tone: 'warning' };
+    case 'INTERRUPTED':
+      return { text: 'Interrupted: a broker or Rahdar stopped while it ran', tone: 'danger' };
+    case 'STOPPED':
+      return { text: 'Stopped', tone: 'warning' };
+    case 'DONE':
+      return { text: 'Done', tone: undefined };
+    case 'FAILED':
+      return { text: 'Failed', tone: 'danger' };
+    default:
+      // A log run never ends in a relay run's states; the view's type still lists them.
+      return stateWords(state);
+  }
+}
+
+/** The state of a run of either engine, in words. */
+export const runStateWords = (run: AnyTransferRun) =>
+  run.engine === 'LOG' ? logStateWords(run.state) : stateWords(run.state);
+
+/** What a log run is for, as the verb that names it. */
+export const PURPOSE: Record<LogTransferRunView['purpose'], string> = { COPY: 'Copy', REDRIVE: 'Re-drive' };
+
 export const ACTIVE = new Set<TransferState>(['RUNNING', 'WAITING_FOR_CAPACITY', 'RETURNING']);
+export const LOG_ACTIVE = new Set<LogState>(['RUNNING']);
 
 /** Whether this run parks messages in a staging subscription: a move between two nodes. */
 export const stages = (run: TransferRunView) => run.mode === 'MOVE' && !run.sameNode;

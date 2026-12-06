@@ -16,6 +16,7 @@ import type {
   SubscriptionTarget,
 } from './actions/types.ts';
 import type { HeldOperationDetail } from './approvals/api.ts';
+import type { components } from './api/schema.d.ts';
 import { useFeatures } from './features.ts';
 import type { MetricRange } from './time/ranges.ts';
 
@@ -70,7 +71,14 @@ export interface SlotProps {
     selection: MessageSelection;
     total: number | null;
     clear: () => void;
+    /**
+     * On a partitioned log, the picked records by partition and offset: an offset alone does not name a record
+     * there. Absent when nothing is picked or the subscription is not a log.
+     */
+    records?: { partition: number; offset: number }[];
   };
+  /** Beside a Kafka dead-letter topic's row: what can be done with the records it holds. */
+  'dead-letters.actions': { clusterId: string; destination: components['schemas']['DeadLetterDestination'] };
   /** At the foot of a cluster's metrics view. */
   'metrics.panels': { clusterId: string };
   /** In the flow view's monitoring pane, when a subscription is selected: its history over `range`, per node. */

@@ -1,12 +1,12 @@
 package io.github.sudoitir.rahdar.feature.transfer.web;
 
 import io.github.sudoitir.rahdar.feature.transfer.TransferService;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogTransferPreviewRequest;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.OrphanReturnRequest;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.OrphanReturnView;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.OrphanView;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExecuteRequest;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferPreviewRequest;
-import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferRunView;
 import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
@@ -50,50 +50,53 @@ public class TransferController {
 
     @PostMapping("/preview")
     @ResponseStatus(HttpStatus.CREATED)
-    public TransferRunView preview(@PathVariable UUID clusterId, @Valid @RequestBody TransferPreviewRequest request) {
-        return heavy.run(PREVIEW, actors.resolve().displayName(), _ -> transfers.preview(clusterId, request));
+    public TransferRun preview(@PathVariable UUID clusterId, @Valid @RequestBody TransferPreviewBody request) {
+        return heavy.run(PREVIEW, actors.resolve().displayName(), _ -> switch (request) {
+            case TransferPreviewRequest relay -> transfers.preview(clusterId, relay);
+            case LogTransferPreviewRequest log -> transfers.previewLog(clusterId, log);
+        });
     }
 
     /** Starts the run, or, when an approval provider holds it, answers 202 with the held request and starts nothing. */
     @ApiResponse(
             responseCode = "202",
             description = "Started: the run",
-            content = @Content(schema = @Schema(implementation = TransferRunView.class)))
+            content = @Content(schema = @Schema(implementation = TransferRun.class)))
     @HeldResponse
     @PostMapping("/runs/{runId}/execute")
-    public ResponseEntity<TransferRunView> execute(
+    public ResponseEntity<TransferRun> execute(
             @PathVariable UUID clusterId,
             @PathVariable UUID runId,
             @Valid @RequestBody TransferExecuteRequest request) {
-        return ResponseEntity.accepted().body(transfers.execute(clusterId, runId, request));
+        return ResponseEntity.accepted().body(transfers.executeRun(clusterId, runId, request));
     }
 
     @PostMapping("/runs/{runId}/stop")
-    public TransferRunView stop(@PathVariable UUID clusterId, @PathVariable UUID runId) {
-        return transfers.stop(clusterId, runId);
+    public TransferRun stop(@PathVariable UUID clusterId, @PathVariable UUID runId) {
+        return transfers.stopRun(clusterId, runId);
     }
 
     @PostMapping("/runs/{runId}/resume")
-    public ResponseEntity<TransferRunView> resume(@PathVariable UUID clusterId, @PathVariable UUID runId) {
-        return ResponseEntity.accepted().body(transfers.resume(clusterId, runId));
+    public ResponseEntity<TransferRun> resume(@PathVariable UUID clusterId, @PathVariable UUID runId) {
+        return ResponseEntity.accepted().body(transfers.resumeRun(clusterId, runId));
     }
 
     @PostMapping("/runs/{runId}/return")
-    public ResponseEntity<TransferRunView> returnToSource(@PathVariable UUID clusterId, @PathVariable UUID runId) {
-        return ResponseEntity.accepted().body(transfers.returnToSource(clusterId, runId));
+    public ResponseEntity<TransferRun> returnToSource(@PathVariable UUID clusterId, @PathVariable UUID runId) {
+        return ResponseEntity.accepted().body(transfers.returnRun(clusterId, runId));
     }
 
     @GetMapping("/runs")
-    public PagedView<TransferRunView> history(
+    public PagedView<TransferRun> history(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return ResourceQuery.ofPage(page, size).paginate(transfers.history(clusterId), null);
+        return ResourceQuery.ofPage(page, size).paginate(transfers.historyRuns(clusterId), null);
     }
 
     @GetMapping("/runs/{runId}")
-    public TransferRunView get(@PathVariable UUID clusterId, @PathVariable UUID runId) {
-        return transfers.get(clusterId, runId);
+    public TransferRun get(@PathVariable UUID clusterId, @PathVariable UUID runId) {
+        return transfers.getRun(clusterId, runId);
     }
 
     @GetMapping("/orphans")

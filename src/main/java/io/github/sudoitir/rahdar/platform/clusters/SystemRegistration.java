@@ -2,7 +2,6 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.openbroker.access.Assessment;
 import io.github.sudoitir.openbroker.access.Capability;
-import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
@@ -30,14 +29,11 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterR
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessRemedy;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilitiesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilityView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RegisteredRef;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemConnectionDetail;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -193,9 +189,13 @@ class SystemRegistration {
      */
     CapabilitiesView capabilities(UUID clusterId) {
         Map<String, Assessment> found = new HashMap<>();
+        Map<Capability, Assessment> assessed = new HashMap<>();
         String failure = null;
         try {
-            gateway.cluster(clusterId).access().probe().assessments().forEach((c, a) -> found.put(c.id(), a));
+            gateway.cluster(clusterId).access().probe().assessments().forEach((c, a) -> {
+                found.put(c.id(), a);
+                assessed.put(c, a);
+            });
         } catch (RuntimeException e) {
             failure = "The cluster could not be reached: " + e.getMessage();
         }
@@ -213,18 +213,8 @@ class SystemRegistration {
                         "Slow-consumer detection reads Artemis consumers. Alert on this system's backlog or lag metrics instead.",
                         null),
                 List.of(),
-                found.entrySet().stream()
-                        .map(e -> new AccessFinding(
-                                e.getKey(),
-                                e.getValue().status().name(),
-                                e.getValue().reason(),
-                                e.getValue().remedy().map(Remedy::snippet).orElse(null),
-                                e.getValue()
-                                        .remedy()
-                                        .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
-                                        .orElse(null)))
-                        .sorted(Comparator.comparing(AccessFinding::capability))
-                        .toList());
+                // An unreachable cluster has none, so the screen shows the fixed rows with the reason.
+                found.isEmpty() ? List.of() : registrarOf(clusterId).access(assessed));
     }
 
     private static CapabilityView assessed(Assessment assessment, String reason) {

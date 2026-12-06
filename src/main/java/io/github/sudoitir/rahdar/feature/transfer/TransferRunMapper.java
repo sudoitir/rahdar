@@ -25,6 +25,7 @@ public interface TransferRunMapper {
             boolean resumable,
             boolean returnable) {}
 
+    @Mapping(target = "engine", constant = "RELAY")
     @Mapping(target = "source", source = "from")
     @Mapping(target = "target", source = "to")
     @Mapping(target = "selection", source = "chosen")

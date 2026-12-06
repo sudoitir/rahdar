@@ -255,6 +255,67 @@ class KafkaRegistrarTest {
         assertThat(finding.remedy().mediaType()).isEqualTo("text/x-shellscript");
     }
 
+    @Test
+    void routingIsNotApplicableAndMoveAndDeleteStateTheAppendOnlyReason() {
+        NodeDescription one = broker("1", "k1:9092", true, true);
+        Map<io.github.sudoitir.openbroker.access.Capability, Assessment> assessments = Map.of(
+                io.github.sudoitir.openbroker.access.Capability.MOVE_MESSAGES,
+                Assessment.unavailable("driver words", Optional.empty()));
+        when(gateway.verify(any(), any(), any(), any()))
+                .thenReturn(new ConnectionReport(
+                        Partial.complete(List.of(one), List.of(one.node())),
+                        new AccessSnapshot(assessments, Instant.now())));
+
+        var access = registrar.check(plaintext("k1")).view().access();
+
+        assertThat(access)
+                .filteredOn(f -> f.capability().equals("routing"))
+                .singleElement()
+                .satisfies(f -> {
+                    assertThat(f.applicable()).isFalse();
+                    assertThat(f.reason()).isNotBlank();
+                });
+        assertThat(access)
+                .filteredOn(f -> f.capability().equals("messages.move"))
+                .singleElement()
+                .satisfies(f -> {
+                    assertThat(f.applicable()).isTrue();
+                    assertThat(f.status()).isEqualTo("UNAVAILABLE");
+                    assertThat(f.reason()).isEqualTo(KafkaRegistrar.APPEND_ONLY_REASON);
+                });
+    }
+
+    @Test
+    void theRegisteredClustersLedgerHasRoutingAsTheOnlyNotApplicableRow() {
+        Map<io.github.sudoitir.openbroker.access.Capability, Assessment> assessed = Map.of(
+                io.github.sudoitir.openbroker.access.Capability.MOVE_MESSAGES,
+                Assessment.unavailable("driver words", Optional.empty()),
+                io.github.sudoitir.openbroker.access.Capability.DELETE_MESSAGES,
+                Assessment.unavailable("driver words", Optional.empty()),
+                io.github.sudoitir.openbroker.access.Capability.COPY_MESSAGES,
+                Assessment.unknown("not probed"));
+
+        var access = registrar.access(assessed);
+
+        assertThat(access)
+                .filteredOn(f -> !f.applicable())
+                .extracting(f -> f.capability())
+                .containsExactly("routing");
+        assertThat(access)
+                .filteredOn(f ->
+                        f.capability().equals("messages.move") || f.capability().equals("messages.delete"))
+                .hasSize(2)
+                .allSatisfy(f -> {
+                    assertThat(f.applicable()).isTrue();
+                    assertThat(f.status()).isEqualTo("UNAVAILABLE");
+                    assertThat(f.reason()).isEqualTo(KafkaRegistrar.APPEND_ONLY_REASON);
+                });
+        assertThat(access)
+                .filteredOn(f -> f.capability().equals("messages.copy"))
+                .singleElement()
+                .satisfies(f -> assertThat(f.applicable()).isTrue());
+    }
+
     private static NodeDescription withVersion(NodeDescription node, String version) {
         return new NodeDescription(
                 node.node(),

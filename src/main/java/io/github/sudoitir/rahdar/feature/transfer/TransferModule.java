@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
+import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.TopicDef;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import java.util.List;
 
 /** Cross-broker message transfer. Module descriptor (ADR-0070, ADR-0097). */
 public final class TransferModule {
@@ -18,6 +20,21 @@ public final class TransferModule {
             .settingKey(TransferSettings.CAPACITY_THRESHOLD_PERCENT)
             .settingKey(TransferSettings.CAPACITY_WAIT)
             .apiPrefix("/api/v1/clusters/{clusterId}/transfers")
+            .mcpTool(new McpToolDef(
+                    "copy_records",
+                    McpToolDef.Posture.MUTATE,
+                    "Preview copying records of a topic to another topic, or re-driving a dead-letter topic; run it"
+                            + " with the preview's planHash. Removes nothing.",
+                    List.of(
+                            McpToolDef.Param.note("topic", "The topic's id from list_resources."),
+                            McpToolDef.Param.note(
+                                    "selection",
+                                    "JSON: {ids:[{partition,offset}]} or {range:{partition,fromOffset,untilOffset}}."),
+                            McpToolDef.Param.note("targetClusterId", "Default: the same cluster."),
+                            McpToolDef.Param.note("targetTopic", "Absent for a re-drive: each record's origin."),
+                            McpToolDef.Param.note("purpose", "COPY (default) or REDRIVE."),
+                            McpToolDef.Param.note("dryRun", McpToolDef.DRY_RUN),
+                            McpToolDef.Param.note("planHash", "From the dry run, to run it."))))
             .streamTopic(TopicDef.data(TransferRunner.TOPIC, Permissions.SUBSCRIPTION_READ))
             .build();
 

@@ -4,6 +4,7 @@ import { IconArrowBackUp, IconListDetails } from '@tabler/icons-react';
 import { useParams } from '@tanstack/react-router';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
+import { useClusterSystem } from '../../kernel/shell/useClusterSystem.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -15,6 +16,7 @@ import { useDeadLetters, type DeadLetterSubscription } from './api.ts';
 import { BulkActionPreview } from './BulkActionPreview.tsx';
 import { deadLetterColumns, type DeadLetterRow } from './columns.ts';
 import { useActionGate } from './gates.ts';
+import { DeadLettersKafka } from './DeadLettersKafka.tsx';
 import { messageCount } from './outcomes.ts';
 
 const rowKey = (r: DeadLetterRow) => `${r.destination}/${r.subscription.name}`;
@@ -82,8 +84,7 @@ function DeadLettersEmpty({ destinations, available }: Readonly<{ destinations: 
  * RETRY through the shared preview + cap gate. The grid is virtualised, so a cluster with hundreds
  * of dead-lettered subscriptions needs no paging.
  */
-export function DeadLettersView() {
-  const { clusterId } = useParams({ strict: false }) as { clusterId: string };
+function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>) {
   const dlq = useDeadLetters(clusterId);
   const [replay, setReplay] = useState<DeadLetterSubscription | null>(null);
   const [breakdown, setBreakdown] = useState<DeadLetterSubscription | null>(null);
@@ -168,5 +169,18 @@ export function DeadLettersView() {
         />
       ) : null}
     </Page>
+  );
+}
+
+/**
+ * The dead-letter view of whichever system the cluster runs: Artemis lists the subscriptions on its dead-letter and
+ * expiry destinations, Kafka lists dead-letter topics, which are logs (ADR-0242).
+ */
+export function DeadLettersView() {
+  const { clusterId } = useParams({ strict: false }) as { clusterId: string };
+  return useClusterSystem(clusterId) === 'kafka' ? (
+    <DeadLettersKafka clusterId={clusterId} />
+  ) : (
+    <SubscriptionDeadLetters clusterId={clusterId} />
   );
 }

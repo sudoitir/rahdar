@@ -134,11 +134,15 @@ public class McpCatalogResources {
         entries.add(entry("notifications", c.notifications()));
         entries.add(entry("messageIo", c.messageIo()));
         entries.add(entry("slowConsumerDetection", c.slowConsumerDetection()));
+        c.findings().stream()
+                .filter(f -> !f.applicable())
+                .forEach(f -> entries.add(
+                        new McpViews.CapabilityEntry(f.capability(), f.status(), f.reason(), f.snippet(), false)));
         return json("cluster://" + clusterId + "/capabilities", entries);
     }
 
     private static McpViews.CapabilityEntry entry(String name, ClusterViews.CapabilityView v) {
-        return new McpViews.CapabilityEntry(name, v.status(), v.reason(), v.brokerXmlSnippet());
+        return new McpViews.CapabilityEntry(name, v.status(), v.reason(), v.brokerXmlSnippet(), true);
     }
 
     private static RahdarPrincipal principal() {

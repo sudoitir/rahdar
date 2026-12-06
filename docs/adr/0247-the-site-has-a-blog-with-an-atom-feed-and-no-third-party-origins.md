@@ -1,4 +1,4 @@
-# ADR-0244: The site has a blog with an Atom feed and no third-party origins
+# ADR-0247: The site has a blog with an Atom feed and no third-party origins
 
 - **Status**: accepted
 - **Date**: 2026-12-05
@@ -12,7 +12,7 @@ land better on our own domain, next to the guide page that answers them, than on
 already has a build, a deploy, a sitemap and a dead-link check
 ([ADR-0061](0061-docs-site-vitepress-on-github-pages.md)), and the no-third-party-origin rule of
 [ADR-0217](0217-the-site-home-tells-a-mixed-estate-story-with-no-third-party-origins.md) and
-[ADR-0243](0243-the-site-home-follows-one-message-down-a-road-built-from-vitepress-components.md) still holds.
+[ADR-0246](0246-the-site-home-follows-one-message-down-a-road-built-from-vitepress-components.md) still holds.
 
 ## Decision
 

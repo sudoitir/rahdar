@@ -334,7 +334,9 @@ public class EstateOverviewService {
             Digest d, List<SubscriptionRow> readable, ResourceFilter destinations, boolean figures) {
         if (!d.deadLetters().applicable()) {
             return new DeadLetters(
-                    DeadLetterState.NOT_APPLICABLE, null, "This system keeps no default dead-letter destinations.");
+                    DeadLetterState.NOT_APPLICABLE,
+                    null,
+                    "This system declares no dead-letter destinations or topics.");
         }
         if (!d.deadLetters().read() || !figures) {
             return new DeadLetters(

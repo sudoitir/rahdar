@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 class TransferRunStore implements ManagedStore, HousekeepingContributor {
 
     private static final String RUNS = "transfer_run";
-    private static final String PREDICATE = "(state IN ('SUCCEEDED', 'PARTIAL', 'RETURNED')"
+    private static final String PREDICATE = "(state IN ('SUCCEEDED', 'DONE', 'PARTIAL', 'RETURNED')"
             + " AND coalesce(finished_at, created_at) < ?) OR (state = 'PREVIEWED' AND expires_at < now())";
 
     private final JdbcTemplate jdbc;
@@ -45,7 +45,7 @@ class TransferRunStore implements ManagedStore, HousekeepingContributor {
         return new StoreDef(
                 "transfer-runs",
                 "Transfer runs",
-                List.of(RUNS, "transfer_copied"),
+                List.of(RUNS, "transfer_copied", "transfer_log_cursor"),
                 StoreDef.QuotaUnit.ROWS,
                 Duration.ofDays(90),
                 Duration.ofDays(1),
@@ -65,6 +65,7 @@ class TransferRunStore implements ManagedStore, HousekeepingContributor {
     @Override
     public long purgeBatch(Instant cutoff, int limit) {
         LifecycleSql.deleteChildren(jdbc, "transfer_copied", "run_id", RUNS, PREDICATE, cutoff, limit);
+        LifecycleSql.deleteChildren(jdbc, "transfer_log_cursor", "run_id", RUNS, PREDICATE, cutoff, limit);
         return LifecycleSql.deleteBatch(jdbc, RUNS, PREDICATE, cutoff, limit);
     }
 }

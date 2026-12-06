@@ -900,7 +900,7 @@ HTML, not drawings.
 
 ## 5. ADR to record
 
-**ADR-0243 (renumber on rebase if taken): The site home follows one message down a road, built from
+**ADR-0246: The site home follows one message down a road, built from
 VitePress components.** Supersedes ADR-0217's story (one on-call night across Kafka and Artemis) and
 ADR-0121's decision that the English home is one hand-written static file. The home now follows a single
 illustrative order across Kafka, RabbitMQ and Artemis on a scroll-driven road drawn in the brand mark's

@@ -36,6 +36,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
                     "dead_letter_destination",
                     "current state: the cluster's dead-letter and expiry addresses, rewritten each discovery tick and removed with its cluster"),
             Map.entry(
+                    "dead_letter_mapping",
+                    "configuration: an operator's statement per dead-letter topic, removed with its cluster"),
+            Map.entry(
                     "destination_name",
                     "current state: the names of the cluster's destinations, rewritten each discovery tick and removed with its cluster"),
             Map.entry(

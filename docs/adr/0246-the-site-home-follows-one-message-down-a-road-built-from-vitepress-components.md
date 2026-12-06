@@ -1,4 +1,4 @@
-# ADR-0243: The site home follows one message down a road, built from VitePress components
+# ADR-0246: The site home follows one message down a road, built from VitePress components
 
 - **Status**: accepted
 - **Date**: 2026-12-05

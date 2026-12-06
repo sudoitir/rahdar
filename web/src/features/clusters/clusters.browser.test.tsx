@@ -75,7 +75,14 @@ const probed: ConnectionCheck = {
       },
     },
   ],
-  access: [{ capability: 'notifications', status: 'UNAVAILABLE', reason: 'The broker has no notification address.' }],
+  access: [
+    {
+      applicable: true,
+      capability: 'notifications',
+      status: 'UNAVAILABLE',
+      reason: 'The broker has no notification address.',
+    },
+  ],
   contributions: {},
 };
 

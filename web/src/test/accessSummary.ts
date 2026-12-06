@@ -21,6 +21,7 @@ const UNIVERSE = [
   'connection:read',
   'data:read',
   'data:write',
+  'dead-letter:manage',
   'diagnostics:bundle',
   'route:write',
   'environment:read',

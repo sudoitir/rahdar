@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.kernel.stream.Subscriber;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -60,12 +61,9 @@ public class LogTailController {
         if (!kinds.partitioned(clusterId, kind)) {
             throw new IllegalArgumentException("Only a partitioned log can be followed.");
         }
-        return tails.prepare(
-                clusterId,
-                targets.require(clusterId, kind, path, ResourceClass.DESTINATION)
-                        .id(),
-                request.partition(),
-                request.filter());
+        // A log that is itself a subscription, such as a stream, is followed as that subscription.
+        Target log = targets.require(clusterId, kind, path, ResourceClass.DESTINATION, ResourceClass.SUBSCRIPTION);
+        return tails.prepare(clusterId, log.id(), log.resourceClass(), request.partition(), request.filter());
     }
 
     @GetMapping(path = "/{path}/messages/tail/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

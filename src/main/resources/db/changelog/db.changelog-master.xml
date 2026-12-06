@@ -53,6 +53,7 @@
     <include file="db/changelog/feature/brokerconfig/changelog.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/flow/changelog.xml"         relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/bulk/changelog.xml"         relativeToChangelogFile="false"/>
+    <include file="db/changelog/feature/messages/changelog.xml"     relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/transfer/changelog.xml"     relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/setupreview/changelog.xml"  relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/plugins/changelog.xml"      relativeToChangelogFile="false"/>

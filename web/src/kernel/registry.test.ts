@@ -10,6 +10,27 @@ function view(group: NavGroupId, order: number, label: string): NavContribution 
 }
 
 describe('navGroups', () => {
+  it('lists a view the system declares only for a cluster whose views include it (ADR-0244)', () => {
+    const features = [
+      defineFeature({
+        contract: CONTRACT,
+        id: 'messages',
+        nav: [
+          { ...view('messaging', 10, 'Dead letters'), view: 'dead-letters' },
+          { ...view('messaging', 20, 'Transfers'), view: 'transfers' },
+          view('messaging', 30, 'Subscriptions'),
+        ],
+      }),
+    ];
+    const labels = (views: string[] | undefined) =>
+      navGroups(features, undefined, undefined, views).flatMap((g) => g.items.map((i) => i.label));
+
+    expect(labels(['dead-letters', 'transfers'])).toEqual(['Dead letters', 'Transfers', 'Subscriptions']);
+    expect(labels([])).toEqual(['Subscriptions']);
+    // Until the cluster has said which views it declares, none is claimed.
+    expect(labels(undefined)).toEqual(['Subscriptions']);
+  });
+
   it('orders groups by the kernel catalogue and views by their declared order', () => {
     const groups = navGroups([
       defineFeature({ contract: CONTRACT, id: 'events', nav: [view('activity', 10, 'Events')] }),

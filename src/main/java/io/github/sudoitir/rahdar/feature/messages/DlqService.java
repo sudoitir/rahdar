@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePath;
+import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterMappingEntity;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterDepth;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterDestination;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterSubscription;
@@ -14,7 +15,9 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
@@ -48,12 +51,15 @@ public class DlqService {
     private final ClusterKinds clusterKinds;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
+    private final DeadLetterMappings deadLetterMappings;
+    private final SystemExtensions extensions;
 
     public DeadLetterView view(UUID clusterId) {
         clusterAccess.requireVisible(clusterId);
         DeadLetterCache.Entry cached = deadLetters.of(clusterId);
         // A system that keeps no default dead-letter destinations in its brokers' configuration has none to show.
-        if (!cached.applicable() || !cached.read()) {
+        List<DeadLetterMappingEntity> mapped = deadLetterMappings.entities(clusterId);
+        if (!cached.applicable() || (!cached.read() && mapped.isEmpty())) {
             return new DeadLetterView(List.of(), false);
         }
         ResourceFilter readableQueues = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
@@ -68,9 +74,16 @@ public class DlqService {
             return new DeadLetterView(List.of(), false);
         }
 
+        Map<String, DeadLetterMappingEntity> mappingByName = new LinkedHashMap<>();
+        mapped.forEach(
+                m -> mappingByName.put(ResourceId.parse(m.getDeadLetter()).name(), m));
+        // The brokers' own declarations first, then the operator's mappings that no broker declares: one list.
+        Map<String, String> purposes = new LinkedHashMap<>(cached.destinations());
+        mappingByName.keySet().forEach(name -> purposes.putIfAbsent(name, "dead-letter"));
         List<DeadLetterDestination> destinations = new ArrayList<>();
-        for (Map.Entry<String, String> entry : cached.destinations().entrySet()) {
+        for (Map.Entry<String, String> entry : purposes.entrySet()) {
             String address = entry.getKey();
+            DeadLetterMappingEntity mapping = mappingByName.get(address);
             List<DeadLetterSubscription> queues = readableQueuesOn(kinds, address, all, nodeNames, readableQueues);
             if (!queues.isEmpty() || readableAddresses.readable(address)) {
                 ResourceId id = idOf(kinds, ResourceClass.DESTINATION, address);
@@ -80,10 +93,32 @@ public class DlqService {
                         ResourceIds.labelOrId(kinds, id.kind()),
                         address,
                         entry.getValue(),
-                        queues));
+                        queues,
+                        cached.destinations().containsKey(address) ? "broker" : "operator",
+                        mapping == null ? List.of() : mapping.getOrigins(),
+                        depthOf(clusterId, id),
+                        mapping == null ? List.of() : DeadLetterMappings.watermarks(mapping.getRedrivenThrough()),
+                        mapping == null ? null : mapping.getId()));
             }
         }
         return new DeadLetterView(destinations, true);
+    }
+
+    /** The records in a log destination, from its partitions' bounds; null when not a log or not readable now. */
+    private Long depthOf(UUID clusterId, ResourceId id) {
+        if (!clusterKinds.partitioned(clusterId, id.kind().value())) {
+            return null;
+        }
+        try {
+            return extensions
+                    .forCluster(clusterId, LogBounds.class)
+                    .map(bounds -> bounds.partitions(clusterId, id).values().stream()
+                            .mapToLong(b -> b.end() - b.start())
+                            .sum())
+                    .orElse(null);
+        } catch (RuntimeException _) {
+            return null;
+        }
     }
 
     private static ResourceId idOf(List<KindInfo> kinds, ResourceClass resourceClass, String name) {

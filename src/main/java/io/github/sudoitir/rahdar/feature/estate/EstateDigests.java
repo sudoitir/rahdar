@@ -136,7 +136,7 @@ public class EstateDigests {
 
     private final ConcurrentMap<UUID, Held> held = new ConcurrentHashMap<>();
 
-    /** In memory only (ADR-0242): pruned to the registered clusters, and reset when a cluster's level changes. */
+    /** In memory only (ADR-0245): pruned to the registered clusters, and reset when a cluster's level changes. */
     private final ConcurrentMap<UUID, SeenAt> healthSince = new ConcurrentHashMap<>();
 
     /** The cluster's digest, shared with every request within {@link #TTL}; concurrent requests wait for one build. */

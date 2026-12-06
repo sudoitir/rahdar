@@ -13,6 +13,8 @@ public final class MessagePermissions {
 
     public static final String MESSAGE_DELETE = "message:delete";
 
+    public static final String DEAD_LETTER_MANAGE = "dead-letter:manage";
+
     public static final String SUBSCRIPTION_PURGE = "subscription:purge";
 
     private MessagePermissions() {}

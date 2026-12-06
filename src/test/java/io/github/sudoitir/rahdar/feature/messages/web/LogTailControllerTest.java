@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.messages.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -56,7 +57,7 @@ class LogTailControllerTest {
         String body =
                 frameFor(new FilterSyntaxException("The filter is not valid at position 3: unexpected AND.", "AND"));
 
-        org.assertj.core.api.Assertions.assertThat(body)
+        assertThat(body)
                 .contains("event:error")
                 .contains("invalid-filter")
                 .contains("400")
@@ -67,33 +68,28 @@ class LogTailControllerTest {
     void aMaskedFieldIsAFilterMaskedFieldFrameNamingTheField() throws Exception {
         String body = frameFor(new FilterMaskedFieldException("key"));
 
-        org.assertj.core.api.Assertions.assertThat(body)
-                .contains("filter-masked-field")
-                .contains("403")
-                .contains("\"field\":\"key\"");
+        assertThat(body).contains("filter-masked-field").contains("403").contains("\"field\":\"key\"");
     }
 
     @Test
     void aRefusedCallerIs403() throws Exception {
         String body = frameFor(new AccessDeniedException("no"));
 
-        org.assertj.core.api.Assertions.assertThat(body)
-                .contains("access-denied")
-                .contains("403");
+        assertThat(body).contains("access-denied").contains("403");
     }
 
     @Test
     void aTopicTheCallerCannotSeeIs404() throws Exception {
         String body = frameFor(new NotFoundException("destination", "orders"));
 
-        org.assertj.core.api.Assertions.assertThat(body).contains("not-found").contains("404");
+        assertThat(body).contains("not-found").contains("404");
     }
 
     @Test
     void anythingElseIsALogTailFailedProblemWithTheMessageRedacted() throws Exception {
         String body = frameFor(new IllegalStateException("broker said password=hunter2 is wrong"));
 
-        org.assertj.core.api.Assertions.assertThat(body)
+        assertThat(body)
                 .contains("log-tail-failed")
                 .doesNotContain("invalid-filter")
                 .doesNotContain("hunter2")

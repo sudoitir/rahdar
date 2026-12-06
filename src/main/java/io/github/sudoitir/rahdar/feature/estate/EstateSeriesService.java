@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * The estate's charts for one caller (ADR-0242): the shared history of {@link EstateHistory}, summed over the
+ * The estate's charts for one caller (ADR-0245): the shared history of {@link EstateHistory}, summed over the
  * clusters {@link EstateScope} lists and the caller may read in full. A cluster the caller reads only in part is
  * withheld, as it is from the overview's sparklines (ADR-0238 decision 5), and every cluster left out is named with
  * its cause, so a total never claims more than it covers. A bucket with nothing behind it is absent, never zero.

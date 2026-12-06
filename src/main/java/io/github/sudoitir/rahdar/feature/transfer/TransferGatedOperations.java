@@ -35,7 +35,8 @@ class TransferGatedOperations {
 
             @Override
             public int version() {
-                return 1;
+                // 2: a log run names a topic on each cluster and its summary carries the record count.
+                return 2;
             }
 
             @Override
@@ -60,17 +61,35 @@ class TransferGatedOperations {
 
             @Override
             public String summary(TransferExecuteParams p) {
+                return transfers.logSummary(p.clusterId(), p.runId()).orElseGet(() -> relaySummary(p));
+            }
+
+            private String relaySummary(TransferExecuteParams p) {
                 return (p.mode() == TransferMode.MOVE ? "Move" : "Copy") + " messages from queue " + p.sourceQueue()
                         + " on " + clusters.labelOf(p.clusterId()) + " to queue " + p.targetQueue() + " on "
-                        + clusters.labelOf(p.targetClusterId());
+                        + targetLabel(p, "another cluster");
+            }
+
+            /** The saved summary is read by every approver, so it names the target only when it is the source. */
+            private String targetLabel(TransferExecuteParams p, String elsewhere) {
+                return p.targetClusterId().equals(p.clusterId()) ? clusters.labelOf(p.clusterId()) : elsewhere;
             }
 
             @Override
             public List<DisplayRow> display(TransferExecuteParams p) {
+                if (transfers.logSummary(p.clusterId(), p.runId()).isPresent()) {
+                    return List.of(
+                            DisplayRow.of("Mode", "copy on a log"),
+                            DisplayRow.of("From", p.sourceQueue() + " on " + clusters.labelOf(p.clusterId())),
+                            DisplayRow.of(
+                                    "To",
+                                    (p.targetQueue() == null ? "the topics they came from" : p.targetQueue()) + " on "
+                                            + targetLabel(p, LogTransferService.ANOTHER_CLUSTER)));
+                }
                 return List.of(
                         DisplayRow.of("Mode", p.mode() == TransferMode.MOVE ? "move" : "copy"),
                         DisplayRow.of("From", p.sourceQueue() + " on " + clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("To", p.targetQueue() + " on " + clusters.labelOf(p.targetClusterId())));
+                        DisplayRow.of("To", p.targetQueue() + " on " + targetLabel(p, "another cluster")));
             }
 
             @Override
@@ -91,7 +110,7 @@ class TransferGatedOperations {
 
             @Override
             public void replay(TransferExecuteParams p) {
-                transfers.execute(
+                transfers.executeRun(
                         p.clusterId(),
                         p.runId(),
                         new TransferExecuteRequest(

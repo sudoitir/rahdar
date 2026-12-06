@@ -52,3 +52,22 @@ The Topology view of a RabbitMQ cluster SHALL draw each node with its state, its
 
 - **WHEN** a shovel's address holds a user name and password
 - **THEN** neither appears in the topology, the table, the panel, the tool answer or any log
+
+### Requirement: Follow works on a stream
+
+The Messages view of a RabbitMQ stream SHALL offer Follow from the stream end over a server stream. On RabbitMQ 4.x with no committed offset the end SHALL be stated as an estimate.
+
+#### Scenario: Follow a stream
+
+- **WHEN** an operator turns on Follow on a stream
+- **THEN** new messages appear as they arrive
+
+#### Scenario: Estimated end
+
+- **WHEN** the stream has no committed offset on 4.x
+- **THEN** the status says the end is an estimate
+
+#### Scenario: Not offered on a queue
+
+- **WHEN** an operator opens a classic queue
+- **THEN** Follow is not offered
