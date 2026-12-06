@@ -1,4 +1,4 @@
-import { Button, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Input, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { DialogActions } from '../../ui/DialogActions.tsx';
@@ -185,9 +185,9 @@ export function MintKeyForm({
             <PermissionPicker catalogue={available} value={chosen} onChange={chosenProps.onChange} />
           )}
           {form.errors.chosen ? (
-            <Text size="xs" role="alert" mt="xs">
+            <Input.Error role="alert" mt="xs">
               {form.errors.chosen}
-            </Text>
+            </Input.Error>
           ) : null}
         </div>
         <Select

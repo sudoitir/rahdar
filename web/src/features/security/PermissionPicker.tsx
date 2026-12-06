@@ -13,6 +13,7 @@ import {
 } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -105,16 +106,22 @@ function matches(entry: Entry, query: string): boolean {
 /** What stands in for the groups when no permission is declared, or none matches the search. */
 function pickerNotice(groupCount: number, visibleCount: number, query: string, clear: () => void): ReactNode {
   if (groupCount === 0) {
-    return <Text size="sm">No module or plugin declares a permission, so there is nothing to grant.</Text>;
+    return (
+      <EmptyState
+        kind="empty"
+        title="No permissions to grant"
+        description="No module or plugin declares a permission, so there is nothing to grant."
+      />
+    );
   }
   if (visibleCount > 0) return null;
   return (
-    <Stack gap="xs" align="flex-start">
-      <Text size="sm">No permission matches “{query}”.</Text>
-      <Button size="xs" variant="subtle" onClick={clear}>
-        Clear search
-      </Button>
-    </Stack>
+    <EmptyState
+      kind="filtered"
+      title="No permissions found"
+      description={`No permission matches “${query}”.`}
+      onClearFilters={clear}
+    />
   );
 }
 

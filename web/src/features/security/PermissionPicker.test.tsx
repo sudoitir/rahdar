@@ -129,7 +129,7 @@ describe('PermissionPicker', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'Search permissions' }), 'zzz');
     expect(screen.getByText(/No permission matches/)).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: 'Clear search' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
 
     expect(screen.getByRole('button', { name: /Subscriptions, 0 of 2 selected/ })).toBeInTheDocument();
   });

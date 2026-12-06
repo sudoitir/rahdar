@@ -194,16 +194,6 @@
   scroll-margin-block-end: 8rem;
 }
 
-/* A fault the operator must read first: a hairline in the danger token around words that state it. */
-.fault {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  padding: var(--mantine-spacing-md);
-  border: var(--as-border-w) solid var(--as-danger);
-  border-radius: var(--mantine-radius-md);
-}
-
 /* The display preferences stay a readable width instead of stretching across the page. */
 .display {
   max-inline-size: 28rem;

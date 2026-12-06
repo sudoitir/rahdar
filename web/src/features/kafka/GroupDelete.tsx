@@ -7,6 +7,7 @@ import { ApiError } from '../../kernel/api/request.ts';
 import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
 import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useDeleteGroup, usePreviewDeleteGroup, type GroupDetail, type TopicPreview } from './api.ts';
 
 function message(error: unknown) {
@@ -104,7 +105,7 @@ export function GroupDelete({
         }}
         consequence={
           <Stack gap="xs">
-            {preview.isPending ? <Text size="sm">Loading the preview.</Text> : null}
+            {preview.isPending ? <LoadingState label="Loading the preview" variant="inline" /> : null}
             {planned ? <Text size="sm">{planned.note}</Text> : null}
             {remove.error ? <Text size="sm">{message(remove.error)}</Text> : null}
           </Stack>

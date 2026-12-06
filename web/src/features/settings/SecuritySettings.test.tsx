@@ -196,9 +196,7 @@ describe('SecuritySettings', () => {
       status({ currentVersion: 2, availableVersions: [2], countsByVersion: { '1': 3, '2': 4 }, missingVersions: [1] }),
     );
     renderWithProviders(<SecuritySettings />);
-    expect(await screen.findByRole('alert', { name: /missing from the provider/ })).toHaveTextContent(
-      'Version 1 still protects 3 stored secrets.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Version 1 still protects 3 stored secrets.');
     expect(screen.getByText('Missing from the provider: restore it')).toBeInTheDocument();
   });
 

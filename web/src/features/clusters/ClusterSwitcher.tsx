@@ -231,6 +231,8 @@ export function ClusterSwitcher({ collapsed }: Readonly<{ collapsed: boolean }>)
           className={styles.face}
           data-collapsed={collapsed || undefined}
           aria-label={collapsed ? label : undefined}
+          // The rail shows the environment colour without room for its name, so the name is the tooltip.
+          title={collapsed ? label : undefined}
           onClick={() => combobox.toggleDropdown()}
         >
           <Face collapsed={collapsed} entry={entry} />

@@ -6,6 +6,7 @@ import { formatInZone } from '../../kernel/metrics/axis.ts';
 import { absoluteLabel, elapsedLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable } from '../../ui/table/index.ts';
@@ -217,7 +218,13 @@ export function Attention({
           data={shown}
           rowKey={keyOf}
           columnsMenu={false}
-          empty={<Text size="sm">No findings.</Text>}
+          empty={
+            <EmptyState
+              kind="empty"
+              title="No findings"
+              description="Nothing in the estate needs attention. Findings appear here as clusters report them."
+            />
+          }
         />
         {hidden > 0 ? (
           <Button

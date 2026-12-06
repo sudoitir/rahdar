@@ -15,9 +15,9 @@
 - [ ] 3.2 Replace local loading, empty, error and unavailable states with the shared parts or the form message pattern
 
 ## 4. Gallery, sweep and guide
-- [ ] 4.1 Add `ui/gallery/registry.ts`, `DesignSystemView`, the route, the user-menu and palette entries
-- [ ] 4.2 Derive the sweep's design-system routes from the registry; test that the registry covers every exported part
-- [ ] 4.3 Write `docs/design-system.md`, including what changed and why
+- [x] 4.1 Add `ui/gallery/registry.ts`, `DesignSystemView`, the route, the user-menu and palette entries
+- [x] 4.2 Derive the sweep's design-system routes from the registry; test that the registry covers every exported part
+- [x] 4.3 Write `docs/design-system.md`, including what changed and why
 
 ## 5. Plugin SDK
 - [x] 5.1 Export `theme`, `cssVariablesResolver`, `ICON` and `tokens`; ship `theme.css` from `build.mjs`
