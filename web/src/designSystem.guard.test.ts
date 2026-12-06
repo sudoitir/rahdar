@@ -1,0 +1,196 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+import { EXEMPTIONS, GUARD_RULES, type GuardRule } from './designSystem.exemptions.ts';
+
+/**
+ * The design-system guard (ADR-0249): the theme files are the source of every value, and this test fails a
+ * component that carries its own. CSS modules may not hold a colour literal, a px length, a literal font
+ * size, weight or line height, or a Mantine colour variable; TSX under features/, kernel/ and ui/ may not
+ * hold a numeric size or spacing prop, a Mantine colour name, a Skeleton or Loader outside ui/, or a coloured
+ * role="alert". Zero is allowed. A file that cannot use a token is in designSystem.exemptions.ts with its reason,
+ * and an exemption that no longer breaks its rule fails here.
+ *
+ * Patterns are bounded: no nested quantifiers, and each runs over one declaration or one syntax node.
+ */
+
+/**
+ * While the screens are moved onto the tokens the guard only reports: it writes .guard-report.json and logs
+ * the counts. The change that finishes that move sets this to true, and every violation then fails.
+ */
+const GUARD_ENFORCE = false;
+
+interface Violation {
+  readonly path: string;
+  readonly rule: GuardRule;
+  readonly line: number;
+  readonly text: string;
+}
+
+const ROOT = process.cwd();
+const SRC = join(ROOT, 'src');
+const TSX_DIRS = ['features', 'kernel', 'ui'];
+
+function files(dir: string, accept: (name: string) => boolean): string[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter(accept)
+    .map((name) => join(dir, name))
+    .sort();
+}
+
+const rel = (path: string): string => relative(ROOT, path).split('\\').join('/');
+
+// ── CSS modules ────────────────────────────────────────────────────────────
+
+const DECLARATION = /([a-z-]{1,60})\s{0,8}:\s{0,8}([^;{}]{1,400})(?=[;}])/g;
+const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab|hwb)\(/;
+const PX_LENGTH = /(?:^|[^\w.-])-?(?:\d{0,6}\.)?\d{1,6}px\b/;
+const MANTINE_COLOUR = /var\(\s{0,4}--mantine-color-/;
+
+function lineOf(text: string, index: number): number {
+  let line = 1;
+  for (let i = 0; i < index; i += 1) if (text.charCodeAt(i) === 10) line += 1;
+  return line;
+}
+
+function nonZero(length: string): boolean {
+  return /[1-9]/.test(length.replace(/\d*\.?\d*(?:px|rem|em)\b/g, (m) => (/[1-9]/.test(m) ? '1' : '0')));
+}
+
+function cssViolations(path: string): Violation[] {
+  const source = readFileSync(path, 'utf8');
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const found: Violation[] = [];
+  const add = (rule: GuardRule, index: number, snippet: string): void => {
+    found.push({ path: rel(path), rule, line: lineOf(text, index), text: snippet.trim().slice(0, 120) });
+  };
+  for (const match of text.matchAll(DECLARATION)) {
+    const [whole, prop, value] = match;
+    const at = match.index;
+    if (COLOUR_LITERAL.test(value)) add('css-colour-literal', at, whole);
+    if (PX_LENGTH.test(value) && nonZero(value.replace(/var\([^)]*\)/g, ''))) add('css-px-length', at, whole);
+    if (MANTINE_COLOUR.test(value)) add('css-mantine-colour-var', at, whole);
+    if (!value.includes('var(')) {
+      if (prop === 'font-size' && /\d/.test(value)) add('css-font-size-literal', at, whole);
+      if (prop === 'font-weight' && /\d|bold|normal|lighter|bolder/.test(value))
+        add('css-font-weight-literal', at, whole);
+      if (prop === 'line-height' && /\d/.test(value)) add('css-line-height-literal', at, whole);
+    }
+  }
+  return found;
+}
+
+// ── TSX ────────────────────────────────────────────────────────────────────
+
+const SIZE_PROPS = /^(?:fw|fz|size|gap|w|maw|[pm][xytblrse]?)$/;
+const COLOUR_NAMES =
+  /^(?:dark|gray|grey|red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|ink|iris|amber|signal|lagoon|orchid|graphite|cobalt)(?:\.\d)?$/;
+
+function attributeText(attribute: ts.JsxAttribute): string | undefined {
+  const init = attribute.initializer;
+  if (init === undefined) return undefined;
+  if (ts.isStringLiteral(init)) return init.text;
+  if (ts.isJsxExpression(init) && init.expression && ts.isStringLiteralLike(init.expression)) {
+    return init.expression.text;
+  }
+  return undefined;
+}
+
+function numericValue(attribute: ts.JsxAttribute): number | undefined {
+  const init = attribute.initializer;
+  if (init === undefined || !ts.isJsxExpression(init) || init.expression === undefined) return undefined;
+  let expr = init.expression;
+  let sign = 1;
+  if (ts.isPrefixUnaryExpression(expr) && expr.operator === ts.SyntaxKind.MinusToken) {
+    sign = -1;
+    expr = expr.operand;
+  }
+  return ts.isNumericLiteral(expr) ? sign * Number(expr.text) : undefined;
+}
+
+function tsxViolations(path: string): Violation[] {
+  const text = readFileSync(path, 'utf8');
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const inUi = rel(path).startsWith('src/ui/');
+  const found: Violation[] = [];
+  const add = (rule: GuardRule, node: ts.Node): void => {
+    const at = node.getStart(source);
+    found.push({
+      path: rel(path),
+      rule,
+      line: source.getLineAndCharacterOfPosition(at).line + 1,
+      text: node.getText(source).slice(0, 120),
+    });
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      if (!inUi && (tag === 'Skeleton' || tag === 'Loader')) add('tsx-skeleton-loader', node);
+      const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
+      const named = (name: string): ts.JsxAttribute | undefined =>
+        attributes.find((a) => a.name.getText(source) === name);
+      for (const attribute of attributes) {
+        const name = attribute.name.getText(source);
+        if (SIZE_PROPS.test(name)) {
+          const n = numericValue(attribute);
+          if (n !== undefined && n !== 0) add('tsx-numeric-prop', attribute);
+        }
+        if (name === 'color' || name === 'c') {
+          const value = attributeText(attribute);
+          if (value !== undefined && COLOUR_NAMES.test(value)) add('tsx-colour-name', attribute);
+        }
+      }
+      if (attributeText(named('role') ?? ({} as ts.JsxAttribute)) === 'alert' && (named('c') || named('color'))) {
+        add('tsx-coloured-alert', node);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+// ── The scan ───────────────────────────────────────────────────────────────
+
+function scan(): Violation[] {
+  const css = files(SRC, (name) => name.endsWith('.module.css')).flatMap(cssViolations);
+  const tsx = TSX_DIRS.flatMap((dir) =>
+    files(join(SRC, dir), (name) => name.endsWith('.tsx') && !/\.(?:browser\.)?test\.tsx$/.test(name)),
+  ).flatMap(tsxViolations);
+  return [...css, ...tsx];
+}
+
+const exempt = (v: Violation): boolean => EXEMPTIONS.some((e) => e.path === v.path && e.rule === v.rule);
+
+describe('the design-system guard', () => {
+  const violations = scan();
+  const open = violations.filter((v) => !exempt(v));
+  const stale = EXEMPTIONS.filter((e) => !violations.some((v) => v.path === e.path && v.rule === e.rule));
+  const counts = Object.fromEntries(GUARD_RULES.map((rule) => [rule, open.filter((v) => v.rule === rule).length]));
+
+  it('keeps an exemptions file that is well formed, with a reason for every entry', () => {
+    const rules: readonly string[] = GUARD_RULES;
+    const seen = new Set<string>();
+    for (const e of EXEMPTIONS) {
+      expect(rules, `${e.path}: unknown rule ${e.rule}`).toContain(e.rule);
+      expect(e.reason.trim().length, `${e.path} ${e.rule}: a reason`).toBeGreaterThan(10);
+      expect(e.path.startsWith('src/'), `${e.path}: from the project root`).toBe(true);
+      const key = `${e.path} ${e.rule}`;
+      expect(seen.has(key), `${key}: listed twice`).toBe(false);
+      seen.add(key);
+    }
+  });
+
+  it('reports what the screens still carry', () => {
+    writeFileSync(
+      join(ROOT, '.guard-report.json'),
+      `${JSON.stringify({ enforce: GUARD_ENFORCE, counts, stale, violations: open }, null, 1)}\n`,
+    );
+    console.log(`design-system guard (${open.length} open, ${stale.length} stale):`, JSON.stringify(counts));
+    if (!GUARD_ENFORCE) return;
+    expect(open.map((v) => `${v.path}:${v.line} ${v.rule}: ${v.text}`)).toEqual([]);
+    expect(stale.map((e) => `${e.path} ${e.rule}`)).toEqual([]);
+  });
+});

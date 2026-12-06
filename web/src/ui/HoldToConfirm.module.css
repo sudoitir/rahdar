@@ -32,7 +32,7 @@
 }
 
 .root[data-tone='default'] {
-  --hold-color: var(--mantine-color-cobalt-filled);
+  --hold-color: var(--mantine-color-iris-filled);
   color: var(--as-text);
 }
 

@@ -1,10 +1,10 @@
 ## 1. Foundation
-- [ ] 1.1 Add the tokens of design.md D2 to `theme.ts` and `theme.css` in both schemes
+- [x] 1.1 Add the tokens of design.md D2 to `theme.ts` and `theme.css` in both schemes
 - [ ] 1.2 Render two or three identity directions on the gallery and one real page; rank them; lock one
-- [ ] 1.3 Extend `theme.contrast.test.ts` (luminance band, every tone and chart tuple, accent distance) and `theme.motion.test.ts`
-- [ ] 1.4 Add `ui/icons.ts`, `ui/a11y.module.css`, press feedback and the Button `danger` variant
-- [ ] 1.5 Add `designSystem.guard.test.ts` and `designSystem.exemptions.ts` (report mode until 3 and 4 are done)
-- [ ] 1.6 Write ADR-0249 (supersedes 0157) and ADR-0250 (supersedes 0158, amends 0189)
+- [x] 1.3 Extend `theme.contrast.test.ts` (luminance band, every tone and chart tuple, accent distance) and `theme.motion.test.ts`
+- [x] 1.4 Add `ui/icons.ts`, `ui/a11y.module.css`, press feedback and the Button `danger` variant
+- [x] 1.5 Add `designSystem.guard.test.ts` and `designSystem.exemptions.ts` (report mode until 3 and 4 are done)
+- [x] 1.6 Write ADR-0249 (supersedes 0157) and ADR-0250 (supersedes 0158, amends 0189)
 
 ## 2. Shell and parts
 - [ ] 2.1 Reshape the header, sidebar, `NavItem`, `NavGroup` and `SectionNav`; ADR-0251

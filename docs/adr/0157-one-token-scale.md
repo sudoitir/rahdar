@@ -1,6 +1,6 @@
 # ADR-0157: One token scale, read by every component
 
-- **Status**: accepted
+- **Status**: superseded by [ADR-0249](0249-one-documented-design-system-enforced-by-one-test.md)
 - **Date**: 2026-10-01
 - **Deciders**: Mahdi Amirabdollahi
 

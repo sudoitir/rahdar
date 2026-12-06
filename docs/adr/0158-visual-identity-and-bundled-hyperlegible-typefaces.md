@@ -1,6 +1,6 @@
 # ADR-0158: A visual identity for reading data, with bundled hyperlegible typefaces
 
-- **Status**: accepted
+- **Status**: superseded by [ADR-0250](0250-iris-and-ink-identity.md)
 - **Date**: 2026-10-01
 - **Deciders**: Mahdi Amirabdollahi
 
