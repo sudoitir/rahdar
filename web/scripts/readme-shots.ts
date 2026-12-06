@@ -3,7 +3,7 @@
  * 1440x900 and scale 2. Every picture has the same 16:10 shape, so a set reads as one series; a shot that needs a
  * part lower on the page scrolls to it instead of growing the picture.
  *
- *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--set readme|home] [--only id,id] [--out DIR]
+ *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--only id,id] [--out DIR]
  *
  * Each shot is a route of the sweep (`sweep/routes.ts`) with, where it has one, the scene that acts on the page, so
  * the picture is the state the sweep reviews. Writes `<out>/<set>/<id>-<scheme>.png`, by default under `web/.shots`.
@@ -35,35 +35,40 @@ interface Shot {
   section?: string;
 }
 
+/** A query in the SQL Console, run, so the picture shows rows and each node's answer rather than an empty editor. */
+async function sqlQuery(page: Page) {
+  await page.getByRole('textbox', { name: 'Query' }).click();
+  await page.keyboard.type('SELECT * FROM "ORDERS.events.audit" LIMIT 50');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await page
+    .getByText('Running query')
+    .waitFor({ state: 'detached', timeout: 30_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(1500);
+}
+
+/**
+ * One set for every picture of the product: the README, the site's home and its guide pages read the same files
+ * from docs/img/readme, so a screen looks the same wherever it is shown. The README picks the shots that show the
+ * most: the estate first, then safe changes, then what no other console does across three systems.
+ */
 const SETS: Record<string, Shot[]> = {
   readme: [
-    { id: 'dashboard', route: 'home' },
-    { id: 'dashboard-trends', route: 'home', section: 'Throughput' },
-    { id: 'dashboard-clusters', route: 'home', section: 'Clusters by system' },
-    { id: 'subscriptions', route: 'subscriptions', scene: 'backlog-drawer' },
-    { id: 'rabbitmq-queues', route: 'subscriptions', scene: 'queue-panel' },
-    { id: 'kafka-group', route: 'group-lagging' },
+    // 15 minutes, so the charts are full by the time the shots run, after the sweep: a young stack has no hour yet.
+    { id: 'dashboard', route: 'home', path: '/?range=15m' },
+    { id: 'dashboard-trends', route: 'home', path: '/?range=15m', section: 'Over time' },
+    { id: 'dashboard-clusters', route: 'home', path: '/?range=15m', section: 'Clusters by system' },
+    { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
+    { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
     { id: 'transactions', route: 'transactions', scene: 'abort-dialog' },
-    { id: 'register-kafka', route: 'register-kafka', scene: 'live-check' },
-    { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
-    { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
-  ],
-  home: [
-    { id: 'dashboard', route: 'home' },
-    { id: 'dashboard-trends', route: 'home', section: 'Throughput' },
-    { id: 'lag', route: 'subscriptions', scene: 'backlog-drawer' },
-    { id: 'transactions', route: 'transactions' },
-    { id: 'transactions-abort', route: 'transactions', scene: 'abort-dialog' },
-    { id: 'reset-blocked', route: 'group-active', scene: 'reset-blocked-by-members' },
-    { id: 'reset-preview', route: 'group-lagging', scene: 'reset-preview-latest' },
-    { id: 'reset-held', route: 'group-lagging', scene: 'reset-held-stub' },
-    { id: 'cluster', route: 'landing-artemis' },
-    { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
-    { id: 'truncate', route: 'destinations', scene: 'truncate-preview' },
-    { id: 'register', route: 'register-kafka', scene: 'checked-stub' },
-    { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
-    { id: 'artemis-queues', route: 'subscriptions', path: '/clusters/:cluster/subscriptions?sort=-backlog' },
+    { id: 'dead-letters', route: 'dead-letters', scene: 'redrive-preview-stub' },
+    { id: 'follow', route: 'messages-orders', scene: 'follow-running' },
+    { id: 'flow', route: 'flow' },
+    { id: 'sql', route: 'sql', before: sqlQuery },
+    { id: 'config-first-run', route: 'configuration-addresses' },
+    { id: 'config-recommended', route: 'configuration-recommended' },
+    { id: 'config-plan', route: 'config-diff' },
   ],
 };
 
@@ -82,15 +87,6 @@ async function settle(page: Page) {
     .waitFor({ timeout: 15_000 })
     .catch(() => undefined);
   await page.evaluate('document.fonts.ready.then(() => true)');
-  await page.waitForTimeout(800);
-}
-
-/** The live check of a registration that passes: the stack's own brokers, registered as `events` and removed for the picture. */
-async function liveCheck(page: Page) {
-  await page.getByLabel('Bootstrap servers', { exact: true }).fill('kafka-1:9092');
-  await page.getByLabel('Bootstrap servers', { exact: true }).blur();
-  await page.getByRole('button', { name: 'Check connection', exact: true }).click();
-  await page.getByText('Controller quorum').first().waitFor({ timeout: 60_000 });
   await page.waitForTimeout(800);
 }
 
@@ -114,7 +110,7 @@ async function main() {
     // Route ids repeat across systems (each has its subscriptions page), so the one with the scene is chosen.
     const candidates = ROUTES.filter((r) => r.id === shot.route);
     const route = candidates.find((r) => !shot.scene || r.scenes?.some((s) => s.id === shot.scene)) ?? candidates[0];
-    const scene = shot.scene === 'live-check' ? { act: liveCheck } : route?.scenes?.find((s) => s.id === shot.scene);
+    const scene = route?.scenes?.find((s) => s.id === shot.scene);
     if (!route || (shot.scene && !scene)) {
       console.log(
         `FAILED  ${shot.id}: no sweep route ${shot.route}${shot.scene ? ` with the scene ${shot.scene}` : ''}`,

@@ -38,7 +38,6 @@ if [ -z "${SKIP_SWEEP:-}" ]; then
 fi
 
 node --experimental-strip-types web/scripts/readme-shots.ts --set readme --out "$out"
-node --experimental-strip-types web/scripts/readme-shots.ts --set home --out "$out"
 
 # One broker down: the Dashboard should name it, never show it as zero.
 docker compose -p "rahdar-qa-$name" stop kafka-2
