@@ -36,8 +36,8 @@ git worktree remove ../worktrees/rahdar-<NN-slug> && git branch -D <branch>
 ```
 
 Two changes run in parallel only when neither depends on the other. Before the PR, rebase
-onto the latest `main`. When two parallel changes both bump `Contract.VERSION` or add
-Liquibase changesets, the second to merge rebases and renumbers its own. A session that
+onto the latest `main`. When two parallel changes both bump `Contract.VERSION`, add
+Liquibase changesets or take the same ADR number, the second to merge rebases and renumbers its own. A session that
 runs Rahdar for screenshots uses its own ports and compose project name, so parallel
 sessions do not share a dev stack.
 
@@ -74,9 +74,8 @@ npx ctx7@latest library "<name>" "<what to look up>"
 npx ctx7@latest docs "<id>" "<what to look up>"
 ```
 
-Max 3 calls per question. One concept per `docs` call. Training data on versions
-and API signatures is stale; this project has already been bitten by it
-(Testcontainers 2.x artifact rename, Boot 4 per-module auto-configuration).
+Max 3 calls per question, one concept per `docs` call (stale training data already cost the Testcontainers 2.x
+artifact rename and Boot 4's per-module auto-configuration).
 
 ## SonarQube Cloud: the gate and the real defects
 
