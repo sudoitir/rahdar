@@ -272,7 +272,7 @@ function SectionRow({
   const Icon = info?.Icon ?? IconFileText;
   return (
     <div className={classes.section} data-selected={selected || undefined} data-excluded={!included || undefined}>
-      <Checkbox mt="0.1875rem" checked={included} onChange={onToggle} aria-label={`Include ${section.title}`} />
+      <Checkbox mt="xxs" checked={included} onChange={onToggle} aria-label={`Include ${section.title}`} />
       <button
         type="button"
         className={`${classes.sectionText} ${classes.sectionButton}`}
@@ -287,7 +287,7 @@ function SectionRow({
           </Text>
         </Group>
         {info && (
-          <Text size="xs" className={classes.hint} mt="0.125rem">
+          <Text size="xs" className={classes.hint} mt="xxs">
             {info.description}
           </Text>
         )}

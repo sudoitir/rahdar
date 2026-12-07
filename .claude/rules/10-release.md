@@ -56,7 +56,7 @@ Actions → Release → Run workflow, with a commit on `main` (the default is `m
   "Rahdar <version>" (`prerelease: false`) with the notes and the same assets as before, verifies the attestations,
   and dispatches `pages.yml`;
 - publishes npm from this file: `@rahdar/plugin-sdk` when `web/packages`, `web/src/sdk`,
-  `web/src/kernel` or the web manifests changed since the newest version on npm, and
+  `web/src/kernel`, `web/src/ui`, `web/src/theme.ts`, `web/src/theme.css`, `web/src/branding.ts` or the web manifests changed since the newest version on npm, and
   `@rahdar/client` on every stable release, from the release's `web/openapi.json` (ADR-0151).
 
 npm trusted publishing is bound to the workflow file name. `@rahdar/plugin-sdk` and `@rahdar/client`

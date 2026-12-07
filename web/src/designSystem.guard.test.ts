@@ -84,7 +84,9 @@ function cssViolations(path: string): Violation[] {
 
 // ── TSX ────────────────────────────────────────────────────────────────────
 
-const SIZE_PROPS = /^(?:fw|fz|size|gap|w|maw|[pm][xytblrse]?)$/;
+const SIZE_PROPS = /^(?:fw|fz|lh|size|gap|w|h|maw|mah|miw|mih|[pm][xytblrse]?)$/;
+/** A string length that is not zero, such as "12px" or "0.75rem". */
+const STRING_LENGTH = /^-?(?:\d*\.\d+|[1-9]\d*)(?:px|rem|em)$/;
 const COLOUR_NAMES =
   /^(?:dark|gray|grey|red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|ink|iris|amber|signal|lagoon|orchid|graphite|cobalt)(?:\.\d)?$/;
 
@@ -136,6 +138,23 @@ function tsxViolations(path: string): Violation[] {
         if (SIZE_PROPS.test(name)) {
           const n = numericValue(attribute);
           if (n !== undefined && n !== 0) add('tsx-numeric-prop', attribute);
+          // A width or an icon size may be a rem length with no token yet; spacing and type may not.
+          const s = attributeText(attribute);
+          if (s !== undefined && STRING_LENGTH.test(s) && /^(?:fz|lh|gap|[pm][xytblrse]?)$/.test(name)) {
+            add('tsx-numeric-prop', attribute);
+          }
+        }
+        if (name === 'style') {
+          const init = attribute.initializer;
+          const literal = init && ts.isJsxExpression(init) ? init.expression : undefined;
+          if (literal && ts.isObjectLiteralExpression(literal)) {
+            for (const member of literal.properties) {
+              if (!ts.isPropertyAssignment(member) || !ts.isStringLiteralLike(member.initializer)) continue;
+              const v = member.initializer.text;
+              if (/(?:px|rem)$/.test(v) && STRING_LENGTH.test(v)) add('tsx-numeric-prop', member);
+              else if (COLOUR_LITERAL.test(v)) add('tsx-colour-name', member);
+            }
+          }
         }
         if (name === 'color' || name === 'c') {
           const value = attributeText(attribute);
