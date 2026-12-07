@@ -2,7 +2,7 @@
 
 -- The kernel/security module's schema (ADR-0192): the final shape of its tables, written in one file.
 -- Column order (non-negotiable #7), storage parameters, keys and indexes are as they are meant to be.
--- Until the first stable release a change edits this file, and operators recreate the database.
+-- Frozen at the baseline release (ADR-0254): never edit this file; a schema change is a new changeset in changes/.
 
 --changeset rahdar:kernel-security-0001-baseline splitStatements:true
 CREATE TABLE access_change_log (
@@ -174,7 +174,7 @@ CREATE UNLOGGED TABLE login_attempt (
     failures integer NOT NULL,
     key text NOT NULL
 )
-WITH (fillfactor='50', autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50');
+WITH (fillfactor='50', autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50', vacuum_truncate='false');
 
 ALTER TABLE ONLY login_attempt
     ADD CONSTRAINT pk_login_attempt PRIMARY KEY (key);

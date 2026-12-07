@@ -2,7 +2,7 @@
 
 -- The kernel/inbox module's schema (ADR-0192): the final shape of its tables, written in one file.
 -- Column order (non-negotiable #7), storage parameters, keys and indexes are as they are meant to be.
--- Until the first stable release a change edits this file, and operators recreate the database.
+-- Frozen at the baseline release (ADR-0254): never edit this file; a schema change is a new changeset in changes/.
 
 --changeset rahdar:kernel-inbox-0001-baseline splitStatements:true
 CREATE TABLE inbox_item (
@@ -26,7 +26,7 @@ CREATE TABLE inbox_item (
     CONSTRAINT ck_inbox_item_severity CHECK ((severity = ANY (ARRAY['info'::text, 'success'::text, 'warning'::text, 'danger'::text]))),
     CONSTRAINT ck_inbox_item_title CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
 )
-WITH (fillfactor='90');
+WITH (fillfactor='90', autovacuum_vacuum_scale_factor='0.05');
 
 ALTER TABLE inbox_item ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME inbox_item_id_seq

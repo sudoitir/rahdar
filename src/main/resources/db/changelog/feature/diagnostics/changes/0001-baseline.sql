@@ -2,7 +2,7 @@
 
 -- The feature/diagnostics module's schema (ADR-0192): the final shape of its tables, written in one file.
 -- Column order (non-negotiable #7), storage parameters, keys and indexes are as they are meant to be.
--- Until the first stable release a change edits this file, and operators recreate the database.
+-- Frozen at the baseline release (ADR-0254): never edit this file; a schema change is a new changeset in changes/.
 
 --changeset rahdar:feature-diagnostics-0001-baseline splitStatements:true
 CREATE UNLOGGED TABLE diagnostics_snapshot (
@@ -12,7 +12,7 @@ CREATE UNLOGGED TABLE diagnostics_snapshot (
     sections text NOT NULL,
     id uuid NOT NULL
 )
-WITH (autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50');
+WITH (autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50', vacuum_truncate='false');
 
 ALTER TABLE ONLY diagnostics_snapshot
     ADD CONSTRAINT pk_diagnostics_snapshot PRIMARY KEY (id);

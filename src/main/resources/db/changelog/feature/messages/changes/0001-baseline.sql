@@ -2,7 +2,7 @@
 
 -- The feature/messages module's schema (ADR-0192): the final shape of its tables, written in one file.
 -- Column order (non-negotiable #7), storage parameters, keys and indexes are as they are meant to be.
--- Until the first stable release a change edits this file, and operators recreate the database.
+-- Frozen at the baseline release (ADR-0254): never edit this file; a schema change is a new changeset in changes/.
 
 --changeset rahdar:feature-messages-0001-baseline splitStatements:true
 -- An operator's statement that a topic collects the dead letters of other topics (ADR-0242). redriven_through is
