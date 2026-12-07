@@ -63,12 +63,12 @@ for (const section of SECTIONS) {
       const title = field(fm, 'seoTitle') || field(fm, 'title');
       const description = field(fm, 'description');
       if (!title) problems.push(`${rel}: no title`);
-      else if (title.length > 70) problems.push(`${rel}: title is ${title.length} characters (60 or fewer reads whole)`);
+      else if (title.length > 70) problems.push(`${rel}: title is ${title.length} characters, over 70 (aim for 60, what a result shows whole)`);
       if (!description) problems.push(`${rel}: no description`);
       // VitePress writes the description into its meta tag without escaping a double quote.
-      else if (description.includes('\\"')) problems.push(`${rel}: description contains a double quote; use “ ” instead`);
+      else if (description.includes('"')) problems.push(`${rel}: description contains a double quote; use “ ” instead`);
       else if (description.length < 50 || description.length > 170)
-        problems.push(`${rel}: description is ${description.length} characters (70 to 160 reads whole)`);
+        problems.push(`${rel}: description is ${description.length} characters, outside 50 to 170 (aim for 70 to 160)`);
       if (section === 'blog' && name !== 'index.md' && !field(fm, 'image')) problems.push(`${rel}: no image (the share preview)`);
       if (!lang) {
         if (section === 'blog' && /[\u2014\u2013\u00b7]/.test(words(text))) problems.push(`${rel}: em dash, en dash or middle dot`);
