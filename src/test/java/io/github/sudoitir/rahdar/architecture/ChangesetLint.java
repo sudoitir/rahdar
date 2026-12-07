@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
  */
 final class ChangesetLint {
 
-    private static final Pattern HEADER = Pattern.compile("^--changeset[ \\t]++(\\S++)([^\\n]*+)$", Pattern.MULTILINE);
+    private static final Pattern HEADER =
+            Pattern.compile("^--changeset[ \\t]++(\\S++)([^\\r\\n]*+)$", Pattern.MULTILINE);
     private static final Pattern CONTRACT = Pattern.compile("^\\s*--\\s*contract:\\s*\\S+", Pattern.MULTILINE);
     private static final Pattern ROLLBACK = Pattern.compile("^\\s*--\\s*rollback\\b", Pattern.MULTILINE);
     private static final Pattern CREATE_INDEX = Pattern.compile(
