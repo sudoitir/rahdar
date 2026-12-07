@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.AttentionKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ChangesState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
@@ -212,12 +213,21 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
         assertThat(row.inFlight().accuracy()).isEqualTo(EstateAccuracy.UNAVAILABLE);
         assertThat(row.consumers()).isNull();
         assertThat(row.freshness().state()).isEqualTo(FreshnessState.UNAVAILABLE);
-        assertThat(o.attention().items()).anySatisfy(i -> {
-            assertThat(i.kind()).isEqualTo(AttentionKind.CLUSTER_UNREACHABLE);
-            assertThat(i.clusterId()).isEqualTo(id);
-            assertThat(i.since()).isNotNull();
-            assertThat(i.sinceKind()).isEqualTo(SinceKind.FIRST_SEEN);
-        });
+        // Clusters other tests left in the shared database may be unreachable too, seen earlier, and fill the list's
+        // cap; then the list is full of critical items and says how many more there were.
+        List<AttentionItem> items = o.attention().items();
+        if (items.stream().noneMatch(i -> id.equals(i.clusterId()))) {
+            assertThat(items).hasSize(EstateOverviewService.MAX_ATTENTION);
+            assertThat(items).allSatisfy(i -> assertThat(i.severity()).isEqualTo("critical"));
+            assertThat(o.attention().truncated()).isPositive();
+        } else {
+            assertThat(items).anySatisfy(i -> {
+                assertThat(i.kind()).isEqualTo(AttentionKind.CLUSTER_UNREACHABLE);
+                assertThat(i.clusterId()).isEqualTo(id);
+                assertThat(i.since()).isNotNull();
+                assertThat(i.sinceKind()).isEqualTo(SinceKind.FIRST_SEEN);
+            });
+        }
         assertThat(o.totals().health().unreachable()).isGreaterThanOrEqualTo(1);
         assertThat(o.partial()).isTrue();
     }
