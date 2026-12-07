@@ -25,7 +25,7 @@
         * Every release upgrades the database in place and is safe for a rolling upgrade:
           expand first (nullable or defaulted columns, CREATE INDEX CONCURRENTLY alone with
           runInTransaction:false, constraints NOT VALID then VALIDATE), contract in a later
-          release with "-- contract: <release>". ChangesetLintTest and CI's db-upgrade job
+          release, marked by a "contract: <release>" SQL comment. ChangesetLintTest and CI's db-upgrade job
           check it; .claude/rules/30-database.md has the details.
         * Every table has a primary key, every uuid key defaults to uuidv7(), and SchemaLintTest
           checks the migrated catalog against these rules.
