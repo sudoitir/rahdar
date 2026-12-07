@@ -92,6 +92,14 @@ final class ChangesetLint {
         if (constraint && !statement.contains("not valid") && !createsTable(body, table)) {
             found.add(id + ": adds a FOREIGN KEY or CHECK on " + table + " without NOT VALID");
         }
+        boolean keyed = statement.contains("add constraint")
+                && Pattern.compile("\\b(?:unique|primary\\s+key)\\b")
+                        .matcher(statement)
+                        .find();
+        if (keyed && !statement.contains("using index") && !createsTable(body, table)) {
+            found.add(id + ": adds a UNIQUE or PRIMARY KEY on " + table
+                    + " without USING INDEX (build the index CONCURRENTLY first)");
+        }
         Matcher notNull = SET_NOT_NULL.matcher(statement);
         while (notNull.find()) {
             if (!provenNotNull(table, notNull.group(1), earlier)) {

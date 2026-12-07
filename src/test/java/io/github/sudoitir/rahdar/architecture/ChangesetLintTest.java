@@ -89,6 +89,18 @@ class ChangesetLintTest {
     }
 
     @Test
+    void aKeyOnAnExistingTableUsesAnIndexBuiltConcurrently() {
+        assertThat(lint("""
+                ALTER TABLE ONLY t ADD CONSTRAINT uq_t UNIQUE (a);
+                --rollback ALTER TABLE t DROP CONSTRAINT uq_t;
+                """)).hasSize(1);
+        assertThat(lint("""
+                ALTER TABLE ONLY t ADD CONSTRAINT uq_t UNIQUE USING INDEX uq_t_idx;
+                --rollback ALTER TABLE t DROP CONSTRAINT uq_t;
+                """)).isEmpty();
+    }
+
+    @Test
     void setNotNullNeedsAnEarlierValidatedCheck() {
         String bad = lint("ALTER TABLE t ALTER COLUMN a SET NOT NULL;\n--rollback SELECT 1;")
                 .toString();
