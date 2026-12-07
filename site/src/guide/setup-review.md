@@ -1,6 +1,7 @@
 ---
 title: Setup review
-description: Rahdar checks each cluster's HA, clustering, durability and message-safety configuration against known mistakes — a single replication pair that cannot win a quorum vote, redistribution left off, a connector advertising localhost — and shows the evidence and the broker.xml fix.
+seoTitle: "Artemis HA and durability configuration review | Rahdar"
+description: "Rahdar checks each cluster's HA, clustering and durability settings against known mistakes, shows the evidence, and gives the broker.xml that fixes each one."
 ---
 
 # Setup review

@@ -1,12 +1,13 @@
 ---
 layout: doc
 title: Blog
-description: Notes from the people who build Rahdar, an open-source operations console for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis.
+description: Engineering notes on running Apache Kafka, RabbitMQ and ActiveMQ Artemis in production, from the people who build Rahdar.
 outline: false
 ---
 
 <script setup>
-import { data as posts } from './posts.data.ts'
+import { data } from './posts.data.ts'
+const posts = data.filter((p) => p.locale === 'en')
 </script>
 
 # Blog

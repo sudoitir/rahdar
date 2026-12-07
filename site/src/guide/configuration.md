@@ -1,5 +1,6 @@
 ---
 title: Configuration
+seoTitle: "Configuration: environment variables | Rahdar"
 description: The environment variables Rahdar reads, which are required, and the two configuration planes it keeps.
 ---
 

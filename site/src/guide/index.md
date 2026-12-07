@@ -1,6 +1,7 @@
 ---
 title: What Rahdar is
-description: Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis — what it does, what it deliberately does not, and how it treats your brokers.
+seoTitle: "Open-source console for Kafka, RabbitMQ and Artemis | Rahdar"
+description: "Cluster-wide management and observability for Apache Kafka, RabbitMQ and ActiveMQ Artemis: what it does, what it deliberately does not, how it treats brokers."
 ---
 
 # What Rahdar is

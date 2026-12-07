@@ -1,15 +1,16 @@
 ---
-title: 快速开始
-description: 用已发布的镜像运行 Rahdar 与它的 Postgres，登录，并注册第一个 Kafka、RabbitMQ 或 Artemis 集群。
+title: "快速开始"
+seoTitle: "快速开始：用 Docker Compose 安装并注册集群 | Rahdar"
+description: "用已发布的镜像启动 Rahdar 和 PostgreSQL，登录后注册第一个 Kafka、RabbitMQ 或 Artemis 集群。"
 ---
 
-# 快速开始
+# 快速开始 {#quickstart}
 
-Rahdar 需要两样东西：一个 PostgreSQL 数据库，以及能够访问你的 Broker 管理端点的网络连通性。你的 Kafka、RabbitMQ 与 Artemis 集群本来就存在，通过界面注册即可，这里没有任何东西会启动一个 Broker。
+Rahdar 只需要两样东西：一个 PostgreSQL 数据库，以及能访问各 broker 管理端点的网络。你的 Kafka、RabbitMQ 和 Artemis 集群本来就存在，通过界面注册即可。这里不会启动任何 broker。
 
-## 运行
+## 运行 {#run-it}
 
-用已发布的镜像运行 Rahdar 与它的 Postgres：
+用已发布的镜像启动 Rahdar 和它的 Postgres：
 
 ```bash
 base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
@@ -23,23 +24,23 @@ docker compose -f compose.prod.yaml --env-file .env up -d
 docker compose -f compose.prod.yaml logs rahdar | grep -A4 'Created administrator'
 ```
 
-打开 <http://localhost:8080>，以 `admin` 登录，密码就是最后一行打印出来的那个。它只显示一次：首次登录时你会自己设置密码，并设置两步验证（admin 角色要求）。
+打开 <http://localhost:8080>，以 `admin` 登录，密码是最后一条命令打印出的那一行。密码只显示一次：首次登录时你要设置自己的密码，并启用两步验证（admin 角色必须启用）。
 
-Postgres 以它自己的用户而不是你的用户读取 `postgresql.conf` 与 SQL 文件。如果你的 umask 让新文件只有所有者可读（`077`），它会以 `could not open configuration file … Permission denied` 停止：运行 `chmod a+r ../postgres/*` 后重新启动即可。`just up` 会替你做这件事。
+Postgres 以它自己的用户而不是你的用户读取 `postgresql.conf` 和那个 SQL 文件。如果你的 umask 让新文件只有所有者可读（`077`），它会报 `could not open configuration file … Permission denied` 并退出：运行 `chmod a+r ../postgres/*` 后重新启动即可。`just up` 会替你做这一步。
 
 <details>
-<summary>从克隆的仓库用 <code>just</code>，或针对你自己的 Postgres 直接跑一个容器</summary>
+<summary>从克隆的仓库用 <code>just</code> 启动，或用裸容器连接你自己的 Postgres</summary>
 
-[`just`](https://github.com/casey/just#packages) 是本仓库使用的任务运行器。单独执行 `just` 会分组列出全部任务。
+[`just`](https://github.com/casey/just#packages) 是本仓库使用的任务运行器。单独运行 `just` 会按分组列出所有任务。
 
 ```bash
 git clone https://github.com/sudoitir/rahdar && cd rahdar
 just up
 ```
 
-`just up` 会先执行 `just setup`：在干净的检出上，它会写入 `deploy/compose/.env`，其中包含随机生成的 `SECRET_KEY` 与 `DB_PASSWORD`，并把 `RAHDAR_IMAGE` 固定到最新的发布标签。随后启动两个 Rahdar 副本、HAProxy 与 Postgres 并等待其就绪（`just up-single` 只启动一个副本，不含负载均衡）。之后再次运行 `just setup` 即可把版本固定向前推进。
+`just up` 会先运行 `just setup`：在全新的检出目录里，它会写入 `deploy/compose/.env`，其中包含随机生成的 `SECRET_KEY` 和 `DB_PASSWORD`，并把 `RAHDAR_IMAGE` 固定到最新发布的版本标签。随后它在 HAProxy 后面启动两个 Rahdar 副本，共用一个 Postgres，并等待它们开始响应（`just up-single` 只启动一个副本，不带负载均衡器）。以后再次运行 `just setup` 即可把固定的版本更新到最新发布版。
 
-针对你已有的 Postgres 直接跑一个容器：
+用裸容器连接你已有的 Postgres：
 
 ```bash
 docker run -p 8080:8080 \
@@ -52,58 +53,68 @@ docker run -p 8080:8080 \
 
 </details>
 
-## 首次登录
+## 首次登录 {#first-login}
 
-用户名是 `admin`。针对空数据库的首次运行会生成密码，并**仅打印一次**到容器日志。再运行一次上面代码块的最后一条命令就能读到它。
+用户名是 `admin`。对空数据库首次启动时，Rahdar 会生成密码，并只在容器日志里打印**一次**。再运行一遍上面代码块的最后一条命令即可读到它。
 
-首次登录时会强制你设置新密码。如果在修改之前弄丢了这个初始密码，唯一的恢复办法是直接在 Postgres 中重置对应行，目前还没有找回密码的流程。
+首次登录时必须设置新密码。如果在修改之前丢了初始密码，唯一的恢复办法是直接在 Postgres 里重置那一行，目前还没有密码重置流程。
 
-内置的 **ADMIN** 角色要求两步验证，所以设置好新密码后，Rahdar 会马上让你设置验证器应用（扫描二维码，再输入一个验证码确认）或通行密钥（passkey），并**仅显示一次**十个一次性恢复码。请妥善保存：设备丢失时，它们是你重新登录的办法。之后每次登录都会先要密码，再要一个验证码。
+内置的 **ADMIN** 角色要求两步验证。所以你设好密码后，Rahdar 会让你设置验证器应用（扫描二维码，再输入验证码确认）或通行密钥（passkey），并一次性显示十个一次性恢复码。请保存好：设备丢失时，它们是找回账号的唯一途径。之后每次登录都要先输入密码，再输入验证码。
 
-脚本或 `curl` 的登录方式相同。对已有验证方式的账户，`POST /api/v1/auth/login` 返回 `{"status": "SECOND_FACTOR_REQUIRED", …}`，随后用 `POST /api/v1/auth/second-factor` 提交 `{"totpCode": "123456"}`。尚未设置的账户用 `POST /api/v1/auth/mfa/totp` 开始设置（返回 `secret` 和 `otpauthUri`），再用 `POST /api/v1/auth/mfa/totp/confirm` 提交 `{"code": "123456"}` 确认，响应中包含恢复码。API 密钥不需要验证码。
+脚本或 `curl` 的登录方式相同。对已设置验证因素的账号，`POST /api/v1/auth/login` 返回 `{"status": "SECOND_FACTOR_REQUIRED", …}`，然后用 `POST /api/v1/auth/second-factor` 提交 `{"totpCode": "123456"}`。还没有验证因素的账号，先调用 `POST /api/v1/auth/mfa/totp` 设置（返回 `secret` 和 `otpauthUri`），再用 `POST /api/v1/auth/mfa/totp/confirm` 和 `{"code": "123456"}` 确认，这一步会返回恢复码。API 密钥不需要验证码。
 
-## 注册一个集群
+## 注册集群 {#register-a-cluster}
 
-登录后进入 **Clusters → Register cluster**（或空概览页上的按钮）。注册是一个独立的页面，地址为 `/clusters/new`，可以直接链接：`/clusters/new?system=kafka` 会直接打开 Apache Kafka。先选择 Broker 系统：Rahdar 列出它拥有驱动的系统，之后只询问该系统的连接信息。**Check connection** 对你填写的这组信息通过之后，再填写集群的名称、描述与环境，**Register cluster** 才会可用。在此之前它保持禁用，并在旁边写明原因；检查之后只要有任何一项改动，它会再次禁用。
+登录后，进入 **Clusters → Register cluster**（或点击空白全局视图上的按钮）。注册是一个独立页面，地址为 `/clusters/new`，可以直接分享链接：`/clusters/new?system=kafka` 会直接打开 Apache Kafka 的注册页。先选择 broker 系统，Rahdar 会列出它有驱动的系统，然后只询问该系统的连接信息。**Check connection** 在你填写的这组信息上通过后，再填写集群的名称、描述和环境，**Register cluster** 才会启用。在此之前它保持禁用，旁边会写明原因；检查通过后只要改动任何一项信息，它又会变回禁用。
 
-凭据以 `RAHDAR_SECRET_KEY` 加密存储，之后不会再显示。
+凭据用 `RAHDAR_SECRET_KEY` 加密存储，之后不再显示。
 
-### Apache Kafka
+### Apache Kafka {#apache-kafka}
 
-填写一个或多个 **bootstrap servers**，格式为 `host:port`，可用逗号、空格或换行分隔。端口默认为 9092，每个地址在输入框下方各显示为一项；带协议（`PLAINTEXT://k1:9092`）或带账号的地址会被拒绝，并说明要去掉什么。一个地址就够了：Rahdar 会向它询问其余的 Broker。
+填写一个或多个 **bootstrap servers**，格式为 `host:port`，可以用逗号、空格或换行分隔。端口默认为 9092，每个服务器会在输入框下方显示为单独一项。带协议前缀（`PLAINTEXT://k1:9092`）或带账号的写法会被拒绝，并提示需要删掉什么。一个服务器就够了：Rahdar 会向它询问其余 broker。
 
-选择**安全协议**：明文、TLS、明文 SASL 或 TLS 上的 SASL。SASL 协议还要求选择**机制**：`PLAIN`、`SCRAM-SHA-256`、`SCRAM-SHA-512` 需要用户名与密码（要么都填，要么都不填），`OAUTHBEARER` 需要令牌。明文 SASL 会以明文传输凭据，表单会发出警告，但仍允许注册。TLS 协议可以指定 **TLS bundle**（Spring SSL bundle），用于信任库与客户端证书。主机名校验始终开启：证书没有写明其所通告地址的 Broker 会被拒绝。客户端 id 在 *Advanced* 中。
+选择 **security protocol**：明文、TLS、明文 SASL 或 TLS 上的 SASL。选 SASL 协议时还要选 **mechanism**：`PLAIN`、`SCRAM-SHA-256` 和 `SCRAM-SHA-512` 需要用户名和密码（要么都填，要么都不填），`OAUTHBEARER` 需要令牌。明文 SASL 会以未加密方式发送凭据，所以表单会给出警告，但仍允许注册。TLS 协议可以指定一个 **TLS bundle**（Spring SSL bundle），用于信任库和客户端证书。主机名校验始终开启：broker 证书中不包含其所通告地址的，会被拒绝。client id 在 *Advanced* 下。
 
-**Check connection** 报告 Kafka 版本（Broker 无法给出更多信息时显示为下限）与模式、每个 Broker 及其**通告**的地址和 Rahdar 是否在该地址连上了它、控制器仲裁（或其不可用的原因），以及该账号能做什么。检查失败时会写明原因与下一步：域名无法解析、连接被拒绝、连接超时、证书不受信任或与主机名不符、认证失败、账号已通过认证但无权描述集群（这与密码被拒绝不同），以及 Kafka 版本不受支持（低于 2.8）。
+**Check connection** 会报告 Kafka 版本（broker 无法给出更多信息时，给出的是下限）和运行模式，列出每个 broker 的 **advertised** 地址以及 Rahdar 能否通过该地址连上，同时报告控制器仲裁（quorum）的状态或不可用的原因，以及该账号被允许做什么。检查失败时，会指出原因和下一步该做什么：
 
-Bootstrap 服务器可能已经应答，而某个 Broker 通告了 Rahdar 无法到达的地址，例如只在集群内网才能解析的名称。此时检查会把该 Broker 及其通告地址列为未连上：Broker 的**通告监听器（advertised listeners）**必须能从 Rahdar 访问。如果只连上了部分 Broker，你仍可在看到警告（集群将显示为降级）后注册。
+| 原因 | 含义 | 下一步 |
+| --- | --- | --- |
+| 名称无法解析 | DNS 对某个服务器没有应答。 | 检查拼写，并确认 Rahdar 所在网络能解析它。 |
+| 连接被拒绝 | 该端口上没有进程在监听。 | 检查端口和 listener。 |
+| 连接超时 | 防火墙或路由丢弃了流量。 | 检查从 Rahdar 出发的网络路径。 |
+| 证书不受信任，或与主机名不匹配 | TLS 失败。 | 提供一个信任 broker 证书的 TLS bundle，并确认证书包含所通告的地址。 |
+| 认证失败 | broker 拒绝了凭据。 | 检查 mechanism、用户名和密钥。 |
+| 该账号无权描述集群 | 凭据已被接受，但账号缺少权限。 | 授予集群上的 `Describe` 权限。这与密码被拒绝是两回事。 |
+| 不支持此 Kafka 版本 | 集群版本低于 2.8。 | 参见 [支持的 broker 版本](/zh/guide/supported-versions)。 |
 
-Kafka 集群只能注册一次，以其 Broker 报告的集群 id 为准。如果检查发现该集群已经注册（即使名称不同），会给出指向它的链接，且 **Register cluster** 保持禁用。
+bootstrap server 可能有应答，而某个 broker 通告的却是 Rahdar 连不上的地址，例如只能在集群内部网络中解析的名称。此时检查结果会列出该 broker 及其通告地址，并标为未连通：broker 的 **advertised listeners** 必须能从 Rahdar 访问。如果一部分 broker 连上了，另一部分没有，你仍可以在确认警告后注册，该集群会显示为降级状态。
 
-### RabbitMQ
+一个 Kafka 集群只能注册一次，以其 broker 上报的集群 id 为准。如果检查发现该集群已经注册（即使名称不同），会给出指向那个集群的链接，**Register cluster** 保持禁用。
 
-管理 URL、可选的 AMQP 端点与账号见 [RabbitMQ](/guide/rabbitmq#register-a-cluster)（英文）。
+### RabbitMQ {#rabbitmq}
 
-### Apache Artemis
+管理 URL、可选的 AMQP 端点和账号，参见 [RabbitMQ](/zh/guide/rabbitmq#register-a-cluster)。
 
-只需提供一个 Broker 的管理 URL。注册方式，以及首次启动时报告的能力缺口，见 [Apache Artemis](/guide/artemis#register-a-cluster)（英文）。
+### Apache Artemis {#apache-artemis}
 
-## 先拿一次性的 Broker 试试
+填一个 broker 的管理 URL 就够了。注册方式，以及首次启动时报告的能力缺口，参见 [Apache Artemis](/zh/guide/artemis#register-a-cluster)。
 
-如果你想在把它接到任何真实系统之前先看看效果，仓库自带一套开发栈。它**从源码构建 Rahdar**，并且**只启动 Artemis 主备节点对**：两对真实的主备节点，灌入看起来像真实生产环境的流量，包括一个没有消费者、堆积持续增长的地址，一份真实的死信积压，以及一个被停掉的节点。它不会启动 Kafka 或 RabbitMQ 集群。
+## 用一次性 broker 试用 {#try-it-against-throwaway-brokers}
+
+如果想在连接真实环境之前先看看效果，仓库带了一套开发栈。它会**从源码构建 Rahdar**，并且**只启动 Artemis 主备对**：两组 live/backup 对，灌入看起来像真实生产环境的流量，包括一个没有消费者、因此深度不断增长的地址，一批真实的死信积压，以及一个已停止的节点。它不会启动任何 Kafka 或 RabbitMQ 集群。
 
 ```bash
-just dev-up                          # Postgres + 一对 Artemis + Rahdar
-ADMIN_PASSWORD=… just demo           # 第二对节点，加上真实流量
+just dev-up                          # Postgres + an Artemis pair + Rahdar
+ADMIN_PASSWORD=… NEW_ADMIN_PASSWORD=… just demo   # a second pair, plus realistic traffic
 ```
 
-`just dev-up` 打印的密码是一次性的。第一次运行时，种子脚本需要 `NEW_ADMIN_PASSWORD=…`（你选的新密码），它会替你改掉密码，并为 `admin` 设置其角色所要求的验证器应用，然后打印 `ADMIN_TOTP_SECRET`。之后再运行（包括 `just shots`）需要把 `ADMIN_PASSWORD` 设为新密码，并把 `ADMIN_TOTP_SECRET` 设为该密钥。
+`just dev-up` 打印的密码只能用一次：在改掉之前，Rahdar 会拒绝其他一切操作。`NEW_ADMIN_PASSWORD` 是你自己选的新密码，种子脚本在首次运行时替你完成修改。它还会为 `admin` 设置验证器应用（该角色要求），并打印 `ADMIN_TOTP_SECRET`。之后再运行，以及运行 `just shots`，需要把 `ADMIN_PASSWORD` 设为新密码，把 `ADMIN_TOTP_SECRET` 设为该密钥。
 
-这套种子脚本不会直接写 `metric_sample` 或 `subscription_snapshot`：流量是通过 Broker 自带的 CLI 真实生产与消费的，所以图表是测量结果，而不是编造的。
+这套种子数据不会直接写入 `metric_sample` 或 `subscription_snapshot`，流量是通过 broker 自带的 CLI 生产和消费出来的，所以图表里是实测值，不是虚构的数据。
 
-## 接下来
+## 下一步 {#next}
 
-- [配置](/guide/configuration)（英文）：它读取的每一个变量，以及反向代理需要什么
-- [Broker 配置](/guide/broker-configuration)（英文）：声明 Artemis 集群应当运行什么，并关闭首次启动时报告的能力缺口
-- [SQL 控制台](/guide/sql-console)（英文）：提出一个跨队列的问题
-- [MCP 服务器](/guide/mcp)（英文）：把同样的能力交给助手
+- [配置](/zh/guide/configuration)：Rahdar 读取的全部变量，以及反向代理 需要什么
+- [Broker 配置](/zh/guide/broker-configuration)：声明 Artemis 集群应当运行的配置，并补上首次启动时报告的能力缺口
+- [SQL Console](/zh/guide/sql-console)：跨队列查询
+- [MCP 服务器](/zh/guide/mcp)：为助手提供同样的能力

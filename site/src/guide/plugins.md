@@ -1,6 +1,7 @@
 ---
 title: Plugins
-description: Install, update and remove plugins from the Rahdar UI — screens, API, assistant tools and data of their own, most with no restart — and build your own from the template.
+seoTitle: "Plugins: extend the broker console | Rahdar"
+description: "Install, update and remove plugins from the UI (screens, API, assistant tools and data of their own, mostly without a restart) or build one from the template."
 ---
 
 # Plugins

@@ -82,7 +82,8 @@ async function walkMarkdown(dir: string): Promise<string[]> {
   }
   return out;
 }
-for (const file of await walkMarkdown(join(SRC, 'blog'))) {
+const blogs = ['blog', 'fa/blog', 'zh/blog'].map((dir) => join(SRC, dir));
+for (const file of (await Promise.all(blogs.map((dir) => walkMarkdown(dir).catch(() => [])))).flat()) {
   const text = await readFile(file, 'utf8');
   for (const m of text.matchAll(/https?:\/\/[^"'\s)`>]+/g)) {
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);

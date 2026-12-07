@@ -1,6 +1,6 @@
 ---
 title: Diagnostics and bug reports
-description: Report a bug with Rahdar's versions and environment filled in, or download a redacted support bundle (logs, settings, health, thread dump, plugins) that you review and trim first. Nothing leaves your installation until you choose.
+description: "Report a bug with versions and environment filled in, or download a redacted support bundle you review first. Nothing leaves your installation until you choose."
 ---
 
 # Diagnostics and bug reports

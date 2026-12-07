@@ -1,0 +1,52 @@
+---
+title: "团队与权限"
+seoTitle: "消息 Broker 的团队与权限（RBAC）| Rahdar"
+description: "按整个安装、环境或单个集群授予角色，并让团队按名称拥有 destination，让多个团队安全共用一个集群。"
+---
+
+# 团队与权限 {#teams-and-permissions}
+
+Rahdar 用两种机制决定谁能看到什么、能做什么：一是角色，可以授予整个安装、某个环境或某个集群；二是**团队**，按名称拥有 subscription 和 destination。多个团队可以共用同一个 broker 集群，每个团队只能看到并操作自己拥有的资源。
+
+## 角色，以及权限作用于哪一层 {#roles-and-where-a-permission-acts}
+
+角色是一组权限，例如 `subscription:read`、`message:send` 或 `subscription:purge`。每个权限作用于三个层级之一，角色编辑器里用徽标标出：
+
+- **Global**：只有在整个安装范围内授予的角色才包含它（管理用户、环境和设置）。
+- **Cluster**：授予整个安装、集群所在环境或集群本身的角色都可以拥有它（broker 配置、关闭连接、告警）。
+- **Resource**：针对单个 subscription 或 destination。授予的角色在它覆盖的每个资源上都生效；团队角色或共享则只在团队拥有或接收的名称上生效。
+
+Kafka 集群有自己的几个权限，工作方式与其他权限相同：`subscription:seek`（重置消费组的 offset）、`destination:update` 和 `destination:truncate`（修改和截断 topic）作用于资源；`access-rule:read` 和 `access-rule:write`（ACL）、`transaction:read` 和 `transaction:abort`（事务）作用于集群。**Operator** 额外获得 `subscription:seek`、`destination:update`、`destination:truncate`、`transaction:read`、`transaction:abort` 和 `access-rule:read`；**Administrator** 还有 `access-rule:write`；**Viewer** 额外获得 `transaction:read` 和 `access-rule:read`。各权限的具体作用见 [Apache Kafka](/zh/guide/kafka#permissions)。
+
+有些权限依赖其他权限：`subscription:purge` 需要 `subscription:read`，`message:send` 和 `message:produce` 需要 `destination:read`。角色编辑器会自动补上所需的权限并给出提示，缺少依赖的角色会被 Rahdar 拒绝。
+
+在 **Settings → Access → Users** 或 **Group mapping** 中，把角色授予用户或目录组，范围可选整个安装、某个环境或某个集群。变更在用户的下一次请求时生效，无需重新登录。
+
+Rahdar 内置 **Administrator**、**Operator** 和 **Viewer** 三个角色，以及三个团队角色：**Team Viewer**（查看和浏览）、**Team Operator**（在团队拥有的名称内发送、移动、删除、清空、暂停和创建）和 **Team Admin**（还可以管理团队的用户成员）。
+
+## 团队 {#teams}
+
+在 **Settings → Access → Teams** 中创建团队。一个团队包含：
+
+- **Patterns**：团队在每个集群上拥有的 subscription 和 destination 名称，使用 broker 的通配符语法：`.` 分隔单词，`*` 恰好匹配一个单词，`#` 匹配任意个单词。`orders.#` 拥有 `orders.in` 和 `orders.eu.retry`。同一集群上，两个团队的 pattern 不能重叠；编辑器会指出新 pattern 与哪个团队的哪个 pattern 冲突，并在保存前显示它目前匹配多少个 subscription 和 destination。
+- **Members**：用户和目录组，每个成员带一个团队角色。添加目录组可能让其中的用户获准进入 Rahdar，因此需要 `user:admin`。团队管理员只能管理用户成员，而且授予他人的权限不会超过自己所拥有的。
+- **Shares**：把团队所拥有资源的一部分，以指定的团队角色共享给另一个团队，例如 Orders 团队把 `orders.events.#` 以 Team Viewer 身份共享给 Billing 团队。
+- **Unowned**：集群上尚无团队拥有的 subscription 和 destination，并提供分配给团队的操作。
+
+## 团队成员能看到什么 {#what-a-team-member-sees}
+
+- 列表、计数和合计只包含该成员有权读取的内容；其他团队的 subscription 会返回“not found”，与不存在的 subscription 完全一样。
+- 每个 subscription 和 destination 都显示拥有它的团队。
+- 对于看得到但无权执行的操作，按钮显示为禁用，并说明缺少哪项权限以及该找谁申请。目标选择器只列出成员有权发送的 destination；创建 subscription 时，会显示成员可以使用的名称范围。
+- 移动或转移消息，要求对两端都有权限。
+- 实时更新、审计记录、指标、告警、SQL 控制台、捕获、API token 和 MCP 工具，都遵循同样的规则。
+
+## 查看访问权限的来源 {#explaining-access}
+
+**Access check**（在 Users 下的某个用户上）可以针对一个集群，也可以再指定某个 subscription 或 destination，列出该用户在此拥有的每项权限，以及它的来源：角色授权、团队角色或共享。subscription 的 **Access** 面板显示它的所有者，以及谁可以对它执行操作。
+
+每个被拒绝的请求都会记入审计记录，写明是谁、哪项权限、哪个资源。
+
+## 给插件作者 {#for-plugin-authors}
+
+插件权限同样声明所属层级，插件通过同一个解析器检查 subscription 或 destination。参见 [Plugins](/zh/guide/plugins)。

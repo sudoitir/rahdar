@@ -1,8 +1,9 @@
 ---
 title: "Your Kafka consumer lag is an estimate. Ours says so."
-description: "Consumer lag is a subtraction between two numbers read at different times, over offsets that do not all hold records. Rahdar marks it as an estimate, says why, and never turns an unknown partition into zero."
+description: "Consumer lag subtracts two numbers read at different times, over offsets that may hold no record. Rahdar marks it as an estimate and never shows unknown as zero."
 date: 2026-12-05
 author: Mahdi Amirabdollahi
+image: /blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp
 tags:
   - kafka
   - consumer-lag
@@ -123,6 +124,8 @@ The estate Dashboard applies the rule one level up. Its Backlog tile sums every 
 > Estimate: events: 6 subscriptions report an estimated backlog; rabbit: 1 subscription reports no backlog, 5 subscriptions report an estimated backlog.
 
 A sum is only as exact as its least exact term, and the tile names which terms those are, per cluster.
+
+Rahdar shows all of this per partition on one screen, and it is open source. If that is useful to you, a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it; it runs from one compose file in a few minutes ([quickstart](/guide/quickstart)).
 
 ## The same rule on previews
 

@@ -1,5 +1,6 @@
 ---
 title: SQL Console
+seoTitle: "Query Artemis messages with SQL | Rahdar"
 description: Query the messages across an Artemis cluster in SQL — including the body, which a JMS selector cannot see — with the cost of the query shown before it runs.
 ---
 

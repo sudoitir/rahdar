@@ -1,6 +1,7 @@
 ---
 title: Alert delivery
-description: Send alerts to Slack, Microsoft Teams, PagerDuty, email or a signed webhook — each firing described in words, retried until delivered, and a delivery log that says why one failed.
+seoTitle: "Alert delivery to Slack, Teams, PagerDuty and email | Rahdar"
+description: "Send broker alerts to Slack, Microsoft Teams, PagerDuty, email or a signed webhook, retried until delivered, with a log that says why a delivery failed."
 ---
 
 # Alert delivery

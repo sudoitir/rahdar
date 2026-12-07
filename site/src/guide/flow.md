@@ -1,6 +1,7 @@
 ---
 title: Flow
-description: See which applications produce to which addresses, how messages route through diverts, bridges and cluster nodes into queues, and who consumes them — with live, honestly sourced rates.
+seoTitle: "Message flow map: producers, routing and consumers | Rahdar"
+description: "See which applications produce to which addresses, how messages route through diverts, bridges and nodes into queues, and who consumes them, with live rates."
 ---
 
 # Flow

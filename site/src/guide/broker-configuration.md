@@ -1,6 +1,7 @@
 ---
 title: Broker configuration
-description: Declare the address settings, security settings, diverts, addresses and queues a cluster should run; apply them canary-first over the management API, or export a broker.xml fragment; see every node's drift from the declaration.
+seoTitle: "Artemis broker.xml configuration as code | Rahdar"
+description: "Declare address settings, security, diverts and queues for an Artemis cluster, apply them canary-first, export broker.xml, and see each node's drift."
 ---
 
 # Broker configuration

@@ -1,6 +1,7 @@
 ---
 title: RabbitMQ
-description: What Rahdar shows and does for a RabbitMQ cluster - nodes, virtual hosts, bindings, policies, permissions, shovels and federation - and how the shared screens behave on queues, streams and exchanges.
+seoTitle: "RabbitMQ management console for clusters | Rahdar"
+description: "Manage a RabbitMQ cluster: nodes, virtual hosts, bindings, policies, permissions, shovels and federation, and how shared screens treat queues and streams."
 ---
 
 # RabbitMQ
