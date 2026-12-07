@@ -20,9 +20,13 @@
         * High-churn tables carry per-table autovacuum and fillfactor storage
           parameters, set in the same file as the table.
         * A cross-module foreign key follows an allowed module dependency.
-        * Until the first stable release a module keeps one changes/0001-baseline.sql and a
-          change edits it; operators recreate the database (ADR-0192). After it, a released
-          changeset is never edited: add a new one.
+        * The baseline is frozen (ADR-0254): no released changeset, 0001-baseline.sql included,
+          is ever edited. A change is a new changes/NNNN-<concern>.sql with a rollback.
+        * Every release upgrades the database in place and is safe for a rolling upgrade:
+          expand first (nullable or defaulted columns, CREATE INDEX CONCURRENTLY alone with
+          runInTransaction:false, constraints NOT VALID then VALIDATE), contract in a later
+          release with "-- contract: <release>". ChangesetLintTest and CI's db-upgrade job
+          check it; .claude/rules/30-database.md has the details.
         * Every table has a primary key, every uuid key defaults to uuidv7(), and SchemaLintTest
           checks the migrated catalog against these rules.
     -->

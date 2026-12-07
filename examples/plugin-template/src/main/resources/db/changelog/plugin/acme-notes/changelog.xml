@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The plugin's database changes, applied to its own schema (plugin_acme_notes) when it is
      activated. Never edit a released changeset: add a new file. Give every changeset a rollback,
-     or updates that apply it cannot be rolled back. -->
+     or updates that apply it cannot be rolled back. Keep a change safe while the previous version
+     still runs: add first (a nullable or defaulted column, an index built CONCURRENTLY), and drop
+     or rename only in a later version. -->
 <databaseChangeLog
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
