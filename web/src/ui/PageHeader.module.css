@@ -1,7 +1,20 @@
-/* Title and context on the start side, actions on the end. Everything wraps by its own size, so
-   the header holds at any width and at 200% zoom without a breakpoint. */
+/* The trail above, the title and what orients it on the start side, the actions on the end, and a divider
+   beneath the whole. Everything wraps by its own size, so the header holds at any width and at 200% zoom
+   without a breakpoint. */
 
 .root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  padding-block-end: var(--mantine-spacing-md);
+  border-block-end: var(--as-border-w) solid var(--as-border);
+}
+
+.trail {
+  min-inline-size: 0;
+}
+
+.row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -17,15 +30,11 @@
   min-inline-size: 0;
 }
 
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-}
-
-.title {
+/* The display weight and a tight track: the page's name is the strongest thing on it. */
+.root .title {
   overflow-wrap: anywhere;
+  font-weight: var(--as-font-weight-display);
+  letter-spacing: var(--as-tracking-tight);
 }
 
 .meta {
@@ -34,8 +43,10 @@
   align-items: baseline;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
 }
 
+/* A readable measure: the description never runs the width of a wide window. */
 .description {
   color: var(--as-text-dimmed);
   max-inline-size: 70ch;

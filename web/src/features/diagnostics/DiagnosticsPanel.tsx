@@ -188,7 +188,7 @@ function Review({ bundle, onPrepareAgain }: Readonly<{ bundle: BundleView; onPre
         <Group justify="space-between" role="status">
           <Stack gap="xs" align="flex-start">
             <StatusBadge tone="warning">Expired</StatusBadge>
-            <Text size="sm" fw={600}>
+            <Text size="sm" fw="strong">
               This snapshot has expired
             </Text>
             <Text size="sm">A prepared bundle is kept for ten minutes. Prepare it again to download current data.</Text>
@@ -272,7 +272,7 @@ function SectionRow({
   const Icon = info?.Icon ?? IconFileText;
   return (
     <div className={classes.section} data-selected={selected || undefined} data-excluded={!included || undefined}>
-      <Checkbox mt="0.1875rem" checked={included} onChange={onToggle} aria-label={`Include ${section.title}`} />
+      <Checkbox mt="xxs" checked={included} onChange={onToggle} aria-label={`Include ${section.title}`} />
       <button
         type="button"
         className={`${classes.sectionText} ${classes.sectionButton}`}
@@ -282,12 +282,12 @@ function SectionRow({
       >
         <Group gap="xs" wrap="nowrap">
           <Icon size="1rem" aria-hidden />
-          <Text size="sm" fw={600} td={included ? undefined : 'line-through'}>
+          <Text size="sm" fw="strong" td={included ? undefined : 'line-through'}>
             {section.title}
           </Text>
         </Group>
         {info && (
-          <Text size="xs" className={classes.hint} mt="0.125rem">
+          <Text size="xs" className={classes.hint} mt="xxs">
             {info.description}
           </Text>
         )}

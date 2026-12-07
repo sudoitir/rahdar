@@ -23,9 +23,8 @@ See [ADR-0042](../../docs/adr/0042-calver-releases-on-docker-hub.md) for why.
 
 Pull requests carry the whole verification; `main` does not re-test ([ADR-0126](../../docs/adr/0126-pull-requests-verify-main-releases-what-changed.md)).
 The ruleset requires the one `ci-ok` check on a branch that is up to date with `main`,
-so the merge commit is the tree CI verified. A ready PR gets `gh pr merge <n> --merge --auto`; the
-`pr-auto-update` workflow brings it up to date in its turn (one PR at a time, oldest auto-merge first), and it merges when CI is green
-([ADR-0170](../../docs/adr/0170-auto-update-keeps-pull-requests-up-to-date.md)).
+so the merge commit is the tree CI verified. A ready PR is merged with `gh pr merge <n> --merge` once the gate and Sonar have passed, and
+not before ([ADR-0170](../../docs/adr/0170-auto-update-keeps-pull-requests-up-to-date.md), amended).
 
 `nightly.yml` runs at 02:17 UTC (and by hand, with `force` to build regardless). It publishes
 `sudoit1/rahdar:nightly` when `main` changed what the image is built from (`src/`, `web/`, `clients/`,
@@ -57,7 +56,7 @@ Actions → Release → Run workflow, with a commit on `main` (the default is `m
   "Rahdar <version>" (`prerelease: false`) with the notes and the same assets as before, verifies the attestations,
   and dispatches `pages.yml`;
 - publishes npm from this file: `@rahdar/plugin-sdk` when `web/packages`, `web/src/sdk`,
-  `web/src/kernel` or the web manifests changed since the newest version on npm, and
+  `web/src/kernel`, `web/src/ui`, `web/src/theme.ts`, `web/src/theme.css`, `web/src/branding.ts` or the web manifests changed since the newest version on npm, and
   `@rahdar/client` on every stable release, from the release's `web/openapi.json` (ADR-0151).
 
 npm trusted publishing is bound to the workflow file name. `@rahdar/plugin-sdk` and `@rahdar/client`

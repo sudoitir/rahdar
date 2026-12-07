@@ -31,6 +31,11 @@ const notes = createRoute({
 export default definePlugin({ contract: CONTRACT, id: 'acme-notes', routes: { cluster: [notes] } });
 ```
 
+**The design system.** `tokens` names every public `--as-*` custom property, `cssVar('surfaceRaised')` gives
+`var(--as-surface-raised)`, `ICON` holds the icon sizes, and `theme` and `cssVariablesResolver` are Rahdar's Mantine
+theme. Inside Rahdar the host's theme is already in force. To render a test or a preview of your own, wrap it in a
+`MantineProvider` with them and import `@rahdar/plugin-sdk/theme.css`.
+
 The SDK's version is the Rahdar version it was built from, and its peer dependencies are the exact
 React, Mantine and TanStack versions that Rahdar ships. Build against the SDK of the oldest Rahdar
 your plugin supports (`rahdar.since` in `plugin.json`).

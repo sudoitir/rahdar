@@ -5,7 +5,7 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
   padding-block: var(--mantine-spacing-xs);
   padding-inline: var(--mantine-spacing-md);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   font-size: var(--mantine-font-size-sm);
 }
@@ -29,7 +29,7 @@
 
 .value {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .reason {

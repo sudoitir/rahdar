@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Group, Progress, Stack, Text, VisuallyHidden } from '@mantine/core';
 
 import { needsReauthentication } from '../../kernel/auth/api.ts';
@@ -8,11 +8,12 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { absoluteLabel, useServerNow } from '../../kernel/time/time.ts';
 import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
-import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useSecretsStatus, useStartRotation, type RotationView, type SecretsStatus } from './api.ts';
 import { keyVersionColumns } from './columns.ts';
@@ -136,13 +137,19 @@ export function SecuritySettings() {
         variant="card"
         description="Rahdar reads its key versions from here; the keys themselves never reach Rahdar’s database or this screen."
       >
-        <Text fw={600}>{PROVIDERS[s.provider] ?? s.provider}</Text>
+        <Text fw="strong">{PROVIDERS[s.provider] ?? s.provider}</Text>
       </Section>
 
       <MissingVersions s={s} />
       <Section title="Key versions" headingLevel={3}>
         <KeyVersions s={s} running={running} />
-        {stored === 0 ? <Text size="sm">No secrets are stored yet.</Text> : null}
+        {stored === 0 ? (
+          <EmptyState
+            kind="empty"
+            title="No secrets stored"
+            description="No secrets are stored yet. A secret is stored when a cluster credential or a connector is saved."
+          />
+        ) : null}
       </Section>
 
       <Text size="sm">{guidance(s, target, running, last?.status === 'SUCCEEDED')}</Text>
@@ -180,24 +187,18 @@ export function SecuritySettings() {
 
 /** A version the provider has lost while secrets still depend on it: a fault, stated before anything else. */
 function MissingVersions({ s }: Readonly<{ s: SecretsStatus }>) {
-  const titleId = useId();
   if (s.missingVersions.length === 0) return null;
   return (
-    <div className={classes.fault} role="alert" aria-labelledby={titleId}>
-      <Text fw={600} id={titleId}>
-        A key version is missing from the provider
-      </Text>
-      <Text size="sm">
-        {s.missingVersions
-          .map((v) => {
-            const n = s.countsByVersion[String(v)] ?? 0;
-            return `Version ${v} still protects ${n} stored ${secretNoun(n)}.`;
-          })
-          .join(' ')}{' '}
-        Those secrets cannot be read until the key is restored to the provider. Restore it, then rotate so nothing
-        depends on it.
-      </Text>
-    </div>
+    <Notice tone="danger" title="A key version is missing from the provider">
+      {s.missingVersions
+        .map((v) => {
+          const n = s.countsByVersion[String(v)] ?? 0;
+          return `Version ${v} still protects ${n} stored ${secretNoun(n)}.`;
+        })
+        .join(' ')}{' '}
+      Those secrets cannot be read until the key is restored to the provider. Restore it, then rotate so nothing depends
+      on it.
+    </Notice>
   );
 }
 
@@ -301,7 +302,7 @@ function RotationSummary({ rotation: r }: Readonly<{ rotation: RotationView }>) 
   const settling = r.status === 'RUNNING' && !counting && r.remaining === 0;
   return (
     <Section title={`Last rotation: ${STATUSES[r.status] ?? r.status}`} headingLevel={3} variant="card">
-      <Stack gap={2}>
+      <Stack gap="xxs">
         <Text size="sm" className={classes.figure}>
           Version {r.fromVersion} to version {r.toVersion}, started by {r.startedBy} at {absoluteLabel(r.startedAt)}.
         </Text>
@@ -325,12 +326,9 @@ function RotationSummary({ rotation: r }: Readonly<{ rotation: RotationView }>) 
         {r.status === 'RUNNING' ? <Text size="sm">Running for {elapsed(r.startedAt, now)}.</Text> : null}
         {r.finishedAt ? <Text size="sm">Finished at {absoluteLabel(r.finishedAt)}.</Text> : null}
         {r.status === 'FAILED' ? (
-          <Group gap="xs" align="flex-start" wrap="nowrap" role="alert">
-            <StatusBadge tone="danger">Failed</StatusBadge>
-            <Text size="sm">
-              {r.error ?? 'No cause was recorded.'} Keep the old key in the provider, fix the cause, and rotate again.
-            </Text>
-          </Group>
+          <Notice tone="danger" title="Failed">
+            {r.error ?? 'No cause was recorded.'} Keep the old key in the provider, fix the cause, and rotate again.
+          </Notice>
         ) : null}
       </Stack>
     </Section>

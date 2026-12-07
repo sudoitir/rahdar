@@ -9,9 +9,8 @@
   min-block-size: 0;
 }
 
-/* The breadcrumb and the cluster's facts share the first line, the trail at the start and the facts at
-   the end; anything else a contribution renders (a notice) takes the full width below it. When the
-   window is too narrow for both, the facts wrap under the trail. */
+/* The cluster's facts share one line at the end; anything else a contribution renders (a notice) takes the
+   full width below it. */
 .context {
   display: flex;
   flex-wrap: wrap;
@@ -23,10 +22,6 @@
 .context > * {
   flex: 1 0 100%;
   min-inline-size: 0;
-}
-
-.context > .trail {
-  flex: 1 1 auto;
 }
 
 .context > [data-context-line] {

@@ -103,8 +103,8 @@ function EmailFields({ form }: KindFieldsProps) {
       <div className={classes.form}>
         <TextInput label="SMTP server" {...form.getInputProps('host')} placeholder="smtp.example.com" required />
         <TextInput label="Port" inputMode="numeric" {...form.getInputProps('port')} required />
-        <Stack gap={4}>
-          <Text size="sm" fw={500} id="smtp-security-label">
+        <Stack gap="xs">
+          <Text size="sm" fw="medium" id="smtp-security-label">
             Transport security
           </Text>
           <SegmentedControl
@@ -277,7 +277,7 @@ function ChannelForm({
       <Stack gap="sm">
         {editing ? (
           <Text size="sm">
-            <Text span fw={600}>
+            <Text span fw="strong">
               Kind:
             </Text>{' '}
             {kindLabel(kind)} — a channel’s kind cannot change; add a new channel for another kind.
@@ -376,8 +376,8 @@ function ChannelForm({
 export function TestOutcome({ result, kind }: Readonly<{ result: ChannelTestResultView; kind: string }>) {
   if (result.delivered) {
     return (
-      <Stack gap={4}>
-        <Text size="sm" fw={600}>
+      <Stack gap="xs">
+        <Text size="sm" fw="strong">
           Test delivered in {result.durationMs} ms
         </Text>
         <Text size="sm">
@@ -389,7 +389,7 @@ export function TestOutcome({ result, kind }: Readonly<{ result: ChannelTestResu
     );
   }
   return (
-    <Stack gap={4} align="flex-start">
+    <Stack gap="xs" align="flex-start">
       <StatusBadge tone="danger">Test not delivered</StatusBadge>
       <Text size="sm">{result.error ?? 'The receiver gave no reason.'}</Text>
       <Text size="sm">

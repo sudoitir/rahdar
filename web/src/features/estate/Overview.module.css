@@ -32,12 +32,12 @@
   align-items: baseline;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   padding-block: var(--mantine-spacing-xs);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   font-size: var(--mantine-font-size-sm);
 }
 
 .subject {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 /*
@@ -50,15 +50,15 @@
   align-items: baseline;
   gap: var(--mantine-spacing-xxs, 0.125rem) var(--mantine-spacing-md);
   padding-block: var(--mantine-spacing-xs);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   font-size: var(--mantine-font-size-sm);
   /* 24px lines: the subscription and figure links are then 24px targets, as WCAG 2.5.8 and axe ask. */
-  line-height: 1.5rem;
+  line-height: var(--mantine-spacing-xl);
 }
 
 .entrySubject {
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -142,29 +142,4 @@
 .explain:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);
-}
-
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-md);
-}
-
-.block {
-  border-radius: var(--mantine-radius-sm);
-  background: var(--as-skeleton);
-  opacity: 0.5;
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .block {
-    animation: none;
-  }
 }

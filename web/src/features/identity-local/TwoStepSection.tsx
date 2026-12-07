@@ -145,7 +145,7 @@ function Summary({ status }: Readonly<{ status: MfaStatusView }>) {
   return (
     <Stack gap="xs">
       <div className={classes.controls}>
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           Two-step verification is {status.enrolled ? 'on' : 'off'}
         </Text>
         {status.required ? <StatusBadge>Required by your role</StatusBadge> : null}
@@ -266,7 +266,7 @@ function PasskeysBlock({
             <Row
               key={p.id}
               title={
-                <Text size="sm" fw={500}>
+                <Text size="sm" fw="medium">
                   {p.label}
                 </Text>
               }
@@ -410,7 +410,7 @@ function TrustedDevicesBlock({
               key={d.id}
               title={
                 <div className={classes.controls}>
-                  <Text size="sm" fw={500} title={d.client ?? undefined}>
+                  <Text size="sm" fw="medium" title={d.client ?? undefined}>
                     {describeClient(d.client)}
                   </Text>
                   {d.current ? <StatusBadge>This device</StatusBadge> : null}
@@ -614,7 +614,7 @@ function Block({
     <Stack gap="xs">
       <div className={classes.block}>
         <Stack gap={0} className={classes.blockText}>
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw="strong">
             {title}
           </Text>
           {detail ? (

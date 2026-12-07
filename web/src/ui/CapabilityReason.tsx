@@ -21,7 +21,7 @@ export function CapabilityReason({
       <Text size={size}>{reason}</Text>
       {snippet ? (
         <>
-          <Text size="xs" fw={600}>
+          <Text size="xs" fw="strong">
             {snippet.trimStart().startsWith('<') ? (
               <>
                 Add this to <Code>broker.xml</Code>:

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { Text } from '@mantine/core';
 
 import { Ago } from '../../kernel/time/Ago.tsx';
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
 import type { EstateOverview } from './api.ts';
@@ -29,7 +29,13 @@ export function RecentChanges({ overview, now }: Readonly<{ overview: EstateOver
       </Notice>
     );
   } else if (items.length === 0) {
-    body = <Text size="sm">No change has been audited recently.</Text>;
+    body = (
+      <EmptyState
+        kind="empty"
+        title="No recent changes"
+        description="No change has been audited recently. Changes made through Rahdar appear here."
+      />
+    );
   } else {
     body = (
       <ul className={classes.list}>

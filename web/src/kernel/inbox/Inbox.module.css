@@ -5,7 +5,7 @@
   align-items: start;
   gap: var(--mantine-spacing-xs);
   padding-block: var(--mantine-spacing-xs);
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 .notice:first-child {
@@ -49,12 +49,12 @@
   color: var(--as-text);
   font: inherit;
   font-size: var(--mantine-font-size-sm);
-  line-height: 1.5rem;
+  line-height: var(--mantine-line-height-md);
   overflow-wrap: anywhere;
 }
 
 .notice[data-unread] .title {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 a.title {
@@ -120,7 +120,7 @@ button.title {
 }
 
 .dropdownTitle {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .latest {
@@ -130,7 +130,7 @@ button.title {
 }
 
 .dropdownFooter {
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
   padding-block-start: var(--mantine-spacing-xs);
 }
 

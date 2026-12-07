@@ -78,7 +78,7 @@ export function ChartPanel({
     <Card withBorder padding="md" radius="md">
       <Stack gap="xs">
         <Group justify="space-between" align="baseline" wrap="nowrap">
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw="strong">
             {title}
           </Text>
           <Text size="xs" c="dimmed">

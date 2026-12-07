@@ -11,7 +11,7 @@
   margin: 0;
   padding: 0;
   min-inline-size: 0;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   overflow: hidden;
 }
@@ -22,7 +22,7 @@
   align-items: flex-start;
   padding-block: var(--mantine-spacing-sm);
   padding-inline: var(--mantine-spacing-md);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   border-inline-start: 0.1875rem solid transparent;
 }
 
@@ -68,7 +68,7 @@
 .content {
   block-size: 32.5rem;
   overflow: auto;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-canvas-sunken);
 }
@@ -78,7 +78,7 @@
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  line-height: 1.55;
+  line-height: var(--mantine-line-height-lg);
   white-space: pre;
   color: var(--as-text);
 }
@@ -88,7 +88,7 @@
   color: var(--as-text);
   border-radius: var(--mantine-radius-xs);
   padding-inline: 0.125rem;
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .num {
@@ -106,7 +106,7 @@
 .footer {
   position: sticky;
   inset-block-end: 0;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface);
   box-shadow: var(--as-elevation-1);

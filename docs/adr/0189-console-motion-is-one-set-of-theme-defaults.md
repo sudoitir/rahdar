@@ -1,6 +1,6 @@
 # ADR-0189: Console motion is one set of theme defaults, and the colour scheme is chosen in the user menu
 
-- **Status**: accepted
+- **Status**: accepted; the easing curve amended by [ADR-0250](0250-iris-and-ink-identity.md)
 - **Date**: 2026-10-09
 - **Deciders**: Mahdi Amirabdollahi
 

@@ -7,6 +7,7 @@ import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import {
   useDeleteTopic,
   useIncreasePartitions,
@@ -111,7 +112,7 @@ export function DeleteTopicDialog({
       }}
       consequence={
         <Stack gap="xs">
-          {preview.isPending ? <Text size="sm">Loading the preview.</Text> : null}
+          {preview.isPending ? <LoadingState label="Loading the preview" variant="inline" /> : null}
           {planned ? <PreviewWords planned={planned} /> : null}
           {remove.error ? <Text size="sm">{message(remove.error)}</Text> : null}
         </Stack>

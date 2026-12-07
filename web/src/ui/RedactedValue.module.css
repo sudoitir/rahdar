@@ -7,11 +7,11 @@
   max-inline-size: 100%;
   padding-block: 0.125rem;
   padding-inline: var(--mantine-spacing-xs);
-  border: 1px solid var(--as-border-strong);
+  border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-sm);
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   line-height: var(--mantine-line-height-xs);
   overflow-wrap: anywhere;
 }
@@ -27,7 +27,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-inline-start: 0.25rem solid var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface-raised);
@@ -38,5 +38,5 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }

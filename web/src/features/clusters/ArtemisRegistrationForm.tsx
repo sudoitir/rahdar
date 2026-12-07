@@ -27,6 +27,7 @@ import { ConnectionCheckPanel } from './ConnectionCheckPanel.tsx';
 import { checkPassed as passes } from './connectionCheck.ts';
 import { normaliseSeeds, seedRow, type SeedRow } from './normaliseSeeds.ts';
 import { isValidPattern } from './pattern.ts';
+import { ICON } from '../../ui/icons.ts';
 
 const EXAMPLE = 'https://broker-1:8161/console/jolokia';
 
@@ -324,7 +325,7 @@ export function ArtemisRegistrationForm() {
               aria-label={`Remove management URL ${i + 2}`}
               onClick={() => form.removeListItem('moreSeeds', i)}
             >
-              <IconX size={16} aria-hidden />
+              <IconX size={ICON.md} aria-hidden />
             </ActionIcon>
           </FieldRow>
         ))}
@@ -347,14 +348,14 @@ export function ArtemisRegistrationForm() {
             ))}
           </Text>
         ) : null}
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           Management account
         </Text>
         <FieldRow>
           <TextInput label="Username" autoComplete="off" {...form.getInputProps('username')} />
           <PasswordInput label="Password" autoComplete="off" {...form.getInputProps('password')} />
         </FieldRow>
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           Core account
         </Text>
         <FieldRow>
@@ -374,7 +375,12 @@ export function ArtemisRegistrationForm() {
           onClick={() => setAdvancedOpen((o) => !o)}
           aria-expanded={advancedOpen}
           leftSection={
-            <IconChevronRight size={16} aria-hidden className={classes.chevron} data-open={advancedOpen || undefined} />
+            <IconChevronRight
+              size={ICON.md}
+              aria-hidden
+              className={classes.chevron}
+              data-open={advancedOpen || undefined}
+            />
           }
         >
           Advanced: management URL pattern and TLS

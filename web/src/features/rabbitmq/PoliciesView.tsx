@@ -84,7 +84,7 @@ function columns(gate: GateVerdict, onEdit: (p: Policy) => void, onClear: (p: Po
       header: 'Policy',
       accessor: (p) => p.name,
       cell: (p) => (
-        <Stack gap={2} align="flex-start" miw={0}>
+        <Stack gap="xxs" align="flex-start" miw={0}>
           <span>{p.name}</span>
           {p.operator ? <StatusBadge tone="info">Operator policy</StatusBadge> : null}
         </Stack>
@@ -120,7 +120,7 @@ function columns(gate: GateVerdict, onEdit: (p: Policy) => void, onClear: (p: Po
             Set by an operator; Rahdar lists it and does not change it.
           </Text>
         ) : (
-          <Group gap={4} wrap="nowrap">
+          <Group gap="xs" wrap="nowrap">
             <CapabilityGate verdict={gate} what="changing a policy">
               <Button
                 size="compact-xs"

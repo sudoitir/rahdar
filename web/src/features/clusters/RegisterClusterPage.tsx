@@ -76,11 +76,11 @@ export function RegisterClusterPage() {
                 <Radio.Card key={s.id} value={s.id} className={classes.systemCard}>
                   <Group gap="xs" wrap="nowrap">
                     <Radio.Indicator checked={s.id === selected?.id} />
-                    <Text size="sm" fw={500}>
+                    <Text size="sm" fw="medium">
                       {s.name}
                     </Text>
                   </Group>
-                  <Text size="xs" c="dimmed" mt={4}>
+                  <Text size="xs" c="dimmed" mt="xs">
                     {`Versions: ${versionRangeWords(s.supportedVersions)}`}
                   </Text>
                 </Radio.Card>

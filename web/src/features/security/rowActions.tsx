@@ -3,6 +3,7 @@ import { IconUsersGroup } from '@tabler/icons-react';
 import type { ActionProps, DestinationTarget } from '../../kernel/actions/types.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { DestinationAccessDrawer } from './ResourceAccessPanel.tsx';
 
 /** "Who has access…" on a destination's row: its owner team, and every team and role that may act on it. */
@@ -13,7 +14,7 @@ export function DestinationAccess({ clusterId, target, host }: Readonly<ActionPr
   return (
     <ActionMenuItem
       label="Who has access…"
-      icon={<IconUsersGroup size={16} aria-hidden />}
+      icon={<IconUsersGroup size={ICON.md} aria-hidden />}
       onSelect={() => host.open(DestinationAccessDrawer, { clusterId, destination: target.name })}
     />
   );

@@ -3,7 +3,7 @@
 .scroller {
   max-block-size: 24rem;
   overflow: auto;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-code-bg);
 }

@@ -115,7 +115,7 @@ function Snippet({ snippet }: Readonly<{ snippet?: string | null }>) {
   if (!snippet) return null;
   return (
     <>
-      <Text size="xs" fw={600}>
+      <Text size="xs" fw="strong">
         Add this to <Code>broker.xml</Code>:
       </Text>
       <Code block>{snippet}</Code>
@@ -180,7 +180,7 @@ function DestinationForm({
         ) : (
           <>
             <Stack gap="xs">
-              <Text size="sm" fw={500} id="transfer-mode">
+              <Text size="sm" fw="medium" id="transfer-mode">
                 Mode
               </Text>
               <SegmentedControl
@@ -596,7 +596,7 @@ export function TransferDialog({
           ) : null}
           {data ? (
             <Stack gap="xs">
-              <Text size="sm" fw={600}>
+              <Text size="sm" fw="strong">
                 {blastRadius(data, clusterName)}
               </Text>
               <Text size="sm">{acceptanceWords(refused, warnings.length)}</Text>

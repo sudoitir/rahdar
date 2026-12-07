@@ -39,6 +39,8 @@ execFileSync('npx', ['tsc', '-p', join(here, 'tsconfig.json')], { cwd: web, stdi
 cpSync(join(web, 'src/kernel/api/schema.d.ts'), join(dist, 'types/kernel/api/schema.d.ts'));
 for (const file of ['shared.js', 'shared.d.ts', 'vite.js', 'vite.d.ts', 'README.md'])
   cpSync(join(here, file), join(dist, file));
+// The stylesheet that defines every --as-* token, so a plugin's own test or preview renders with them.
+cpSync(join(web, 'src/theme.css'), join(dist, 'theme.css'));
 writeFileSync(join(dist, 'peers.json'), JSON.stringify(peers, null, 2) + '\n');
 
 // index.js: every value the SDK exports, by name. Module Federation builds a plugin's proxy for the

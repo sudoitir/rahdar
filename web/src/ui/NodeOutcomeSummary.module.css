@@ -19,7 +19,7 @@
 }
 
 .verdict {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-text);
 }
 
@@ -49,7 +49,7 @@
   justify-content: space-between;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
   padding-block: var(--mantine-spacing-xs);
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 .node {

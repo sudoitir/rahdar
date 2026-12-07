@@ -195,7 +195,7 @@ describe('topic delete and partition increase', () => {
       api.deleteError = new ApiError(503, { detail: 'The cluster could not be reached.' });
       renderWithProviders(<TopicMenu action="delete" />);
       await open(/Delete topic/);
-      expect(await screen.findByText('Loading the preview.')).toBeInTheDocument();
+      expect(await screen.findByText('Loading the preview')).toBeInTheDocument();
       expect(screen.getByText('No group has offsets on this topic.')).toBeInTheDocument();
       expect(screen.getByText('The record count is unavailable.')).toBeInTheDocument();
       expect(screen.getAllByText('The cluster could not be reached.').length).toBeGreaterThan(0);
@@ -342,7 +342,7 @@ describe('group delete', () => {
       rerender(<GroupDelete clusterId="k1" groupId="billing" group={detail()} />);
       await user.click(screen.getByRole('button', { name: 'Delete group' }));
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText('Loading the preview.')).toBeInTheDocument();
+      expect(screen.getByText('Loading the preview')).toBeInTheDocument();
       expect(screen.getAllByText('The cluster does not support this.').length).toBeGreaterThan(0);
       expect(screen.getAllByText('Preview again.').length).toBeGreaterThan(0);
     },

@@ -149,7 +149,7 @@ export function ConfigDiffView() {
       {data?.comparable ? (
         <>
           <div>
-            <Text size="sm" fw={600}>
+            <Text size="sm" fw="strong">
               {summaryWords(data)}
             </Text>
             <Silent data={data} />

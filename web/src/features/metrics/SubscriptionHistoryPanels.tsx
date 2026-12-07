@@ -70,7 +70,7 @@ export function SubscriptionHistoryPanels({
         </Button>
       </Group>
       <Stack gap="xs">
-        <Text size="xs" fw={600} c="dimmed">
+        <Text size="xs" fw="strong" c="dimmed">
           Depth · last hour
         </Text>
         <DepthChart
@@ -82,7 +82,7 @@ export function SubscriptionHistoryPanels({
         />
       </Stack>
       <Stack gap="xs">
-        <Text size="xs" fw={600} c="dimmed">
+        <Text size="xs" fw="strong" c="dimmed">
           Throughput · last hour
         </Text>
         <ThroughputChart

@@ -26,7 +26,7 @@ function AcceptanceNote({ finding: f }: Readonly<{ finding: SetupFindingView }>)
     <>
       {accepted ? (
         <Text size="sm">
-          <Text span fw={600}>
+          <Text span fw="strong">
             Accepted as a known risk
           </Text>{' '}
           by {accepted.acceptedBy} on {absoluteLabel(accepted.createdAt)}
@@ -64,7 +64,7 @@ function SnippetBlock({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
   const host = useActionHost();
   if (!f.snippet) return null;
   return (
-    <Stack gap={4}>
+    <Stack gap="xs">
       <div className={classes.snippetHead}>
         <Text size="xs" c="dimmed">
           broker.xml
@@ -126,7 +126,7 @@ export function FindingCard({
         <div className={classes.heading}>
           <StatusBadge tone={severityTone(f.severity)}>{SEVERITY_WORDS[f.severity] ?? f.severity}</StatusBadge>
           <div className={classes.title}>
-            <Text fw={600} size="sm">
+            <Text fw="strong" size="sm">
               {f.title}
             </Text>
             <div className={classes.meta}>
@@ -144,14 +144,14 @@ export function FindingCard({
         <Evidence finding={f} />
 
         <Text size="sm">
-          <Text span fw={600}>
+          <Text span fw="strong">
             Fix:
           </Text>{' '}
           {f.recommendation}
         </Text>
         <SnippetBlock finding={f} />
         {f.caveats.length > 0 ? (
-          <Stack gap={2}>
+          <Stack gap="xxs">
             {f.caveats.map((c) => (
               <Text size="xs" c="dimmed" key={c}>
                 Note: {c}

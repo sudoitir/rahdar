@@ -88,8 +88,8 @@ export function NotificationChannels() {
       {/* Mounted before any result, so a screen reader announces the test when it lands. */}
       <div role="status" aria-live="polite">
         {tested ? (
-          <Stack gap={4}>
-            <Text size="sm" fw={600}>
+          <Stack gap="xs">
+            <Text size="sm" fw="strong">
               Test of {tested.channel.name}
             </Text>
             <TestOutcome result={tested.result} kind={tested.channel.kind} />

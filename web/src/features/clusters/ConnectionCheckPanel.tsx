@@ -50,7 +50,7 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
     <>
       {check.failure ? (
         <Notice title={CAUSE_WORDS[check.failure.cause] ?? check.failure.cause} tone="danger">
-          <Stack gap={4}>
+          <Stack gap="xs">
             <Text size="sm">{check.failure.message}</Text>
             <Text size="sm">{`Next: ${check.failure.next}`}</Text>
           </Stack>
@@ -153,7 +153,7 @@ export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: Connec
                   {a.reason ? `: ${a.reason}` : ''}
                 </Text>
                 {(a.remedy ?? a.snippet) ? (
-                  <Stack gap={4} mt={4}>
+                  <Stack gap="xs" mt="xs">
                     {a.remedy ? (
                       <Text size="xs" c="dimmed">
                         {a.remedy.text}

@@ -77,3 +77,10 @@
   font-variant-numeric: tabular-nums;
   min-inline-size: 8.5rem;
 }
+
+/* A quiet icon control: the dimmed ink, a neutral hover step, no accent until it is pressed. */
+.iconButton {
+  --ai-color: var(--as-text-dimmed);
+  --ai-hover: var(--as-row-hover);
+  --ai-hover-color: var(--as-text);
+}

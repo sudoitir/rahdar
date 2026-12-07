@@ -232,6 +232,7 @@ async function idle(page: Page, timeout: number): Promise<boolean> {
 async function settle(page: Page, state: State) {
   await page.waitForLoadState('load');
   if (state === 'loading') {
+    await page.evaluate('document.fonts.ready.then(() => true)');
     await page.waitForTimeout(1500);
     return true;
   }
@@ -322,7 +323,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     if (state === 'empty') await answer(page, route, 'empty', clusterId, answered);
 
     await page.goto(`${BASE}${path}`);
-    result.settled = await settle(page, scene ? 'default' : (state as State));
+    result.settled = await settle(page, scene ? 'default' : route.busy ? 'loading' : (state as State));
     if (route.ready && (scene || state === 'default')) {
       await route.ready(page);
       result.settled = (await idle(page, SETTLE_MS)) && result.settled;

@@ -14,30 +14,34 @@ const navigate = vi.fn();
 // Where the mocked router says the address is; a cluster's view unless a test moves it.
 const place = vi.hoisted(() => ({ pathname: '/clusters/c1/subscriptions', clusterId: 'c1' as string | undefined }));
 
-vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  useParams: () => (place.clusterId ? { clusterId: place.clusterId } : {}),
-  useNavigate: () => navigate,
-  useLocation: () => ({ pathname: place.pathname, search: {} }),
-  Outlet: () => null,
-  Link: ({
-    to,
-    children,
-    className,
-    'aria-label': ariaLabel,
-    'aria-current': ariaCurrent,
-  }: {
-    to: string;
-    children?: ReactNode;
-    className?: string;
-    'aria-label'?: string;
-    'aria-current'?: 'page';
-  }) => (
-    <a href={to} className={className} aria-label={ariaLabel} aria-current={ariaCurrent}>
-      {children}
-    </a>
-  ),
-}));
+// The routed view is a page: its header draws the breadcrumb above its h1.
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const { PageHeader } = await import('../../ui/PageHeader.tsx');
+  return {
+    ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+    useParams: () => (place.clusterId ? { clusterId: place.clusterId } : {}),
+    useNavigate: () => navigate,
+    useLocation: () => ({ pathname: place.pathname, search: {} }),
+    Outlet: () => <PageHeader title="Page" />,
+    Link: ({
+      to,
+      children,
+      className,
+      'aria-label': ariaLabel,
+      'aria-current': ariaCurrent,
+    }: {
+      to: string;
+      children?: ReactNode;
+      className?: string;
+      'aria-label'?: string;
+      'aria-current'?: 'page';
+    }) => (
+      <a href={to} className={className} aria-label={ariaLabel} aria-current={ariaCurrent}>
+        {children}
+      </a>
+    ),
+  };
+});
 
 const { RootLayout } = await import('./RootLayout.tsx');
 

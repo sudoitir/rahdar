@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack, Textarea } from '@mantine/core';
-import { DataTable, EmptyState, ErrorState, Section, useCan, type Column } from '@rahdar/plugin-sdk';
+import { IconTrash } from '@tabler/icons-react';
+import { DataTable, EmptyState, ErrorState, ICON, Section, cssVar, useCan, type Column } from '@rahdar/plugin-sdk';
 
 import { ID, useAddNote, useDeleteNote, useSubscriptionNotes, type Note } from './api.ts';
 
@@ -36,6 +37,7 @@ export function NotesList({ clusterId, subscription }: { clusterId: string; subs
           <Button
             size="compact-xs"
             variant="subtle"
+            leftSection={<IconTrash size={ICON.sm} aria-hidden style={{ color: cssVar('danger') }} />}
             aria-label={`Delete the note by ${n.author}`}
             loading={remove.isPending && remove.variables === n.id}
             onClick={() => remove.mutate(n.id)}

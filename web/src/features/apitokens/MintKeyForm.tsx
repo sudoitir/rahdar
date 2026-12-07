@@ -1,4 +1,4 @@
-import { Button, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Input, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { DialogActions } from '../../ui/DialogActions.tsx';
@@ -171,7 +171,7 @@ export function MintKeyForm({
         />
         {/* The marker `form.getInputNode` looks for, so a rejected submit can focus the grants. */}
         <div data-path="chosen" tabIndex={-1} className={classes.group}>
-          <Text size="sm" fw={500}>
+          <Text size="sm" fw="medium">
             Permissions
           </Text>
           <Text size="xs" c="dimmed" mb="xs">
@@ -185,9 +185,9 @@ export function MintKeyForm({
             <PermissionPicker catalogue={available} value={chosen} onChange={chosenProps.onChange} />
           )}
           {form.errors.chosen ? (
-            <Text size="xs" role="alert" mt="xs">
+            <Input.Error role="alert" mt="xs">
               {form.errors.chosen}
-            </Text>
+            </Input.Error>
           ) : null}
         </div>
         <Select

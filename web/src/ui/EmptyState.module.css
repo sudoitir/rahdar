@@ -12,7 +12,7 @@
 }
 
 .title {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   font-size: var(--mantine-font-size-lg);
   line-height: var(--mantine-line-height-lg);
   overflow-wrap: anywhere;

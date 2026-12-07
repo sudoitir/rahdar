@@ -11,7 +11,7 @@
 
 .figure {
   font-size: var(--mantine-font-size-xl);
-  font-weight: 700;
+  font-weight: var(--as-font-weight-display);
 }
 
 .unit,
@@ -71,11 +71,11 @@
 
 .contributor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 7rem;
+  grid-template-columns: minmax(0, 1fr) 6rem 7rem;
   align-items: center;
   gap: var(--mantine-spacing-sm);
   padding-block: var(--mantine-spacing-xxs, 0.25rem);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   font-size: var(--mantine-font-size-sm);
 }
 

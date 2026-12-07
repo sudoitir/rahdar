@@ -63,8 +63,8 @@
   padding-block: 0.25rem 0.75rem;
   padding-inline-end: 6rem;
   color: var(--as-text-dimmed);
-  font-size: 0.875rem;
-  line-height: 1.55;
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-lg);
   max-inline-size: 68ch;
 }
 

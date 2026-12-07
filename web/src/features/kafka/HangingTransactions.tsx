@@ -198,8 +198,7 @@ function hangingColumns(
         <CapabilityGate verdict={abortGate} what={`aborting the transaction on ${where(transaction)}`}>
           <Button
             size="compact-xs"
-            variant="subtle"
-            color="red"
+            variant="danger"
             disabled={abortGate.kind === 'blocked'}
             aria-label={`Abort on ${where(transaction)}`}
             onClick={() => onAbort(transaction)}

@@ -1,6 +1,7 @@
 import { Button, Text, Tooltip } from '@mantine/core';
 
 import { useVerifyOnBroker, type SqlRowView } from './api.ts';
+import classes from './VerifyOnBroker.module.css';
 
 const PRESENCE: Record<string, { words: string; tone?: string }> = {
   PRESENT: { words: 'still there' },
@@ -56,7 +57,7 @@ export function VerifyOnBroker({ clusterId, row }: Readonly<{ clusterId: string;
           'to look up on the subscription. Artemis copies _AMQ_ORIG_MESSAGE_ID onto a diverted message.'
         }
         multiline
-        w={300}
+        className={classes.tip}
       >
         <span tabIndex={0}>
           <Button size="compact-xs" variant="default" disabled>

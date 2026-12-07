@@ -8,18 +8,30 @@
   min-inline-size: 0;
   padding-block: var(--mantine-spacing-sm);
   padding-inline: var(--mantine-spacing-md);
-  border: 1px solid var(--as-border);
-  border-inline-start: 0.25rem solid var(--as-border-strong);
-  border-radius: var(--mantine-radius-md);
+  border: var(--as-border-w) solid var(--as-border);
+  border-inline-start: var(--as-border-w-strong) solid var(--as-border-strong);
+  border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);
 }
 
+/* A tone is its tint with its edge: the edge mixes the text colour in, so the notice is findable on both
+   schemes, and the words (the badge) still carry the meaning. */
+.notice[data-tone='info'] {
+  border-color: color-mix(in srgb, var(--as-tone-info-fg) 40%, var(--as-tone-info-border));
+  border-inline-start-color: var(--as-tone-info-fg);
+  background: var(--as-tone-info-bg);
+}
+
 .notice[data-tone='warning'] {
-  border-inline-start-color: var(--as-warning);
+  border-color: color-mix(in srgb, var(--as-tone-warning-fg) 40%, var(--as-tone-warning-border));
+  border-inline-start-color: var(--as-tone-warning-fg);
+  background: var(--as-tone-warning-bg);
 }
 
 .notice[data-tone='danger'] {
-  border-inline-start-color: var(--as-danger);
+  border-color: color-mix(in srgb, var(--as-tone-danger-fg) 40%, var(--as-tone-danger-border));
+  border-inline-start-color: var(--as-tone-danger-fg);
+  background: var(--as-tone-danger-bg);
 }
 
 .body {

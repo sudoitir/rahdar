@@ -35,6 +35,7 @@ import { useSubscription, useSetSubscriptionPaused, type LifecycleOutcomeView, t
 import { EditSubscriptionForm } from './EditSubscriptionForm.tsx';
 import { DeleteSubscriptionDialog } from './SubscriptionLifecycleActions.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { ICON } from '../../ui/icons.ts';
 
 /**
  * The state of a management write on one subscription: hidden when the caller cannot take it anywhere on the cluster,
@@ -166,7 +167,7 @@ export function OpenSubscription({ clusterId, target }: Readonly<ActionProps<Sub
   return (
     <ActionMenuItem
       label="Open details"
-      icon={<IconListDetails size={16} aria-hidden />}
+      icon={<IconListDetails size={ICON.md} aria-hidden />}
       href={subscriptionHref(clusterId, target.id)}
       onSelect={() => navigate({ to: `/clusters/${clusterId}/subscriptions`, search: { subscription: target.id } })}
     />
@@ -177,7 +178,7 @@ export function CopySubscriptionName({ target, host }: Readonly<ActionProps<Subs
   return (
     <ActionMenuItem
       label="Copy subscription name"
-      icon={<IconClipboard size={16} aria-hidden />}
+      icon={<IconClipboard size={ICON.md} aria-hidden />}
       onSelect={() => host.copy(target.name, 'subscription name')}
     />
   );
@@ -187,7 +188,7 @@ export function CopySubscriptionLink({ clusterId, target, host }: Readonly<Actio
   return (
     <ActionMenuItem
       label="Copy link to this subscription"
-      icon={<IconLink size={16} aria-hidden />}
+      icon={<IconLink size={ICON.md} aria-hidden />}
       onSelect={() => host.copy(absoluteHref(subscriptionHref(clusterId, target.id)), 'link to the subscription')}
     />
   );
@@ -214,7 +215,7 @@ export function PauseResumeSubscription({ clusterId, target, host }: Readonly<Ac
   return (
     <ActionMenuItem
       label={label}
-      icon={paused ? <IconPlayerPlay size={16} aria-hidden /> : <IconPlayerPause size={16} aria-hidden />}
+      icon={paused ? <IconPlayerPlay size={ICON.md} aria-hidden /> : <IconPlayerPause size={ICON.md} aria-hidden />}
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, 'pausing this subscription')}
       onSelect={() =>
@@ -240,7 +241,7 @@ export function EditSubscription({ clusterId, target, host }: Readonly<ActionPro
   return (
     <ActionMenuItem
       label="Edit configuration…"
-      icon={<IconEdit size={16} aria-hidden />}
+      icon={<IconEdit size={ICON.md} aria-hidden />}
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, 'editing this subscription')}
       onSelect={() =>
@@ -266,7 +267,7 @@ export function DeleteSubscription({ clusterId, target, host }: Readonly<ActionP
   return (
     <ActionMenuItem
       label="Delete subscription…"
-      icon={<IconTrash size={16} aria-hidden />}
+      icon={<IconTrash size={ICON.md} aria-hidden />}
       tone="danger"
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, 'deleting this subscription')}
@@ -299,7 +300,7 @@ export function ConsumerOpenSubscription({ clusterId, target }: Readonly<ActionP
   return (
     <ActionMenuItem
       label={name ? `Open subscription ${name}` : 'Open its subscription'}
-      icon={<IconListDetails size={16} aria-hidden />}
+      icon={<IconListDetails size={ICON.md} aria-hidden />}
       verdict={name ? undefined : { kind: 'blocked', reason: 'The broker reported no subscription for this consumer.' }}
       href={target.subscription ? subscriptionHref(clusterId, target.subscription) : undefined}
       onSelect={() =>
@@ -319,7 +320,7 @@ function OpenSubscriptionsOn({
   return (
     <ActionMenuItem
       label="Open its subscriptions"
-      icon={<IconListDetails size={16} aria-hidden />}
+      icon={<IconListDetails size={ICON.md} aria-hidden />}
       verdict={
         destination ? undefined : { kind: 'blocked', reason: 'The broker reported no destination for this row.' }
       }

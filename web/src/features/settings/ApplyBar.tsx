@@ -79,7 +79,7 @@ export function ApplyBar({ state }: Readonly<{ state: ApplyFlow }>) {
             ) : null}
             <div className={classes.footerRow}>
               <div className={classes.footerSummary}>
-                <Text size="sm" fw={600}>
+                <Text size="sm" fw="strong">
                   {plural(count, 'unsaved change', 'unsaved changes')} in {plural(categories, 'category', 'categories')}
                 </Text>
                 <Text size="xs" c="dimmed" role="status">

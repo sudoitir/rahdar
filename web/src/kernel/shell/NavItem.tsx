@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 
 import { useTruncated } from '../../ui/useTruncated.ts';
 import styles from './NavItem.module.css';
+import { ICON } from '../../ui/icons.ts';
 
 /**
  * One navigation row, the only one: the sidebar's views and every section list (Settings,
@@ -74,7 +75,7 @@ export function NavItem({
           position="right"
           events={{ hover: true, focus: true, touch: true }}
           multiline
-          w={240}
+          classNames={{ tooltip: styles.reasonTip }}
         >
           <span
             className={styles.item}
@@ -91,7 +92,7 @@ export function NavItem({
             {/* Unavailable is seen before it is hovered: a row that looks like the others promises a page. */}
             {collapsed ? null : (
               <span className={styles.trailing} aria-hidden="true">
-                <IconLock size={14} stroke={1.5} />
+                <IconLock size={ICON.sm} stroke={1.5} />
               </span>
             )}
           </span>

@@ -88,7 +88,7 @@
   align-items: flex-start;
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   background: var(--as-surface-raised);
-  border: 1px solid var(--as-border-strong);
+  border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
   box-shadow: var(--mantine-shadow-md);
 }
@@ -135,7 +135,7 @@
 
 .systemCard {
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface);
 }

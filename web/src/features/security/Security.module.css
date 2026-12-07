@@ -27,7 +27,7 @@
   align-items: center;
   gap: var(--mantine-spacing-xs);
   padding-inline: var(--mantine-spacing-xs) 0;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-xs);
   font-size: var(--mantine-font-size-xs);
 }
@@ -110,7 +110,7 @@
   margin-block-end: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
   padding-block: var(--mantine-spacing-sm) var(--mb-padding, var(--mantine-spacing-md));
   background: var(--as-surface);
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 /* What saving changes in a role's permissions: one line for what is added, one for what is removed. */

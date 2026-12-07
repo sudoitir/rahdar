@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Text, Title } from '@mantine/core';
 
 import classes from './PageHeader.module.css';
+import { PageTrail } from './PageTrail.ts';
 
 /**
- * The page's one top-level heading, with what orients the operator beside it.
+ * The page's one top-level heading, with what orients the operator around it: the breadcrumb above it, the
+ * meta row and description below it, and a divider under the whole.
  *
  * <p>Every page renders exactly one of these; its sections follow it as `Section` (h2, then h3).
  * The cluster a page belongs to goes in `meta`, next to the title, never as a second h1.
@@ -25,22 +27,24 @@ export function PageHeader({
   /** The page's own actions, on the end side. */
   actions?: ReactNode;
 }>) {
+  const trail = useContext(PageTrail);
   return (
     <div className={classes.root}>
-      <div className={classes.main}>
-        <div className={classes.heading}>
+      {trail ? <div className={classes.trail}>{trail}</div> : null}
+      <div className={classes.row}>
+        <div className={classes.main}>
           <Title order={1} className={classes.title}>
             {title}
           </Title>
           {meta ? <div className={classes.meta}>{meta}</div> : null}
+          {description ? (
+            <Text size="sm" component="div" className={classes.description}>
+              {description}
+            </Text>
+          ) : null}
         </div>
-        {description ? (
-          <Text size="sm" component="div" className={classes.description}>
-            {description}
-          </Text>
-        ) : null}
+        {actions ? <div className={classes.actions}>{actions}</div> : null}
       </div>
-      {actions ? <div className={classes.actions}>{actions}</div> : null}
     </div>
   );
 }

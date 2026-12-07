@@ -21,6 +21,7 @@ import {
   type RabbitAuth,
   type RabbitMqFields,
 } from './rabbitmqConnection.ts';
+import { ICON } from '../../ui/icons.ts';
 
 function Entries({ entries, label }: Readonly<{ entries: ParsedAddress[]; label: string }>) {
   return (
@@ -131,7 +132,12 @@ export function RabbitMqConnectionFields({
         onClick={() => setAdvancedOpen((o) => !o)}
         aria-expanded={advancedOpen}
         leftSection={
-          <IconChevronRight size={16} aria-hidden className={classes.chevron} data-open={advancedOpen || undefined} />
+          <IconChevronRight
+            size={ICON.md}
+            aria-hidden
+            className={classes.chevron}
+            data-open={advancedOpen || undefined}
+          />
         }
       >
         Advanced: event vhost and watch interval

@@ -45,7 +45,7 @@
   gap: var(--mantine-spacing-xs);
   padding-block: 0.25rem;
   padding-inline: var(--mantine-spacing-xs);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
 }
 
 /* A plain scroll container rather than a ScrollArea: the list is short, the

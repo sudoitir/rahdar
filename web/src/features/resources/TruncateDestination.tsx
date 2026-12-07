@@ -117,7 +117,7 @@ export function TruncateDestinationDialog({
               reset();
             }}
           >
-            <Stack gap={4} mt={4}>
+            <Stack gap="xs" mt="xs">
               <Radio value="offsets" label="Offsets, one per partition" />
               <Radio value="time" label="A time" />
             </Stack>
@@ -185,7 +185,7 @@ function PreviewButton({ pending, onPreview }: Readonly<{ pending: boolean; onPr
 function EffectSummary({ effect }: Readonly<{ effect: TruncateEffect }>) {
   return (
     <Stack gap="xs" aria-live="polite">
-      <Text size="sm" fw={600}>
+      <Text size="sm" fw="strong">
         {effect.records == null
           ? 'The number of records this removes could not be counted.'
           : `This removes ${plural(effect.records, 'record')}.`}

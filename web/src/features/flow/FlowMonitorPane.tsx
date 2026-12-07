@@ -235,7 +235,7 @@ export function FlowMonitorPane({
         actions={<CloseButton aria-label="Clear selection" onClick={onClear} />}
       >
         {faults.length ? (
-          <Text size="sm" fw={600} className={classes.alarm}>
+          <Text size="sm" fw="strong" className={classes.alarm}>
             {faults.join(', ')}
           </Text>
         ) : null}

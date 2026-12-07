@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Input, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
 
 import { ApiError } from '../../kernel/api/request.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -84,7 +84,7 @@ function Totals({ preview }: Readonly<{ preview: ResetPreview }>) {
   const skipped = movable.reduce((n, p) => n + p.skipped, 0);
   const reread = movable.reduce((n, p) => n + p.reread, 0);
   return (
-    <Text size="sm" fw={600}>
+    <Text size="sm" fw="strong">
       {`Moves ${plural(movable.length, 'partition')}: skips ${plural(skipped, 'record')} and reads ${plural(reread, 'record')} again.`}
     </Text>
   );
@@ -116,11 +116,7 @@ function resetValue(to: ResetTarget, value: string, problem: string | null, onVa
     );
   }
   if (!problem) return null;
-  return (
-    <Text size="sm" c="red" role="alert">
-      {problem}
-    </Text>
-  );
+  return <Input.Error role="alert">{problem}</Input.Error>;
 }
 
 /** What the preview would move, or nothing once a reset has stopped part way. */
@@ -131,7 +127,7 @@ function resetEffect(current: ResetPreview | null, partial: ResetOutcome | null)
     <Stack gap="xs" aria-live="polite">
       {current.blocked ? (
         <Notice tone="warning" title="This group cannot be reset right now">
-          <Stack gap={4}>
+          <Stack gap="xs">
             <Text size="sm">{current.blocked}</Text>
             {named ? <Text size="sm">{`Members: ${current.members.join(', ')}.`}</Text> : null}
           </Stack>
@@ -320,7 +316,7 @@ function RefusalNotice({ error }: Readonly<{ error: ApiError }>) {
       tone="warning"
       title={error.status === 409 ? 'The system refuses the reset' : 'The offsets are out of range'}
     >
-      <Stack gap={4}>
+      <Stack gap="xs">
         <Text size="sm">{error.message}</Text>
         {error.fieldErrors.map((f) => (
           <Text key={`${f.field}${f.message}`} size="sm">{`${f.field}: ${f.message}`}</Text>

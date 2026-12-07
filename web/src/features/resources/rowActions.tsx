@@ -14,6 +14,7 @@ import { nameOf } from '../../kernel/api/resourceId.ts';
 import { clusterHref } from '../../kernel/routing/href.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { ICON } from '../../ui/icons.ts';
 import { CloseDestinationConsumers, CloseDialog } from './CloseConnection.tsx';
 import { useCloseDestinationGate, useCloseGate } from './closeGates.ts';
 
@@ -72,7 +73,7 @@ function Copy({
   return (
     <ActionMenuItem
       label={`Copy ${what}`}
-      icon={<IconClipboard size={16} aria-hidden />}
+      icon={<IconClipboard size={ICON.md} aria-hidden />}
       verdict={value ? undefined : { kind: 'blocked', reason: `The broker reported no ${what}.` }}
       onSelect={() => value && host.copy(value, what)}
     />
@@ -87,7 +88,7 @@ export function ConnectionOpenChannels({ clusterId, target }: Readonly<ActionPro
       view="channels"
       q={target.name}
       label="Open its channels"
-      icon={<IconPlugConnected size={16} aria-hidden />}
+      icon={<IconPlugConnected size={ICON.md} aria-hidden />}
     />
   );
 }
@@ -107,7 +108,7 @@ export function ConnectionClose({ clusterId, target, host }: Readonly<ActionProp
   return (
     <ActionMenuItem
       label="Close connection…"
-      icon={<IconPlugConnectedX size={16} aria-hidden />}
+      icon={<IconPlugConnectedX size={ICON.md} aria-hidden />}
       tone="danger"
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, 'closing this connection')}
@@ -134,21 +135,21 @@ export function ChannelOpenRelated({ clusterId, target }: Readonly<ActionProps<C
         view="connections"
         q={target.connection}
         label="Open its connection"
-        icon={<IconPlugConnected size={16} aria-hidden />}
+        icon={<IconPlugConnected size={ICON.md} aria-hidden />}
       />
       <OpenIn
         clusterId={clusterId}
         view="consumers"
         q={target.name}
         label="Open its consumers"
-        icon={<IconUsers size={16} aria-hidden />}
+        icon={<IconUsers size={ICON.md} aria-hidden />}
       />
       <OpenIn
         clusterId={clusterId}
         view="producers"
         q={target.name}
         label="Open its producers"
-        icon={<IconUsers size={16} aria-hidden />}
+        icon={<IconUsers size={ICON.md} aria-hidden />}
       />
     </>
   );
@@ -163,7 +164,7 @@ export function ChannelClose({ clusterId, target, host }: Readonly<ActionProps<C
   return (
     <ActionMenuItem
       label="Close channel…"
-      icon={<IconPlugConnectedX size={16} aria-hidden />}
+      icon={<IconPlugConnectedX size={ICON.md} aria-hidden />}
       tone="danger"
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, 'closing this channel')}
@@ -190,7 +191,7 @@ function OpenItsChannel({ clusterId, target }: Readonly<{ clusterId: string; tar
       view="channels"
       q={target.channel}
       label="Open its channel"
-      icon={<IconPlugConnected size={16} aria-hidden />}
+      icon={<IconPlugConnected size={ICON.md} aria-hidden />}
     />
   );
 }
@@ -206,7 +207,7 @@ export function ConsumerClose({ clusterId, target, host }: Readonly<ActionProps<
   return (
     <ActionMenuItem
       label="Close its connection…"
-      icon={<IconPlugConnectedX size={16} aria-hidden />}
+      icon={<IconPlugConnectedX size={ICON.md} aria-hidden />}
       tone="danger"
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, "closing this consumer's connection")}
@@ -246,7 +247,7 @@ export function DestinationOpenConsumers({ clusterId, target }: Readonly<ActionP
       view="consumers"
       q={target.name}
       label="Open its consumers"
-      icon={<IconUsers size={16} aria-hidden />}
+      icon={<IconUsers size={ICON.md} aria-hidden />}
     />
   );
 }
@@ -260,7 +261,7 @@ export function DestinationCloseConsumers({ clusterId, target, host }: Readonly<
   return (
     <ActionMenuItem
       label="Close every consumer…"
-      icon={<IconUsersMinus size={16} aria-hidden />}
+      icon={<IconUsersMinus size={ICON.md} aria-hidden />}
       tone="danger"
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, "closing this destination's consumers")}

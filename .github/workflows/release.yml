@@ -323,7 +323,7 @@ jobs:
           # npm drops the month's leading zero: 2026.9.3 is the tag 2026.09.3.
           LAST=$([ -n "$NPM" ] && echo "$NPM" | awk -F. '{ printf "%d.%02d.%d", $1, $2, $3 }' || true)
           if [ -n "$LAST" ] && git rev-parse -q --verify "refs/tags/$LAST" >/dev/null \
-            && git diff --quiet "$LAST" "$V" -- web/packages web/src/sdk web/src/kernel web/package.json web/package-lock.json; then
+            && git diff --quiet "$LAST" "$V" -- web/packages web/src/sdk web/src/kernel web/src/ui web/src/theme.ts web/src/theme.css web/src/branding.ts web/package.json web/package-lock.json; then
             echo "SDK unchanged since $LAST on npm: nothing to publish."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else

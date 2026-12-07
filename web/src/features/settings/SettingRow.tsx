@@ -7,6 +7,7 @@ import { CancelRequest } from '../../kernel/approvals/CancelRequest.tsx';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { SETTINGS_KEY, type PendingChange, type Setting } from './api.ts';
 import { useSettingsDraft } from './draftContext.ts';
 import { boundsText } from './model.ts';
@@ -186,13 +187,13 @@ function SettingState({
   if (changed) {
     return (
       <>
-        <Text size="xs" fw={600}>
+        <Text size="xs" fw="strong">
           {staged ? 'Resets to its default' : `Edited · was ${setting.value}`}
         </Text>
         <Button
           size="compact-xs"
           variant="subtle"
-          leftSection={<IconArrowBackUp size={14} aria-hidden />}
+          leftSection={<IconArrowBackUp size={ICON.sm} aria-hidden />}
           onClick={onUndo}
           aria-label={`Undo the change to ${setting.label}`}
         >
@@ -208,7 +209,7 @@ function SettingState({
         <Button
           size="compact-xs"
           variant="subtle"
-          leftSection={<IconRestore size={14} aria-hidden />}
+          leftSection={<IconRestore size={ICON.sm} aria-hidden />}
           onClick={onReset}
           disabled={!canWrite}
           aria-label={`Reset to default: ${setting.label}, ${setting.defaultValue}`}
@@ -237,7 +238,7 @@ function PendingLine({
   return (
     <li className={classes.pendingLine}>
       <Text size="sm" component="span">
-        <Text span fw={600}>
+        <Text span fw="strong">
           Pending approval
         </Text>{' '}
         → {to} · {pending.requester} · <Ago at={pending.requestedAt} now={now} />

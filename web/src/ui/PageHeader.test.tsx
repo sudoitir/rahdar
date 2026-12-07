@@ -5,6 +5,7 @@ import { screen } from '@testing-library/react';
 
 import { renderWithProviders } from '../test/render.tsx';
 import { PageHeader } from './PageHeader.tsx';
+import { PageTrail } from './PageTrail.ts';
 
 const css = readFileSync(resolve(process.cwd(), 'src/ui/PageHeader.module.css'), 'utf8');
 
@@ -31,6 +32,17 @@ describe('PageHeader', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
+  it('draws the trail above the h1', () => {
+    renderWithProviders(
+      <PageTrail value={<nav aria-label="Breadcrumb">Estate</nav>}>
+        <PageHeader title="Queues" />
+      </PageTrail>,
+    );
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(trail.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('adds no landmark of its own', () => {
     renderWithProviders(<PageHeader title="Queues" actions={<button type="button">Go</button>} />);
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
@@ -38,8 +50,8 @@ describe('PageHeader', () => {
   });
 
   it('wraps by content size on both axes, without a breakpoint', () => {
-    expect(css).toMatch(/\.root\s*{[^}]*flex-wrap:\s*wrap/);
-    expect(css).toMatch(/\.heading\s*{[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.meta\s*{[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.row\s*{[^}]*flex-wrap:\s*wrap/);
     expect(css).toMatch(/\.actions\s*{[^}]*flex-wrap:\s*wrap/);
     expect(css).not.toMatch(/@media/);
   });

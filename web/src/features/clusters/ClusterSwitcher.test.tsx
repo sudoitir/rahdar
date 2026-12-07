@@ -158,7 +158,7 @@ describe('ClusterSwitcher', () => {
     mockApi(SMALL, { latency: 150 });
     renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
 
-    const placeholder = (await screen.findByText('Loading clusters')).closest('output');
+    const placeholder = (await screen.findByText('Loading clusters')).closest('div');
     const faceClass = placeholder?.className;
     expect(faceClass).toBeTruthy();
 
