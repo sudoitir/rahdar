@@ -42,6 +42,22 @@ export const GALLERY_GROUPS = [
 ] as const;
 export type GalleryGroup = (typeof GALLERY_GROUPS)[number];
 
+/** One state per string: `id|Label`, with `|busy` after it for a state that shows a spinner on purpose. */
+function states(...rows: readonly string[]): readonly GalleryState[] {
+  return rows.map((row) => {
+    const [id = '', label = '', busy] = row.split('|');
+    return busy === 'busy' ? { id, label, busy: true } : { id, label };
+  });
+}
+
+/** One token per string: `--as-name|What it is for`. */
+function tokens(...rows: readonly string[]): readonly TokenEntry[] {
+  return rows.map((row) => {
+    const [name = '', use = ''] = row.split('|');
+    return { name, use };
+  });
+}
+
 export const GALLERY = [
   {
     id: 'tokens',
@@ -50,17 +66,17 @@ export const GALLERY = [
     source: 'ui',
     covers: [],
     rule: 'Every value comes from the theme: components reference a token and never carry a colour, length, weight or icon size of their own.',
-    states: [
-      { id: 'colour-ramps', label: 'Colour ramps' },
-      { id: 'surfaces', label: 'Surfaces and text' },
-      { id: 'tones', label: 'Status tones' },
-      { id: 'type', label: 'Type scale and weights' },
-      { id: 'spacing', label: 'Spacing' },
-      { id: 'edges', label: 'Radius, borders and elevation' },
-      { id: 'icons', label: 'Icon sizes' },
-      { id: 'motion', label: 'Motion' },
-      { id: 'charts', label: 'Chart colours' },
-    ],
+    states: states(
+      'colour-ramps|Colour ramps',
+      'surfaces|Surfaces and text',
+      'tones|Status tones',
+      'type|Type scale and weights',
+      'spacing|Spacing',
+      'edges|Radius, borders and elevation',
+      'icons|Icon sizes',
+      'motion|Motion',
+      'charts|Chart colours',
+    ),
   },
   {
     id: 'buttons',
@@ -69,11 +85,7 @@ export const GALLERY = [
     source: 'ui',
     covers: [],
     rule: 'One primary per view; the danger variant names a destructive action and is never the only mark of one, because the label says it.',
-    states: [
-      { id: 'variants', label: 'Variants' },
-      { id: 'sizes', label: 'Sizes' },
-      { id: 'disabled-and-loading', label: 'Disabled and loading', busy: true },
-    ],
+    states: states('variants|Variants', 'sizes|Sizes', 'disabled-and-loading|Disabled and loading|busy'),
   },
   {
     id: 'inputs',
@@ -82,12 +94,7 @@ export const GALLERY = [
     source: 'ui',
     covers: [],
     rule: 'Every field has a visible label and a reserved message line, so an error never moves the form.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'with-error', label: 'With an error' },
-      { id: 'disabled', label: 'Disabled' },
-      { id: 'choices', label: 'Choice controls' },
-    ],
+    states: states('default|Default', 'with-error|With an error', 'disabled|Disabled', 'choices|Choice controls'),
   },
   {
     id: 'field-row',
@@ -96,10 +103,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['FieldRow'],
     rule: 'Fields that belong on one line keep their input boxes aligned whatever their labels or messages hold.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'with-error', label: 'With an error' },
-    ],
+    states: states('default|Default', 'with-error|With an error'),
   },
   {
     id: 'kind-field',
@@ -108,10 +112,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['KindField'],
     rule: 'A choice among a few kinds, with a visible label like every other field.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'disabled', label: 'Disabled' },
-    ],
+    states: states('default|Default', 'disabled|Disabled'),
   },
   {
     id: 'page',
@@ -129,10 +130,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['PageHeader'],
     rule: 'The page has exactly one h1, with its meta, description and actions around it.',
-    states: [
-      { id: 'default', label: 'Title and description' },
-      { id: 'meta-and-actions', label: 'Meta and actions' },
-    ],
+    states: states('default|Title and description', 'meta-and-actions|Meta and actions'),
   },
   {
     id: 'page-header-breadcrumb',
@@ -150,12 +148,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['Section'],
     rule: 'A titled region named by its heading; h2 by default, h3 inside another section.',
-    states: [
-      { id: 'plain', label: 'Plain' },
-      { id: 'card', label: 'Card' },
-      { id: 'nested', label: 'Nested (h3)' },
-      { id: 'with-actions', label: 'With actions' },
-    ],
+    states: states('plain|Plain', 'card|Card', 'nested|Nested (h3)', 'with-actions|With actions'),
   },
   {
     id: 'toolbar',
@@ -164,10 +157,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['Toolbar'],
     rule: 'The row of controls above a view, labelled; arrow navigation only for a row of several controls.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'arrow-navigation', label: 'Arrow navigation' },
-    ],
+    states: states('default|Default', 'arrow-navigation|Arrow navigation'),
   },
   {
     id: 'description-list',
@@ -176,12 +166,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['DescriptionList'],
     rule: 'Terms and values in a native description list, never a two-column key and value table.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'with-hint', label: 'With hints' },
-      { id: 'two-columns', label: 'Two columns' },
-      { id: 'one-line', label: 'One line' },
-    ],
+    states: states('default|Default', 'with-hint|With hints', 'two-columns|Two columns', 'one-line|One line'),
   },
   {
     id: 'list-rows',
@@ -190,10 +175,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['Rows', 'Row'],
     rule: 'A named list of things, each with its facts and its action at the inline end.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'bounded', label: 'Bounded' },
-    ],
+    states: states('default|Default', 'bounded|Bounded'),
   },
   {
     id: 'stat',
@@ -202,13 +184,13 @@ export const GALLERY = [
     source: 'ui',
     covers: ['Stat'],
     rule: 'A labelled figure; an absent number says Unavailable and why, and never reads as zero.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'with-unit', label: 'With a unit' },
-      { id: 'zero', label: 'A real zero' },
-      { id: 'unavailable', label: 'Unavailable' },
-      { id: 'loading', label: 'Loading', busy: true },
-    ],
+    states: states(
+      'default|Default',
+      'with-unit|With a unit',
+      'zero|A real zero',
+      'unavailable|Unavailable',
+      'loading|Loading|busy',
+    ),
   },
   {
     id: 'status-badge',
@@ -226,11 +208,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['BacklogCell'],
     rule: 'A backlog figure says whether it is exact, an estimate or unavailable, and never shows an unknown as 0.',
-    states: [
-      { id: 'exact', label: 'Exact' },
-      { id: 'estimate', label: 'Estimate' },
-      { id: 'unavailable', label: 'Unavailable' },
-    ],
+    states: states('exact|Exact', 'estimate|Estimate', 'unavailable|Unavailable'),
   },
   {
     id: 'redacted-value',
@@ -239,12 +217,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['RedactionMarks', 'GovernedValue', 'WithheldNotice'],
     rule: 'A masked, dropped or revealed value says so in words and an icon; the value never reaches an attribute.',
-    states: [
-      { id: 'masked', label: 'Masked' },
-      { id: 'dropped', label: 'Dropped' },
-      { id: 'shown', label: 'Shown by grant' },
-      { id: 'withheld', label: 'Withheld' },
-    ],
+    states: states('masked|Masked', 'dropped|Dropped', 'shown|Shown by grant', 'withheld|Withheld'),
   },
   {
     id: 'data-table',
@@ -253,15 +226,15 @@ export const GALLERY = [
     source: 'ui',
     covers: ['DataTable'],
     rule: 'One table, as a grid or a static table, with its loading, empty, filtered-empty and error states in place of its rows.',
-    states: [
-      { id: 'grid', label: 'Grid' },
-      { id: 'grid-loading', label: 'Grid, loading', busy: true },
-      { id: 'grid-empty', label: 'Grid, empty' },
-      { id: 'grid-filtered-empty', label: 'Grid, filtered empty' },
-      { id: 'grid-error', label: 'Grid, error' },
-      { id: 'static', label: 'Static' },
-      { id: 'static-empty', label: 'Static, empty' },
-    ],
+    states: states(
+      'grid|Grid',
+      'grid-loading|Grid, loading|busy',
+      'grid-empty|Grid, empty',
+      'grid-filtered-empty|Grid, filtered empty',
+      'grid-error|Grid, error',
+      'static|Static',
+      'static-empty|Static, empty',
+    ),
   },
   {
     id: 'pager',
@@ -270,12 +243,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['Pager'],
     rule: 'Previous and Next over a server page, with the position stated even on a single page.',
-    states: [
-      { id: 'first-page', label: 'First page' },
-      { id: 'middle-page', label: 'Middle page' },
-      { id: 'single-page', label: 'Single page' },
-      { id: 'empty', label: 'Empty' },
-    ],
+    states: states('first-page|First page', 'middle-page|Middle page', 'single-page|Single page', 'empty|Empty'),
   },
   {
     id: 'node-outcome-summary',
@@ -284,11 +252,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['NodeOutcomeSummary', 'OutcomeSummary'],
     rule: 'A cluster-wide result as one object: the verdict first, then every node in words.',
-    states: [
-      { id: 'preview', label: 'Preview' },
-      { id: 'partial', label: 'Partially applied' },
-      { id: 'failed', label: 'Failed' },
-    ],
+    states: states('preview|Preview', 'partial|Partially applied', 'failed|Failed'),
   },
   {
     id: 'code-editor',
@@ -297,11 +261,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['CodeEditor'],
     rule: 'A labelled editor with diagnostics read out; without onChange it is read-only.',
-    states: [
-      { id: 'yaml', label: 'YAML' },
-      { id: 'json-diagnostics', label: 'JSON with diagnostics' },
-      { id: 'read-only', label: 'Read-only' },
-    ],
+    states: states('yaml|YAML', 'json-diagnostics|JSON with diagnostics', 'read-only|Read-only'),
   },
   {
     id: 'diagram-view',
@@ -310,11 +270,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['DiagramView'],
     rule: 'A diagram named for assistive technology, whose node states are said in words and colour.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'node-states', label: 'Node states' },
-      { id: 'selected', label: 'Selected node' },
-    ],
+    states: states('default|Default', 'node-states|Node states', 'selected|Selected node'),
   },
   {
     id: 'empty-state',
@@ -323,11 +279,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['EmptyState'],
     rule: 'Says what the resource is, why there are none and what to do next; never a bare "No data".',
-    states: [
-      { id: 'empty', label: 'Empty' },
-      { id: 'filtered-empty', label: 'Filtered empty' },
-      { id: 'unreachable', label: 'Unreachable nodes' },
-    ],
+    states: states('empty|Empty', 'filtered-empty|Filtered empty', 'unreachable|Unreachable nodes'),
   },
   {
     id: 'error-state',
@@ -336,12 +288,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['ErrorState'],
     rule: 'Names the cause and the next step; announced as an alert; Retry only where trying again can help.',
-    states: [
-      { id: 'block', label: 'Block' },
-      { id: 'inline', label: 'Inline' },
-      { id: 'fields', label: 'Validation fields' },
-      { id: 'no-retry', label: 'No retry' },
-    ],
+    states: states('block|Block', 'inline|Inline', 'fields|Validation fields', 'no-retry|No retry'),
   },
   {
     id: 'loading-state',
@@ -350,10 +297,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['LoadingState'],
     rule: 'Reserves the size of what will arrive and names what is loading; never a bare spinner.',
-    states: [
-      { id: 'block', label: 'Block', busy: true },
-      { id: 'inline', label: 'Inline', busy: true },
-    ],
+    states: states('block|Block|busy', 'inline|Inline|busy'),
   },
   {
     id: 'notice',
@@ -362,13 +306,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['Notice'],
     rule: 'A fact to read before going on, titled in words; danger is an alert, every other tone a status.',
-    states: [
-      { id: 'neutral', label: 'Neutral' },
-      { id: 'info', label: 'Info' },
-      { id: 'warning', label: 'Warning' },
-      { id: 'danger', label: 'Danger' },
-      { id: 'with-action', label: 'With an action' },
-    ],
+    states: states('neutral|Neutral', 'info|Info', 'warning|Warning', 'danger|Danger', 'with-action|With an action'),
   },
   {
     id: 'identity-basis-note',
@@ -404,11 +342,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['CapabilityGate'],
     rule: 'A control the connection cannot use stays visible and explains itself in place.',
-    states: [
-      { id: 'allowed', label: 'Allowed' },
-      { id: 'blocked', label: 'Blocked' },
-      { id: 'blocked-with-snippet', label: 'Blocked with a snippet' },
-    ],
+    states: states('allowed|Allowed', 'blocked|Blocked', 'blocked-with-snippet|Blocked with a snippet'),
   },
   {
     id: 'capability-reason',
@@ -417,11 +351,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['CapabilityReason'],
     rule: 'The one rendering of why something is unavailable, and the change that enables it.',
-    states: [
-      { id: 'reason', label: 'Reason' },
-      { id: 'with-snippet', label: 'With a configuration snippet' },
-      { id: 'with-command', label: 'With a command' },
-    ],
+    states: states('reason|Reason', 'with-snippet|With a configuration snippet', 'with-command|With a command'),
   },
   {
     id: 'action-menu-item',
@@ -430,11 +360,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['ActionMenuItem'],
     rule: 'A blocked item is never removed or disabled: it says why and opens the full reason.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'blocked', label: 'Blocked' },
-      { id: 'danger', label: 'Danger' },
-    ],
+    states: states('default|Default', 'blocked|Blocked', 'danger|Danger'),
   },
   {
     id: 'confirm-dialog',
@@ -443,14 +369,14 @@ export const GALLERY = [
     source: 'ui',
     covers: ['ConfirmDialog', 'DialogActions'],
     rule: 'States the consequence first and names the action on its button.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'danger', label: 'Danger' },
-      { id: 'hold', label: 'Hold to confirm' },
-      { id: 'blocked', label: 'Blocked' },
-      { id: 'pending', label: 'Pending', busy: true },
-      { id: 'result', label: 'With a result' },
-    ],
+    states: states(
+      'default|Default',
+      'danger|Danger',
+      'hold|Hold to confirm',
+      'blocked|Blocked',
+      'pending|Pending|busy',
+      'result|With a result',
+    ),
   },
   {
     id: 'hold-to-confirm',
@@ -459,12 +385,7 @@ export const GALLERY = [
     source: 'ui',
     covers: ['HoldToConfirm'],
     rule: 'An irreversible action is confirmed by pressing and holding, so a stray click cannot do it.',
-    states: [
-      { id: 'danger', label: 'Danger' },
-      { id: 'default', label: 'Default tone' },
-      { id: 'loading', label: 'Loading', busy: true },
-      { id: 'disabled', label: 'Disabled' },
-    ],
+    states: states('danger|Danger', 'default|Default tone', 'loading|Loading|busy', 'disabled|Disabled'),
   },
   {
     id: 'nav-item',
@@ -473,13 +394,13 @@ export const GALLERY = [
     source: 'shell',
     covers: [],
     rule: 'The one navigation row; a blocked row stays focusable and says why.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'current', label: 'Current' },
-      { id: 'with-leading', label: 'With an icon' },
-      { id: 'disabled', label: 'Disabled with a reason' },
-      { id: 'collapsed', label: 'Collapsed' },
-    ],
+    states: states(
+      'default|Default',
+      'current|Current',
+      'with-leading|With an icon',
+      'disabled|Disabled with a reason',
+      'collapsed|Collapsed',
+    ),
   },
   {
     id: 'nav-group',
@@ -488,10 +409,7 @@ export const GALLERY = [
     source: 'shell',
     covers: [],
     rule: 'A group of rows under a heading that is a label, not an HTML heading.',
-    states: [
-      { id: 'default', label: 'Default' },
-      { id: 'collapsed', label: 'Collapsed' },
-    ],
+    states: states('default|Default', 'collapsed|Collapsed'),
   },
   {
     id: 'section-nav',
@@ -562,99 +480,99 @@ export const COLOUR_RAMPS = ['iris', 'gray', 'dark', 'lagoon', 'amber', 'signal'
 export const RAMP_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export const TOKEN_SECTIONS = {
-  surfaces: [
-    { name: '--as-surface', use: 'The page.' },
-    { name: '--as-surface-raised', use: 'Cards, tables and controls.' },
-    { name: '--as-surface-sunken', use: 'Wells, code and the sunken side of a split.' },
-    { name: '--as-surface-overlay', use: 'Menus, popovers and dialogs.' },
-    { name: '--as-text', use: 'Body text.' },
-    { name: '--as-text-dimmed', use: 'Secondary text.' },
-    { name: '--as-link', use: 'Links.' },
-    { name: '--as-border', use: 'Hairlines between and around surfaces.' },
-    { name: '--as-border-strong', use: 'An edge that must be seen, such as an input.' },
-    { name: '--as-accent', use: 'The accent as a mark: focus, selection, the active row.' },
-    { name: '--as-accent-fill', use: 'The primary button fill.' },
-    { name: '--as-accent-fill-hover', use: 'The primary button fill under the pointer.' },
-    { name: '--as-selected', use: 'A selected row.' },
-    { name: '--as-row-hover', use: 'A row under the pointer.' },
-  ],
-  tones: [
-    { name: '--as-ok', use: 'A healthy state; quiet, at text colour.' },
-    { name: '--as-live', use: 'A live feed.' },
-    { name: '--as-stale', use: 'Data that stopped updating.' },
-    { name: '--as-offline', use: 'Something unreachable.' },
-    { name: '--as-warning', use: 'A warning mark.' },
-    { name: '--as-danger', use: 'A danger mark.' },
-    { name: '--as-tone-info-fg', use: 'Info text.' },
-    { name: '--as-tone-info-bg', use: 'Info background.' },
-    { name: '--as-tone-info-border', use: 'Info edge.' },
-    { name: '--as-tone-warning-fg', use: 'Warning text.' },
-    { name: '--as-tone-warning-bg', use: 'Warning background.' },
-    { name: '--as-tone-warning-border', use: 'Warning edge.' },
-    { name: '--as-tone-danger-fg', use: 'Danger text.' },
-    { name: '--as-tone-danger-bg', use: 'Danger background.' },
-    { name: '--as-tone-danger-border', use: 'Danger edge.' },
-  ],
-  type: [
-    { name: '--as-font-size-xs', use: 'Captions, trails and badges.' },
-    { name: '--as-font-size-sm', use: 'Dense body, table cells and labels.' },
-    { name: '--as-font-size-md', use: 'Body.' },
-    { name: '--as-font-size-lg', use: 'Lead text.' },
-    { name: '--as-font-size-xl', use: 'Display figures.' },
-    { name: '--as-font-weight-regular', use: 'Body.' },
-    { name: '--as-font-weight-medium', use: 'Labels.' },
-    { name: '--as-font-weight-strong', use: 'Headings and emphasis.' },
-    { name: '--as-font-weight-display', use: 'Figures.' },
-    { name: '--as-tracking-tight', use: 'Large headings.' },
-    { name: '--as-tracking-label', use: 'Small caps-style labels.' },
-  ],
-  spacing: [
-    { name: '--mantine-spacing-xxs', use: 'Inside a control.' },
-    { name: '--mantine-spacing-xs', use: 'Between an icon and its label.' },
-    { name: '--mantine-spacing-sm', use: 'Between related controls.' },
-    { name: '--mantine-spacing-md', use: 'Between a label and a field group.' },
-    { name: '--mantine-spacing-lg', use: 'Between sections of a card.' },
-    { name: '--mantine-spacing-xl', use: 'Between sections of a page.' },
-    { name: '--mantine-spacing-xxl', use: 'Around a page.' },
-  ],
-  edges: [
-    { name: '--mantine-radius-xs', use: 'Marks and swatches.' },
-    { name: '--as-radius-control', use: 'Buttons and inputs.' },
-    { name: '--as-radius-surface', use: 'Cards and panels.' },
-    { name: '--mantine-radius-lg', use: 'Large surfaces.' },
-    { name: '--mantine-radius-xl', use: 'Pills.' },
-    { name: '--as-border-w', use: 'Every hairline.' },
-    { name: '--as-border-w-strong', use: 'A mark that must be seen.' },
-    { name: '--as-elevation-1', use: 'A raised card.' },
-    { name: '--as-elevation-2', use: 'A menu.' },
-    { name: '--as-elevation-3', use: 'A dialog.' },
-    { name: '--as-focus-ring', use: 'The outline of a focused control.' },
-    { name: '--as-focus-offset', use: 'The gap between a control and its focus ring.' },
-  ],
-  icons: [
-    { name: '--as-icon-xs', use: 'Inside a badge or a dense cell.' },
-    { name: '--as-icon-sm', use: 'Inside a small button.' },
-    { name: '--as-icon-md', use: 'Beside text.' },
-    { name: '--as-icon-lg', use: 'Alone in a control.' },
-  ],
-  motion: [
-    { name: '--as-duration-fast', use: 'Press feedback, a tooltip.' },
-    { name: '--as-duration-base', use: 'A menu or dialog opening.' },
-    { name: '--as-duration-slow', use: 'A drawer, a progress bar.' },
-    { name: '--as-ease', use: 'The default curve.' },
-    { name: '--as-ease-out', use: 'Entering and responding.' },
-    { name: '--as-ease-in-out', use: 'Moving across the screen.' },
-  ],
-  charts: [
-    { name: '--as-chart-1', use: 'The first series.' },
-    { name: '--as-chart-2', use: 'The second series.' },
-    { name: '--as-chart-3', use: 'The third series.' },
-    { name: '--as-chart-4', use: 'The fourth series.' },
-    { name: '--as-chart-threshold', use: 'A threshold line.' },
-    { name: '--as-chart-grid', use: 'Grid lines.' },
-    { name: '--as-chart-axis', use: 'Axis text.' },
-    { name: '--as-chart-seq-1', use: 'The darkest step of a sequence.' },
-    { name: '--as-chart-seq-2', use: 'The middle step of a sequence.' },
-    { name: '--as-chart-seq-3', use: 'The lightest step of a sequence.' },
-  ],
+  surfaces: tokens(
+    '--as-surface|The page.',
+    '--as-surface-raised|Cards, tables and controls.',
+    '--as-surface-sunken|Wells, code and the sunken side of a split.',
+    '--as-surface-overlay|Menus, popovers and dialogs.',
+    '--as-text|Body text.',
+    '--as-text-dimmed|Secondary text.',
+    '--as-link|Links.',
+    '--as-border|Hairlines between and around surfaces.',
+    '--as-border-strong|An edge that must be seen, such as an input.',
+    '--as-accent|The accent as a mark: focus, selection, the active row.',
+    '--as-accent-fill|The primary button fill.',
+    '--as-accent-fill-hover|The primary button fill under the pointer.',
+    '--as-selected|A selected row.',
+    '--as-row-hover|A row under the pointer.',
+  ),
+  tones: tokens(
+    '--as-ok|A healthy state; quiet, at text colour.',
+    '--as-live|A live feed.',
+    '--as-stale|Data that stopped updating.',
+    '--as-offline|Something unreachable.',
+    '--as-warning|A warning mark.',
+    '--as-danger|A danger mark.',
+    '--as-tone-info-fg|Info text.',
+    '--as-tone-info-bg|Info background.',
+    '--as-tone-info-border|Info edge.',
+    '--as-tone-warning-fg|Warning text.',
+    '--as-tone-warning-bg|Warning background.',
+    '--as-tone-warning-border|Warning edge.',
+    '--as-tone-danger-fg|Danger text.',
+    '--as-tone-danger-bg|Danger background.',
+    '--as-tone-danger-border|Danger edge.',
+  ),
+  type: tokens(
+    '--as-font-size-xs|Captions, trails and badges.',
+    '--as-font-size-sm|Dense body, table cells and labels.',
+    '--as-font-size-md|Body.',
+    '--as-font-size-lg|Lead text.',
+    '--as-font-size-xl|Display figures.',
+    '--as-font-weight-regular|Body.',
+    '--as-font-weight-medium|Labels.',
+    '--as-font-weight-strong|Headings and emphasis.',
+    '--as-font-weight-display|Figures.',
+    '--as-tracking-tight|Large headings.',
+    '--as-tracking-label|Small caps-style labels.',
+  ),
+  spacing: tokens(
+    '--mantine-spacing-xxs|Inside a control.',
+    '--mantine-spacing-xs|Between an icon and its label.',
+    '--mantine-spacing-sm|Between related controls.',
+    '--mantine-spacing-md|Between a label and a field group.',
+    '--mantine-spacing-lg|Between sections of a card.',
+    '--mantine-spacing-xl|Between sections of a page.',
+    '--mantine-spacing-xxl|Around a page.',
+  ),
+  edges: tokens(
+    '--mantine-radius-xs|Marks and swatches.',
+    '--as-radius-control|Buttons and inputs.',
+    '--as-radius-surface|Cards and panels.',
+    '--mantine-radius-lg|Large surfaces.',
+    '--mantine-radius-xl|Pills.',
+    '--as-border-w|Every hairline.',
+    '--as-border-w-strong|A mark that must be seen.',
+    '--as-elevation-1|A raised card.',
+    '--as-elevation-2|A menu.',
+    '--as-elevation-3|A dialog.',
+    '--as-focus-ring|The outline of a focused control.',
+    '--as-focus-offset|The gap between a control and its focus ring.',
+  ),
+  icons: tokens(
+    '--as-icon-xs|Inside a badge or a dense cell.',
+    '--as-icon-sm|Inside a small button.',
+    '--as-icon-md|Beside text.',
+    '--as-icon-lg|Alone in a control.',
+  ),
+  motion: tokens(
+    '--as-duration-fast|Press feedback, a tooltip.',
+    '--as-duration-base|A menu or dialog opening.',
+    '--as-duration-slow|A drawer, a progress bar.',
+    '--as-ease|The default curve.',
+    '--as-ease-out|Entering and responding.',
+    '--as-ease-in-out|Moving across the screen.',
+  ),
+  charts: tokens(
+    '--as-chart-1|The first series.',
+    '--as-chart-2|The second series.',
+    '--as-chart-3|The third series.',
+    '--as-chart-4|The fourth series.',
+    '--as-chart-threshold|A threshold line.',
+    '--as-chart-grid|Grid lines.',
+    '--as-chart-axis|Axis text.',
+    '--as-chart-seq-1|The darkest step of a sequence.',
+    '--as-chart-seq-2|The middle step of a sequence.',
+    '--as-chart-seq-3|The lightest step of a sequence.',
+  ),
 } as const satisfies Record<string, readonly TokenEntry[]>;
