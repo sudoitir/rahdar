@@ -2,6 +2,7 @@ import { ActionIcon, Button, SegmentedControl, Tooltip } from '@mantine/core';
 import { IconX } from '@tabler/icons-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
+import { ICON } from '../../ui/icons.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -120,12 +121,12 @@ export function InboxView() {
                 <Tooltip label="Dismiss">
                   <ActionIcon
                     variant="subtle"
-                    color="graphite"
+
                     aria-label={`Dismiss "${item.title}"`}
                     loading={dismiss.isPending && dismiss.variables === item.id}
                     onClick={() => remove(item)}
                   >
-                    <IconX size={16} aria-hidden />
+                    <IconX size={ICON.md} aria-hidden />
                   </ActionIcon>
                 </Tooltip>
               }

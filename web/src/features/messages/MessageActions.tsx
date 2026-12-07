@@ -158,7 +158,7 @@ export function MessageActions({
         end={
           selected.size > 0 ? (
             <>
-              <Text size="xs" fw={600} role="status">
+              <Text size="xs" fw="strong" role="status">
                 {selected.size} selected
               </Text>
               {ACTIONS.map((a) => (

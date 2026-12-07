@@ -41,7 +41,7 @@ export function sessionColumns(controls: SessionControls): Column<AccountSession
       accessor: (s) => describeClient(s.userAgent),
       cell: (s) => (
         <Group gap="xs" wrap="nowrap">
-          <Text size="sm" fw={500} truncate title={s.userAgent ?? undefined}>
+          <Text size="sm" fw="medium" truncate title={s.userAgent ?? undefined}>
             {describeClient(s.userAgent)}
           </Text>
           {s.current ? <StatusBadge>This session</StatusBadge> : null}

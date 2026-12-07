@@ -161,7 +161,7 @@ function Matches({
     );
   }
   return (
-    <Stack gap={4}>
+    <Stack gap="xs">
       <Text size="sm">
         Matches {parts.map((p) => countOf(p.count, p.word, p.plural)).join(' and ')} on {cluster} now.
       </Text>

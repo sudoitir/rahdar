@@ -7,6 +7,7 @@ import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
 import type { GateVerdict } from '../../ui/capabilityGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -83,7 +84,7 @@ function ActionControl({
 }>) {
   const reasonId = useId();
   return (
-    <Stack gap={4} align="flex-start">
+    <Stack gap="xs" align="flex-start">
       <CapabilityGate verdict={gate} what={what}>
         <Button
           type="button"
@@ -336,7 +337,7 @@ function ReassignDialog({
             ) : null}
           </Group>
           {suggestion ? (
-            <Stack gap={4}>
+            <Stack gap="xs">
               <StatusBadge>{suggestion.label}</StatusBadge>
               <Text size="sm">{suggestion.note}</Text>
             </Stack>
@@ -449,7 +450,13 @@ export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
   } else if (!query.data) {
     body = <LoadingState label="Loading replica moves" blockSize="6rem" />;
   } else if (query.data.items.length === 0) {
-    body = <Text size="sm">No replica move is in progress.</Text>;
+    body = (
+      <EmptyState
+        kind="empty"
+        title="No replica moves"
+        description="No replica move is in progress. A move appears here while partitions are being reassigned."
+      />
+    );
   } else {
     body = (
       <DataTable
@@ -523,7 +530,7 @@ function CancelDialog({
               ))}
             </>
           ) : (
-            <Text size="sm">Loading the preview.</Text>
+            <LoadingState label="Loading the preview" variant="inline" />
           )}
         </Stack>
       }

@@ -117,7 +117,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior-inline: contain;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface);
   font-size: var(--mantine-font-size-sm);
@@ -149,7 +149,7 @@
   grid-template-columns: var(--as-cols);
   box-sizing: border-box;
   block-size: var(--as-row-h);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   background: var(--row-tint);
 }
 
@@ -224,14 +224,17 @@
   outline-offset: calc(-1 * var(--as-focus-offset));
 }
 
+/* The header is a label: small, strong weight and dimmed, so it reads as a label for its column and never as
+   a row. It stays in sentence case: capitals are wider, and the subscriptions table must fit every column at
+   1280 pixels (operator-ui, "A table fits a 1280-pixel window"). */
 .headCell {
   position: relative;
   /* A native th centres by default; a header starts where its cells start. */
   text-align: start;
   background: var(--as-grid-header-bg);
   color: var(--as-table-header-text);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-strong);
 }
 
 /* The figures' colour is for the figures: an end-aligned column's header keeps the header colour. */
@@ -372,8 +375,8 @@
 .sentinelEnd {
   position: absolute;
   inset-block-start: 0;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: var(--as-border-w);
+  block-size: var(--as-border-w);
   pointer-events: none;
 }
 
@@ -400,7 +403,7 @@
   max-inline-size: min(22rem, calc(100vi - var(--reveal-x) - 1rem));
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
   background: var(--as-surface-raised);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   box-shadow: var(--mantine-shadow-md);
   font-size: var(--mantine-font-size-xs);
@@ -414,7 +417,7 @@
 
 .revealCopy {
   flex-shrink: 0;
-  border: 1px solid var(--as-border-strong);
+  border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface);
   color: var(--as-text);
@@ -472,14 +475,7 @@
 /* The whole value for assistive technology, out of sight and out of the layout; a selection or a copy takes
    the visible parts, not this. */
 .middleFull {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  composes: visuallyHidden from '../a11y.module.css';
   user-select: none;
 }
 
@@ -495,7 +491,7 @@
   align-items: center;
   box-sizing: border-box;
   block-size: var(--as-row-h);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
 }
 
 .skeletonTableRow {
@@ -553,7 +549,7 @@
   block-size: var(--as-row-h);
   padding-block: 0;
   line-height: var(--mantine-line-height-sm);
-  font-weight: normal;
+  font-weight: var(--as-font-weight-regular);
   vertical-align: middle;
 }
 
@@ -605,14 +601,21 @@
 .measureCell[data-badge]::before {
   display: inline-block;
   padding-inline: var(--mantine-spacing-xs);
-  border: 1px solid transparent;
+  border: var(--as-border-w) solid transparent;
   font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
-.measureHead {
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+/* Measured as the header is drawn: the header style. It is on the sample, not on the cell, so the cell's
+   `ch` bounds stay in the body typeface like every other cell's: a cap in the header's smaller `ch` would
+   hold the track's reported width under the cap the values are given. */
+.measureHead .sortMark {
+  font-size: var(--as-font-size-xs);
+}
+
+.measureHead::before {
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-strong);
 }
 
 .mono {
@@ -642,4 +645,16 @@
   outline: var(--as-focus-ring);
   outline-offset: calc(-1 * var(--as-focus-offset));
   transition: none;
+}
+
+/* A quiet icon control: the dimmed ink, a neutral hover step, no accent until it is pressed. */
+.iconButton {
+  --ai-color: var(--as-text-dimmed);
+  --ai-hover: var(--as-row-hover);
+  --ai-hover-color: var(--as-text);
+}
+
+/* The full value of a clipped cell: a readable measure, not the width of the cell. */
+.tooltip {
+  inline-size: 20rem;
 }

@@ -33,7 +33,7 @@
 
 /* A value past its limit is stated as it is and in words; the edge and the bar only repeat it. */
 .row[data-over] .value {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-danger);
 }
 

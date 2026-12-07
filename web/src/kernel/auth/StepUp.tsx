@@ -34,7 +34,7 @@ export function StepUp({ returnTo }: Readonly<{ returnTo: string }>) {
     return (
       <Paper withBorder p="md">
         <Stack gap="xs">
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw="strong">
             Confirm it is you
           </Text>
           <Text size="sm">
@@ -51,7 +51,7 @@ export function StepUp({ returnTo }: Readonly<{ returnTo: string }>) {
   if (secondFactor) {
     return (
       <Stack gap="xs">
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           Confirm it is you
         </Text>
         <SecondFactorForm
@@ -83,7 +83,7 @@ export function StepUp({ returnTo }: Readonly<{ returnTo: string }>) {
   return (
     <form noValidate onSubmit={submit}>
       <Stack gap="xs">
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           Confirm it is you
         </Text>
         <Text size="sm" c="dimmed">

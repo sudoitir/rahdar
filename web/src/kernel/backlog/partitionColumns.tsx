@@ -29,7 +29,7 @@ export function partitionColumns(): Column<PartitionRow>[] {
       accessor: (p) => (p.lag == null ? 'Unavailable' : figure(p.lag)),
       cell: (p) =>
         p.lag == null ? (
-          <Stack gap={2} miw={0} align="flex-start">
+          <Stack gap="xxs" miw={0} align="flex-start">
             <Text size="sm">Unavailable</Text>
             {p.reason ? (
               <Text size="xs" c="dimmed">

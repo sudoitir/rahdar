@@ -19,7 +19,7 @@ export function KeyHint({ name, help }: Readonly<{ name: string; help: KeyHelp }
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="xs">
-          <Text size="sm" fw={600} ff="monospace">
+          <Text size="sm" fw="strong" ff="monospace">
             {name}
           </Text>
           <Text size="sm">{help.summary}</Text>

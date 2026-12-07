@@ -7,7 +7,7 @@
 }
 
 .row {
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 .facts {

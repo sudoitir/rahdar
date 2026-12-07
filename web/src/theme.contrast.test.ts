@@ -4,6 +4,7 @@ import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 
 import { cssVariablesResolver, theme } from './theme.ts';
+import { ICON } from './ui/icons.ts';
 
 /**
  * WCAG contrast of the semantic tokens (ADR-0158): every text token on every surface token, and every
@@ -17,6 +18,10 @@ type Scheme = 'light' | 'dark';
 
 const TEXT_MIN = 4.5;
 const NON_TEXT_MIN = 3;
+/** Two colours the eye must tell apart as different hues (accent against a tone or a chart series), in OKLab. */
+const DISTANCE_MIN = 0.12;
+/** A selected row and a hovered one differ in lightness, not in hue alone. */
+const SELECTED_APART_MIN = 1.1;
 /** Two status colours that must be told apart differ in lightness too, not in hue alone. */
 const STATUS_APART_MIN = 1.5;
 
@@ -97,6 +102,8 @@ function ratio(a: Rgba, b: Rgba): number {
 const SURFACES = [
   '--as-surface',
   '--as-surface-raised',
+  '--as-surface-sunken',
+  '--as-surface-overlay',
   '--as-grid-header-bg',
   '--as-grid-row-hover',
   '--as-code-bg',
@@ -108,7 +115,7 @@ const SURFACES = [
 
 /** Translucent surfaces: a tint is always laid over a surface, here the two a row sits on. */
 const TINTS = ['--as-selected', '--as-grid-row-fresh', '--as-code-active-line'];
-const TINTED_ON = ['--as-surface', '--as-surface-raised', '--as-code-bg'];
+const TINTED_ON = ['--as-surface', '--as-surface-raised', '--as-surface-sunken', '--as-code-bg'];
 
 const TEXT = [
   '--as-text',
@@ -126,6 +133,9 @@ const TEXT = [
   '--as-node-live',
   '--as-node-backup',
   '--as-node-unmanaged',
+  '--as-tone-info-fg',
+  '--as-tone-warning-fg',
+  '--as-tone-danger-fg',
   '--as-flow-fault',
   '--as-flow-depth',
   '--as-flow-lane',
@@ -155,7 +165,11 @@ const CODE_ON = [
 /** Marks that carry state or find the eye (focus, a control's edge, a series, an edge of the graph). */
 const NON_TEXT = [
   '--as-accent',
+  '--as-accent-fill',
   '--as-border-strong',
+  '--as-tone-info-fg',
+  '--as-tone-warning-fg',
+  '--as-tone-danger-fg',
   '--as-node-split-brain',
   '--as-node-down',
   '--as-axis-broken',
@@ -175,13 +189,56 @@ const NON_TEXT = [
 const NON_TEXT_ON = [
   '--as-surface',
   '--as-surface-raised',
+  '--as-surface-sunken',
   '--as-canvas-sunken',
   '--as-graph-node-bg',
   '--as-flow-node-bg',
 ];
 
 /** What a filled control sits on: the page, a raised surface and a header. */
-const FILL_ON = ['--as-surface', '--as-surface-raised', '--as-grid-header-bg'];
+const FILL_ON = [
+  '--as-surface',
+  '--as-surface-raised',
+  '--as-surface-sunken',
+  '--as-surface-overlay',
+  '--as-grid-header-bg',
+];
+
+/** The tones, as text on their own tinted background. */
+const TONES = ['info', 'warning', 'danger'];
+/** Every colour the accent must stay a distinct hue from: the tones' text and every chart series. */
+const DISTINCT_FROM_ACCENT = [
+  ...TONES.map((tone) => `--as-tone-${tone}-fg`),
+  '--as-chart-1',
+  '--as-chart-2',
+  '--as-chart-3',
+  '--as-chart-4',
+  '--as-chart-seq-1',
+  '--as-chart-seq-2',
+  '--as-chart-seq-3',
+];
+
+/** OKLab, from sRGB 0-255 (Ottosson). */
+function oklab([r, g, b]: Rgba): [number, number, number] {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const [lr, lg, lb] = [lin(r), lin(g), lin(b)];
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function distance(a: Rgba, b: Rgba): number {
+  const [x, y] = [oklab(a), oklab(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
 
 /** What a table can lay under a strong border: a surface, a hovered row, and the selected and fresh tints. */
 const ROW_TINTS = ['--as-selected', '--as-grid-row-fresh'];
@@ -242,8 +299,9 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
     const white: Rgba = [255, 255, 255, 1];
     const black: Rgba = [0, 0, 0, 1];
     const failures: string[] = [];
-    for (const name of ['cobalt', 'amber', 'signal']) {
-      for (const step of [fillShade, fillShade + 1]) {
+    for (const name of ['iris', 'amber', 'signal']) {
+      // Iris lifts on hover (step 5, see the theme's variantColorResolver); the others take the next step.
+      for (const step of [fillShade, name === 'iris' ? fillShade - 1 : fillShade + 1]) {
         const fill = parse(mantine.colors[name][step]);
         // What `autoContrast` does: black on a light fill, white on a dark one.
         const label = luminance(fill) > (theme.luminanceThreshold ?? 0.3) ? black : white;
@@ -257,11 +315,11 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
   it(`gives the primary fill ${NON_TEXT_MIN}:1 against the surfaces it sits on, resting and hovered`, () => {
     const fillShade = theme.primaryShade as number;
     const failures: string[] = [];
-    for (const step of [fillShade, fillShade + 1]) {
-      const fill = parse(mantine.colors.cobalt[step]);
+    for (const step of [fillShade, fillShade - 1]) {
+      const fill = parse(mantine.colors.iris[step]);
       for (const name of FILL_ON) {
         const r = ratio(fill, all.get(name) as Rgba);
-        if (r < NON_TEXT_MIN) failures.push(`cobalt-${step} on ${name}: ${r.toFixed(2)}:1`);
+        if (r < NON_TEXT_MIN) failures.push(`iris-${step} on ${name}: ${r.toFixed(2)}:1`);
       }
     }
     expect(failures).toEqual([]);
@@ -270,6 +328,33 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
   it(`keeps warning and danger ${STATUS_APART_MIN}:1 apart in lightness`, () => {
     const r = ratio(parse(value(vars, '--as-warning')), parse(value(vars, '--as-danger')));
     expect(r).toBeGreaterThanOrEqual(STATUS_APART_MIN);
+  });
+
+  it(`gives every tone's text ${TEXT_MIN}:1 on its own background`, () => {
+    const failures: string[] = [];
+    for (const tone of TONES) {
+      const fg = parse(value(vars, `--as-tone-${tone}-fg`));
+      const bg = parse(value(vars, `--as-tone-${tone}-bg`));
+      const r = ratio(fg, bg);
+      if (r < TEXT_MIN) failures.push(`${tone}: ${r.toFixed(2)}:1`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('keeps the hairline decorative (under 3:1) and the strong edge a boundary (3:1)', () => {
+    const page = all.get('--as-surface') as Rgba;
+    expect(ratio(parse(value(vars, '--as-border')), page)).toBeLessThan(NON_TEXT_MIN);
+    expect(ratio(parse(value(vars, '--as-border-strong')), page)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  });
+
+  it(`tells a selected row from a hovered one by lightness (${SELECTED_APART_MIN}:1)`, () => {
+    const hover = parse(value(vars, '--as-row-hover'));
+    const failures: string[] = [];
+    for (const under of ['--as-surface', '--as-surface-raised']) {
+      const r = ratio(all.get(`--as-selected over ${under}`) as Rgba, hover);
+      if (r < SELECTED_APART_MIN) failures.push(`selected over ${under} vs hover: ${r.toFixed(2)}:1`);
+    }
+    expect(failures).toEqual([]);
   });
 
   it(`gives the range picker's selected segment its label at ${TEXT_MIN}:1 and its edge ${NON_TEXT_MIN}:1`, () => {
@@ -289,7 +374,52 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
   });
 });
 
+describe('the accent', () => {
+  it('has a fill and a hover inside the luminance band that carries a white label and 3:1 on every surface', () => {
+    // The band's floor is set by the lightest dark surface the fill sits on, its ceiling by autoContrast.
+    const dark = schemeVars('dark');
+    const lightest = Math.max(...FILL_ON.map((name) => luminance(parse(value(dark, name)))));
+    const floor = NON_TEXT_MIN * (lightest + 0.05) - 0.05;
+    const ceiling = theme.luminanceThreshold ?? 0.3;
+    const shade = theme.primaryShade as number;
+    for (const step of [shade, shade - 1]) {
+      const l = luminance(parse(mantine.colors.iris[step]));
+      expect(l, `iris-${step}`).toBeGreaterThanOrEqual(floor);
+      expect(l, `iris-${step}`).toBeLessThanOrEqual(ceiling);
+    }
+  });
+
+  it('lifts on hover: the hover is lighter than the fill, not darker', () => {
+    const shade = theme.primaryShade as number;
+    expect(luminance(parse(mantine.colors.iris[shade - 1]))).toBeGreaterThan(
+      luminance(parse(mantine.colors.iris[shade])),
+    );
+  });
+
+  it(`stays ${DISTANCE_MIN} apart in OKLab from every tone and chart colour, fill and text, in both schemes`, () => {
+    const failures: string[] = [];
+    for (const scheme of ['light', 'dark'] as const) {
+      const vars = schemeVars(scheme);
+      for (const accent of ['--as-accent-fill', '--as-link']) {
+        const a = parse(value(vars, accent));
+        for (const other of DISTINCT_FROM_ACCENT) {
+          const d = distance(a, parse(value(vars, other)));
+          if (d < DISTANCE_MIN) failures.push(`${scheme} ${accent} vs ${other}: ${d.toFixed(3)}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
 describe('the token layer', () => {
+  it('mirrors the icon sizes of ui/icons.ts in --as-icon-*', () => {
+    const root = declarations(':root');
+    for (const [name, px] of Object.entries(ICON)) {
+      expect(root[`--as-icon-${name}`]).toBe(`${px / 16}rem`);
+    }
+  });
+
   it('keeps every chart series off the accent', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const vars = schemeVars(scheme);

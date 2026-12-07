@@ -3,6 +3,7 @@ import { ActionIcon, Anchor, Button, Indicator, Popover, Tooltip, VisuallyHidden
 import { IconBell } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
+import { ICON } from '../../ui/icons.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -89,7 +90,7 @@ export function InboxBell() {
       {/* The badge sits outside the popover, so the popover's target, which carries its expanded state, is the button. */}
       <Indicator
         inline
-        size={16}
+        size={ICON.md}
         offset={4}
         disabled={unread === 0}
         label={<span aria-hidden>{unreadLabel(count.data)}</span>}
@@ -97,8 +98,8 @@ export function InboxBell() {
         <Popover opened={opened} onChange={setOpened} position="bottom-end" trapFocus returnFocus>
           <Popover.Target>
             <Tooltip label="Notifications" position="bottom" disabled={opened}>
-              <ActionIcon variant="subtle" color="graphite" aria-label={name} onClick={() => setOpened((o) => !o)}>
-                <IconBell size={18} stroke={1.5} aria-hidden />
+              <ActionIcon variant="subtle" aria-label={name} onClick={() => setOpened((o) => !o)}>
+                <IconBell size={ICON.lg} stroke={1.5} aria-hidden />
               </ActionIcon>
             </Tooltip>
           </Popover.Target>

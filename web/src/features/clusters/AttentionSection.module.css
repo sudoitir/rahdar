@@ -12,12 +12,12 @@
   align-items: baseline;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   padding-block: var(--mantine-spacing-xs);
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   font-size: var(--mantine-font-size-sm);
 }
 
 .subject {
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .words {

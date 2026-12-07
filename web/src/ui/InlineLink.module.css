@@ -5,7 +5,7 @@
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--as-border-strong);
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--as-border-w);
   text-underline-offset: 0.1875rem;
 }
 

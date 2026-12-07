@@ -56,7 +56,7 @@ function DiscardPrompt({ onKeep, onDiscard }: Readonly<{ onKeep: () => void; onD
           <Button ref={keep} variant="default" onClick={onKeep}>
             Keep editing
           </Button>
-          <Button color="signal" onClick={onDiscard}>
+          <Button variant="danger" onClick={onDiscard}>
             Discard changes
           </Button>
         </DialogActions>

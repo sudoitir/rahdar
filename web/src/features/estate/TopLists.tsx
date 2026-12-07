@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Text } from '@mantine/core';
 
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import { BacklogCell } from '../../ui/BacklogCell.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -55,7 +56,11 @@ export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview;
         linkLabel="Open subscriptions"
       >
         {topBacklogs.items.length === 0 ? (
-          <Text size="sm">No subscription has messages waiting.{incomplete}</Text>
+          <EmptyState
+            kind="empty"
+            title="No backlog"
+            description={`No subscription has messages waiting.${incomplete}`}
+          />
         ) : (
           <ul className={classes.list}>
             {topBacklogs.items.map((item) => (
@@ -82,9 +87,13 @@ export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview;
         linkLabel="Open subscriptions"
       >
         {!overview.consumerHealthEnabled ? (
-          <Text size="sm">Consumer health is turned off in this installation.</Text>
+          <EmptyState
+            kind="empty"
+            title="Consumer health is off"
+            description="Consumer health is turned off in this installation."
+          />
         ) : stalled.items.length === 0 ? (
-          <Text size="sm">No subscription is stalled.{incomplete}</Text>
+          <EmptyState kind="empty" title="Nothing stalled" description={`No subscription is stalled.${incomplete}`} />
         ) : (
           <ul className={classes.list}>
             {stalled.items.map((item) => (

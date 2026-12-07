@@ -4,7 +4,7 @@
 .bar {
   padding-block: 0.4rem;
   padding-inline: 0.6rem;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);
 }
@@ -12,7 +12,7 @@
 .detail {
   padding-block-start: 0.5rem;
   margin-block-start: 0.5rem;
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 .statements {

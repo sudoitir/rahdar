@@ -95,7 +95,7 @@ export function NodeSplitCharts({
           const acked = latest(series(node, 'openbroker.acknowledged'));
           return (
             <section key={node.nodeId} className={classes.node} aria-label={`History on ${node.nodeName}`}>
-              <Text size="sm" fw={600}>
+              <Text size="sm" fw="strong">
                 {node.nodeName}
               </Text>
               {!node.sampled ? (
@@ -109,7 +109,7 @@ export function NodeSplitCharts({
                     {added === null ? 'unknown' : `${formatRate(added)} msg/s`} · out{' '}
                     {acked === null ? 'unknown' : `${formatRate(acked)} msg/s`}
                   </Text>
-                  <Text size="xs" fw={600} c="dimmed">
+                  <Text size="xs" fw="strong" c="dimmed">
                     Depth, messages
                   </Text>
                   <CompositeChart
@@ -119,7 +119,7 @@ export function NodeSplitCharts({
                     yAxisProps={{ ...yAxisProps(), domain: [0, depthMax] }}
                     series={[{ name: 'depth', label: 'Depth (avg)', color: 'var(--as-chart-1)', type: 'line' }]}
                   />
-                  <Text size="xs" fw={600} c="dimmed">
+                  <Text size="xs" fw="strong" c="dimmed">
                     Added and acked, msg/s
                   </Text>
                   <CompositeChart

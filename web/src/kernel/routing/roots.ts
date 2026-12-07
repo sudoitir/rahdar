@@ -8,6 +8,7 @@ import { ClusterLayout } from '../shell/ClusterLayout.tsx';
 import { FeatureGate } from '../shell/FeatureGate.tsx';
 import { HomeView } from '../shell/HomeView.tsx';
 import { RootLayout } from '../shell/RootLayout.tsx';
+import { parseGallerySearch } from '../../ui/gallery/registry.ts';
 import { keepScalarParams } from './search.ts';
 
 /** The root every page renders inside: the shell. A feature's `routes.root` are its children. */
@@ -70,6 +71,17 @@ const accountRoute = createRoute({
   component: lazyRouteComponent(() => import('../shell/AccountView.tsx'), 'AccountView'),
 });
 
+/**
+ * The design system shown in the product (ADR-0249), open to every signed-in user: it holds no data. `part` and `state`
+ * are the part and its state, validated against the gallery's own list, so an unknown one falls back to the first.
+ */
+const designSystemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'design-system',
+  component: lazyRouteComponent(() => import('../shell/DesignSystemView.tsx'), 'DesignSystemView'),
+  validateSearch: parseGallerySearch,
+});
+
 /** The signed-in user's notices; `filter=unread` narrows them to the unread ones. */
 const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -117,6 +129,7 @@ export const shellRoutes = [
   loginRoute,
   adminRoute,
   accountRoute,
+  designSystemRoute,
   inboxRoute,
   approvalsRoute,
   approvalRoute,

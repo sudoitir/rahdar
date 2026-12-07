@@ -36,9 +36,9 @@
   inline-size: 1.5rem;
   block-size: 1.5rem;
   border-radius: var(--mantine-radius-sm);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   flex: none;
 }
 

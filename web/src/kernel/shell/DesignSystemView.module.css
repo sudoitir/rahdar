@@ -1,0 +1,39 @@
+/* The design-system page: a list of parts beside the one shown. Every value is a token. */
+
+.layout {
+  display: grid;
+  grid-template-columns: var(--as-nav-w) minmax(0, 1fr);
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--as-nav-group-gap);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  min-inline-size: 0;
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+}
+
+.frame {
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-lg);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface);
+}

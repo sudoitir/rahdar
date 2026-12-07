@@ -23,7 +23,8 @@
   min-block-size: calc(var(--mantine-font-size-xl) * var(--mantine-line-height-xl));
   margin: 0;
   font-size: var(--mantine-font-size-xl);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-display);
+  letter-spacing: var(--as-tracking-tight);
   font-variant-numeric: tabular-nums;
   line-height: var(--mantine-line-height-xl);
   overflow-wrap: anywhere;
@@ -32,7 +33,7 @@
 .unit {
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-sm);
-  font-weight: 400;
+  font-weight: var(--as-font-weight-regular);
 }
 
 .unavailable {

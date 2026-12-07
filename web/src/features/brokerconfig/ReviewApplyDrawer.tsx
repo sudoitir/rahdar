@@ -552,7 +552,7 @@ function HazardList({
       {hazards.map((h) => (
         <div key={h.id} className={classes.hazard} data-class={h.hazardClass}>
           <Text size="sm">
-            <Text component="span" size="sm" fw={600}>
+            <Text component="span" size="sm" fw="strong">
               {hazardClassWords(h.hazardClass)}
             </Text>{' '}
             · {h.nodeName} · {wireSectionLabel(h.section)} {h.key} — {h.message}

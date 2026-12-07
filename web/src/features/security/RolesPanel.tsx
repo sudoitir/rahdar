@@ -346,8 +346,8 @@ function RoleComparison({ a, b }: Readonly<{ a: RoleView | undefined; b: RoleVie
         { name: a.name, only: diff.onlyA },
         { name: b.name, only: diff.onlyB },
       ].map((side) => (
-        <Stack key={side.name} gap={4}>
-          <Text size="sm" fw={500}>
+        <Stack key={side.name} gap="xs">
+          <Text size="sm" fw="medium">
             Only in {side.name} ({side.only.length})
           </Text>
           {side.only.length === 0 ? (

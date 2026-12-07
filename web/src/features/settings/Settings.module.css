@@ -34,8 +34,8 @@
   align-items: start;
   padding-block: var(--mantine-spacing-sm) 0;
   padding-inline-start: var(--mantine-spacing-sm);
-  border-block-start: 1px solid var(--as-border);
-  border-inline-start: 2px solid transparent;
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  border-inline-start: var(--as-border-w-strong) solid transparent;
 }
 
 .setting:first-child {
@@ -59,7 +59,7 @@
   align-self: center;
   margin: 0;
   padding-inline-start: 0;
-  font-weight: 500;
+  font-weight: var(--as-font-weight-medium);
 }
 
 .fieldHint {
@@ -172,7 +172,7 @@
   gap: var(--mantine-spacing-sm);
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   background: var(--as-surface-raised);
-  border: 1px solid var(--as-border-strong);
+  border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
   box-shadow: var(--mantine-shadow-md);
 }
@@ -192,16 +192,6 @@
 /* A field that takes focus scrolls clear of the footer, so the bar never hides it (WCAG 2.4.11). */
 .settings :focus {
   scroll-margin-block-end: 8rem;
-}
-
-/* A fault the operator must read first: a hairline in the danger token around words that state it. */
-.fault {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  padding: var(--mantine-spacing-md);
-  border: 1px solid var(--as-danger);
-  border-radius: var(--mantine-radius-md);
 }
 
 /* The display preferences stay a readable width instead of stretching across the page. */

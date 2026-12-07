@@ -145,7 +145,8 @@ update signed by a different trusted key is allowed, but the installer must conf
   ```
 - **In the UI, import from `@rahdar/plugin-sdk`, `@mantine/core`, `@mantine/hooks`, React and TanStack
   only** — Rahdar shares those with your bundle, and the build refuses anything else from Mantine. Show
-  notifications with the SDK's `notify`.
+  notifications with the SDK's `notify`. Style with the SDK's design tokens (`tokens`, `cssVar`) and size icons with
+  `ICON`, never a raw colour or pixel value; the page follows Rahdar's colour scheme and identity that way.
 - **Never turn a string into markup or script.** Rahdar's page refuses `innerHTML`, `outerHTML`,
   `insertAdjacentHTML`, `document.write`, `eval`, `new Worker(url)` and inline event attributes, and
   `javascript:` is not a link. Render with React, and keep a library that sets raw HTML out of the bundle.

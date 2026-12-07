@@ -298,7 +298,7 @@ export function TransferRunLog({ clusterId, run }: Readonly<{ clusterId: string;
       <Section title="State">
         {/* Only the state is announced; the figures change every batch and would drown it out. */}
         <div role="status" aria-live="polite" aria-label="Copy state">
-          <Text size="sm" fw={600} c={toneColor(state.tone)}>
+          <Text size="sm" fw="strong" c={toneColor(state.tone)}>
             {sentence(run)}
           </Text>
         </div>

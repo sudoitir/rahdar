@@ -4,6 +4,7 @@ import { estateAccess, estateNavGroups } from '../nav/estateNav.ts';
 import { NavGroup } from './NavGroup.tsx';
 import { NavItem } from './NavItem.tsx';
 import styles from './ClusterViewNav.module.css';
+import { ICON } from '../../ui/icons.ts';
 
 /**
  * The estate's navigation (ADR-0235): the sidebar on every page that is not about one cluster. The shell's own
@@ -29,7 +30,7 @@ export function EstateNav({ collapsed }: Readonly<{ collapsed: boolean }>) {
                 exact={item.path === ''}
                 label={item.label}
                 collapsed={collapsed}
-                leading={<item.icon size={18} stroke={1.5} />}
+                leading={<item.icon size={ICON.lg} stroke={1.5} />}
                 trailing={item.Badge ? <item.Badge /> : undefined}
                 disabledReason={disabledReason}
               />

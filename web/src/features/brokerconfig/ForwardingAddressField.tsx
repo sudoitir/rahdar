@@ -171,7 +171,7 @@ export function ForwardingAddressField({
             ))}
             {typed && !exact ? (
               <Combobox.Option value={CREATE} disabled={addressProblem !== null}>
-                <Text size="sm" fw={500}>
+                <Text size="sm" fw="medium">
                   Create queue “{typed}”…
                 </Text>
                 <Text size="xs" c="dimmed">
@@ -193,7 +193,7 @@ export function ForwardingAddressField({
           onKeyDown={onSectionKeyDown}
         >
           <Stack gap="sm">
-            <Text size="sm" fw={600}>
+            <Text size="sm" fw="strong">
               New queue on address {creating}
             </Text>
             <TextInput label="Queue name" {...queue.getInputProps('queueName')} required />

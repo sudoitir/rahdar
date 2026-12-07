@@ -6,7 +6,7 @@
 
 .frame {
   position: relative;
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   overflow: hidden;
   background: var(--as-canvas-sunken);
@@ -85,7 +85,7 @@
   align-items: flex-start;
   gap: 0;
   /* A box is a control, so its edge is the strong one: 3:1 against the canvas. */
-  border: 1px solid var(--as-border-strong);
+  border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface-raised);
   box-shadow: var(--as-elevation-1);
@@ -138,10 +138,10 @@
 
 .state {
   padding-inline: var(--mantine-spacing-xs);
-  border: 1px solid currentColor;
+  border: var(--as-border-w) solid currentColor;
   border-radius: var(--mantine-radius-xl);
   line-height: var(--mantine-line-height-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .node[data-state='error'] .state {
@@ -162,7 +162,7 @@
 
 .label {
   font-size: var(--mantine-font-size-sm);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   line-height: var(--mantine-line-height-sm);
 }
 
@@ -186,7 +186,7 @@
 .chip {
   max-inline-size: 12.5rem;
   padding-inline: var(--mantine-spacing-xs);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-xl);
   background: var(--as-surface-raised);
   color: var(--as-text-dimmed);
@@ -205,8 +205,8 @@
 
 .live {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: var(--as-border-w);
+  block-size: var(--as-border-w);
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;

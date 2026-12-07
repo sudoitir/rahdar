@@ -40,7 +40,7 @@ export function ApplyTimeline({ progress }: Readonly<{ progress: ApplyProgress[]
         return (
           <Stack key={p.nodeId} gap="xs">
             <Group gap="sm" align="center">
-              <Text size="sm" fw={600} component="span">
+              <Text size="sm" fw="strong" component="span">
                 {p.nodeName}
                 {p.canary ? ' (canary)' : ''}
               </Text>

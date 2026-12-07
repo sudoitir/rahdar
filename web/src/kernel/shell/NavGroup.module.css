@@ -2,7 +2,7 @@
   margin-block-start: var(--as-nav-group-gap);
 }
 
-/* On the same start edge as the rows under it: both use the nav's inline padding. Quiet, small, and
+/* On the same start edge as the rows under it: both use the nav's inline padding. The eyebrow style: quiet, small, medium weight, tracked, and
    uppercase, so it reads as a label for the group and never as a row. */
 .heading {
   display: block;
@@ -10,8 +10,8 @@
   padding-block: var(--mantine-spacing-xs);
   padding-inline: var(--as-nav-pad-inline);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: var(--as-font-weight-medium);
+  letter-spacing: var(--as-tracking-label);
   text-transform: uppercase;
   color: var(--as-text-dimmed);
 }
@@ -38,5 +38,5 @@
   position: absolute;
   inset-inline: var(--mantine-spacing-sm);
   inset-block-start: 50%;
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }

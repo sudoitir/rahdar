@@ -9,6 +9,7 @@ import {
   NumberInput,
   Select,
   Stack,
+  Input,
   Text,
   Textarea,
   TextInput,
@@ -298,11 +299,7 @@ function HeadersEditor({ form }: Readonly<{ form: Form }>) {
             No headers. A header is a named value that travels with the record.
           </Text>
         ) : null}
-        {form.errors.headers ? (
-          <Text size="sm" c="red" role="alert">
-            {form.errors.headers}
-          </Text>
-        ) : null}
+        {form.errors.headers ? <Input.Error role="alert">{form.errors.headers}</Input.Error> : null}
         {form.values.headers.map((h, i) => (
           <FieldRow key={h.id}>
             <TextInput label="Name" size="xs" {...form.getInputProps(`headers.${i}.name`)} />
@@ -549,7 +546,7 @@ export function ProduceRecord({
                   Preview
                 </Button>
               </Group>
-              <Stack gap={4} align="flex-end">
+              <Stack gap="xs" align="flex-end">
                 <HoldToConfirm
                   tone="default"
                   label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}

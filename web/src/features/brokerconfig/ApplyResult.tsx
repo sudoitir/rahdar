@@ -217,7 +217,7 @@ export function ApplyResult({
             return (
               <Accordion.Item value={node.nodeId} key={node.nodeId}>
                 <Accordion.Control>
-                  <Text size="sm" fw={600} component="span">
+                  <Text size="sm" fw="strong" component="span">
                     {node.nodeName}
                     {node.canary ? ' — canary' : ''}
                   </Text>{' '}

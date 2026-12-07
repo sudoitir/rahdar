@@ -47,7 +47,7 @@ export function MyRequests() {
                 <Anchor component={Link} to={approvalPath(item.id)} size="sm">
                   {item.summary}
                 </Anchor>
-                <Group gap="xs" mt={4} wrap="wrap">
+                <Group gap="xs" mt="xs" wrap="wrap">
                   <StatusBadge tone={state.tone}>{state.word}</StatusBadge>
                   <Text size="xs" c="dimmed">
                     Requested <Ago at={item.requestedAt} now={now} />

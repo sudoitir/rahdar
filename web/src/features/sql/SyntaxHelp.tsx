@@ -125,9 +125,9 @@ export function SyntaxHelp({
 
         <Section title="Examples" headingLevel={3}>
           {EXAMPLES.map((example) => (
-            <Stack key={example.title} gap={4}>
+            <Stack key={example.title} gap="xs">
               <Group justify="space-between" align="flex-start" wrap="nowrap">
-                <Text size="sm" fw={600}>
+                <Text size="sm" fw="strong">
                   {example.title}
                 </Text>
                 <Button

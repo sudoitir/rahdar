@@ -1,0 +1,597 @@
+/**
+ * Every shared part the design-system page shows, and the states each can reach (ADR-0249). This is data and
+ * nothing else, so the page, its tests and the screenshot sweep (`scripts/sweep/designSystem.ts`, which runs in
+ * Node) all read one list: it imports nothing. The elements live in `demos.tsx` (parts that need only `ui/`)
+ * and `kernel/shell/DesignSystemViewParts.tsx` (the shell's own parts), typed against this list, so a state
+ * without a demo does not compile. `designSystem.test.ts` fails when a shared component has no entry here.
+ */
+
+export interface GalleryState {
+  /** The `?state=` value: lower-case words joined by hyphens. */
+  readonly id: string;
+  readonly label: string;
+  /**
+   * The state shows a spinner, a skeleton or an `aria-busy` control on purpose, so the sweep does not wait for the
+   * page to stop reporting that it is busy; it still checks the capture for axe, overflow and layout shift.
+   */
+  readonly busy?: true;
+}
+
+export interface GalleryPart {
+  /** The `?part=` value. */
+  readonly id: string;
+  readonly title: string;
+  readonly group: GalleryGroup;
+  /** `ui` parts are demonstrated from `ui/gallery`; `shell` parts need the shell's own components. */
+  readonly source: 'ui' | 'shell';
+  /** The component exports of `ui/` and the SDK this entry shows. */
+  readonly covers: readonly string[];
+  /** The rule the part carries, in a sentence. */
+  readonly rule: string;
+  readonly states: readonly GalleryState[];
+}
+
+export const GALLERY_GROUPS = [
+  'Foundations',
+  'Controls',
+  'Page structure',
+  'Data',
+  'Feedback',
+  'Safety',
+  'Shell',
+] as const;
+export type GalleryGroup = (typeof GALLERY_GROUPS)[number];
+
+type StateIdOf<Row extends string> = Row extends `${infer Id}|${string}` ? Id : never;
+
+/** One state per string: `id|Label`, with `|busy` after it for a state that shows a spinner on purpose. */
+function states<const Rows extends readonly string[]>(
+  ...rows: Rows
+): readonly { readonly id: StateIdOf<Rows[number]>; readonly label: string; readonly busy?: true }[] {
+  return rows.map((row) => {
+    const [id = '', label = '', busy] = row.split('|');
+    return (busy === 'busy' ? { id, label, busy: true } : { id, label }) as {
+      id: StateIdOf<Rows[number]>;
+      label: string;
+      busy?: true;
+    };
+  });
+}
+
+/** One token per string: `--as-name|What it is for`. */
+function tokens(...rows: readonly string[]): readonly TokenEntry[] {
+  return rows.map((row) => {
+    const [name = '', use = ''] = row.split('|');
+    return { name, use };
+  });
+}
+
+/** An entry of the list, with its ids kept as literals so a demo without a state does not compile. */
+function part<
+  const Id extends string,
+  const Group extends GalleryGroup,
+  const Source extends GalleryPart['source'],
+  const Covers extends readonly string[],
+  const States extends readonly GalleryState[],
+>(id: Id, title: string, group: Group, source: Source, covers: Covers, rule: string, partStates: States) {
+  return { id, title, group, source, covers, rule, states: partStates };
+}
+
+export const GALLERY = [
+  part(
+    'tokens',
+    'Tokens',
+    'Foundations',
+    'ui',
+    [],
+    'Every value comes from the theme: components reference a token and never carry a colour, length, weight or icon size of their own.',
+    states(
+      'colour-ramps|Colour ramps',
+      'surfaces|Surfaces and text',
+      'tones|Status tones',
+      'type|Type scale and weights',
+      'spacing|Spacing',
+      'edges|Radius, borders and elevation',
+      'icons|Icon sizes',
+      'motion|Motion',
+      'charts|Chart colours',
+    ),
+  ),
+  part(
+    'buttons',
+    'Buttons',
+    'Controls',
+    'ui',
+    [],
+    'One primary per view; the danger variant names a destructive action and is never the only mark of one, because the label says it.',
+    states('variants|Variants', 'sizes|Sizes', 'disabled-and-loading|Disabled and loading|busy'),
+  ),
+  part(
+    'inputs',
+    'Inputs',
+    'Controls',
+    'ui',
+    [],
+    'Every field has a visible label and a reserved message line, so an error never moves the form.',
+    states('default|Default', 'with-error|With an error', 'disabled|Disabled', 'choices|Choice controls'),
+  ),
+  part(
+    'field-row',
+    'FieldRow',
+    'Controls',
+    'ui',
+    ['FieldRow'],
+    'Fields that belong on one line keep their input boxes aligned whatever their labels or messages hold.',
+    states('default|Default', 'with-error|With an error'),
+  ),
+  part(
+    'kind-field',
+    'KindField',
+    'Controls',
+    'ui',
+    ['KindField'],
+    'A choice among a few kinds, with a visible label like every other field.',
+    states('default|Default', 'disabled|Disabled'),
+  ),
+  part(
+    'page',
+    'Page',
+    'Page structure',
+    'ui',
+    ['Page'],
+    'The frame of a page: its parts in one column, spaced by the spacing scale.',
+    states('default|Default'),
+  ),
+  part(
+    'page-header',
+    'PageHeader',
+    'Page structure',
+    'ui',
+    ['PageHeader'],
+    'The page has exactly one h1, with its meta, description and actions around it.',
+    states('default|Title and description', 'meta-and-actions|Meta and actions'),
+  ),
+  part(
+    'page-header-breadcrumb',
+    'PageHeader with breadcrumb',
+    'Page structure',
+    'shell',
+    [],
+    'The shell draws the trail above the h1; the last crumb is the current page.',
+    states('default|Default'),
+  ),
+  part(
+    'section',
+    'Section',
+    'Page structure',
+    'ui',
+    ['Section'],
+    'A titled region named by its heading; h2 by default, h3 inside another section.',
+    states('plain|Plain', 'card|Card', 'nested|Nested (h3)', 'with-actions|With actions'),
+  ),
+  part(
+    'toolbar',
+    'Toolbar',
+    'Page structure',
+    'ui',
+    ['Toolbar'],
+    'The row of controls above a view, labelled; arrow navigation only for a row of several controls.',
+    states('default|Default', 'arrow-navigation|Arrow navigation'),
+  ),
+  part(
+    'description-list',
+    'DescriptionList',
+    'Page structure',
+    'ui',
+    ['DescriptionList'],
+    'Terms and values in a native description list, never a two-column key and value table.',
+    states('default|Default', 'with-hint|With hints', 'two-columns|Two columns', 'one-line|One line'),
+  ),
+  part(
+    'list-rows',
+    'Rows and Row',
+    'Page structure',
+    'ui',
+    ['Rows', 'Row'],
+    'A named list of things, each with its facts and its action at the inline end.',
+    states('default|Default', 'bounded|Bounded'),
+  ),
+  part(
+    'stat',
+    'Stat',
+    'Data',
+    'ui',
+    ['Stat'],
+    'A labelled figure; an absent number says Unavailable and why, and never reads as zero.',
+    states(
+      'default|Default',
+      'with-unit|With a unit',
+      'zero|A real zero',
+      'unavailable|Unavailable',
+      'loading|Loading|busy',
+    ),
+  ),
+  part(
+    'status-badge',
+    'StatusBadge',
+    'Data',
+    'ui',
+    ['StatusBadge'],
+    'A state in words; the tone only emphasises it, and quiet states stay quiet.',
+    states('tones|Tones'),
+  ),
+  part(
+    'backlog-cell',
+    'BacklogCell',
+    'Data',
+    'ui',
+    ['BacklogCell'],
+    'A backlog figure says whether it is exact, an estimate or unavailable, and never shows an unknown as 0.',
+    states('exact|Exact', 'estimate|Estimate', 'unavailable|Unavailable'),
+  ),
+  part(
+    'redacted-value',
+    'Governed values',
+    'Data',
+    'ui',
+    ['RedactionMarks', 'GovernedValue', 'WithheldNotice'],
+    'A masked, dropped or revealed value says so in words and an icon; the value never reaches an attribute.',
+    states('masked|Masked', 'dropped|Dropped', 'shown|Shown by grant', 'withheld|Withheld'),
+  ),
+  part(
+    'data-table',
+    'DataTable',
+    'Data',
+    'ui',
+    ['DataTable'],
+    'One table, as a grid or a static table, with its loading, empty, filtered-empty and error states in place of its rows.',
+    states(
+      'grid|Grid',
+      'grid-loading|Grid, loading|busy',
+      'grid-empty|Grid, empty',
+      'grid-filtered-empty|Grid, filtered empty',
+      'grid-error|Grid, error',
+      'static|Static',
+      'static-empty|Static, empty',
+    ),
+  ),
+  part(
+    'pager',
+    'Pager',
+    'Data',
+    'ui',
+    ['Pager'],
+    'Previous and Next over a server page, with the position stated even on a single page.',
+    states('first-page|First page', 'middle-page|Middle page', 'single-page|Single page', 'empty|Empty'),
+  ),
+  part(
+    'node-outcome-summary',
+    'NodeOutcomeSummary',
+    'Data',
+    'ui',
+    ['NodeOutcomeSummary', 'OutcomeSummary'],
+    'A cluster-wide result as one object: the verdict first, then every node in words.',
+    states('preview|Preview', 'partial|Partially applied', 'failed|Failed'),
+  ),
+  part(
+    'code-editor',
+    'CodeEditor',
+    'Data',
+    'ui',
+    ['CodeEditor'],
+    'A labelled editor with diagnostics read out; without onChange it is read-only.',
+    states('yaml|YAML', 'json-diagnostics|JSON with diagnostics', 'read-only|Read-only'),
+  ),
+  part(
+    'diagram-view',
+    'DiagramView',
+    'Data',
+    'ui',
+    ['DiagramView'],
+    'A diagram named for assistive technology, whose node states are said in words and colour.',
+    states('default|Default', 'node-states|Node states', 'selected|Selected node'),
+  ),
+  part(
+    'empty-state',
+    'EmptyState',
+    'Feedback',
+    'ui',
+    ['EmptyState'],
+    'Says what the resource is, why there are none and what to do next; never a bare "No data".',
+    states('empty|Empty', 'filtered-empty|Filtered empty', 'unreachable|Unreachable nodes'),
+  ),
+  part(
+    'error-state',
+    'ErrorState',
+    'Feedback',
+    'ui',
+    ['ErrorState'],
+    'Names the cause and the next step; announced as an alert; Retry only where trying again can help.',
+    states('block|Block', 'inline|Inline', 'fields|Validation fields', 'no-retry|No retry'),
+  ),
+  part(
+    'loading-state',
+    'LoadingState',
+    'Feedback',
+    'ui',
+    ['LoadingState'],
+    'Reserves the size of what will arrive and names what is loading; never a bare spinner.',
+    states('block|Block|busy', 'inline|Inline|busy'),
+  ),
+  part(
+    'notice',
+    'Notice',
+    'Feedback',
+    'ui',
+    ['Notice'],
+    'A fact to read before going on, titled in words; danger is an alert, every other tone a status.',
+    states('neutral|Neutral', 'info|Info', 'warning|Warning', 'danger|Danger', 'with-action|With an action'),
+  ),
+  part(
+    'identity-basis-note',
+    'IdentityBasisNote',
+    'Feedback',
+    'ui',
+    ['IdentityBasisNote'],
+    'Tells a confirmation that a recreated resource cannot be told apart.',
+    states('configuration|Configuration basis'),
+  ),
+  part(
+    'replica-lag-notice',
+    'ReplicaLagNotice',
+    'Feedback',
+    'ui',
+    ['ReplicaLagNotice'],
+    'Says a history may lag the primary when it was read from a replica.',
+    states('lagging|Lagging'),
+  ),
+  part(
+    'held-request-link',
+    'HeldRequestLink',
+    'Feedback',
+    'ui',
+    ['HeldRequestLink'],
+    'The link from a held outcome to its request page.',
+    states('default|Default'),
+  ),
+  part(
+    'capability-gate',
+    'CapabilityGate',
+    'Safety',
+    'ui',
+    ['CapabilityGate'],
+    'A control the connection cannot use stays visible and explains itself in place.',
+    states('allowed|Allowed', 'blocked|Blocked', 'blocked-with-snippet|Blocked with a snippet'),
+  ),
+  part(
+    'capability-reason',
+    'CapabilityReason',
+    'Safety',
+    'ui',
+    ['CapabilityReason'],
+    'The one rendering of why something is unavailable, and the change that enables it.',
+    states('reason|Reason', 'with-snippet|With a configuration snippet', 'with-command|With a command'),
+  ),
+  part(
+    'action-menu-item',
+    'ActionMenuItem',
+    'Safety',
+    'ui',
+    ['ActionMenuItem'],
+    'A blocked item is never removed or disabled: it says why and opens the full reason.',
+    states('default|Default', 'blocked|Blocked', 'danger|Danger'),
+  ),
+  part(
+    'confirm-dialog',
+    'ConfirmDialog',
+    'Safety',
+    'ui',
+    ['ConfirmDialog', 'DialogActions'],
+    'States the consequence first and names the action on its button.',
+    states(
+      'default|Default',
+      'danger|Danger',
+      'hold|Hold to confirm',
+      'blocked|Blocked',
+      'pending|Pending|busy',
+      'result|With a result',
+    ),
+  ),
+  part(
+    'hold-to-confirm',
+    'HoldToConfirm',
+    'Safety',
+    'ui',
+    ['HoldToConfirm'],
+    'An irreversible action is confirmed by pressing and holding, so a stray click cannot do it.',
+    states('danger|Danger', 'default|Default tone', 'loading|Loading|busy', 'disabled|Disabled'),
+  ),
+  part(
+    'nav-item',
+    'NavItem',
+    'Shell',
+    'shell',
+    [],
+    'The one navigation row; a blocked row stays focusable and says why.',
+    states(
+      'default|Default',
+      'current|Current',
+      'with-leading|With an icon',
+      'disabled|Disabled with a reason',
+      'collapsed|Collapsed',
+    ),
+  ),
+  part(
+    'nav-group',
+    'NavGroup',
+    'Shell',
+    'shell',
+    [],
+    'A group of rows under a heading that is a label, not an HTML heading.',
+    states('default|Default', 'collapsed|Collapsed'),
+  ),
+  part(
+    'section-nav',
+    'SectionNav',
+    'Shell',
+    'shell',
+    [],
+    "A page's sections as links, the open one beside the list and in the address.",
+    states('default|Default'),
+  ),
+] as const satisfies readonly GalleryPart[];
+
+export type GalleryEntry = (typeof GALLERY)[number];
+export type PartId = GalleryEntry['id'];
+export type StateOf<P extends PartId> = Extract<GalleryEntry, { id: P }>['states'][number]['id'];
+export type PartIdFrom<S extends GalleryPart['source']> = Extract<GalleryEntry, { source: S }>['id'];
+
+/** The entry for `id`, or undefined. */
+export function findPart(id: unknown): GalleryPart | undefined {
+  return GALLERY.find((part) => part.id === id);
+}
+
+/**
+ * What `/design-system` keeps in its address. An unknown part leaves both out, so the page opens at the first; an
+ * unknown state keeps the part and opens at its first state.
+ */
+export function parseGallerySearch(raw: Record<string, unknown>): { part?: string; state?: string } {
+  const part = findPart(raw.part);
+  if (!part) return {};
+  const state = part.states.find((candidate) => candidate.id === raw.state);
+  return state ? { part: part.id, state: state.id } : { part: part.id };
+}
+
+/**
+ * Component exports of `ui/` and the SDK that show nothing of their own, with why. Every other component export
+ * needs an entry in {@link GALLERY}, or the sweep and `designSystem.test.ts` fail and name it.
+ */
+export const NON_VISUAL: Readonly<Record<string, string>> = {
+  GridTable: 'The grid renderer of DataTable, shown through it.',
+  StaticTable: 'The static renderer of DataTable, shown through it.',
+  HeaderCell: 'A header cell of DataTable, shown through it.',
+  ColumnsMenu: 'The Columns control of DataTable, shown through it.',
+  GridFind: 'The find bar of DataTable, shown through it.',
+  SkeletonRows: 'The placeholder rows of DataTable, shown by its loading state.',
+  SkeletonTableRows: 'The placeholder rows of DataTable, shown by its loading state.',
+  LoadingLabel: 'The loading caption of DataTable, shown by its loading state.',
+  RefetchBar: 'The refetch bar of DataTable, shown through it.',
+  StateSlot: 'The slot under DataTable rows, shown by its empty and error states.',
+  Measurer: 'Measures column widths off screen; draws nothing.',
+  MiddleTruncate: 'A cell and DescriptionList one-line value, shown through them.',
+  FocusableScroll: 'A scroll area that takes focus for a dialog or drawer, shown inside the dialogs.',
+  AnchoredMenu: 'The one menu a grid opens at a row, shown through DataTable and ActionMenuItem.',
+  ViewControls: 'The zoom and fit buttons of a React Flow canvas, shown through DiagramView.',
+  MetricChart: 'Reads a cluster metric stream, which the page has no cluster to supply.',
+  StepUpPrompt: 'Reads the signed-in session and renders only after a refused step-up.',
+  ApiError: 'An error class, not a component.',
+  OperationHeldError: 'An error class, not a component.',
+};
+
+/** One token a token section shows: the CSS custom property it reads, and what it is for. */
+export interface TokenEntry {
+  readonly name: string;
+  readonly use: string;
+}
+
+/** The ramps of the palette, from step 0 to 9. `gray` is the ink ramp. */
+export const COLOUR_RAMPS = ['iris', 'gray', 'dark', 'lagoon', 'amber', 'signal', 'orchid'] as const;
+export const RAMP_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+export const TOKEN_SECTIONS = {
+  surfaces: tokens(
+    '--as-surface|The page.',
+    '--as-surface-raised|Cards, tables and controls.',
+    '--as-surface-sunken|Wells, code and the sunken side of a split.',
+    '--as-surface-overlay|Menus, popovers and dialogs.',
+    '--as-text|Body text.',
+    '--as-text-dimmed|Secondary text.',
+    '--as-link|Links.',
+    '--as-border|Hairlines between and around surfaces.',
+    '--as-border-strong|An edge that must be seen, such as an input.',
+    '--as-accent|The accent as a mark: focus, selection, the active row.',
+    '--as-accent-fill|The primary button fill.',
+    '--as-accent-fill-hover|The primary button fill under the pointer.',
+    '--as-selected|A selected row.',
+    '--as-row-hover|A row under the pointer.',
+  ),
+  tones: tokens(
+    '--as-ok|A healthy state; quiet, at text colour.',
+    '--as-live|A live feed.',
+    '--as-stale|Data that stopped updating.',
+    '--as-offline|Something unreachable.',
+    '--as-warning|A warning mark.',
+    '--as-danger|A danger mark.',
+    '--as-tone-info-fg|Info text.',
+    '--as-tone-info-bg|Info background.',
+    '--as-tone-info-border|Info edge.',
+    '--as-tone-warning-fg|Warning text.',
+    '--as-tone-warning-bg|Warning background.',
+    '--as-tone-warning-border|Warning edge.',
+    '--as-tone-danger-fg|Danger text.',
+    '--as-tone-danger-bg|Danger background.',
+    '--as-tone-danger-border|Danger edge.',
+  ),
+  type: tokens(
+    '--as-font-size-xs|Captions, trails and badges.',
+    '--as-font-size-sm|Dense body, table cells and labels.',
+    '--as-font-size-md|Body.',
+    '--as-font-size-lg|Lead text.',
+    '--as-font-size-xl|Display figures.',
+    '--as-font-weight-regular|Body.',
+    '--as-font-weight-medium|Labels.',
+    '--as-font-weight-strong|Headings and emphasis.',
+    '--as-font-weight-display|Figures.',
+    '--as-tracking-tight|Large headings.',
+    '--as-tracking-label|Small caps-style labels.',
+  ),
+  spacing: tokens(
+    '--mantine-spacing-xxs|Inside a control.',
+    '--mantine-spacing-xs|Between an icon and its label.',
+    '--mantine-spacing-sm|Between related controls.',
+    '--mantine-spacing-md|Between a label and a field group.',
+    '--mantine-spacing-lg|Between sections of a card.',
+    '--mantine-spacing-xl|Between sections of a page.',
+    '--mantine-spacing-xxl|Around a page.',
+  ),
+  edges: tokens(
+    '--mantine-radius-xs|Marks and swatches.',
+    '--as-radius-control|Buttons and inputs.',
+    '--as-radius-surface|Cards and panels.',
+    '--mantine-radius-lg|Large surfaces.',
+    '--mantine-radius-xl|Pills.',
+    '--as-border-w|Every hairline.',
+    '--as-border-w-strong|A mark that must be seen.',
+    '--as-elevation-1|A raised card.',
+    '--as-elevation-2|A menu.',
+    '--as-elevation-3|A dialog.',
+    '--as-focus-ring|The outline of a focused control.',
+    '--as-focus-offset|The gap between a control and its focus ring.',
+  ),
+  icons: tokens(
+    '--as-icon-xs|Inside a badge or a dense cell.',
+    '--as-icon-sm|Inside a small button.',
+    '--as-icon-md|Beside text.',
+    '--as-icon-lg|Alone in a control.',
+  ),
+  motion: tokens(
+    '--as-duration-fast|Press feedback, a tooltip.',
+    '--as-duration-base|A menu or dialog opening.',
+    '--as-duration-slow|A drawer, a progress bar.',
+    '--as-ease|The default curve.',
+    '--as-ease-out|Entering and responding.',
+    '--as-ease-in-out|Moving across the screen.',
+  ),
+  charts: tokens(
+    '--as-chart-1|The first series.',
+    '--as-chart-2|The second series.',
+    '--as-chart-3|The third series.',
+    '--as-chart-4|The fourth series.',
+    '--as-chart-threshold|A threshold line.',
+    '--as-chart-grid|Grid lines.',
+    '--as-chart-axis|Axis text.',
+    '--as-chart-seq-1|The darkest step of a sequence.',
+    '--as-chart-seq-2|The middle step of a sequence.',
+    '--as-chart-seq-3|The lightest step of a sequence.',
+  ),
+} as const satisfies Record<string, readonly TokenEntry[]>;

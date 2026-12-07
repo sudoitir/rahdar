@@ -3,6 +3,7 @@ import { Text, VisuallyHidden } from '@mantine/core';
 import { IconAlertOctagon, IconAlertTriangle, IconCircleCheck, IconInfoCircle } from '@tabler/icons-react';
 import { useRouter } from '@tanstack/react-router';
 
+import { ICON } from '../../ui/icons.ts';
 import { Ago } from '../time/Ago.tsx';
 import { isInAppPath, type InboxItem, type InboxSeverity } from './api.ts';
 import classes from './Inbox.module.css';
@@ -75,7 +76,7 @@ export function NoticeRow({
     <li className={classes.notice} data-unread={unread || undefined}>
       <span className={classes.mark} data-severity={item.severity}>
         <span className={classes.dot} aria-hidden />
-        <Icon size={16} aria-hidden />
+        <Icon size={ICON.md} aria-hidden />
         <VisuallyHidden component="span">{word}</VisuallyHidden>
       </span>
       <div className={classes.words}>

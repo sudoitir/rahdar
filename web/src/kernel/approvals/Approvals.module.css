@@ -18,7 +18,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   padding-block: var(--mantine-spacing-xs);
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 .event:first-child {
@@ -34,7 +34,7 @@
 /* What will happen, said once more in the confirmation: the operator approves what they read here. */
 .recap {
   padding: var(--mantine-spacing-sm);
-  border: 1px solid var(--as-border);
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);
   overflow-wrap: anywhere;
@@ -53,7 +53,7 @@
   align-items: center;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
   padding-block: var(--mantine-spacing-xs);
-  border-block-start: 1px solid var(--as-border);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
 .request:first-child {

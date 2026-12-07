@@ -5,3 +5,4 @@ dist/
 node_modules/.tmp/
 coverage/
 __screenshots__/
+.guard-report.json

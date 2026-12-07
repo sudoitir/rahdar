@@ -332,7 +332,7 @@ function PasskeyButton({
   onClick,
 }: Readonly<{ canUse: boolean; waiting: boolean; disabled: boolean; onClick: () => void }>) {
   return (
-    <Stack gap={6}>
+    <Stack gap="xs">
       <Button
         variant={canUse ? 'filled' : 'default'}
         fullWidth

@@ -32,3 +32,11 @@ A runtime plugin must be able to contribute routes, navigation, palette actions,
 - **Iframes.** Isolated, but they lose the theme, the slots, the shared router and query cache, and keyboard flow across the frame.
 - **Hand-written import maps or SystemJS.** They re-implement Module Federation's version negotiation.
 - **Web components.** No shared React context, so Mantine and TanStack would run twice.
+
+## Amendment (2026-12-06, ADR-0252)
+
+The shared SDK is named `@rahdar/plugin-sdk`, not `@artemis-studio/plugin-sdk`. The two sides declare the shared
+libraries differently, and the Decision above read as if both used `import: false`. The host (`web/vite.config.ts`)
+declares each library and the SDK with `singleton: true`, so the host's copy is the one in force. A plugin's build
+(the preset in `web/packages/plugin-sdk/vite.js`) declares them with `singleton: true` and `import: false`, so it
+ships no copy of its own. The SDK now also exports the theme, the icon sizes and the token names (ADR-0252).

@@ -91,7 +91,7 @@ function PreviewStatus({
       ) : null}
       {data ? (
         <Stack gap="xs">
-          <Text size="sm" fw={600}>
+          <Text size="sm" fw="strong">
             {blastRadius(operation, data, moves)}
           </Text>
           {unknown > 0 ? (

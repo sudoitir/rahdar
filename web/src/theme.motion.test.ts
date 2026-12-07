@@ -30,4 +30,25 @@ describe('reduced motion', () => {
     }
     expect(block).toContain('transition-duration: 0ms !important');
   });
+
+  it('turns the press feedback off', () => {
+    const block = reducedMotionBlock();
+    expect(block).toContain('.mantine-active:active');
+    expect(block).toContain('transform: none');
+  });
+});
+
+describe('motion tokens', () => {
+  it('has the two named easings, and the console ease is the ease-out', () => {
+    expect(css).toContain('--as-ease-out: cubic-bezier(');
+    expect(css).toContain('--as-ease-in-out: cubic-bezier(');
+    expect(css).toContain('--as-ease: var(--as-ease-out);');
+  });
+
+  it('presses a control to 0.97 on the ease-out, and a disabled one does not move', () => {
+    expect(css).toContain('transition: transform var(--as-duration-fast) var(--as-ease-out);');
+    expect(css).toContain(
+      '.mantine-active:active:not(:disabled, [data-disabled], [data-loading]) {\n  transform: scale(0.97);',
+    );
+  });
 });

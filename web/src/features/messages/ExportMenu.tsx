@@ -2,6 +2,7 @@ import { Button, Menu } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
 
 import { download } from '../../ui/download.ts';
+import { ICON } from '../../ui/icons.ts';
 import { exportName, toCsv, toJson, type ExportRecord } from './exportPage.ts';
 
 /** Export the records in view as CSV or JSON, and say what the file holds. The menu stays enabled so its reason can be read. */
@@ -11,7 +12,7 @@ export function ExportMenu({ records, topic }: Readonly<{ records: ExportRecord[
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <Button size="xs" variant="default" leftSection={<IconDownload size={14} aria-hidden />}>
+        <Button size="xs" variant="default" leftSection={<IconDownload size={ICON.sm} aria-hidden />}>
           Export
         </Button>
       </Menu.Target>

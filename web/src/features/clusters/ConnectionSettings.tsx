@@ -15,6 +15,7 @@ import { ConnectionCheckPanel } from './ConnectionCheckPanel.tsx';
 import { checkPassed, rejectedAccounts } from './connectionCheck.ts';
 import { hostPort, isValidPattern } from './pattern.ts';
 import { normaliseSeeds, seedRow, type SeedRow } from './normaliseSeeds.ts';
+import { ICON } from '../../ui/icons.ts';
 
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
 
@@ -216,7 +217,7 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
               aria-label={`Remove management URL ${i + 2}`}
               onClick={() => form.removeListItem('moreSeeds', i)}
             >
-              <IconX size={16} aria-hidden />
+              <IconX size={ICON.md} aria-hidden />
             </ActionIcon>
           </FieldRow>
         ))}
@@ -235,7 +236,12 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
           onClick={() => setAdvancedOpen((o) => !o)}
           aria-expanded={advancedOpen}
           leftSection={
-            <IconChevronRight size={14} aria-hidden className={classes.chevron} data-open={advancedOpen || undefined} />
+            <IconChevronRight
+              size={ICON.sm}
+              aria-hidden
+              className={classes.chevron}
+              data-open={advancedOpen || undefined}
+            />
           }
         >
           Advanced: management URL pattern and TLS
@@ -259,7 +265,7 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
       </div>
 
       <div className={classes.formGroup}>
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           Management account
         </Text>
         <FieldRow>

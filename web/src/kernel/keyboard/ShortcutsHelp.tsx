@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { ActionIcon, Kbd, Popover, ScrollArea, Stack, Switch, Text, Tooltip } from '@mantine/core';
 import { IconKeyboard } from '@tabler/icons-react';
 
+import { ICON } from '../../ui/icons.ts';
 import { Section } from '../../ui/Section.tsx';
 import { useFeatures } from '../features.ts';
 import { NAV_GROUPS } from '../nav/groups.ts';
@@ -102,14 +103,14 @@ export function ShortcutsHelp() {
         <Tooltip label="Keyboard shortcuts (?)" position="bottom" disabled={opened}>
           <ActionIcon
             variant="subtle"
-            color="graphite"
+
             aria-label="Keyboard shortcuts"
             aria-keyshortcuts="Shift+Slash"
             aria-expanded={opened}
             aria-haspopup="dialog"
             onClick={() => setShortcutsHelpOpen(!opened)}
           >
-            <IconKeyboard size={18} stroke={1.5} aria-hidden />
+            <IconKeyboard size={ICON.lg} stroke={1.5} aria-hidden />
           </ActionIcon>
         </Tooltip>
       </Popover.Target>

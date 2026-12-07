@@ -14,7 +14,7 @@
 @keyframes preview-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(var(--mantine-spacing-xs));
   }
   to {
     opacity: 1;
@@ -51,6 +51,6 @@
   gap: var(--mantine-spacing-xs);
   padding-block: var(--mantine-spacing-sm);
   margin-block-end: calc(-1 * var(--mantine-spacing-md));
-  background: var(--mantine-color-body);
-  border-block-start: 1px solid var(--as-border);
+  background: var(--as-surface);
+  border-block-start: var(--as-border-w) solid var(--as-border);
 }

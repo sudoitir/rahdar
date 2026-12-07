@@ -34,3 +34,9 @@ Plugin authors outside the repository need the Java types and the UI kit they co
 - **GitHub Packages.** Consumers need a token even to read.
 - **Release assets plus a template repository.** Non-standard dependency resolution.
 - **A separate Maven module for the API.** Restructures the single-module build (ADR-0069) for no runtime gain.
+
+## Amendment (2026-12-06, ADR-0252)
+
+The npm package is **`@rahdar/plugin-sdk`**; `@artemis-studio/plugin-sdk` and `studioPlugin()` were the names before
+ADR-0201, and the Vite preset is `rahdarPlugin()` from `@rahdar/plugin-sdk/vite`. The package also ships `theme.css`
+as `@rahdar/plugin-sdk/theme.css`, and a release publishes it when the design system's files changed (ADR-0252).

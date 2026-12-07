@@ -3,7 +3,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-md);
+  gap: var(--mantine-spacing-sm);
   min-inline-size: 0;
 }
 
@@ -14,9 +14,10 @@
 
 .section[data-variant='card'] {
   padding: var(--mantine-spacing-lg);
-  border: 1px solid var(--as-border);
-  border-radius: var(--mantine-radius-md);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);
+  box-shadow: var(--mantine-shadow-xs);
 }
 
 .header {
@@ -30,13 +31,14 @@
 .heading {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--mantine-spacing-xxs);
   flex: 1 1 16rem;
   min-inline-size: 0;
 }
 
 .title {
   overflow-wrap: anywhere;
+  letter-spacing: var(--as-tracking-tight);
 }
 
 .description {

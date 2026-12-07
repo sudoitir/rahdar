@@ -66,12 +66,12 @@ export function ChangeDialog<V, P extends RabbitMqPreview | PolicyPreview>({
             <Stack gap="sm">
               <Text size="sm">{preview.effect.detail}</Text>
               {preview.effect.count > 0 ? (
-                <Text size="sm" fw={500}>
+                <Text size="sm" fw="medium">
                   {preview.effect.count.toLocaleString()} {preview.effect.unit} affected
                 </Text>
               ) : null}
               {preview.effect.lines.length > 0 ? (
-                <Stack gap={2} component="ul" m={0} pl="md" aria-label="What the change reaches">
+                <Stack gap="xxs" component="ul" m={0} pl="md" aria-label="What the change reaches">
                   {preview.effect.lines.map((line) => (
                     <Text key={line} component="li" size="sm">
                       {line}

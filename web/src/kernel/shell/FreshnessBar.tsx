@@ -10,6 +10,7 @@ import { useStreamStatus } from '../stream/useClusterStream.ts';
 import { absoluteLabel, elapsedLabel, toServerMs, useServerNow } from '../time/time.ts';
 import { useDisplayZone } from '../time/timezone.ts';
 import { useFreshness } from './useFreshness.ts';
+import { ICON } from '../../ui/icons.ts';
 
 export type FreshnessState = 'live' | 'polling' | 'reconnecting' | 'offline' | 'paused';
 
@@ -105,16 +106,15 @@ export function FreshnessBar() {
       <Tooltip label={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'} position="bottom">
         <ActionIcon
           variant="subtle"
-          color="graphite"
-          className={paused ? styles.pressed : undefined}
+          className={paused ? `${styles.iconButton} ${styles.pressed}` : styles.iconButton}
           aria-label={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'}
           aria-pressed={paused}
           onClick={() => setPollingPaused(!paused)}
         >
           {paused ? (
-            <IconPlayerPlay size={18} stroke={1.5} aria-hidden />
+            <IconPlayerPlay size={ICON.lg} stroke={1.5} aria-hidden />
           ) : (
-            <IconPlayerPause size={18} stroke={1.5} aria-hidden />
+            <IconPlayerPause size={ICON.lg} stroke={1.5} aria-hidden />
           )}
         </ActionIcon>
       </Tooltip>

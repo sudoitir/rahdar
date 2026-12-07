@@ -39,7 +39,7 @@ function nodeFacts(n: CheckNode): string {
 /** A cell with its value and, under it, a dimmed line that explains it. */
 function twoLines(first: ReactNode, second: string | null) {
   return (
-    <Stack gap={2} miw={0} align="flex-start">
+    <Stack gap="xxs" miw={0} align="flex-start">
       {first}
       {second ? (
         <Text size="xs" c="dimmed" className={classes.probeDetail}>
@@ -87,7 +87,7 @@ export const CHECK_NODE_COLUMNS: Column<CheckNode>[] = [
     accessor: (n) => `${nodeName(n)} ${nodeFacts(n)}`,
     cell: (n) =>
       twoLines(
-        <Text size="sm" fw={500}>
+        <Text size="sm" fw="medium">
           {nodeName(n)}
         </Text>,
         nodeFacts(n),
@@ -119,7 +119,7 @@ export const CHECK_NODE_COLUMNS: Column<CheckNode>[] = [
     cell: (n) => {
       if (n.artemis) {
         return (
-          <Stack gap={4} miw={0} align="flex-start">
+          <Stack gap="xs" miw={0} align="flex-start">
             {twoLines(
               <Text size="xs" component="span">
                 Management account {accountBadge(n.artemis.management as AccountResult)}

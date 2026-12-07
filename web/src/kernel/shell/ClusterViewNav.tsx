@@ -5,6 +5,7 @@ import { useClusterKinds } from './useClusterSystem.ts';
 import { NavGroup } from './NavGroup.tsx';
 import { NavItem } from './NavItem.tsx';
 import styles from './ClusterViewNav.module.css';
+import { ICON } from '../../ui/icons.ts';
 
 /**
  * The per-cluster view nav (ADR-0034), grouped (ADR-0070). Each enabled feature contributes its
@@ -41,7 +42,7 @@ export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: s
               to={`/clusters/${clusterId}/${item.path}`}
               label={item.label}
               collapsed={collapsed}
-              leading={<item.icon size={18} stroke={1.5} />}
+              leading={<item.icon size={ICON.lg} stroke={1.5} />}
               trailing={item.Badge ? <item.Badge clusterId={clusterId} /> : undefined}
               disabledReason={
                 item.permission && !loading && !canAnywhere(item.permission, clusterId)

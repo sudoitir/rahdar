@@ -280,7 +280,7 @@ export function QueryEditor({
 
   return (
     <div className={classes.editor}>
-      <Text id={labelId} component="label" size="xs" fw={600} c="dimmed" display="block" mb={4}>
+      <Text id={labelId} component="label" size="xs" fw="strong" c="dimmed" display="block" mb="xs">
         {label}
       </Text>
       <div ref={host} className={classes.host} />

@@ -96,7 +96,7 @@ export function LiveTailBanner({
           </>
         }
       >
-        <Stack gap={6}>
+        <Stack gap="sm">
           <Text size="sm">
             {captured
               ? 'A divert copies every message these destinations route into a subscription Rahdar drains, so a message that is consumed the instant it arrives still appears here. It is destination-scoped: for a destination with several bound subscriptions, which subscription received a message is not recorded.'

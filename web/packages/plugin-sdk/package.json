@@ -16,6 +16,7 @@
       "types": "./types/sdk/index.d.ts",
       "default": "./index.js"
     },
+    "./theme.css": "./theme.css",
     "./vite": {
       "types": "./vite.d.ts",
       "default": "./vite.js"
@@ -27,6 +28,7 @@
     "shared.d.ts",
     "vite.js",
     "vite.d.ts",
+    "theme.css",
     "peers.json",
     "types",
     "README.md"

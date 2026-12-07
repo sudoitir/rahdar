@@ -147,13 +147,13 @@ function AuthenticatorSetup({ onEnrolled }: Readonly<{ onEnrolled: (result: Enro
         <>
           <div className={classes.setup}>
             <Stack gap="xs">
-              <Text size="sm" fw={600}>
+              <Text size="sm" fw="strong">
                 Scan with your authenticator app
               </Text>
               <QrCode value={setup.otpauthUri} label="QR code for your authenticator app" />
             </Stack>
             <Stack gap="xs" className={classes.secret}>
-              <Text size="sm" fw={600}>
+              <Text size="sm" fw="strong">
                 Can't scan? Enter this key
               </Text>
               <Code block className={classes.secretCode}>

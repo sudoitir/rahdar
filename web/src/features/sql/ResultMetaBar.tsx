@@ -83,7 +83,7 @@ export function ResultMetaBar({
         <Group gap="xs" wrap="wrap">
           {/* State goes in words. Colour is redundant emphasis and appears only
               where something is actually wrong. */}
-          <Text size="sm" fw={600} c={verdict.tone ? `var(--as-${verdict.tone})` : undefined}>
+          <Text size="sm" fw="strong" c={verdict.tone ? `var(--as-${verdict.tone})` : undefined}>
             {verdict.text}
           </Text>
           <StatusBadge>{sourceLabel(fromIndex, captured)}</StatusBadge>
@@ -103,7 +103,7 @@ export function ResultMetaBar({
       </Group>
 
       <Collapse expanded={open}>
-        <Stack gap={6} className={classes.detail}>
+        <Stack gap="sm" className={classes.detail}>
           {fromIndex ? <IndexProvenance captured={captured} /> : null}
           <BoundsNotice bounds={bounds} />
           <ResultNotices notices={notices} />

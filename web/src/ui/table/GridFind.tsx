@@ -4,6 +4,7 @@ import { IconChevronDown, IconChevronUp, IconX } from '@tabler/icons-react';
 
 import { findSummary } from './gridFind.ts';
 import classes from './DataTable.module.css';
+import { ICON } from '../icons.ts';
 
 interface GridFindProps {
   /** The grid's accessible name, which names the find. */
@@ -59,13 +60,13 @@ export function GridFind({ label, query, onQuery, count, current, onStep, onClos
         disabled={count === 0}
         onClick={() => onStep(-1)}
       >
-        <IconChevronUp size={14} />
+        <IconChevronUp size={ICON.sm} />
       </ActionIcon>
       <ActionIcon size="sm" variant="subtle" aria-label="Next match" disabled={count === 0} onClick={() => onStep(1)}>
-        <IconChevronDown size={14} />
+        <IconChevronDown size={ICON.sm} />
       </ActionIcon>
       <ActionIcon size="sm" variant="subtle" aria-label="Close find" onClick={onClose}>
-        <IconX size={14} />
+        <IconX size={ICON.sm} />
       </ActionIcon>
     </Group>
   );

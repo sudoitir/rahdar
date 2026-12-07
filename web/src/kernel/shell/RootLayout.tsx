@@ -30,6 +30,8 @@ import { recordRecent } from './recents.ts';
 import { modShortcut } from '../keyboard/keys.ts';
 import { ShortcutsHelp } from '../keyboard/ShortcutsHelp.tsx';
 import { useKeySequences } from '../keyboard/useKeySequences.ts';
+import { ICON } from '../../ui/icons.ts';
+import { PageTrail } from '../../ui/PageTrail.ts';
 
 const NAVBAR_ID = 'as-navbar';
 const MAIN_ID = 'as-main';
@@ -160,7 +162,7 @@ export function RootLayout() {
           <div className={styles.headerStart}>
             <Link to="/" className={styles.brand}>
               <img src="/favicon.svg" alt="" width={24} height={24} />
-              <Text component="span" fw={600} truncate>
+              <Text component="span" fw="strong" truncate>
                 {branding.productName}
               </Text>
             </Link>
@@ -168,20 +170,22 @@ export function RootLayout() {
               <Component key={id} />
             ))}
           </div>
+          {/* A visible way into the palette: a shortcut nobody can see is one nobody finds. */}
+          <div className={styles.headerCentre}>
+            <UnstyledButton
+              className={styles.search}
+              onClick={() => spotlight.open()}
+              aria-keyshortcuts="Meta+K Control+K"
+            >
+              <IconSearch size={ICON.md} stroke={1.5} aria-hidden />
+              <span className={styles.searchText}>Search or jump to…</span>
+              <Kbd size="xs" className={styles.kbd}>
+                {modShortcut('K')}
+              </Kbd>
+            </UnstyledButton>
+          </div>
           <Tooltip.Group openDelay={500} closeDelay={80}>
             <div className={styles.headerEnd}>
-              {/* A visible way into the palette: a shortcut nobody can see is one nobody finds. */}
-              <UnstyledButton
-                className={styles.search}
-                onClick={() => spotlight.open()}
-                aria-keyshortcuts="Meta+K Control+K"
-              >
-                <IconSearch size={16} stroke={1.5} aria-hidden />
-                <span className={styles.searchText}>Search or jump to…</span>
-                <Kbd size="xs" className={styles.kbd}>
-                  {modShortcut('K')}
-                </Kbd>
-              </UnstyledButton>
               <FreshnessBar />
               {/* The data's state on the left of the rule, the console's own controls on the right. */}
               <Divider orientation="vertical" />
@@ -193,7 +197,7 @@ export function RootLayout() {
         </div>
       </AppShell.Header>
 
-      <AppShell.Navbar id={NAVBAR_ID} p="sm">
+      <AppShell.Navbar id={NAVBAR_ID} p="sm" className={styles.navbar}>
         <Tooltip.Group openDelay={350} closeDelay={80}>
           <AppShell.Section grow component={ScrollArea}>
             {navbar.map(({ id, Component }) => (
@@ -213,13 +217,10 @@ export function RootLayout() {
 
       <AppShell.Main id={MAIN_ID} className={styles.main}>
         <BreakGlassBanner />
-        {/* A cluster's layout draws its own trail beside the cluster's facts. */}
-        {clusterId ? null : (
-          <div className={styles.global}>
-            <Breadcrumb />
-          </div>
-        )}
-        <Outlet />
+        {/* The trail is drawn by the page's own header, above its h1. */}
+        <PageTrail value={<Breadcrumb />}>
+          <Outlet />
+        </PageTrail>
       </AppShell.Main>
 
       <CommandPalette />

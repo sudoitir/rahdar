@@ -57,7 +57,7 @@ export function sourceCell(text: string) {
 export function faultsCell(faults: string[]) {
   if (faults.length === 0) return null;
   return (
-    <Text span fw={600} className={classes.alarm}>
+    <Text span fw="strong" className={classes.alarm}>
       {faults.join(', ')}
     </Text>
   );

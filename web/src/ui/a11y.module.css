@@ -1,0 +1,12 @@
+/* Text for assistive technology only: out of the layout and the eye, still in the accessibility tree. */
+.visuallyHidden {
+  position: absolute;
+  inline-size: var(--as-border-w);
+  block-size: var(--as-border-w);
+  margin: calc(-1 * var(--as-border-w));
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

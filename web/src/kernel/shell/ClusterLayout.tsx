@@ -4,15 +4,14 @@ import { ActionHostProvider } from '../actions/ActionHost.tsx';
 import { useFeatures } from '../features.ts';
 import { useSlot } from '../slots.ts';
 import { useClusterStream } from '../stream/useClusterStream.ts';
-import { Breadcrumb } from './Breadcrumb.tsx';
 import styles from './ClusterLayout.module.css';
 
 /**
- * One cluster's screen: one context line, then the routed view, whose own `PageHeader` is the page's
- * one h1 (ADR-0163). The line is the breadcrumb at its start and, at its end, whatever a
+ * One cluster's screen: the cluster's context line, then the routed view, whose own `PageHeader` is the
+ * page's one h1 and draws the breadcrumb above it (ADR-0163, amended by ADR-0251). The line holds whatever a
  * `cluster.header` contribution marks with `data-context-line` (the clusters feature's environment,
  * nodes and health); every other part of a contribution, such as a health notice, takes a row of its
- * own below the line. Nothing in it is a heading.
+ * own below it. Nothing in it is a heading.
  *
  * It hosts the dialogs row actions open (ADR-0107), and mounts the cluster's one SSE stream, subscribed
  * to the topics of every enabled feature (ADR-0018, ADR-0070). A view never opens a second one for a
@@ -33,14 +32,13 @@ export function ClusterLayout() {
   return (
     <ActionHostProvider>
       <div className={styles.layout}>
-        <div className={styles.context}>
-          <div className={styles.trail}>
-            <Breadcrumb />
+        {header.length > 0 ? (
+          <div className={styles.context}>
+            {header.map(({ id, Component }) => (
+              <Component key={id} clusterId={clusterId} />
+            ))}
           </div>
-          {header.map(({ id, Component }) => (
-            <Component key={id} clusterId={clusterId} />
-          ))}
-        </div>
+        ) : null}
         <Outlet />
       </div>
     </ActionHostProvider>

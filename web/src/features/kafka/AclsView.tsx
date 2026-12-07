@@ -374,7 +374,7 @@ export function AclsView() {
       />
       {adds.length > 0 ? (
         <Notice tone="info" title={addsTitle(adds.length)}>
-          <Stack gap={2}>
+          <Stack gap="xxs">
             {adds.map((a) => (
               <Text key={key(a)} size="sm">
                 {words(a)}{' '}
@@ -436,7 +436,7 @@ export function AclsView() {
           <Stack gap="sm">
             {reviewed && reviewed.losses.length > 0 ? (
               <Notice tone="warning" title="Access that would be lost">
-                <Stack gap={2}>
+                <Stack gap="xxs">
                   {reviewed.losses.map((l) => (
                     <Text key={l} size="sm">
                       {l}

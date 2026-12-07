@@ -146,7 +146,7 @@ function PluginsBody({ view }: Readonly<{ view: PluginsInventory }>) {
     >
       {dragging ? (
         <div className={styles.overlay}>
-          <Text fw={600}>Drop to inspect. Nothing is installed until you confirm.</Text>
+          <Text fw="strong">Drop to inspect. Nothing is installed until you confirm.</Text>
         </div>
       ) : null}
 

@@ -68,7 +68,7 @@ export function LicenseTab({
   return (
     <Stack gap="sm">
       {missing ? (
-        <Text size="sm" fw={600}>
+        <Text size="sm" fw="strong">
           {LICENSE_LABEL.MISSING}
         </Text>
       ) : null}

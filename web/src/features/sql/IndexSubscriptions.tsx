@@ -9,6 +9,7 @@ import {
   type SqlCapturePreviewView,
   type SqlIndexSubscriptionRequest,
 } from './api.ts';
+import classes from './IndexSubscriptions.module.css';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
@@ -31,7 +32,7 @@ function CaptureBlastRadius({ pattern, retentionDays }: Readonly<{ pattern: stri
   const target = pattern.trim() || 'these subscriptions';
   return (
     <Notice tone="warning" title="This changes routing on every live node">
-      <Stack gap={6}>
+      <Stack gap="sm">
         <Text size="sm">
           On each live node Rahdar will create a <strong>non-exclusive divert</strong> from {target}, a{' '}
           <strong>ring-bounded, non-durable subscription</strong> to hold the copies, an{' '}
@@ -163,7 +164,7 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
   const destinations = (preview.destinations ?? []).map(nameOf);
   const nodes = preview.nodes ?? [];
   return (
-    <Stack gap={6} role="status" aria-live="polite">
+    <Stack gap="sm" role="status" aria-live="polite">
       <Text size="sm">
         Covers {destinations.length} destination{destinations.length === 1 ? '' : 's'}: {destinations.join(', ')}
       </Text>
@@ -175,17 +176,17 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
         {bytes(preview.ringBytes ?? 0)}, whichever is reached first. Past that the broker drops the oldest copy and
         Rahdar reports it as missed.
       </Text>
-      <Text size="xs" fw={600}>
+      <Text size="xs" fw="strong">
         Created on every listed node
       </Text>
-      <Stack gap={2}>
+      <Stack gap="xxs">
         {(preview.brokerObjects ?? []).map((object) => (
           <Code key={object}>{object}</Code>
         ))}
       </Stack>
       {preview.brokerXml ? (
         <>
-          <Text size="xs" fw={600}>
+          <Text size="xs" fw="strong">
             The equivalent broker.xml
           </Text>
           <Code block>{preview.brokerXml}</Code>
@@ -388,7 +389,7 @@ function CreateSubscription({
   const blocked = blockedReason(permitted, capture, pattern, invalid);
 
   return (
-    <Stack gap="xs" maw={520}>
+    <Stack gap="xs" className={classes.form}>
       <TextInput
         label="Subscription or pattern"
         description="Artemis wildcards: * is one level, # is many. ORDER.# captures every ORDER subscription."

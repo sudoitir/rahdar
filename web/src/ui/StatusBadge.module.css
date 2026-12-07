@@ -5,25 +5,30 @@
   max-inline-size: 100%;
   padding-block: 0.125rem;
   padding-inline: var(--mantine-spacing-xs);
-  border: 1px solid var(--as-border-strong);
+  border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-sm);
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   line-height: var(--mantine-line-height-xs);
   overflow-wrap: anywhere;
 }
 
+/* A tone is its text colour on its tint, with its edge: the tone tokens, never a colour name. */
 .badge[data-tone='info'] {
-  color: var(--as-ok);
+  border-color: var(--as-tone-info-border);
+  background: var(--as-tone-info-bg);
+  color: var(--as-tone-info-fg);
 }
 
 .badge[data-tone='warning'] {
-  border-color: var(--as-warning);
-  color: var(--as-warning);
+  border-color: var(--as-tone-warning-border);
+  background: var(--as-tone-warning-bg);
+  color: var(--as-tone-warning-fg);
 }
 
 .badge[data-tone='danger'] {
-  border-color: var(--as-danger);
-  color: var(--as-danger);
+  border-color: var(--as-tone-danger-border);
+  background: var(--as-tone-danger-bg);
+  color: var(--as-tone-danger-fg);
 }

@@ -32,7 +32,7 @@ export function RedactionMarks({ redactions }: Readonly<{ redactions: RedactionV
     else counts.set(label, { label, clear: r.clear, count: 1 });
   }
   return (
-    <Group gap={4} wrap="wrap">
+    <Group gap="xs" wrap="wrap">
       {[...counts.values()].map(({ label, clear, count }) => (
         <span key={label} className={classes.mark}>
           {clear ? <IconEye size="0.75rem" aria-hidden /> : <IconLock size="0.75rem" aria-hidden />}
@@ -46,7 +46,7 @@ export function RedactionMarks({ redactions }: Readonly<{ redactions: RedactionV
 /** A header or property value with the marks for its path. A masked value is shown as its marker text. */
 export function GovernedValue({ value, redactions }: Readonly<{ value: unknown; redactions: RedactionView[] }>) {
   return (
-    <Stack gap={2}>
+    <Stack gap="xxs">
       <Text size="xs" ff="monospace" className={classes.value}>
         {String(value)}
       </Text>

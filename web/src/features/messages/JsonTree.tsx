@@ -110,7 +110,7 @@ function JsonNode({ payload, info }: Readonly<{ payload: RenderTreeNodePayload; 
   const { node, expanded, hasChildren, elementProps } = payload;
   const own = info.get(node.value)!;
   return (
-    <Group gap={4} wrap="nowrap" {...elementProps}>
+    <Group gap="xs" wrap="nowrap" {...elementProps}>
       <IconChevronRight
         size="0.75rem"
         aria-hidden
@@ -118,7 +118,7 @@ function JsonNode({ payload, info }: Readonly<{ payload: RenderTreeNodePayload; 
         data-leaf={hasChildren ? undefined : true}
         data-expanded={expanded || undefined}
       />
-      <Text size="xs" ff="monospace" fw={600}>
+      <Text size="xs" ff="monospace" fw="strong">
         {own.key}
       </Text>
       <Text size="xs" ff="monospace" c="dimmed" truncate>

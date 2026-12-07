@@ -160,7 +160,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
-  font-size: 0.6875rem;
+  font-size: var(--mantine-font-size-xs);
   color: var(--as-text-dimmed);
   white-space: nowrap;
 }
@@ -171,9 +171,9 @@
 
 .name {
   max-inline-size: 100%;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-strong);
+  line-height: var(--mantine-line-height-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -186,8 +186,8 @@
   padding-inline: var(--mantine-spacing-sm);
   border: 1px solid var(--as-border);
   border-radius: var(--mantine-radius-xl);
-  font-size: 0.6875rem;
-  line-height: 1.5;
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-lg);
   color: var(--as-text-dimmed);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -285,8 +285,8 @@
   border-radius: var(--mantine-radius-xl);
   background: var(--as-surface-raised);
   color: var(--as-text-dimmed);
-  font-size: 0.6875rem;
-  line-height: 1.5;
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-lg);
   pointer-events: none;
   transition:
     opacity var(--as-duration-fast) var(--as-ease),
@@ -330,6 +330,6 @@
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   color: var(--as-text-dimmed);
-  font-size: 0.6875rem;
+  font-size: var(--mantine-font-size-xs);
   margin-block-start: 0.5rem;
 }

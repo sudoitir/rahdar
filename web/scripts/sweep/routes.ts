@@ -28,6 +28,7 @@ import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { TOPOLOGY_ROUTES } from './topology.ts';
+import { designSystemRoutes } from './designSystem.ts';
 
 export interface DataCall {
   path: string;
@@ -63,6 +64,11 @@ export interface RouteSpec {
    * `one` for the user `scripts/qa-seed.sh` granted one cluster of the three.
    */
   auth?: 'admin' | 'requester' | 'one' | 'none';
+  /**
+   * The route shows a spinner, a skeleton or a busy control on purpose (a design-system state that demonstrates
+   * loading): it is captured as a loading state is, without waiting for the page to stop being busy.
+   */
+  busy?: boolean;
   /** The calls that fill the route. Without any, the loading, error and empty states are skipped. */
   data?: DataCall[];
   /** A query string that matches nothing the seed made, for the filtered-empty state. */
@@ -165,6 +171,8 @@ const HELD_STATES = ['HELD', 'SUCCEEDED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'R
 const heldList = (path: string): DataCall => ({ path, empty: { items: [], next: null } });
 
 export const ROUTES: RouteSpec[] = [
+  // The design system's own page, one capture per shared part and state; it makes no API call (ADR-0249).
+  ...designSystemRoutes(),
   // The shell
   {
     area: 'shell',

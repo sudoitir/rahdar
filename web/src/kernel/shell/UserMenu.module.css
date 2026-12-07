@@ -21,3 +21,9 @@
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);
 }
+
+/* The one destructive entry in the menu: the danger tone, not a colour name. */
+.danger {
+  --menu-item-hover: var(--as-tone-danger-bg);
+  color: var(--as-danger);
+}

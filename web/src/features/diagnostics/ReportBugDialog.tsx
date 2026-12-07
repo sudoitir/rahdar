@@ -115,7 +115,7 @@ export function ReportBugDialog({ opened, onClose }: Readonly<{ opened: boolean;
                 ) : (
                   <IconChevronRight size="0.875rem" aria-hidden />
                 )}
-                <Text size="sm" fw={600}>
+                <Text size="sm" fw="strong">
                   Environment (included)
                 </Text>
                 {summary.isPending && <LoadingState variant="inline" label="Reading the environment" />}

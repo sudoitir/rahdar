@@ -366,7 +366,7 @@ function Timeline({ detail, now }: Readonly<{ detail: HeldOperationDetail; now: 
       {events.map((event) => (
         <li key={event.seq} className={classes.event}>
           <Text size="sm">
-            <Text span fw={600} size="sm">
+            <Text span fw="strong" size="sm">
               {eventWord(event)}
             </Text>{' '}
             by {event.actorUsername ?? 'Rahdar'}

@@ -177,7 +177,7 @@ function CapabilitiesSection({ plan }: Readonly<{ plan: PluginPlanView }>) {
         {c.streamTopics.length > 0 ? <List.Item>Send live updates to open screens.</List.Item> : null}
         {c.identityProviders.length > 0 ? (
           <List.Item>
-            <Text span fw={700} className={styles.warning}>
+            <Text span fw="strong" className={styles.warning}>
               Receive the passwords users type to sign in with {c.identityProviders.map((p) => p.label).join(', ')}
             </Text>
             , and decide who they are signed in as.
@@ -185,14 +185,14 @@ function CapabilitiesSection({ plan }: Readonly<{ plan: PluginPlanView }>) {
         ) : null}
         {c.auditReceive ? (
           <List.Item>
-            <Text span fw={700} className={styles.warning}>
+            <Text span fw="strong" className={styles.warning}>
               Receives every audit event, unfiltered
             </Text>
           </List.Item>
         ) : null}
         {c.auditRetentionHold ? (
           <List.Item>
-            <Text span fw={700} className={styles.warning}>
+            <Text span fw="strong" className={styles.warning}>
               Can hold audit records back from retention
             </Text>
           </List.Item>
@@ -221,7 +221,7 @@ function ChangesSection({ plan }: Readonly<{ plan: PluginPlanView }>) {
       <List size="sm" spacing={2}>
         {d.permissionsAdded.map((p) => (
           <List.Item key={`adds-${p}`}>
-            <Text span fw={700} className={styles.warning}>
+            <Text span fw="strong" className={styles.warning}>
               Adds permission {p}
             </Text>
           </List.Item>
@@ -308,7 +308,7 @@ export function PlanReview({
   return (
     <Stack gap="md">
       <Stack gap="xs">
-        <Text fw={600}>
+        <Text fw="strong">
           {info.title} {plan.toVersion}
           {update ? (
             <Text component="span" c="dimmed">

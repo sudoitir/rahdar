@@ -33,6 +33,8 @@ export function Breadcrumb() {
   } else if (pathname === '/account') {
     // The account is reached from the user menu, not the sidebar, but is still a place in the estate.
     crumbs.push({ label: 'Account', to: '/account' });
+  } else if (pathname === '/design-system') {
+    crumbs.push({ label: 'Design system', to: '/design-system' });
   }
   if (resource) crumbs.push({ label: resource });
 

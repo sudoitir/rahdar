@@ -72,13 +72,13 @@ export function AdoptionSuggestion({
           ) : null}
           {result ? (
             <Stack gap="xs">
-              <Text size="sm" fw={600}>
+              <Text size="sm" fw="strong">
                 {total} entr{total === 1 ? 'y' : 'ies'} would be declared
               </Text>
               <CountsList current={declaration.document} next={result.document} />
               {result.disagreements.length > 0 ? (
                 <>
-                  <Text size="sm" fw={600}>
+                  <Text size="sm" fw="strong">
                     The nodes disagree on {result.disagreements.length} item
                     {result.disagreements.length === 1 ? '' : 's'}
                   </Text>
