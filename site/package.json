@@ -6,8 +6,9 @@
   "scripts": {
     "prepare-docs": "node --experimental-strip-types scripts/prepare-docs.ts",
     "check-home": "node --experimental-strip-types scripts/check-home.ts",
+    "check-locales": "node --experimental-strip-types scripts/check-locales.ts",
     "dev": "npm run prepare-docs && vitepress dev src",
-    "build": "npm run prepare-docs && npm run check-home && vitepress build src",
+    "build": "npm run prepare-docs && npm run check-home && npm run check-locales && vitepress build src",
     "preview": "vitepress preview src"
   },
   "devDependencies": {
