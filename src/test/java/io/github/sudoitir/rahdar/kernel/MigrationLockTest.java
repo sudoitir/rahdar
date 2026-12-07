@@ -9,15 +9,32 @@ import javax.sql.DataSource;
 import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
 import liquibase.database.jvm.JdbcConnection;
+import liquibase.integration.spring.SpringLiquibase;
 import liquibase.lockservice.LockServiceFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Liquibase takes its migration lock as a session advisory lock, which a dead replica's connection releases. */
 class MigrationLockTest extends PostgresIntegrationTest {
 
     @Autowired
     private DataSource dataSource;
+
+    @Autowired
+    private SpringLiquibase springLiquibase;
+
+    @Test
+    void migrationsRunOnAConnectionThatFailsFastOnALockAndHasNoStatementTimeout() {
+        DataSource migration = springLiquibase.getDataSource();
+
+        assertThat(migration).isNotSameAs(dataSource);
+        JdbcTemplate jdbc = new JdbcTemplate(migration);
+        assertThat(jdbc.queryForObject("SHOW lock_timeout", String.class)).isEqualTo("5s");
+        assertThat(jdbc.queryForObject("SHOW statement_timeout", String.class)).isEqualTo("0");
+        assertThat(new JdbcTemplate(dataSource).queryForObject("SHOW statement_timeout", String.class))
+                .isEqualTo("30s");
+    }
 
     @Test
     void liquibaseUsesTheSessionAdvisoryLock() throws Exception {
