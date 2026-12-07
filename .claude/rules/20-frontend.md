@@ -29,19 +29,17 @@ the alternative misleads someone in that state.
 
 ## Capability and permission gating
 
-- **Never hide a control to express that it is unavailable.** Visible, disabled,
-  with the reason and — where one exists — the exact `broker.xml` that would enable
-  it (non-negotiable #5). A silently missing button teaches the operator that the
-  product cannot do something.
-- **Unknown is not unavailable.** A capability that has not been established yet
-  leaves the control *enabled* with the uncertainty stated. Blocking on the absence
-  of evidence locks operators out of brokers that work fine. See ADR-0049 D5.
-- **The explanation is keyboard-reachable**, never hover-only. A disabled control
-  takes no focus, so the explanation hangs off something that does.
-- **Gate on `kernel/auth/useCan.ts`**, never a hand-rolled grant check, and only ever to
-  disable-with-a-reason. The server is the enforcement point.
-- **While grants are still loading, offer the control.** Rendering "you do not have
-  permission" before the answer arrives is a claim that has not been checked.
+- **Hide what the cluster cannot do.** A menu entry or control for a feature the connected cluster cannot do is not
+  shown. The cluster's Supported features lists it with the reason and, where one exists, the exact `broker.xml`
+  that would enable it.
+- **A missing permission is not hidden.** The control stays visible and disabled, with the reason. Gate on
+  `kernel/auth/useCan.ts`, never a hand-rolled grant check; the server is the enforcement point.
+- **Unknown is not unavailable.** A capability that has not been established yet leaves the control shown and
+  enabled, with the uncertainty stated (ADR-0049 D5).
+- **The explanation is keyboard-reachable**, never hover-only. A disabled control takes no focus, so the explanation
+  hangs off something that does.
+- **While grants are still loading, offer the control.** "You do not have permission" before the answer arrives is a
+  claim that has not been checked.
 
 ## Forms
 

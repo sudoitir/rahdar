@@ -1,6 +1,6 @@
 # ADR-0192: UUIDv7 keys, a second re-baseline, a schema lint and a session migration lock
 
-- **Status**: accepted; amends [ADR-0072](0072-per-module-schema-ownership-and-rebaseline.md) and [ADR-0008](0008-schema-migrations-liquibase.md)
+- **Status**: accepted, partly superseded by [ADR-0254](0254-the-schema-is-baselined-and-upgrades-in-place.md) (the baseline is frozen); amends [ADR-0072](0072-per-module-schema-ownership-and-rebaseline.md) and [ADR-0008](0008-schema-migrations-liquibase.md)
 - **Date**: 2026-10-13
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: the "never edit a released changeset" convention, until the first stable release

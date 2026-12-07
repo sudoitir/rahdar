@@ -12,6 +12,7 @@ import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.boot.liquibase.autoconfigure.LiquibaseDataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataAccessException;
@@ -26,6 +27,12 @@ class DatabaseConfig {
 
     /** The bean name Liquibase is made to depend on. */
     static final String PREFLIGHT = "databasePreflight";
+
+    /** The session settings of the migration connection. */
+    static final String MIGRATION_INIT_SQL = """
+            SET statement_timeout = 0;
+            SET lock_timeout = '5s';
+            SET idle_in_transaction_session_timeout = '60s'""";
 
     /**
      * Makes every {@code SpringLiquibase} wait for {@link DatabasePreflight}, so a database Rahdar
@@ -47,6 +54,37 @@ class DatabaseConfig {
     @Bean(PREFLIGHT)
     DatabasePreflight databasePreflight(DataSource dataSource) {
         return new DatabasePreflight(dataSource);
+    }
+
+    /**
+     * The connection Liquibase migrates on: the primary's address and credentials with its own session
+     * limits. A migration may run long (an index build), so it has no statement timeout, but a statement
+     * that waits more than 5 s for a lock fails, so an {@code ALTER} does not sit in the lock queue with
+     * every other query of the running replicas queued behind it. The replica that fails its migration
+     * fails its boot, and its restart tries again. It is not a candidate for injection, so nothing else
+     * uses it; the pool holds no idle connection once the migration is done.
+     */
+    @Bean(defaultCandidate = false)
+    @LiquibaseDataSource
+    HikariDataSource migrationDataSource(DataSource primary) {
+        HikariConfig config = new HikariConfig();
+        try {
+            primary.unwrap(HikariDataSource.class).copyStateTo(config);
+        } catch (SQLException e) {
+            throw new IllegalStateException("The primary datasource is not a Hikari pool", e);
+        }
+        config.setPoolName("rahdar-migration");
+        config.setMaximumPoolSize(2);
+        config.setMinimumIdle(0);
+        config.setIdleTimeout(Duration.ofSeconds(10).toMillis());
+        config.setLeakDetectionThreshold(0);
+        config.setConnectionInitSql(MIGRATION_INIT_SQL);
+        // An index build sends nothing back until it ends, so the primary's socket timeout would cut it off. It is
+        // set on the URL, which the driver reads over the data source properties: those are the primary's own
+        // object after copyStateTo, and changing them would change the primary too.
+        String url = config.getJdbcUrl();
+        config.setJdbcUrl(url + (url.contains("?") ? "&" : "?") + "socketTimeout=0");
+        return new HikariDataSource(config);
     }
 
     @Bean

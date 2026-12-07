@@ -84,9 +84,9 @@ one is missing.
    call and updates it with the outcome, each in its own transaction (ADR-0078).
 4. **Never trust config for HA state.** Poll `Active` on every node to learn who is
    live. Two live in a pair = split-brain = critical alert.
-5. **Honest capability gating.** When a feature is unavailable because the connection
-   lacks a capability, the UI says so and shows the exact `broker.xml` snippet.
-   No silently missing buttons.
+5. **Honest capability gating.** A feature the connected cluster cannot do is not shown; the
+   cluster's Supported features lists it with the reason and, where one exists, the exact `broker.xml`
+   snippet. A missing permission stays visible and disabled with its reason; unknown is shown.
 6. **Tokens, three layers.** `web/src/theme.ts` (primitive) → `web/src/theme.css`
    semantic vars (`--as-*`) → components. No raw hex or colour literals in components.
 7. **Schema conventions.** Columns ordered to minimise Postgres row padding:
@@ -96,10 +96,10 @@ one is missing.
    storage parameters in the same changeset. Server-level tuning lives in
    `deploy/postgres/postgresql.conf`. Every table has a primary key, every uuid key
    defaults to `uuidv7()` (bearer handles excepted), every foreign key leads an index, and
-   `SchemaLintTest` checks the migrated catalog (ADR-0192). Until the first stable release
-   each module keeps one `changes/0001-baseline.sql` and a schema change edits it; operators
-   recreate the database (ADR-0192, amending ADR-0072). After the stable release a released
-   changeset is never edited: add a new one. Each module owns its tables and
+   `SchemaLintTest` checks the migrated catalog (ADR-0192). The baseline is frozen and every release
+   upgrades the database in place, safe for a rolling upgrade: a change is a new changeset, expand then
+   contract, and `ChangesetLintTest` and CI's `db-upgrade` job prove it (ADR-0254,
+   `.claude/rules/30-database.md`). Each module owns its tables and
    its changelog under `db/changelog/<layer>/<id>/`; a cross-module foreign key follows
    an allowed dependency.
 8. **Logical CSS properties** (`inline-start`, `block-end`), never `left`/`right`.
@@ -120,7 +120,8 @@ one is missing.
   Max 3 calls per question. Training data on versions and signatures is stale.
 - **Read before you write.** Open the token file and the nearest existing screen
   before adding UI. Grep for an existing helper before writing one.
-- **Smallest correct change.** No drive-by refactors. Fix the thing, file the rest.
+- **Smallest correct change.** No drive-by refactors inside a change; a mistake noticed on the way is
+  fixed in its own commit.
 - **Portable shell.** Scripts and recipes run on bash 3.2 (macOS) and Linux bash, with BSD and GNU tools:
   no `mapfile`, `${v,,}`, `declare -A`, `timeout`, `sed -i` without a suffix, `grep -P` or `date -d`.
   `scripts/lib/signin.sh` also sources cleanly from zsh, so it avoids `path`, `status` and `options`.
@@ -156,7 +157,7 @@ writes the build cache (`sudoit1/rahdar-cache`). A stable release (CalVer tag, t
 GitHub Release "Rahdar <version>", npm) is cut by hand with
 `release.yml`; Maven Central gets a release only when a maintainer runs `publish-central.yml`
 for that tag (ADR-0205, ADR-0229). Docs-, site- and
-CI-only pushes publish no image (ADR-0088, ADR-0126). See `.claude/rules/10-release.md` for the versioning. There is no
+CI-only pushes publish no image (ADR-0088, ADR-0126). The `rahdar-release` skill has the details. There is no
 `CHANGELOG.md`: each release's notes are its GitHub release body (tag only, nothing is
 committed; ADR-0129), and the commit message is the release note — `.claude/rules/05-commits.md` (Conventional Commits,
 ADR-0051). `just changelog` previews the pending release.
