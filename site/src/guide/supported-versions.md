@@ -1,6 +1,7 @@
 ---
 title: Supported versions and features
-description: Which Apache Artemis, Apache Kafka and RabbitMQ releases Rahdar supports, which features each system has, how the range was established, and what happens outside it.
+seoTitle: "Supported Kafka, RabbitMQ and Artemis versions | Rahdar"
+description: "Which Apache Artemis, Apache Kafka and RabbitMQ releases Rahdar supports, which features each system has, and what happens outside that range."
 ---
 
 # Supported versions and features

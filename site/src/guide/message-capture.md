@@ -1,6 +1,7 @@
 ---
 title: Message capture
-description: Capture every message an address routes into a Rahdar-owned, ring-bounded queue — what it creates on the broker, what it costs, and how to remove it.
+seoTitle: "Capture every message on an Artemis address | Rahdar"
+description: "Capture every message an Artemis address routes into a ring-bounded queue Rahdar owns: what it creates on the broker, what it costs, and how to remove it."
 ---
 
 # Message capture

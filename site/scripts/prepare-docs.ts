@@ -16,6 +16,7 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NAME } from '../src/.vitepress/brand.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -56,6 +57,65 @@ function escapeBareTags(text: string): string {
     .join('\n');
 }
 
+/** Markdown reduced to one line of plain text, for a meta description. */
+function plain(text: string): string {
+  return text
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_]{1,2}([^*_]+)[*_]{1,2}/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    // VitePress writes the description into its meta tag without escaping a double quote.
+    .replace(/"([^"]*)"/g, '“$1”')
+    .replace(/"/g, '”')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** At most `max` characters, cut at a word and closed with a full stop, so a snippet never ends mid-word. */
+function clip(text: string, max = 155): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:.]$/, '') + '…';
+}
+
+/** The first paragraph of prose after `from` (or anywhere): not a heading, list, table, quote, fence or metadata bullet. */
+function firstParagraph(text: string, from?: RegExp): string {
+  const at = from ? text.search(from) : 0;
+  const lines = text.slice(Math.max(at, 0)).split('\n');
+  const para: string[] = [];
+  let fenced = false;
+  for (const line of from ? lines.slice(1) : lines) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    if (fenced) continue;
+    if (/^\s*$/.test(line)) {
+      if (para.length) break;
+      continue;
+    }
+    if (/^\s*([#|>]|- |\* |\d+\. |<!--)/.test(line)) {
+      if (para.length) break;
+      continue;
+    }
+    para.push(line);
+  }
+  return plain(para.join(' '));
+}
+
+/**
+ * Every generated page gets its own title and description. Without them each one inherits the site's,
+ * and search engines file hundreds of pages as duplicates of one another (ADR-0253).
+ */
+function frontmatter(title: string, description: string, body: string): string {
+  if (body.startsWith('---\n')) return body;
+  return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(clip(description))}\n---\n\n${body}`;
+}
+
+/** A copied page described from its own H1 and opening paragraph (the Context, for a decision record). */
+function describe(name: string, text: string): string {
+  const h1 = plain(/^#\s+(.+)$/m.exec(text)?.[1] ?? name.replace(/\.md$/, ''));
+  const lead = firstParagraph(text, /^## Context\s*$/m) || firstParagraph(text.replace(/^#\s+.+$/m, ''));
+  return frontmatter(h1, lead || h1, text);
+}
+
 async function copyMarkdown(
   from: string,
   to: string,
@@ -69,7 +129,7 @@ async function copyMarkdown(
       REWRITES.reduce((text, [find, put]) => text.replace(find, put), await readFile(join(from, name), 'utf8')),
     );
     // README.md is the directory's index everywhere in this repo; VitePress wants index.md.
-    await writeFile(join(to, name === 'README.md' ? 'index.md' : name), body);
+    await writeFile(join(to, name === 'README.md' ? 'index.md' : name), describe(name, body));
   }
 }
 
@@ -110,6 +170,20 @@ async function addPublishedReleases(dir: string) {
     if (!CALVER.test(r.tag_name) || committed.has(r.tag_name)) continue;
     const date = (r.published_at ?? '').slice(0, 10);
     await writeFile(join(dir, `${r.tag_name}.md`), `## ${r.tag_name} — ${date}\n\n${escapeBareTags(r.body ?? '')}\n`);
+  }
+
+  // A release page is titled by its version and described by its first entry, never by the site's tagline.
+  for (const name of await readdir(dir)) {
+    const version = name.replace(/\.md$/, '');
+    if (!CALVER.test(version)) continue;
+    const path = join(dir, name);
+    const text = (await readFile(path, 'utf8')).replace(/^---\n[\s\S]*?\n---\n\n/, '');
+    const date = /^##\s+\S+\s+—\s+(\d{4}-\d{2}-\d{2})\s*$/m.exec(text)?.[1] ?? '';
+    const lead = firstParagraph(text.replace(/^##\s.*$/m, '').replace(/^#{3,}\s.*$/gm, '')) ||
+      plain(/^\s*[-*]\s+(.+)$/m.exec(text)?.[1] ?? '');
+    const title = `${NAME} ${version} release notes`;
+    const intro = `What changed in ${NAME} ${version}${date ? `, released ${date}` : ''}.`;
+    await writeFile(path, frontmatter(title, lead ? `${intro} ${lead}` : intro, text));
   }
 
   const rows: Array<[number[], string, string]> = [];

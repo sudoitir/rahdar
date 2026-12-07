@@ -1,5 +1,6 @@
 ---
 title: The Dashboard
+seoTitle: "Message broker dashboard across clusters | Rahdar"
 description: See what needs attention across every broker, compare clusters side by side, and find any topic, address, queue or group by name, without loading the brokers.
 ---
 

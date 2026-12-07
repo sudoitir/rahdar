@@ -1,6 +1,7 @@
 ---
 title: Message transfer
-description: Move or copy messages from a queue to a queue on another node or another cluster — by id, by selector or the whole queue — with the target checked before anything moves, and a run that can be stopped, resumed or returned.
+seoTitle: "Move and copy messages between queues and clusters | Rahdar"
+description: "Move or copy messages between queues, nodes or clusters, by id, selector or whole queue, with the target checked first and a run you can stop or resume."
 ---
 
 # Message transfer

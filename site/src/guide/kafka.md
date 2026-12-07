@@ -1,6 +1,7 @@
 ---
 title: Apache Kafka
-description: What Rahdar shows and does for a Kafka cluster - consumer groups and lag, offset reset, topic configuration, partition placement, replication, ACLs, transactions and brokers - and how the shared screens behave on a partitioned log.
+seoTitle: "Kafka console: consumer lag, offsets, topics, ACLs | Rahdar"
+description: "Manage Kafka consumer groups and lag, reset offsets safely, and inspect topic configuration, partition placement, replication, ACLs and transactions."
 ---
 
 # Apache Kafka

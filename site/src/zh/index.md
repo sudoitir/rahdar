@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Rahdar
+title: "Rahdar"
 titleTemplate: 一条消息，三个 Broker，跟着它走
 head:
   - - meta
@@ -10,7 +10,7 @@ head:
 hero:
   name: Rahdar
   text: 一条消息。三个 Broker。跟着它走。
-  tagline: Rahdar 是面向 Apache Kafka®、RabbitMQ 与 Apache ActiveMQ® Artemis 的运维控制台。所有集群都在同一个资产视图中。每个数字都说明它有多确定。任何破坏性操作，都要等你看过它将做什么之后才会执行。
+  tagline: Rahdar 是面向 Apache Kafka®、RabbitMQ 与 Apache ActiveMQ® Artemis 的运维控制台。所有集群都在同一个全局视图中。每个数字都说明它有多确定。任何破坏性操作，都要等你看过它将做什么之后才会执行。
   actions:
     - theme: brand
       text: 快速开始
@@ -39,8 +39,8 @@ features:
 
 ## 三个系统，各用各的话说
 
-- **Apache Kafka®** 2.8 及以上，KRaft 与 ZooKeeper 模式。逐分区的消费者组与延迟、带预览的偏移量重置、注明每个值来源的主题配置、ACL、事务、按机架划分的 Broker。见 [Kafka 指南](/guide/kafka)与[支持的 Broker 版本](/guide/supported-versions)（英文）。
-- **RabbitMQ** 3.13 及以上，已测试 4.x。带告警与分区的节点、虚拟主机、绑定、列出所匹配队列的策略、Shovel 与 Federation、经典队列、仲裁队列与流队列。见 [RabbitMQ 指南](/guide/rabbitmq)（英文）。
+- **Apache Kafka®** 2.8 及以上，KRaft 与 ZooKeeper 模式。逐分区的消费者组与延迟、带预览的偏移量重置、注明每个值来源的主题配置、ACL、事务、按机架划分的 Broker。见 [Kafka 指南](/zh/guide/kafka)与[支持的 Broker 版本](/zh/guide/supported-versions)。
+- **RabbitMQ** 3.13 及以上，已测试 4.x。带告警与分区的节点、虚拟主机、绑定、列出所匹配队列的策略、Shovel 与 Federation、经典队列、仲裁队列与流队列。见 [RabbitMQ 指南](/zh/guide/rabbitmq)。
 - **Apache ActiveMQ® Artemis** 2.33.0 及以上。主备对、Flow、SQL 控制台、请求-应答追踪、逐节点显示漂移的 Broker 配置、配置检查。
 
 Rahdar 通过开源的 Broker SDK [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，每个系统一个驱动。

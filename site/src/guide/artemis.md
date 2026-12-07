@@ -1,6 +1,7 @@
 ---
 title: Apache Artemis
-description: What Rahdar shows and does for an Apache ActiveMQ Artemis cluster - registration with one management URL, capability gating with the broker.xml that enables a feature, the live and backup roles asked of every node, and the features that exist only on Artemis.
+seoTitle: "ActiveMQ Artemis management console | Rahdar"
+description: "Manage an Apache ActiveMQ Artemis cluster from one management URL: live and backup roles per node, capability gating with the broker.xml fix, and its own views."
 ---
 
 # Apache Artemis

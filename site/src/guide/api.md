@@ -1,5 +1,6 @@
 ---
 title: The REST API
+seoTitle: "REST API: versioning and conventions | Rahdar"
 description: How the Rahdar REST API is versioned, how breaking changes and deprecations are announced, and the conventions every endpoint follows.
 ---
 

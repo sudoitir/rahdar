@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Rahdar
+title: "Rahdar"
 titleTemplate: یک پیام. سه بروکر. دنبالش کنید.
 head:
   - - meta
@@ -39,8 +39,8 @@ features:
 
 ## سه سیستم، با زبان خودشان
 
-- **Apache Kafka®** نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper. گروه‌ها و lag به تفکیک partition، reset کردن offset با پیش‌نمایش، پیکربندی topic با منبع هر مقدار، ACLها، تراکنش‌ها، بروکرها به تفکیک rack. [راهنمای Kafka](/guide/kafka) و [نسخه‌های پشتیبانی‌شدهٔ بروکر](/guide/supported-versions) را ببینید (انگلیسی).
-- **RabbitMQ** نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده). نودها با alarmها و partitionهایشان، virtual hostها، bindingها، policyها همراه با صف‌هایی که با آن‌ها می‌خوانند، shovel و federation، صف‌های classic، quorum و stream. [راهنمای RabbitMQ](/guide/rabbitmq) را ببینید (انگلیسی).
+- **Apache Kafka®** نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper. گروه‌ها و lag به تفکیک partition، reset کردن offset با پیش‌نمایش، پیکربندی topic با منبع هر مقدار، ACLها، تراکنش‌ها، بروکرها به تفکیک rack. [راهنمای Kafka](/fa/guide/kafka) و [نسخه‌های پشتیبانی‌شدهٔ بروکر](/fa/guide/supported-versions) را ببینید.
+- **RabbitMQ** نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده). نودها با alarmها و partitionهایشان، virtual hostها، bindingها، policyها همراه با صف‌هایی که با آن‌ها می‌خوانند، shovel و federation، صف‌های classic، quorum و stream. [راهنمای RabbitMQ](/fa/guide/rabbitmq) را ببینید.
 - **Apache ActiveMQ® Artemis** نسخهٔ ۲٫۳۳٫۰ و بالاتر. جفت‌های live و backup، Flow، کنسول SQL، ردیابی درخواست و پاسخ، پیکربندی بروکر با drift به تفکیک نود، بررسی راه‌اندازی.
 
 Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک SDK متن‌باز بروکر با یک درایور برای هر سیستم، با بروکرها صحبت می‌کند.
