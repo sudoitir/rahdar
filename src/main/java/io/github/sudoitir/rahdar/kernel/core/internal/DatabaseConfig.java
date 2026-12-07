@@ -79,6 +79,8 @@ class DatabaseConfig {
         config.setIdleTimeout(Duration.ofSeconds(10).toMillis());
         config.setLeakDetectionThreshold(0);
         config.setConnectionInitSql(MIGRATION_INIT_SQL);
+        // An index build sends nothing back until it ends, so the primary's socket timeout would cut it off.
+        config.addDataSourceProperty("socketTimeout", "0");
         return new HikariDataSource(config);
     }
 
