@@ -183,6 +183,7 @@ function atomFeed(
 function webpSize(file: string): { width: number; height: number } | undefined {
   if (!existsSync(file)) return undefined;
   const b = readFileSync(file);
+  if (b.toString('ascii', 1, 4) === 'PNG') return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
   const chunk = b.toString('ascii', 12, 16);
   if (chunk === 'VP8 ') return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
   if (chunk === 'VP8L') {
@@ -207,18 +208,24 @@ const ldJson = (value: unknown): HeadConfig => [
   JSON.stringify(value).replace(/</g, '\\u003c'),
 ];
 
-function seoHead(pageData: PageData, title: string, description: string, srcDir: string): HeadConfig[] {
+function seoHead(pageData: PageData, fullTitle: string, description: string, srcDir: string): HeadConfig[] {
   const rel = pageData.relativePath;
   const locale = localeOf(rel);
   const base = withoutLocale(rel);
   const fm = pageData.frontmatter;
   const canonical = abs(pathOf(rel));
   const pageTitle = String(fm.seoTitle ?? fm.title ?? pageData.title ?? NAME);
-  const image = abs(typeof fm.image === 'string' ? fm.image : DEFAULT_IMAGE);
+  const imagePath = typeof fm.image === 'string' ? fm.image : '/' + DEFAULT_IMAGE;
+  const image = abs(imagePath);
+  // The size lets a preview render before the image is fetched; the alt is the page's own headline.
+  const imageSize = webpSize(join(srcDir, 'public', imagePath));
   const post = isPost(rel);
   const head: HeadConfig[] = [['link', { rel: 'canonical', href: canonical }]];
 
-  if (NOINDEX.test(rel)) head.push(['meta', { name: 'robots', content: 'noindex, follow' }]);
+  head.push([
+    'meta',
+    { name: 'robots', content: NOINDEX.test(rel) ? 'noindex, follow' : 'max-image-preview:large, max-snippet:-1' },
+  ]);
 
   // hreflang only between pages that exist, so no alternate ever points at a 404.
   const versions = LOCALE_KEYS.filter((l) => existsSync(join(srcDir, LOCALES[l].prefix + base)));
@@ -230,16 +237,24 @@ function seoHead(pageData: PageData, title: string, description: string, srcDir:
   }
 
   head.push(
-    ['meta', { property: 'og:type', content: post ? 'article' : 'website' }],
-    ['meta', { property: 'og:title', content: pageTitle }],
+    ['meta', { property: 'og:type', content: post || base.startsWith('guide/') ? 'article' : 'website' }],
+    ['meta', { property: 'og:title', content: fullTitle }],
     ['meta', { property: 'og:description', content: description }],
     ['meta', { property: 'og:url', content: canonical }],
     ['meta', { property: 'og:image', content: image }],
+    ...(imageSize
+      ? ([
+          ['meta', { property: 'og:image:width', content: String(imageSize.width) }],
+          ['meta', { property: 'og:image:height', content: String(imageSize.height) }],
+        ] as HeadConfig[])
+      : []),
+    ['meta', { property: 'og:image:alt', content: pageTitle }],
     ['meta', { property: 'og:locale', content: OG_LOCALE[locale] }],
     ...versions.filter((l) => l !== locale).map((l): HeadConfig => ['meta', { property: 'og:locale:alternate', content: OG_LOCALE[l] }]),
-    ['meta', { name: 'twitter:title', content: pageTitle }],
+    ['meta', { name: 'twitter:title', content: fullTitle }],
     ['meta', { name: 'twitter:description', content: description }],
     ['meta', { name: 'twitter:image', content: image }],
+    ['meta', { name: 'twitter:image:alt', content: pageTitle }],
     [
       'link',
       { rel: 'alternate', type: 'application/atom+xml', title: FEED_TITLE[locale], href: `${BASE}${LOCALES[locale].prefix}blog/feed.xml` },
@@ -273,7 +288,12 @@ function seoHead(pageData: PageData, title: string, description: string, srcDir:
       ...(pageData.lastUpdated
         ? [['meta', { property: 'article:modified_time', content: new Date(pageData.lastUpdated).toISOString() }] as HeadConfig]
         : []),
-      ...(fm.author ? [['meta', { property: 'article:author', content: String(fm.author) }] as HeadConfig] : []),
+      ...(fm.author
+        ? ([
+            ['meta', { property: 'article:author', content: String(fm.author) }],
+            ['meta', { name: 'author', content: String(fm.author) }],
+          ] as HeadConfig[])
+        : []),
       ...((Array.isArray(fm.tags) ? fm.tags : []) as string[]).map((t): HeadConfig => ['meta', { property: 'article:tag', content: t }]),
       ldJson({
         '@context': 'https://schema.org',
@@ -339,7 +359,11 @@ export default defineConfig({
     'One open-source console for your Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
   transformPageData(page) {
-    if (isPost(page.relativePath)) page.frontmatter.pageClass = 'blog-post';
+    if (isPost(page.relativePath)) {
+      page.frontmatter.pageClass = 'blog-post';
+      // A post's headline is the whole search title; " | Rahdar" would push it past what a result shows.
+      page.titleTemplate = false;
+    }
     if (withoutLocale(page.relativePath) === 'blog/index.md') page.frontmatter.pageClass = 'blog-index';
     // A page's search title can be longer than its sidebar label: `seoTitle` is the whole <title> (ADR-0253).
     if (typeof page.frontmatter.seoTitle === 'string') {
@@ -354,9 +378,10 @@ export default defineConfig({
     }
   },
   // The home's stylesheet is its own file: the home links it from its head, a docs page never does.
-  transformHead({ pageData, siteConfig, description }) {
-    if (pageData.isNotFound) return;
-    const head = seoHead(pageData, pageData.title, description, siteConfig.srcDir);
+  transformHead({ pageData, siteConfig, title, description }) {
+    // Hosts answer an unknown path with this page; it must never be indexed in place of one.
+    if (pageData.isNotFound) return [['meta', { name: 'robots', content: 'noindex' }]];
+    const head = seoHead(pageData, title, description, siteConfig.srcDir);
     if (pageData.frontmatter.layout !== 'road') return head;
     const dir = join(siteConfig.outDir, 'assets');
     const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
@@ -408,8 +433,12 @@ export default defineConfig({
       };
     },
   },
-  // The home's styles ride with its async chunk instead of every docs page.
-  vite: { build: { cssCodeSplit: true } },
+  vite: {
+    // The home's styles ride with its async chunk instead of every docs page.
+    build: { cssCodeSplit: true },
+    // The language menu must not link a page that exists in one language only (`theme/langs.ts`, ADR-0253).
+    resolve: { alias: [{ find: /^\.\.\/composables\/langs$/, replacement: join(SRC_DIR, '.vitepress/theme/langs.ts') }] },
+  },
   head: [
     ['link', { rel: 'icon', href: `${BASE}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
@@ -450,7 +479,7 @@ export default defineConfig({
     zh: {
       label: '简体中文',
       lang: 'zh-Hans',
-      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ 与 Apache ActiveMQ Artemis 集群：跨系统的同一个资产视图、如实的延迟、破坏性操作先预览，以及审批闸门。',
+      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ 与 Apache ActiveMQ Artemis 集群：多个集群汇总在同一个全局视图里，标明是估算的 lag，破坏性操作先预览，并支持审批关卡。',
       themeConfig: {
         nav: [
           { text: '指南', link: '/zh/guide/quickstart' },
@@ -547,7 +576,53 @@ export default defineConfig({
     // The home (layout `road`) is a heavier page than the docs; a link with a `target` bypasses the client
     // router, so the logo does a full load of it.
     logoLink: { link: BASE, target: '_self' },
-    search: { provider: 'local' },
+    search: {
+      provider: 'local',
+      options: {
+        locales: {
+          fa: {
+            translations: {
+              button: { buttonText: 'جست‌وجو', buttonAriaLabel: 'جست‌وجو' },
+              modal: {
+                displayDetails: 'نمایش جزئیات',
+                resetButtonTitle: 'پاک کردن جست‌وجو',
+                backButtonTitle: 'بستن جست‌وجو',
+                noResultsText: 'نتیجه‌ای پیدا نشد',
+                footer: {
+                  selectText: 'انتخاب',
+                  selectKeyAriaLabel: 'Enter',
+                  navigateText: 'جابه‌جایی',
+                  navigateUpKeyAriaLabel: 'بالا',
+                  navigateDownKeyAriaLabel: 'پایین',
+                  closeText: 'بستن',
+                  closeKeyAriaLabel: 'Esc',
+                },
+              },
+            },
+          },
+          zh: {
+            translations: {
+              button: { buttonText: '搜索', buttonAriaLabel: '搜索' },
+              modal: {
+                displayDetails: '显示详细列表',
+                resetButtonTitle: '清除搜索',
+                backButtonTitle: '关闭搜索',
+                noResultsText: '没有找到结果',
+                footer: {
+                  selectText: '选择',
+                  selectKeyAriaLabel: 'Enter',
+                  navigateText: '切换',
+                  navigateUpKeyAriaLabel: '上',
+                  navigateDownKeyAriaLabel: '下',
+                  closeText: '关闭',
+                  closeKeyAriaLabel: 'Esc',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     socialLinks: [{ icon: 'github', link: REPO }],
     footer: {
       message:
