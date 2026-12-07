@@ -1,5 +1,6 @@
 ---
 title: Verify a release
+seoTitle: "Verify a release: attestations and SBOM | Rahdar"
 description: Check that a Rahdar image, jar or plugin kit package was built by this project's release workflow, and read its SBOM.
 ---
 

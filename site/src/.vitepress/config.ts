@@ -1,7 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { createContentLoader, defineConfig, type DefaultTheme } from 'vitepress';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createContentLoader, defineConfig, type DefaultTheme, type HeadConfig, type PageData } from 'vitepress';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { meta as homeMeta } from './theme/home/content.ts';
 
@@ -33,67 +34,102 @@ function reference(labels: {
   };
 }
 
-/** The English guide, grouped by what a reader is doing. */
-const enSidebar: DefaultTheme.SidebarItem[] = [
-  {
-    text: 'Start',
-    items: [
-      { text: 'What Rahdar is', link: '/guide/' },
-      { text: 'Quickstart', link: '/guide/quickstart' },
-      { text: 'Supported versions and features', link: '/guide/supported-versions' },
+const SRC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * The three languages of the site (ADR-0253). `prefix` is the page tree under `src/`, `lang` the
+ * BCP 47 tag on `<html>` and in hreflang, `og` the Open Graph locale.
+ */
+const LOCALES = {
+  root: { prefix: '', lang: 'en', og: 'en_US' },
+  fa: { prefix: 'fa/', lang: 'fa', og: 'fa_IR' },
+  zh: { prefix: 'zh/', lang: 'zh-Hans', og: 'zh_CN' },
+} as const;
+type Locale = keyof typeof LOCALES;
+const LOCALE_KEYS = Object.keys(LOCALES) as Locale[];
+
+const localeOf = (relativePath: string): Locale =>
+  relativePath.startsWith('fa/') ? 'fa' : relativePath.startsWith('zh/') ? 'zh' : 'root';
+const withoutLocale = (relativePath: string): string => relativePath.slice(LOCALES[localeOf(relativePath)].prefix.length);
+/** `guide/index.md` → `/guide/`, `guide/kafka.md` → `/guide/kafka`: the address that answers 200 with clean URLs. */
+const pathOf = (relativePath: string): string =>
+  '/' + relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '');
+const abs = (path: string): string => ORIGIN + path.replace(/^\//, '');
+
+/** One record per release and per decision: kept for readers who follow a link, out of the search index (ADR-0253). */
+const NOINDEX = /^reference\/(changelog|adr)\/(?!index\.md$)[^/]+\.md$/;
+const isPost = (relativePath: string): boolean => /^blog\/(?!index\.md$)[^/]+\.md$/.test(withoutLocale(relativePath));
+
+/** A page's `title` frontmatter, so a sidebar label is the page's own title in its own language. */
+function titleOf(relativePath: string): string | undefined {
+  const file = join(SRC_DIR, relativePath);
+  if (!existsSync(file)) return undefined;
+  const fm = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
+  return /^title:\s*(.+)$/m.exec(fm)?.[1].trim().replace(/^(["'])(.*)\1$/, '$2');
+}
+
+/** The guide, grouped by what a reader is doing. Every language has every page (`scripts/check-locales.ts`). */
+const GUIDE = [
+  ['start', ['index', 'quickstart', 'supported-versions']],
+  ['systems', ['kafka', 'rabbitmq', 'artemis']],
+  [
+    'use',
+    [
+      'dashboard',
+      'flow',
+      'sql-console',
+      'message-capture',
+      'message-transfer',
+      'broker-configuration',
+      'setup-review',
+      'data-governance',
+      'keyboard',
     ],
-  },
-  {
-    text: 'Systems',
-    items: [
-      { text: 'Apache Kafka', link: '/guide/kafka' },
-      { text: 'RabbitMQ', link: '/guide/rabbitmq' },
-      { text: 'Apache Artemis', link: '/guide/artemis' },
+  ],
+  [
+    'operate',
+    [
+      'configuration',
+      'teams-and-permissions',
+      'alert-delivery',
+      'high-availability',
+      'observability',
+      'diagnostics',
+      'verify-releases',
     ],
-  },
+  ],
+  ['extend', ['plugins', 'mcp', 'api']],
+] as const;
+type Group = (typeof GUIDE)[number][0];
+
+function guideLink(locale: Locale, page: string): DefaultTheme.SidebarItem {
+  const prefix = LOCALES[locale].prefix;
+  const rel = `${prefix}guide/${page}.md`;
+  return { text: titleOf(rel) ?? titleOf(`guide/${page}.md`) ?? page, link: pathOf(rel) };
+}
+
+function guideSidebar(locale: Locale, groups: Record<Group, string>, ref: Parameters<typeof reference>[0]) {
+  return [
+    ...GUIDE.map(([group, pages]) => ({ text: groups[group], items: pages.map((p) => guideLink(locale, p)) })),
+    reference(ref),
+  ];
+}
+
+const systemsNav = (locale: Locale): DefaultTheme.NavItemWithLink[] =>
+  (['kafka', 'rabbitmq', 'artemis'] as const).map((p) => guideLink(locale, p) as DefaultTheme.NavItemWithLink);
+
+const enSidebar = guideSidebar(
+  'root',
+  { start: 'Start', systems: 'Systems', use: 'Use', operate: 'Operate', extend: 'Extend' },
   {
-    text: 'Use',
-    items: [
-      { text: 'The Dashboard', link: '/guide/dashboard' },
-      { text: 'Flow', link: '/guide/flow' },
-      { text: 'SQL Console', link: '/guide/sql-console' },
-      { text: 'Message capture', link: '/guide/message-capture' },
-      { text: 'Message transfer', link: '/guide/message-transfer' },
-      { text: 'Broker configuration', link: '/guide/broker-configuration' },
-      { text: 'Setup review', link: '/guide/setup-review' },
-      { text: 'Data governance', link: '/guide/data-governance' },
-      { text: 'Keyboard shortcuts', link: '/guide/keyboard' },
-    ],
-  },
-  {
-    text: 'Operate',
-    items: [
-      { text: 'Configuration', link: '/guide/configuration' },
-      { text: 'Teams and permissions', link: '/guide/teams-and-permissions' },
-      { text: 'Alert delivery', link: '/guide/alert-delivery' },
-      { text: 'High availability', link: '/guide/high-availability' },
-      { text: 'Observability', link: '/guide/observability' },
-      { text: 'Diagnostics and bug reports', link: '/guide/diagnostics' },
-      { text: 'Verify a release', link: '/guide/verify-releases' },
-    ],
-  },
-  {
-    text: 'Extend',
-    items: [
-      { text: 'Plugins', link: '/guide/plugins' },
-      { text: 'MCP server', link: '/guide/mcp' },
-      { text: 'REST API', link: '/guide/api' },
-    ],
-  },
-  reference({
     reference: 'Reference',
     architecture: 'Architecture',
     externalDatabase: 'External PostgreSQL',
     sizing: 'Sizing',
     adr: 'Decision records',
     changelog: 'Changelog',
-  }),
-];
+  },
+);
 
 const escapeXml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -101,7 +137,12 @@ const escapeXml = (text: string): string =>
 /** A post's HTML with root-relative links made absolute, because a feed reader has no site to resolve them against. */
 const absolute = (html: string): string => html.replace(/(href|src)="\/(?!\/)/g, `$1="${ORIGIN}`);
 
-function atomFeed(posts: Awaited<ReturnType<ReturnType<typeof createContentLoader>['load']>>): string {
+function atomFeed(
+  posts: Awaited<ReturnType<ReturnType<typeof createContentLoader>['load']>>,
+  locale: Locale,
+  title: string,
+): string {
+  const blog = `${LOCALES[locale].prefix}blog/`;
   const url = (path: string) => ORIGIN + path.replace(/^\//, '');
   const iso = (date: unknown) => new Date(date as string).toISOString();
   const entries = posts.map((p) => {
@@ -123,16 +164,171 @@ function atomFeed(posts: Awaited<ReturnType<ReturnType<typeof createContentLoade
   });
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
-    '<feed xmlns="http://www.w3.org/2005/Atom">',
-    `  <title>${escapeXml(NAME)} blog</title>`,
-    `  <link href="${url('blog/feed.xml')}" rel="self"/>`,
-    `  <link href="${url('blog/')}"/>`,
-    `  <id>${url('blog/')}</id>`,
+    `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${LOCALES[locale].lang}">`,
+    `  <title>${escapeXml(title)}</title>`,
+    `  <link href="${url(blog + 'feed.xml')}" rel="self"/>`,
+    `  <link href="${url(blog)}"/>`,
+    `  <id>${url(blog)}</id>`,
     `  <updated>${iso(posts[0].frontmatter.date)}</updated>`,
     ...entries,
     '</feed>',
     '',
   ].join('\n');
+}
+
+/**
+ * A WebP's pixel size from its header, so a post's screenshot reserves its box before it loads
+ * (no layout shift) without an image library.
+ */
+function webpSize(file: string): { width: number; height: number } | undefined {
+  if (!existsSync(file)) return undefined;
+  const b = readFileSync(file);
+  const chunk = b.toString('ascii', 12, 16);
+  if (chunk === 'VP8 ') return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+  if (chunk === 'VP8L') {
+    const v = b.readUInt32LE(21);
+    return { width: (v & 0x3fff) + 1, height: ((v >> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8X') return { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 };
+  return undefined;
+}
+
+/** Search engines and link previews read these; every page states its own (ADR-0253). */
+const OG_LOCALE = { root: 'en_US', fa: 'fa_IR', zh: 'zh_CN' } as const;
+const FEED_TITLE = { root: `${NAME} blog`, fa: `وبلاگ ${NAME}`, zh: `${NAME} 博客` } as const;
+const GUIDE_LABEL = { root: 'Guide', fa: 'راهنما', zh: '指南' } as const;
+const BLOG_LABEL = { root: 'Blog', fa: 'وبلاگ', zh: '博客' } as const;
+const DEFAULT_IMAGE = 'img/og-image.png';
+
+/** JSON inside a <script> must not be able to close the element. */
+const ldJson = (value: unknown): HeadConfig => [
+  'script',
+  { type: 'application/ld+json' },
+  JSON.stringify(value).replace(/</g, '\\u003c'),
+];
+
+function seoHead(pageData: PageData, title: string, description: string, srcDir: string): HeadConfig[] {
+  const rel = pageData.relativePath;
+  const locale = localeOf(rel);
+  const base = withoutLocale(rel);
+  const fm = pageData.frontmatter;
+  const canonical = abs(pathOf(rel));
+  const pageTitle = String(fm.seoTitle ?? fm.title ?? pageData.title ?? NAME);
+  const image = abs(typeof fm.image === 'string' ? fm.image : DEFAULT_IMAGE);
+  const post = isPost(rel);
+  const head: HeadConfig[] = [['link', { rel: 'canonical', href: canonical }]];
+
+  if (NOINDEX.test(rel)) head.push(['meta', { name: 'robots', content: 'noindex, follow' }]);
+
+  // hreflang only between pages that exist, so no alternate ever points at a 404.
+  const versions = LOCALE_KEYS.filter((l) => existsSync(join(srcDir, LOCALES[l].prefix + base)));
+  if (versions.length > 1) {
+    for (const l of versions) {
+      head.push(['link', { rel: 'alternate', hreflang: LOCALES[l].lang, href: abs(pathOf(LOCALES[l].prefix + base)) }]);
+    }
+    if (versions.includes('root')) head.push(['link', { rel: 'alternate', hreflang: 'x-default', href: abs(pathOf(base)) }]);
+  }
+
+  head.push(
+    ['meta', { property: 'og:type', content: post ? 'article' : 'website' }],
+    ['meta', { property: 'og:title', content: pageTitle }],
+    ['meta', { property: 'og:description', content: description }],
+    ['meta', { property: 'og:url', content: canonical }],
+    ['meta', { property: 'og:image', content: image }],
+    ['meta', { property: 'og:locale', content: OG_LOCALE[locale] }],
+    ...versions.filter((l) => l !== locale).map((l): HeadConfig => ['meta', { property: 'og:locale:alternate', content: OG_LOCALE[l] }]),
+    ['meta', { name: 'twitter:title', content: pageTitle }],
+    ['meta', { name: 'twitter:description', content: description }],
+    ['meta', { name: 'twitter:image', content: image }],
+    [
+      'link',
+      { rel: 'alternate', type: 'application/atom+xml', title: FEED_TITLE[locale], href: `${BASE}${LOCALES[locale].prefix}blog/feed.xml` },
+    ],
+  );
+
+  const inLanguage = LOCALES[locale].lang;
+  const publisher = { '@type': 'Organization', name: NAME, url: ORIGIN, logo: abs('apple-touch-icon.png') };
+  const home = abs(LOCALES[locale].prefix);
+  if (base === 'index.md') {
+    head.push(
+      ldJson({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: home, inLanguage, description }),
+      ldJson({
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: NAME,
+        url: ORIGIN,
+        description,
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Linux, macOS, Windows (container image)',
+        license: 'https://www.apache.org/licenses/LICENSE-2.0',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        sameAs: [REPO],
+      }),
+    );
+  } else if (post) {
+    const published = new Date(fm.date as string).toISOString();
+    head.push(
+      ['meta', { property: 'article:published_time', content: published }],
+      ...(pageData.lastUpdated
+        ? [['meta', { property: 'article:modified_time', content: new Date(pageData.lastUpdated).toISOString() }] as HeadConfig]
+        : []),
+      ...(fm.author ? [['meta', { property: 'article:author', content: String(fm.author) }] as HeadConfig] : []),
+      ...((Array.isArray(fm.tags) ? fm.tags : []) as string[]).map((t): HeadConfig => ['meta', { property: 'article:tag', content: t }]),
+      ldJson({
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: pageTitle,
+        description,
+        image,
+        datePublished: published,
+        dateModified: pageData.lastUpdated ? new Date(pageData.lastUpdated).toISOString() : published,
+        inLanguage,
+        mainEntityOfPage: canonical,
+        author: fm.author ? { '@type': 'Person', name: String(fm.author) } : undefined,
+        publisher,
+        keywords: Array.isArray(fm.tags) ? fm.tags.join(', ') : undefined,
+      }),
+      breadcrumbs(locale, BLOG_LABEL[locale], 'blog/', pageTitle, canonical),
+    );
+  } else if (base.startsWith('guide/')) {
+    head.push(
+      ldJson({
+        '@context': 'https://schema.org',
+        '@type': 'TechArticle',
+        headline: pageTitle,
+        description,
+        inLanguage,
+        mainEntityOfPage: canonical,
+        dateModified: pageData.lastUpdated ? new Date(pageData.lastUpdated).toISOString() : undefined,
+        publisher,
+        about: { '@type': 'SoftwareApplication', name: NAME, url: ORIGIN },
+      }),
+      ...(base === 'guide/index.md' ? [] : [breadcrumbs(locale, GUIDE_LABEL[locale], 'guide/', pageTitle, canonical)]),
+    );
+  }
+  return head;
+}
+
+function breadcrumbs(locale: Locale, section: string, sectionPath: string, title: string, url: string): HeadConfig {
+  const prefix = LOCALES[locale].prefix;
+  return ldJson({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: NAME, item: abs(prefix) },
+      { '@type': 'ListItem', position: 2, name: section, item: abs(prefix + sectionPath) },
+      { '@type': 'ListItem', position: 3, name: title, item: url },
+    ],
+  });
+}
+
+/** Posts of one language, newest first, drafts left out. */
+async function postsOf(locale: Locale) {
+  const glob = `${LOCALES[locale].prefix}blog/*.md`;
+  return (await createContentLoader(glob, { render: true }).load())
+    .filter((p) => !p.url.endsWith('/blog/') && !p.frontmatter.draft)
+    .sort((a, b) => +new Date(b.frontmatter.date) - +new Date(a.frontmatter.date));
 }
 
 export default defineConfig({
@@ -143,45 +339,80 @@ export default defineConfig({
     'One open-source console for your Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
   transformPageData(page) {
-    if (/^blog\/.+\.md$/.test(page.relativePath) && page.relativePath !== 'blog/index.md') {
-      page.frontmatter.pageClass = 'blog-post';
+    if (isPost(page.relativePath)) page.frontmatter.pageClass = 'blog-post';
+    if (withoutLocale(page.relativePath) === 'blog/index.md') page.frontmatter.pageClass = 'blog-index';
+    // A page's search title can be longer than its sidebar label: `seoTitle` is the whole <title> (ADR-0253).
+    if (typeof page.frontmatter.seoTitle === 'string') {
+      page.title = page.frontmatter.seoTitle;
+      page.titleTemplate = false;
     }
-    if (page.relativePath === 'blog/index.md') page.frontmatter.pageClass = 'blog-index';
     if (page.frontmatter.layout === 'road') {
       page.title = homeMeta.title;
       page.description = homeMeta.description;
-      page.frontmatter.titleTemplate = false;
+      // `createTitle` reads the page's template, not its frontmatter: without this the home's title ends in "| Rahdar" twice.
+      page.titleTemplate = false;
     }
   },
   // The home's stylesheet is its own file: the home links it from its head, a docs page never does.
-  transformHead({ pageData, siteConfig }) {
-    if (pageData.frontmatter.layout !== 'road') return;
+  transformHead({ pageData, siteConfig, description }) {
+    if (pageData.isNotFound) return;
+    const head = seoHead(pageData, pageData.title, description, siteConfig.srcDir);
+    if (pageData.frontmatter.layout !== 'road') return head;
     const dir = join(siteConfig.outDir, 'assets');
     const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
-    return css ? [['link', { rel: 'stylesheet', href: `${BASE}assets/${css}` }]] : undefined;
+    return css ? [...head, ['link', { rel: 'stylesheet', href: `${BASE}assets/${css}` }]] : head;
   },
-  // The blog's Atom feed is written by hand at the end of the build: no package, no third-party origin (ADR-0247).
+  // Each language's blog has its own Atom feed, written by hand at the end of the build: no package, no
+  // third-party origin (ADR-0247, ADR-0253).
   async buildEnd(siteConfig) {
-    const posts = (await createContentLoader('blog/*.md', { render: true }).load())
-      .filter((p) => !p.url.endsWith('/blog/') && !p.frontmatter.draft)
-      .sort((a, b) => +new Date(b.frontmatter.date) - +new Date(a.frontmatter.date));
-    if (posts.length === 0) return;
-    const dir = join(siteConfig.outDir, 'blog');
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, 'feed.xml'), atomFeed(posts));
+    for (const locale of LOCALE_KEYS) {
+      const posts = await postsOf(locale);
+      if (posts.length === 0) continue;
+      const dir = join(siteConfig.outDir, LOCALES[locale].prefix, 'blog');
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'feed.xml'), atomFeed(posts, locale, FEED_TITLE[locale]));
+    }
   },
   lastUpdated: true,
-  sitemap: { hostname: ORIGIN },
+  sitemap: {
+    hostname: ORIGIN,
+    // A page that asks not to be indexed is not offered for indexing; a page with translations names its default.
+    transformItems: (items) =>
+      items
+        .filter((item) => !NOINDEX.test(item.url.replace(/^\//, '').replace(/\/?$/, '.md')))
+        .map((item) => {
+          const en = item.links?.find((l: { lang: string }) => l.lang === LOCALES.root.lang);
+          return en ? { ...item, links: [...item.links, { lang: 'x-default', url: en.url }] } : item;
+        }),
+  },
   // Everything else is checked, and a broken link fails the build: the reference
   // tree is copied from `docs/` and a rename there must not ship a 404. The one
   // exception is the address Rahdar itself listens on, which is not ours to reach.
   ignoreDeadLinks: [/^http:\/\/localhost:8080/],
+  markdown: {
+    config(md) {
+      const image = md.renderer.rules.image!;
+      md.renderer.rules.image = (tokens, idx, options, env, self) => {
+        const token = tokens[idx];
+        const src = token.attrGet('src') ?? '';
+        if (src.startsWith('/') && src.endsWith('.webp')) {
+          const size = webpSize(join(SRC_DIR, 'public', src));
+          if (size) {
+            token.attrSet('width', String(size.width));
+            token.attrSet('height', String(size.height));
+          }
+          token.attrSet('loading', 'lazy');
+          token.attrSet('decoding', 'async');
+        }
+        return image(tokens, idx, options, env, self);
+      };
+    },
+  },
   // The home's styles ride with its async chunk instead of every docs page.
   vite: { build: { cssCodeSplit: true } },
   head: [
     ['link', { rel: 'icon', href: `${BASE}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
-    ['link', { rel: 'alternate', type: 'application/atom+xml', title: `${NAME} blog`, href: `${BASE}blog/feed.xml` }],
     ['link', { rel: 'apple-touch-icon', href: `${BASE}apple-touch-icon.png` }],
     ['meta', { name: 'theme-color', content: '#f1f6f7', media: '(prefers-color-scheme: light)' }],
     ['meta', { name: 'theme-color', content: '#0b1418', media: '(prefers-color-scheme: dark)' }],
@@ -192,9 +423,7 @@ export default defineConfig({
       {},
       "(function(){var d=document.documentElement;d.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'still':CSS.supports('animation-timeline: view()')?'timeline':'io'})()",
     ],
-    ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: NAME }],
-    ['meta', { property: 'og:image', content: `${ORIGIN}img/og-image.png` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
 
@@ -205,14 +434,7 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: 'Guide', link: '/guide/quickstart' },
-          {
-            text: 'Systems',
-            items: [
-              { text: 'Apache Kafka', link: '/guide/kafka' },
-              { text: 'RabbitMQ', link: '/guide/rabbitmq' },
-              { text: 'Apache Artemis', link: '/guide/artemis' },
-            ],
-          },
+          { text: 'Systems', items: systemsNav('root') },
           { text: 'MCP', link: '/guide/mcp' },
           { text: 'Blog', link: '/blog/' },
           { text: 'Reference', link: '/reference/architecture' },
@@ -232,38 +454,42 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: '指南', link: '/zh/guide/quickstart' },
-          { text: 'MCP（英文）', link: '/guide/mcp' },
-          { text: '参考', link: '/reference/architecture' },
+          { text: '系统', items: systemsNav('zh') },
+          { text: 'MCP', link: '/zh/guide/mcp' },
+          { text: '博客', link: '/zh/blog/' },
+          { text: '参考（英文）', link: '/reference/architecture' },
         ],
-        sidebar: [
-          {
-            text: '指南',
-            items: [
-              { text: 'Rahdar 是什么', link: '/zh/guide/' },
-              { text: '快速开始', link: '/zh/guide/quickstart' },
-              { text: '配置（英文）', link: '/guide/configuration' },
-              { text: 'SQL 控制台（英文）', link: '/guide/sql-console' },
-              { text: '消息捕获（英文）', link: '/guide/message-capture' },
-              { text: 'Broker 配置（英文）', link: '/guide/broker-configuration' },
-              { text: 'MCP 服务器（英文）', link: '/guide/mcp' },
-            ],
-          },
-          reference({
-            reference: '参考（英文）',
-            architecture: '架构',
-            externalDatabase: '外部 PostgreSQL',
-            sizing: '容量规划',
-            adr: '架构决策记录',
-            changelog: '更新日志',
-          }),
-        ],
+        sidebar: {
+          '/zh/guide/': guideSidebar(
+            'zh',
+            { start: '开始', systems: '系统', use: '使用', operate: '运维', extend: '扩展' },
+            {
+              reference: '参考（英文）',
+              architecture: '架构',
+              externalDatabase: '外部 PostgreSQL',
+              sizing: '容量规划',
+              adr: '架构决策记录',
+              changelog: '更新日志',
+            },
+          ),
+        },
         editLink: { pattern: `${REPO}/edit/main/site/src/:path`, text: '在 GitHub 上编辑此页' },
+        lastUpdated: { text: '最后更新于' },
         docFooter: { prev: '上一页', next: '下一页' },
         outline: { label: '本页目录', level: [2, 3] },
         darkModeSwitchLabel: '外观',
+        lightModeSwitchTitle: '切换到浅色模式',
+        darkModeSwitchTitle: '切换到深色模式',
         returnToTopLabel: '回到顶部',
         sidebarMenuLabel: '菜单',
         langMenuLabel: '切换语言',
+        skipToContentLabel: '跳到正文',
+        notFound: {
+          title: '页面未找到',
+          quote: '这个地址没有页面。它可能已被移动，或者从未存在。',
+          linkLabel: '回到首页',
+          linkText: '回到首页',
+        },
       },
     },
 
@@ -276,38 +502,42 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: 'راهنما', link: '/fa/guide/quickstart' },
-          { text: 'MCP (انگلیسی)', link: '/guide/mcp' },
-          { text: 'مرجع', link: '/reference/architecture' },
+          { text: 'سیستم‌ها', items: systemsNav('fa') },
+          { text: 'MCP', link: '/fa/guide/mcp' },
+          { text: 'وبلاگ', link: '/fa/blog/' },
+          { text: 'مرجع (انگلیسی)', link: '/reference/architecture' },
         ],
-        sidebar: [
-          {
-            text: 'راهنما',
-            items: [
-              { text: 'Rahdar چیست', link: '/fa/guide/' },
-              { text: 'شروع سریع', link: '/fa/guide/quickstart' },
-              { text: 'پیکربندی (انگلیسی)', link: '/guide/configuration' },
-              { text: 'کنسول SQL (انگلیسی)', link: '/guide/sql-console' },
-              { text: 'ضبط پیام (انگلیسی)', link: '/guide/message-capture' },
-              { text: 'پیکربندی بروکر (انگلیسی)', link: '/guide/broker-configuration' },
-              { text: 'سرور MCP (انگلیسی)', link: '/guide/mcp' },
-            ],
-          },
-          reference({
-            reference: 'مرجع (انگلیسی)',
-            architecture: 'معماری',
-            externalDatabase: 'PostgreSQL خارجی',
-            sizing: 'اندازه‌گذاری',
-            adr: 'سوابق تصمیم‌های معماری',
-            changelog: 'تغییرات',
-          }),
-        ],
+        sidebar: {
+          '/fa/guide/': guideSidebar(
+            'fa',
+            { start: 'شروع', systems: 'سیستم‌ها', use: 'استفاده', operate: 'بهره‌برداری', extend: 'گسترش' },
+            {
+              reference: 'مرجع (انگلیسی)',
+              architecture: 'معماری',
+              externalDatabase: 'PostgreSQL خارجی',
+              sizing: 'اندازه‌گذاری',
+              adr: 'سوابق تصمیم‌های معماری',
+              changelog: 'تغییرات',
+            },
+          ),
+        },
         editLink: { pattern: `${REPO}/edit/main/site/src/:path`, text: 'ویرایش این صفحه در GitHub' },
+        lastUpdated: { text: 'آخرین به‌روزرسانی' },
         docFooter: { prev: 'قبلی', next: 'بعدی' },
         outline: { label: 'در این صفحه', level: [2, 3] },
         darkModeSwitchLabel: 'ظاهر',
+        lightModeSwitchTitle: 'رفتن به حالت روشن',
+        darkModeSwitchTitle: 'رفتن به حالت تیره',
         returnToTopLabel: 'بازگشت به بالا',
         sidebarMenuLabel: 'منو',
         langMenuLabel: 'تغییر زبان',
+        skipToContentLabel: 'رفتن به محتوا',
+        notFound: {
+          title: 'صفحه پیدا نشد',
+          quote: 'در این نشانی صفحه‌ای نیست. ممکن است جابه‌جا شده باشد یا هرگز وجود نداشته است.',
+          linkLabel: 'رفتن به صفحهٔ اصلی',
+          linkText: 'رفتن به صفحهٔ اصلی',
+        },
       },
     },
   },

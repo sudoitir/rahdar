@@ -1,5 +1,6 @@
 ---
 title: High availability
+seoTitle: "High availability: replicas behind a load balancer | Rahdar"
 description: Run two or more Rahdar replicas behind a load balancer on one Postgres, with probes, graceful drain and failover.
 ---
 

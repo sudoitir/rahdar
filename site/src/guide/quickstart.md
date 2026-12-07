@@ -1,5 +1,6 @@
 ---
 title: Quickstart
+seoTitle: "Quickstart: install with Docker Compose | Rahdar"
 description: Run Rahdar and its Postgres from the published image, sign in, and register your first Kafka, RabbitMQ or Artemis cluster.
 ---
 

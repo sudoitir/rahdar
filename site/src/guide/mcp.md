@@ -1,6 +1,7 @@
 ---
 title: MCP server
-description: Rahdar speaks the Model Context Protocol, so an assistant can answer questions against your real clusters under the same grants and the same audit trail as a person.
+seoTitle: "MCP server for Kafka, RabbitMQ and Artemis | Rahdar"
+description: "Rahdar speaks the Model Context Protocol, so an AI assistant can answer questions about your real clusters under the same grants and audit trail as a person."
 ---
 
 # MCP server

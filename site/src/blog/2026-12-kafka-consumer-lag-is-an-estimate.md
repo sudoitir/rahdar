@@ -1,8 +1,9 @@
 ---
 title: "Your Kafka consumer lag is an estimate. Ours says so."
-description: "Consumer lag is a subtraction between two numbers read at different times, over offsets that do not all hold records. Rahdar marks it as an estimate, says why, and never turns an unknown partition into zero."
+description: "Consumer lag subtracts two numbers read at different times, over offsets that may hold no record. Rahdar marks it as an estimate and never shows unknown as zero."
 date: 2026-12-05
 author: Mahdi Amirabdollahi
+image: /blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp
 tags:
   - kafka
   - consumer-lag

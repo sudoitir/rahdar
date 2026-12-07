@@ -1,6 +1,7 @@
 ---
 title: Data governance
-description: How Rahdar masks sensitive message values everywhere it shows or stores them, detects personal data, and lets a granted role see originals — with every clear view audited.
+seoTitle: "Masking PII in Kafka, RabbitMQ and Artemis messages | Rahdar"
+description: "Rahdar masks sensitive message values wherever it shows or stores them, detects personal data, and lets a granted role see originals, each view audited."
 ---
 
 # Data governance

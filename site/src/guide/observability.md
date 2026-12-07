@@ -1,6 +1,7 @@
 ---
 title: Observability
-description: Export Rahdar's metrics, traces and logs over OpenTelemetry, read its logs as JSON, and import the Grafana dashboard and Prometheus alert rules that ship with every release.
+seoTitle: "Observability: OpenTelemetry, Prometheus, Grafana | Rahdar"
+description: "Export metrics, traces and logs over OpenTelemetry, read JSON logs, and import the Grafana dashboard and Prometheus alert rules that ship with each release."
 ---
 
 # Observability

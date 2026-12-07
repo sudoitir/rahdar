@@ -1,6 +1,7 @@
 ---
 title: Teams and permissions
-description: Roles granted for the installation, an environment or one cluster, and teams that own subscriptions and destinations by name, so several teams can share a cluster and each sees only what it owns.
+seoTitle: "Teams and permissions (RBAC) for brokers | Rahdar"
+description: "Grant roles for the installation, an environment or one cluster, and let teams own destinations by name, so several teams share a cluster safely."
 ---
 
 # Teams and permissions
