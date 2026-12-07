@@ -20,7 +20,7 @@ const { RahdarProvider, Page, PageHeader, Section, Button } = window.Rahdar;
 
 ## Styling idiom
 
-No utility classes. Compose the page parts below and Mantine primitives re-exported on the same global (`Button`, `ActionIcon`, `TextInput`, `PasswordInput`, `NumberInput`, `Select`, `Switch`, `Checkbox`, `Group`, `Stack`, `SimpleGrid`, `Paper`, `Box`, `Text`, `Title`, `Badge`, `Anchor`, `Code`, `Tooltip`). Where custom CSS is unavoidable, use semantic tokens, never raw colours: `var(--as-surface)`, `var(--as-border)`, `var(--as-accent)`, `var(--as-danger)`, `var(--as-ok)`, `var(--as-focus-ring)`, `var(--as-row-h)`. Use logical properties (`inline-start`, `block-end`), never `left`/`right`. Desktop only.
+No utility classes. Compose the page parts below and Mantine primitives re-exported on the same global (`Button`, `ActionIcon`, `TextInput`, `PasswordInput`, `NumberInput`, `Select`, `Switch`, `Checkbox`, `Group`, `Stack`, `SimpleGrid`, `Paper`, `Box`, `Text`, `Title`, `Badge`, `Anchor`, `Code`, `Tooltip`). Where custom CSS is unavoidable, use semantic tokens, never raw colours: `var(--as-surface)`, `var(--as-surface-sunken)`, `var(--as-border)` (a decorative hairline) and `var(--as-border-strong)` (an edge a control needs to be seen by), `var(--as-accent)` (only for the current row, focus, selection and the one primary action), `var(--as-tone-danger-fg)` and the other `--as-tone-*` status tones, `var(--as-danger)`, `var(--as-ok)`, `var(--as-focus-ring)`, `var(--as-row-h)`, and the type, spacing and icon sizes `--as-font-size-*`, `--as-font-weight-*` and `ICON`. Use logical properties (`inline-start`, `block-end`), never `left`/`right`. Desktop only.
 
 ## Building a screen
 
