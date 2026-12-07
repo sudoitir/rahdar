@@ -4,7 +4,8 @@
 # Baseline releases are the CalVer tags whose tree holds this script. With none, there is nothing to
 # upgrade from yet and the script passes. Otherwise it tests the oldest (the baseline) and the newest
 # of them, and for each:
-#   1. no changelog file the release shipped has been changed since (a released changeset is never edited);
+#   1. no changeset the release shipped has been changed since (a released changeset is never edited; the
+#      changelog.xml files that include them may change, since they carry no checksum);
 #   2. the release image migrates an empty database and becomes ready;
 #   3. this checkout's jar upgrades that database in place and becomes ready;
 #   4. the upgraded schema equals the schema this checkout builds on a fresh database;
@@ -157,7 +158,7 @@ schema() {
     | cat -s >"$2"
 }
 
-# released_files_unchanged <tag>: every changelog file the release shipped is byte for byte the same here.
+# released_files_unchanged <tag>: every changeset the release shipped is byte for byte the same here.
 released_files_unchanged() {
   local tag="$1" file status=0
   while read -r file; do
@@ -166,7 +167,7 @@ released_files_unchanged() {
       git diff "$tag" HEAD -- "$file" | head -40
       status=1
     fi
-  done < <(git ls-tree -r --name-only "$tag" -- "$CHANGELOG")
+  done < <(git ls-tree -r --name-only "$tag" -- "$CHANGELOG" | grep '/changes/[^/]*\.sql$')
   return "$status"
 }
 
