@@ -2,6 +2,7 @@
 import DefaultTheme from 'vitepress/theme';
 import { useData } from 'vitepress';
 import { defineAsyncComponent } from 'vue';
+import PostCta from './PostCta.vue';
 
 // The docs do not pay for the home: its script and styles load as their own chunk.
 const RoadHome = defineAsyncComponent(() => import('./home/RoadHome.vue'));
@@ -24,6 +25,9 @@ const DocsLayout = DefaultTheme.Layout;
         <time :datetime="posted()">{{ posted() }}</time>
         <span>{{ frontmatter.author }}</span>
       </p>
+    </template>
+    <template #doc-after>
+      <PostCta v-if="frontmatter.pageClass === 'blog-post'" />
     </template>
   </DocsLayout>
 </template>
