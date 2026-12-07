@@ -1,0 +1,108 @@
+---
+title: 支持的版本与功能
+seoTitle: "Rahdar 支持的 Kafka、RabbitMQ 和 Artemis 版本"
+description: Rahdar 支持哪些 Apache Artemis、Apache Kafka 和 RabbitMQ 版本，各系统提供哪些功能，以及超出支持范围时会怎样。
+---
+
+# 支持的版本与功能 {#supported-versions-and-features}
+
+Rahdar 管理三种 broker 系统。每种系统有各自的版本范围，集群会按它所运行系统的范围来检查。
+
+## 各系统的功能 {#features-by-system}
+
+只有系统本身能做到的功能才会提供。做不到的地方，该系统不显示对应页面，或者在页面上说明原因。
+
+| 功能 | Kafka | RabbitMQ | Artemis |
+| --- | --- | --- | --- |
+| 浏览消息 | topic | 仅 Stream | 队列 |
+| SQL Console | topic | 仅 Stream | 队列，可选消息索引 |
+| 消息捕获 | 否 | 否 | 是 |
+| 消息转移 | 否 | 否 | 是 |
+| Broker 配置 | 否 | 否 | 是 |
+| 配置审查 | 否 | 否 | 是 |
+| 重置 offset | 是 | 否 | 否 |
+| 事务 | 是 | 否 | 否 |
+
+RabbitMQ 的经典队列和仲裁队列无法浏览或查询：RabbitMQ 只能把其中的消息交给消费者。
+
+## Apache Kafka {#apache-kafka}
+
+| | Kafka 版本 |
+| --- | --- |
+| 最低版本 | **2.8** |
+| 已测试 | 2.8 和 3.5（ZooKeeper 模式），以及 4.x（KRaft 模式，包括 share group） |
+
+从 2.8 起的每个版本都受支持，**KRaft** 和 **ZooKeeper** 两种模式均可。Kafka 2.8 集群无法列出事务（这需要 3.0，见 KIP-664），因此不会显示它的未完成事务和挂起事务，能力说明里会写明原因；其余功能均正常。低于 2.8 的集群会被拒绝：检查结果会写出发现的版本和支持的范围，并且不保存任何内容。
+
+Kafka broker 只会按其协议所及的程度报告版本，所以 Rahdar 往往无法确定具体的发行版本。这时它把版本显示为下限，例如 **at least 3.5**，并附上运行模式，绝不显示成精确的版本号。
+
+某个版本或模式做不到的事，会显示为不可用并附上原因，绝不会当作健康状态：
+
+| 场景 | 不可用项 | 原因 |
+| --- | --- | --- |
+| ZooKeeper 模式 | Controller quorum | quorum 是 KRaft 的概念。集群视图会说明 quorum 状态未知；所有 broker 都在正常服务的集群视为健康，并附一条说明。 |
+| 4.0 之前 | Share group | 它们随 4.0 引入。Group 列表只显示该集群拥有的 group 类型。 |
+| 没有授权器的集群 | ACL | 没有可列出的内容。ACL 页面会说明这一点，并附上 broker 给出的原因。 |
+| 无权 describe 某个 group 或 topic 的账号 | 该 group 的 lag（消费滞后），或该 topic 的配置 | 该数值会说明读取失败及其原因，而不是显示 0。 |
+
+注册比 Rahdar 构建时所针对的范围更新的集群，会被接受，并给出警告。
+
+## RabbitMQ {#rabbitmq}
+
+| | RabbitMQ 版本 |
+| --- | --- |
+| 最低版本 | **3.13** |
+| 已测试 | 4.x |
+
+从 3.13 起的每个版本都受支持。低于 3.13 的集群会被拒绝：检查结果会写出发现的版本和支持的范围，并且不保存任何内容。Rahdar 会读取每个节点的版本并显示其中最低的一个，所以正处于滚动升级中的集群，显示的是它最旧的那个节点。
+
+集群或账号做不到的事，会显示为不可用，并附上原因和补救办法：
+
+| 场景 | 不可用项 | 原因 |
+| --- | --- | --- |
+| 没有 shovel 插件的集群 | Shovel 列表 | 插件未启用。页面会写出插件名称。 |
+| 没有 federation 插件的集群 | Federation link | 插件未启用。页面会写出插件名称。 |
+| 没有 stream 插件的集群 | 浏览 Stream | 读取 Stream 需要 stream 插件。 |
+| 经典队列和仲裁队列 | 浏览消息 | RabbitMQ 只能把这些队列的消息交给消费者，所以只能浏览 Stream。 |
+| 没有 `monitoring` 标签的账号 | 整个集群 | 检查结果会指出这一点，并给出 `rabbitmqctl set_user_tags <user> monitoring`。 |
+
+注册比 Rahdar 构建时所针对的范围更新的集群，会被接受，并给出警告。
+
+## Apache Artemis {#apache-artemis}
+
+| | Artemis 版本 | CI 测试的镜像 |
+| --- | --- | --- |
+| 最低版本 | **2.33.0** | `apache/activemq-artemis:2.33.0` |
+| 已测试的最新版本 | **2.57.0** | `apache/artemis:2.57.0` |
+
+两者之间的每个版本都受支持。CI 在每个 pull request 上，针对范围的两端运行完整的集成测试套件，而不是针对中间的每个版本。
+
+从 2.50 起，Artemis 成为独立的 Apache 项目：它的镜像从 `apache/activemq-artemis`（止于 2.44.0）改为 `apache/artemis`。Rahdar 把这两条线视为同一种 broker，并按版本号比较。
+
+**不支持 ActiveMQ Classic。** Rahdar 只管理 Artemis；Classic 的管理模型不同，Rahdar 中没有任何部分与它通信。
+
+## 版本范围是如何确定的 {#how-the-range-was-established}
+
+最低版本是指拥有 Rahdar 所调用的全部管理操作的最早发行版本。我们逐个版本查看 broker 的管理接口，再针对候选版本运行集成测试套件，结果表明：带有 *view* 和 *edit* 权限的 `addSecuritySettings` 形式，最早出现在 **2.33.0**。消息捕获、插件 tap 和配置编辑都会设置这两项权限。更旧的 broker 无法保存这些权限，所以 Rahdar 不注册它，以免设置出比界面所示更弱的安全配置。
+
+有一个操作更新一些：`createDivert` 的 JSON 形式在 2.38.0 才出现。在更旧的 broker 上，Rahdar 回退到按位置传参的形式，两者携带的字段相同，因此创建 divert、消息捕获和插件 tap 在整个范围内都能使用。
+
+已测试的最新版本，是 Rahdar 构建时 Artemis 的最新发行版本，并且与 Rahdar 自带的客户端库一致。
+
+## Rahdar 如何处理 broker 的版本 {#what-rahdar-does-with-a-broker-s-version}
+
+Rahdar 在注册集群时读取每个节点的版本，并在轮询该节点时保持更新，所以 broker 升级后无需重新注册就会被识别。
+
+| Broker 运行的版本 | 注册 | 之后 |
+| --- | --- | --- |
+| 低于 2.33.0 | 被拒绝，并指出最低版本。连接检查给出同样的结果。 | 之后由拓扑发现找到的节点仍留在集群中，并在拓扑上标记为 *unsupported release*。 |
+| 2.33.0 到 2.57.0 | 接受。 | 所有功能可用。 |
+| 高于 2.57.0 | 接受，并警告该版本未经测试。 | 该节点被标记为 *newer release than Rahdar has tested*。 |
+
+Rahdar 只通过 Core 协议连接、没有管理 URL 的节点，版本未知，也绝不会因此被拒绝。
+
+## 需要更新版本的操作 {#operations-that-need-a-newer-release}
+
+当某个操作需要比节点所运行的更新的版本，而 Rahdar 又无法回退时，对应的控件仍然显示但处于禁用状态，并写明所需的版本，集群的能力列表中也会列出它。在节点运行不同版本的集群里（例如滚动升级期间），该操作会在支持它的节点上执行，其余每个节点则报告为已跳过，并注明所需的版本。
+
+目前没有任何操作有这个要求：从 2.33.0 起一切都能正常使用。

@@ -1,0 +1,72 @@
+---
+title: "REST API"
+seoTitle: "REST API：版本管理与约定 | Rahdar"
+description: "Rahdar REST API 如何做版本管理，破坏性变更和弃用如何公告，以及每个端点都遵循的分页、错误、限流与幂等约定。"
+---
+
+# REST API {#the-rest-api}
+
+Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI 文档位于 `/v3/api-docs`，每个发布版本也会附带一份，因此可以按你所连接的版本生成客户端。文档中的 `info.version` 就是提供该文档的 Rahdar 版本。
+
+## 版本管理 {#versioning}
+
+版本号是路径的第二段，例如 `/api/v1/clusters`。目前只有 `v1`。其他版本（比如 `/api/v2/clusters`）会返回 `400`，问题类型为 `invalid-api-version`。以后如果出现不兼容的端点，会在新版本下与 `v1` 端点并存，`v1` 端点继续可用，直到按下文的流程被弃用并移除。
+
+插件网关（`/api/v1/p/**` 和 `/api/v1/clusters/*/p/**`）归各个插件所有，不在本文档范围内。
+
+## 破坏性变更 {#breaking-changes}
+
+破坏 OpenAPI 契约的变更，例如删除路径或字段，或把字段改为必填，必须在提交信息中标记：在类型后加 `!`，或写 `BREAKING CHANGE:` 脚注。CI 会把文档与最新发布版本对比，没有标记却破坏契约的 pull request 会失败。同一个标记还会把该变更列入发布说明的 **Breaking** 部分，升级前请先阅读。
+
+## 弃用策略 {#deprecation-policy}
+
+- **稳定版发布之前**，允许破坏性变更，只需带上标记，没有其他要求。
+- **稳定版发布之后**，端点必须先经过一段公告过的弃用期，才会被移除。公告同时出现在发布说明和 API 本身：
+  - 已弃用端点的响应带有 `Deprecation`（[RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)）、`Sunset`（[RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)）和 `Link: <...>; rel="deprecation"` 响应头；
+  - 该操作在 OpenAPI 文档中标记为 `deprecated: true`，描述里写明下线日期。
+
+目前没有任何已弃用的内容。
+
+## 列表 {#lists}
+
+列表端点返回一个包装对象（envelope），而不是裸数组：
+
+```json
+{ "data": [], "page": 1, "pageSize": 50, "count": 0, "hasNext": false }
+```
+
+`page` 从 1 开始，`size` 默认为 50，最大 500。超出范围的值会返回 `400` `invalid-value`。在总数未知的场景（例如浏览消息），`count` 为 `null`，请用 `hasNext` 判断后面是否还有一页。过滤参数（`q`、`sort` 以及各端点自己的参数）与 `page`、`size` 并列传入。
+
+## 错误 {#errors}
+
+所有错误都是 `application/problem+json`（[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)），包括 `401`、`403` 以及框架抛出的错误。`type` 是稳定的 URI：`https://rahdar.dev/problems/<slug>`，请根据它而不是错误消息来分支处理。
+
+| 类型 | 状态码 | 含义 |
+| --- | --- | --- |
+| `unauthenticated` | 401 | 没有凭据，或令牌无效 |
+| `forbidden`、`access-denied` | 403 | 已登录，但无权操作 |
+| `csrf` | 403 | 浏览器会话发送变更请求时没有带 CSRF 令牌 |
+| `bad-request`、`validation`、`invalid-value` | 400 | 请求无法解析，或某个字段无效；`validation` 会列出 `errors` |
+| `invalid-api-version` | 400 | 路径中的版本不存在 |
+| `not-found` | 404 | 没有该资源或路由 |
+| `method-not-allowed`、`not-acceptable`、`unsupported-media-type` | 405、406、415 | 不支持该方法、`Accept` 或 `Content-Type` |
+| `rate-limited`、`login-throttled`、`too-many-heavy-requests` | 429 | 请求过多，请等待 `Retry-After` 指定的秒数 |
+| `heavy-request-timed-out` | 503 | 历史数据读取达到时间上限，请缩小时间范围或过滤条件 |
+| `internal-error` | 500 | 意外错误；响应体只带一个可在反馈时引用的 `requestId`，从不包含错误原因 |
+
+各模块会添加自己的类型，例如 `broker-unreachable`；每个操作可能返回的类型见 OpenAPI 文档。
+
+## 限流 {#rate-limits}
+
+使用 API 令牌发出的请求按令牌限流。这类响应都带有 `RateLimit-Limit`、`RateLimit-Remaining` 和 `RateLimit-Reset`（距离窗口重置的秒数），被拒绝的请求返回 `429` 并带 `Retry-After`。浏览器会话不受限。API 返回的每个 `429` 都带 `Retry-After`，无论触发的是哪种限制。
+
+## 幂等 {#idempotency}
+
+对任何可能需要重试的 `POST`、`PUT`、`PATCH` 或 `DELETE` 请求，请发送 `Idempotency-Key` 请求头（1 到 255 个可打印 ASCII 字符，每次逻辑尝试使用唯一值）。
+
+- 24 小时内，相同的键加相同的请求（方法、路径、查询参数和请求体）会返回最初的状态码和响应体，并带 `Idempotent-Replayed: true`，不会再次执行任何操作。
+- 相同的键搭配不同的请求，返回 `422` `idempotency-key-reused`。
+- 第一次请求仍在执行时再次发送，返回 `409` `idempotency-in-progress`，并带 `Retry-After: 1`。
+- `5xx` 响应不会被保存，所以重试时请求会重新执行。
+- 键归调用用户所有：同一用户的令牌和会话共用，不同用户之间从不共用。
+- 上传（`multipart`）不接受键，会返回 `400` `idempotency-unsupported`。
