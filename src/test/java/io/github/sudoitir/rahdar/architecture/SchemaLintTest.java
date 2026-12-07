@@ -97,6 +97,52 @@ class SchemaLintTest extends PostgresIntegrationTest {
                 .allSatisfy(e -> assertThat(used).contains(e.table() + " " + e.rule()));
     }
 
+    /** A rolled-back concurrent index build leaves an invalid index that costs writes and serves no read. */
+    @Test
+    void noIndexIsInvalid() {
+        List<String> invalid = jdbc.queryForList("""
+                SELECT i.indexrelid::regclass::text FROM pg_index i
+                JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE NOT i.indisvalid AND %s
+                """.formatted(SCHEMA), String.class);
+        assertThat(invalid).as("invalid indexes").isEmpty();
+    }
+
+    /**
+     * The insert-heavy partitioned tables, whose PartitionSpec sets {@code autovacuum_vacuum_insert_threshold}
+     * (insert-only history vacuums on inserts). {@code message_index} is absent on purpose: its rows are
+     * re-observed and updated, so its spec sets the dead-row scale factor instead.
+     */
+    private static final List<String> INSERT_HEAVY_PARTITIONED =
+            List.of("metric_sample", "audit_event", "broker_event", "rr_event");
+
+    /**
+     * Only the current period and those ahead, which {@code PartitionMaintainer} creates from the spec: the
+     * past ones in this database are test fixtures ({@code TestPartitions}) made without storage parameters.
+     */
+    @Test
+    void everyPartitionOfAnInsertHeavyTableVacuumsOnInserts() {
+        for (String parent : INSERT_HEAVY_PARTITIONED) {
+            List<String> missing = jdbc.queryForList("""
+                    SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                    WHERE i.inhparent = ?::regclass
+                        AND substring(c.relname FROM '_p([0-9]+)$') >=
+                            to_char(now() AT TIME ZONE 'UTC', CASE WHEN c.relname ~ '_p[0-9]{6}$' THEN 'YYYYMM' ELSE 'YYYYMMDD' END)
+                        AND NOT EXISTS (
+                        SELECT 1 FROM unnest(coalesce(c.reloptions, ARRAY[]::text[])) o
+                        WHERE o LIKE 'autovacuum_vacuum_insert_threshold=%'
+                    )
+                    """, String.class, parent);
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(*) FROM pg_inherits WHERE inhparent = ?::regclass", Long.class, parent))
+                    .as(parent + " has partitions")
+                    .isPositive();
+            assertThat(missing)
+                    .as("partitions of " + parent + " without autovacuum_vacuum_insert_threshold")
+                    .isEmpty();
+        }
+    }
+
     private List<String> tablesBreaking(Rule rule) {
         String sql =
                 switch (rule) {
