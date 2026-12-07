@@ -37,6 +37,15 @@ class MigrationLockTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void onlyTheMigrationConnectionHasNoSocketTimeout() throws Exception {
+        try (Connection migration = springLiquibase.getDataSource().getConnection();
+                Connection application = dataSource.getConnection()) {
+            assertThat(migration.getNetworkTimeout()).isZero();
+            assertThat(application.getNetworkTimeout()).isEqualTo(900_000);
+        }
+    }
+
+    @Test
     void liquibaseUsesTheSessionAdvisoryLock() throws Exception {
         try (Connection connection = dataSource.getConnection()) {
             Database database =

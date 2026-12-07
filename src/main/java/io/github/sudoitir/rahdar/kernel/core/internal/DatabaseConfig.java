@@ -79,8 +79,11 @@ class DatabaseConfig {
         config.setIdleTimeout(Duration.ofSeconds(10).toMillis());
         config.setLeakDetectionThreshold(0);
         config.setConnectionInitSql(MIGRATION_INIT_SQL);
-        // An index build sends nothing back until it ends, so the primary's socket timeout would cut it off.
-        config.addDataSourceProperty("socketTimeout", "0");
+        // An index build sends nothing back until it ends, so the primary's socket timeout would cut it off. It is
+        // set on the URL, which the driver reads over the data source properties: those are the primary's own
+        // object after copyStateTo, and changing them would change the primary too.
+        String url = config.getJdbcUrl();
+        config.setJdbcUrl(url + (url.contains("?") ? "&" : "?") + "socketTimeout=0");
         return new HikariDataSource(config);
     }
 
