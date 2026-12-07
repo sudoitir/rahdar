@@ -195,7 +195,9 @@ function serverFailure({ detail, requestId }: Problem): Reading {
   return {
     title: 'Rahdar failed to complete the request',
     cause: detail ?? 'An error occurred on the server.',
-    next: 'Retry. If it keeps happening, report it with the request id.',
+    next: requestId
+      ? 'Retry. If it keeps happening, report it with the request id.'
+      : 'Retry. If it keeps happening, report it.',
     retry: true,
     requestId,
   };

@@ -61,7 +61,7 @@ export function DesignSystemView() {
                   search={{ part: part.id, state: candidate.id } as never}
                   resetScroll={false}
                   size="xs"
-                  variant={candidate.id === state.id ? 'filled' : 'default'}
+                  variant={candidate.id === state.id ? 'light' : 'default'}
                   aria-current={candidate.id === state.id ? 'page' : undefined}
                 >
                   {candidate.label}

@@ -262,6 +262,9 @@
   border: 0;
   background: none;
   font: inherit;
+  /* A button does not inherit these, so a sortable header would lose the eyebrow its neighbours have. */
+  letter-spacing: inherit;
+  text-transform: inherit;
   color: inherit;
   cursor: pointer;
   padding: 0;

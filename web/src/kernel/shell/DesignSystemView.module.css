@@ -11,7 +11,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--as-nav-group-gap);
-  padding-block: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);
