@@ -119,13 +119,13 @@ return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
 
 ![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
-资产视图（estate）的 Dashboard 把同样的规则用在更高一层。它的 Backlog 磁贴汇总用户有权读取的所有集群，横跨三种系统。当前截图里它显示 `≈ 297.5K`，下面写着：
+全局视图（estate）的 Dashboard 把同样的规则用在更高一层。它的 Backlog 磁贴汇总用户有权读取的所有集群，横跨三种系统。当前截图里它显示 `≈ 297.5K`，下面写着：
 
 > Estimate: events: 6 subscriptions report an estimated backlog; rabbit: 1 subscription reports no backlog, 5 subscriptions report an estimated backlog.
 
 总和的精确程度，取决于其中最不精确的那一项，而磁贴会按集群指出是哪几项。
 
-Rahdar 在一个界面里按分区展示这些信息，并且是开源的。如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star；用一个 compose 文件，大约两分钟就能[跑起来](/zh/guide/quickstart)。
+Rahdar 在一个界面里按分区展示这些信息，并且是开源的。如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star；用一个 compose 文件，几分钟就能[跑起来](/zh/guide/quickstart)。
 
 ## 预览用的是同一条规则 {#the-same-rule-on-previews}
 
@@ -153,7 +153,7 @@ Rahdar 的前端规则里有一句话，上面所有做法都由它而来：缺�
 
 - [快速开始](/zh/guide/quickstart)：运行 Rahdar 并注册集群。
 - [Kafka 指南](/zh/guide/kafka)：消费者组、lag 和偏移量重置。
-- [Dashboard 指南](/zh/guide/dashboard)：资产视图的汇总值，以及每个值如何标明精确程度。
+- [Dashboard 指南](/zh/guide/dashboard)：全局视图的汇总值，以及每个值如何标明精确程度。
 
 Rahdar 和 OpenBroker 都使用 Apache-2.0 许可证。上面引用的 lag 代码在 Kafka 驱动的 [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) 中。
 

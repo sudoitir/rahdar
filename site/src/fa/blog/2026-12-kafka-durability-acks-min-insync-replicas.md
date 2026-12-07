@@ -75,13 +75,13 @@ replication نسخه‌ها را می‌سازد. `min.insync.replicas` می‌�
 
 **تراکنش‌ها** یک قدم جلوتر می‌روند: نوشتن اتمی روی چند partition، و offsetهای consumer هم در همان واحد. producer یک `transactional.id` می‌گذارد و consumerها `isolation.level=read_committed` را تنظیم می‌کنند تا رکوردهای تراکنش‌های abort شده یا هنوز باز را رد کنند.
 
-دقیق باشیم که «exactly-once» اینجا یعنی چه. داخل Kafka برقرار است: خواندن از topicها، پردازش، نوشتن در topicها و commit کردن offsetها در یک تراکنش. اثر جانبی بیرون از Kafka، مثل نوشتن در پایگاه داده یا یک فراخوانی HTTP، را پوشش نمی‌دهد و آن هنوز می‌تواند دو بار رخ دهد. وضعیت تراکنش در یک topic داخلیِ جدا نگه داشته می‌شود و پایداری آن از `transaction.state.log.replication.factor` و `transaction.state.log.min.isr` پیروی می‌کند. brokerها این دو را به‌طور پیش‌فرض ۳ و ۲ می‌گذارند، و cluster توسعهٔ تک‌brokerی باید آن‌ها را کم کند.
+دقیق باشیم که «exactly-once» اینجا یعنی چه. داخل Kafka برقرار است: خواندن از topicها، پردازش، نوشتن در topicها و commit کردن offsetها در یک تراکنش. اثر جانبی بیرون از Kafka، مثل نوشتن در پایگاه داده یا یک فراخوانی HTTP، را پوشش نمی‌دهد و آن هنوز می‌تواند دو بار رخ دهد. وضعیت تراکنش در یک topic داخلیِ جدا نگه داشته می‌شود و پایداری آن از `transaction.state.log.replication.factor` و `transaction.state.log.min.isr` پیروی می‌کند. brokerها این دو را به‌طور پیش‌فرض ۳ و ۲ می‌گذارند، و کلاستر توسعهٔ تک‌brokerی باید آن‌ها را کم کند.
 
 یک هزینهٔ عملیاتی را بدانید: تراکنش باز، consumerهای `read_committed` را در last stable offset نگه می‌دارد. producerی که وسط تراکنش گیر کند، خوانندگان آن partitionها را معطل می‌کند تا coordinator بعد از `transaction.timeout.ms` آن را abort کند.
 
 ## چک‌لیست {#the-checklist}
 
-برای topicی که نباید نوشتهٔ تأییدشده را از دست بدهد، روی cluster با دست‌کم سه broker:
+برای topicی که نباید نوشتهٔ تأییدشده را از دست بدهد، روی کلاستر با دست‌کم سه broker:
 
 | کجا | تنظیم | مقدار |
 | --- | --- | --- |
@@ -105,11 +105,11 @@ replication نسخه‌ها را می‌سازد. `min.insync.replicas` می‌�
 
 Rahdar همین را برای هر partition در یک صفحه نشان می‌دهد: replicaها به ترتیب broker، اینکه کدام‌ها in-sync هستند، و کدام partitionها under-replicated‌اند. پروژه متن‌باز است و اگر به کارتان آمد، یک Star در [GitHub](https://github.com/sudoitir/rahdar) به اپراتورهای دیگر کمک می‌کند آن را پیدا کنند.
 
-## Rahdar برای این موضوع روی cluster Kafka چه نشان می‌دهد {#what-rahdar-shows-for-this-on-a-kafka-cluster}
+## Rahdar برای این موضوع روی کلاستر Kafka چه نشان می‌دهد {#what-rahdar-shows-for-this-on-a-kafka-cluster}
 
-Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis است. برای Kafka، cluster را فقط از طریق Admin API می‌خواند. طبق [راهنمای Kafka](/fa/guide/kafka)، این‌ها صفحه‌هایی هستند که به زنجیرهٔ بالا مربوط می‌شوند.
+Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis است. برای Kafka، کلاستر را فقط از طریق Admin API می‌خواند. طبق [راهنمای Kafka](/fa/guide/kafka)، این‌ها صفحه‌هایی هستند که به زنجیرهٔ بالا مربوط می‌شوند.
 
-**جایگذاری partitionها و replication.** ردیف هر topic یک بخش **Partitions** دارد. جدول، replicaهای هر partition را به ترتیب broker نگه می‌دارد و اولین replica، leader ترجیحی است. برای هر replica مشخص است که in-sync است یا نه، چند بایت روی آن broker دارد و offset lagش چقدر است، همان‌طور که broker گزارش می‌کند. **Observe → Replication** فقط partitionهایی را فهرست می‌کند که under-replicated هستند، replica آفلاین دارند، یا روی leader ترجیحی خود نیستند. cluster سالم همین را می‌گوید و جدولی نشان نمی‌دهد.
+**جایگذاری partitionها و replication.** ردیف هر topic یک بخش **Partitions** دارد. جدول، replicaهای هر partition را به ترتیب broker نگه می‌دارد و اولین replica، leader ترجیحی است. برای هر replica مشخص است که in-sync است یا نه، چند بایت روی آن broker دارد و offset lagش چقدر است، همان‌طور که broker گزارش می‌کند. **Observe → Replication** فقط partitionهایی را فهرست می‌کند که under-replicated هستند، replica آفلاین دارند، یا روی leader ترجیحی خود نیستند. کلاستر سالم همین را می‌گوید و جدولی نشان نمی‌دهد.
 
 **نوار سلامت topology.** تعداد partitionهای under-replicated و partitionهای بدون leader را می‌گوید، و صفحهٔ هر broker leaderهایش، replicaهایی که نگه می‌دارد و replicaهای ناهم‌گام را نشان می‌دهد. partitionی که توجه می‌خواهد زیر **Needs attention** فهرست می‌شود و به **Observe → Replication** لینک دارد.
 
@@ -117,7 +117,7 @@ Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، Ra
 
 **تراکنش‌ها.** **Activity → Transactions** producerهای تراکنشی را با وضعیت، timeout و partitionهایی که تراکنش نگه داشته نشان می‌دهد. تراکنشی که از timeout گذشته بالای فهرست علامت می‌خورد، چون تا وقتی coordinator آن را abort نکند، آن partitionها را بسته نگه می‌دارد.
 
-![صفحهٔ Transactions در Rahdar برای cluster Kafka: producerهای تراکنشی با وضعیت، timeout و partitionهایی که هر تراکنش باز نگه داشته است](/blog/2026-12-kafka-durability-acks-min-insync-replicas/transactions-light.webp)
+![صفحهٔ Transactions در Rahdar برای کلاستر Kafka: producerهای تراکنشی با وضعیت، timeout و partitionهایی که هر تراکنش باز نگه داشته است](/blog/2026-12-kafka-durability-acks-min-insync-replicas/transactions-light.webp)
 
 **Hanging transactions** هم در همین صفحه است. فقط وقتی بخواهید جست‌وجو می‌کند و تراکنش بازی را پیدا می‌کند که coordinator از آن خبر ندارد. هیچ timeoutی آن را تمام نمی‌کند، پس همهٔ consumerهای `read_committed` را معطل نگه می‌دارد.
 
@@ -127,9 +127,9 @@ Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، Ra
 
 دربارهٔ اینکه چرا عدد lag تخمین نامیده می‌شود، [Kafka consumer lag فقط یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) را ببینید.
 
-محدودیت‌ها را صریح بگوییم: هیچ‌چیز در صفحهٔ Replication خودش چیزی نمی‌نویسد، و جای متریک‌های broker را در هشدارهای شما نمی‌گیرد. بازهٔ پشتیبانی‌شده در [نسخه‌های پشتیبانی‌شدهٔ broker](/fa/guide/supported-versions) آمده است: Rahdar از Kafka 2.8 به بعد را پشتیبانی می‌کند، هم در حالت KRaft و هم ZooKeeper. cluster با نسخهٔ 2.8 نمی‌تواند تراکنش‌ها را فهرست کند، چون به Kafka 3.0 نیاز دارد.
+محدودیت‌ها را صریح بگوییم: هیچ‌چیز در صفحهٔ Replication خودش چیزی نمی‌نویسد، و جای متریک‌های broker را در هشدارهای شما نمی‌گیرد. بازهٔ پشتیبانی‌شده در [نسخه‌های پشتیبانی‌شدهٔ broker](/fa/guide/supported-versions) آمده است: Rahdar از Kafka 2.8 به بعد را پشتیبانی می‌کند، هم در حالت KRaft و هم ZooKeeper. کلاستر با نسخهٔ 2.8 نمی‌تواند تراکنش‌ها را فهرست کند، چون به Kafka 3.0 نیاز دارد.
 
-برای امتحان، یک فایل compose و حدود دو دقیقه کافی است: [شروع سریع](/fa/guide/quickstart).
+برای امتحان، یک فایل compose و چند دقیقه کافی است: [شروع سریع](/fa/guide/quickstart).
 
 ## پرسش‌های پرتکرار {#faq}
 

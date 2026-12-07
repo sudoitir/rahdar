@@ -93,7 +93,7 @@ Artemis قاعده را در address settingهای `broker.xml` می‌گذار�
 
 [Rahdar](https://github.com/sudoitir/rahdar) کنسول متن‌باز (Apache-2.0) برای Kafka، RabbitMQ و Artemis است. صفحهٔ **Dead letters** آن روی همین قواعد ساخته شده و دربارهٔ تفاوت سه سیستم صادق است.
 
-**Artemis.** این صفحه مقصدهای dead letter و expiry را فهرست می‌کند که address settingهای broker اعلام کرده‌اند. Rahdar آن‌ها را از cacheای می‌خواند که discovery پر می‌کند، پس باز کردن صفحه هیچ خواندنی از broker نمی‌خواهد. جابه‌جایی پیام همان [message transfer](/fa/guide/message-transfer) است: انتقال یا کپی به صفی روی node دیگر یا cluster ثبت‌شدهٔ دیگر. تا تأیید نکنید به هیچ brokerی دست زده نمی‌شود، و پیش‌نمایش آنچه پیدا کرده را در سه دسته می‌گوید: ردشده، نیازمند تأیید شما، یا بررسی‌نشدنی. جابه‌جایی روی broker مبدأ در یک صف durable مرحله‌بندی می‌شود، پس Rahdar هرگز تنها نسخهٔ پیام را در دست ندارد. اجرایی که نیمه‌کاره بماند به‌صورت **Interrupted** برمی‌گردد و پیام‌ها هنوز روی broker مبدأ هستند، و **Resume** یا **Return to source** را پیشنهاد می‌دهد.
+**Artemis.** این صفحه مقصدهای dead letter و expiry را فهرست می‌کند که address settingهای broker اعلام کرده‌اند. Rahdar آن‌ها را از cacheای می‌خواند که discovery پر می‌کند، پس باز کردن صفحه هیچ خواندنی از broker نمی‌خواهد. جابه‌جایی پیام همان [message transfer](/fa/guide/message-transfer) است: انتقال یا کپی به صفی روی node دیگر یا کلاستر ثبت‌شدهٔ دیگر. تا تأیید نکنید به هیچ brokerی دست زده نمی‌شود، و پیش‌نمایش آنچه پیدا کرده را در سه دسته می‌گوید: ردشده، نیازمند تأیید شما، یا بررسی‌نشدنی. جابه‌جایی روی broker مبدأ در یک صف durable مرحله‌بندی می‌شود، پس Rahdar هرگز تنها نسخهٔ پیام را در دست ندارد. اجرایی که نیمه‌کاره بماند به‌صورت **Interrupted** برمی‌گردد و پیام‌ها هنوز روی broker مبدأ هستند، و **Resume** یا **Return to source** را پیشنهاد می‌دهد.
 
 **Kafka.** این صفحه dead letter topicها را فهرست می‌کند. broker فقط وقتی یکی را می‌شناسد که یک share group نامش را آورده باشد، پس اپراتور می‌تواند یک dead letter topic را به topicهایی که برایشان جمع می‌کند نگاشت هم کند. نام‌ها هرگز حدس زده نمی‌شوند: topicهایی که با `*.dlt`، `*.DLT`، `*-dlq` یا `dlq.*` match شوند فقط به‌عنوان پیشنهاد می‌آیند، چون حدس غلط رکوردها را به topic اشتباه re-drive می‌کند. re-drive مبدأ هر رکورد را به این ترتیب از این‌ها می‌خواند: header به نام `openbroker.origin.topic`، بعد `kafka_dlt-original-topic`، بعد `__connect.errors.topic`، و نگاشت وقتی دقیقاً یک مبدأ دارد. رکوردی که مبدأش پیدا نشود شمرده می‌شود و فرستاده نمی‌شود.
 
@@ -105,7 +105,7 @@ Artemis قاعده را در address settingهای `broker.xml` می‌گذار�
 
 **RabbitMQ.** Rahdar هنوز برای RabbitMQ صفحهٔ Dead letters یا Transfers ندارد. یک نما فقط جایی فهرست می‌شود که سیستم آن را اعلام کرده باشد، و داشبورد هم همین را می‌گوید: کاشی Dead letters آن می‌نویسد «Excludes N clusters whose system keeps no default dead-letter destinations». برای RabbitMQ هنوز باید از ابزارهای مدیریتی بالا استفاده کنید. Rahdar این را صریح می‌گوید، به جای اینکه صفحه‌ای خالی نشان دهد که وانمود کند چیزی برای پیدا کردن نیست.
 
-هر جابه‌جایی audit می‌شود. اجرای بین‌clusterی برای هر cluster یک رویداد می‌نویسد، و رکورد audit بازه‌ها و offsetها را دارد، نه keyها، valueها یا مقدار headerها را.
+هر جابه‌جایی audit می‌شود. اجرای بین‌کلاستری برای هر کلاستر یک رویداد می‌نویسد، و رکورد audit بازه‌ها و offsetها را دارد، نه keyها، valueها یا مقدار headerها را.
 
 برای امتحانش، [شروع سریع](/fa/guide/quickstart) Rahdar را با یک فایل compose اجرا می‌کند. راهنماهای [message transfer](/fa/guide/message-transfer)، [Kafka](/fa/guide/kafka)، [RabbitMQ](/fa/guide/rabbitmq) و [Artemis](/fa/guide/artemis) هر سیستم را با جزئیات می‌گویند.
 

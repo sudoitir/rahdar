@@ -101,7 +101,7 @@ The naive version of the check has a flaw. Rahdar reads each node in its own cal
 
 So Rahdar requires corroboration, as recorded in ADR-0012. Two nodes of a pair active in the same cycle is suspected. The same finding on the following cycle is critical, and only critical raises the alert. A reading that does not repeat is treated as sampling skew and clears the suspicion. Detection takes about two cycles of the HA tier, and a cycle is 5 seconds by default, so about 10 seconds. The ADR accepts the one-cycle delay because a real split brain persists until someone acts.
 
-Rahdar shows this on one screen, for the whole estate. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it. It runs from one compose file in about two minutes: see the [quickstart](/guide/quickstart).
+Rahdar shows this on one screen, for the whole estate. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it. It runs from one compose file in a few minutes: see the [quickstart](/guide/quickstart).
 
 Rahdar also has limits here. It reports what the nodes say about themselves, so it can tell you two nodes are live, but it cannot see settings the management API does not expose, such as `network-check-list`, and it says so instead of guessing. The [Artemis guide](/guide/artemis) covers the live and backup roles Rahdar asks of every node, and the [high availability guide](/guide/high-availability#broker-pairs-in-topology) lists every state on the Topology page.
 

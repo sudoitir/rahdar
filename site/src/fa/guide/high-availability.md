@@ -1,7 +1,7 @@
 ---
-title: دسترس‌پذیری بالا
+title: "دسترس‌پذیری بالا"
 seoTitle: "دسترس‌پذیری بالا: چند replica پشت load balancer | Rahdar"
-description: دو یا چند replica از Rahdar را پشت load balancer و روی یک Postgres اجرا کنید، با probeها، تخلیه نرم و failover.
+description: "دو یا چند replica از Rahdar را پشت load balancer و روی یک Postgres اجرا کنید، با probeها، تخلیه نرم و failover."
 ---
 
 # دسترس‌پذیری بالا {#high-availability}

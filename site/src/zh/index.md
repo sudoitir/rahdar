@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Rahdar
+title: "Rahdar"
 titleTemplate: 一条消息，三个 Broker，跟着它走
 head:
   - - meta
@@ -10,7 +10,7 @@ head:
 hero:
   name: Rahdar
   text: 一条消息。三个 Broker。跟着它走。
-  tagline: Rahdar 是面向 Apache Kafka®、RabbitMQ 与 Apache ActiveMQ® Artemis 的运维控制台。所有集群都在同一个资产视图中。每个数字都说明它有多确定。任何破坏性操作，都要等你看过它将做什么之后才会执行。
+  tagline: Rahdar 是面向 Apache Kafka®、RabbitMQ 与 Apache ActiveMQ® Artemis 的运维控制台。所有集群都在同一个全局视图中。每个数字都说明它有多确定。任何破坏性操作，都要等你看过它将做什么之后才会执行。
   actions:
     - theme: brand
       text: 快速开始

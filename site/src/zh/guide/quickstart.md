@@ -1,7 +1,7 @@
 ---
 title: "快速开始"
 seoTitle: "快速开始：用 Docker Compose 安装并注册集群 | Rahdar"
-description: 用已发布的镜像启动 Rahdar 和 PostgreSQL，登录后注册第一个 Kafka、RabbitMQ 或 Artemis 集群。
+description: "用已发布的镜像启动 Rahdar 和 PostgreSQL，登录后注册第一个 Kafka、RabbitMQ 或 Artemis 集群。"
 ---
 
 # 快速开始 {#quickstart}
@@ -65,7 +65,7 @@ docker run -p 8080:8080 \
 
 ## 注册集群 {#register-a-cluster}
 
-登录后，进入 **Clusters → Register cluster**（或点击空白资产视图上的按钮）。注册是一个独立页面，地址为 `/clusters/new`，可以直接分享链接：`/clusters/new?system=kafka` 会直接打开 Apache Kafka 的注册页。先选择 broker 系统，Rahdar 会列出它有驱动的系统，然后只询问该系统的连接信息。**Check connection** 在你填写的这组信息上通过后，再填写集群的名称、描述和环境，**Register cluster** 才会启用。在此之前它保持禁用，旁边会写明原因；检查通过后只要改动任何一项信息，它又会变回禁用。
+登录后，进入 **Clusters → Register cluster**（或点击空白全局视图上的按钮）。注册是一个独立页面，地址为 `/clusters/new`，可以直接分享链接：`/clusters/new?system=kafka` 会直接打开 Apache Kafka 的注册页。先选择 broker 系统，Rahdar 会列出它有驱动的系统，然后只询问该系统的连接信息。**Check connection** 在你填写的这组信息上通过后，再填写集群的名称、描述和环境，**Register cluster** 才会启用。在此之前它保持禁用，旁边会写明原因；检查通过后只要改动任何一项信息，它又会变回禁用。
 
 凭据用 `RAHDAR_SECRET_KEY` 加密存储，之后不再显示。
 

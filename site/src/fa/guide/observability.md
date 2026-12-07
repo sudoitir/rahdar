@@ -1,7 +1,7 @@
 ---
 title: "مشاهده‌پذیری"
 seoTitle: "مشاهده‌پذیری با OpenTelemetry، Prometheus و Grafana | Rahdar"
-description: متریک‌ها، trace‌ها و لاگ‌های Rahdar را با OpenTelemetry صادر کنید، لاگ‌ها را به‌صورت JSON بخوانید و داشبورد Grafana و قوانین هشدار Prometheus هر نسخه را وارد کنید.
+description: "متریک‌ها، trace‌ها و لاگ‌های Rahdar را با OpenTelemetry صادر کنید، لاگ‌ها را به‌صورت JSON بخوانید و داشبورد Grafana و قوانین هشدار Prometheus هر نسخه را وارد کنید."
 ---
 
 # مشاهده‌پذیری {#observability}

@@ -1,7 +1,7 @@
 ---
-title: SQL Console
+title: "SQL Console"
 seoTitle: "کوئری SQL روی پیام‌های Artemis | Rahdar"
-description: پیام‌های کل کلاستر Artemis را با SQL جست‌وجو کنید، حتی بدنهٔ پیام را که selector در JMS نمی‌بیند، و هزینهٔ کوئری را پیش از اجرا ببینید.
+description: "پیام‌های کل کلاستر Artemis را با SQL جست‌وجو کنید، حتی بدنهٔ پیام را که selector در JMS نمی‌بیند، و هزینهٔ کوئری را پیش از اجرا ببینید."
 ---
 
 # SQL Console {#sql-console}

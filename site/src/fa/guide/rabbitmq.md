@@ -1,5 +1,5 @@
 ---
-title: RabbitMQ
+title: "RabbitMQ"
 seoTitle: "کنسول مدیریت کلاستر RabbitMQ | Rahdar"
 description: "مدیریت کلاستر RabbitMQ در Rahdar: گره‌ها، virtual hostها، bindingها، policyها، دسترسی‌ها، shovel و federation، و رفتار صفحه‌های مشترک با صف‌ها و streamها."
 ---

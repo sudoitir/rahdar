@@ -1,7 +1,7 @@
 ---
 title: "验证发布包"
 seoTitle: "验证发布包：签名证明与 SBOM | Rahdar"
-description: 用 gh attestation verify 确认 Rahdar 镜像、jar 或插件套件包确实由本项目的发布工作流构建，并读取镜像和 jar 的 CycloneDX SBOM。
+description: "用 gh attestation verify 确认 Rahdar 镜像、jar 或插件套件包确实由本项目的发布工作流构建，并读取镜像和 jar 的 CycloneDX SBOM。"
 ---
 
 # 验证 Rahdar 发布包 {#verify-a-release}

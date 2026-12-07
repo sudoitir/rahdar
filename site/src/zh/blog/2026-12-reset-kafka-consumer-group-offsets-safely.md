@@ -3,6 +3,7 @@ title: "安全重置 Kafka 消费者组偏移量：操作清单"
 description: "把 Kafka 消费者组的偏移量重置到 earliest、latest、某个时间点或指定位置：先停掉消费者，对每个分区试运行，再正式执行。附可直接用的检查清单。"
 date: 2026-12-07
 author: Mahdi Amirabdollahi
+image: /blog/2026-12-reset-kafka-consumer-group-offsets-safely/offset-reset-light.webp
 tags:
   - kafka
   - consumer-groups
@@ -129,7 +130,7 @@ Rahdar 在一个界面上按分区展示这些信息，而且是开源的。在 
 
 lag 本身就是在不同时刻读到的两个数相减，所以 Rahdar 把它标成估算值。原因见 [Kafka 消费者 lag 只是估算值，Rahdar 会如实标注](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)，同样适用于跳过和重读的条数：分区的末尾在你看的时候也在移动。
 
-Rahdar 用一个 compose 文件启动，大约两分钟。[快速开始](/zh/guide/quickstart)带你从零走到注册好第一个集群。
+Rahdar 用一个 compose 文件启动，几分钟就够。[快速开始](/zh/guide/quickstart)带你从零走到注册好第一个集群。
 
 ## 常见问题 {#faq}
 

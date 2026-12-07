@@ -125,7 +125,7 @@ The estate Dashboard applies the rule one level up. Its Backlog tile sums every 
 
 A sum is only as exact as its least exact term, and the tile names which terms those are, per cluster.
 
-Rahdar shows all of this per partition on one screen, and it is open source. If that is useful to you, a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it; it runs from one compose file in about two minutes ([quickstart](/guide/quickstart)).
+Rahdar shows all of this per partition on one screen, and it is open source. If that is useful to you, a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it; it runs from one compose file in a few minutes ([quickstart](/guide/quickstart)).
 
 ## The same rule on previews
 

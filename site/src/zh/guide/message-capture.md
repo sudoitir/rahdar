@@ -1,7 +1,7 @@
 ---
 title: "消息捕获"
 seoTitle: "捕获 Artemis address 上的每条消息 | Rahdar"
-description: 把 Artemis address 路由的每条消息捕获到 Rahdar 自有、带环形上限的队列：它在 broker 上创建什么、代价是什么，以及如何移除。
+description: "把 Artemis address 路由的每条消息捕获到 Rahdar 自有、带环形上限的队列：它在 broker 上创建什么、代价是什么，以及如何移除。"
 ---
 
 # 消息捕获 {#message-capture}

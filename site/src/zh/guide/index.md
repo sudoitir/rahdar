@@ -1,5 +1,5 @@
 ---
-title: Rahdar 是什么
+title: "Rahdar 是什么"
 seoTitle: "开源 Kafka、RabbitMQ 和 Artemis 管理控制台 | Rahdar"
 description: "面向 Apache Kafka、RabbitMQ 和 ActiveMQ Artemis 的跨集群管理与可观测控制台：它能做什么、刻意不做什么，以及它如何对待你的 broker。"
 ---
@@ -8,7 +8,7 @@ description: "面向 Apache Kafka、RabbitMQ 和 ActiveMQ Artemis 的跨集群�
 
 大多数 broker 控制台一次只管理**一个 broker**，也只认识一种消息系统。问题一旦跨节点、跨集群或跨系统，这就不够用了，而真正有价值的问题几乎都是跨的：“哪个节点是 live”“积压在哪里”“那条消息去了哪儿”。
 
-Rahdar 是一个实例管理多个 **Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis** 集群：同一个资产视图，同一套术语，每个汇总数字都会标明自己有多精确，只有系统确实支持的功能才会出现在界面上。
+一个 Rahdar 实例就能管理多个 **Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis** 集群：所有集群在同一个全局视图里，同一套术语，每个汇总数字都会标明自己有多精确，只有系统确实支持的功能才会出现在界面上。
 
 它直接连接你**现有的** broker，只需要一个管理端点和一个账号，不会启动任何 broker。
 

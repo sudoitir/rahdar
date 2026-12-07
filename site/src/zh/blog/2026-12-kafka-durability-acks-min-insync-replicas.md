@@ -129,7 +129,7 @@ Rahdar 是面向 Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis 的开源�
 
 先把局限说清楚：Replication 界面上没有任何操作会自己写入，它也不能取代你告警里的 broker 指标。支持范围见[支持的 broker 版本](/zh/guide/supported-versions)：Rahdar 支持 Kafka 2.8 及以后版本，KRaft 和 ZooKeeper 模式都可以。2.8 的集群无法列出事务，因为那需要 Kafka 3.0。
 
-想试一试，一个 compose 文件，大约两分钟：[快速开始](/zh/guide/quickstart)。
+想试一试，一个 compose 文件，几分钟就够：[快速开始](/zh/guide/quickstart)。
 
 ## 常见问题 {#faq}
 

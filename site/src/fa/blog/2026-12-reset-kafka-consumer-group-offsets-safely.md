@@ -3,6 +3,7 @@ title: "ریست offset در Kafka consumer group: چک‌لیست ایمن"
 description: "ریست offset گروه مصرف‌کننده Kafka به earliest، latest، یک زمان یا یک offset مشخص: اول گروه را متوقف کنید، dry run بگیرید، بعد اجرا کنید. همراه با چک‌لیست."
 date: 2026-12-07
 author: Mahdi Amirabdollahi
+image: /blog/2026-12-reset-kafka-consumer-group-offsets-safely/offset-reset-light.webp
 tags:
   - kafka
   - consumer-groups
@@ -129,7 +130,7 @@ Rahdar این را برای هر partition روی یک صفحه نشان می‌
 
 lag خودش تفاضل دو عددِ خوانده‌شده در دو لحظهٔ متفاوت است، برای همین Rahdar آن را تخمین نشان می‌دهد. دلایلش در [Kafka consumer lag یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) آمده و دربارهٔ تعداد رکوردهای ردشده و دوباره‌خوانده‌شده هم صدق می‌کند: انتهای partition همان لحظه‌ای که نگاهش می‌کنید جلو می‌رود.
 
-Rahdar با یک فایل compose و در حدود دو دقیقه بالا می‌آید. [شروع سریع](/fa/guide/quickstart) شما را از صفر به یک cluster ثبت‌شده می‌رساند.
+Rahdar با یک فایل compose در چند دقیقه بالا می‌آید. [شروع سریع](/fa/guide/quickstart) شما را از صفر به یک کلاستر ثبت‌شده می‌رساند.
 
 ## سؤال‌های پرتکرار {#faq}
 

@@ -1,5 +1,5 @@
 ---
-title: نسخه‌ها و قابلیت‌های پشتیبانی‌شده
+title: "نسخه‌ها و قابلیت‌های پشتیبانی‌شده"
 seoTitle: "نسخه‌های پشتیبانی‌شده Kafka، RabbitMQ و Artemis | Rahdar"
 description: "Rahdar از کدام نسخه‌های Apache Artemis، Apache Kafka و RabbitMQ پشتیبانی می‌کند، هر سیستم چه قابلیت‌هایی دارد و خارج از این بازه چه اتفاقی می‌افتد."
 ---

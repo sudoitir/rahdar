@@ -129,7 +129,7 @@ For why the lag number is labelled an estimate, see [Your Kafka consumer lag is 
 
 Limits, stated plainly: nothing on the Replication screen writes by itself, and it does not replace broker metrics in your alerting. The supported range is on [Supported broker versions](/guide/supported-versions): Rahdar supports Kafka 2.8 and later, in KRaft and ZooKeeper mode. A 2.8 cluster cannot list transactions, because that needs Kafka 3.0.
 
-To try it, one compose file and about two minutes: [Quickstart](/guide/quickstart).
+To try it, one compose file and a few minutes: [Quickstart](/guide/quickstart).
 
 ## FAQ
 

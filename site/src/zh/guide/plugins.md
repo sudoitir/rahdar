@@ -536,7 +536,7 @@ class SubscriptionTrend {
 - `clusterName(clusterId)` 是集群的显示名称。当前调用者在该集群上没有 `cluster:read` 时它为空，与 id 不存在时完全一样。
 - `brokerInstances()` 是安装所管理的 broker 节点数，包括备份节点。参见上文的许可证部分。
 - `clusters()` 把当前调用者拥有 `cluster:read` 的每个集群的 id 映射到它的显示名称，按名称排序。可以用它让文档写出集群名并存下它们的 id。名称不保证唯一，名称匹配多个集群时要说明这一点。
-- `clustersHolding(permission)` 把当前调用者拥有该权限的每个集群的 id 映射到它的显示名称，按名称排序。用于针对整个资产视图的页面或调用，这样你就不必自己过滤集群列表。对于 scope 为 `resource` 的权限，它只统计覆盖整个集群的授权，不统计团队对其中部分队列的权限，所以它列出的每个集群都可以作为一个整体来操作。
+- `clustersHolding(permission)` 把当前调用者拥有该权限的每个集群的 id 映射到它的显示名称，按名称排序。用于针对整个全局视图的页面或调用，这样你就不必自己过滤集群列表。对于 scope 为 `resource` 的权限，它只统计覆盖整个集群的授权，不统计团队对其中部分队列的权限，所以它列出的每个集群都可以作为一个整体来操作。
 
 **SDK 的 UI 组件**就是 Rahdar 自己的页面所用的那些：
 
@@ -583,18 +583,18 @@ React、Mantine 和 SDK 的组件可以直接使用。需要检查的是你自�
 契约 20 允许插件同时作用于多个集群。Rahdar 会拒绝为契约 19 构建的插件，所以请重新构建，并在它的 `pom.xml` 中设置 `<rahdar.contract>20</rahdar.contract>`：
 
 - **助手工具**可以声明 `clusters`，代替 `scope` 和 `permission`（见*涉及多个集群的工具*）。针对单个集群的工具或全局工具不变。
-- **资产视图页面**只能用全局权限控制。`estateNav` 条目的 `access` 如果指向 scope 为 `cluster` 或 `resource` 的权限，或指向安装中不存在的权限，就会被拒绝，插件的页面也不会加载。请为页面声明一个 `"scope": "global"` 的权限，或者使用 Rahdar 自带的权限。
+- **全局视图页面**只能用全局权限控制。`estateNav` 条目的 `access` 如果指向 scope 为 `cluster` 或 `resource` 的权限，或指向安装中不存在的权限，就会被拒绝，插件的页面也不会加载。请为页面声明一个 `"scope": "global"` 的权限，或者使用 Rahdar 自带的权限。
 - **Java API 的新增内容：** `RahdarInfo.clustersHolding(permission)`，以及 `ClusterAccessGuard.requireClusters` 和 `ClusterRequirement`。
 - **清单**在 `permissionCatalogue` 中列出每个权限的 `scope`。
 
 ### 从契约 18 迁移到 19 {#moving-a-plugin-from-contract-18-to-19}
 
-契约 19 为资产视图（位于集群之上的层级）提供了自己的侧边栏和 Settings 页面。Rahdar 会拒绝为契约 18 构建的插件，所以请重新构建，并在它的 `pom.xml` 中设置 `<rahdar.contract>19</rahdar.contract>`：
+契约 19 为全局视图（位于集群之上的层级）提供了自己的侧边栏和 Settings 页面。Rahdar 会拒绝为契约 18 构建的插件，所以请重新构建，并在它的 `pom.xml` 中设置 `<rahdar.contract>19</rahdar.contract>`：
 
 - **Settings 分区。** `settings.sections` 现在只属于集群的 Settings，并会收到集群的 id。针对整个安装的分区要移到 `estate.settings.sections`，它不接收任何 props，也不能指定 `system`。两者都列在 Plugins 标题之下。
-- **标题。** `SETTINGS_GROUPS` 已移除：集群的分区归在 `CLUSTER_SETTINGS_GROUPS`（`cluster`、`plugins`）之下，资产视图的归在 `ESTATE_SETTINGS_GROUPS`（`rahdar`、`plugins`）之下。
+- **标题。** `SETTINGS_GROUPS` 已移除：集群的分区归在 `CLUSTER_SETTINGS_GROUPS`（`cluster`、`plugins`）之下，全局视图的归在 `ESTATE_SETTINGS_GROUPS`（`rahdar`、`plugins`）之下。
 - **着陆页。** `home.estate` slot 现在是 `estate.dashboard`。
-- **资产视图页面。** 插件可以通过 `estateNav`（`group`、`order`、`label`、`icon`、`path`，以及可选的 `access` 和 `Badge`），在资产视图侧边栏中列出 `p/<id>/` 下的一个页面。它始终列在 Plugins 之下，也不占用键盘字母：
+- **全局视图页面。** 插件可以通过 `estateNav`（`group`、`order`、`label`、`icon`、`path`，以及可选的 `access` 和 `Badge`），在全局视图侧边栏中列出 `p/<id>/` 下的一个页面。它始终列在 Plugins 之下，也不占用键盘字母：
 
 ```ts
 estateNav: [{ group: 'plugins', order: 10, label: 'Notes', icon: IconNotes, path: 'p/acme-notes/notes' }],
@@ -710,7 +710,7 @@ SDK 把这些标题导出为 `ADMIN_GROUPS`，它的类型定义要求必须提�
 
 - **`ClusterAccessGuard.requireResource(clusterId, ResourceRef.queue(name), "acme-notes:read")`** 保护单个操作。无权读取该队列的调用者，得到的是队列不存在时的 not-found 应答（`NotFoundException`，HTTP 404）；能读但无权执行此操作的调用者会被拒绝，并写明权限和队列（HTTP 403，问题类型 `resource-forbidden`）。`requireAll` 会在执行任何操作之前检查多个资源。
 - **`ClusterAccessGuard.requireClusters(List.of(ClusterRequirement.onCluster(source, "acme-notes:read"),
-  ClusterRequirement.on(target, ResourceRef.address("billing.in"), "message:send")))`** 保护涉及多个集群的操作，例如对你的资产视图路径 `/api/v1/p/<id>/…` 的调用。每个集群、队列和地址都会先检查可见性，不可见的会被当作不存在。当操作涉及多个集群时，not-found 应答不会说明是哪一个。只有这之后，才会拒绝“可读但缺少权限”的资源，并同时写明两者。声明了 `clusters` 的助手工具走同样的检查。
+  ClusterRequirement.on(target, ResourceRef.address("billing.in"), "message:send")))`** 保护涉及多个集群的操作，例如对你的全局视图路径 `/api/v1/p/<id>/…` 的调用。每个集群、队列和地址都会先检查可见性，不可见的会被当作不存在。当操作涉及多个集群时，not-found 应答不会说明是哪一个。只有这之后，才会拒绝“可读但缺少权限”的资源，并同时写明两者。声明了 `clusters` 的助手工具走同样的检查。
 - **`PermissionResolver.can(clusterId, ResourceRef, action)`** 针对当前用户给出答案，`can(principal, clusterId, ResourceRef, action)` 针对另一个用户，例如稍后运行的任务的所有者。
 - **`PermissionResolver.filter(clusterId, ResourceType.QUEUE)`** 返回用于列表的 `ResourceFilter`：对每一行调用 `readable(name)`，用 `allowedActions(name)` 得到调用者在它上面持有的操作，其中也包括你自己的操作。请在排序、分页和计数之前过滤，这样总数就不会统计调用者看不到的内容。对于能读取整个集群的调用者，`everything()` 为 true，所以他们不需要为此付出任何代价。
 

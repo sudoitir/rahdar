@@ -2,7 +2,7 @@
 title: "仪表盘"
 seoTitle: "仪表盘：跨集群查看消息中间件状态 | Rahdar"
 titleTemplate: "消息中间件跨集群仪表盘 | Rahdar"
-description: 在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中需要处理的问题，并排对比集群，按名称查找主题、地址、队列或消费组，全程不向 Broker 发送请求。
+description: "在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中需要处理的问题，并排对比集群，按名称查找主题、地址、队列或消费组，全程不向 Broker 发送请求。"
 ---
 
 # 仪表盘 {#the-dashboard}
@@ -24,7 +24,7 @@ description: 在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中�
 
 ## 汇总数据 {#totals}
 
-七个卡片用数字呈现整个资产视图（estate）：
+七个卡片用数字呈现整个全局视图（estate）：
 
 | 卡片 | 统计内容 |
 | --- | --- |
@@ -67,9 +67,9 @@ description: 在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中�
 
 在任意页面按 **⌘ K** / **Ctrl K**，或点击仪表盘上的 **Find across clusters**，然后至少输入两个字符。搜索范围覆盖你可见集群上的所有目标（主题、地址、exchange）和订阅（队列、消费组）。新建的名称会在一分钟内出现在搜索结果中。
 
-## 资产视图的 Subscriptions {#the-estate-s-subscriptions}
+## 全局视图的 Subscriptions {#the-estate-s-subscriptions}
 
-跨集群的全部订阅表格现在是独立页面：资产视图侧边栏 Messaging 下的 **Subscriptions**。它的筛选条件、集群、排序和页码都保存在地址中，形如 `/subscriptions?q=…`。
+跨集群的全部订阅表格现在是独立页面：全局视图侧边栏 Messaging 下的 **Subscriptions**。它的筛选条件、集群、排序和页码都保存在地址中，形如 `/subscriptions?q=…`。
 
 ## API 与助手 {#for-the-api-and-the-assistant}
 

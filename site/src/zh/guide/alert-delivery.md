@@ -1,5 +1,5 @@
 ---
-title: 告警投递
+title: "告警投递"
 seoTitle: "告警投递到 Slack、Teams、PagerDuty 和邮件 | Rahdar"
 description: "把 broker 告警发送到 Slack、Microsoft Teams、PagerDuty、邮件或带签名的 webhook，失败自动重试，投递日志会说明失败原因。"
 ---

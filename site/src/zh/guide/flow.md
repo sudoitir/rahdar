@@ -1,7 +1,7 @@
 ---
 title: "Flow"
 seoTitle: "消息流向图：从生产者、路由到消费者 | Rahdar"
-description: 在一张图里查看哪些应用向哪些地址发送消息，消息如何经由 divert、bridge 和集群节点路由到队列，又由谁消费，速率实时可见且来源可查。
+description: "在一张图里查看哪些应用向哪些地址发送消息，消息如何经由 divert、bridge 和集群节点路由到队列，又由谁消费，速率实时可见且来源可查。"
 ---
 
 # Flow {#flow}

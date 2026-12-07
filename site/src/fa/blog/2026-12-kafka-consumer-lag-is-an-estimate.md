@@ -31,7 +31,7 @@ tags:
 long lag = at.lag().orElse(Math.max(0, last - Math.max(at.offset(), first)));
 ```
 
-`at.lag()` همان lagی است که خود cluster برای آن partition گزارش می‌کند، اگر گزارش کرده باشد. وگرنه مقدار برابر است با end offset (یعنی `last`) منهای جایگاه گروه، که جایگاه به ابتدای لاگ (`first`) محدود شده و نتیجه هم از پایین به صفر.
+`at.lag()` همان lagی است که خود کلاستر برای آن partition گزارش می‌کند، اگر گزارش کرده باشد. وگرنه مقدار برابر است با end offset (یعنی `last`) منهای جایگاه گروه، که جایگاه به ابتدای لاگ (`first`) محدود شده و نتیجه هم از پایین به صفر.
 
 درایور می‌داند این عدد چقدر ارزش دارد. این جمله را به هر گروهی که برمی‌گرداند می‌چسباند:
 
@@ -119,13 +119,13 @@ return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
 
 ![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
-داشبورد estate همین قاعده را یک سطح بالاتر اجرا می‌کند. کاشی Backlog جمع همهٔ clusterهایی است که کاربر اجازهٔ خواندنشان را دارد، در هر سه سیستم. در تصویر فعلی `≈ 297.5K` است و زیرش:
+داشبورد estate همین قاعده را یک سطح بالاتر اجرا می‌کند. کاشی Backlog جمع همهٔ کلاستر‌هایی است که کاربر اجازهٔ خواندنشان را دارد، در هر سه سیستم. در تصویر فعلی `≈ 297.5K` است و زیرش:
 
 > Estimate: events: 6 subscriptions report an estimated backlog; rabbit: 1 subscription reports no backlog, 5 subscriptions report an estimated backlog.
 
 هر جمع فقط به اندازهٔ کم‌دقت‌ترین جزئش دقیق است، و کاشی می‌گوید آن جزءها کدامند، به تفکیک cluster.
 
-همهٔ این‌ها را Rahdar به تفکیک partition در یک صفحه نشان می‌دهد، و متن‌باز است. اگر به کارتان می‌آید، یک ستاره در [GitHub](https://github.com/sudoitir/rahdar) کمک می‌کند مهندسان دیگر هم پیدایش کنند؛ با یک فایل compose حدود دو دقیقه‌ای بالا می‌آید ([شروع سریع](/fa/guide/quickstart)).
+همهٔ این‌ها را Rahdar به تفکیک partition در یک صفحه نشان می‌دهد، و متن‌باز است. اگر به کارتان آمد، ستاره‌ای در [GitHub](https://github.com/sudoitir/rahdar) کمک می‌کند اپراتورهای دیگر هم به آن برسند. Rahdar با یک فایل compose در چند دقیقه بالا می‌آید ([شروع سریع](/fa/guide/quickstart)).
 
 ## همین قاعده برای پیش‌نمایش‌ها {#the-same-rule-on-previews}
 
@@ -149,7 +149,7 @@ Kafka پیچیدگی تازه‌ای آورد که در [ADR-0221](https://githu
 
 پس عدد باید بگوید چیست. عدد دقیق ساده است، تخمین علامت و توضیح دارد، و نامعلوم **Unavailable** است با دلیلش.
 
-برای دیدنش روی cluster خودتان:
+برای دیدنش روی کلاستر خودتان:
 
 - [شروع سریع](/fa/guide/quickstart) برای اجرای Rahdar و ثبت یک cluster.
 - [راهنمای Kafka](/fa/guide/kafka) برای consumer groupها، lag و ریست offset.

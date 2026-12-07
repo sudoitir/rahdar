@@ -1,7 +1,7 @@
 ---
-title: 支持的版本与功能
+title: "支持的版本与功能"
 seoTitle: "Rahdar 支持的 Kafka、RabbitMQ 和 Artemis 版本"
-description: Rahdar 支持哪些 Apache Artemis、Apache Kafka 和 RabbitMQ 版本，各系统提供哪些功能，以及超出支持范围时会怎样。
+description: "Rahdar 支持哪些 Apache Artemis、Apache Kafka 和 RabbitMQ 版本，各系统提供哪些功能，以及超出支持范围时会怎样。"
 ---
 
 # 支持的版本与功能 {#supported-versions-and-features}

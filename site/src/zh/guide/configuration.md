@@ -1,7 +1,7 @@
 ---
-title: 配置
+title: "配置"
 seoTitle: "配置：环境变量与密钥轮换 | Rahdar"
-description: Rahdar 读取的环境变量及哪些必填，密钥提供方与在线密钥轮换，功能开关、会话、数据库、反向代理 与 Broker 连接的配置。
+description: "Rahdar 读取的环境变量及哪些必填，密钥提供方与在线密钥轮换，功能开关、会话、数据库、反向代理 与 Broker 连接的配置。"
 ---
 
 # 配置 {#configuration}

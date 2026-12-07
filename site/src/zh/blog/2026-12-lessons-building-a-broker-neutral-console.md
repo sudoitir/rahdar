@@ -72,7 +72,7 @@ Artemis 的 live 与 backup 一对节点共用一个 NodeID。两者中谁在提
 
 最糟糕的数字，是朝着让人安心的方向出错的数字。空白单元格、短横线和 0，都在告诉运维人员去别处看看。而真相如果是“我们读不到”，控制台就把他们从问题身边支走了。
 
-所以每个计数都带有准确度：精确值、估算值，或带原因的不可用（[ADR-0216](/reference/adr/0216-the-kafka-namespace-its-operations-and-permissions)）。Kafka 消费者组的积压量，从构造上就是估算值：end offset 和已提交 offset 不是在同一时刻读到的，而且 offset 上可能没有记录。我们为这种情况单独写过一篇文章：[你的 Kafka 消费滞后只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)。
+所以每个计数都带有准确度：精确值、估算值，或带原因的不可用（[ADR-0216](/reference/adr/0216-the-kafka-namespace-its-operations-and-permissions)）。Kafka 消费者组的积压量，从构造上就是估算值：end offset 和已提交偏移量（offset）不是在同一时刻读到的，而且偏移量上可能没有记录。我们为这种情况单独写过一篇文章：[Kafka 消费者 lag 只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)。
 
 这条规则可以向上推广。跨集群的 Dashboard 会汇总你有权读取的所有集群：
 
@@ -109,7 +109,7 @@ Rahdar 最初是一个 Artemis 控制台，而 Artemis 渗透进了每一层：1
 
 ## 动手试试 {#try-it}
 
-Rahdar 用一个 Docker Compose 文件运行，大约两分钟就能启动，步骤见[快速开始](/zh/guide/quickstart)。[指南](/zh/guide/)涵盖每个页面，上面所有决策都收录在 [ADR 参考](/reference/adr/)（英文）中，[支持的版本](/zh/guide/supported-versions)说明了你的集群能做什么。
+Rahdar 用一个 Docker Compose 文件运行，几分钟就能启动，步骤见[快速开始](/zh/guide/quickstart)。[指南](/zh/guide/)涵盖每个页面，上面所有决策都收录在 [ADR 参考](/reference/adr/)（英文）中，[支持的版本](/zh/guide/supported-versions)说明了你的集群能做什么。
 
 ## 关于开发 broker 控制台的常见问题 {#questions-about-building-a-broker-console}
 
@@ -129,4 +129,4 @@ Rahdar 用一个 Docker Compose 文件运行，大约两分钟就能启动，步
 
 是。Rahdar 和它使用的 OpenBroker SDK 都采用 Apache-2.0 许可，代码在 [github.com/sudoitir](https://github.com/sudoitir/rahdar) 下。
 
-<small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>
+<small>Apache Kafka、Apache ActiveMQ Artemis 和 RabbitMQ 是其各自所有者的商标。Rahdar 与它们没有隶属关系，也未获其认可。</small>

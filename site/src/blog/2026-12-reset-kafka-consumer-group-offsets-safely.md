@@ -3,6 +3,7 @@ title: "Reset Kafka consumer group offsets safely: a checklist"
 description: "Reset Kafka consumer group offsets to earliest, latest, a timestamp or an offset: stop the group, dry-run every partition, then execute. With a checklist."
 date: 2026-12-07
 author: Mahdi Amirabdollahi
+image: /blog/2026-12-reset-kafka-consumer-group-offsets-safely/offset-reset-light.webp
 tags:
   - kafka
   - consumer-groups
@@ -129,7 +130,7 @@ Before you reset, you usually want to see how far behind the group is and which 
 
 Lag is itself a subtraction of two readings taken at different moments, so Rahdar marks it as an estimate. The reasons are in [Your Kafka consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate), and they apply to the skip and re-read counts too: the end of a partition moves while you look at it.
 
-Rahdar runs from one compose file, in about two minutes. The [quickstart](/guide/quickstart) takes you from nothing to a registered cluster.
+Rahdar runs from one compose file, in a few minutes. The [quickstart](/guide/quickstart) takes you from nothing to a registered cluster.
 
 ## FAQ
 

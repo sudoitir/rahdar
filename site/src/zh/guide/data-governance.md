@@ -1,7 +1,7 @@
 ---
-title: 数据治理
+title: "数据治理"
 seoTitle: "Kafka、RabbitMQ 与 Artemis 消息的敏感数据脱敏 | Rahdar"
-description: Rahdar 如何在展示和存储消息的每个位置对敏感值脱敏、识别个人数据，并让获得授权的角色查看原文，每一次明文查看都会写入审计。
+description: "Rahdar 如何在展示和存储消息的每个位置对敏感值脱敏、识别个人数据，并让获得授权的角色查看原文，每一次明文查看都会写入审计。"
 ---
 
 # 数据治理 {#data-governance}

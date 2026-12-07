@@ -1,12 +1,12 @@
 ---
 title: "RabbitMQ"
 seoTitle: "RabbitMQ 集群管理控制台 | Rahdar"
-description: Rahdar 对 RabbitMQ 集群能看到什么、能做什么：节点、虚拟主机、绑定、策略、权限、Shovel 与联邦，以及共享页面在队列、Stream 和交换机上的表现。
+description: "Rahdar 对 RabbitMQ 集群能看到什么、能做什么：节点、虚拟主机、绑定、策略、权限、Shovel 与联邦，以及共享页面在队列、Stream 和交换机上的表现。"
 ---
 
 # RabbitMQ {#rabbitmq}
 
-按下文注册 RabbitMQ 集群后，它会和 Artemis、Kafka 集群一起出现在资产视图里，健康状态用同一套等级评判。RabbitMQ 专属的页面在集群的导航中，只有 RabbitMQ 集群才会显示。各系统共用的页面在 RabbitMQ 上同样可用，差异见下文。支持哪些 RabbitMQ 版本，见[支持的 Broker 版本](/zh/guide/supported-versions)。
+按下文注册 RabbitMQ 集群后，它会和 Artemis、Kafka 集群一起出现在全局视图里，健康状态用同一套等级评判。RabbitMQ 专属的页面在集群的导航中，只有 RabbitMQ 集群才会显示。各系统共用的页面在 RabbitMQ 上同样可用，差异见下文。支持哪些 RabbitMQ 版本，见[支持的 Broker 版本](/zh/guide/supported-versions)。
 
 Rahdar 用的词汇在各系统中保持一致：**exchange**（交换机）对应“目的地”，**queue**（队列，包括 classic、quorum 和 stream）对应“订阅”。每种类型都保留 RabbitMQ 的原生名称，所以列表里写的是“Quorum queue”或“Stream”，而不是笼统的通用词。
 

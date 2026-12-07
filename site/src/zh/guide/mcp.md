@@ -1,7 +1,7 @@
 ---
-title: MCP 服务器
+title: "MCP 服务器"
 seoTitle: "Kafka、RabbitMQ 和 Artemis 的 MCP 服务器 | Rahdar"
-description: Rahdar 支持 Model Context Protocol，AI 助手可以针对你的真实集群回答问题，权限授予和审计记录与真人操作完全一致。
+description: "Rahdar 支持 Model Context Protocol，AI 助手可以针对你的真实集群回答问题，权限授予和审计记录与真人操作完全一致。"
 ---
 
 # MCP 服务器 {#mcp-server}

@@ -1,7 +1,7 @@
 ---
 title: "پیکربندی بروکر"
 seoTitle: "پیکربندی broker.xml در Artemis به شکل کد | Rahdar"
-description: تنظیمات address، امنیت، divert و صف‌های یک کلاستر را اعلام کنید، با canary اول اعمال کنید یا fragment برای broker.xml بگیرید و drift نودها را ببینید.
+description: "تنظیمات address، امنیت، divert و صف‌های یک کلاستر را اعلام کنید، با canary اول اعمال کنید یا fragment برای broker.xml بگیرید و drift نودها را ببینید."
 ---
 
 # پیکربندی بروکر {#broker-configuration}

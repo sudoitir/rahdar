@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Rahdar
+title: "Rahdar"
 titleTemplate: یک پیام. سه بروکر. دنبالش کنید.
 head:
   - - meta

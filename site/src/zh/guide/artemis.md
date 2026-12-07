@@ -1,12 +1,12 @@
 ---
 title: "Apache Artemis"
 seoTitle: "Apache Artemis 集群管理 | Rahdar"
-description: Rahdar 对 Apache ActiveMQ Artemis 集群的支持：用一个管理 URL 注册、按能力显示功能并给出启用它的 broker.xml、逐节点确认 live 与 backup 角色，以及 Artemis 专属功能。
+description: "Rahdar 对 Apache ActiveMQ Artemis 集群的支持：用一个管理 URL 注册、按能力显示功能并给出启用它的 broker.xml、逐节点确认 live 与 backup 角色，以及 Artemis 专属功能。"
 ---
 
 # Apache Artemis {#apache-artemis}
 
-按下文方法注册 Artemis 集群后，它会和 Kafka、RabbitMQ 集群一起出现在资产视图中，健康状况按同一标准评判。Artemis 专属的页面位于集群导航中，只对 Artemis 集群显示；各系统通用的页面在 Artemis 上同样可用。支持哪些版本，见[支持的版本与功能](/zh/guide/supported-versions)。
+按下文方法注册 Artemis 集群后，它会和 Kafka、RabbitMQ 集群一起出现在全局视图中，健康状况按同一标准评判。Artemis 专属的页面位于集群导航中，只对 Artemis 集群显示；各系统通用的页面在 Artemis 上同样可用。支持哪些版本，见[支持的版本与功能](/zh/guide/supported-versions)。
 
 Rahdar 描述 Artemis 的用词与其他系统一致：**address** 是目的地，**queue** 是订阅。
 

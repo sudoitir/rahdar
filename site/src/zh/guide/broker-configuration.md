@@ -1,7 +1,7 @@
 ---
-title: Broker 配置
+title: "Broker 配置"
 seoTitle: "Artemis broker.xml 配置即代码 | Rahdar"
-description: 为 Artemis 集群声明地址设置、安全设置、转发和队列，先在金丝雀节点上应用，可导出 broker.xml，并查看每个节点的配置漂移。
+description: "为 Artemis 集群声明地址设置、安全设置、转发和队列，先在金丝雀节点上应用，可导出 broker.xml，并查看每个节点的配置漂移。"
 ---
 
 # Broker 配置 {#broker-configuration}

@@ -1,7 +1,7 @@
 ---
 title: "Flow"
 seoTitle: "نقشهٔ Flow: مسیر پیام از producer تا consumer | Rahdar"
-description: ببینید کدام برنامه به کدام address پیام می‌فرستد، پیام از divert، bridge و نودهای کلاستر چطور به صف می‌رسد و چه کسی آن را مصرف می‌کند.
+description: "ببینید کدام برنامه به کدام address پیام می‌فرستد، پیام از divert، bridge و نودهای کلاستر چطور به صف می‌رسد و چه کسی آن را مصرف می‌کند."
 ---
 
 # Flow {#flow}

@@ -1,5 +1,5 @@
 ---
-title: 团队与权限
+title: "团队与权限"
 seoTitle: "消息 Broker 的团队与权限（RBAC）| Rahdar"
 description: "按整个安装、环境或单个集群授予角色，并让团队按名称拥有 destination，让多个团队安全共用一个集群。"
 ---

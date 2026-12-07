@@ -1,5 +1,5 @@
 ---
-title: سرور MCP
+title: "سرور MCP"
 seoTitle: "سرور MCP برای Kafka، RabbitMQ و Artemis | Rahdar"
 description: "Rahdar از Model Context Protocol پشتیبانی می‌کند تا دستیار هوش مصنوعی با همان دسترسی‌ها و ردپای ممیزیِ یک کاربر، به پرسش‌ها درباره‌ی کلاسترهای واقعی شما پاسخ بدهد."
 ---

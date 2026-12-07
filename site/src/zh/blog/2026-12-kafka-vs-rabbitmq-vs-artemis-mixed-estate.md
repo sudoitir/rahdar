@@ -20,9 +20,9 @@ Kafka 保存一份有序日志，多个读者都可以回放。RabbitMQ 让消�
 
 ## 数据模型有什么不同 {#how-the-data-models-differ}
 
-**Kafka** 把记录存在 topic 里。一个 topic 分成多个分区（partition），每个分区是一份只追加的日志。每条记录有一个 offset，顺序只在单个分区内保证。读取不会取走记录：消费者组为每个分区记录一个已提交的 offset，并不断向前推进。
+**Kafka** 把记录存在 topic 里。一个 topic 分成多个分区（partition），每个分区是一份只追加的日志。每条记录有一个偏移量（offset），顺序只在单个分区内保证。读取不会取走记录：消费者组为每个分区记录一个已提交的偏移量，并不断向前推进。
 
-**RabbitMQ** 把生产者发布的位置和消费者读取的位置分开。生产者发布到 exchange（direct、fanout、topic 或 headers），binding 把消息路由到一个或多个队列，消费者从队列读取。队列有三种：classic、quorum（基于 Raft 复制）和 stream（只追加的日志，可以从某个 offset 开始读）。
+**RabbitMQ** 把生产者发布的位置和消费者读取的位置分开。生产者发布到 exchange（direct、fanout、topic 或 headers），binding 把消息路由到一个或多个队列，消费者从队列读取。队列有三种：classic、quorum（基于 Raft 复制）和 stream（只追加的日志，可以从某个偏移量开始读）。
 
 **Artemis** 发布到地址。队列绑定在地址上，地址有路由类型。`anycast` 下，消息进入一个队列，只有一个消费者收到，也就是工作队列。`multicast` 下，每个绑定的队列都会得到一份副本，也就是发布订阅。一个 broker 可以在同一批地址上同时支持多种协议：Core、AMQP、MQTT、STOMP 和 OpenWire。
 
@@ -30,7 +30,7 @@ Kafka 保存一份有序日志，多个读者都可以回放。RabbitMQ 让消�
 
 日常使用中最大的差别，是消费者处理完消息之后会发生什么。
 
-- **Kafka 按策略保留。** 记录会一直保留，直到 `retention.ms` 或 `retention.bytes` 清理旧的 segment，或者 compaction 只保留每个 key 的最新记录。新的消费者组可以从头读取 topic，运维人员也可以把消费者组的 offset 往回拨，重新处理。
+- **Kafka 按策略保留。** 记录会一直保留，直到 `retention.ms` 或 `retention.bytes` 清理旧的 segment，或者 compaction 只保留每个 key 的最新记录。新的消费者组可以从头读取 topic，运维人员也可以把消费者组的偏移量往回拨，重新处理。
 - **RabbitMQ 和 Artemis 在确认后删除。** 消费者 ack 之后，消息就离开队列。没有 ack 的消息会重新投递，所以两者默认都是至少一次（at-least-once）投递。失败次数过多的消息会进入死信目的地。RabbitMQ 一侧的例外是 stream，它像日志一样保留消息。
 
 顺序由模型决定。Kafka 按分区排序，所以生产者选什么 key，就决定哪些消息保持有序。队列在单个队列内保证顺序，但重新投递和多个竞争消费者可能打乱应用看到的顺序。Artemis 提供消息组（message group），可以把相关消息固定给同一个消费者。
@@ -39,7 +39,7 @@ Kafka 保存一份有序日志，多个读者都可以回放。RabbitMQ 让消�
 
 ## 消费模型 {#the-consumer-model}
 
-Kafka 消费者主动拉取。组内每个分区只由一个成员读取，所以并行度受分区数限制，成员变化会触发 rebalance。你要盯的信号是 consumer lag（消费滞后），它是两个 offset 相减的结果（我们另写过一篇，说明为什么 [consumer lag 只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)）。
+Kafka 消费者主动拉取。组内每个分区只由一个成员读取，所以并行度受分区数限制，成员变化会触发 rebalance。你要盯的信号是 consumer lag（消费滞后），它是两个偏移量相减的结果（我们另写过一篇，说明为什么 [consumer lag 只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)）。
 
 RabbitMQ 和 Artemis 把消息推给消费者，直到达到 prefetch 或窗口上限。同一个队列上的竞争消费者分摊工作，没有分区数上限。你要盯的信号是队列深度、未确认消息数和消费者数量。
 
@@ -50,7 +50,7 @@ RabbitMQ 和 Artemis 把消息推给消费者，直到达到 prefetch 或窗口�
 | 复制单位 | 分区，一个 leader 加若干 follower 副本 | Quorum 队列或 stream，由 Raft 成员组成 | 一对 live 和 backup |
 | 持久性参数 | `acks=all` 加 `min.insync.replicas` | Quorum 队列的多数派，发布确认（publisher confirm） | 磁盘上的 journal，复制或共享存储 |
 | 要盯的故障 | 副本不足的分区，ISR 收缩 | 内存或磁盘告警，网络分区，丢失多数派 | 一对节点同时 live（脑裂） |
-| 集群协调 | KRaft controller 仲裁（4.0 之前是 ZooKeeper） | 由多个节点组成的 Erlang 集群 | 成对部署，可选再组成集群 |
+| 集群协调 | KRaft controller quorum（4.0 之前是 ZooKeeper） | 由多个节点组成的 Erlang 集群 | 成对部署，可选再组成集群 |
 
 在 Kafka 里，用 `acks=all` 确认的写入，只有在同步副本集合不少于 `min.insync.replicas` 时才是安全的。在 RabbitMQ 里，一个节点触发内存或磁盘告警，就会阻塞整个集群所有的发布者。在 Artemis 里，故障时最关键的问题是：这一对节点里现在谁是 live。
 
@@ -61,8 +61,8 @@ RabbitMQ 和 Artemis 把消息推给消费者，直到达到 prefetch 或窗口�
 | | Kafka | RabbitMQ | Artemis |
 | --- | --- | --- | --- |
 | 管理接口 | Admin API（走 Kafka 协议） | Management HTTP API | 基于 HTTP 的 Jolokia |
-| 术语 | topic、partition、consumer group、offset | exchange、binding、queue、vhost | address、queue、routing type |
-| 重置或回放 | 移动消费者组的 offset | 从死信队列重新发布，或从某个 offset 读取 stream | 在队列之间移动或重试消息 |
+| 术语 | topic、partition、consumer group、偏移量| exchange、binding、queue、vhost | address、queue、routing type |
+| 重置或回放 | 移动消费者组的偏移量| 从死信队列重新发布，或从某个偏移量读取 stream | 在队列之间移动或重试消息 |
 | 配置面 | Topic 配置、ACL | 策略（policy）、按 vhost 的权限 | `broker.xml`、安全设置 |
 
 ## 该选哪一个 {#which-one-to-use}
@@ -107,7 +107,7 @@ Dashboard 读取的是 Rahdar 已经存下来的数据，所以打开它不会�
 
 Subscriptions、Destinations、Consumers、Metrics 和 Alerts 三种系统通用。只有一种系统具备的功能，其页面只在该系统的集群上显示：
 
-- **Kafka：** 带 offset 重置的消费者组、事务、分区与复制、ACL。
+- **Kafka：** 带偏移量重置的消费者组、事务、分区与复制、ACL。
 - **RabbitMQ：** binding、policy、shovel 和 federation link。
 - **Artemis：** 按节点显示配置漂移的 broker 配置、配置审查、消息捕获与转移，以及 live 和 backup 角色。
 
@@ -117,7 +117,7 @@ Rahdar 在[支持的版本与功能](/zh/guide/supported-versions)中维护了�
 
 > 某个系统提供不了的页面，不会为它显示，并且会列出原因。你缺少某项权限时，控件仍然可见，但处于禁用状态并说明原因。某项能力尚未确定时，控件保持可用，并说明这种不确定性。
 
-Rahdar 在同一个页面上为每种系统提供各自的拓扑。Kafka 画出机架、controller 仲裁，以及哪些 broker 共享副本。RabbitMQ 画出集群节点、它们的告警和分区，以及通向其他 broker 的 shovel 和 federation link。Artemis 画出 live 和 backup 对，并且每个周期都轮询每个节点的 HA 角色，而不是读配置。
+Rahdar 在同一个页面上为每种系统提供各自的拓扑。Kafka 画出机架、controller quorum，以及哪些 broker 共享副本。RabbitMQ 画出集群节点、它们的告警和分区，以及通向其他 broker 的 shovel 和 federation link。Artemis 画出 live 和 backup 对，并且每个周期都轮询每个节点的 HA 角色，而不是读配置。
 
 ![Rahdar 中 RabbitMQ 集群的拓扑：各节点及其告警和分区，以及通向其他 broker 的 shovel 和 federation link](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/rabbitmq-topology-light.webp)
 

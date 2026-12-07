@@ -1,7 +1,7 @@
 ---
 title: "可观测性"
 seoTitle: "可观测性：OpenTelemetry、Prometheus 与 Grafana | Rahdar"
-description: 通过 OpenTelemetry 导出 Rahdar 的指标、链路追踪和日志，以 JSON 格式读取日志，并导入每个版本随附的 Grafana 仪表盘和 Prometheus 告警规则。
+description: "通过 OpenTelemetry 导出 Rahdar 的指标、链路追踪和日志，以 JSON 格式读取日志，并导入每个版本随附的 Grafana 仪表盘和 Prometheus 告警规则。"
 ---
 
 # 可观测性 {#observability}

@@ -109,7 +109,7 @@ The words in this capture, Destinations and Subscriptions, are the shared vocabu
 
 ## Try it
 
-Rahdar runs from one Docker Compose file in about two minutes, described in the [quickstart](/guide/quickstart). The [guide](/guide/) covers each screen, every decision above is in the [ADR reference](/reference/adr/), and [supported versions](/guide/supported-versions) says what your cluster can do.
+Rahdar runs from one Docker Compose file in a few minutes, described in the [quickstart](/guide/quickstart). The [guide](/guide/) covers each screen, every decision above is in the [ADR reference](/reference/adr/), and [supported versions](/guide/supported-versions) says what your cluster can do.
 
 ## Questions about building a broker console
 

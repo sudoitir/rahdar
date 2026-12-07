@@ -101,7 +101,7 @@ Rahdar 从不根据配置推断 HA 角色。每个周期它都会询问每个节
 
 所以 Rahdar 要求交叉印证，这记录在 ADR-0012 中。同一周期里一对主备的两个节点都是 active，只算疑似；下一周期仍是同样的结果，才算 critical，只有 critical 才会发出告警。没有重复出现的读数被视为采样偏差，疑似状态随之清除。检测大约需要 HA 层的两个周期，默认一个周期 5 秒，所以约 10 秒。ADR 接受这一个周期的延迟，因为真正的脑裂会一直持续，直到有人处理。
 
-Rahdar 在一个屏幕上显示整个环境中所有集群的这些状态。它是开源的，如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多运维同行找到它。用一个 compose 文件，大约两分钟就能跑起来，见[快速开始](/zh/guide/quickstart)。
+Rahdar 在一个屏幕上显示整个环境中所有集群的这些状态。它是开源的，如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多运维同行找到它。用一个 compose 文件，几分钟就能跑起来，见[快速开始](/zh/guide/quickstart)。
 
 Rahdar 在这方面也有局限。它报告的是节点自己说的状态，所以能告诉你有两个节点都是 live，却看不到管理 API 没有暴露的设置，例如 `network-check-list`，遇到这类情况它会明说，不会猜。[Artemis 指南](/zh/guide/artemis)介绍了 Rahdar 向每个节点询问的 live 与 backup 角色，[高可用指南](/zh/guide/high-availability#broker-pairs-in-topology)列出了 Topology 页面上的每一种状态。
 
