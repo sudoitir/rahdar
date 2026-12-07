@@ -1,12 +1,3 @@
----
-paths:
-  - "src/main/resources/db/**"
-  - "examples/plugin-template/src/main/resources/db/**"
-  - "src/main/java/**/*Entity.java"
-  - "src/main/java/**/partition/**"
-  - "deploy/postgres/**"
----
-
 # Rule: database changes upgrade in place
 
 The schema is frozen at its baseline (ADR-0254). Every change works on a fresh install and as an upgrade from every

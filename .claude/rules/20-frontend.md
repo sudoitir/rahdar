@@ -1,8 +1,3 @@
----
-paths:
-  - "web/**"
----
-
 # Rule: how the frontend behaves
 
 The binding source is the `operator-ui` capability in `openspec/specs/`. This file
