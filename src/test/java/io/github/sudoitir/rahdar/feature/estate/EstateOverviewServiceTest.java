@@ -85,6 +85,10 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
     void gatewayIsDown() {
         when(gateway.cluster(any())).thenThrow(new IllegalStateException("no broker is reachable in this test"));
         admin = SecurityContextHolder.getContext().getAuthentication();
+        // The estate is every cluster in the database, and test classes that ran earlier in this JVM may have left
+        // theirs; the caps and the order under test are only defined over a known estate. Every reference to a
+        // cluster cascades, so deleting them leaves nothing behind.
+        clusters.deleteAll();
     }
 
     @AfterEach
