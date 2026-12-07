@@ -130,7 +130,7 @@ A permanent check SHALL enforce the previous requirement. A file exempt from a r
 - **THEN** the exemption states why, and the check fails once the file no longer breaks the rule
 
 ### Requirement: The console's type has one hierarchy and a legible typeface
-The console's text SHALL keep the hierarchy its type tokens define: display, strong, medium and regular weights, and an eyebrow style for group headings, table headers and statistic labels. Its typeface SHALL tell `0` from `O`, `1` from `l` and `I`, and `rn` from `m`.
+The console's text SHALL keep the hierarchy its type tokens define: display, strong, medium and regular weights, and an eyebrow style for group headings and statistic labels. Its typeface SHALL tell `0` from `O`, `1` from `l` and `I`, and `rn` from `m`.
 
 #### Scenario: Identifiers stay legible
 - **WHEN** a column of identifiers is shown at 1280 pixels

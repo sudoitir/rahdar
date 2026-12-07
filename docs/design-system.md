@@ -100,7 +100,7 @@ from weight and size, not from another face.
 | `--as-font-weight-strong` | 600 | Headings, emphasis |
 | `--as-font-weight-display` | 700 | The page title, figures |
 | `--as-tracking-tight` | -0.01em | Large headings |
-| `--as-tracking-label` | 0.04em | The eyebrow style: group headings, table headers |
+| `--as-tracking-label` | 0.04em | The eyebrow style: group headings and statistic labels |
 
 Headings: h1 1.375rem, h2 1.125rem, h3 1rem, h4 0.875rem, h5 0.8125rem, h6 0.75rem, weight 600; the page's one h1 takes the
 display weight.

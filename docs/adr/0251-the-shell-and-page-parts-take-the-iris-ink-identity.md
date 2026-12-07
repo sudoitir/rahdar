@@ -28,7 +28,7 @@ SDK exports is removed or renamed.
   row follows it, then the description at a readable measure, and a divider closes the header. A header outside the
   shell draws no trail.
 - **Section** has a tighter gap from heading to body; its card variant is a raised, bordered surface.
-- **DataTable.** The header takes the eyebrow style; the width solver measures the header with the same style.
+- **DataTable.** The header is small, strong and dimmed, in sentence case: capitals are wider, and the subscriptions table must still fit every column at 1280 pixels. The width solver measures the header with the same style.
 - **Notice, StatusBadge, ErrorState** take the tone tokens (text on its tint, with its edge). **Stat** takes the display
   weight. **HoldToConfirm** takes the danger tone and the accent fill.
 - **Motion.** Controls use transitions, never keyframes, with the ease-out curve and the fast duration; a press scales

@@ -224,8 +224,9 @@
   outline-offset: calc(-1 * var(--as-focus-offset));
 }
 
-/* The header is an eyebrow: small, medium weight, tracked and uppercase, so it reads as a label for its
-   column and never as a row. */
+/* The header is a label: small, strong weight and dimmed, so it reads as a label for its column and never as
+   a row. It stays in sentence case: capitals are wider, and the subscriptions table must fit every column at
+   1280 pixels (operator-ui, "A table fits a 1280-pixel window"). */
 .headCell {
   position: relative;
   /* A native th centres by default; a header starts where its cells start. */
@@ -233,9 +234,7 @@
   background: var(--as-grid-header-bg);
   color: var(--as-table-header-text);
   font-size: var(--as-font-size-xs);
-  font-weight: var(--as-font-weight-medium);
-  letter-spacing: var(--as-tracking-label);
-  text-transform: uppercase;
+  font-weight: var(--as-font-weight-strong);
 }
 
 /* The figures' colour is for the figures: an end-aligned column's header keeps the header colour. */
@@ -262,9 +261,6 @@
   border: 0;
   background: none;
   font: inherit;
-  /* A button does not inherit these, so a sortable header would lose the eyebrow its neighbours have. */
-  letter-spacing: inherit;
-  text-transform: inherit;
   color: inherit;
   cursor: pointer;
   padding: 0;
@@ -610,7 +606,7 @@
   font-weight: var(--as-font-weight-strong);
 }
 
-/* Measured as the header is drawn: the eyebrow style. It is on the sample, not on the cell, so the cell's
+/* Measured as the header is drawn: the header style. It is on the sample, not on the cell, so the cell's
    `ch` bounds stay in the body typeface like every other cell's: a cap in the header's smaller `ch` would
    hold the track's reported width under the cap the values are given. */
 .measureHead .sortMark {
@@ -619,9 +615,7 @@
 
 .measureHead::before {
   font-size: var(--as-font-size-xs);
-  font-weight: var(--as-font-weight-medium);
-  letter-spacing: var(--as-tracking-label);
-  text-transform: uppercase;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .mono {
