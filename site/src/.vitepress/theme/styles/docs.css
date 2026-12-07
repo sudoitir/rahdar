@@ -233,3 +233,10 @@ html[dir='rtl'] .vp-doc ol {
     transition: none;
   }
 }
+
+/* In a right-to-left page a code span is still left-to-right text: without isolation the bidi algorithm moves its
+ * leading dashes and the parts of a date to the other end (`--by-duration` read as `by-duration--`). */
+[dir='rtl'] .vp-doc :not(pre) > code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
