@@ -8,7 +8,7 @@ Subagents do not nest.
 | --- | --- | --- | --- |
 | The session: edits and judgment | — | Opus | medium |
 | Plan or design the hardest part | `planner` | Opus | medium |
-| Review a diff or plan | `reviewer` | Opus | low |
+| Review a diff or plan | `reviewer` | Opus | medium |
 | Implement a settled task | `implementer` | Sonnet | medium |
 | Run named checks, report pass or fail | `verifier` | Sonnet | low |
 | Search, read many files, summarise | `explorer` (never the built-in `Explore`) | Haiku | — |
