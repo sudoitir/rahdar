@@ -23,5 +23,5 @@
 
 ## 4. Finish
 
-- [ ] 4.1 Narrow checks, captures of every state in light and dark, ux review, code review
-- [ ] 4.2 Archive
+- [x] 4.1 Narrow checks; every state captured in light and dark with axe (`UpdateNotice.browser.test.tsx`); ux review and code review, each fix round re-reviewed; the new tabs join the sweep (`web/scripts/sweep/routes.ts`), whose full run is on the maintainer's machine
+- [x] 4.2 Archive
