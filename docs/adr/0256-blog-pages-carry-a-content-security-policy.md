@@ -49,7 +49,8 @@ the HTML sees the URL. The site is static hosting with no control over response 
    would otherwise run without its policy. The theme's `router.onBeforeRouteChange` (`site/src/.vitepress/theme/index.ts`)
    loads the target page in full whenever the target is a blog page and the current document has no policy, or the
    target is not a blog page and the current document has one. It tests the document, not its URL, because the 404
-   page answers a missing `/blog/` path without a policy.
+   page answers a missing `/blog/` path without a policy. A move to the page already shown never reloads, so a
+   page that cannot carry the policy, such as that 404 page, does not reload itself.
 
 ## Consequences
 
