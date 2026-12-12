@@ -19,6 +19,9 @@ export default {
     router.onBeforeRouteChange = (href) => {
       if (typeof window === 'undefined') return;
       const to = new URL(href, window.location.href);
+      // The first go() on load and a same-page link name the current page: a reload would repeat forever on a
+      // page that cannot carry the policy, such as the 404 page at a missing blog address.
+      if (to.pathname === window.location.pathname) return;
       const hasPolicy = document.querySelector('meta[http-equiv="Content-Security-Policy"]') !== null;
       if (BLOG.test(to.pathname) === hasPolicy) return;
       window.location.assign(to.href);
