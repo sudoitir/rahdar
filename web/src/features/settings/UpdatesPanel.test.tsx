@@ -175,6 +175,9 @@ describe('the Updates tab', () => {
     const user = userEvent.setup();
 
     const button = await screen.findByRole('button', { name: 'Check now' });
+    // The tab's own first look runs once the grants and the setting are in; the press comes after it.
+    await waitFor(() => expect(calls.site).toBe(1));
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'false'));
     answer = [release('2026.12.3'), release('2026.12.2'), release('2026.12.1')];
     await user.click(button);
 
