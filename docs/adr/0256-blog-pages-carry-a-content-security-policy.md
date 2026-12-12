@@ -47,7 +47,9 @@ the HTML sees the URL. The site is static hosting with no control over response 
 6. **A move into or out of the blog is a full page load.** A meta policy governs only the document that was loaded
    with it, and VitePress moves between pages inside one document, so a blog page reached by a click from a guide
    would otherwise run without its policy. The theme's `router.onBeforeRouteChange` (`site/src/.vitepress/theme/index.ts`)
-   loads the target page in full whenever the move crosses the blog's boundary.
+   loads the target page in full whenever the target is a blog page and the current document has no policy, or the
+   target is not a blog page and the current document has one. It tests the document, not its URL, because the 404
+   page answers a missing `/blog/` path without a policy.
 
 ## Consequences
 

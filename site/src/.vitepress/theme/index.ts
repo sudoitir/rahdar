@@ -14,11 +14,13 @@ export default {
   enhanceApp({ router }) {
     // A blog page's Content-Security-Policy is a meta tag, and a meta policy governs only the document that was
     // loaded with it (ADR-0256). VitePress moves between pages inside one document, so a move into or out of the
-    // blog is a full page load: a blog page is never shown in a document that lacks its policy.
+    // blog is a full page load: a blog page is never shown in a document that lacks its policy. The test is whether
+    // the document carries the policy, not its URL: the 404 page answers a missing /blog/ path without one.
     router.onBeforeRouteChange = (href) => {
       if (typeof window === 'undefined') return;
       const to = new URL(href, window.location.href);
-      if (BLOG.test(to.pathname) === BLOG.test(window.location.pathname)) return;
+      const hasPolicy = document.querySelector('meta[http-equiv="Content-Security-Policy"]') !== null;
+      if (BLOG.test(to.pathname) === hasPolicy) return;
       window.location.assign(to.href);
       return false;
     };
