@@ -1,7 +1,7 @@
 /** The cases ADR-0255 promises, run by `npm run build` before the site is built. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { foreignOrigins, originProblems } from './post-origins.ts';
+import { foreignOrigins, frontmatterRefusals, originProblems } from './post-origins.ts';
 
 const ALLOWED = [/rahdar\.dev/, /github\.com\/sudoitir/];
 const refused = (md: string) => foreignOrigins(md, ALLOWED);
@@ -130,4 +130,14 @@ test('a script element, a style element and a style attribute are refused', () =
   assert.deepEqual(problems('<style>p{color:red}</style>'), ['<style> element is not allowed in a post']);
   assert.deepEqual(problems('<p style="color:red">x</p>'), ['style attribute is not allowed in a post']);
   assert.deepEqual(problems('<p title="style=x">fine</p> and [a](https://example.org/)'), []);
+});
+
+test('frontmatter that VitePress turns into markup fails: head, layout, hero, features', () => {
+  const head = '---\ntitle: x\nhead:\n  - - script\n    - {}\n    - "fetch(1)"\n---\n\n# x\n';
+  assert.match(refusals(head).join(), /frontmatter key head is not allowed/);
+  assert.match(refusals('---\n"head": []\n---\nx').join(), /frontmatter key head/);
+  assert.match(refusals('---\r\nlayout: home\r\n---\r\nx').join(), /frontmatter key layout/);
+  assert.match(refusals('---\nhero:\n  image: x\n---\nx').join(), /frontmatter key hero/);
+  assert.deepEqual(frontmatterRefusals('---\ntitle: x\ntags:\n  - head\nimage: /a.webp\n---\nhead: not frontmatter'), []);
+  assert.deepEqual(frontmatterRefusals('# no frontmatter\nhead: x'), []);
 });

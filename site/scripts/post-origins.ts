@@ -22,6 +22,9 @@
  * `vbscript:` or `data:text/html` URL in an attribute or a Markdown link. A post needs none of them, so they are
  * refused. VitePress compiles `{{ }}` as a Vue expression wherever it is not in a fenced block, and also inside
  * inline code and between the fence lines of an HTML block, so a post may not contain `{{` at all.
+ * VitePress turns some frontmatter into markup: `head` writes any tag, script included, into the page head, and
+ * `layout`, `hero` and `features` make the theme render images and links of the author's choosing. A post needs
+ * none of them (`frontmatterRefusals`).
  * `foreignOrigins` cannot see a URL built at run time; the Content-Security-Policy of ADR-0256 is the backstop.
  */
 const URL_IN = /(?:https?:)?\/\/[^\s"'`)<>]+/g;
@@ -105,10 +108,21 @@ export function rawHtmlRefusals(text: string): string[] {
   return [...found];
 }
 
+/** Frontmatter keys VitePress renders as markup that can load or run something. */
+const MARKUP_KEYS = ['head', 'layout', 'hero', 'features'];
+
+/** The frontmatter keys a post may not set; a key is read at the start of a line, quoted or not. */
+export function frontmatterRefusals(text: string): string[] {
+  const block = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(text)?.[1] ?? '';
+  const keys = [...block.matchAll(/^["']?([A-Za-z_][\w-]*)["']?[ \t]*:/gm)].map((m) => m[1]);
+  return MARKUP_KEYS.filter((k) => keys.includes(k)).map((k) => 'frontmatter key ' + k);
+}
+
 /** Every problem a post has: each foreign URL, and each raw HTML construct a post may not use. */
 export function originProblems(text: string, allowed: RegExp[]): string[] {
   return [
     ...foreignOrigins(text, allowed).map((u) => 'origin not allowed: ' + u),
     ...rawHtmlRefusals(text).map((r) => r + ' is not allowed in a post'),
+    ...frontmatterRefusals(text).map((r) => r + ' is not allowed in a post'),
   ];
 }

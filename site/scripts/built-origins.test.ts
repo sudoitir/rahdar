@@ -1,7 +1,7 @@
 /** The rendered-HTML cases of the post-build origin check (ADR-0255). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOG_CSP, hasBlogCsp } from './blog-csp.ts';
+import { BLOG_CSP, hasBlogCsp, withBlogCsp } from './blog-csp.ts';
 import { builtOriginProblems } from './built-origins.ts';
 
 const ALLOWED = /^https:\/\/rahdar\.dev(\/|$)/;
@@ -66,4 +66,21 @@ test('a built blog page needs the Content-Security-Policy meta, with the exact p
   assert.equal(hasBlogCsp(meta("default-src *")), false);
   assert.equal(hasBlogCsp(meta(BLOG_CSP.replace("script-src 'self' 'unsafe-inline'", 'script-src *'))), false);
   assert.equal(hasBlogCsp('<meta name="Content-Security-Policy" content="' + BLOG_CSP + '">'), false);
+});
+
+test('the policy must be first in the head, right after the charset', () => {
+  const csp = '<meta http-equiv="Content-Security-Policy" content="' + BLOG_CSP + '">';
+  const page = (head: string) => '<!DOCTYPE html><html><head>' + head + '</head></html>';
+  assert.equal(hasBlogCsp(page('<meta charset="utf-8">\n  ' + csp)), true);
+  assert.equal(hasBlogCsp(page('<meta charset="utf-8"><meta name="viewport" content="x">' + csp)), false);
+  assert.equal(hasBlogCsp(page('<meta charset="utf-8"><script>1</script>' + csp)), false);
+  assert.equal(hasBlogCsp(page('<script>1</script>' + csp)), false);
+});
+
+test('withBlogCsp puts the policy right after the charset, before anything else', () => {
+  const html = '<!DOCTYPE html><html><head>\n  <meta charset="utf-8">\n  <title>x</title><script>a</script></head></html>';
+  const out = withBlogCsp(html);
+  assert.equal(hasBlogCsp(out), true);
+  assert.ok(out.indexOf('Content-Security-Policy') < out.indexOf('<title>'));
+  assert.equal(hasBlogCsp(withBlogCsp('<html><head><title>x</title></head></html>')), true);
 });
