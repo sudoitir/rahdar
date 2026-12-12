@@ -67,8 +67,17 @@ class FeatureFactsReader {
     /** What is known without a broker: the system, and what was stored. Capabilities that need a probe are absent. */
     Facts quiet(UUID clusterId) {
         // The kinds are stored with the cluster, so they are known without asking the broker.
-        List<KindView> kindViews = kinds.kindsOf(clusterId);
+        List<KindView> kindViews = storedKinds(clusterId);
         return facts(clusterId, kinds.systemId(clusterId), !kindViews.isEmpty(), kindViews, Map.of());
+    }
+
+    /** The kinds stored with the cluster; none when they cannot be read, which leaves what needs them unknown. */
+    private List<KindView> storedKinds(UUID clusterId) {
+        try {
+            return kinds.kindsOf(clusterId);
+        } catch (RuntimeException e) {
+            return List.of();
+        }
     }
 
     private Facts facts(

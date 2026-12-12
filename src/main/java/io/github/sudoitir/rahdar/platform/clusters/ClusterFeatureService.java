@@ -113,7 +113,15 @@ public class ClusterFeatureService {
      * that the feature is unavailable, without the reason, which is what the ledger shows such a caller too.
      */
     public void require(UUID clusterId, String featureId, boolean detailed) {
-        Optional<Entry> entry = current(clusterId).entry(featureId);
+        Optional<Entry> entry;
+        try {
+            entry = current(clusterId).entry(featureId);
+        } catch (RuntimeException e) {
+            // What the cluster can do could not be read: the request is not refused for it. The broker has the last
+            // word.
+            log.debug("The feature {} of cluster {} could not be checked: {}", featureId, clusterId, e.toString());
+            return;
+        }
         if (entry.isEmpty()) {
             return;
         }

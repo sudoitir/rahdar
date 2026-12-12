@@ -28,6 +28,7 @@ export function mockRabbitMqCluster(permissions: string[] = ['*']) {
             environmentId: null,
             system: RABBITMQ_SYSTEM,
             kinds: RABBITMQ_KINDS,
+            features: {},
           },
         ]),
       ),
@@ -41,7 +42,6 @@ export function mockRabbitMqCluster(permissions: string[] = ['*']) {
         description: null,
         system: RABBITMQ_SYSTEM,
         kinds: RABBITMQ_KINDS,
-        views: [],
         topology: { clusterId: 'r1', nodes: [] },
         features: ledger({}, {}, 'rabbitmq'),
         health: {

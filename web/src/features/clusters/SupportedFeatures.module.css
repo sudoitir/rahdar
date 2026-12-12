@@ -9,7 +9,7 @@
 .groupTitle {
   margin: 0 0 0.25rem;
   font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--as-text-dimmed);
@@ -22,7 +22,7 @@
 }
 
 .item {
-  border-block-end: 1px solid var(--as-border);
+  border-block-end: var(--as-border-w) solid var(--as-border);
 }
 
 .item[data-highlight='true'] {
@@ -126,7 +126,7 @@
 
 .remedyTitle {
   color: var(--as-text);
-  font-weight: 600;
+  font-weight: var(--as-font-weight-strong);
   font-size: var(--mantine-font-size-sm);
 }
 
