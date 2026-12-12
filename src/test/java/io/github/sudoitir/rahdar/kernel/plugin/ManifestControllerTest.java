@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.web.ManifestController;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -136,7 +137,31 @@ class ManifestControllerTest {
                 .andExpect(jsonPath("$.safeMode").value(true));
     }
 
+    @Test
+    void productVersionIsTheRunningCalVerAndNullWhenTheBuildHasNone() throws Exception {
+        var registry = new FeatureRegistry(new InstalledFeatures(List.of()), new MockEnvironment(), event -> {});
+
+        mvc(registry, List.of(), false, Optional.of(new CalVer(2026, 12, 4)))
+                .perform(get("/api/v1/manifest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productVersion").value("2026.12.4"));
+        mvc(registry, List.of(), false, Optional.empty())
+                .perform(get("/api/v1/manifest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productVersion").doesNotExist());
+    }
+
     private static MockMvc mvc(FeatureRegistry registry, List<PluginInstallEntity> plugins, boolean safeMode) {
+        return mvc(registry, plugins, safeMode, Optional.empty());
+    }
+
+    private static MockMvc mvc(
+            FeatureRegistry registry,
+            List<PluginInstallEntity> plugins,
+            boolean safeMode,
+            Optional<CalVer> productVersion) {
+        RahdarVersion rahdarVersion = Mockito.mock(RahdarVersion.class);
+        when(rahdarVersion.current()).thenReturn(productVersion);
         PluginInstallRepository installs = Mockito.mock(PluginInstallRepository.class);
         when(installs.findAll()).thenReturn(plugins);
         PluginHost host = Mockito.mock(PluginHost.class);
@@ -146,6 +171,7 @@ class ManifestControllerTest {
                         installs,
                         new PluginDescriptorParser(),
                         host,
+                        rahdarVersion,
                         new StaticListableBeanFactory().getBeanProvider(IdentityProviderListing.class)))
                 // What ApiVersioningConfig adds in the application.
                 .setCustomHandlerMapping(() -> {

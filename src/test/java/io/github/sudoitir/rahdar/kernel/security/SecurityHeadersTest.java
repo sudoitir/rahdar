@@ -48,6 +48,8 @@ class SecurityHeadersTest extends PostgresIntegrationTest {
                                     Matchers.allOf(
                                             Matchers.containsString("script-src 'self' 'wasm-unsafe-eval';"),
                                             Matchers.containsString("script-src-attr 'none'"),
+                                            Matchers.containsString(
+                                                    "connect-src 'self' https://api.github.com https://rahdar.dev;"),
                                             Matchers.containsString("frame-ancestors 'none'"),
                                             Matchers.containsString("object-src 'none'"),
                                             Matchers.containsString("require-trusted-types-for 'script'"),

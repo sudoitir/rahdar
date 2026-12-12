@@ -15,4 +15,9 @@ export const branding = {
     'independent project and is not produced by, endorsed by, or affiliated with ' +
     'the Apache Software Foundation or the owner of RabbitMQ.',
   projectUrl: 'https://github.com/sudoitir/rahdar',
+  /** Where an upgrader reads how to move to a newer release. */
+  upgradeGuideUrl: 'https://rahdar.dev/guide/upgrading',
+  releasesUrl: 'https://github.com/sudoitir/rahdar/releases',
+  /** The release list the site publishes, which the update check reads when GitHub refuses. */
+  releaseFeedUrl: 'https://rahdar.dev/releases.json',
 } as const;

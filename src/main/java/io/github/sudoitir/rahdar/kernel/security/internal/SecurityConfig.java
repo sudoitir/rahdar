@@ -64,10 +64,13 @@ public class SecurityConfig {
      * may exist: {@code dompurify} (the sanitiser the code highlighter's markup goes through),
      * {@code rahdar#worker} (the layout worker's script URL) and {@code default} (text without
      * markup into a style element, which Mantine needs).
+     *
+     * <p>The update check reads releases from {@code https://api.github.com} and {@code https://rahdar.dev},
+     * the two origins {@code connect-src} allows beyond this one (ADR-0257).
      */
     static final String CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
             + "script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-            + "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; "
+            + "font-src 'self' data:; connect-src 'self' https://api.github.com https://rahdar.dev; worker-src 'self' blob:; object-src 'none'; "
             + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
             + "require-trusted-types-for 'script'; trusted-types default dompurify rahdar#worker";
 

@@ -6,6 +6,7 @@ import { rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { DisplaySection, EncryptionKeysPanel, RahdarHealthPanel } from './sections.tsx';
 import { settingsSearch } from './SettingsPage.tsx';
+import { UpdatesPanel } from './UpdatesPanel.tsx';
 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -47,6 +48,7 @@ export const settingsFeature = defineFeature({
         Component: EncryptionKeysPanel,
       },
       { id: 'rahdar-health', order: 80, title: 'Rahdar health', group: 'support', Component: RahdarHealthPanel },
+      { id: 'updates', order: 85, title: 'Updates', group: 'support', Component: UpdatesPanel },
     ],
   },
 });

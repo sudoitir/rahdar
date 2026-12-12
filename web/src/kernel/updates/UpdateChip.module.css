@@ -1,0 +1,60 @@
+/* In the header's start column, after the product's name: that column keeps its width whether the chip shows or
+   not, so no other control moves when it appears. */
+.slot {
+  display: flex;
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  block-size: var(--as-control-h-xs);
+  padding-inline: var(--mantine-spacing-xs);
+  border: var(--as-border-w) solid var(--as-border-strong);
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: as-update-chip-in var(--as-duration-base) var(--as-ease-out);
+  transition:
+    background-color var(--as-duration-fast) var(--as-ease),
+    transform var(--as-duration-fast) var(--as-ease);
+}
+
+/* A breaking release is said in words on the chip; the edge only repeats it, in the dark amber the light
+   scheme needs for 3:1 against the surface (theme.css). */
+.chip[data-breaking] {
+  border-color: var(--as-tone-warning-fg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.chip:active {
+  transform: scale(0.98);
+}
+
+.chip:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+@keyframes as-update-chip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-xs);
+}

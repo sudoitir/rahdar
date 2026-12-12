@@ -47525,6 +47525,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ManifestIdentityProviderView"
             }
+          },
+          "productVersion" : {
+            "type" : [ "string", "null" ],
+            "description" : "The running release as CalVer; null for a nightly, snapshot or local build."
           }
         },
         "required" : [ "contract", "features", "identityProviders", "permissionCatalogue", "safeMode", "version" ]

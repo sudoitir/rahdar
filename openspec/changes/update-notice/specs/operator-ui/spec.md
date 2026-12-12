@@ -32,5 +32,5 @@ GitHub refuses, the project site's release list. It SHALL NOT run for a nightly 
 - **THEN** the top bar shows nothing, and Administration → Updates states both causes
 
 #### Scenario: The check is turned off
-- **WHEN** an admin turns off Settings → Updates → Check for new releases
+- **WHEN** an admin turns off the setting Check for new releases
 - **THEN** no browser asks either source

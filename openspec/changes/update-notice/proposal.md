@@ -15,7 +15,7 @@ learn about breaking changes only after upgrading.
   checked.
 - Administration → **Updates** shows the running version, the newest release, when and how it was last checked, and
   why a check failed. It also has a **Check now** button.
-- A new setting, Settings → Updates → *Check for new releases* (on by default), turns the check off for everyone.
+- A new setting, *Check for new releases* under Updates in Settings (on by default), turns the check off for everyone.
 - The manifest names the running release (`productVersion`).
 - The Content-Security-Policy allows connections to `https://api.github.com` and `https://rahdar.dev` (ADR-0257).
 - The docs site publishes `releases.json` and a new **Upgrading** guide in every language; the README links to it.

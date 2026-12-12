@@ -19,7 +19,12 @@ public final class ManifestViews {
             @Schema(requiredMode = REQUIRED) boolean safeMode,
             @Schema(requiredMode = REQUIRED) List<ManifestFeatureView> features,
             @Schema(requiredMode = REQUIRED) List<ManifestPermissionView> permissionCatalogue,
-            @Schema(requiredMode = REQUIRED) List<ManifestIdentityProviderView> identityProviders) {}
+            @Schema(requiredMode = REQUIRED) List<ManifestIdentityProviderView> identityProviders,
+
+            @Schema(
+                    nullable = true,
+                    description = "The running release as CalVer; null for a nightly, snapshot or local build.")
+            String productVersion) {}
 
     /**
      * @param enabledProperty the startup property that enables or disables the module, for a client to name
