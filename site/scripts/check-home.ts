@@ -5,11 +5,13 @@
  *  - every internal link in `content.ts` resolves to a page under `src/` (a renamed guide must not ship a 404);
  *  - the quickstart it shows is the README's, line for line;
  *  - no origin outside the allowlist is named in the home's sources or in a blog post (ADR-0217, ADR-0247: no third-party origin);
+ *    a post may link out to cite a source, and a URL in code is an example (ADR-0255);
  *  - no em dash, en dash or middle dot in copy (the house style).
  */
 import { access, readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { foreignOrigins } from './post-origins.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SITE = resolve(HERE, '..');
@@ -72,7 +74,8 @@ for (const file of [...(await walk(HOME)), ...(await walk(join(SRC, '.vitepress/
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
   }
 }
-// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247).
+// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247). It may link out to
+// cite a source, and a URL in code is an example (ADR-0255); `post-origins.ts` decides, and its tests show how.
 async function walkMarkdown(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -84,9 +87,8 @@ async function walkMarkdown(dir: string): Promise<string[]> {
 }
 const blogs = ['blog', 'fa/blog', 'zh/blog'].map((dir) => join(SRC, dir));
 for (const file of (await Promise.all(blogs.map((dir) => walkMarkdown(dir).catch(() => [])))).flat()) {
-  const text = await readFile(file, 'utf8');
-  for (const m of text.matchAll(/https?:\/\/[^"'\s)`>]+/g)) {
-    if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
+  for (const url of foreignOrigins(await readFile(file, 'utf8'), ALLOWED)) {
+    problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + url);
   }
 }
 for (const file of await walk(HOME)) {

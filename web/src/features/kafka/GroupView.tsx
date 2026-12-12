@@ -50,8 +50,8 @@ function useResetGate(clusterId: string, group: GroupDetail | undefined): GateVe
 
 /**
  * One consumer group: its state, the position of every partition it reads, its members, and the way to reset
- * its offsets. A partition whose lag could not be read says why instead of showing 0; a deleted topic the
- * group still holds offsets for is said to be gone.
+ * its offsets. A partition whose lag could not be read says why instead of showing 0; a topic deleted so recently
+ * that Kafka has not yet removed the group's offsets for it is said to be deleted.
  */
 export function GroupView() {
   const { clusterId, group: groupId } = useParams({ strict: false }) as { clusterId: string; group: string };
@@ -142,8 +142,9 @@ export function GroupView() {
                 </Text>
                 {topic.deleted ? (
                   <Notice tone="warning" title="This topic was deleted">
-                    The group still holds offsets for {topic.topic}, but the topic is gone. Its offsets are shown as
-                    last committed.
+                    Kafka deletes the group's committed offsets for {topic.topic} with the topic. These rows are what
+                    the group last committed, until every broker has the change. If the topic is created again, the
+                    group starts from its reset policy.
                   </Notice>
                 ) : null}
                 <DataTable

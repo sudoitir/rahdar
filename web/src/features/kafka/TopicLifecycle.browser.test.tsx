@@ -112,7 +112,7 @@ function preview(over: Partial<TopicPreview> = {}): TopicPreview {
     name: 'orders',
     etag: 'etag-1',
     fingerprint: 'fp-1',
-    note: "Deleting this topic does not erase those groups' offsets.",
+    note: "Deleting this topic also deletes those groups' committed offsets.",
     groups: ['billing'],
     estimate: 4,
     accuracy: 'estimate',
@@ -197,8 +197,8 @@ describe('topic and group lifecycle on a desktop', () => {
         api.deleteError = null;
         draw(<TopicMenu action="delete" />, scheme);
         await userEvent.click(screen.getByRole('menuitem', { name: /Delete topic/ }));
-        expect(await screen.findByText(/does not erase/)).toBeTruthy();
-        expect(screen.getByText(/Their offsets are not erased/)).toBeTruthy();
+        expect(await screen.findByText(/also deletes those groups/)).toBeTruthy();
+        expect(screen.getByText(/Kafka deletes their committed offsets with the topic/)).toBeTruthy();
         expect(screen.getByText(/About 4 records/)).toBeTruthy();
         await shot(`${prefix}-delete-preview`);
         cleanup();
