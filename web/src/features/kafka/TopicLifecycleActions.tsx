@@ -21,7 +21,7 @@ function message(error: unknown) {
   return error instanceof ApiError ? error.message : 'The cluster could not be reached.';
 }
 
-/** The preview in words: who still has offsets, that those offsets stay, and the record count. */
+/** The preview in words: which groups have offsets on the topic, that Kafka deletes them with it, and the record count. */
 export function PreviewWords({ planned }: Readonly<{ planned: TopicPreview }>) {
   const count =
     planned.accuracy === 'unavailable' || planned.estimate == null
