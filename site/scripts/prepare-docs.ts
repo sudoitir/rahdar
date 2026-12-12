@@ -163,7 +163,7 @@ async function fetchReleases(): Promise<Release[]> {
 const FEED_LENGTH = 30;
 
 /**
- * Write `src/public/releases.json`, the list the console's update check reads when GitHub refuses it: the stable
+ * Write `src/public/releases.json`, the only list the console's update check reads (ADR-0257): the stable
  * releases, newest first, with whether each has a "### Breaking" heading in its notes. The console validates
  * `schema`; a change of shape raises it.
  */
