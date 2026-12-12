@@ -11,7 +11,7 @@
 import { access, readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { foreignOrigins } from './post-origins.ts';
+import { foreignOrigins, originProblems } from './post-origins.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SITE = resolve(HERE, '..');
@@ -87,8 +87,12 @@ async function walkMarkdown(dir: string): Promise<string[]> {
 }
 const blogs = ['blog', 'fa/blog', 'zh/blog'].map((dir) => join(SRC, dir));
 for (const file of (await Promise.all(blogs.map((dir) => walkMarkdown(dir).catch(() => [])))).flat()) {
-  for (const url of foreignOrigins(await readFile(file, 'utf8'), ALLOWED)) {
-    problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + url);
+  // The blog's index page is the site's own: it may use a `<script setup>`, but loads nothing foreign either.
+  const text = await readFile(file, 'utf8');
+  const isIndex = blogs.some((dir) => file === join(dir, 'index.md'));
+  const found = isIndex ? foreignOrigins(text, ALLOWED).map((u) => 'origin not allowed: ' + u) : originProblems(text, ALLOWED);
+  for (const problem of found) {
+    problems.push(file.replace(SITE + '/', '') + ': ' + problem);
   }
 }
 for (const file of await walk(HOME)) {
