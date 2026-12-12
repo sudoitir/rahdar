@@ -7,6 +7,9 @@ import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDesti
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.UpdateResourceRequest;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService;
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpLifecycle;
@@ -36,6 +39,8 @@ public class ResourceLifecycleMcpTools {
     private static final String RESOURCE = "resource";
 
     private final QueueLifecycleService lifecycle;
+    private final ClusterFeatureService features;
+    private final ClusterAccessGuard access;
     private final McpResources resources;
 
     /** The configuration a create or update carries. Every field optional; checked per kind. */
@@ -94,6 +99,8 @@ public class ResourceLifecycleMcpTools {
         return McpErrors.guard(() -> {
             ResourceId target = target(id, op, resource);
             String subject = target.name();
+            // The same refusal the API gives, with the reason the screen shows (ADR-0258).
+            features.require(id, op.feature(), access.holds(id, Permissions.CLUSTER_READ));
             if (!dry && op.destructive()) {
                 McpArgs.confirm(subject, confirm);
             }

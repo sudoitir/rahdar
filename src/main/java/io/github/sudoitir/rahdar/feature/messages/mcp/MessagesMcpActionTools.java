@@ -11,10 +11,14 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessag
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceHeader;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSide;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.broker.RecordEncoder.Side;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
@@ -56,6 +60,13 @@ public class MessagesMcpActionTools {
     private final McpResources resources;
     private final ClusterKinds kinds;
     private final ProduceService produce;
+    private final ClusterFeatureService features;
+    private final ClusterAccessGuard access;
+
+    /** Refuses a tool that acts through a feature the cluster cannot do, with the reason the screen shows (ADR-0258). */
+    private void requireFeature(UUID clusterId, String feature) {
+        features.require(clusterId, feature, access.holds(clusterId, Permissions.CLUSTER_READ));
+    }
 
     /** The subscription-scoped mutations, as one tool. */
     public enum SubscriptionActionKind {
@@ -109,6 +120,13 @@ public class MessagesMcpActionTools {
             // A subscription of a partitioned log is purged by moving its position to the end of the log, through the
             // log purge and its gate; its records are never moved, retried, deleted or expired one by one.
             boolean log = kinds.partitioned(id, found.id().kind().value());
+            requireFeature(
+                    id,
+                    switch (kind) {
+                        case PURGE -> ClusterFeatureIds.MESSAGES_PURGE;
+                        case MOVE, RETRY -> ClusterFeatureIds.MESSAGES_MOVE;
+                        case DELETE, EXPIRE -> ClusterFeatureIds.MESSAGES_DELETE;
+                    });
             Attempt<Outcome> attempt;
             if (kind == SubscriptionActionKind.PURGE && log) {
                 attempt = messages.purgeLog(id, found.id(), dry);
@@ -166,6 +184,7 @@ public class MessagesMcpActionTools {
             ResourceId target = resources
                     .require(id, TOPIC, topic, ResourceClass.DESTINATION)
                     .id();
+            requireFeature(id, ClusterFeatureIds.MESSAGES_SEND);
             ProduceRequest request = new ProduceRequest(
                     partition,
                     side(id, target, Side.KEY, key),
@@ -252,6 +271,7 @@ public class MessagesMcpActionTools {
             String q = resources
                     .require(id, SUBSCRIPTION, subscription, ResourceClass.SUBSCRIPTION)
                     .name();
+            requireFeature(id, ClusterFeatureIds.MESSAGES_SEND);
             Attempt<Outcome> attempt = messages.send(
                     id,
                     q,
