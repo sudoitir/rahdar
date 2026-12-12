@@ -83,8 +83,18 @@ class ClusterFeatureInterceptorTest {
     }
 
     @Test
-    void aPathTheTableDoesNotKnowPasses() {
+    void aMessageActionIsCheckedAgainstTheFeatureOfItsAction() {
         call("POST", "/resources/artemis.queue/orders/messages:move");
+        call("POST", "/resources/artemis.queue/orders/messages:retry");
+        call("POST", "/resources/artemis.queue/orders/messages:delete");
+        call("POST", "/resources/artemis.queue/orders/messages:expire");
+
+        verify(features, org.mockito.Mockito.times(2)).require(CLUSTER, "messages.move", false);
+        verify(features, org.mockito.Mockito.times(2)).require(CLUSTER, "messages.delete", false);
+    }
+
+    @Test
+    void aPathTheTableDoesNotKnowPasses() {
         call("POST", "/alerts/rules");
 
         verify(features, never()).require(any(), any(), anyBoolean());
