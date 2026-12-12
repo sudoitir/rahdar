@@ -20,6 +20,7 @@ public final class ClustersModule {
                     ClusterPermissions.ENVIRONMENT_WRITE, "Create, rename, or remove environments"))
             .streamTopic(TopicDef.signal("topology"))
             .streamTopic(TopicDef.signal("health"))
+            .streamTopic(TopicDef.signal("features"))
             .build();
 
     private ClustersModule() {}

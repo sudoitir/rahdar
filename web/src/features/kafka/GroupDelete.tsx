@@ -4,8 +4,8 @@ import { IconTrash } from '@tabler/icons-react';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ApiError } from '../../kernel/api/request.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useDeleteGroup, usePreviewDeleteGroup, type GroupDetail, type TopicPreview } from './api.ts';
@@ -58,7 +58,7 @@ export function GroupDelete({
   unavailable?: boolean;
 }>) {
   const { can, loading } = useCan();
-  const permitted = gateFor(can('subscription:delete', clusterId), 'Delete group', undefined, loading);
+  const permitted = permissionGate(can('subscription:delete', clusterId), 'Delete group', { loading });
   const verdict = groupDeleteVerdict(permitted, group, unavailable);
   const preview = usePreviewDeleteGroup(clusterId);
   const remove = useDeleteGroup(clusterId);
@@ -75,7 +75,7 @@ export function GroupDelete({
 
   return (
     <>
-      <CapabilityGate verdict={verdict} what="deleting this group">
+      <PermissionGate verdict={verdict} what="deleting this group">
         <Button
           variant="danger"
           disabled={verdict.kind === 'blocked'}
@@ -87,7 +87,7 @@ export function GroupDelete({
         >
           Delete group
         </Button>
-      </CapabilityGate>
+      </PermissionGate>
       <ConfirmDialog
         opened={open}
         tone="danger"

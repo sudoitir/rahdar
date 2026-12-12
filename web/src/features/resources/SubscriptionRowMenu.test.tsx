@@ -1,4 +1,5 @@
 import { ARTEMIS_KINDS, subscriptionIdentity } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -32,8 +33,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 const { SubscriptionsView } = await import('./SubscriptionsView.tsx');
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function subscription(name: string, over: Record<string, unknown> = {}) {
   return {
@@ -88,14 +87,7 @@ function handlers(permissions: string[], rows = [subscription('orders'), subscri
         name: 'c1',
         topology: { nodes: [] },
         kinds: ARTEMIS_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-          slowConsumerDetection: AVAILABLE,
-          versionGates: [],
-        },
+        features: ledger(),
       }),
     ),
     http.get('*/api/v1/clusters/c1/subscriptions', ({ request }) => {

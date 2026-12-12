@@ -1,19 +1,11 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.kernel.core.CentralMapperConfig;
-import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
-import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityAssessment;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
-import io.github.sudoitir.rahdar.platform.broker.VersionGate;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilitiesView;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilityView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.HealthView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.LogicalNodeView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeEndpointView;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeVersionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.TopologyView;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.VersionGateView;
-import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -39,16 +31,6 @@ public interface ClusterViewMapper {
     LogicalNodeView logicalNode(LogicalNode node);
 
     TopologyView topology(ClusterTopology topology);
-
-    CapabilityView capability(CapabilityAssessment assessment);
-
-    @Mapping(target = "findings", expression = "java(java.util.List.of())")
-    CapabilitiesView capabilities(BrokerCapabilities capabilities, List<VersionGate.Assessment> versionGates);
-
-    @Mapping(target = "brokerXmlSnippet", ignore = true)
-    VersionGateView versionGate(VersionGate.Assessment assessment);
-
-    NodeVersionView nodeVersion(VersionGate.NodeVerdict verdict);
 
     HealthView health(ClusterHealth health);
 }

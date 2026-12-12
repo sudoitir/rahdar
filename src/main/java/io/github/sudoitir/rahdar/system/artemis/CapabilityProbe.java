@@ -45,7 +45,7 @@ public class CapabilityProbe implements BrokerCapabilityProbe {
      * @param recordedWrite what an actual management write has established for this
      *     connection, if one has ever been attempted (ADR-0049 D5). Empty means no
      *     write has been tried, and the answer is honestly unknown. Supplied by
-     *     {@code CapabilityLedger}; the probe never writes to find out for itself.
+     *     {@code WriteEvidence}; the probe never writes to find out for itself.
      */
     @Override
     public BrokerCapabilities probe(
@@ -90,7 +90,7 @@ public class CapabilityProbe implements BrokerCapabilityProbe {
     /**
      * Always {@code UNKNOWN}. Establishing management-write authority needs an
      * actual write, and probing is not allowed to make one. The recorded evidence
-     * from real writes is overlaid by {@code CapabilityLedger}; when there is none,
+     * from real writes is overlaid by {@code WriteEvidence}; when there is none,
      * this is the answer the operator sees, and it is the true one.
      */
     private static CapabilityAssessment probeManagementWrite() {

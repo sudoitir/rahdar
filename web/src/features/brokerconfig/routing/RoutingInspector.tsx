@@ -4,10 +4,10 @@ import type { ConfigDeclarationView } from '../api.ts';
 import { removeItem } from '../document.ts';
 import { addressRows, asItems, bridgeRows, divertRows, type Row } from '../pretty.ts';
 import { useSaveDocument } from '../useSaveDocument.ts';
-import { CapabilityGate } from '../../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../../ui/PermissionGate.tsx';
 import { DescriptionList } from '../../../ui/DescriptionList.tsx';
 import { StatusBadge } from '../../../ui/StatusBadge.tsx';
-import type { GateVerdict } from '../../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../../ui/permissionGate.ts';
 import { KIND_WORDS, STATE_WORDS, type RoutingKind, type RoutingNodeView } from './routingGraph.ts';
 
 /** The kinds a declaration can drop, and the section each lives in. */
@@ -78,7 +78,7 @@ function InspectorActions({
   }
   return (
     <Group gap="xs">
-      <CapabilityGate verdict={writeGate} what={`editing ${node.kind} ${node.name}`}>
+      <PermissionGate verdict={writeGate} what={`editing ${node.kind} ${node.name}`}>
         <Button
           variant="default"
           size="xs"
@@ -87,9 +87,9 @@ function InspectorActions({
         >
           Edit {node.kind} {node.name}
         </Button>
-      </CapabilityGate>
+      </PermissionGate>
       {remove ? (
-        <CapabilityGate verdict={writeGate} what={`removing ${node.kind} ${node.name}`}>
+        <PermissionGate verdict={writeGate} what={`removing ${node.kind} ${node.name}`}>
           <Button
             variant="subtle"
             size="xs"
@@ -99,7 +99,7 @@ function InspectorActions({
           >
             Remove from declaration
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ) : null}
     </Group>
   );

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import { Menu } from '@mantine/core';
@@ -33,7 +34,6 @@ function purge(snapshot: Partial<SubscriptionView>) {
 
 /** Holds subscription:purge through a team, somewhere on the cluster; nothing on the cluster itself. */
 function teamHoldsPurge(held: boolean, kinds: unknown[] = ARTEMIS_KINDS) {
-  const available = { status: 'AVAILABLE', reason: '', brokerXmlSnippet: null };
   server.use(
     http.get('*/api/v1/clusters/c1', () =>
       HttpResponse.json({
@@ -41,14 +41,7 @@ function teamHoldsPurge(held: boolean, kinds: unknown[] = ARTEMIS_KINDS) {
         name: 'c1',
         description: null,
         topology: { nodes: [] },
-        capabilities: {
-          managementRead: available,
-          managementWrite: available,
-          notifications: available,
-          messageIo: available,
-          slowConsumerDetection: available,
-          versionGates: [],
-        },
+        features: ledger(),
         health: { level: 'OK', reasons: [] },
         environmentId: null,
         system: ARTEMIS_SYSTEM,
@@ -95,7 +88,7 @@ describe('PurgeSubscription on a subscription row', () => {
     expect(screen.queryByRole('menuitem', { name: /Purge messages/ })).not.toBeInTheDocument();
   });
 
-  it('is disabled, never left out, on a kind its system cannot purge, and says so before any permission', async () => {
+  it('is left out on a kind its system cannot purge, whatever the permission (ADR-0258)', async () => {
     // Nobody holds the permission anywhere, which would leave the item out of any other row.
     teamHoldsPurge(
       false,
@@ -103,8 +96,7 @@ describe('PurgeSubscription on a subscription row', () => {
     );
     purge({ allowedActions: ['subscription:read'] });
 
-    const item = await screen.findByRole('menuitem', { name: /Purge messages/ });
-    await waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
-    expect(item).toHaveAccessibleDescription('Artemis queues cannot be purged.');
+    await screen.findByRole('menu');
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: /Purge messages/ })).not.toBeInTheDocument());
   });
 });

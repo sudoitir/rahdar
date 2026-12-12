@@ -5,8 +5,8 @@ import { useParams } from '@tanstack/react-router';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -160,7 +160,7 @@ function transactionColumns(
       header: 'Change',
       accessor: () => '',
       cell: (transaction) => (
-        <CapabilityGate verdict={gate} what={`aborting ${transaction.id}`}>
+        <PermissionGate verdict={gate} what={`aborting ${transaction.id}`}>
           <Button
             size="compact-xs"
             variant="danger"
@@ -170,7 +170,7 @@ function transactionColumns(
           >
             Abort…
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ),
       kind: 'status',
       priority: 'essential',
@@ -187,7 +187,7 @@ export function TransactionsView() {
   const transactions = useTransactions(clusterId);
   const now = useServerNow(5_000);
   const { can, loading } = useCan();
-  const gate = gateFor(can('transaction:abort', clusterId), 'Abort transactions', undefined, loading);
+  const gate = permissionGate(can('transaction:abort', clusterId), 'Abort transactions', { loading });
   const [aborting, setAborting] = useState<Transaction | null>(null);
 
   const columns = useMemo(() => transactionColumns(now, gate, setAborting), [gate, now]);

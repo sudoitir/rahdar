@@ -35,7 +35,7 @@ consumer.
 | Tested | 2.8 and 3.5 (ZooKeeper mode) and 4.x (KRaft mode, including share groups) |
 
 Every release from 2.8 on is supported, in **KRaft** and in **ZooKeeper** mode. A Kafka 2.8 cluster cannot list
-transactions (that needs 3.0, KIP-664), so its open and hanging transactions are not shown and the capability says
+transactions (that needs 3.0, KIP-664), so its open and hanging transactions are not shown and Supported features says
 why; everything else works. A cluster older than 2.8 is refused: the check names the version it found and the supported range, and nothing is stored.
 
 Kafka brokers report their version only as far as their protocol goes, so Rahdar often cannot name the exact
@@ -123,9 +123,9 @@ never refused on that account.
 
 ## Operations that need a newer release
 
-When an operation needs a newer release than a node runs, and Rahdar cannot fall back, the control stays
-visible, disabled, with the release it needs, and the cluster's capabilities list it. In a cluster whose
-nodes run different releases, as during a rolling upgrade, the operation runs on the nodes that have it
-and each other node is reported as skipped, with the release it needs.
+When an operation needs a newer release than a node runs, and Rahdar cannot fall back, the control is not shown,
+and the cluster's Supported features lists it with the release it needs. In a cluster whose nodes run different
+releases, as during a rolling upgrade, a change is unavailable until every node can do it, so it never runs on some
+nodes and not others. A read keeps working and says which nodes do not report it.
 
 No operation needs this today: everything works from 2.33.0.

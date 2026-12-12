@@ -105,10 +105,6 @@ public final class McpViews {
     public record TokenPermissions(
             String user, String tokenName, List<GrantEntry> grants, List<String> mcpTools, boolean readOnly) {}
 
-    /** One capability a cluster's connection either has or does not, with the remedy when it does not. */
-    public record CapabilityEntry(
-            String capability, String status, String reason, String brokerXmlSnippet, boolean applicable) {}
-
     /** A generic capped page. {@code truncated} is stated, never inferred from {@code items.size()}. */
     public record Page<T>(List<T> items, int returned, boolean truncated, String orderedBy) {
 

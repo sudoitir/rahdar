@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 
@@ -8,9 +9,9 @@ import { server } from '../../test/setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
 import { messagesFeature, type MessagesSearch } from './feature.ts';
 
-/** The Kafka cluster `k1`, declaring only `views`. */
-function declaring(views: string[]) {
-  const available = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
+/** The Kafka cluster `k1`, whose ledger says every view not in `declared` does not exist on it. */
+function declaring(declared: string[]) {
+  const views = ['dead-letters', 'transfers'].filter((v) => !declared.includes(v));
   server.use(
     http.get('*/api/v1/clusters/k1', () =>
       HttpResponse.json({
@@ -19,16 +20,17 @@ function declaring(views: string[]) {
         description: null,
         system: KAFKA_SYSTEM,
         kinds: KAFKA_KINDS,
-        views,
         topology: { clusterId: 'k1', nodes: [] },
-        capabilities: {
-          managementRead: available,
-          managementWrite: available,
-          notifications: available,
-          messageIo: available,
-          slowConsumerDetection: available,
-          versionGates: [],
-        },
+        features: ledger(
+          Object.fromEntries(
+            views.map((id) => [
+              id,
+              { state: 'NOT_APPLICABLE', label: 'Dead letters', reason: 'Kafka does not declare it.' },
+            ]),
+          ),
+          {},
+          'kafka',
+        ),
         health: {
           clusterId: 'k1',
           level: 'OK',
@@ -94,14 +96,13 @@ describe('the dead-letter view as a view the system declares (ADR-0244)', () => 
     expect(await screen.findAllByRole('link', { name: /Dead letters/ })).not.toHaveLength(0);
   });
 
-  it('is the not-found page on a cluster that does not declare it', async () => {
+  it('says it is not on this kind of cluster when the system does not declare it', async () => {
     mockKafkaCluster();
     declaring(['transfers']);
     dlq();
     renderAppAt('/clusters/k1/dead-letters');
 
-    const page = await screen.findByRole('heading', { level: 1, name: 'Page not found' });
-    expect(page).toBeInTheDocument();
-    expect(within(document.body).queryByRole('heading', { name: 'Dead letters' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
+    expect(within(document.body).queryByRole('link', { name: /Dead letters/ })).not.toBeInTheDocument();
   });
 });

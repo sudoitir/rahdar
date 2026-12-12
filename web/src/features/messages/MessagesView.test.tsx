@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -39,8 +40,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 const { MessagesView } = await import('./MessagesView.tsx');
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function endpoint(id: string, name: string, lastError: string | null = null) {
   return {
@@ -91,12 +90,10 @@ function mockCluster(endpoints: ReturnType<typeof endpoint>[]) {
           nodes: [{ artemisNodeId: 'NID', splitBrain: 'NONE', replicationBehind: false, endpoints }],
         },
         kinds: ARTEMIS_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: { status: 'UNKNOWN', reason: 'phase 4', brokerXmlSnippet: null },
-          messageIo: AVAILABLE,
-        },
+        features: ledger({
+          'events.live': { state: 'UNKNOWN', reason: 'phase 4' },
+          'request-reply': { state: 'UNKNOWN', reason: 'phase 4' },
+        }),
         health: {
           clusterId: 'c1',
           level: 'OK',
@@ -148,7 +145,7 @@ describe('MessagesView', () => {
     expect(screen.getByText('All subscriptions')).toBeInTheDocument();
   });
 
-  it('says message operations are not available, and keeps Send and Purge visible, disabled, with the reason', async () => {
+  it('says the cluster cannot browse messages, with its reason, instead of listing a page it cannot read', async () => {
     mockCluster([endpoint('n1', 'primary')]);
     server.use(
       http.get('*/api/v1/clusters/c1', () =>
@@ -158,14 +155,14 @@ describe('MessagesView', () => {
           description: null,
           topology: { clusterId: 'c1', nodes: [] },
           kinds: ARTEMIS_KINDS,
-          capabilities: {
-            managementRead: AVAILABLE,
-            managementWrite: AVAILABLE,
-            notifications: AVAILABLE,
-            messageIo: { status: 'UNAVAILABLE', reason: 'The broker refused message I/O.', brokerXmlSnippet: null },
-            slowConsumerDetection: AVAILABLE,
-            versionGates: [],
-          },
+          features: ledger({
+            'messages.browse': {
+              state: 'UNAVAILABLE',
+              label: 'Browse messages',
+              reason: 'The broker refused message I/O.',
+            },
+            'messages.send': { state: 'UNAVAILABLE', reason: 'The broker refused message I/O.' },
+          }),
           health: {
             clusterId: 'c1',
             level: 'OK',
@@ -179,10 +176,9 @@ describe('MessagesView', () => {
     );
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('Message operations are not available here')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Purge subscription' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Why sending a message is unavailable' })).toBeInTheDocument();
+    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(screen.getByText('The broker refused message I/O.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
   });
 
   it('hides the node selector when the subscription is served by a single endpoint', async () => {

@@ -1,5 +1,5 @@
 import type { DiagramEdge, DiagramNode } from '../diagram.ts';
-import type { GateVerdict } from '../capabilityGate.ts';
+import type { GateVerdict } from '../permissionGate.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
 /** Fixtures for the design-system page: plain data, so no part is shown with an API call behind it. */

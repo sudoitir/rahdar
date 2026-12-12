@@ -37,6 +37,7 @@ class BrokerCommandsRefusalTest {
     private final BrokerConnections connections = mock(BrokerConnections.class);
     private final AuditService audit = mock(AuditService.class);
     private final ClusterAccessGuard guard = mock(ClusterAccessGuard.class);
+    private final ClusterFeatureService features = mock(ClusterFeatureService.class);
     private final AuditEvent event = mock(AuditEvent.class);
     private final BrokerCommands commands = new BrokerCommands(
             nodes,
@@ -45,8 +46,9 @@ class BrokerCommandsRefusalTest {
             mock(ActorResolver.class),
             mock(SettingsService.class),
             guard,
-            mock(CapabilityLedger.class),
-            gateway);
+            mock(WriteEvidence.class),
+            gateway,
+            features);
 
     private Command command() {
         return Command.builder()
@@ -75,6 +77,35 @@ class BrokerCommandsRefusalTest {
         order.verify(guard).requireAll(eq(CLUSTER), any());
         order.verify(audit).refuse(event, "no subscription:purge");
         verify(audit, never()).fail(any(), any());
+        verify(gateway, never()).node(any(UUID.class), any(UUID.class));
+    }
+
+    @Test
+    void aFeatureTheClusterCannotDoIsRefusedWithItsReasonAfterTheAccessCheckAndNeverReachesABroker() {
+        when(audit.begin(any(), any(), any(), any(), any(), any(), any(), eq(false)))
+                .thenReturn(event);
+        when(guard.holds(CLUSTER, "cluster:read")).thenReturn(true);
+        doThrow(new io.github.sudoitir.rahdar.kernel.core.ConflictException(
+                        "feature-unavailable", "Change subscriptions is not available on this cluster. Read-only."))
+                .when(features)
+                .require(CLUSTER, "subscriptions.manage", true);
+
+        var command = Command.builder()
+                .clusterId(CLUSTER)
+                .feature("subscriptions.manage")
+                .permission("subscription:purge")
+                .resources(List.of(ResourceRef.subscription("orders.in")))
+                .auditAction("PURGE_QUEUE")
+                .targetType("QUEUE")
+                .targetName("orders.in")
+                .action(node -> NodeStatus.APPLIED)
+                .build();
+        assertThatThrownBy(() -> commands.run(command)).hasMessageContaining("Read-only");
+
+        InOrder order = inOrder(guard, features, audit);
+        order.verify(guard).requireAll(eq(CLUSTER), any());
+        order.verify(features).require(CLUSTER, "subscriptions.manage", true);
+        order.verify(audit).fail(eq(event), any());
         verify(gateway, never()).node(any(UUID.class), any(UUID.class));
     }
 

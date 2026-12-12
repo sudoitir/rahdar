@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,23 +19,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 
 const { EventsView } = await import('./EventsView.tsx');
 
-function cluster(notifStatus: string, extra: Record<string, unknown> = {}) {
+function cluster() {
   return {
     id: 'c1',
     name: 'prod',
     description: null,
     topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
-    capabilities: {
-      managementRead: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      managementWrite: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      messageIo: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      notifications: {
-        status: notifStatus,
-        reason: 'the broker refused the subscription',
-        brokerXmlSnippet: '<security-setting match="activemq.notifications"/>',
-        ...extra,
-      },
-    },
+    features: ledger(),
     health: {
       clusterId: 'c1',
       level: 'OK',
@@ -77,7 +68,7 @@ describe('EventsView', () => {
 
   it('is one page named Events, with the live switch in its header', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([event()]))),
     );
     renderWithProviders(<EventsView />);
@@ -89,7 +80,7 @@ describe('EventsView', () => {
 
   it('lists events and a click on a row puts it in the destination', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () =>
         HttpResponse.json({
           data: [event()],
@@ -114,7 +105,7 @@ describe('EventsView', () => {
   it('shows the raw props of the event the destination names', async () => {
     search = { event: 1 };
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([event()]))),
     );
     renderWithProviders(<EventsView />);
@@ -130,7 +121,7 @@ describe('EventsView', () => {
   it('opens an event that is not on the loaded page by asking for it', async () => {
     search = { event: 7 };
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([event()]))),
       http.get('*/api/v1/clusters/c1/events/7', () =>
         HttpResponse.json(
@@ -147,7 +138,7 @@ describe('EventsView', () => {
   it('says an unknown event no longer exists', async () => {
     search = { event: 404 };
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([event()]))),
       http.get('*/api/v1/clusters/c1/events/404', () =>
         HttpResponse.json(
@@ -164,7 +155,7 @@ describe('EventsView', () => {
 
   it('copies a link to the event from its row menu', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([event()]))),
     );
     const user = userEvent.setup();
@@ -176,22 +167,9 @@ describe('EventsView', () => {
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/clusters/c1/events?event=1`);
   });
 
-  it('shows the reason and broker.xml snippet when notifications are unavailable', async () => {
-    server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('UNAVAILABLE'))),
-      http.get('*/api/v1/clusters/c1/events', () =>
-        HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 100, dropped: 0, oldestRetained: null }),
-      ),
-    );
-    renderWithProviders(<EventsView />);
-
-    expect(await screen.findByText(/refused the subscription/)).toBeInTheDocument();
-    expect(screen.getByText(/activemq\.notifications/)).toBeInTheDocument();
-  });
-
   it('appends a live event pushed over the stream and does not duplicate on a repeat seq', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () =>
         HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 100, dropped: 0, oldestRetained: null }),
       ),
@@ -211,7 +189,7 @@ describe('EventsView', () => {
 
   it('holds a live event back while the reader is scrolled away from the top, and shows it on return', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([event()]))),
     );
     renderWithProviders(<EventsView />);
@@ -233,7 +211,7 @@ describe('EventsView', () => {
   it('says a filter excludes every event, and clearing it drops the filters from the destination', async () => {
     search = { type: 'openbroker.channel.closed' };
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () => HttpResponse.json(page([]))),
     );
     const user = userEvent.setup();
@@ -250,7 +228,7 @@ describe('EventsView', () => {
   });
 
   it('names the nodes that did not answer instead of presenting no events as a fact', async () => {
-    const down = cluster('AVAILABLE');
+    const down = cluster();
     down.topology.nodes = [
       { id: 'n1', endpoints: [{ id: 'e1', name: 'broker-b', lastError: 'connection refused' }] },
     ] as never;
@@ -266,7 +244,7 @@ describe('EventsView', () => {
 
   it('warns when events have been dropped', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/events', () =>
         HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 100, dropped: 7, oldestRetained: null }),
       ),

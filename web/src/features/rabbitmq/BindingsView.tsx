@@ -3,8 +3,8 @@ import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useParams, useSearch } from '@tanstack/react-router';
 
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -67,7 +67,7 @@ function columns(gate: GateVerdict, onDelete: (b: Binding) => void): Column<Bind
       header: 'Change',
       accessor: () => '',
       cell: (b) => (
-        <CapabilityGate verdict={gate} what="deleting a binding">
+        <PermissionGate verdict={gate} what="deleting a binding">
           <Button
             size="compact-xs"
             variant="subtle"
@@ -77,7 +77,7 @@ function columns(gate: GateVerdict, onDelete: (b: Binding) => void): Column<Bind
           >
             Delete
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ),
       kind: 'status',
       priority: 'essential',
@@ -170,11 +170,11 @@ export function BindingsView() {
           { name: 'destination', label: 'Destination' },
         ]}
         end={
-          <CapabilityGate verdict={gate} what="creating a binding">
+          <PermissionGate verdict={gate} what="creating a binding">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setCreating(true)}>
               Create a binding
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         }
       />
       <DataTable

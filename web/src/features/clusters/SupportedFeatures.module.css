@@ -1,0 +1,140 @@
+/* The list of what a cluster can do, grouped as the sidebar is. Rows hang a state word on one right-aligned column so the
+   eye scans a single vertical line and stops at the first thing that is not "Available". No boxes, no per-row icons: the
+   alignment does the work. */
+
+.group + .group {
+  margin-block-start: 1.25rem;
+}
+
+.groupTitle {
+  margin: 0 0 0.25rem;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--as-font-weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--as-text-dimmed);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  border-block-end: var(--as-border-w) solid var(--as-border);
+}
+
+.item[data-highlight='true'] {
+  animation: highlight 1.2s ease-out;
+}
+
+@keyframes highlight {
+  from {
+    background-color: color-mix(in srgb, var(--as-accent) 18%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-highlight='true'] {
+    animation: none;
+  }
+}
+
+.row {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  inline-size: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.55rem;
+  padding-inline: 0;
+  text-align: start;
+  cursor: default;
+}
+
+.row[data-expandable='true'] {
+  cursor: pointer;
+}
+
+.row[data-expandable='true']:focus-visible .status {
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row[data-expandable='true']:hover .status {
+    text-decoration: underline;
+    text-underline-offset: 0.1875rem;
+  }
+}
+
+.label {
+  color: var(--as-text);
+}
+
+.changes {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.status {
+  color: var(--as-text-dimmed);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.chevron {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  transition: transform 200ms ease-out;
+}
+
+.row[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+.detail {
+  padding-block: 0.25rem 0.75rem;
+  padding-inline-end: 6rem;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-lg);
+  max-inline-size: 68ch;
+}
+
+.detail > * + * {
+  margin-block-start: 0.6rem;
+}
+
+.remedyTitle {
+  color: var(--as-text);
+  font-weight: var(--as-font-weight-strong);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.closing {
+  margin-block-start: 1.5rem;
+}
+
+.meta {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}

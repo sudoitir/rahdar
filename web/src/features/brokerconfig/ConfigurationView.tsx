@@ -12,8 +12,8 @@ import {
 } from './api.ts';
 import { absoluteLabel, elapsedLabel, useServerNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -103,11 +103,11 @@ export function ConfigurationView() {
     : { kind: 'blocked', reason: 'Nothing is declared yet.' };
 
   const writeButton = (label: string, what: string, onClick: () => void) => (
-    <CapabilityGate verdict={writeGate} what={what}>
+    <PermissionGate verdict={writeGate} what={what}>
       <Button variant="default" size="xs" onClick={onClick} disabled={writeGate.kind === 'blocked'}>
         {label}
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 
   const editorOpen = Boolean(search.item) || Boolean(search.add);
@@ -172,7 +172,7 @@ export function ConfigurationView() {
           <>
             {writeButton('Adopt from cluster', 'adopting from the cluster', () => setDrawer('adopt'))}
             {writeButton('Import XML', 'importing XML', () => setDrawer('import'))}
-            <CapabilityGate verdict={nothingDeclared} what="exporting the declaration">
+            <PermissionGate verdict={nothingDeclared} what="exporting the declaration">
               <Button
                 variant={rahdarManaged ? 'default' : 'filled'}
                 size="xs"
@@ -181,7 +181,7 @@ export function ConfigurationView() {
               >
                 {rahdarManaged ? 'Export XML' : 'Copy broker.xml fragment'}
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
           </>
         }
       />
@@ -295,7 +295,8 @@ function StatusBar({
   onReview,
 }: Readonly<{
   declaration: ConfigDeclarationView;
-  applyGate: GateVerdict;
+  /** `null` when the cluster cannot apply changes: the control is not offered. */
+  applyGate: GateVerdict | null;
   nothingDeclared: GateVerdict;
   rahdarManaged: boolean;
   onReview: () => void;
@@ -335,7 +336,7 @@ function StatusBar({
           </Text>
         </Stack>
         <div className={classes.barActions}>
-          <CapabilityGate verdict={nothingDeclared} what="evaluating the nodes">
+          <PermissionGate verdict={nothingDeclared} what="evaluating the nodes">
             <Button
               variant="default"
               size="xs"
@@ -345,17 +346,19 @@ function StatusBar({
             >
               Evaluate now
             </Button>
-          </CapabilityGate>
-          <CapabilityGate verdict={applyGate} what="review and apply">
-            <Button
-              size="xs"
-              variant={rahdarManaged ? 'filled' : 'default'}
-              onClick={onReview}
-              disabled={applyGate.kind === 'blocked'}
-            >
-              Review &amp; apply
-            </Button>
-          </CapabilityGate>
+          </PermissionGate>
+          {applyGate ? (
+            <PermissionGate verdict={applyGate} what="review and apply">
+              <Button
+                size="xs"
+                variant={rahdarManaged ? 'filled' : 'default'}
+                onClick={onReview}
+                disabled={applyGate.kind === 'blocked'}
+              >
+                Review &amp; apply
+              </Button>
+            </PermissionGate>
+          ) : null}
         </div>
       </div>
       {evaluate.isError ? <ErrorState variant="inline" error={evaluate.error} onRetry={run} /> : null}

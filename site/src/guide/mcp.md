@@ -103,7 +103,7 @@ can be run again.
 | Tool | `setup_review` | the latest configuration review of a cluster |
 | Tool | `alert_rule` / `rahdar_setting` | alert rules; operational settings |
 | Resource | `rahdar://clusters`, `rahdar://permissions`, `rahdar://tools` | what this key can see and do |
-| Resource | `cluster://{id}/topology`, `cluster://{id}/capabilities`, `cluster://{id}/nodes/{nodeId}/settings` | nodes; what the connection supports, with the `broker.xml` to enable what it does not; one node's effective settings |
+| Resource | `cluster://{id}/topology`, `cluster://{id}/features`, `cluster://{id}/nodes/{nodeId}/settings` | nodes; what the cluster can do, feature by feature, with the reason and the change that enables what it cannot; one node's effective settings |
 | Prompt | `triage_cluster`, `investigate_subscription`, `before_you_purge`, `tune_scrape_load` | runbooks |
 
 ## Resources, roles and systems

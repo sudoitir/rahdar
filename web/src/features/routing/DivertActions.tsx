@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Checkbox, Code, CopyButton, Group, Modal, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
-import { useCluster } from '../clusters/index.ts';
 import {
   useCreateDivert,
   useDeleteDivert,
@@ -12,8 +14,7 @@ import {
 } from './api.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
@@ -214,9 +215,8 @@ function CreateOutcome({
  */
 export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }>) {
   const { can, loading } = useCan();
-  const cluster = useCluster(clusterId);
-  const write = cluster.data?.capabilities.managementWrite;
-  const gate = gateFor(can('route:write', clusterId), PERMISSION_LABEL, write, loading || cluster.isPending);
+  const status = useClusterFeature(clusterId, FEATURE.routingManage);
+  const gate = featureGate(status, can('route:write', clusterId), PERMISSION_LABEL, { loading });
 
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<DivertMutationView | null>(null);
@@ -278,11 +278,13 @@ export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }
 
   return (
     <>
-      <CapabilityGate verdict={gate} what="creating a divert">
-        <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setOpen(true)}>
-          Create divert
-        </Button>
-      </CapabilityGate>
+      {gate ? (
+        <PermissionGate verdict={gate} what="creating a divert">
+          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setOpen(true)}>
+            Create divert
+          </Button>
+        </PermissionGate>
+      ) : null}
 
       <Modal opened={open} onClose={close} title="Create a divert" size="lg">
         <form noValidate onSubmit={requestPreview}>
@@ -345,6 +347,7 @@ export function DeleteDivertAction({ clusterId, divert }: Readonly<{ clusterId: 
   const gate = useDivertWriteGate(clusterId);
   const host = useActionHost();
 
+  if (!gate) return null;
   if (divert.owner === 'MESSAGE_CAPTURE') {
     return (
       <Text size="xs" c="dimmed">
@@ -354,7 +357,7 @@ export function DeleteDivertAction({ clusterId, divert }: Readonly<{ clusterId: 
   }
 
   return (
-    <CapabilityGate verdict={gate} what={`deleting divert ${divert.name}`}>
+    <PermissionGate verdict={gate} what={`deleting divert ${divert.name}`}>
       <Button
         size="compact-xs"
         variant="default"
@@ -367,7 +370,7 @@ export function DeleteDivertAction({ clusterId, divert }: Readonly<{ clusterId: 
       >
         Delete
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 }
 

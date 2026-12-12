@@ -129,4 +129,14 @@ public class ClusterEntity implements RegisteredCluster {
         this.managementWriteReason = reason;
         this.managementWriteObservedAt = Instant.now();
     }
+
+    /**
+     * Forget what a write showed, so management writes are unknown again: the credentials were edited, or the operator
+     * fixed the account on the broker and wants a new attempt. The next write settles it.
+     */
+    public void resetManagementWrite() {
+        this.managementWriteStatus = null;
+        this.managementWriteReason = null;
+        this.managementWriteObservedAt = null;
+    }
 }

@@ -24,10 +24,13 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProducePartit
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProducePreviewView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.ProduceSideView;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.broker.Produced;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.mcp.McpResourcesFixture;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews.MutationOutcome;
@@ -45,8 +48,10 @@ class MessagesMcpActionToolsTest {
     private final MessageService messages = mock(MessageService.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final ProduceService produce = mock(ProduceService.class);
+    private final ClusterFeatureService features = mock(ClusterFeatureService.class);
+    private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
     private final MessagesMcpActionTools tools =
-            new MessagesMcpActionTools(messages, McpResourcesFixture.resolving(), kinds, produce);
+            new MessagesMcpActionTools(messages, McpResourcesFixture.resolving(), kinds, produce, features, access);
     private final UUID cluster = UUID.randomUUID();
     private final UUID node = UUID.randomUUID();
 
@@ -72,6 +77,19 @@ class MessagesMcpActionToolsTest {
                 dryRun,
                 confirm,
                 override);
+    }
+
+    @Test
+    void aFeatureTheClusterCannotDoRefusesTheToolBeforeTheServiceIsCalled() {
+        org.mockito.Mockito.doThrow(new ConflictException(
+                        "feature-unavailable", "Purge messages is not available on this cluster."))
+                .when(features)
+                .require(eq(cluster), eq("messages.purge"), anyBoolean());
+
+        CallToolResult result = action("purge", null, null, null, null);
+
+        assertThat(result.isError()).isTrue();
+        verifyNoInteractions(messages);
     }
 
     @Test

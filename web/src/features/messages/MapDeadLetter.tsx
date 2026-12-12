@@ -6,8 +6,8 @@ import { useForm } from '@mantine/form';
 import { ApiError } from '../../kernel/api/request.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
 import { useRevalidatePairs } from '../../ui/formPairs.ts';
@@ -82,7 +82,7 @@ export function MapDeadLetter({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset?.at]);
 
-  const gate = gateFor(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', undefined, loading);
+  const gate = permissionGate(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', { loading });
   const options = (data: typeof deadLetters.data) =>
     (data?.data ?? [])
       .filter((t, i, all) => all.findIndex((o) => o.id === t.id) === i)
@@ -142,11 +142,11 @@ export function MapDeadLetter({
         </Group>
         {unplaced ? <ErrorState error={map.error} variant="inline" next="Nothing was mapped." /> : null}
         <Group>
-          <CapabilityGate verdict={gate} what="mapping a dead-letter topic">
+          <PermissionGate verdict={gate} what="mapping a dead-letter topic">
             <Button type="submit" size="xs" loading={map.isPending} disabled={gate.kind === 'blocked'}>
               Map dead-letter topic
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </Group>
       </Stack>
     </form>

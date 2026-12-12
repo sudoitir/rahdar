@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react';
+import { Button, Collapse, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+
+import { useCan } from '../../kernel/auth/useCan.ts';
+import { NAV_GROUPS } from '../../kernel/nav/groups.ts';
+import type { FeatureEntry } from '../../kernel/shell/useClusterFeature.ts';
+import { timesInWords } from '../../kernel/time/time.ts';
+import { EmptyState } from '../../ui/EmptyState.tsx';
+import { ErrorState } from '../../ui/ErrorState.tsx';
+import { LoadingState } from '../../ui/LoadingState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
+import { RemedyBlock } from '../../ui/RemedyBlock.tsx';
+import { Toolbar } from '../../ui/Toolbar.tsx';
+import { useCluster, useResetWriteEvidence } from './api.ts';
+import { expandable, isGap, partlyReported, stateWord } from './supportedFeatures.ts';
+import classes from './SupportedFeatures.module.css';
+
+type Search = { filter?: string; q?: string; feature?: string };
+
+const rowId = (id: string) => `feature-${id}`;
+
+/** One feature: its state word, and, when there is more to say, its reason, its nodes and how to turn it on. */
+function FeatureRow({
+  entry,
+  open,
+  highlight,
+  redacted,
+  clusterId,
+  onToggle,
+}: Readonly<{
+  entry: FeatureEntry;
+  open: boolean;
+  highlight: boolean;
+  redacted: boolean;
+  clusterId: string;
+  onToggle: () => void;
+}>) {
+  const word = stateWord(entry);
+  const more = expandable(entry);
+  const { can } = useCan();
+  const reset = useResetWriteEvidence(clusterId);
+  const partly = partlyReported(entry);
+  return (
+    <li className={classes.item} data-highlight={highlight || undefined}>
+      <button
+        type="button"
+        id={rowId(entry.id)}
+        className={classes.row}
+        data-expandable={more || undefined}
+        aria-expanded={more ? open : undefined}
+        aria-controls={more ? `${rowId(entry.id)}-detail` : undefined}
+        disabled={!more}
+        onClick={() => more && onToggle()}
+      >
+        <span className={classes.label}>
+          {entry.label}
+          {entry.access === 'WRITE' ? <span className={classes.changes}> · changes the broker</span> : null}
+        </span>
+        <span className={classes.status} data-tone={word.tone}>
+          {word.text}
+          {more ? <IconChevronDown size="0.875rem" className={classes.chevron} aria-hidden /> : null}
+        </span>
+      </button>
+      {more ? (
+        <Collapse expanded={open}>
+          <div className={classes.detail} id={`${rowId(entry.id)}-detail`}>
+            {entry.reason ? <Text size="sm">{entry.reason}</Text> : null}
+            {entry.nodes.length > 0 && !redacted ? (
+              <ul aria-label="Each node's release">
+                {entry.nodes.map((n) => (
+                  <li key={n.nodeId}>
+                    {n.name}: {n.version ?? 'release not reported'} ·{' '}
+                    {n.unknown ? 'not known' : n.supported ? 'has it' : 'needs the upgrade'}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {entry.state !== 'AVAILABLE' && entry.state !== 'NOT_APPLICABLE' ? (
+              <>
+                <div className={classes.remedyTitle}>How to turn it on</div>
+                <RemedyBlock
+                  remedy={entry.remedy}
+                  redacted={redacted}
+                  action={
+                    entry.remedy?.kind === 'CREDENTIALS' && can('cluster:write', clusterId) ? (
+                      <Button
+                        size="xs"
+                        variant="default"
+                        loading={reset.isPending}
+                        onClick={() => reset.mutate()}
+                        aria-label="Allow a new attempt at changing the broker"
+                      >
+                        Allow a new attempt
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </>
+            ) : null}
+            {partly && !entry.reason ? <Text size="sm">Some nodes do not report this yet.</Text> : null}
+          </div>
+        </Collapse>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * Settings section: every feature of this cluster's system, grouped as the sidebar is, with its state, why, and how to
+ * turn on what is off (ADR-0258). A feature the cluster cannot do is not shown anywhere else; this is the one place it is
+ * explained. A link to one feature (`?tab=supported-features&feature=<id>`) opens it and scrolls to it.
+ */
+export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>) {
+  const cluster = useCluster(clusterId);
+  const search = useSearch({ strict: false }) as Search;
+  const navigate = useNavigate();
+  const [open, setOpen] = useState<Set<string>>(new Set(search.feature ? [search.feature] : []));
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [systemOpen, setSystemOpen] = useState(false);
+
+  const filter = search.filter === 'unavailable' ? 'unavailable' : 'all';
+  const q = search.q ?? '';
+  const setParam = (patch: Partial<Search>) =>
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }), replace: true });
+
+  const features = cluster.data?.features;
+  const target = search.feature;
+
+  // A link to one feature opens it, brings it into view and says which it is; it never moves the page for a filter.
+  useEffect(() => {
+    if (!target || !features) return;
+    setOpen((prev) => (prev.has(target) ? prev : new Set(prev).add(target)));
+    const el = document.getElementById(rowId(target));
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+    setHighlighted(target);
+    const timer = window.setTimeout(() => setHighlighted(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [target, features !== undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (cluster.isError) return <ErrorState error={cluster.error} onRetry={() => void cluster.refetch()} />;
+  if (!features || !cluster.data) return <LoadingState label="Loading what this cluster can do" blockSize="24rem" />;
+
+  const wanted = q.trim().toLowerCase();
+  const keeps = (e: FeatureEntry) =>
+    e.id === target ||
+    ((filter === 'all' || isGap(e)) &&
+      (wanted === '' || e.label.toLowerCase().includes(wanted) || e.reason.toLowerCase().includes(wanted)));
+  const ofSystem = features.entries.filter((e) => e.state !== 'NOT_APPLICABLE');
+  const elsewhere = features.entries.filter((e) => e.state === 'NOT_APPLICABLE');
+  const shown = ofSystem.filter(keeps);
+  const toggle = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const system = cluster.data.system.name;
+
+  let body;
+  if (shown.length > 0) {
+    body = NAV_GROUPS.map((group) => {
+      const items = shown.filter((e) => e.group === group.id);
+      if (items.length === 0) return null;
+      return (
+        <section key={group.id} className={classes.group} aria-label={group.label}>
+          <h3 className={classes.groupTitle}>{group.label}</h3>
+          <ul className={classes.list}>
+            {items.map((e) => (
+              <FeatureRow
+                key={e.id}
+                entry={e}
+                open={open.has(e.id)}
+                highlight={highlighted === e.id}
+                redacted={features.redacted}
+                clusterId={clusterId}
+                onToggle={() => toggle(e.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      );
+    });
+  } else if (filter === 'unavailable' && wanted === '') {
+    body = (
+      <EmptyState
+        kind="empty"
+        title="Everything is available"
+        description={`Every feature ${system} offers is available on this cluster.`}
+      />
+    );
+  } else {
+    body = (
+      <EmptyState
+        kind="filtered"
+        title="No feature matches"
+        onClearFilters={() => setParam({ filter: undefined, q: undefined })}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Text size="sm" c="dimmed" mb="sm">
+        What this cluster can do. A feature it cannot do is not offered anywhere else; here is why, and how to turn it
+        on.
+      </Text>
+      {features.pending ? (
+        <Notice tone="info" title="Rahdar is checking this cluster">
+          Features show as unknown until it has finished.
+        </Notice>
+      ) : null}
+      {features.stale && features.assessedAt ? (
+        <Notice tone="warning" title="This list is from the last time Rahdar reached the cluster">
+          As of {timesInWords(features.assessedAt)}.
+        </Notice>
+      ) : null}
+      {features.redacted ? (
+        <Notice tone="info" title="Some details are withheld">
+          Hosts, releases and configuration snippets are shown to people who can edit this cluster's connection.
+        </Notice>
+      ) : null}
+      <Toolbar
+        label="Feature filters"
+        start={
+          <>
+            <SegmentedControl
+              size="xs"
+              aria-label="Show"
+              value={filter}
+              onChange={(v) => setParam({ filter: v === 'unavailable' ? 'unavailable' : undefined })}
+              data={[
+                { value: 'all', label: 'All' },
+                { value: 'unavailable', label: 'Not available' },
+              ]}
+            />
+            <TextInput
+              label="Filter features"
+              size="xs"
+              w="15rem"
+              value={q}
+              onChange={(e) => setParam({ q: e.currentTarget.value || undefined })}
+            />
+          </>
+        }
+        end={
+          features.assessedAt ? (
+            <Text size="xs" c="dimmed">
+              Assessed {timesInWords(features.assessedAt)}
+            </Text>
+          ) : undefined
+        }
+      />
+      {body}
+      {elsewhere.length > 0 ? (
+        <div className={classes.closing}>
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            aria-expanded={systemOpen}
+            onClick={() => setSystemOpen((v) => !v)}
+          >
+            Not on {system} · {elsewhere.length} features that belong to other systems
+          </Button>
+          <Collapse expanded={systemOpen}>
+            <ul className={classes.list}>
+              {elsewhere.map((e) => (
+                <li key={e.id} className={classes.item}>
+                  <div className={classes.row}>
+                    <span className={classes.label}>{e.label}</span>
+                    <span className={classes.status}>{e.reason}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Collapse>
+        </div>
+      ) : null}
+    </>
+  );
+}

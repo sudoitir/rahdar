@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { holdButton } from '../../test/hold.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -6,11 +7,9 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import type { CapabilityView, ConnectionCloseView } from './api.ts';
+import type { ConnectionCloseView } from './api.ts';
 import { CloseDestinationConsumersAction, CloseConnectionAction } from './CloseConnection.tsx';
 import { ARTEMIS_KINDS } from '../../test/wire.ts';
-
-const AVAILABLE: CapabilityView = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function clusterHandler() {
   return http.get('*/api/v1/clusters/c1', () =>
@@ -20,14 +19,7 @@ function clusterHandler() {
       description: null,
       topology: { nodes: [] },
       kinds: ARTEMIS_KINDS,
-      capabilities: {
-        managementRead: AVAILABLE,
-        managementWrite: AVAILABLE,
-        notifications: AVAILABLE,
-        messageIo: AVAILABLE,
-        slowConsumerDetection: AVAILABLE,
-        versionGates: [],
-      },
+      features: ledger(),
       health: { level: 'OK', reasons: [] },
       environmentId: null,
     }),

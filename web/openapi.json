@@ -16843,6 +16843,103 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/features/write-evidence/reset" : {
+      "post" : {
+        "tags" : [ "cluster-controller" ],
+        "operationId" : "resetWriteEvidence",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClusterFeaturesView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/destinations" : {
       "get" : {
         "tags" : [ "cluster-resource-controller" ],
@@ -31042,6 +31139,93 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/features" : {
+      "get" : {
+        "tags" : [ "cluster-controller" ],
+        "operationId" : "features",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClusterFeaturesView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/events" : {
       "get" : {
         "tags" : [ "event-controller" ],
@@ -31798,93 +31982,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PagedViewChannelView"
-                }
-              }
-            }
-          },
-          "4XX" : {
-            "description" : "Client error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Server error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "429" : {
-            "description" : "Too many requests. Wait for Retry-After seconds.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Limit" : {
-                "description" : "Requests allowed in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Remaining" : {
-                "description" : "Requests left in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Reset" : {
-                "description" : "Seconds until the window resets (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            },
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/clusters/{clusterId}/capabilities" : {
-      "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "capabilities",
-        "parameters" : [ {
-          "name" : "clusterId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CapabilitiesView"
                 }
               }
             }
@@ -40931,56 +41028,6 @@
         },
         "required" : [ "exact", "text" ]
       },
-      "CapabilitiesView" : {
-        "type" : "object",
-        "properties" : {
-          "managementRead" : {
-            "$ref" : "#/components/schemas/CapabilityView"
-          },
-          "managementWrite" : {
-            "$ref" : "#/components/schemas/CapabilityView"
-          },
-          "notifications" : {
-            "$ref" : "#/components/schemas/CapabilityView"
-          },
-          "messageIo" : {
-            "$ref" : "#/components/schemas/CapabilityView"
-          },
-          "slowConsumerDetection" : {
-            "$ref" : "#/components/schemas/CapabilityView"
-          },
-          "versionGates" : {
-            "type" : "array",
-            "description" : "Operations that need a newer broker release than some node runs",
-            "items" : {
-              "$ref" : "#/components/schemas/VersionGateView"
-            }
-          },
-          "findings" : {
-            "type" : "array",
-            "description" : "Every capability the system's driver assessed for the account, with its own reason. Empty for a system whose capabilities are the fixed ones above.",
-            "items" : {
-              "$ref" : "#/components/schemas/AccessFinding"
-            }
-          }
-        },
-        "required" : [ "findings", "managementRead", "managementWrite", "messageIo", "notifications", "slowConsumerDetection", "versionGates" ]
-      },
-      "CapabilityView" : {
-        "type" : "object",
-        "properties" : {
-          "status" : {
-            "type" : "string"
-          },
-          "reason" : {
-            "type" : "string"
-          },
-          "brokerXmlSnippet" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "reason", "status" ]
-      },
       "ClusterConnectionDetail" : {
         "type" : "object",
         "properties" : {
@@ -41039,8 +41086,8 @@
           "topology" : {
             "$ref" : "#/components/schemas/TopologyView"
           },
-          "capabilities" : {
-            "$ref" : "#/components/schemas/CapabilitiesView"
+          "features" : {
+            "$ref" : "#/components/schemas/ClusterFeaturesView"
           },
           "health" : {
             "$ref" : "#/components/schemas/HealthView"
@@ -41065,16 +41112,43 @@
             "items" : {
               "$ref" : "#/components/schemas/KindView"
             }
+          }
+        },
+        "required" : [ "features", "health", "id", "kinds", "name", "system", "topology" ]
+      },
+      "ClusterFeaturesView" : {
+        "type" : "object",
+        "properties" : {
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Changes only when an entry does."
           },
-          "views" : {
+          "assessedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When the owner last reached the cluster; null while pending."
+          },
+          "stale" : {
+            "type" : "boolean",
+            "description" : "The last attempt could not reach the cluster, so the entries are older than they look."
+          },
+          "pending" : {
+            "type" : "boolean",
+            "description" : "Not assessed yet: the entries are what is known without asking a broker."
+          },
+          "redacted" : {
+            "type" : "boolean",
+            "description" : "Hosts, releases and configuration snippets are withheld from this caller."
+          },
+          "entries" : {
             "type" : "array",
-            "description" : "The views the cluster's system declares, such as dead-letters and transfers.",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/FeatureEntryView"
             }
           }
         },
-        "required" : [ "capabilities", "health", "id", "kinds", "name", "system", "topology", "views" ]
+        "required" : [ "entries", "pending", "redacted", "revision", "stale" ]
       },
       "CredentialRejectionView" : {
         "type" : "object",
@@ -41091,6 +41165,97 @@
           }
         },
         "required" : [ "account", "nodeNames" ]
+      },
+      "FeatureEntryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Dotted id, such as kafka.schemas."
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "group" : {
+            "type" : "string",
+            "description" : "The navigation group the feature belongs to."
+          },
+          "access" : {
+            "type" : "string",
+            "enum" : [ "READ", "WRITE" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Why; empty when the feature is available and has no note."
+          },
+          "remedy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FeatureRemedyView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "What to do to turn it on, when something can be done."
+          },
+          "nodes" : {
+            "type" : "array",
+            "description" : "Each node's release, where the feature needs one.",
+            "items" : {
+              "$ref" : "#/components/schemas/FeatureNodeView"
+            }
+          }
+        },
+        "required" : [ "access", "group", "id", "label", "nodes", "reason", "state" ]
+      },
+      "FeatureNodeView" : {
+        "type" : "object",
+        "properties" : {
+          "nodeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : [ "string", "null" ]
+          },
+          "supported" : {
+            "type" : "boolean"
+          },
+          "unknown" : {
+            "type" : "boolean",
+            "description" : "The node has not reported a release Rahdar can read."
+          }
+        },
+        "required" : [ "name", "nodeId", "supported", "unknown" ]
+      },
+      "FeatureRemedyView" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : [ "string", "null" ],
+            "description" : "A configuration fragment or command to copy."
+          },
+          "mediaType" : {
+            "type" : [ "string", "null" ],
+            "description" : "Such as application/xml or text/plain."
+          },
+          "targetVersion" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "kind", "text" ]
       },
       "HealthView" : {
         "type" : "object",
@@ -41308,25 +41473,6 @@
         },
         "required" : [ "active", "coreUrlManual", "haRole", "id", "manageable", "name", "state", "versionSupport" ]
       },
-      "NodeVersionView" : {
-        "type" : "object",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "nodeName" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : [ "string", "null" ]
-          },
-          "supported" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [ "nodeId", "nodeName", "supported" ]
-      },
       "RabbitMqConnectionDetail" : {
         "type" : "object",
         "properties" : {
@@ -41397,36 +41543,6 @@
           }
         },
         "required" : [ "clusterId", "nodes" ]
-      },
-      "VersionGateView" : {
-        "type" : "object",
-        "properties" : {
-          "feature" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "requiredVersion" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string"
-          },
-          "reason" : {
-            "type" : "string"
-          },
-          "brokerXmlSnippet" : {
-            "type" : [ "string", "null" ]
-          },
-          "nodes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/NodeVersionView"
-            }
-          }
-        },
-        "required" : [ "feature", "label", "nodes", "reason", "requiredVersion", "status" ]
       },
       "Finding" : {
         "type" : "object",
@@ -44393,7 +44509,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "WOULD_APPLY", "APPLIED", "ALREADY", "SKIPPED_NOT_LIVE", "UNSUPPORTED_VERSION", "FAILED" ]
+            "enum" : [ "WOULD_APPLY", "APPLIED", "ALREADY", "SKIPPED_NOT_LIVE", "FAILED" ]
           },
           "affected" : {
             "type" : "integer",
@@ -48842,15 +48958,16 @@
               "$ref" : "#/components/schemas/KindView"
             }
           },
-          "views" : {
-            "type" : "array",
-            "description" : "The views the cluster's system declares, such as dead-letters and transfers.",
-            "items" : {
-              "type" : "string"
-            }
+          "features" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+            },
+            "description" : "Each feature's state, by id, so a list of clusters offers an action only where it can run."
           }
         },
-        "required" : [ "health", "id", "kinds", "name", "nodeCount", "reachability", "system", "updatedAt", "views" ]
+        "required" : [ "features", "health", "id", "kinds", "name", "nodeCount", "reachability", "system", "updatedAt" ]
       },
       "PagedViewClusterSummary" : {
         "type" : "object",

@@ -15,7 +15,6 @@ import type { components } from '../../kernel/api/schema.d.ts';
 type Schemas = components['schemas'];
 
 export type DestinationView = Schemas['DestinationView'];
-export type CapabilityView = Schemas['CapabilityView'];
 export type ConnectionCloseView = Schemas['ConnectionCloseView'];
 export type ConnectionView = Schemas['ConnectionView'];
 export type ConsumerView = Schemas['ConsumerView'];

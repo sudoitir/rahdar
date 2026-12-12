@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Group, Text, TextInput } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -21,8 +24,7 @@ import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import type { SubscriptionSelection } from '../../kernel/slots.ts';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { subscriptionColumns } from './subscriptionColumns.ts';
 
@@ -311,13 +313,12 @@ export function SubscriptionsView() {
   // a fact is the one that misleads: a node Rahdar could not reach contributes no
   // rows, which looks exactly like a cluster with no subscriptions.
   const cluster = useCluster(clusterId);
-  // Offered while grants load, and never hidden: an operator without the grant sees why (non-negotiable #5).
-  const capabilityGate = gateFor(
-    mayCreate,
-    'Create subscriptions and destinations',
-    cluster.data?.capabilities.managementWrite,
-    grantsLoading || cluster.isPending,
-  );
+  // Offered while grants load, and never hidden for want of a grant: an operator without it sees why (non-negotiable
+  // #5). What the cluster cannot do is not offered at all (ADR-0258).
+  const manageStatus = featureStatus(cluster.data?.features, FEATURE.subscriptionsManage);
+  const capabilityGate = featureGate(manageStatus, mayCreate, 'Create subscriptions and destinations', {
+    loading: grantsLoading,
+  });
   // A system with its own create form contributes it; the Artemis form is only for a system that does not. A
   // system none of whose subscription kinds can be created says so, instead of offering a form that cannot work.
   const createSlot = useClusterSlot('subscriptions.create', clusterId);
@@ -335,7 +336,7 @@ export function SubscriptionsView() {
     (cluster.data?.system && subscriptionKinds.length > 0 && !subscriptionKinds.some((k) => k.verbs.includes('create'))
       ? verbRefusal(cluster.data.system.name, subscriptionKinds[0].label, 'create')
       : undefined);
-  const createGate = createRefusal ? ({ kind: 'blocked', reason: createRefusal } as const) : capabilityGate;
+  const createGate = createRefusal ? null : capabilityGate;
   const one = kafka ? inSentence(groupOnTopic?.label.singular ?? 'Group on topic') : 'subscription';
   const many = kafka ? inSentence(groupOnTopic?.label.plural ?? 'Groups on topics') : 'subscriptions';
   const title = kafka ? (groupOnTopic?.label.plural ?? 'Groups on topics') : 'Subscriptions';
@@ -397,15 +398,15 @@ export function SubscriptionsView() {
           />
         }
         end={
-          mayCreate ? (
-            <CapabilityGate
+          mayCreate && createGate ? (
+            <PermissionGate
               verdict={createGate}
               what={kafka ? 'creating a group on a topic' : 'creating a subscription'}
             >
               <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
                 {createLabel}
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
           ) : undefined
         }
       />

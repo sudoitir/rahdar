@@ -3,8 +3,8 @@ import { Button, Group, NumberInput, Stack, Text, TextInput } from '@mantine/cor
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ApiError } from '../../kernel/api/request.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -85,7 +85,7 @@ function ActionControl({
   const reasonId = useId();
   return (
     <Stack gap="xs" align="flex-start">
-      <CapabilityGate verdict={gate} what={what}>
+      <PermissionGate verdict={gate} what={what}>
         <Button
           type="button"
           variant="default"
@@ -95,7 +95,7 @@ function ActionControl({
         >
           {label}
         </Button>
-      </CapabilityGate>
+      </PermissionGate>
       {reason ? (
         <Text id={reasonId} size="xs">
           {reason}
@@ -415,7 +415,7 @@ function reassignmentColumns(gate: GateVerdict, onCancel: (row: ReassignmentRow)
       header: 'Change',
       accessor: () => '',
       cell: (row) => (
-        <CapabilityGate verdict={gate} what={`cancelling the move of ${where(row)}`}>
+        <PermissionGate verdict={gate} what={`cancelling the move of ${where(row)}`}>
           <Button
             type="button"
             size="compact-xs"
@@ -426,7 +426,7 @@ function reassignmentColumns(gate: GateVerdict, onCancel: (row: ReassignmentRow)
           >
             Cancel move
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ),
       kind: 'status',
       priority: 'essential',

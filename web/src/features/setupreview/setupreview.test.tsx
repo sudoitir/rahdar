@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM } from '../../test/wire.ts';
 import { http, HttpResponse } from 'msw';
 import { Notifications, notifications } from '@mantine/notifications';
@@ -66,8 +67,6 @@ function review(over: Record<string, unknown> = {}) {
   };
 }
 
-const capability = { status: 'AVAILABLE', reason: null, brokerXmlSnippet: null };
-
 /** What the shell itself reads on any cluster screen, plus this view's review. */
 function shell(reviewBody: () => Record<string, unknown>) {
   server.use(
@@ -97,12 +96,7 @@ function shell(reviewBody: () => Record<string, unknown>) {
         description: null,
         topology: { clusterId: CLUSTER, nodes: [], unmanaged: [] },
         health: { clusterId: CLUSTER, level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
-        capabilities: {
-          managementRead: capability,
-          managementWrite: capability,
-          messageIo: capability,
-          notifications: capability,
-        },
+        features: ledger(),
       }),
     ),
   );

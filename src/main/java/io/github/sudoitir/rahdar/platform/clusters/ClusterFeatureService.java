@@ -1,0 +1,247 @@
+package io.github.sudoitir.rahdar.platform.clusters;
+
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
+import io.github.sudoitir.rahdar.kernel.stream.SseHub;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+
+/**
+ * What each cluster can do, assessed once and read everywhere (ADR-0258).
+ *
+ * <p>The replica that owns a cluster assesses it: every {@link #PERIOD} while its scrape runs, and at once when its
+ * duty is acquired, when its connection, nodes or write evidence change, and when a replica says so. The result is
+ * stored, so every replica answers a read from one row, and a page view never calls a broker.
+ *
+ * <p>Two rules keep the console from flickering. A periodic assessment that finds a feature less capable than the
+ * stored ledger holds that finding back until the next one agrees; an event (a refusal, an edit, a release change)
+ * applies at once, and so does anything that makes a feature more capable. An assessment that cannot reach the cluster
+ * keeps what was stored and marks it stale; it never turns what is known into unknown.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class ClusterFeatureService {
+
+    /** How often a periodic assessment runs for a cluster. */
+    static final Duration PERIOD = Duration.ofSeconds(60);
+
+    /** The stream topic a viewer is told on when a cluster's ledger changes. */
+    public static final String TOPIC = "features";
+
+    /** Why an assessment runs. */
+    public enum Cause {
+        PERIODIC,
+        EVENT
+    }
+
+    /**
+     * A cluster's features.
+     *
+     * @param assessedAt when the owner last reached the cluster; null while {@code pending}
+     * @param stale the last attempt could not reach the cluster, so the entries are older than they look
+     * @param pending no assessment has been stored yet: the entries are what is known without asking a broker
+     */
+    public record Ledger(long revision, Instant assessedAt, boolean stale, boolean pending, List<Entry> entries) {
+
+        public Optional<Entry> entry(String id) {
+            return entries.stream().filter(e -> e.id().equals(id)).findFirst();
+        }
+    }
+
+    private final FeatureRegistry registry;
+    private final ClusterFeatureStore store;
+    private final FeatureFactsReader facts;
+    private final ClusterOwnership ownership;
+    private final CapabilityAssessments assessments;
+    private final SseHub hub;
+    private final Clock clock;
+
+    private final Map<UUID, Instant> lastRun = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, FeatureState>> held = new ConcurrentHashMap<>();
+    private final Set<UUID> running = ConcurrentHashMap.newKeySet();
+    /** Clusters that had an event while a pass was running, so one more pass follows it. */
+    private final Set<UUID> again = ConcurrentHashMap.newKeySet();
+
+    /** Every cluster feature the enabled modules declare. */
+    List<ClusterFeatureDef> definitions() {
+        return registry.enabled().stream()
+                .flatMap(d -> d.clusterFeatures().stream())
+                .toList();
+    }
+
+    /** The cluster's ledger: the stored one, or, before the first assessment, what is known without a broker. */
+    public Ledger current(UUID clusterId) {
+        Optional<Stored> stored = store.load(clusterId);
+        if (stored.isPresent()) {
+            Stored s = stored.get();
+            return new Ledger(s.revision(), s.assessedAt(), s.stale(), false, s.entries());
+        }
+        List<Entry> entries = FeatureLedger.evaluate(definitions(), facts.quiet(clusterId));
+        return new Ledger(store.revisionOf(entries), null, false, true, entries);
+    }
+
+    /**
+     * Refuses a request that acts through a feature the cluster cannot do: 409 with the reason when it is unavailable,
+     * not found when it cannot exist on the system. Unknown passes, and so does a feature nobody declared.
+     */
+    public void require(UUID clusterId, String featureId) {
+        require(clusterId, featureId, true);
+    }
+
+    /**
+     * As {@link #require(UUID, String)}; a caller who may not see the cluster's details ({@code detailed} false) is told
+     * that the feature is unavailable, without the reason, which is what the ledger shows such a caller too.
+     */
+    public void require(UUID clusterId, String featureId, boolean detailed) {
+        Optional<Entry> entry;
+        try {
+            entry = current(clusterId).entry(featureId);
+        } catch (RuntimeException e) {
+            // What the cluster can do could not be read: the request is not refused for it. The broker has the last
+            // word.
+            log.debug("The feature {} of cluster {} could not be checked: {}", featureId, clusterId, e.toString());
+            return;
+        }
+        if (entry.isEmpty()) {
+            return;
+        }
+        Entry e = entry.get();
+        if (e.state() == FeatureState.NOT_APPLICABLE) {
+            throw new NotFoundException(e.label(), clusterId);
+        }
+        if (e.state() == FeatureState.UNAVAILABLE) {
+            throw new ConflictException(
+                    "feature-unavailable",
+                    e.label() + " is not available on this cluster." + (detailed ? " " + e.reason() : ""));
+        }
+    }
+
+    /** Runs a periodic assessment when this replica owns the cluster and the last one is older than {@link #PERIOD}. */
+    public void tick(UUID clusterId) {
+        Instant last = lastRun.get(clusterId);
+        if (last == null || clock.instant().isAfter(last.plus(PERIOD))) {
+            assess(clusterId, Cause.PERIODIC);
+        }
+    }
+
+    /** Assesses the cluster and stores the result, if this replica owns it and no other pass is running. */
+    public void assess(UUID clusterId, Cause cause) {
+        if (!ownership.owns(clusterId)) {
+            return;
+        }
+        if (!running.add(clusterId)) {
+            // An assessment is under way, and what it reads may predate this event: run once more when it ends.
+            if (cause != Cause.PERIODIC) {
+                again.add(clusterId);
+            }
+            return;
+        }
+        try {
+            lastRun.put(clusterId, clock.instant());
+            FeatureFactsReader.Read read = facts.live(clusterId);
+            Optional<Stored> before = store.load(clusterId);
+            if (!read.reached() && before.isPresent()) {
+                if (store.markStale(clusterId)) {
+                    hub.publish(clusterId, TOPIC);
+                }
+                return;
+            }
+            List<Entry> next = FeatureLedger.evaluate(definitions(), read.facts());
+            List<Entry> applied =
+                    before.isPresent() ? settle(clusterId, before.get().entries(), next, cause) : next;
+            boolean changed = store.save(clusterId, applied, clock.instant());
+            if (!read.reached()) {
+                store.markStale(clusterId);
+            }
+            if (changed) {
+                hub.publish(clusterId, TOPIC);
+            }
+        } catch (RuntimeException e) {
+            log.warn("The feature ledger of cluster {} could not be assessed: {}", clusterId, e.toString());
+            if (store.markStale(clusterId)) {
+                hub.publish(clusterId, TOPIC);
+            }
+        } finally {
+            running.remove(clusterId);
+            if (again.remove(clusterId)) {
+                assess(clusterId, Cause.EVENT);
+            }
+        }
+    }
+
+    /**
+     * A periodic assessment that finds a feature less capable holds it back until the next one finds the same; an event
+     * and anything more capable apply at once.
+     */
+    private List<Entry> settle(UUID clusterId, List<Entry> before, List<Entry> next, Cause cause) {
+        Map<String, Entry> was = new HashMap<>();
+        before.forEach(e -> was.put(e.id(), e));
+        Map<String, FeatureState> holds = held.computeIfAbsent(clusterId, id -> new ConcurrentHashMap<>());
+        List<Entry> out = new ArrayList<>();
+        for (Entry n : next) {
+            Entry p = was.get(n.id());
+            if (cause == Cause.PERIODIC && p != null && rank(n.state()) < rank(p.state())) {
+                if (holds.get(n.id()) == n.state()) {
+                    holds.remove(n.id());
+                    out.add(n);
+                } else {
+                    holds.put(n.id(), n.state());
+                    out.add(p);
+                }
+            } else {
+                holds.remove(n.id());
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
+    private static int rank(FeatureState state) {
+        return switch (state) {
+            case AVAILABLE -> 3;
+            case UNKNOWN -> 2;
+            case UNAVAILABLE, NOT_APPLICABLE -> 1;
+        };
+    }
+
+    @EventListener
+    void onDutyAcquired(ClusterDutyAcquired acquired) {
+        Thread.startVirtualThread(() -> assess(acquired.clusterId(), Cause.EVENT));
+    }
+
+    /** What a cluster can do may have changed: its connection, nodes or write evidence were edited. */
+    @EventListener(condition = "#signal.kind() == 'capability-assessment'")
+    void onChanged(ReplicaSignal signal) {
+        UUID clusterId = UUID.fromString(signal.key());
+        Thread.startVirtualThread(() -> {
+            assessments.drop(clusterId);
+            assess(clusterId, Cause.EVENT);
+        });
+    }
+
+    @EventListener
+    void onDutyReleased(ClusterDutyReleased released) {
+        lastRun.remove(released.clusterId());
+        held.remove(released.clusterId());
+    }
+}

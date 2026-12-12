@@ -6,7 +6,6 @@ import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews;
 import io.modelcontextprotocol.spec.McpSchema;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -114,35 +113,20 @@ public class McpCatalogResources {
     }
 
     /**
-     * Per non-negotiable #5, a capability the connection cannot reach comes back
-     * <em>named</em>, with the exact change that would enable it. A
-     * silently absent capability would leave a model concluding the product cannot
-     * do something, when the truth is that this broker is not configured for it.
+     * Per non-negotiable #5, a feature the cluster cannot do comes back <em>named</em>, with the reason and the change
+     * that would enable it. A silently absent feature would leave a model concluding the product cannot do something,
+     * when the truth is that this broker is not configured for it (ADR-0258).
      */
     @McpResource(
-            uri = "cluster://{clusterId}/capabilities",
-            name = "Cluster capabilities",
-            description = "Which operations this cluster's connection supports, and the change "
-                    + "(broker.xml on Artemis, a command on Kafka) that enables any it does not.",
+            uri = "cluster://{clusterId}/features",
+            name = "Cluster features",
+            description =
+                    "What this cluster can do, feature by feature: its state, why, and the change "
+                            + "(a broker version, a setting, a broker plugin, the account's rights) that enables any it cannot.",
             mimeType = "application/json")
-    public McpSchema.ReadResourceResult capabilities(String clusterId) {
+    public McpSchema.ReadResourceResult features(String clusterId) {
         UUID id = McpArgs.uuid("clusterId", clusterId);
-        ClusterViews.CapabilitiesView c = clusters.capabilities(id);
-        List<McpViews.CapabilityEntry> entries = new ArrayList<>();
-        entries.add(entry("managementRead", c.managementRead()));
-        entries.add(entry("managementWrite", c.managementWrite()));
-        entries.add(entry("notifications", c.notifications()));
-        entries.add(entry("messageIo", c.messageIo()));
-        entries.add(entry("slowConsumerDetection", c.slowConsumerDetection()));
-        c.findings().stream()
-                .filter(f -> !f.applicable())
-                .forEach(f -> entries.add(
-                        new McpViews.CapabilityEntry(f.capability(), f.status(), f.reason(), f.snippet(), false)));
-        return json("cluster://" + clusterId + "/capabilities", entries);
-    }
-
-    private static McpViews.CapabilityEntry entry(String name, ClusterViews.CapabilityView v) {
-        return new McpViews.CapabilityEntry(name, v.status(), v.reason(), v.brokerXmlSnippet(), true);
+        return json("cluster://" + clusterId + "/features", clusters.features(id));
     }
 
     private static RahdarPrincipal principal() {

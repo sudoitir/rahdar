@@ -1,4 +1,5 @@
 import { subscriptionIdentity } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
@@ -75,7 +76,7 @@ function serve() {
       }),
     ),
     http.get('*/api/v1/clusters/c1', () =>
-      HttpResponse.json({ id: 'c1', name: 'c1', topology: { nodes: [] }, capabilities: {} }),
+      HttpResponse.json({ id: 'c1', name: 'c1', topology: { nodes: [] }, features: ledger() }),
     ),
   );
 }

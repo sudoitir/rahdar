@@ -8,7 +8,7 @@ import { holdButton } from '../../test/hold.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { KAFKA_SYSTEM } from '../../test/wire.ts';
-import { CapabilitiesSection, ConnectionSection } from './ClusterSettings.tsx';
+import { ConnectionSection } from './ClusterSettings.tsx';
 
 const CLUSTER = '22222222-2222-2222-2222-222222222222';
 
@@ -117,41 +117,7 @@ describe('ConnectionSection of a Kafka cluster', () => {
   });
 });
 
-describe('CapabilitiesSection of a Kafka cluster', () => {
-  it('speaks of the connection, not of Jolokia or broker.xml', async () => {
-    kafkaCluster();
-    server.use(
-      http.get('*/api/v1/clusters/:id', () =>
-        HttpResponse.json({
-          id: CLUSTER,
-          name: 'events',
-          system: KAFKA_SYSTEM,
-          capabilities: {
-            managementRead: { status: 'AVAILABLE', reason: 'The account may describe the cluster.' },
-            managementWrite: { status: 'AVAILABLE', reason: 'ok' },
-            notifications: { status: 'UNAVAILABLE', reason: 'Kafka has no broker events.' },
-            messageIo: { status: 'AVAILABLE', reason: 'ok' },
-            slowConsumerDetection: { status: 'AVAILABLE', reason: 'ok' },
-            versionGates: [],
-            findings: [
-              { capability: 'Describe the cluster', status: 'AVAILABLE', reason: 'ok' },
-              {
-                capability: 'Read consumer group offsets',
-                status: 'UNAVAILABLE',
-                reason: 'The account may not describe groups.',
-              },
-            ],
-          },
-        }),
-      ),
-    );
-    renderWithProviders(<CapabilitiesSection clusterId={CLUSTER} />);
-    expect(await screen.findByText('Read consumer group offsets')).toBeInTheDocument();
-    expect(screen.getByText('Describe the cluster')).toBeInTheDocument();
-    expect(screen.queryByText('Live events')).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Jolokia|broker\.xml/);
-  });
-
+describe('the connection section of a Kafka cluster', () => {
   it('asks for the registry kind when a URL is stored without one, and clears that once the kind matches', async () => {
     server.use(
       http.get('*/api/v1/clusters/:id', () =>

@@ -3,7 +3,7 @@ import { Button, Text, TextInput } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -114,11 +114,11 @@ function TeamList({ search, onCreated }: Readonly<{ search: TeamsSearch; onCreat
   }
 
   const create = (
-    <CapabilityGate verdict={verdict('Creating a team')} what="creating a team">
+    <PermissionGate verdict={verdict('Creating a team')} what="creating a team">
       <Button disabled={!userAdmin} onClick={() => setNaming('new')}>
         New team
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 
   let empty;

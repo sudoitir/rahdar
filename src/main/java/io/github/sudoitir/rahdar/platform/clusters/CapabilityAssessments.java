@@ -41,7 +41,8 @@ import org.springframework.stereotype.Component;
 public class CapabilityAssessments {
 
     static final Duration TTL = Duration.ofSeconds(15);
-    private static final String SIGNAL = "capability-assessment";
+    /** The signal that drops a cluster's cached assessment on every replica and has its owner assess its features. */
+    static final String SIGNAL = "capability-assessment";
 
     /** An assessment, or the reason there is none. */
     public record Outcome(BrokerCapabilities capabilities, BrokerConnectionException failure) {
@@ -57,7 +58,7 @@ public class CapabilityAssessments {
     private final BrokerNodeRepository nodes;
     private final BrokerGateway gateway;
     private final BrokerCapabilityProbe probe;
-    private final CapabilityLedger ledger;
+    private final WriteEvidence ledger;
     private final BrokerNotifications coreSubscriptions;
     private final RahdarBus bus;
 
@@ -67,7 +68,7 @@ public class CapabilityAssessments {
             BrokerNodeRepository nodes,
             BrokerGateway gateway,
             BrokerCapabilityProbe probe,
-            CapabilityLedger ledger,
+            WriteEvidence ledger,
             BrokerNotifications coreSubscriptions,
             RahdarBus bus) {
         this.nodes = nodes;
@@ -94,6 +95,11 @@ public class CapabilityAssessments {
             }
             throw e;
         }
+    }
+
+    /** Drops this replica's entry for the cluster, with no signal. */
+    void drop(UUID clusterId) {
+        cache.synchronous().invalidate(clusterId);
     }
 
     /** Drops the cluster's entry on every replica; call when its nodes or credentials change. */

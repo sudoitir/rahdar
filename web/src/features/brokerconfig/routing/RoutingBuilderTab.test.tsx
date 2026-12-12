@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../../test/features.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM } from '../../../test/wire.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -16,8 +17,6 @@ import { paged } from '../../../kernel/api/paging.ts';
  * contributed by brokerconfig through the `routes.tabs` slot, so it is driven through the real
  * router and the composed feature list rather than rendered on its own.
  */
-
-const capability = { status: 'AVAILABLE', reason: null, brokerXmlSnippet: null };
 
 /** What the shell itself reads on any cluster screen, plus the Routing listings. */
 function shell() {
@@ -44,12 +43,7 @@ function shell() {
         description: null,
         topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
         health: { clusterId: 'c1', level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
-        capabilities: {
-          managementRead: capability,
-          managementWrite: capability,
-          messageIo: capability,
-          notifications: capability,
-        },
+        features: ledger(),
       }),
     ),
   ];

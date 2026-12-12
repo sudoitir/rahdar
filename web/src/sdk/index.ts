@@ -105,8 +105,17 @@ export {
   type SubscriptionTarget,
 } from '../kernel/actions/types.ts';
 export { ActionMenuItem } from '../ui/ActionMenuItem.tsx';
-export { CapabilityGate } from '../ui/CapabilityGate.tsx';
-export { gateFor, type GateScope, type GateVerdict } from '../ui/capabilityGate.ts';
+export { PermissionGate } from '../ui/PermissionGate.tsx';
+export { permissionGate, type GateOptions, type GateScope, type GateVerdict } from '../ui/permissionGate.ts';
+export { featureGate } from '../kernel/auth/featureGate.ts';
+export {
+  featureStatus,
+  useClusterFeature,
+  type FeatureEntry,
+  type FeatureState,
+  type FeatureStatus,
+} from '../kernel/shell/useClusterFeature.ts';
+export { RemedyBlock } from '../ui/RemedyBlock.tsx';
 export { useMe } from '../kernel/auth/api.ts';
 export { CodeEditor, type CodeDiagnostic, type CodeEditorProps } from '../ui/CodeEditor.tsx';
 export { HoldToConfirm } from '../ui/HoldToConfirm.tsx';

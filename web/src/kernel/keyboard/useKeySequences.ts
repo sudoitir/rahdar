@@ -4,7 +4,8 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { FEATURE_IDS, type EstateNavContribution, type NavContribution } from '../feature.ts';
 import { KERNEL_ESTATE_NAV } from '../nav/estateNav.ts';
 import { useFeatures } from '../features.ts';
-import { offeredOn } from '../registry.ts';
+import { featureStatus, supportedFeaturesLink, type ClusterFeatures } from '../shell/useClusterFeature.ts';
+import { notify } from '../../ui/notify.ts';
 import { useClusterKinds } from '../shell/useClusterSystem.ts';
 import { focusFilter } from './filterShortcut.ts';
 import { ignoredForShortcuts, latinKey } from './keys.ts';
@@ -17,19 +18,14 @@ const BUILT_IN = new Set<string>(FEATURE_IDS);
 
 /**
  * The views that have a `g` letter: built-in views only — a plugin's letter is ignored, so a plugin
- * can never take a letter an operator already relies on (ADR-0109). A system-only view has no letter on a
- * cluster known to run another system; while the system is not known the letter is offered.
+ * can never take a letter an operator already relies on (ADR-0109). A letter whose view the cluster cannot do still
+ * answers, with why it is off here (ADR-0258), so it never goes to a page that is not there.
  */
-export function viewHotkeys(
-  features: { id: string; nav?: NavContribution[] }[],
-  systemId?: string,
-  classes?: readonly string[],
-): Map<string, NavContribution> {
+export function viewHotkeys(features: { id: string; nav?: NavContribution[] }[]): Map<string, NavContribution> {
   const out = new Map<string, NavContribution>();
   for (const feature of features) {
     if (!BUILT_IN.has(feature.id)) continue;
     for (const item of feature.nav ?? []) {
-      if (systemId && !offeredOn(item, systemId, classes)) continue;
       if (item.hotkey && !out.has(item.hotkey)) out.set(item.hotkey, item);
     }
   }
@@ -63,11 +59,24 @@ function sequenceTarget(
   cluster: string | undefined,
   hotkeys: Map<string, NavContribution>,
   estateKeys: Map<string, EstateNavContribution>,
+  ledger: ClusterFeatures | undefined,
+  open: (to: string) => void,
 ): string | undefined {
   if (key === ESTATE_KEY) return '/';
   if (cluster) {
     const item = hotkeys.get(key);
-    return item ? `/clusters/${cluster}/${item.path}` : undefined;
+    if (!item) return undefined;
+    const status = featureStatus(ledger, item.feature);
+    if (status.known && !status.visible) {
+      // The view is not there on this cluster: say why, and where to read how to turn it on.
+      notify.unavailable({
+        subject: item.label,
+        reason: status.entry?.reason ?? '',
+        onSeeWhy: () => open(supportedFeaturesLink(cluster, item.feature)),
+      });
+      return undefined;
+    }
+    return `/clusters/${cluster}/${item.path}`;
   }
   const page = estateKeys.get(key);
   return page ? `/${page.path}` : undefined;
@@ -85,22 +94,21 @@ export function useKeySequences() {
   const { clusterId } = useParams({ strict: false }) as { clusterId?: string };
   const features = useFeatures();
   const cluster = useClusterKinds(clusterId);
-  const systemId = cluster?.system?.id;
-  const classes = cluster?.kinds?.map((k) => k.resourceClass);
+  const ledger = cluster?.features;
   const pendingUntil = useRef(0);
   const estate = estateHotkeys(features);
-  const state = useRef({ navigate, clusterId, hotkeys: viewHotkeys(features, systemId, classes), estate });
-  state.current = { navigate, clusterId, hotkeys: viewHotkeys(features, systemId, classes), estate };
+  const state = useRef({ navigate, clusterId, hotkeys: viewHotkeys(features), estate, ledger });
+  state.current = { navigate, clusterId, hotkeys: viewHotkeys(features), estate, ledger };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!singleKeyShortcutsEnabled() || ignoredForShortcuts(event)) return;
       const key = latinKey(event);
-      const { navigate: go, clusterId: cluster, hotkeys, estate: estateKeys } = state.current;
+      const { navigate: go, clusterId: cluster, hotkeys, estate: estateKeys, ledger: features } = state.current;
 
       if (performance.now() < pendingUntil.current) {
         pendingUntil.current = 0;
-        const to = sequenceTarget(key, cluster, hotkeys, estateKeys);
+        const to = sequenceTarget(key, cluster, hotkeys, estateKeys, features, (path) => void go({ to: path }));
         if (to) {
           event.preventDefault();
           void go({ to });

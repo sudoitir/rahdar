@@ -1,11 +1,14 @@
 import { useState } from 'react';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button } from '@mantine/core';
 
 import { useCluster } from '../clusters/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { SlotProps } from '../../kernel/slots.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { endpointsOf, serving } from './nodes.ts';
 import { TransferDialog } from './TransferDialog.tsx';
 
@@ -36,30 +39,30 @@ export function TransferActions({
 
   // Either mode will do here; the dialog gates each one on its own permission.
   const transferGate = withSelection(
-    gateFor(
+    permissionGate(
       canAnywhere('message:move', clusterId) || canAnywhere('message:read', clusterId),
       'Browse messages',
-      undefined,
-      pending,
+      { loading: pending },
     ),
     total,
   );
   const live = endpointsOf(cluster.data?.topology).filter(serving).length;
-  const moveGate = gateFor(
-    canAnywhere('message:move', clusterId),
-    'Move or retry messages',
-    cluster.data?.capabilities.managementWrite,
-    pending,
-  );
-  const redistributeGate = withSelection(
-    moveGate.kind === 'allowed' && cluster.data && live < 2
-      ? {
-          kind: 'blocked',
-          reason: `This cluster has ${live === 1 ? 'one live node' : 'no live node'}, so there is no other node to redistribute to.`,
-        }
-      : moveGate,
-    total,
-  );
+  const moveStatus = featureStatus(cluster.data?.features, FEATURE.messagesMove);
+  const moveGate = featureGate(moveStatus, canAnywhere('message:move', clusterId), 'Move or retry messages', {
+    loading: pending,
+  });
+  const redistributeGate =
+    moveGate === null
+      ? null
+      : withSelection(
+          moveGate.kind === 'allowed' && cluster.data && live < 2
+            ? {
+                kind: 'blocked',
+                reason: `This cluster has ${live === 1 ? 'one live node' : 'no live node'}, so there is no other node to redistribute to.`,
+              }
+            : moveGate,
+          total,
+        );
 
   const dialog = (redistribute: boolean) => (
     <TransferDialog
@@ -77,7 +80,7 @@ export function TransferActions({
 
   return (
     <>
-      <CapabilityGate verdict={transferGate} what="transferring these messages">
+      <PermissionGate verdict={transferGate} what="transferring these messages">
         <Button
           size="xs"
           variant="light"
@@ -86,17 +89,19 @@ export function TransferActions({
         >
           Transfer…
         </Button>
-      </CapabilityGate>
-      <CapabilityGate verdict={redistributeGate} what="redistributing these messages">
-        <Button
-          size="xs"
-          variant="light"
-          disabled={redistributeGate.kind === 'blocked'}
-          onClick={() => setOpened('redistribute')}
-        >
-          Redistribute to node…
-        </Button>
-      </CapabilityGate>
+      </PermissionGate>
+      {redistributeGate ? (
+        <PermissionGate verdict={redistributeGate} what="redistributing these messages">
+          <Button
+            size="xs"
+            variant="light"
+            disabled={redistributeGate.kind === 'blocked'}
+            onClick={() => setOpened('redistribute')}
+          >
+            Redistribute to node…
+          </Button>
+        </PermissionGate>
+      ) : null}
       {dialog(false)}
       {dialog(true)}
     </>

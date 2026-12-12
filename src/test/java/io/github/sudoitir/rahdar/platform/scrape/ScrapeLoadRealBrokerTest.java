@@ -70,9 +70,6 @@ class ScrapeLoadRealBrokerTest extends PostgresIntegrationTest {
     MetricSampleWriter samples;
 
     @Autowired
-    ApplicationEventPublisher events;
-
-    @Autowired
     MeterRegistry meters;
 
     private final String name = "scrape-load-" + UUID.randomUUID().toString().substring(0, 8);
@@ -105,7 +102,10 @@ class ScrapeLoadRealBrokerTest extends PostgresIntegrationTest {
                 samples,
                 new StreamSignals(mock(SseHub.class)),
                 mock(BrokerNotifications.class),
-                events,
+                // What this test counts is the scrape's own reads; the feature assessment that a tier A completion
+                // would start reads
+                // the broker too, and has its own tests.
+                mock(ApplicationEventPublisher.class),
                 List.of(),
                 mock(BrokerSystems.class),
                 mock(DiscoveryReads.class));

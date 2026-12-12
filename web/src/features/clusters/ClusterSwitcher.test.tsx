@@ -32,8 +32,8 @@ function cluster(id: string, name: string, over: Partial<ClusterSummary> = {}): 
     environmentId: null,
     system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
     kinds: [],
-    views: [],
     ...over,
+    features: over.features ?? {},
   };
 }
 
@@ -216,8 +216,14 @@ describe('ClusterSwitcher', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
-  it("falls back to a cluster's home when its system lacks the system-only view being kept", async () => {
-    mockApi([cluster('c1', 'prod-emea'), cluster('c5', 'other-one', { system: { id: 'other', name: 'Other' } })]);
+  it("falls back to a cluster's home when its ledger says the view being kept does not apply", async () => {
+    mockApi([
+      cluster('c1', 'prod-emea'),
+      cluster('c5', 'other-one', {
+        system: { id: 'other', name: 'Other' },
+        features: { 'artemis.configuration': 'NOT_APPLICABLE' },
+      }),
+    ]);
     const user = userEvent.setup();
     const { router } = renderAppAt('/clusters/c1/artemis/configuration', [ARTEMIS_ONLY]);
     await user.click(await screen.findByRole('button', { name: /prod-emea/ }));

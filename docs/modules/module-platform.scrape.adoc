@@ -33,6 +33,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
+* `i.g.s.r.p.c.ClusterFeatureService` (in Clusters)
 * `i.g.s.r.k.l.partition.PartitionDrops` (in Data lifecycle)
 * `i.g.s.r.k.c.PartitionProvisioner` (in Core)
 * `i.g.s.r.k.s.SettingsService` (in Settings)
@@ -44,6 +45,7 @@ _Others_
 * `i.g.s.r.k.s.SseHub` (in Event stream)
 |Events listened to
 |* `i.g.s.r.p.s.ScrapeTierCompleted` 
+* `i.g.s.r.p.s.ScrapeTierCompleted` 
 * `i.g.s.r.p.c.ClusterDutyAcquired` 
 * `i.g.s.r.p.c.ClusterDutyReleased` 
 |===

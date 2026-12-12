@@ -49,8 +49,9 @@ fresh journal and it gets its own.
 ## Capability gating
 
 If an Artemis capability is missing (the Core client is not reachable, or a management operation is not exposed),
-Rahdar tells you which one and shows the exact `broker.xml` snippet that enables it, rather than hiding the
-feature. A capability that has not been established yet leaves the control enabled, with the uncertainty stated.
+the screens that need it are not shown. The cluster's Settings, under **Supported features**, lists each one with the
+reason and the exact `broker.xml` snippet that enables it. A capability that has not been established yet leaves the
+control enabled, with the uncertainty stated.
 
 Artemis applies the single most specific `security-setting` to an address, so a snippet restates every permission
 the feature needs. For example, notifications on `activemq.notifications` need all three of these:

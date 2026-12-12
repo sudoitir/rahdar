@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Stack, Text } from '@mantine/core';
 import { useParams, useSearch } from '@tanstack/react-router';
 
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import type { ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -42,7 +43,7 @@ function shovelColumns(gate: GateVerdict, onDelete: (s: Shovel) => void): Column
             {STATIC_SHOVEL_REASON}
           </Text>
         ) : (
-          <CapabilityGate verdict={gate} what="deleting a shovel">
+          <PermissionGate verdict={gate} what="deleting a shovel">
             <Button
               size="compact-xs"
               variant="subtle"
@@ -52,7 +53,7 @@ function shovelColumns(gate: GateVerdict, onDelete: (s: Shovel) => void): Column
             >
               Delete
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         ),
       kind: 'text',
       wrap: true,
@@ -70,64 +71,48 @@ const LINK_COLUMNS: Column<FederationLink>[] = [
   { id: 'source', header: 'Reads from', accessor: (l) => l.source, kind: 'code', priority: 'low' },
 ];
 
-/** What the section shows when its plugin is missing: the remedy, not an empty list. */
-function Unavailable({ what, remedy }: Readonly<{ what: string; remedy?: string | null }>) {
-  return (
-    <Notice tone="info" title={`${what} are not available on this cluster`}>
-      {remedy ?? `Enable the ${what.toLowerCase()} plugin on every node to list them here.`}
-    </Notice>
-  );
-}
-
 type ShovelsQuery = ReturnType<typeof useShovels>;
 type LinksQuery = ReturnType<typeof useFederationLinks>;
 
 /** The shovels table, or what to enable when their plugin is missing. */
 function ShovelsSection({ shovels, columns }: Readonly<{ shovels: ShovelsQuery; columns: Column<Shovel>[] }>) {
-  const first = shovels.data?.pages[0];
   const rows = shovels.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <Section title="Shovels">
-      {first && !first.available ? (
-        <Unavailable what="Shovels" remedy={first.remedy} />
-      ) : (
-        <Stack gap="sm">
-          <DataTable
-            variant="static"
-            label="Shovels"
-            storageKey="rabbitmq.shovels"
-            columns={columns}
-            data={rows}
-            rowKey={(s) => s.id}
-            height={{ maxRows: 12 }}
-            loading={shovels.isPending}
-            error={
-              shovels.isError ? <ErrorState error={shovels.error} onRetry={() => void shovels.refetch()} /> : undefined
-            }
-            empty={
-              <EmptyState
-                kind="empty"
-                title="No shovels"
-                description="A shovel reads messages from one queue or exchange and writes them to another."
-              />
-            }
-          />
-          {shovels.hasNextPage ? (
-            <Button size="xs" variant="default" onClick={() => void shovels.fetchNextPage()}>
-              Load more shovels
-            </Button>
-          ) : null}
-        </Stack>
-      )}
+      <Stack gap="sm">
+        <DataTable
+          variant="static"
+          label="Shovels"
+          storageKey="rabbitmq.shovels"
+          columns={columns}
+          data={rows}
+          rowKey={(s) => s.id}
+          height={{ maxRows: 12 }}
+          loading={shovels.isPending}
+          error={
+            shovels.isError ? <ErrorState error={shovels.error} onRetry={() => void shovels.refetch()} /> : undefined
+          }
+          empty={
+            <EmptyState
+              kind="empty"
+              title="No shovels"
+              description="A shovel reads messages from one queue or exchange and writes them to another."
+            />
+          }
+        />
+        {shovels.hasNextPage ? (
+          <Button size="xs" variant="default" onClick={() => void shovels.fetchNextPage()}>
+            Load more shovels
+          </Button>
+        ) : null}
+      </Stack>
     </Section>
   );
 }
 
 /** The body of the federation section: the remedy, the loading frame, or the table. */
 function FederationBody({ links }: Readonly<{ links: LinksQuery }>) {
-  const first = links.data?.pages[0];
   const rows = links.data?.pages.flatMap((p) => p.items) ?? [];
-  if (first && !first.available) return <Unavailable what="Federation links" remedy={first.remedy} />;
   if (links.isPending) return <LoadingState label="Loading the federation links" blockSize="6rem" />;
   return (
     <DataTable
@@ -160,6 +145,10 @@ export function LinksView() {
   const shovels = useShovels(clusterId, search);
   const links = useFederationLinks(clusterId, search);
   const gate = useWriteGate(clusterId, 'route:write', 'Change shovels');
+  // Each lives in a broker plugin; a section whose plugin is not enabled is not shown, and Supported features says
+  // what to enable.
+  const shovelsOffered = useClusterFeature(clusterId, FEATURE.rabbitmqShovels).visible;
+  const federationOffered = useClusterFeature(clusterId, FEATURE.rabbitmqFederation).visible;
   const remove = useChange<Shovel>(clusterId, (s) => op(clusterId, 'DELETE', `shovels/${encodeURIComponent(s.id)}`));
   const { start: startRemove } = remove;
   const cols = useMemo(() => shovelColumns(gate, startRemove), [gate, startRemove]);
@@ -172,13 +161,13 @@ export function LinksView() {
         description="The links that move messages between brokers and between virtual hosts."
       />
       <FilterBar label="Link filters" fields={[{ name: 'vhost', label: 'Virtual host' }]} />
-      <ShovelsSection shovels={shovels} columns={cols} />
+      {shovelsOffered ? <ShovelsSection shovels={shovels} columns={cols} /> : null}
       {/* Below the shovels, shown once they have settled: its own loading rows would otherwise move when the shovels above shrink. */}
-      {shovels.isPending ? null : (
+      {federationOffered && (!shovelsOffered || !shovels.isPending) ? (
         <Section title="Federation links">
           <FederationBody links={links} />
         </Section>
-      )}
+      ) : null}
       <ChangeDialog
         change={remove}
         title="Delete a shovel"

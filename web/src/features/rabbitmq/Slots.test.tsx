@@ -32,7 +32,7 @@ const PREVIEW = {
 
 describe('the feature', () => {
   it('has every entry and contribution is for RabbitMQ only', () => {
-    expect(rabbitmqFeature.nav?.every((n) => n.system === 'rabbitmq')).toBe(true);
+    expect(rabbitmqFeature.nav?.every((n) => n.feature?.startsWith('rabbitmq.'))).toBe(true);
     expect(rabbitmqFeature.nav?.map((n) => n.path)).toEqual([
       'rabbitmq/bindings',
       'rabbitmq/links',
@@ -42,7 +42,7 @@ describe('the feature', () => {
     ]);
     const slots = Object.values(rabbitmqFeature.slots ?? {}).flat();
     expect(slots).toHaveLength(5);
-    expect(slots.every((s) => s.system === 'rabbitmq')).toBe(true);
+    expect(slots.every((s) => s.feature === 'system.rabbitmq')).toBe(true);
   });
 });
 

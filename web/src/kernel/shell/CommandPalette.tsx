@@ -9,6 +9,7 @@ import { useCan } from '../auth/useCan.ts';
 import type { ModuleId, PaletteSource } from '../feature.ts';
 import { useFeatures } from '../features.ts';
 import { useClusterKinds } from './useClusterSystem.ts';
+import { featureStatus, supportedFeaturesLink } from './useClusterFeature.ts';
 import { navGroups } from '../registry.ts';
 import { estateAccess, estateNavGroups } from '../nav/estateNav.ts';
 import { densityToggleLabel, useDensity } from '../../ui/table/density.ts';
@@ -61,9 +62,7 @@ export function CommandPalette() {
   const [density, setDensity] = useDensity();
   const features = useFeatures();
   const cluster = useClusterKinds(clusterId);
-  const systemId = cluster?.system?.id;
-  const classes = useMemo(() => cluster?.kinds?.map((k) => k.resourceClass), [cluster?.kinds]);
-  const views = cluster?.views;
+  const ledger = cluster?.features;
   const { can, canAnywhere, loading: grantsLoading } = useCan();
   const [query, setQuery] = useState('');
   const [debounced] = useDebouncedValue(query.trim(), 200);
@@ -143,7 +142,7 @@ export function CommandPalette() {
 
     // The views under the rail's own groups, so a view is found where the rail shows it.
     if (clusterId) {
-      for (const navGroup of navGroups(features, systemId, classes, views)) {
+      for (const navGroup of navGroups(features, ledger)) {
         out.push({
           group: navGroup.label,
           actions: navGroup.items.map((item): SpotlightActionData => {
@@ -161,6 +160,30 @@ export function CommandPalette() {
       }
     }
 
+    // A search that names a feature this cluster cannot do says why it is off here, and where to read how to turn
+    // it on, rather than finding nothing (ADR-0258).
+    if (clusterId && debounced.length >= 2) {
+      const wanted = debounced.toLowerCase();
+      const hidden = features
+        .flatMap((feature) => feature.nav ?? [])
+        .filter((item) => item.feature && !featureStatus(ledger, item.feature).visible)
+        .filter((item) => item.label.toLowerCase().includes(wanted));
+      if (hidden.length > 0) {
+        out.push({
+          group: 'Not on this cluster',
+          actions: hidden.map((item): SpotlightActionData => {
+            const entry = featureStatus(ledger, item.feature).entry;
+            return {
+              id: `hidden-${item.path}`,
+              label: item.label,
+              description: `${entry?.state === 'NOT_APPLICABLE' ? 'Not on this kind of cluster' : 'Not available'}: ${entry?.reason ?? ''}`,
+              onClick: () => navigate({ to: supportedFeaturesLink(clusterId, item.feature) }),
+            };
+          }),
+        });
+      }
+    }
+
     // In composition order, and only for features still enabled.
     for (const feature of features) out.push(...(contributed[feature.id] ?? []));
     return out;
@@ -172,9 +195,8 @@ export function CommandPalette() {
     density,
     setDensity,
     features,
-    systemId,
-    classes,
-    views,
+    ledger,
+    debounced,
     contributed,
     recents,
     can,

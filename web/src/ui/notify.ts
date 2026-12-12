@@ -183,6 +183,37 @@ export const notify = {
     return notify.failed(failure);
   },
 
+  /**
+   * A feature the cluster cannot do was asked for, by a shortcut. It is not an error: it says so, why, and offers the
+   * place that lists the reason and how to turn it on (ADR-0258).
+   */
+  unavailable({ subject, reason, onSeeWhy }: Readonly<{ subject: string; reason: string; onSeeWhy: () => void }>) {
+    return notifications.show({
+      message: createElement(
+        'span',
+        null,
+        `${subject} is not available on this cluster. ${reason} `,
+        createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: onSeeWhy,
+            style: {
+              all: 'unset',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              fontSize: 'var(--mantine-font-size-sm)',
+            },
+          },
+          'See why',
+        ),
+      ),
+      autoClose: SUCCEEDED_MS,
+      role: POLITE,
+      style: tone('--as-accent'),
+    });
+  },
+
   /** Closes a toast by the id one of the outcomes returned. */
   dismiss(id: string) {
     notifications.hide(id);

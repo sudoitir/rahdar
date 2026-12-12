@@ -8,7 +8,7 @@ import type { NavGroupId } from './nav/groups.ts';
 import type { SlotContributions } from './slots.ts';
 
 /** The extension contract version, shared with the backend's `Contract.VERSION` (ADR-0070). */
-export const CONTRACT = 20;
+export const CONTRACT = 21;
 
 /** The module ids the backend manifest reports. A frontend feature uses the same id as its backend module. */
 export const FEATURE_IDS = [
@@ -83,22 +83,11 @@ export interface NavContribution {
   /** The view's path below `/clusters/$clusterId/`. */
   path: string;
   /**
-   * The id of the broker system the view is for (`artemis`). Without it the view applies to every system; with
-   * it, the navigation lists the view only for a cluster that runs that system, and its route is under
-   * `/clusters/$clusterId/<system>/`, which another system's cluster answers with the not-found page.
+   * The cluster feature the view needs (`FEATURE.kafkaSchemas`, ADR-0258). The navigation, the command palette and the
+   * `g` letter offer the view only on a cluster whose ledger says it can do the feature, and the view's address
+   * answers with "Not available on this cluster" on one that cannot. Without it the view applies to every cluster.
    */
-  system?: string;
-  /**
-   * The id of a view the cluster's system declares (`dead-letters`, `transfers`), from the cluster's `views`
-   * (ADR-0244). Where a feature belongs to every system that declares it, this names it instead of `system`; the
-   * route address is unchanged.
-   */
-  view?: string;
-  /**
-   * The resource class (`CONNECTION`) the view lists. The navigation offers the view only on a cluster whose
-   * system has a kind of that class, so a system without connections has no empty Connections page.
-   */
-  resourceClass?: string;
+  feature?: string;
   /**
    * The permission the view reads with. Without it the entry stays visible and disabled,
    * and says why; the server enforces it regardless.

@@ -84,9 +84,11 @@ one is missing.
    call and updates it with the outcome, each in its own transaction (ADR-0078).
 4. **Never trust config for HA state.** Poll `Active` on every node to learn who is
    live. Two live in a pair = split-brain = critical alert.
-5. **Honest capability gating.** A feature the connected cluster cannot do is not shown; the
-   cluster's Supported features lists it with the reason and, where one exists, the exact `broker.xml`
-   snippet. A missing permission stays visible and disabled with its reason; unknown is shown.
+5. **Honest capability gating.** A feature the connected cluster cannot do is not shown, anywhere; the
+   cluster's Supported features lists it with the reason and, where one exists, how to turn it on: a release to
+   upgrade to, a configuration snippet, a broker plugin or the account's rights. One stored ledger per cluster
+   (ADR-0258) says so, for the screen, the API and MCP alike. A missing permission stays visible and disabled with
+   its reason; unknown is shown.
 6. **Tokens, three layers.** `web/src/theme.ts` (primitive) → `web/src/theme.css`
    semantic vars (`--as-*`) → components. No raw hex or colour literals in components.
 7. **Schema conventions.** Columns ordered to minimise Postgres row padding:

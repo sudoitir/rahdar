@@ -27,14 +27,20 @@ the alternative misleads someone in that state.
 - **A failure states its cause and the next action.** "Something went wrong" is not
   shippable copy.
 
-## Capability and permission gating
+## Feature and permission gating
 
-- **Hide what the cluster cannot do.** A menu entry or control for a feature the connected cluster cannot do is not
-  shown. The cluster's Supported features lists it with the reason and, where one exists, the exact `broker.xml`
-  that would enable it.
+The cluster's features come from one stored ledger (ADR-0258), read with `kernel/shell/useClusterFeature.ts`. Never
+test a system id, a resource class, a version or a probe result in a screen: name the feature (`kernel/clusterFeatureIds.ts`).
+
+- **Hide what the cluster cannot do.** A menu entry, row action, control, form option or section for a feature the
+  connected cluster cannot do is not shown. A nav or slot entry names it with `feature`; a control uses
+  `featureGate`, which returns `null` when the cluster cannot. The cluster's Supported features lists it with the
+  reason and how to turn it on.
+- **Every way into a hidden feature explains itself.** Its address shows `FeatureUnavailable`; the palette lists it under
+  "Not on this cluster"; its `g` shortcut says why. None is a 404 or a silent nothing.
 - **A missing permission is not hidden.** The control stays visible and disabled, with the reason. Gate on
   `kernel/auth/useCan.ts`, never a hand-rolled grant check; the server is the enforcement point.
-- **Unknown is not unavailable.** A capability that has not been established yet leaves the control shown and
+- **Unknown is not unavailable.** A feature that has not been established yet leaves the control shown and
   enabled, with the uncertainty stated (ADR-0049 D5).
 - **The explanation is keyboard-reachable**, never hover-only. A disabled control takes no focus, so the explanation
   hangs off something that does.

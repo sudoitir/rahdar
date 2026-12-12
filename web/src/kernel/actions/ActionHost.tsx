@@ -8,11 +8,10 @@ import {
   type ReactNode,
   type TransitionEvent,
 } from 'react';
-import { Button, Group, Modal, Stack, useMantineTheme } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 
-import { CapabilityReason } from '../../ui/CapabilityReason.tsx';
 import { HostContext } from './hostContext.ts';
 import type { ActionHost, HostedDialogProps } from './types.ts';
 
@@ -30,17 +29,11 @@ interface Entry {
 }
 
 /** A blocked action's explanation, as a hosted dialog. */
-function Explanation({
-  opened,
-  onClose,
-  what,
-  reason,
-  snippet,
-}: HostedDialogProps & { what: string; reason: string; snippet?: string | null }) {
+function Explanation({ opened, onClose, what, reason }: HostedDialogProps & { what: string; reason: string }) {
   return (
     <Modal opened={opened} onClose={onClose} title={`Why ${what} is unavailable`} size="md">
       <Stack gap="md">
-        <CapabilityReason reason={reason} snippet={snippet} size="sm" />
+        <Text size="sm">{reason}</Text>
         <Group justify="flex-end">
           <Button size="xs" variant="default" onClick={onClose}>
             Close
@@ -134,8 +127,7 @@ export function ActionHostProvider({ children }: Readonly<{ children: ReactNode 
     };
     return {
       open,
-      explain: (verdict, what, options) =>
-        open(Explanation, { what, reason: verdict.reason, snippet: verdict.snippet }, options),
+      explain: (verdict, what, options) => open(Explanation, { what, reason: verdict.reason }, options),
       copy: (text, what) => {
         const done = (message: string, failed = false) =>
           notifications.show({

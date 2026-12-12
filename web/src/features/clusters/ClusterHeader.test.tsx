@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 
@@ -16,8 +17,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 
 const { ClusterHeader } = await import('./ClusterHeader.tsx');
 
-const capability = { status: 'AVAILABLE', reason: null, brokerXmlSnippet: null };
-
 function mockCluster(over: object = {}) {
   server.use(
     holding('environment:read'),
@@ -32,12 +31,7 @@ function mockCluster(over: object = {}) {
         environmentId: 'e1',
         topology: { nodes: [{ endpoints: [{}, {}] }] },
         health: { level: 'OK', splitBrain: 'NONE', notes: [], credentialRejections: [] },
-        capabilities: {
-          managementRead: capability,
-          managementWrite: capability,
-          messageIo: capability,
-          notifications: capability,
-        },
+        features: ledger(),
         ...over,
       }),
     ),

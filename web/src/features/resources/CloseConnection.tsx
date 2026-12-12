@@ -7,7 +7,7 @@ import {
   type ConnectionCloseKind,
   type ConnectionCloseView,
 } from './api.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -93,8 +93,9 @@ export function CloseConnectionAction({
   const gate = useCloseGate(clusterId, kind, targetId);
   const host = useActionHost();
 
+  if (!gate) return null;
   return (
-    <CapabilityGate verdict={gate} what={`closing this ${NOUN[kind]}`}>
+    <PermissionGate verdict={gate} what={`closing this ${NOUN[kind]}`}>
       <Button
         size="compact-xs"
         variant="default"
@@ -114,7 +115,7 @@ export function CloseConnectionAction({
       >
         Close
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 }
 
@@ -277,8 +278,9 @@ export function CloseDestinationConsumersAction({
   const gate = useCloseDestinationGate(clusterId, resourceKind);
   const host = useActionHost();
 
+  if (!gate) return null;
   return (
-    <CapabilityGate verdict={gate} what={`closing every consumer on ${destination}`}>
+    <PermissionGate verdict={gate} what={`closing every consumer on ${destination}`}>
       <Button
         size="compact-xs"
         variant="default"
@@ -290,7 +292,7 @@ export function CloseDestinationConsumersAction({
       >
         Close consumers
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 }
 

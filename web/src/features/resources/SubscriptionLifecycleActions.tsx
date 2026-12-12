@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { Button, Checkbox, Group, Stack, Text } from '@mantine/core';
 
 import { useCluster } from '../clusters/index.ts';
@@ -9,7 +11,7 @@ import {
   type SubscriptionView,
 } from './api.ts';
 import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { IdentityBasisNote } from '../../ui/IdentityBasisNote.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -35,7 +37,6 @@ export function SubscriptionLifecycleActions({
   onClose: () => void;
 }>) {
   const cluster = useCluster(clusterId);
-  const write = cluster.data?.capabilities.managementWrite;
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -47,7 +48,7 @@ export function SubscriptionLifecycleActions({
     clusterId,
     noun: 'subscription',
     resource: subscription,
-    capability: write,
+    feature: FEATURE.subscriptionsManage,
     pending: cluster.isPending,
   } as const;
   const pause = useResourceGate({
@@ -87,7 +88,7 @@ export function SubscriptionLifecycleActions({
     <Stack gap="xs">
       <Group gap="xs">
         {pause.hidden ? null : (
-          <CapabilityGate
+          <PermissionGate
             verdict={pauseGate}
             what={paused ? 'resuming this subscription' : 'pausing this subscription'}
           >
@@ -100,11 +101,11 @@ export function SubscriptionLifecycleActions({
             >
               {paused ? 'Resume' : 'Pause'}
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         )}
 
         {update.hidden ? null : (
-          <CapabilityGate verdict={updateGate} what="editing this subscription">
+          <PermissionGate verdict={updateGate} what="editing this subscription">
             <Button
               size="xs"
               variant="default"
@@ -113,11 +114,11 @@ export function SubscriptionLifecycleActions({
             >
               Edit
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         )}
 
         {remove.hidden ? null : (
-          <CapabilityGate verdict={deleteGate} what="deleting this subscription">
+          <PermissionGate verdict={deleteGate} what="deleting this subscription">
             <Button
               size="xs"
               variant="default"
@@ -126,13 +127,13 @@ export function SubscriptionLifecycleActions({
             >
               Delete subscription
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         )}
       </Group>
 
       {/* Stated once, next to the controls it qualifies, rather than as a banner
           the operator has already scrolled past. */}
-      {write?.status === 'UNKNOWN' ? (
+      {featureStatus(cluster.data?.features, FEATURE.subscriptionsManage).uncertain ? (
         <Text size="xs" c="dimmed">
           Rahdar has not yet seen a management write on this connection, so it cannot promise these will work. The first
           one settles it.

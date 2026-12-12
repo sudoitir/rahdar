@@ -3,13 +3,16 @@ import { Button, Group, Select, Stack, Switch, Text, TextInput } from '@mantine/
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
-import { CapabilityLedger, useCluster, useRoleIds } from '../clusters/index.ts';
+import { useCluster, useRoleIds } from '../clusters/index.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { FeatureUnavailable } from '../../kernel/shell/FeatureUnavailable.tsx';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { kindOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { verbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { useMessages, type MessagePageView, type MessageSummaryView, type ScanView } from './api.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
@@ -226,7 +229,7 @@ function browseRefusalOf(
 ): string | undefined {
   if (!cluster?.system || !kindInfo || kindInfo.verbs.includes('browse')) return undefined;
   return (
-    cluster.capabilities.findings.find((f) => f.capability === 'messages.browse')?.reason ??
+    cluster.features.entries.find((f) => f.id === FEATURE.messagesBrowse)?.reason ||
     verbRefusal(cluster.system.name, kindInfo.label, 'browse')
   );
 }
@@ -436,10 +439,11 @@ function MessagesHeader({
   node: string | undefined;
   partitioned: boolean;
   description: HeaderDescription;
-  sendGate: GateVerdict;
+  /** `null` when the cluster cannot send messages: the control is not offered. */
+  sendGate: GateVerdict | null;
   onSend: () => void;
   /** On a topic, Produce takes the place of Send, which a log refuses. */
-  produce?: { gate: GateVerdict; onProduce: () => void };
+  produce?: { gate: GateVerdict | null; onProduce: () => void };
 }>) {
   const text = description.refused
     ? 'This kind of queue cannot be read, only sent to and purged.'
@@ -458,19 +462,21 @@ function MessagesHeader({
       description={<span className={description.stable ? classes.stableHeading : undefined}>{text}</span>}
       actions={
         <>
-          {produce ? (
-            <CapabilityGate verdict={produce.gate} what="producing a record">
-              <Button disabled={produce.gate.kind === 'blocked'} onClick={produce.onProduce}>
-                Produce
-              </Button>
-            </CapabilityGate>
-          ) : (
-            <CapabilityGate verdict={sendGate} what="sending a message">
-              <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
-                Send
-              </Button>
-            </CapabilityGate>
-          )}
+          {produce
+            ? produce.gate && (
+                <PermissionGate verdict={produce.gate} what="producing a record">
+                  <Button disabled={produce.gate.kind === 'blocked'} onClick={produce.onProduce}>
+                    Produce
+                  </Button>
+                </PermissionGate>
+              )
+            : sendGate && (
+                <PermissionGate verdict={sendGate} what="sending a message">
+                  <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
+                    Send
+                  </Button>
+                </PermissionGate>
+              )}
           <PurgeSubscription
             clusterId={clusterId}
             subscriptionName={subscriptionName}
@@ -527,8 +533,8 @@ function visibleRows(allPartitions: boolean, rawRows: MessageSummaryView[]): Mes
 }
 
 /** Reading a log needs no write, so the notice about writes is not said over one. */
-function writesUnproven(status: string | undefined, partitioned: boolean): boolean {
-  return status === 'UNKNOWN' && !partitioned;
+function writesUnproven(uncertain: boolean, partitioned: boolean): boolean {
+  return uncertain && !partitioned;
 }
 
 function streamNoun(singleLog: boolean, singular: string | undefined): string | undefined {
@@ -668,8 +674,8 @@ export function MessagesView() {
     () => (roleIds.loaded ? refOf(roleIds.subscription(subscriptionName)) : undefined),
     [roleIds, subscriptionName],
   );
-  const sendGate = useMessageGate(clusterId, 'message:send', 'Send messages', 'messageIo');
-  const produceGate = useMessageGate(clusterId, 'message:produce', 'Produce records', 'messageIo');
+  const sendGate = useMessageGate(clusterId, 'message:send', 'Send messages', FEATURE.messagesSend);
+  const produceGate = useMessageGate(clusterId, 'message:produce', 'Produce records', FEATURE.messagesSend);
   // A partitioned log is read from every partition, or one focused partition, and a start. A queue uses a selector.
   const subscriptionKind = subscriptionKindOf(roleIds.loaded, () => roleIds.subscription(subscriptionName));
   const { partitioned, kindInfo, singleLog } = logShapeOf(
@@ -753,11 +759,15 @@ export function MessagesView() {
   const followPartition = (partition: number) =>
     navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, partition }) });
 
+  // Block only on a known refusal. Since ADR-0049 D5 a feature is UNKNOWN until it has been tried, and blocking on
+  // absence of evidence would lock every operator out of a working broker until something else happened to use it first.
+  const browseFeature = featureStatus(cluster.data?.features, FEATURE.messagesBrowse);
+  const gated = browseFeature.known && !browseFeature.visible;
   const messages = useMessages(
     clusterId,
     subscriptionName,
     messageQuery(partitioned, singleLog, browse, search, page, PAGE_SIZE),
-    !browseRefusal && !following,
+    !browseRefusal && !gated && !following,
   );
   const setBrowse = (next: PartitionBrowse) =>
     navigate({
@@ -773,14 +783,8 @@ export function MessagesView() {
       }),
     });
 
-  const messageIo = cluster.data?.capabilities.messageIo;
-  // Block only on a known refusal. Since ADR-0049 D5 this capability is UNKNOWN
-  // until a management write has actually been attempted, and blocking on absence
-  // of evidence would lock every operator out of a working broker until something
-  // else happened to write to it first.
-  const gated = messageIo?.status === 'UNAVAILABLE';
   // Reading a log needs no write, so the notice about writes is not said over one, and its late arrival moves nothing.
-  const unproven = writesUnproven(messageIo?.status, partitioned);
+  const unproven = writesUnproven(browseFeature.uncertain, partitioned);
 
   const header = (
     <MessagesHeader
@@ -820,21 +824,13 @@ export function MessagesView() {
     );
   }
 
-  if (cluster.data && gated) {
+  if (gated && browseFeature.entry) {
     return (
-      <Page>
-        {header}
-        <EmptyState
-          kind="empty"
-          title="Message operations are not available here"
-          description={
-            <>
-              This connection cannot browse messages. The reason and the exact <code>broker.xml</code> change are below.
-            </>
-          }
-        />
-        <CapabilityLedger capabilities={cluster.data.capabilities} clusterId={clusterId} />
-      </Page>
+      <FeatureUnavailable
+        clusterId={clusterId}
+        entry={browseFeature.entry}
+        redacted={cluster.data?.features.redacted}
+      />
     );
   }
 

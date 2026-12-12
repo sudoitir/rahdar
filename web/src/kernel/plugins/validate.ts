@@ -92,9 +92,9 @@ function contributionProblem(
   if (action && !ACTION_SECTION_IDS.has(String(contribution.section))) {
     return `its ${name} entry "${contribution.id}" names no menu section (one of ${[...ACTION_SECTION_IDS].join(', ')})`;
   }
-  // The estate is not one broker's, so a section of its Settings cannot be for one system (ADR-0235).
-  if (name === 'estate.settings.sections' && contribution.system) {
-    return `its ${name} entry "${contribution.id}" is for the ${contribution.system} system, and the estate's settings are every system's`;
+  // The estate is not one cluster's, so a section of its Settings cannot need what one cluster can do (ADR-0235).
+  if (name === 'estate.settings.sections' && contribution.feature) {
+    return `its ${name} entry "${contribution.id}" needs the cluster feature ${contribution.feature}, and the estate's settings are not one cluster's`;
   }
   if (name === 'admin.tabs' && !ADMIN_GROUP_IDS.has(String(contribution.group))) {
     return `its ${name} entry "${contribution.id}" names no administration group (one of ${[...ADMIN_GROUP_IDS].join(', ')})`;

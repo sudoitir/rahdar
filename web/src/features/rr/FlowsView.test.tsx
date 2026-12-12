@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,22 +18,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 
 const { FlowsView } = await import('./FlowsView.tsx');
 
-function cluster(notifStatus: string) {
+function cluster() {
   return {
     id: 'c1',
     name: 'prod',
     description: null,
     topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
-    capabilities: {
-      managementRead: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      managementWrite: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      messageIo: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      notifications: {
-        status: notifStatus,
-        reason: 'the broker refused the subscription',
-        brokerXmlSnippet: '<security-setting match="activemq.notifications"/>',
-      },
-    },
+    features: ledger(),
     health: {
       clusterId: 'c1',
       level: 'OK',
@@ -83,17 +75,9 @@ function diagnostics() {
 }
 
 describe('FlowsView', () => {
-  it('shows the reason and broker.xml snippet when tracing is not available', async () => {
-    server.use(http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('UNAVAILABLE'))));
-    renderWithProviders(<FlowsView />);
-
-    expect(await screen.findByText(/refused the subscription/)).toBeInTheDocument();
-    expect(screen.getByText(/activemq\.notifications/)).toBeInTheDocument();
-  });
-
   it('lists flows and opens the detail drawer on selection', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () =>
         HttpResponse.json({ data: [flow()], count: 1, page: 1, pageSize: 100 }),
       ),
@@ -114,7 +98,7 @@ describe('FlowsView', () => {
 
   it('shows an empty state with no flows', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () =>
         HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 100 }),
       ),
@@ -127,7 +111,7 @@ describe('FlowsView', () => {
 
   it('is one page with a single h1, and sections under it', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () =>
         HttpResponse.json({ data: [flow()], count: 1, page: 1, pageSize: 100 }),
       ),
@@ -139,17 +123,9 @@ describe('FlowsView', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Flows' })).toBeInTheDocument();
   });
 
-  it('keeps the page heading when tracing is not available', async () => {
-    server.use(http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('UNKNOWN'))));
-    renderWithProviders(<FlowsView />);
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Request-reply tracing' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Tracing not available' })).toBeInTheDocument();
-  });
-
   it('says a flow is in trouble in words, and a healthy one in words too', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () =>
         HttpResponse.json({
           data: [flow(), flow({ id: 'f2', state: 'TIMED_OUT', correlationId: 'corr-2' })],
@@ -167,7 +143,7 @@ describe('FlowsView', () => {
 
   it('states the cause and offers a retry when the flows cannot be read, not an empty list', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () => HttpResponse.json({ title: 'Down' }, { status: 503 })),
     );
     renderWithProviders(<FlowsView />);
@@ -180,7 +156,7 @@ describe('FlowsView', () => {
 
   it('labels both filters, and says a filter excluded every flow, offering to clear it', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () =>
         HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 100 }),
       ),
@@ -200,7 +176,7 @@ describe('FlowsView', () => {
 
   it('says on the Stuck tab when nothing is stuck, and what stuck means', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () =>
         HttpResponse.json({ data: [flow({ state: 'COMPLETED' })], count: 1, page: 1, pageSize: 500 }),
       ),
@@ -218,7 +194,7 @@ describe('FlowsView', () => {
 
   it('does not report a failed read as zero stuck flows', async () => {
     server.use(
-      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster('AVAILABLE'))),
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/c1/rr/flows', () => HttpResponse.json({ title: 'Down' }, { status: 503 })),
     );
     routerSearch = { tab: 'stuck' };

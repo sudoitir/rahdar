@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-11-01
 - **Deciders**: Mahdi Amirabdollahi
+- **Amended by**: [ADR-0258](0258-a-clusters-features-come-from-one-ledger.md) (a capability the operator could add is hidden and listed in Supported features, no longer disabled in place)
 
 ## Context
 

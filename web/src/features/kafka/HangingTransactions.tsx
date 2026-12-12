@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -195,7 +195,7 @@ function hangingColumns(
       header: 'Change',
       accessor: () => '',
       cell: (transaction) => (
-        <CapabilityGate verdict={abortGate} what={`aborting the transaction on ${where(transaction)}`}>
+        <PermissionGate verdict={abortGate} what={`aborting the transaction on ${where(transaction)}`}>
           <Button
             size="compact-xs"
             variant="danger"
@@ -205,7 +205,7 @@ function hangingColumns(
           >
             Abort…
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ),
       kind: 'status',
       priority: 'essential',
@@ -221,8 +221,8 @@ function hangingColumns(
 export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string }>) {
   const find = useFindHanging(clusterId);
   const { can, loading } = useCan();
-  const readGate = gateFor(can('transaction:read', clusterId), 'Find hanging transactions', undefined, loading);
-  const abortGate = gateFor(can('transaction:abort', clusterId), 'Abort transactions', undefined, loading);
+  const readGate = permissionGate(can('transaction:read', clusterId), 'Find hanging transactions', { loading });
+  const abortGate = permissionGate(can('transaction:abort', clusterId), 'Abort transactions', { loading });
   const [topic, setTopic] = useState('');
   const [searched, setSearched] = useState<{ topic: string } | null>(null);
   const [items, setItems] = useState<HangingTransaction[]>([]);
@@ -319,7 +319,7 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
             onChange={(e) => setTopic(e.currentTarget.value)}
             w="18rem"
           />
-          <CapabilityGate verdict={readGate} what="looking for hanging transactions">
+          <PermissionGate verdict={readGate} what="looking for hanging transactions">
             <Button
               size="xs"
               variant="default"
@@ -329,7 +329,7 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
             >
               Find hanging transactions
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </Group>
         <div aria-live="polite">{body}</div>
       </Stack>

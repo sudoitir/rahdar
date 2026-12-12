@@ -44,7 +44,7 @@ class CapabilityAssessmentsTest {
     private final BrokerCapabilityProbe probe = mock(BrokerCapabilityProbe.class);
     private final RahdarBus bus = mock(RahdarBus.class);
     private final CapabilityAssessments assessments = new CapabilityAssessments(
-            nodes, gateway, probe, mock(CapabilityLedger.class), mock(BrokerNotifications.class), bus);
+            nodes, gateway, probe, mock(WriteEvidence.class), mock(BrokerNotifications.class), bus);
     private final BrokerCapabilities result = new BrokerCapabilities(
             CapabilityAssessment.available("read"),
             CapabilityAssessment.unknown("write", null),

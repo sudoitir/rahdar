@@ -6,6 +6,7 @@ import {
   subscriptionId,
   subscriptionIdentity,
 } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -107,7 +108,7 @@ describe('SubscriptionsView selection', () => {
         }),
       ),
       http.get('*/api/v1/clusters/c1', () =>
-        HttpResponse.json({ id: 'c1', name: 'c1', topology: { nodes: [] }, kinds: ARTEMIS_KINDS, capabilities: {} }),
+        HttpResponse.json({ id: 'c1', name: 'c1', topology: { nodes: [] }, kinds: ARTEMIS_KINDS, features: ledger() }),
       ),
       // 140 match, one page of two is shown.
       http.get('*/api/v1/clusters/c1/subscriptions', () =>
@@ -133,20 +134,19 @@ describe('SubscriptionsView selection', () => {
   });
 });
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
-
 function serve({
   subscriptions = [],
   count,
   permissions = ['*'],
   nodes = [],
-  managementWrite = AVAILABLE,
+  readOnly,
 }: {
   subscriptions?: ReturnType<typeof subscription>[];
   count?: number;
   permissions?: string[];
   nodes?: object[];
-  managementWrite?: object;
+  /** The connection's account may not change the broker: the feature that does is not available. */
+  readOnly?: string;
 } = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
@@ -163,7 +163,18 @@ function serve({
         name: 'c1',
         topology: { nodes },
         kinds: ARTEMIS_KINDS,
-        capabilities: { managementWrite },
+        features: ledger(
+          readOnly
+            ? {
+                'subscriptions.manage': {
+                  state: 'UNAVAILABLE',
+                  access: 'WRITE',
+                  label: 'Change subscriptions',
+                  reason: readOnly,
+                },
+              }
+            : {},
+        ),
       }),
     ),
     http.get('*/api/v1/clusters/c1/subscriptions', () =>
@@ -299,7 +310,7 @@ describe('SubscriptionsView the open subscription', () => {
         HttpResponse.json({ id: 'u1', username: 'admin', mustChangePassword: false, grants: [] }),
       ),
       http.get('*/api/v1/clusters/c1', () =>
-        HttpResponse.json({ id: 'c1', name: 'c1', topology: { nodes: [] }, kinds: ARTEMIS_KINDS, capabilities: {} }),
+        HttpResponse.json({ id: 'c1', name: 'c1', topology: { nodes: [] }, kinds: ARTEMIS_KINDS, features: ledger() }),
       ),
       http.get('*/api/v1/clusters/c1/subscriptions', ({ request }) => {
         const asked = new URL(request.url).searchParams.get('q');
@@ -545,21 +556,16 @@ describe('SubscriptionsView creating a subscription', () => {
     expect(screen.getByRole('button', { name: 'New subscription' })).toBeEnabled();
   });
 
-  it('says why when the broker connection cannot write', async () => {
+  it('leaves create out when the broker connection cannot write, and lists the reason in Supported features', async () => {
     search = {};
-    serve({
-      subscriptions: [subscription('a')],
-      managementWrite: {
-        status: 'UNAVAILABLE',
-        reason: 'Management is read-only on this broker.',
-        brokerXmlSnippet: null,
-      },
-    });
-    const user = userEvent.setup();
+    serve({ subscriptions: [subscription('a')], readOnly: 'Management is read-only on this broker.' });
     renderWithProviders(<SubscriptionsView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Why creating a subscription is unavailable' }));
-    expect(await screen.findByText('Management is read-only on this broker.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Subscriptions' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'New subscription' })).not.toBeInTheDocument());
+    expect(
+      screen.queryByRole('button', { name: /Why creating a subscription is unavailable/ }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -586,23 +592,16 @@ describe('SubscriptionsView page structure', () => {
 
   it('never nests a button inside another, when creating is not allowed and the selection bar is shown', async () => {
     search = {};
-    // Creating is refused by the broker connection, not by a grant: without the grant New subscription is hidden once the
-    // caller's access arrives, so its explanation would only be there until then.
-    serve({
-      subscriptions: [subscription('a')],
-      managementWrite: { status: 'UNAVAILABLE', reason: 'Read-only.', brokerXmlSnippet: null },
-    });
+    // Creating is not allowed by the account's grants: New subscription stays, disabled, and its explanation hangs off
+    // beside it, never inside it.
+    serve({ subscriptions: [subscription('a')], permissions: ['subscription:read', 'cluster:read'] });
     const { container } = renderWithProviders(<SubscriptionsView />);
 
-    await screen.findByRole('button', { name: 'Why creating a subscription is unavailable' });
-    expect(container.querySelector('button button')).toBeNull();
-    const bar = screen.getByRole('region', { name: 'Selected subscriptions' });
-    // The bulk actions the selection bar hosts are gated too, and each explains itself from beside its button.
-    expect(
-      await within(bar).findByRole('button', { name: /why pausing these subscriptions is unavailable/i }),
-    ).toBeInTheDocument();
-    expect(bar.closest('button')).toBeNull();
-    expect(bar.querySelector('button button')).toBeNull();
+    await screen.findByRole('grid', { name: 'Subscriptions' });
+    await waitFor(() => expect(container.querySelector('button button')).toBeNull());
+    const bar = screen.queryByRole('region', { name: 'Selected subscriptions' });
+    expect(bar?.closest('button') ?? null).toBeNull();
+    expect(bar?.querySelector('button button') ?? null).toBeNull();
   });
 });
 
@@ -641,7 +640,7 @@ describe('SubscriptionsView on a Kafka cluster', () => {
           system: KAFKA_SYSTEM,
           topology: { nodes: [] },
           kinds,
-          capabilities: { managementWrite: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null } },
+          features: ledger({}, {}, 'kafka'),
         }),
       ),
     );
@@ -666,17 +665,15 @@ describe('SubscriptionsView on a Kafka cluster', () => {
     expect(screen.queryByLabelText(/ring size/i)).not.toBeInTheDocument();
   });
 
-  it('keeps create visible and disabled, including when the kind lists create, and does not open an Artemis form', async () => {
+  it('does not offer create, even when the kind lists it, and does not open an Artemis form', async () => {
     const kinds = KAFKA_KINDS.map((k) =>
       k.id === 'kafka.group-topic' ? { ...k, verbs: [...k.verbs, 'create', 'delete'] } : k,
     );
     asKafka([row], kinds);
-    const user = userEvent.setup();
     renderWithProviders(<SubscriptionsView />);
 
-    expect(await screen.findByRole('button', { name: 'New group on topic' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Why creating a group on a topic is unavailable' }));
-    expect(await screen.findByText(/Apache Kafka groups on topics cannot be created/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Groups on topics' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'New group on topic' })).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog', { name: 'New subscription form' })).not.toBeInTheDocument();
   });
 
@@ -689,7 +686,7 @@ describe('SubscriptionsView on a Kafka cluster', () => {
     expect(screen.queryByRole('button', { name: 'Create the first subscription' })).not.toBeInTheDocument();
   });
 
-  it('does not delete a group on a topic from the row, and does not offer to remove members', async () => {
+  it('does not offer to delete a group on a topic from the row, nor to remove members', async () => {
     const kinds = KAFKA_KINDS.map((k) => (k.id === 'kafka.group-topic' ? { ...k, verbs: [...k.verbs, 'delete'] } : k));
     asKafka([row], kinds);
     const user = userEvent.setup();
@@ -697,11 +694,9 @@ describe('SubscriptionsView on a Kafka cluster', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Actions for billing' }));
     const menu = await screen.findByRole('menu', { name: 'Actions for billing' });
-    const del = await within(menu).findByRole('menuitem', { name: /Delete subscription/ });
-    expect(del).toHaveAttribute('aria-disabled', 'true');
-    expect(del).toHaveTextContent('Delete an empty group from Consumer groups.');
-    await user.click(del);
-    expect(await screen.findByText(/This does not remove members/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(menu).queryByRole('menuitem', { name: /Delete subscription/ })).not.toBeInTheDocument(),
+    );
     expect(screen.queryByRole('dialog', { name: /Delete billing/ })).not.toBeInTheDocument();
   });
 });

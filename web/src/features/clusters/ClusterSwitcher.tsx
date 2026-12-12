@@ -207,7 +207,7 @@ export function ClusterSwitcher({ collapsed }: Readonly<{ collapsed: boolean }>)
     else if (!view && place?.clusterId === value) void navigate({ to: place.to, search: place.search as never });
     else {
       const target = all.find((c) => c.id === value);
-      void navigate({ to: sameViewOn(value, view, target?.system.id, target?.views) });
+      void navigate({ to: sameViewOn(value, view, target?.features) });
     }
   }
 

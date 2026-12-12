@@ -7,7 +7,6 @@ import { holdButton } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
-import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
 import { prettySchema } from './schemasApi.ts';
 
 const SUBJECT = {
@@ -160,34 +159,6 @@ async function namedDialog(name: string) {
   return last(await screen.findAllByRole('dialog', { name }));
 }
 
-function clusterWith(findings: { capability: string; status: string; reason: string }[]) {
-  return {
-    id: 'k1',
-    name: 'events',
-    description: null,
-    system: KAFKA_SYSTEM,
-    kinds: KAFKA_KINDS,
-    topology: { clusterId: 'k1', nodes: [] },
-    capabilities: {
-      managementRead: { status: 'AVAILABLE', reason: 'ok' },
-      managementWrite: { status: 'AVAILABLE', reason: 'ok' },
-      notifications: { status: 'AVAILABLE', reason: 'ok' },
-      messageIo: { status: 'AVAILABLE', reason: 'ok' },
-      slowConsumerDetection: { status: 'AVAILABLE', reason: 'ok' },
-      versionGates: [],
-      findings,
-    },
-    health: {
-      clusterId: 'k1',
-      level: 'OK',
-      liveEndpointNames: [],
-      splitBrain: 'NONE',
-      replicationBehind: false,
-      notes: [],
-    },
-  };
-}
-
 const LEVEL = {
   ...PREVIEW,
   action: 'compatibility',
@@ -212,29 +183,29 @@ describe('a subject the operator cannot change', () => {
     expect(await screen.findByText(/schema:write/)).toBeInTheDocument();
   });
 
-  it("keeps the subject and disables a change the registry does not offer, in the registry's words", async () => {
+  it("says in the registry's words that it went away between assessments, and links to the connection", async () => {
     const reason = 'This registry does not offer compatibility changes.';
     mockKafkaCluster();
     server.use(
-      http.get('*/api/v1/clusters/k1', () =>
-        HttpResponse.json(clusterWith([{ capability: 'kafka.schema-registry', status: 'UNAVAILABLE', reason }])),
+      http.get('*/api/v1/clusters/k1/kafka/schemas/orders-value', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar.dev/problems/schema-unavailable',
+            title: 'Schema registry unavailable',
+            status: 409,
+            detail: reason,
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
       ),
-      http.get('*/api/v1/clusters/k1/kafka/schemas/orders-value', () => HttpResponse.json(SUBJECT)),
     );
-    const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/schemas/orders-value');
 
     expect(await screen.findByText(reason)).toBeInTheDocument();
-    expect(await screen.findByText('1, 2 (deleted)')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Connection settings' })).toHaveAttribute(
       'href',
       '/clusters/k1/settings?tab=clusters-connection',
     );
-    expect(screen.getByRole('button', { name: 'Set compatibility' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Why setting compatibility is unavailable' }));
-    // The reason is on the page and in the opened explanation; either may be on screen while the other
-    // fades, so assert that it is shown, not how many places show it.
-    expect((await screen.findAllByText(reason)).length).toBeGreaterThan(0);
   });
 
   it('shows a failure to read the subject as an error, and a retry reads it again', async () => {

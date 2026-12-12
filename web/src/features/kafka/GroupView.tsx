@@ -6,8 +6,8 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { partitionColumns } from '../../kernel/backlog/partitionColumns.tsx';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -42,7 +42,7 @@ const MEMBER_COLUMNS: Column<GroupMember>[] = [
 /** Whether the offsets may be reset from here: the grant first, then what the group itself says. */
 function useResetGate(clusterId: string, group: GroupDetail | undefined): GateVerdict {
   const { can, loading } = useCan();
-  const permitted = gateFor(can('subscription:seek', clusterId), 'Reset offsets', undefined, loading);
+  const permitted = permissionGate(can('subscription:seek', clusterId), 'Reset offsets', { loading });
   if (permitted.kind === 'blocked') return permitted;
   if (group?.readOnly) return { kind: 'blocked', reason: group.readOnly };
   return permitted;
@@ -79,11 +79,11 @@ export function GroupView() {
       actions={
         <Group gap="xs">
           <GroupDelete clusterId={clusterId} groupId={groupId} group={group.data} unavailable={group.isError} />
-          <CapabilityGate verdict={gate} what="resetting this group's offsets">
+          <PermissionGate verdict={gate} what="resetting this group's offsets">
             <Button disabled={gate.kind === 'blocked' || !group.data} onClick={() => setResetting(true)}>
               Reset offsets…
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </Group>
       }
     />

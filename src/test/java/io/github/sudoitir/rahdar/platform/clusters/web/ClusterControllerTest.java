@@ -208,7 +208,7 @@ class ClusterControllerTest extends PostgresIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("prod-emea"))
                 .andExpect(jsonPath("$.topology.nodes.length()").value(1))
-                .andExpect(jsonPath("$.capabilities.managementRead.status").value("AVAILABLE"));
+                .andExpect(jsonPath("$.features.entries").isArray());
 
         assertThat(clusters.count()).isEqualTo(1);
         var clusterId = clusters.findAll().get(0).getId();

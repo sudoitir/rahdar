@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen } from '@testing-library/react';
 
@@ -6,8 +7,6 @@ import { manifestHandler } from '../test/manifest.ts';
 import { renderAppAt } from '../test/render.tsx';
 import { server } from '../test/setup.ts';
 import { paged } from '../kernel/api/paging.ts';
-
-const capability = { status: 'AVAILABLE', reason: null, brokerXmlSnippet: null };
 
 /** What the shell reads on every cluster screen: the operator, the rail, the cluster's header and the palette. */
 function mockShell() {
@@ -31,12 +30,7 @@ function mockShell() {
         name: 'prod-eu',
         topology: { nodes: [] },
         health: { level: 'OK', splitBrain: 'NONE', notes: [] },
-        capabilities: {
-          managementRead: capability,
-          managementWrite: capability,
-          messageIo: capability,
-          notifications: capability,
-        },
+        features: ledger(),
       }),
     ),
     http.get('*/api/v1/clusters/c1/subscriptions', () =>

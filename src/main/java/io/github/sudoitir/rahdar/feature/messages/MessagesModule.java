@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
@@ -110,6 +112,36 @@ public final class MessagesModule {
                                     "value", "Text, or a JSON object when the topic has a schema binding."),
                             McpToolDef.Param.note("headers", "A JSON object of text values."),
                             McpToolDef.Param.note("etag", "From the preview. Absent: preview only."))))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.DEAD_LETTERS,
+                    "Dead letters",
+                    "messaging",
+                    ClusterFeatureDef.extension("dead-letters")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.MESSAGES_BROWSE,
+                    "Browse messages",
+                    "messaging",
+                    ClusterFeatureDef.capability("messages.browse")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.MESSAGES_SEND,
+                    "Send messages",
+                    "messaging",
+                    ClusterFeatureDef.capability("messages.send")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.MESSAGES_MOVE,
+                    "Move messages",
+                    "messaging",
+                    ClusterFeatureDef.capability("messages.move")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.MESSAGES_COPY,
+                    "Copy messages",
+                    "messaging",
+                    ClusterFeatureDef.capability("messages.copy")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.MESSAGES_DELETE,
+                    "Delete messages",
+                    "messaging",
+                    ClusterFeatureDef.capability("messages.delete")))
             .build();
 
     private MessagesModule() {}

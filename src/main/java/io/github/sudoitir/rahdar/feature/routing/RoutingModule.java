@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.routing;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
@@ -42,6 +44,16 @@ public final class RoutingModule {
                                     McpToolDef.Param.note("dryRun", McpToolDef.DRY_RUN),
                                     McpToolDef.Param.note("confirm", McpToolDef.CONFIRM)))
                     .forSystem(ArtemisModule.SYSTEM))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.ROUTING,
+                    "Routes",
+                    "resources",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.ROUTING_MANAGE,
+                    "Change diverts and bridges",
+                    "resources",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
             .build();
 
     private RoutingModule() {}

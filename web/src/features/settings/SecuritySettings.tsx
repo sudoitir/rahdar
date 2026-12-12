@@ -6,7 +6,7 @@ import { useFreshSignIn } from '../../kernel/auth/freshSignIn.ts';
 import { StepUp } from '../../kernel/auth/StepUp.tsx';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { absoluteLabel, useServerNow } from '../../kernel/time/time.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -154,11 +154,11 @@ export function SecuritySettings() {
 
       <Text size="sm">{guidance(s, target, running, last?.status === 'SUCCEEDED')}</Text>
       <Group gap="sm">
-        <CapabilityGate verdict={verdict} what="rotating the key">
+        <PermissionGate verdict={verdict} what="rotating the key">
           <Button disabled={verdict.kind === 'blocked'} loading={rotate.isPending} onClick={() => setOpen(true)}>
             Rotate key
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       </Group>
 
       {last ? (

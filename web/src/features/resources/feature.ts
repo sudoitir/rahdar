@@ -1,4 +1,5 @@
 import { DestinationTruncate } from './TruncateDestination.tsx';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createElement } from 'react';
 import { IconAt, IconListDetails, IconNetwork, IconPlugConnected, IconSend, IconUsers } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
@@ -61,11 +62,11 @@ const subscriptionsRoute = createRoute({
 });
 
 const KINDS = [
-  { kind: 'destinations', resourceClass: 'DESTINATION', label: 'Destinations', icon: IconAt, hotkey: 'a' },
-  { kind: 'consumers', resourceClass: 'CONSUMER', label: 'Consumers', icon: IconUsers, hotkey: 'c' },
-  { kind: 'channels', resourceClass: 'CHANNEL', label: 'Channels', icon: IconPlugConnected, hotkey: 'i' },
-  { kind: 'connections', resourceClass: 'CONNECTION', label: 'Connections', icon: IconNetwork, hotkey: 'n' },
-  { kind: 'producers', resourceClass: 'PRODUCER', label: 'Producers', icon: IconSend, hotkey: 'p' },
+  { kind: 'destinations', feature: FEATURE.resourcesDestinations, label: 'Destinations', icon: IconAt, hotkey: 'a' },
+  { kind: 'consumers', feature: FEATURE.resourcesConsumers, label: 'Consumers', icon: IconUsers, hotkey: 'c' },
+  { kind: 'channels', feature: FEATURE.resourcesChannels, label: 'Channels', icon: IconPlugConnected, hotkey: 'i' },
+  { kind: 'connections', feature: FEATURE.resourcesConnections, label: 'Connections', icon: IconNetwork, hotkey: 'n' },
+  { kind: 'producers', feature: FEATURE.resourcesProducers, label: 'Producers', icon: IconSend, hotkey: 'p' },
 ] as const;
 
 /** One kind's view: the shared `ResourceView`, loaded on first visit and bound to the kind. */
@@ -74,11 +75,11 @@ async function loadKindView(kind: (typeof KINDS)[number]['kind']) {
   return { KindView: () => createElement(ResourceView, { kind }) };
 }
 
-const resourceRoutes = KINDS.map(({ kind }) =>
+const resourceRoutes = KINDS.map(({ kind, feature }) =>
   createRoute({
     getParentRoute: () => clusterRoute,
     path: kind,
-    component: lazyFeatureView('resources', () => loadKindView(kind), 'KindView'),
+    component: lazyFeatureView('resources', () => loadKindView(kind), 'KindView', feature),
     validateSearch: validateResourceSearch,
   }),
 );
@@ -149,10 +150,10 @@ export const resourcesFeature = defineFeature({
       hotkey: 'q',
       permission: 'cluster:read',
     },
-    ...KINDS.map(({ kind, resourceClass, label, icon, hotkey }, i) => ({
+    ...KINDS.map(({ kind, feature, label, icon, hotkey }, i) => ({
       group: 'resources' as const,
       order: (i + 1) * 10,
-      resourceClass,
+      feature,
       label,
       icon,
       path: kind,

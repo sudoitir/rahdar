@@ -279,7 +279,7 @@ class KafkaRegisterRealBrokerTest extends PostgresIntegrationTest {
 
         assertThat(detail.connection().kafka().securityProtocol()).isEqualTo("PLAINTEXT");
         assertThat(detail.connection().kafka().secretStored()).isFalse();
-        assertThat(detail.capabilities().managementRead().status()).isIn("AVAILABLE", "UNKNOWN");
+        assertThat(detail.features().entries()).extracting(f -> f.id()).contains("kafka.groups");
         // Nothing has scraped this cluster, so the detail says so instead of calling the broker on this request.
         assertThat(detail.health().notes()).containsExactly("The scrape has not read this cluster yet.");
         assertThat(detail.health().level()).isEqualTo("UNKNOWN");

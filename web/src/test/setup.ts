@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { ledger } from './features.ts';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -8,8 +9,6 @@ import { accessHandler } from './access.ts';
 import { manifestHandler } from './manifest.ts';
 import { paged } from '../kernel/api/paging.ts';
 import { ARTEMIS_KINDS, LOADED_SYSTEMS } from './wire.ts';
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 /**
  * Shared MSW network mock (ADR-0024). Tests add per-case handlers with
@@ -34,12 +33,7 @@ export const server = setupServer(
       id: params.id,
       name: String(params.id),
       topology: { clusterId: params.id, nodes: [] },
-      capabilities: {
-        managementRead: AVAILABLE,
-        managementWrite: AVAILABLE,
-        notifications: AVAILABLE,
-        messageIo: AVAILABLE,
-      },
+      features: ledger(),
       health: {
         clusterId: params.id,
         level: 'OK',
@@ -50,7 +44,6 @@ export const server = setupServer(
       },
       system: { id: 'artemis', name: 'Artemis' },
       kinds: ARTEMIS_KINDS,
-      views: ['dead-letters', 'transfers'],
     }),
   ),
   http.get('*/api/v1/systems', () => HttpResponse.json(paged(LOADED_SYSTEMS))),

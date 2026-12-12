@@ -1,4 +1,5 @@
 import { IconAlertTriangle } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -62,9 +63,7 @@ const messagesRoute = createRoute({
 const deadLettersRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'dead-letters',
-  component: lazyFeatureView('messages', () => import('./DeadLettersView.tsx'), 'DeadLettersView', {
-    view: 'dead-letters',
-  }),
+  component: lazyFeatureView('messages', () => import('./DeadLettersView.tsx'), 'DeadLettersView', FEATURE.deadLetters),
 });
 
 /** Browsing, sending, moving and deleting messages, and the dead-letter view. */
@@ -79,7 +78,7 @@ export const messagesFeature = defineFeature({
       label: 'Dead letters',
       icon: IconAlertTriangle,
       path: 'dead-letters',
-      view: 'dead-letters',
+      feature: FEATURE.deadLetters,
       hotkey: 'd',
       permission: 'message:read',
     },

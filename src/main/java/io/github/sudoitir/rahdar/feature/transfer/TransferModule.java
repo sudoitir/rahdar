@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.TopicDef;
@@ -36,6 +38,12 @@ public final class TransferModule {
                             McpToolDef.Param.note("dryRun", McpToolDef.DRY_RUN),
                             McpToolDef.Param.note("planHash", "From the dry run, to run it."))))
             .streamTopic(TopicDef.data(TransferRunner.TOPIC, Permissions.SUBSCRIPTION_READ))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.TRANSFERS,
+                    "Transfers",
+                    "messaging",
+                    ClusterFeatureDef.anyOf(
+                            ClusterFeatureDef.verb("move-messages"), ClusterFeatureDef.verb("copy-messages"))))
             .build();
 
     private TransferModule() {}

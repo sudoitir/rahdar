@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 import {
@@ -58,7 +59,7 @@ const ME = {
 const CLUSTER = {
   id: 'c1',
   name: 'prod',
-  capabilities: { notifications: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null } },
+  features: ledger(),
 };
 
 const paged = (data: unknown[]) => ({ data, count: data.length, page: 1, pageSize: 100 });

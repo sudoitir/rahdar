@@ -4,7 +4,7 @@ import { useForm } from '@mantine/form';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { kindOf } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -42,6 +42,7 @@ function SelectorItem({
 }: Readonly<{ clusterId: string; action: MessageActionKind; kindId?: string; onSelect: () => void }>) {
   const host = useActionHost();
   const gate = useActionGate(clusterId, action, kindId);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label={`${VERBS[action].verb} by selector`}
@@ -61,12 +62,13 @@ function SelectionAction({
   onSelect,
 }: Readonly<{ clusterId: string; action: MessageActionKind; kindId?: string; onSelect: () => void }>) {
   const gate = useActionGate(clusterId, action, kindId);
+  if (!gate) return null;
   return (
-    <CapabilityGate verdict={gate} what={`${VERBS[action].progressive.toLowerCase()} the selected messages`}>
+    <PermissionGate verdict={gate} what={`${VERBS[action].progressive.toLowerCase()} the selected messages`}>
       <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={onSelect}>
         {VERBS[action].verb}
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 }
 

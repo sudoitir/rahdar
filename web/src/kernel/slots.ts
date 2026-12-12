@@ -188,10 +188,10 @@ export interface SlotContribution<P> {
    */
   group?: string;
   /**
-   * The id of the broker system the contribution is for (`artemis`). A cluster-scoped slot lists it only on a
-   * cluster that runs that system (`useClusterSlot`); without it the contribution applies to every system.
+   * The cluster feature the contribution needs (ADR-0258). A cluster-scoped slot lists it only on a cluster whose
+   * ledger says it can do the feature (`useClusterSlot`); without it the contribution applies to every cluster.
    */
-  system?: string;
+  feature?: string;
   /** `*.actions` only: the menu section the item is listed under. */
   section?: ActionSection;
   Component: ComponentType<P>;

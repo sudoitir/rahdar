@@ -5,8 +5,8 @@ import { randomId } from '@mantine/hooks';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useParams, useSearch } from '@tanstack/react-router';
 
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -121,7 +121,7 @@ function columns(gate: GateVerdict, onEdit: (p: Policy) => void, onClear: (p: Po
           </Text>
         ) : (
           <Group gap="xs" wrap="nowrap">
-            <CapabilityGate verdict={gate} what="changing a policy">
+            <PermissionGate verdict={gate} what="changing a policy">
               <Button
                 size="compact-xs"
                 variant="subtle"
@@ -140,7 +140,7 @@ function columns(gate: GateVerdict, onEdit: (p: Policy) => void, onClear: (p: Po
               >
                 Clear
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
           </Group>
         ),
       kind: 'text',
@@ -381,11 +381,11 @@ export function PoliciesView() {
         label="Policy filters"
         fields={[{ name: 'vhost', label: 'Virtual host' }]}
         end={
-          <CapabilityGate verdict={gate} what="setting a policy">
+          <PermissionGate verdict={gate} what="setting a policy">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
               Set a policy
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         }
       />
       <DataTable

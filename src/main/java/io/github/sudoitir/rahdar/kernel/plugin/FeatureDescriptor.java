@@ -14,6 +14,7 @@ import lombok.Singular;
  * @param required a required module cannot be disabled
  * @param requires ids of modules that must be enabled for this one to be
  * @param apiPrefixes path patterns under {@code /api/v1} this module serves, used to explain a disabled feature
+ * @param clusterFeatures what a cluster may or may not be able to do that this module's screens need (ADR-0258)
  */
 @Builder
 public record FeatureDescriptor(
@@ -27,7 +28,8 @@ public record FeatureDescriptor(
         @Singular List<String> settingKeys,
         @Singular List<TopicDef> streamTopics,
         @Singular List<McpToolDef> mcpTools,
-        @Singular List<String> apiPrefixes) {
+        @Singular List<String> apiPrefixes,
+        @Singular List<ClusterFeatureDef> clusterFeatures) {
 
     public enum Kind {
         KERNEL,
@@ -54,5 +56,6 @@ public record FeatureDescriptor(
         streamTopics = List.copyOf(streamTopics == null ? List.of() : streamTopics);
         mcpTools = List.copyOf(mcpTools == null ? List.of() : mcpTools);
         apiPrefixes = List.copyOf(apiPrefixes == null ? List.of() : apiPrefixes);
+        clusterFeatures = List.copyOf(clusterFeatures == null ? List.of() : clusterFeatures);
     }
 }

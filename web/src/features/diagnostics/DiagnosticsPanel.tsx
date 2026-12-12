@@ -18,8 +18,8 @@ import {
 
 import { branding } from '../../branding.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { download } from '../../ui/download.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -104,7 +104,7 @@ function Intro({
         {promise(IconEye, 'You review every section and choose what to keep before anything is downloaded.')}
       </List>
       <Group>
-        <CapabilityGate verdict={gate} what="preparing a support bundle">
+        <PermissionGate verdict={gate} what="preparing a support bundle">
           <Button
             leftSection={<IconRefresh size="1rem" aria-hidden />}
             disabled={gate.kind === 'blocked'}
@@ -112,7 +112,7 @@ function Intro({
           >
             Prepare bundle
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
         <Text size="xs" className={classes.hint}>
           Downloading a bundle is recorded in the audit log.
         </Text>

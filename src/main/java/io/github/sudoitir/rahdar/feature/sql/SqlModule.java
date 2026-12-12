@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -21,6 +23,14 @@ public final class SqlModule {
                     ResourceType.SUBSCRIPTION,
                     Permissions.SUBSCRIPTION_READ))
             .apiPrefix("/api/v1/clusters/{clusterId}/sql")
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.SQL, "SQL Console", "messaging", ClusterFeatureDef.capability("messages.browse")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.SQL_INDEX,
+                    "Message index",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
+                    ClusterFeatureDef.capability("messages.browse")))
             .build();
 
     private SqlModule() {}

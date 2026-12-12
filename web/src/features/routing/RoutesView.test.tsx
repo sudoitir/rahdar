@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { delay, http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,7 +8,7 @@ import type { ComponentType } from 'react';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM } from '../../test/wire.ts';
-import type { CapabilityView, RouteView } from './api.ts';
+import type { RouteView } from './api.ts';
 
 let search: Record<string, unknown> = {};
 const navigate = vi.fn();
@@ -23,7 +24,7 @@ let contributed: {
   id: string;
   order: number;
   title: string;
-  system?: string;
+  feature?: string;
   Component: ComponentType<{ clusterId: string }>;
 }[] = [];
 vi.mock('../../kernel/slots.ts', async (importOriginal) => ({
@@ -32,8 +33,6 @@ vi.mock('../../kernel/slots.ts', async (importOriginal) => ({
 }));
 
 const { RoutesView } = await import('./RoutesView.tsx');
-
-const AVAILABLE: CapabilityView = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function divert(
   over: Partial<{
@@ -104,14 +103,7 @@ const CLUSTER = {
   name: 'c1',
   description: null,
   topology: { nodes: [] },
-  capabilities: {
-    managementRead: AVAILABLE,
-    managementWrite: AVAILABLE,
-    notifications: AVAILABLE,
-    messageIo: AVAILABLE,
-    slowConsumerDetection: AVAILABLE,
-    versionGates: [],
-  },
+  features: ledger(),
   health: { level: 'OK', reasons: [] },
   environmentId: null,
   system: ARTEMIS_SYSTEM,
@@ -144,7 +136,7 @@ function lastSearch(prev: Record<string, unknown> = {}) {
 beforeEach(() => {
   search = {};
   contributed = [
-    { id: 'builder', order: 10, title: 'Builder', system: 'artemis', Component: () => <p>builder body</p> },
+    { id: 'builder', order: 10, title: 'Builder', feature: 'system.artemis', Component: () => <p>builder body</p> },
   ];
   navigate.mockReset();
 });
@@ -341,7 +333,19 @@ describe('RoutesView', () => {
     serve({ routes: [bridge()] });
     server.use(
       http.get('*/api/v1/clusters/c1', () =>
-        HttpResponse.json({ ...CLUSTER, system: { id: 'kafka', name: 'Kafka' }, kinds: [] }),
+        HttpResponse.json({
+          ...CLUSTER,
+          system: { id: 'kafka', name: 'Kafka' },
+          kinds: [],
+          features: ledger(
+            {
+              'routing.manage': { state: 'NOT_APPLICABLE', label: 'Change routes', reason: 'Artemis only.' },
+              'system.artemis': { state: 'NOT_APPLICABLE', label: 'Artemis', reason: 'Artemis only.' },
+            },
+            {},
+            'kafka',
+          ),
+        }),
       ),
     );
     renderWithProviders(<RoutesView />);
@@ -369,7 +373,7 @@ describe('RoutesView tabs', () => {
         id: 'builder',
         order: 10,
         title: 'Builder',
-        system: 'artemis',
+        feature: 'system.artemis',
         Component: ({ clusterId }) => <p>builder of {clusterId}</p>,
       },
     ];

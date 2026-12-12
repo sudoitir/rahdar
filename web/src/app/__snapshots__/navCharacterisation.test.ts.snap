@@ -1,0 +1,156 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] = `
+[
+  [
+    "observe",
+    [
+      "Topology",
+      "Replication",
+      "Flow",
+      "Consumer health",
+      "Metrics",
+      "Alerts",
+    ],
+  ],
+  [
+    "messaging",
+    [
+      "Subscriptions",
+      "Dead letters",
+      "Transfers",
+      "SQL Console",
+      "Consumer groups",
+    ],
+  ],
+  [
+    "resources",
+    [
+      "Destinations",
+      "Consumers",
+      "Channels",
+      "Producers",
+    ],
+  ],
+  [
+    "configuration",
+    [
+      "Settings",
+      "ACLs",
+      "Schemas",
+    ],
+  ],
+  [
+    "activity",
+    [
+      "Events",
+      "Bulk runs",
+      "Audit",
+      "Transactions",
+    ],
+  ],
+]
+`;
+
+exports[`the sidebar of each system > lists these views on a RabbitMQ cluster 1`] = `
+[
+  [
+    "observe",
+    [
+      "Topology",
+      "Flow",
+      "Consumer health",
+      "Metrics",
+      "Alerts",
+    ],
+  ],
+  [
+    "messaging",
+    [
+      "Subscriptions",
+      "SQL Console",
+      "Bindings",
+      "Shovels and federation",
+    ],
+  ],
+  [
+    "resources",
+    [
+      "Destinations",
+      "Consumers",
+      "Channels",
+      "Connections",
+    ],
+  ],
+  [
+    "configuration",
+    [
+      "Virtual hosts",
+      "Settings",
+      "Policies",
+      "Permissions",
+    ],
+  ],
+  [
+    "activity",
+    [
+      "Events",
+      "Bulk runs",
+      "Audit",
+    ],
+  ],
+]
+`;
+
+exports[`the sidebar of each system > lists these views on an Artemis cluster 1`] = `
+[
+  [
+    "observe",
+    [
+      "Topology",
+      "Flow",
+      "Consumer health",
+      "Metrics",
+      "Alerts",
+      "Requests",
+    ],
+  ],
+  [
+    "messaging",
+    [
+      "Subscriptions",
+      "Dead letters",
+      "Transfers",
+      "SQL Console",
+    ],
+  ],
+  [
+    "resources",
+    [
+      "Destinations",
+      "Consumers",
+      "Channels",
+      "Connections",
+      "Producers",
+      "Routes",
+    ],
+  ],
+  [
+    "configuration",
+    [
+      "Setup review",
+      "Configuration",
+      "Config diff",
+      "Settings",
+    ],
+  ],
+  [
+    "activity",
+    [
+      "Events",
+      "Bulk runs",
+      "Audit",
+    ],
+  ],
+]
+`;

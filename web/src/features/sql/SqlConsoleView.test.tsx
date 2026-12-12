@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,8 +20,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 const { SqlConsoleView } = await import('./SqlConsoleView.tsx');
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function target(nodeId: string, nodeName: string) {
   return {
@@ -61,7 +60,7 @@ function answered(overrides: Record<string, unknown> = {}) {
 }
 
 function mockCluster(
-  over: { permissions?: string[]; messageIo?: object; subscriptions?: object[]; kinds?: object[] } = {},
+  over: { permissions?: string[]; sql?: 'UNKNOWN' | 'UNAVAILABLE'; subscriptions?: object[]; kinds?: object[] } = {},
 ) {
   server.use(
     http.get('*/api/v1/clusters/c1', () =>
@@ -71,18 +70,7 @@ function mockCluster(
         description: null,
         topology: { clusterId: 'c1', nodes: [] },
         ...(over.kinds ? { kinds: over.kinds } : {}),
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: {
-            status: 'UNKNOWN',
-            reason: 'n/a',
-            brokerXmlSnippet: null,
-          },
-          messageIo: over.messageIo ?? AVAILABLE,
-          slowConsumerDetection: AVAILABLE,
-          versionGates: [],
-        },
+        features: ledger(over.sql ? { sql: { state: over.sql, reason: 'not tried' } } : {}),
         health: {
           clusterId: 'c1',
           level: 'OK',
@@ -745,7 +733,7 @@ describe('SqlConsoleView permission and capability', () => {
   });
 
   it('says when message access is not yet established, and offers the console anyway', async () => {
-    mockCluster({ messageIo: { status: 'UNKNOWN', reason: 'not tried', brokerXmlSnippet: null } });
+    mockCluster({ sql: 'UNKNOWN' });
     mockPlan();
     renderWithProviders(<SqlConsoleView />);
 

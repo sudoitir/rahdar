@@ -8,8 +8,8 @@ import type { components } from '../../kernel/api/schema.d.ts';
 
 type Schemas = components['schemas'];
 
-export type CapabilitiesView = Schemas['CapabilitiesView'];
-export type CapabilityView = Schemas['CapabilityView'];
+export type ClusterFeaturesView = Schemas['ClusterFeaturesView'];
+export type FeatureEntryView = Schemas['FeatureEntryView'];
 export type ClusterDetail = Schemas['ClusterDetail'];
 export type ClusterSummary = Schemas['ClusterSummary'];
 export type EnvironmentRequest = Schemas['EnvironmentRequest'];
@@ -18,7 +18,6 @@ export type HealthView = Schemas['HealthView'];
 export type LogicalNodeView = Schemas['LogicalNodeView'];
 export type NodeEndpointView = Schemas['NodeEndpointView'];
 export type ProblemDetail = Schemas['ProblemDetail'];
-export type VersionGateView = Schemas['VersionGateView'];
 export type ConnectionCheck = Schemas['ConnectionCheck'];
 export type CheckNode = Schemas['NodeReach'];
 export type AdoptionPreviewView = Schemas['AdoptionPreviewView'];
@@ -157,6 +156,15 @@ export function useRegisterCluster() {
   return useMutation<ClusterDetail, ApiError, RegisterClusterRequest>({
     mutationFn: (body) => request('/clusters', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.all }),
+  });
+}
+
+/** Lets management writes be tried again after the account was fixed on the broker (ADR-0258). */
+export function useResetWriteEvidence(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<ClusterFeaturesView, ApiError, void>({
+    mutationFn: () => request(`/clusters/${clusterId}/features/write-evidence/reset`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: clusterKey(clusterId) }),
   });
 }
 

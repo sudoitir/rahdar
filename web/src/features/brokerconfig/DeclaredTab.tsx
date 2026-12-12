@@ -10,8 +10,8 @@ import type {
   ConfigDivertView,
   ConfigSecuritySettingView,
 } from './api.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Section as PageSection } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
@@ -103,11 +103,11 @@ function DeclaredSection<T>({
   const label = SECTION_LABEL[spec.section];
   const declared = n === 0 ? '' : `${n} declared. `;
   const add = (
-    <CapabilityGate verdict={addGate} what={`adding ${spec.noun}`}>
+    <PermissionGate verdict={addGate} what={`adding ${spec.noun}`}>
       <Button variant="default" size="xs" onClick={() => ctx.onEdit(spec.section)} disabled={addDisabled}>
         {addLabel}
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
   return (
     <PageSection title={label} description={`${declared}${SECTION_TEACHING[spec.section]}`} actions={add}>
@@ -155,7 +155,7 @@ export function DeclaredTab({
   catalogue: ConfigCatalogueView | undefined;
   canWrite: boolean;
   /** Whether an apply is possible at all, and why not — never a hidden button. */
-  applyGate: GateVerdict;
+  applyGate: GateVerdict | null;
   onApply: (scope: ApplyScope) => void;
   /** Which editor is open, from the URL: the open resource is navigable state. */
   openSection?: Section;

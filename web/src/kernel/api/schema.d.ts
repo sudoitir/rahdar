@@ -1812,6 +1812,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/features/write-evidence/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetWriteEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/destinations": {
         parameters: {
             query?: never;
@@ -3780,6 +3796,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["features"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/events": {
         parameters: {
             query?: never;
@@ -3900,22 +3932,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["channels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clusters/{clusterId}/capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["capabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6018,22 +6034,6 @@ export interface components {
             mode?: string | null;
             exact: boolean;
         };
-        CapabilitiesView: {
-            managementRead: components["schemas"]["CapabilityView"];
-            managementWrite: components["schemas"]["CapabilityView"];
-            notifications: components["schemas"]["CapabilityView"];
-            messageIo: components["schemas"]["CapabilityView"];
-            slowConsumerDetection: components["schemas"]["CapabilityView"];
-            /** @description Operations that need a newer broker release than some node runs */
-            versionGates: components["schemas"]["VersionGateView"][];
-            /** @description Every capability the system's driver assessed for the account, with its own reason. Empty for a system whose capabilities are the fixed ones above. */
-            findings: components["schemas"]["AccessFinding"][];
-        };
-        CapabilityView: {
-            status: string;
-            reason: string;
-            brokerXmlSnippet?: string | null;
-        };
         ClusterConnectionDetail: {
             managementUrlPattern?: string | null;
             /** @description The management URLs the operator gave as seeds, from the nodes that hold one */
@@ -6053,7 +6053,7 @@ export interface components {
             name: string;
             description?: string | null;
             topology: components["schemas"]["TopologyView"];
-            capabilities: components["schemas"]["CapabilitiesView"];
+            features: components["schemas"]["ClusterFeaturesView"];
             health: components["schemas"]["HealthView"];
             /** Format: uuid */
             environmentId?: string | null;
@@ -6061,13 +6061,66 @@ export interface components {
             connection?: components["schemas"]["ClusterConnectionDetail"] | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
-            /** @description The views the cluster's system declares, such as dead-letters and transfers. */
-            views: string[];
+        };
+        ClusterFeaturesView: {
+            /**
+             * Format: int64
+             * @description Changes only when an entry does.
+             */
+            revision: number;
+            /**
+             * Format: date-time
+             * @description When the owner last reached the cluster; null while pending.
+             */
+            assessedAt?: string | null;
+            /** @description The last attempt could not reach the cluster, so the entries are older than they look. */
+            stale: boolean;
+            /** @description Not assessed yet: the entries are what is known without asking a broker. */
+            pending: boolean;
+            /** @description Hosts, releases and configuration snippets are withheld from this caller. */
+            redacted: boolean;
+            entries: components["schemas"]["FeatureEntryView"][];
         };
         CredentialRejectionView: {
             /** @enum {string} */
             account: "MANAGEMENT" | "CORE";
             nodeNames: string[];
+        };
+        FeatureEntryView: {
+            /** @description Dotted id, such as kafka.schemas. */
+            id: string;
+            label: string;
+            /** @description The navigation group the feature belongs to. */
+            group: string;
+            /** @enum {string} */
+            access: "READ" | "WRITE";
+            /** @enum {string} */
+            state: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+            /** @description Why; empty when the feature is available and has no note. */
+            reason: string;
+            /** @description What to do to turn it on, when something can be done. */
+            remedy?: components["schemas"]["FeatureRemedyView"] | null;
+            /** @description Each node's release, where the feature needs one. */
+            nodes: components["schemas"]["FeatureNodeView"][];
+        };
+        FeatureNodeView: {
+            /** Format: uuid */
+            nodeId: string;
+            name: string;
+            version?: string | null;
+            supported: boolean;
+            /** @description The node has not reported a release Rahdar can read. */
+            unknown: boolean;
+        };
+        FeatureRemedyView: {
+            /** @enum {string} */
+            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
+            text: string;
+            /** @description A configuration fragment or command to copy. */
+            snippet?: string | null;
+            /** @description Such as application/xml or text/plain. */
+            mediaType?: string | null;
+            targetVersion?: string | null;
         };
         HealthView: {
             /** Format: uuid */
@@ -6159,13 +6212,6 @@ export interface components {
             coreUrlManual: boolean;
             manageable: boolean;
         };
-        NodeVersionView: {
-            /** Format: uuid */
-            nodeId: string;
-            nodeName: string;
-            version?: string | null;
-            supported: boolean;
-        };
         RabbitMqConnectionDetail: {
             managementUrls: string[];
             /** @description Empty when the cluster is managed without a data plane. */
@@ -6191,15 +6237,6 @@ export interface components {
             /** Format: uuid */
             clusterId: string;
             nodes: components["schemas"]["LogicalNodeView"][];
-        };
-        VersionGateView: {
-            feature: string;
-            label: string;
-            requiredVersion: string;
-            status: string;
-            reason: string;
-            brokerXmlSnippet?: string | null;
-            nodes: components["schemas"]["NodeVersionView"][];
         };
         Finding: {
             /** @enum {string} */
@@ -7481,7 +7518,7 @@ export interface components {
             nodeId?: string;
             nodeName?: string;
             /** @enum {string} */
-            status?: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "UNSUPPORTED_VERSION" | "FAILED";
+            status?: "WOULD_APPLY" | "APPLIED" | "ALREADY" | "SKIPPED_NOT_LIVE" | "FAILED";
             /** Format: int64 */
             affected?: number;
             error?: string;
@@ -9339,8 +9376,10 @@ export interface components {
             environmentId?: string | null;
             system: components["schemas"]["SystemView"];
             kinds: components["schemas"]["KindView"][];
-            /** @description The views the cluster's system declares, such as dead-letters and transfers. */
-            views: string[];
+            /** @description Each feature's state, by id, so a list of clusters offers an action only where it can run. */
+            features: {
+                [key: string]: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+            };
         };
         PagedViewClusterSummary: {
             data: components["schemas"]["ClusterSummary"][];
@@ -21763,6 +21802,66 @@ export interface operations {
             };
         };
     };
+    resetWriteEvidence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClusterFeaturesView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     destinations: {
         parameters: {
             query: {
@@ -30271,6 +30370,63 @@ export interface operations {
             };
         };
     };
+    features: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClusterFeaturesView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     list_15: {
         parameters: {
             query?: {
@@ -30710,63 +30866,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PagedViewChannelView"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    capabilities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CapabilitiesView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

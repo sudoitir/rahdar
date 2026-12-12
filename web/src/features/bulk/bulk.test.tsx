@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { holdButton } from '../../test/hold.ts';
 import { act, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { Notifications, notifications } from '@mantine/notifications';
@@ -10,8 +11,6 @@ import { server } from '../../test/setup.ts';
 import type { SubscriptionSelection } from '../../kernel/slots.ts';
 import type { BulkItemView, BulkOperation, BulkRunDetailView, BulkRunView } from './api.ts';
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
-
 function clusterHandler(kinds: object[] = []) {
   return http.get('*/api/v1/clusters/c1', () =>
     HttpResponse.json({
@@ -19,14 +18,7 @@ function clusterHandler(kinds: object[] = []) {
       name: 'c1',
       description: null,
       topology: { nodes: [] },
-      capabilities: {
-        managementRead: AVAILABLE,
-        managementWrite: AVAILABLE,
-        notifications: AVAILABLE,
-        messageIo: AVAILABLE,
-        slowConsumerDetection: AVAILABLE,
-        versionGates: [],
-      },
+      features: ledger(),
       health: { level: 'OK', reasons: [] },
       environmentId: null,
       kinds,

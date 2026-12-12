@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event';
 
 import { holdButton } from '../../test/hold.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
+import { ledger } from '../../test/features.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
 
 const SHOVEL = {
   id: 's1',
@@ -38,6 +40,31 @@ function serve(shovels: object, links: object, handlers: Parameters<typeof serve
   );
 }
 
+/** The cluster's ledger with these features, over the RabbitMQ defaults. */
+function withFeatures(states: Parameters<typeof ledger>[0]) {
+  server.use(
+    http.get('*/api/v1/clusters/r1', () =>
+      HttpResponse.json({
+        id: 'r1',
+        name: 'orders-mq',
+        description: null,
+        system: RABBITMQ_SYSTEM,
+        kinds: RABBITMQ_KINDS,
+        topology: { clusterId: 'r1', nodes: [] },
+        features: ledger(states, {}, 'rabbitmq'),
+        health: {
+          clusterId: 'r1',
+          level: 'OK',
+          liveEndpointNames: [],
+          splitBrain: 'NONE',
+          replicationBehind: false,
+          notes: [],
+        },
+      }),
+    ),
+  );
+}
+
 const page = (items: object[]) => ({ available: true, items, next: null });
 
 describe('the shovels and federation links', () => {
@@ -53,15 +80,33 @@ describe('the shovels and federation links', () => {
     expect(await within(links).findByText('eu')).toBeInTheDocument();
   });
 
-  it('says what to enable when a plugin is missing, instead of an empty list', async () => {
-    serve(
-      { available: false, remedy: 'Enable rabbitmq_shovel_management on every node.', items: [], next: null },
-      { available: false, remedy: null, items: [], next: null },
-    );
+  it('says what to enable when neither plugin is on, instead of an empty list', async () => {
+    serve(page([]), page([]));
+    withFeatures({
+      'rabbitmq.links': { state: 'UNAVAILABLE', label: 'Shovels and federation', reason: 'Neither plugin is enabled.' },
+      'rabbitmq.shovels': { state: 'UNAVAILABLE', reason: 'The shovel plugin is off.' },
+      'rabbitmq.federation': { state: 'UNAVAILABLE', reason: 'The federation plugin is off.' },
+    });
     renderAppAt('/clusters/r1/rabbitmq/links');
-    expect(await screen.findByText('Shovels are not available on this cluster')).toBeInTheDocument();
-    expect(screen.getByText('Enable rabbitmq_shovel_management on every node.')).toBeInTheDocument();
-    expect(await screen.findByText('Federation links are not available on this cluster')).toBeInTheDocument();
+
+    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(screen.getByText('Neither plugin is enabled.')).toBeInTheDocument();
+  });
+
+  it('lists only the block whose plugin is on', async () => {
+    serve(page([SHOVEL]), page([]));
+    withFeatures({
+      'rabbitmq.federation': {
+        state: 'UNAVAILABLE',
+        label: 'Federation links',
+        reason: 'The federation plugin is off.',
+      },
+    });
+    renderAppAt('/clusters/r1/rabbitmq/links');
+
+    expect(await screen.findByRole('table', { name: 'Shovels' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Federation links' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No federation links')).not.toBeInTheDocument();
   });
 
   it('says there is none when the plugins are on and nothing is defined', async () => {

@@ -1,0 +1,230 @@
+package io.github.sudoitir.rahdar.platform.clusters;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Requirement;
+import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
+import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
+import io.github.sudoitir.rahdar.kernel.stream.SseHub;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Facts;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+class ClusterFeatureServiceTest {
+
+    private static final ClusterFeatureDef SCHEMAS = ClusterFeatureDef.read(
+            "kafka.schemas", "Schemas", "data", new Requirement.HasCapability("kafka.schema-registry"));
+
+    private final UUID cluster = UUID.randomUUID();
+    private final FeatureRegistry registry = mock(FeatureRegistry.class);
+    private final ClusterFeatureStore store = mock(ClusterFeatureStore.class);
+    private final FeatureFactsReader facts = mock(FeatureFactsReader.class);
+    private final ClusterOwnership ownership = mock(ClusterOwnership.class);
+    private final SseHub hub = mock(SseHub.class);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC);
+    private ClusterFeatureService service;
+
+    @BeforeEach
+    void setUp() {
+        FeatureDescriptor module = FeatureDescriptor.builder()
+                .id("kafka")
+                .title("Kafka")
+                .kind(FeatureDescriptor.Kind.FEATURE)
+                .clusterFeature(SCHEMAS)
+                .build();
+        when(registry.enabled()).thenReturn(List.of(module));
+        when(ownership.owns(cluster)).thenReturn(true);
+        service = new ClusterFeatureService(
+                registry, store, facts, ownership, mock(CapabilityAssessments.class), hub, clock);
+    }
+
+    private static Facts factsWith(FeatureState registry) {
+        Map<String, CapabilityFact> capabilities =
+                registry == null ? Map.of() : Map.of("kafka.schema-registry", new CapabilityFact(registry, "r", null));
+        return new Facts("kafka", "Kafka", true, Set.of(), Set.of(), Set.of(), capabilities, List.of());
+    }
+
+    private void reads(FeatureState registry, boolean reached) {
+        when(facts.live(cluster)).thenReturn(new FeatureFactsReader.Read(factsWith(registry), reached));
+    }
+
+    private Entry stored(FeatureState state) {
+        return FeatureLedger.evaluate(List.of(SCHEMAS), factsWith(state == FeatureState.UNKNOWN ? null : state))
+                .getFirst();
+    }
+
+    private void storedLedger(FeatureState state, boolean stale) {
+        when(store.load(cluster))
+                .thenReturn(Optional.of(
+                        new Stored(1, Instant.parse("2026-12-12T09:00:00Z"), stale, List.of(stored(state)))));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Entry> saved() {
+        ArgumentCaptor<List<Entry>> captor = ArgumentCaptor.forClass(List.class);
+        verify(store).save(eq(cluster), captor.capture(), any());
+        return captor.getValue();
+    }
+
+    @Test
+    void aPeriodicDowngradeIsHeldUntilTheNextOneAgrees() {
+        storedLedger(FeatureState.AVAILABLE, false);
+        reads(FeatureState.UNAVAILABLE, true);
+        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+
+        service.assess(cluster, Cause.PERIODIC);
+        assertThat(saved().getFirst().state()).isEqualTo(FeatureState.AVAILABLE);
+
+        org.mockito.Mockito.clearInvocations(store);
+        storedLedger(FeatureState.AVAILABLE, false);
+        service.assess(cluster, Cause.PERIODIC);
+        assertThat(saved().getFirst().state()).isEqualTo(FeatureState.UNAVAILABLE);
+    }
+
+    @Test
+    void anEventThatArrivesDuringAPassRunsOneMorePassWhenItEnds() {
+        storedLedger(FeatureState.AVAILABLE, false);
+        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        when(facts.live(cluster)).thenAnswer(call -> {
+            if (reads.getAndIncrement() == 0) {
+                // The refusal lands while the periodic pass is still reading the broker.
+                service.assess(cluster, Cause.EVENT);
+            }
+            return new FeatureFactsReader.Read(factsWith(FeatureState.UNAVAILABLE), true);
+        });
+
+        service.assess(cluster, Cause.PERIODIC);
+
+        assertThat(reads).hasValue(2);
+    }
+
+    @Test
+    void anEventDowngradeAppliesAtOnce() {
+        storedLedger(FeatureState.AVAILABLE, false);
+        reads(FeatureState.UNAVAILABLE, true);
+        when(store.save(eq(cluster), any(), any())).thenReturn(true);
+
+        service.assess(cluster, Cause.EVENT);
+
+        assertThat(saved().getFirst().state()).isEqualTo(FeatureState.UNAVAILABLE);
+        verify(hub).publish(cluster, "features");
+    }
+
+    @Test
+    void anUpgradeAppliesAtOnceEvenWhenPeriodic() {
+        storedLedger(FeatureState.UNAVAILABLE, false);
+        reads(FeatureState.AVAILABLE, true);
+        when(store.save(eq(cluster), any(), any())).thenReturn(true);
+
+        service.assess(cluster, Cause.PERIODIC);
+
+        assertThat(saved().getFirst().state()).isEqualTo(FeatureState.AVAILABLE);
+    }
+
+    @Test
+    void aClusterThatDoesNotAnswerKeepsItsLedgerAndIsMarkedStale() {
+        storedLedger(FeatureState.UNAVAILABLE, false);
+        reads(null, false);
+        when(store.markStale(cluster)).thenReturn(true);
+
+        service.assess(cluster, Cause.EVENT);
+
+        verify(store, never()).save(any(), any(), any());
+        verify(store).markStale(cluster);
+        verify(hub).publish(cluster, "features");
+    }
+
+    @Test
+    void aChangeThatMovesNoRevisionTellsNobody() {
+        storedLedger(FeatureState.AVAILABLE, false);
+        reads(FeatureState.AVAILABLE, true);
+        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+
+        service.assess(cluster, Cause.PERIODIC);
+
+        verify(hub, never()).publish(any(UUID.class), any(String.class));
+    }
+
+    @Test
+    void onlyTheOwnerAssesses() {
+        when(ownership.owns(cluster)).thenReturn(false);
+
+        service.assess(cluster, Cause.EVENT);
+
+        verify(facts, never()).live(any());
+    }
+
+    @Test
+    void aPeriodicTickWaitsAMinute() {
+        storedLedger(FeatureState.AVAILABLE, false);
+        reads(FeatureState.AVAILABLE, true);
+        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+
+        service.tick(cluster);
+        service.tick(cluster);
+
+        verify(facts, org.mockito.Mockito.times(1)).live(cluster);
+    }
+
+    @Test
+    void beforeTheFirstAssessmentTheLedgerIsPendingAndAsksNoBroker() {
+        when(store.load(cluster)).thenReturn(Optional.empty());
+        when(facts.quiet(cluster)).thenReturn(factsWith(null));
+
+        ClusterFeatureService.Ledger ledger = service.current(cluster);
+
+        assertThat(ledger.pending()).isTrue();
+        assertThat(ledger.entry("kafka.schemas").orElseThrow().state()).isEqualTo(FeatureState.UNKNOWN);
+        verify(facts, never()).live(any());
+    }
+
+    @Test
+    void requireRefusesAnUnavailableFeatureWithItsReason() {
+        storedLedger(FeatureState.UNAVAILABLE, false);
+        assertThatThrownBy(() -> service.require(cluster, "kafka.schemas"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Schemas is not available on this cluster")
+                .hasMessageContaining("r");
+    }
+
+    @Test
+    void requirePassesAnUnknownFeatureAndOneNobodyDeclared() {
+        storedLedger(FeatureState.UNKNOWN, false);
+        service.require(cluster, "kafka.schemas");
+        service.require(cluster, "nobody.declared");
+    }
+
+    @Test
+    void requireAnswersNotFoundForAFeatureThatCannotExistOnTheSystem() {
+        ClusterFeatureDef routing =
+                ClusterFeatureDef.read("routing", "Routes", "configure", new Requirement.OnSystem("artemis"));
+        Entry entry = FeatureLedger.evaluate(List.of(routing), factsWith(null)).getFirst();
+        when(store.load(cluster)).thenReturn(Optional.of(new Stored(1, Instant.now(), false, List.of(entry))));
+        assertThatThrownBy(() -> service.require(cluster, "routing")).isInstanceOf(NotFoundException.class);
+    }
+}

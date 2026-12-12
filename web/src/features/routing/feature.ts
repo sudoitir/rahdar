@@ -1,4 +1,5 @@
 import { IconRoute } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -35,7 +36,7 @@ export function validateRoutesSearch(raw: Record<string, unknown>): RoutesSearch
 const routesRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'routes',
-  component: lazyFeatureView('routing', () => import('./RoutesView.tsx'), 'RoutesView', 'artemis'),
+  component: lazyFeatureView('routing', () => import('./RoutesView.tsx'), 'RoutesView', FEATURE.routing),
   validateSearch: validateRoutesSearch,
 });
 
@@ -51,15 +52,15 @@ export const routingFeature = defineFeature({
       label: 'Routes',
       icon: IconRoute,
       path: 'routes',
-      system: 'artemis',
+      feature: FEATURE.routing,
       hotkey: 'o',
       permission: 'cluster:read',
     },
   ],
   slots: {
     'route.actions': [
-      { id: 'routing.route.copy', system: 'artemis', order: 10, section: 'copy', Component: CopyRouteName },
-      { id: 'routing.divert.delete', system: 'artemis', order: 10, section: 'destroy', Component: DeleteDivert },
+      { id: 'routing.route.copy', feature: FEATURE.routing, order: 10, section: 'copy', Component: CopyRouteName },
+      { id: 'routing.divert.delete', feature: FEATURE.routing, order: 10, section: 'destroy', Component: DeleteDivert },
     ],
   },
 });

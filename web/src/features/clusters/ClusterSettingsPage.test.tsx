@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { ledger } from '../../test/features.ts';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -9,7 +10,6 @@ import { ARTEMIS_KINDS, ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM } from '../../
 import { paged } from '../../kernel/api/paging.ts';
 
 /** A cluster's Settings (operator-ui spec, ADR-0235): only that cluster, through the composed app. */
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 const ARTEMIS = { id: 'c1', name: 'prod-emea', system: ARTEMIS_SYSTEM, kinds: ARTEMIS_KINDS };
 const KAFKA = { id: 'c2', name: 'events-eu', system: KAFKA_SYSTEM, kinds: KAFKA_KINDS };
 type Fixture = typeof ARTEMIS | typeof KAFKA;
@@ -26,14 +26,13 @@ const detail = (c: Fixture) => ({
   ...c,
   description: null,
   topology: { clusterId: c.id, nodes: [] },
-  capabilities: {
-    managementRead: AVAILABLE,
-    managementWrite: AVAILABLE,
-    notifications: AVAILABLE,
-    messageIo: AVAILABLE,
-    slowConsumerDetection: AVAILABLE,
-    versionGates: [],
-  },
+  features: ledger(
+    c.system.id === 'artemis'
+      ? {}
+      : { 'sql.index': { state: 'NOT_APPLICABLE', label: 'Message index', reason: 'Artemis only.' } },
+    {},
+    c.system.id as 'artemis' | 'kafka',
+  ),
   health: {
     clusterId: c.id,
     level: 'OK',
@@ -73,7 +72,7 @@ describe("a cluster's Settings", () => {
       .getAllByRole('link')
       .map((a) => a.textContent);
     expect(links[0]).toBe('Connection');
-    expect(links).toContain('Connection capabilities');
+    expect(links).toContain('Supported features');
     expect(links.at(-1)).toBe('Remove cluster');
     expect(links).not.toContain('Notification channels');
     expect(links).not.toContain('Clusters');

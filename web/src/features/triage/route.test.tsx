@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen } from '@testing-library/react';
 
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { paged } from '../../kernel/api/paging.ts';
-
-const capability = { status: 'AVAILABLE', reason: null, brokerXmlSnippet: null };
 
 /** What the shell itself reads on any cluster screen. */
 function shell() {
@@ -38,12 +37,7 @@ function shell() {
         description: null,
         topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
         health: { clusterId: 'c1', level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
-        capabilities: {
-          managementRead: capability,
-          managementWrite: capability,
-          messageIo: capability,
-          notifications: capability,
-        },
+        features: ledger(),
       }),
     ),
   ];
