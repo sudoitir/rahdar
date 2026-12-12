@@ -7,8 +7,10 @@
     "prepare-docs": "node --experimental-strip-types scripts/prepare-docs.ts",
     "check-home": "node --experimental-strip-types scripts/check-home.ts",
     "check-locales": "node --experimental-strip-types scripts/check-locales.ts",
+    "check-built-origins": "node --experimental-strip-types scripts/check-built-origins.ts",
+    "test": "node --experimental-strip-types --test scripts/post-origins.test.ts",
     "dev": "npm run prepare-docs && vitepress dev src",
-    "build": "npm run prepare-docs && npm run check-home && npm run check-locales && vitepress build src",
+    "build": "npm run prepare-docs && npm test && npm run check-home && npm run check-locales && vitepress build src && npm run check-built-origins",
     "preview": "vitepress preview src"
   },
   "devDependencies": {

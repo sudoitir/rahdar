@@ -11,6 +11,7 @@
 import { access, readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { foreignOrigins } from './post-origins.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SITE = resolve(HERE, '..');
@@ -73,14 +74,8 @@ for (const file of [...(await walk(HOME)), ...(await walk(join(SRC, '.vitepress/
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
   }
 }
-// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247). A Markdown link
-// loads nothing and a URL in code is an example, so both are left out before the origins are read (ADR-0255).
-function postOrigins(text: string): string {
-  return text
-    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1\s*$/gm, '')
-    .replace(/`[^`\n]*`/g, '')
-    .replace(/(?<!!)\[[^\]]*\]\(https?:\/\/[^)\s]+\)/g, '');
-}
+// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247). It may link out to
+// cite a source, and a URL in code is an example (ADR-0255); `post-origins.ts` decides, and its tests show how.
 async function walkMarkdown(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -92,9 +87,8 @@ async function walkMarkdown(dir: string): Promise<string[]> {
 }
 const blogs = ['blog', 'fa/blog', 'zh/blog'].map((dir) => join(SRC, dir));
 for (const file of (await Promise.all(blogs.map((dir) => walkMarkdown(dir).catch(() => [])))).flat()) {
-  const text = postOrigins(await readFile(file, 'utf8'));
-  for (const m of text.matchAll(/https?:\/\/[^"'\s)`>]+/g)) {
-    if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
+  for (const url of foreignOrigins(await readFile(file, 'utf8'), ALLOWED)) {
+    problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + url);
   }
 }
 for (const file of await walk(HOME)) {

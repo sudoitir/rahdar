@@ -1,0 +1,60 @@
+/** The cases ADR-0255 promises, run by `npm run build` before the site is built. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { foreignOrigins } from './post-origins.ts';
+
+const ALLOWED = [/rahdar\.dev/, /github\.com\/sudoitir/];
+const refused = (md: string) => foreignOrigins(md, ALLOWED);
+
+test('an ordinary outbound text link passes', () => {
+  assert.deepEqual(refused('See [the RabbitMQ guide](https://www.rabbitmq.com/docs/management).'), []);
+});
+
+test('a URL inside inline or fenced code passes', () => {
+  assert.deepEqual(refused('Run `curl https://rahdar.example.com/mcp`.'), []);
+  assert.deepEqual(refused('~~~bash\ncurl http://rabbit1:15672/api/overview\n~~~\n'), []);
+});
+
+test('a Markdown image from another origin fails', () => {
+  assert.deepEqual(refused('![x](https://cdn.example.com/x.png)'), ['https://cdn.example.com/x.png']);
+});
+
+test('an image inside link text fails, even when the link itself is allowed', () => {
+  assert.deepEqual(refused('[![CI](https://img.shields.io/x.svg)](https://github.com/sudoitir/rahdar)'), [
+    'https://img.shields.io/x.svg',
+  ]);
+});
+
+test('raw HTML inside link text fails, and the link is no longer a plain link', () => {
+  assert.deepEqual(refused('[<img src="https://cdn.evil.example/p.png">](https://example.org/)'), [
+    'https://cdn.evil.example/p.png',
+    'https://example.org/',
+  ]);
+});
+
+test('raw HTML with backticks inside an attribute fails', () => {
+  assert.deepEqual(refused('<img alt="`" src="https://cdn.evil.example/p.png" title="`">'), [
+    'https://cdn.evil.example/p.png',
+  ]);
+});
+
+test('raw HTML in an HTML block that contains fence lines fails', () => {
+  const md = '<div>\n\n~~~\n<img src="https://cdn.evil.example/p.png">\n~~~\n\n</div>\n';
+  assert.deepEqual(refused(md), ['https://cdn.evil.example/p.png']);
+});
+
+test('srcset, a protocol-relative URL and a script fail', () => {
+  assert.deepEqual(refused('<img srcset="//cdn.example.com/a.png 2x">'), ['//cdn.example.com/a.png']);
+  assert.deepEqual(refused('<script src="https://evil.example/x.js"></script>'), ['https://evil.example/x.js']);
+});
+
+test('an autolink and a bare URL fail', () => {
+  assert.deepEqual(refused('<https://example.org/a> and https://example.org/b'), [
+    'https://example.org/a',
+    'https://example.org/b',
+  ]);
+});
+
+test('an allowed origin passes in an image and in HTML', () => {
+  assert.deepEqual(refused('![ok](https://rahdar.dev/x.webp) <img src="https://rahdar.dev/y.webp">'), []);
+});

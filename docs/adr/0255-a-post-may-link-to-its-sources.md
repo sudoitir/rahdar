@@ -15,20 +15,30 @@ unlinked claim about someone else's product is worse for the reader and for the 
 
 ## Decision
 
-1. **A post may link out.** A Markdown link (`[text](https://…)`) to any origin is allowed. It is navigation: the
-   page loads nothing from that origin.
+1. **A post may link out.** A plain Markdown link (`[text](https://…)`) to any origin is allowed. It is navigation: the
+   page loads nothing from that origin. A link whose text holds an image (`[![badge](…)](…)`) or HTML is not a plain
+   link, and is checked like the rest.
 2. **Code is not an origin.** URLs inside fenced or inline code (`https://rahdar.example.com/mcp`,
    `http://rabbit1:15672`) are examples and are not checked.
 3. **Everything else is still refused.** A URL outside the allowlist in an image (`![…](https://…)`), in raw HTML
-   (`src=`, `href=` in an element, an `<iframe>`), as an autolink or as bare text fails the build, as before.
-   ADR-0247's rule that a post adds no CDN image, script or embed is unchanged.
+   (any URL inside an HTML tag: `src`, `srcset`, `href`, `<script>`, `<iframe>`), as an autolink or as bare text
+   fails the build, as before. ADR-0247's rule that a post adds no CDN image, script or embed is unchanged.
+4. **HTML is read before anything is stripped.** VitePress renders HTML anywhere in a post, also inside link text,
+   around backticks in an attribute, and inside an HTML block that contains fence lines. So `site/scripts/post-origins.ts`
+   reads every HTML tag in the text exactly as written first, and only then removes code and plain links and reads
+   what is left. `post-origins.test.ts` holds one case for each of those inputs and for the allowed ones, and runs in
+   `npm run build`.
+5. **The built pages are checked too.** After the build, `check-built-origins.ts` reads every rendered blog page in
+   every language and fails when a `src`, `srcset`, `data` or `poster`, or a `<link href>`, names an origin other
+   than rahdar.dev. A way of writing HTML that the Markdown check does not foresee cannot ship.
 
 ## Consequences
 
 - Comparison posts and posts that quote vendor documentation link to the pages they cite, dated in the text.
 - An outbound link can rot. A post states the day its claims were checked, as ADR-0247 already asks.
-- The check now strips code and Markdown links before it looks for origins, so a URL hidden in raw HTML is still
-  caught.
+- A URL hidden in raw HTML is still caught: HTML tags are read before code and links are stripped, and the rendered
+  pages are checked again after the build. A sample of HTML with a foreign URL inside a code block is refused too;
+  write it without the scheme or with an example host on the allowlist.
 
 ## Alternatives considered
 
