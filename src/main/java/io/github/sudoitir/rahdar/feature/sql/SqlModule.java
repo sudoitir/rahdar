@@ -25,6 +25,12 @@ public final class SqlModule {
             .apiPrefix("/api/v1/clusters/{clusterId}/sql")
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.SQL, "SQL Console", "messaging", ClusterFeatureDef.capability("messages.browse")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.SQL_INDEX,
+                    "Message index",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
+                    ClusterFeatureDef.capability("messages.browse")))
             .build();
 
     private SqlModule() {}

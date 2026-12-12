@@ -84,6 +84,11 @@ public final class RabbitMqModule {
                     "messaging",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ),
                     ClusterFeatureDef.capability("rabbitmq.streams")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.SYSTEM_RABBITMQ,
+                    "RabbitMQ",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ)))
             .build();
 
     private RabbitMqModule() {}

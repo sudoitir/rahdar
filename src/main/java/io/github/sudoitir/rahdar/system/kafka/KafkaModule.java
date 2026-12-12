@@ -118,6 +118,11 @@ public final class KafkaModule {
                     "messaging",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
                     ClusterFeatureDef.capability("kafka.tiered-offsets")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.SYSTEM_KAFKA,
+                    "Kafka",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA)))
             .build();
 
     private KafkaModule() {}

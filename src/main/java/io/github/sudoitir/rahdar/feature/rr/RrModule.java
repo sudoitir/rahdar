@@ -40,11 +40,6 @@ public final class RrModule {
                     ClusterFeatureIds.REQUEST_REPLY,
                     "Requests",
                     "observe",
-                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
-            .clusterFeature(ClusterFeatureDef.read(
-                    ClusterFeatureIds.REQUEST_REPLY_LIVE,
-                    "Live request tracing",
-                    "observe",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
                     ClusterFeatureDef.capability("notifications")))
             .build();

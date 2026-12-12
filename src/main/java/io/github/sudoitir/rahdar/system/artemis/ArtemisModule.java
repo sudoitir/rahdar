@@ -21,6 +21,11 @@ public final class ArtemisModule {
                     "observe",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
                     ClusterFeatureDef.capability("slow-consumer-detection")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.SYSTEM_ARTEMIS,
+                    "Artemis",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
             .build();
 
     private ArtemisModule() {}

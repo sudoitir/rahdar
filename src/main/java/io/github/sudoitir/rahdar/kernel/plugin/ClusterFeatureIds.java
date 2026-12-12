@@ -10,6 +10,12 @@ public final class ClusterFeatureIds {
     public static final String KAFKA = "kafka";
     public static final String RABBITMQ = "rabbitmq";
 
+    // A whole system: for what only that system's modules contribute, such as a form or a panel
+    public static final String SYSTEM_ARTEMIS = "system.artemis";
+    public static final String SYSTEM_KAFKA = "system.kafka";
+    public static final String SYSTEM_RABBITMQ = "system.rabbitmq";
+    public static final String SQL_INDEX = "sql.index";
+
     // Views
     public static final String RESOURCES_DESTINATIONS = "resources.destinations";
     public static final String RESOURCES_CONSUMERS = "resources.consumers";
@@ -22,7 +28,6 @@ public final class ClusterFeatureIds {
     public static final String ROUTING = "routing";
     public static final String REQUEST_REPLY = "request-reply";
     public static final String EVENTS_LIVE = "events.live";
-    public static final String REQUEST_REPLY_LIVE = "request-reply.live";
     public static final String SQL = "sql";
     public static final String DEAD_LETTERS = "dead-letters";
     public static final String TRANSFERS = "transfers";

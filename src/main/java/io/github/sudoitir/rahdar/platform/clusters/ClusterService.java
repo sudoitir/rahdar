@@ -792,7 +792,7 @@ public class ClusterService {
      * showed no longer holds. The next write settles it. Audited, and it needs the right to edit the cluster.
      */
     public ClusterFeaturesView resetWriteEvidence(UUID clusterId) {
-        clusterAccess.requireVisible(clusterId);
+        clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),

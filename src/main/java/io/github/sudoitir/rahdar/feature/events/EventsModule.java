@@ -21,7 +21,7 @@ public final class EventsModule {
             .streamTopic(TopicDef.data(TOPIC, null))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.EVENTS_LIVE,
-                    "Live events",
+                    "Events",
                     "activity",
                     ClusterFeatureDef.capability("notifications")))
             .build();
