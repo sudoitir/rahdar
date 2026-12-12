@@ -14,13 +14,13 @@ support build on it.
   option. Its address shows "Not available on this cluster" with the reason and how to turn it on; the palette says
   why it is off here.
 - Cluster settings → **Supported features** lists every feature with its state, reason and remedy (a target version, a
-  copyable configuration snippet, a broker plugin, the account's rights, or a Rahdar plugin).
+  copyable configuration snippet, a broker plugin, or the account's rights).
 - A missing permission is still visible and disabled with its reason; an unknown capability is still shown.
 - On a partly upgraded cluster a write waits until every node supports it, and a read says which nodes do not report it.
 - A refused write can be tried again after the account is fixed (**Allow a new attempt**; a credentials edit also resets it).
 - The API and MCP refuse an unavailable feature with the same reason (409 `feature-unavailable`).
 - **BREAKING:** web SDK `CapabilityGate`/`gateFor` capability argument become `PermissionGate`/`permissionGate`; nav and slot
-  `system`/`view`/`resourceClass` become `feature`; the plugin contract is raised. A plugin can declare cluster features.
+  `system`/`view`/`resourceClass` become `feature`; the plugin contract is raised. A plugin may gate its entries on a built-in feature; declaring its own cluster features is a follow-up.
 - `VersionGate` and the `broker.xml`-only snippet fields are removed; `BrokerCommands.Command.requires` is a broker version.
 
 ## Capabilities

@@ -47,10 +47,11 @@ the outcome — so a crash mid-operation leaves a record that it was attempted.
 **Never trust config for HA state.** Who is live is a question for the live
 nodes, asked on every poll.
 
-**Honest capability gating.** When a feature is unavailable because the
-connection lacks a capability, the UI says so and states what would enable it. On Artemis that is the exact
-`broker.xml` snippet. Nothing is silently missing, and a capability that
-has not been established *yet* leaves the control enabled with the uncertainty
+**Honest capability gating.** A screen shows only what the connected cluster can do. What it cannot do is left
+out everywhere and listed in the cluster's Settings, under **Supported features**, with the reason and how to turn
+it on: a release to upgrade to, a configuration snippet (on Artemis the exact `broker.xml`), a broker plugin or
+the rights the connection's account needs. A permission you lack leaves the control visible and disabled with its
+reason, and a feature that has not been established *yet* stays shown and enabled with the uncertainty
 stated — an absence of evidence is not evidence of absence.
 
 ## What it deliberately is not

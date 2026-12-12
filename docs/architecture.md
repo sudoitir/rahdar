@@ -36,7 +36,7 @@ startup toggle and the manifest entry.
 | | `jobs` | `ScheduledJob`, the one scheduler, job status and its health |
 | | `stream` | `SseHub`, `GET /api/v1/stream`, the topic registry |
 | platform | `broker` | the OpenBroker gateway (`BrokerGateway`: one `ClusterConnection` per cluster), `RahdarCallInterceptor` with `NodeCallLimiter`, notifications, messages, the transfer relay |
-| | `clusters` | registration, nodes, credentials, TLS, environments, discovery, HA and split-brain, serving nodes, the capability ledger, `BrokerCommands` |
+| | `clusters` | registration, nodes, credentials, TLS, environments, discovery, HA and split-brain, serving nodes, the feature ledger, `BrokerCommands` |
 | | `scrape` | the tiered scrape, `subscription_snapshot`, `metric_sample` |
 | | `mcp` | the MCP server, the tool catalogue, help, resources and runbook prompts (optional) |
 | system | `artemis` | what only Artemis has: the one use of the SDK's `ArtemisManagement` extension, MBean operations, the capability probe and its `broker.xml` remedies (ADR-0203) |
@@ -268,7 +268,7 @@ keeps its last numbers, flagged — never dropped. The other five views
 one batched POST per serving node on demand, rows tagged with their logical node,
 merged / filtered / sorted / paged in memory. A node that errors contributes
 nothing; only when *every* node fails is the classified error surfaced (the
-capability ledger + `broker.xml` advice).
+feature ledger and its remedies).
 
 ### Event path (push)
 
@@ -333,11 +333,14 @@ stream**.
 
 ## Broker transport and capabilities
 
-See ADR-0002. `CapabilityProbe` classifies a connection into `MANAGEMENT_READ` /
-`MANAGEMENT_WRITE` / `NOTIFICATIONS` / `MESSAGE_IO`; the UI gates features on the
-result and shows the `broker.xml` needed to unlock the rest. An unestablished
-capability is `UNKNOWN`, and unknown leaves a control enabled with the uncertainty
-stated (ADR-0049 D5).
+See ADR-0002 and ADR-0258. Each module declares the cluster features its screens need
+(`ClusterFeatureDef`: a system, a resource class, a kind verb, a driver capability, a release or an extension). The
+cluster's owner replica assesses them on the 60 s tier and on events, from the driver's capability assessment, the
+Artemis `CapabilityProbe`, node releases and the write evidence, and stores one ledger row per cluster
+(`cluster_feature_ledger`). Every replica reads that row; no page view calls a broker. An entry is `AVAILABLE`,
+`UNAVAILABLE` (with a reason and a remedy), `UNKNOWN` or `NOT_APPLICABLE`. The sidebar, palette, shortcuts, row
+actions and API all follow it: what the cluster cannot do is hidden and listed in Supported features, a request for it
+is refused with 409, and unknown leaves a control enabled with the uncertainty stated (ADR-0049 D5).
 
 Rahdar reaches every broker through the OpenBroker SDK (ADR-0203). `platform.broker`'s
 `BrokerGateway` opens one `ClusterConnection` per cluster with the cluster's system

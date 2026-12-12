@@ -579,7 +579,7 @@ React، Mantine و کامپوننت‌های SDK همان‌طور که هستن
 
 قرارداد ۲۱ برای هر cluster یک فهرست واحد از کارهایی که می‌تواند انجام دهد می‌سازد (ADR-0258) و رابط فقط آنچه cluster متصل می‌تواند انجام دهد را نشان می‌دهد. Rahdar افزونه‌ی ساخته‌شده برای قرارداد ۲۰ را رد می‌کند، پس دوباره build کنید و `<rahdar.contract>21</rahdar.contract>` را در `pom.xml` آن بگذارید:
 
-- **ناوبری و slotها یک feature را نام می‌برند، نه یک system را.** `system`، `view` و `resourceClass` روی ورودی ناوبری یا slot حذف شده‌اند؛ `feature` ویژگی cluster را که ورودی لازم دارد نام می‌برد. ورودی بدون `feature` همیشه نمایش داده می‌شود. شناسه‌ی داخلی مانند `sql` یا `system.kafka` بر پایه‌ی آنچه Rahdar می‌داند تصمیم می‌گیرد؛ شناسه‌ی خود افزونه `<شناسه‌ی افزونه>.<نام>` است.
+- **ناوبری و slotها یک feature را نام می‌برند، نه یک system را.** `system`، `view` و `resourceClass` روی ورودی ناوبری یا slot حذف شده‌اند؛ `feature` ویژگی cluster را که ورودی لازم دارد نام می‌برد. ورودی بدون `feature` همیشه نمایش داده می‌شود. شناسه‌ی داخلی مانند `sql` یا `system.kafka` بر پایه‌ی آنچه Rahdar می‌داند تصمیم می‌گیرد.
 - **دروازه‌ی capability به دروازه‌ی دسترسی تبدیل می‌شود.** `CapabilityGate` شده است `PermissionGate`، `gateFor` شده است `permissionGate` و `CapabilityReason` حذف شده است. کنترلی که cluster نمی‌تواند به کار ببرد نمایش داده نمی‌شود؛ کنترلی که کاربر اجازه‌ی استفاده از آن را ندارد دیده می‌شود و با ذکر دلیل غیرفعال است. برای اولی `useClusterFeature(clusterId, id)` و برای نشان دادن راه فعال‌سازی `RemedyBlock` را به کار ببرید.
 - **API‌ی cluster.** `capabilities`، `views` و `versionGates` از cluster حذف شده‌اند؛ `features` هر ورودی را با وضعیت، دلیل و راه‌حل فهرست می‌کند و `GET /api/v1/clusters/{id}/features` همان را برمی‌گرداند. `GET /api/v1/clusters/{id}/capabilities` حذف شده است.
 

@@ -22,7 +22,7 @@ cluster cannot do has no menu item and is explained in one place.
   extensions and the write evidence into AVAILABLE, UNAVAILABLE, UNKNOWN or NOT_APPLICABLE, with a reason and one remedy.
   No new OpenBroker status.
 - **Assessed once, read everywhere.** The replica that owns the cluster assesses it on a one-minute tier and on events
-  (registration, connection edit, refusal, release change, plugin change) and stores the row; every replica reads it. A page
+  (registration, connection edit, refusal, release change) and stores the row; every replica reads it. A page
   view calls no broker. A failed assessment keeps the last entries and marks them stale; a periodic downgrade needs two equal
   results; an upgrade or an event applies at once.
 - **Three cases for the console.** The cluster cannot: the feature is not shown anywhere, and Supported features lists it.
@@ -31,8 +31,8 @@ cluster cannot do has no menu item and is explained in one place.
   the server refuses the same feature with 409 (404 when not applicable), so the API and agents meet the same truth.
 - **A write waits for every node; a read names the nodes that do not report it.**
 - **A refusal can be undone.** A credentials or node edit, or "Allow a new attempt", resets the write evidence to unknown.
-- **A plugin states its remedy itself.** A plugin declares features in its own namespace and may answer a check; Rahdar renders
-  the remedy it returns and knows no plugin.
+- **A plugin may gate on a built-in feature.** Declaring cluster features of its own, with a check and a remedy Rahdar
+  renders without knowing the plugin, is a later change.
 - **No count line, name kept.** The section is "Supported features" and shows no "N features are off" line.
 
 ## Consequences

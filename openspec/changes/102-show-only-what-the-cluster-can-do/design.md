@@ -175,8 +175,6 @@ leftover `system:` key in a slot or nav entry.
 - **Before the first assessment** (a cluster registered before this release, the first minute after upgrade): the
   read evaluates the requirements that need no broker (system, kinds, extensions) and answers capability-based
   features UNKNOWN, with `pending: true`. Not-applicable views are hidden from the first paint; unknown ones show.
-- **Plugin checks** run on the owner with a 5 s timeout; a timeout or exception makes that one feature UNKNOWN with
-  "The plugin's check did not answer"; it never fails the ledger.
 
 ### Server enforcement (API and MCP)
 
@@ -191,7 +189,7 @@ leftover `system:` key in a slot or nav entry.
 ### API
 
 - `GET /api/v1/clusters/{id}/features` → `ClusterFeaturesView{revision, assessedAt, stale, pending, entries}`.
-  Permission `cluster:read`. Without the connection permission, `reason` is the generic one per state and
+  Permission `cluster:read`. Without the permission to edit the cluster, `reason` is the generic one per state and
   `remedy.snippet`/`nodes[].version` are dropped (today's `withoutConnectionDetails` rule), with
   `redacted: true`.
 - `ClusterDetail`: `capabilities` and `views` removed, `features` added.
@@ -217,16 +215,16 @@ leftover `system:` key in a slot or nav entry.
 - `features/clusters/CapabilityLedger.tsx` and its use in `ClusterHeader.tsx:150` are removed; `SupportedFeatures`
   replaces it in the `settings.sections` slot.
 - Landing and last place: a cluster address opens the first visible view; a recorded last place whose feature is
-  hidden falls back to it silently (`kernel/shell/lastPlace.ts`).
+  now hidden leads to the page that explains it.
 - SDK (`web/src/sdk/index.ts`): exports `PermissionGate`, `permissionGate`, `useClusterFeature`, `RemedyBlock`,
-  `FeatureUnavailable`; `Contract.VERSION` 20 → 21. `kernel/plugins/validate.ts` refuses a plugin feature id outside
-  its namespace and a nav `feature` the plugin did not declare.
+  `FeatureUnavailable`; `Contract.VERSION` 20 → 21. `kernel/plugins/validate.ts` refuses an estate settings section that
+  needs a cluster feature.
 
 ### Plugins (generic, no plugin named)
 
-- A plugin declares its cluster features in its descriptor with the same requirements, and may add a `@PluginApi`
-  bean `ClusterFeatureCheck` that answers `state, reason, remedy` for a cluster. Its remedy is `kind PLUGIN` and is
-  rendered as given, under "From the <plugin title> plugin" (the title from its manifest).
+- **Deferred: plugin-declared cluster features.** A plugin may gate a nav entry or slot on a built-in feature id
+  (`feature: 'sql'`), but declaring its own cluster features and answering a check (`ClusterFeatureCheck`) is a
+  follow-up: the remedy kind `PLUGIN`, the `<plugin id>.<name>` namespace and the 5 s check timeout wait for it.
 - A plugin nav entry without `feature` is always listed, so a plugin that gates nothing needs no code change beyond
   the rebuild for contract 21.
 - Broker-side plugins (RabbitMQ `rabbitmq_shovel`) are not Rahdar plugins: their remedy is `BROKER_PLUGIN` from the

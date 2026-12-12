@@ -901,8 +901,7 @@ connected cluster can do. Rahdar refuses a plugin built for contract 20, so rebu
 
 - **Navigation and slots name a feature, not a system.** `system`, `view` and `resourceClass` on a nav entry
   or a slot contribution are gone; `feature` names the cluster feature the entry needs. An entry without
-  `feature` is always listed. A built-in id such as `sql` or `system.kafka` gates on what Rahdar already knows;
-  a plugin's own ids are `<plugin id>.<name>`.
+  `feature` is always listed. A built-in id such as `sql` or `system.kafka` gates on what Rahdar already knows.
 - **Capability gates are permission gates.** `CapabilityGate` is `PermissionGate`, `gateFor` is
   `permissionGate`, and `CapabilityReason` is gone. A control the cluster cannot use is not shown; one the
   person may not use stays visible and disabled with its reason. Use `useClusterFeature(clusterId, id)` for the

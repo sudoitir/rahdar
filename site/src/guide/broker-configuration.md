@@ -85,7 +85,7 @@ Three ways in, from the Configuration view:
    address setting the pasted keys win while the other declared keys stay.
    *Replace* makes the paste the whole declaration.
 
-   The capability ledger on a cluster's setup and settings pages uses the same
+   The Supported features list in a cluster's settings uses the same
    door. Where a "needs setup" snippet is an address or security setting —
    slow-consumer detection, the notifications permission, the management
    message-size limit — the row says so and offers **Declare it in
@@ -110,7 +110,7 @@ moved.
 
 ## Closing the capability gaps
 
-Some of what the capability ledger reports as missing is not static
+Some of what Supported features reports as missing is not static
 configuration at all: it is an address setting or a security setting the
 management API accepts at runtime. The **Recommended** tab turns those into a
 declaration you can apply, instead of a snippet you have to go and paste

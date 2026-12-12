@@ -61,20 +61,10 @@ A feature whose system or resource class the cluster lacks, or that the driver r
 - **WHEN** a cluster has not been assessed yet
 - **THEN** the ledger is marked pending, features that need only the system, kinds or extensions are decided, and features that need the broker are unknown
 
-#### Scenario: A plugin's check fails
-
-- **WHEN** a plugin's feature check times out or throws
-- **THEN** only that feature is unknown, with the reason that the check did not answer
-
-#### Scenario: A caller without the connection permission
+#### Scenario: A caller who may not edit the cluster
 
 - **WHEN** a caller who may see the cluster but not edit its connection reads the ledger
 - **THEN** hosts, node releases and configuration snippets are withheld, the reasons are generic, and the entry says it is redacted
-
-#### Scenario: A plugin claims an id it does not own
-
-- **WHEN** a plugin declares a cluster feature outside its own namespace, or one a built-in feature uses
-- **THEN** the plugin is refused
 
 #### Scenario: A request for an unavailable feature
 
