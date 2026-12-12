@@ -12,8 +12,25 @@
  * A tag is found with a quote-aware pattern, so a `>` inside an attribute value does not end it early. A post
  * needs no `<script>` or `<style>` element and no `style` attribute (CSS `url()` and script loads are not
  * something this check can read reliably), so `originProblems` refuses all three outright.
+ *
+ * A post is Markdown, not a Vue template. A URL can be built at run time (`:src="'https:/' + '/x'"`) where neither
+ * this check nor the rendered page shows it, so a Vue binding or directive (`:src`, `@click`, `#slot`, `v-html`),
+ * an interpolation or a capitalised (component) tag outside code, and a Vue built-in tag, are refused too. A
+ * capitalised tag in a code sample (`<groupId>`) is only text, and a component could load nothing without a binding.
  */
 const URL_IN = /(?:https?:)?\/\/[^\s"'`)<>]+/g;
+
+/** One attribute of a tag's text: its name, and its value when it has one. */
+export const ATTR = /([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
+/** SVG elements whose names hold capitals; any other tag name with one is taken for a component. */
+const SVG_TAGS = new Set(
+  ['foreignObject', 'linearGradient', 'radialGradient', 'clipPath', 'textPath', 'animateMotion', 'animateTransform'].map((t) =>
+    t.toLowerCase(),
+  ),
+);
+/** Tags Vue itself handles, whatever their case, in code or not (an HTML block can hold fence lines). */
+const VUE_TAGS = new Set(['clientonly', 'component', 'template', 'slot', 'transition', 'transition-group', 'keep-alive', 'teleport', 'suspense']);
 
 /** An HTML tag; an attribute value in quotes may hold `>`, and an unclosed quote runs to the end of the text. */
 export const HTML_TAG = /<[A-Za-z](?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^>"'])*>?/g;
@@ -25,11 +42,14 @@ function htmlTagUrls(text: string): string[] {
   return out;
 }
 
-/** The text with what loads nothing removed: fenced code, inline code, and plain links to another page. */
+/** The text without fenced code and inline code. */
+function withoutCode(text: string): string {
+  return text.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1\s*$/gm, '').replace(/`[^`\n]*`/g, '');
+}
+
+/** The text with what loads nothing removed: code, and plain links to another page. */
 function withoutLinksAndCode(text: string): string {
-  return text
-    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1\s*$/gm, '')
-    .replace(/`[^`\n]*`/g, '')
+  return withoutCode(text)
     .replace(/(?<!!)\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, (link, label: string) =>
       label.includes('![') || label.includes('<') ? link : '',
     );
@@ -41,14 +61,26 @@ export function foreignOrigins(text: string, allowed: RegExp[]): string[] {
   return [...new Set(found.filter((u) => /^(https?:)?\/\//.test(u) && !allowed.some((a) => a.test(u))))];
 }
 
-/** What a post may not contain at all: a `<script>` or `<style>` element, or a `style` attribute. */
+/** What a post may not contain at all: a `<script>` or `<style>` element, a style attribute, or anything of Vue's. */
 export function rawHtmlRefusals(text: string): string[] {
   const found = new Set<string>();
   for (const [tag] of text.matchAll(HTML_TAG)) {
-    const name = /^<([A-Za-z][A-Za-z0-9-]*)/.exec(tag)?.[1].toLowerCase();
+    const written = /^<([A-Za-z][A-Za-z0-9-]*)/.exec(tag)![1];
+    const name = written.toLowerCase();
     if (name === 'script' || name === 'style') found.add('<' + name + '> element');
-    else if (/\sstyle\s*=/i.test(tag.replace(/^<[A-Za-z][A-Za-z0-9-]*/, ''))) found.add('style attribute');
+    else if (VUE_TAGS.has(name)) found.add('component tag <' + written + '>');
+    for (const attr of tag.slice(written.length + 1).matchAll(ATTR)) {
+      const key = attr[1].toLowerCase();
+      if (/^[:@#]|^v-/.test(key)) found.add('Vue binding or directive ' + attr[1]);
+      else if (key.endsWith('style')) found.add('style attribute');
+    }
   }
+  const prose = withoutCode(text);
+  for (const [tag] of prose.matchAll(HTML_TAG)) {
+    const written = /^<([A-Za-z][A-Za-z0-9-]*)/.exec(tag)![1];
+    if (/[A-Z]/.test(written) && !SVG_TAGS.has(written.toLowerCase())) found.add('component tag <' + written + '>');
+  }
+  if (/\{\{/.test(prose)) found.add('{{ }} interpolation');
   return [...found];
 }
 

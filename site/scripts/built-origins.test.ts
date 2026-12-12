@@ -24,6 +24,32 @@ test('a foreign script src, srcset and a quoted > before the URL are refused', (
   assert.equal(problems('<img title="`>" src="' + EVIL + '">').length, 1);
 });
 
+test('image-set(), CSS escapes and a URL-looking CSS string are refused', () => {
+  const set = (arg: string) => '<div style="background-image:image-set(' + arg + ' 1x)"></div>';
+  assert.equal(problems(set("'" + EVIL + "'")).length, 1);
+  assert.equal(problems(set('&quot;' + EVIL + '&quot;')).length, 1);
+  assert.equal(problems(set('url(' + EVIL + ')')).length, 1);
+  assert.equal(problems('<div style="background-image:-webkit-image-set(&quot;//cdn.evil.example/f.png&quot; 1x)"></div>').length, 1);
+  assert.equal(problems('<div style="background:url(https:\\2f\\2f cdn.evil.example/p.png)"></div>').length, 1);
+  assert.equal(problems('<div style="background:url(https:\\/\\/cdn.evil.example/p.png)"></div>').length, 1);
+  assert.equal(problems('<style>@import "' + EVIL + '"; .a{content:"//cdn.evil.example/x"}</style>').length, 2);
+  assert.deepEqual(problems('<div style="content:\'a // b\'"></div>'), []);
+});
+
+test('meta refresh, action, formaction, ping, background, cite, manifest and any URL-valued attribute are refused', () => {
+  assert.equal(problems('<meta http-equiv="refresh" content="0;url=' + EVIL + '">').length, 1);
+  assert.equal(problems('<meta http-equiv="refresh" content="0; URL=\'' + EVIL + '\'">').length, 1);
+  assert.deepEqual(problems('<meta property="og:url" content="https://rahdar.dev/blog/x">'), []);
+  for (const a of ['action', 'formaction', 'background', 'cite', 'manifest', 'data-x', 'longdesc']) {
+    assert.equal(problems('<div ' + a + '="' + EVIL + '"></div>').length, 1, a);
+  }
+  assert.equal(problems('<a href="/x" ping="/ok ' + EVIL + '">x</a>').length, 1);
+  assert.equal(problems('<a href="/x" data-x="' + EVIL + '">x</a>').length, 1);
+  assert.equal(problems('<img src="&#x2F;&#x2F;cdn.evil.example/p.png">').length, 1);
+  assert.equal(problems('<img src="\\\\cdn.evil.example/p.png">').length, 1);
+  assert.deepEqual(problems('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), []);
+});
+
 test('a foreign link, a relative src and an allowed origin pass', () => {
   assert.deepEqual(problems('<a href="https://example.org/docs">docs</a>'), []);
   assert.deepEqual(problems('<img src="/assets/x.webp">'), []);
