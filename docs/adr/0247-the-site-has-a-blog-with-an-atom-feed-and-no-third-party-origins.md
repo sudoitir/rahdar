@@ -1,6 +1,6 @@
 # ADR-0247: The site has a blog with an Atom feed and no third-party origins
 
-- **Status**: accepted; "English only" in decision 1 superseded by [ADR-0253](0253-the-site-is-indexed-on-purpose-in-three-languages.md)
+- **Status**: accepted; "English only" in decision 1 superseded by [ADR-0253](0253-the-site-is-indexed-on-purpose-in-three-languages.md); decision 4 amended by [ADR-0255](0255-a-post-may-link-to-its-sources.md) (outbound links and code allowed)
 - **Date**: 2026-12-05
 - **Deciders**: Mahdi Amirabdollahi
 

@@ -5,6 +5,7 @@
  *  - every internal link in `content.ts` resolves to a page under `src/` (a renamed guide must not ship a 404);
  *  - the quickstart it shows is the README's, line for line;
  *  - no origin outside the allowlist is named in the home's sources or in a blog post (ADR-0217, ADR-0247: no third-party origin);
+ *    a post may link out to cite a source, and a URL in code is an example (ADR-0255);
  *  - no em dash, en dash or middle dot in copy (the house style).
  */
 import { access, readFile, readdir } from 'node:fs/promises';
@@ -72,7 +73,14 @@ for (const file of [...(await walk(HOME)), ...(await walk(join(SRC, '.vitepress/
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
   }
 }
-// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247).
+// The blog's posts are Markdown: a post cannot add a CDN image, a script or an embed (ADR-0247). A Markdown link
+// loads nothing and a URL in code is an example, so both are left out before the origins are read (ADR-0255).
+function postOrigins(text: string): string {
+  return text
+    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1\s*$/gm, '')
+    .replace(/`[^`\n]*`/g, '')
+    .replace(/(?<!!)\[[^\]]*\]\(https?:\/\/[^)\s]+\)/g, '');
+}
 async function walkMarkdown(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -84,7 +92,7 @@ async function walkMarkdown(dir: string): Promise<string[]> {
 }
 const blogs = ['blog', 'fa/blog', 'zh/blog'].map((dir) => join(SRC, dir));
 for (const file of (await Promise.all(blogs.map((dir) => walkMarkdown(dir).catch(() => [])))).flat()) {
-  const text = await readFile(file, 'utf8');
+  const text = postOrigins(await readFile(file, 'utf8'));
   for (const m of text.matchAll(/https?:\/\/[^"'\s)`>]+/g)) {
     if (!ALLOWED.some((a) => a.test(m[0]))) problems.push(file.replace(SITE + '/', '') + ': origin not allowed: ' + m[0]);
   }
