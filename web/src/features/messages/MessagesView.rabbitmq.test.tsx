@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -37,10 +38,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 const { MessagesView } = await import('./MessagesView.tsx');
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
-
 /** A RabbitMQ cluster; every request to a queue's messages is recorded. */
-function mockRabbit(findings: object[] = []) {
+function mockRabbit(states: Parameters<typeof ledger>[0] = {}) {
   const seen: URL[] = [];
   server.use(
     http.get('*/api/v1/auth/me', () =>
@@ -59,13 +58,7 @@ function mockRabbit(findings: object[] = []) {
         system: RABBITMQ_SYSTEM,
         topology: { clusterId: 'r1', nodes: [] },
         kinds: RABBITMQ_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-          findings,
-        },
+        features: ledger(states, {}, 'rabbitmq'),
         health: {
           clusterId: 'r1',
           level: 'OK',
@@ -108,22 +101,20 @@ function mockRabbit(findings: object[] = []) {
 }
 
 describe('MessagesView on a RabbitMQ cluster', () => {
-  it('refuses to browse a classic queue with the driver reason and asks for no messages', async () => {
-    subscriptionName = 'rabbitmq.classic-queue/orders';
-    const seen = mockRabbit([
-      {
-        capability: 'messages.browse',
-        status: 'UNAVAILABLE',
+  it('replaces the page with why the cluster cannot browse, with the driver reason, and asks for no messages', async () => {
+    subscriptionName = 'rabbitmq.stream/orders';
+    const seen = mockRabbit({
+      'messages.browse': {
+        state: 'UNAVAILABLE',
+        label: 'Browse messages',
         reason: 'A classic queue cannot be read without consuming.',
       },
-    ]);
+    });
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('These messages cannot be browsed')).toBeInTheDocument();
+    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
     expect(screen.getByText('A classic queue cannot be read without consuming.')).toBeInTheDocument();
-    // Send and Purge stay.
-    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Purge subscription' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
     expect(seen).toHaveLength(0);
   });
 

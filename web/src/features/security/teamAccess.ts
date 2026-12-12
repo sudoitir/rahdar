@@ -1,5 +1,5 @@
 import { useCan } from '../../kernel/auth/useCan.ts';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 
 /**
  * What the caller may change about teams. A user administrator changes everything; a team admin only the

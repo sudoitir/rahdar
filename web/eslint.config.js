@@ -35,6 +35,8 @@ export default tseslint.config(
       'boundaries/files': [
         { pattern: 'src/features/*/index.ts', category: 'entry' },
         { pattern: 'src/{kernel,ui,features}/**/*.test.{ts,tsx}', category: 'test-file' },
+        // Fixtures are test data: they may use the test helpers, and only tests import them.
+        { pattern: 'src/features/*/fixtures.ts', category: 'test-file' },
         { pattern: 'src/kernel/api/schema.d.ts', category: 'schema' },
       ],
     },

@@ -6,8 +6,8 @@ import { useClusters } from '../clusters/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
@@ -87,9 +87,9 @@ function commandGate(
   canAnywhere: (permission: string, clusterId: string) => boolean,
   loading: boolean,
 ): GateVerdict {
-  const read = gateFor(canAnywhere('message:read', run.source.clusterId), 'Browse messages', undefined, loading);
+  const read = permissionGate(canAnywhere('message:read', run.source.clusterId), 'Browse messages', { loading });
   if (read.kind === 'blocked') return read;
-  return gateFor(canAnywhere('message:produce', run.target.clusterId), 'Produce messages', undefined, loading);
+  return permissionGate(canAnywhere('message:produce', run.target.clusterId), 'Produce messages', { loading });
 }
 
 /** Selected, copied, gone and in doubt, as figures. A selection of unknown size says so. */
@@ -202,25 +202,25 @@ function RunActions({
   return (
     <Group gap="xs">
       {active ? (
-        <CapabilityGate verdict={gate} what="stopping this copy">
+        <PermissionGate verdict={gate} what="stopping this copy">
           <Button size="xs" variant="default" loading={stopping} disabled={gate.kind === 'blocked'} onClick={onStop}>
             Stop
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ) : null}
       {run.resumable && !active ? (
-        <CapabilityGate verdict={gate} what="resuming this copy">
+        <PermissionGate verdict={gate} what="resuming this copy">
           <Button size="xs" loading={resuming} disabled={gate.kind === 'blocked'} onClick={onResume}>
             Resume
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ) : null}
       {run.returnable ? null : (
-        <CapabilityGate verdict={returnVerdict} what="returning this copy">
+        <PermissionGate verdict={returnVerdict} what="returning this copy">
           <Button size="xs" variant="default" disabled>
             Return
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       )}
     </Group>
   );

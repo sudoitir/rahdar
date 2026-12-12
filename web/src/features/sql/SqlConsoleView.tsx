@@ -1,15 +1,17 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Splitter } from '@mantine/core';
 import { useDebouncedValue, useElementSize, useHotkeys, type UseSplitterReturnValue } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
-import { CapabilityLedger, useCluster } from '../clusters/index.ts';
+import { useCluster } from '../clusters/index.ts';
 import { useDestinationOptions, useSubscriptions } from '../resources/index.ts';
 import { MessageDetailPanel } from '../messages/index.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -156,12 +158,12 @@ export function SqlConsoleView() {
   // capped rather than because the cluster is small.
   const completionCapped = (subscriptions.data?.data ?? []).length >= QUEUE_COMPLETION_LIMIT;
 
-  const gate = gateFor(
-    can('message:read', clusterId),
-    'Browse messages',
-    cluster.data?.capabilities.messageIo,
-    grantsLoading || cluster.isPending,
-  );
+  // The console is behind the `sql` feature, so a cluster that cannot read messages never reaches it; what is decided
+  // here is the caller's permission, and whether the cluster has yet shown it can.
+  const gate = permissionGate(can('message:read', clusterId), 'Browse messages', {
+    loading: grantsLoading,
+    uncertain: featureStatus(cluster.data?.features, FEATURE.sql).uncertain,
+  });
 
   // Planning is a server call carrying the query text, and a blocked gate means the server will refuse it.
   // Asking anyway renders a 403 in the cost line, which reads as "your query is wrong" rather than "you
@@ -243,7 +245,6 @@ export function SqlConsoleView() {
           <Notice tone="warning" title="This console cannot read messages here">
             {gate.reason}
           </Notice>
-          {cluster.data ? <CapabilityLedger capabilities={cluster.data.capabilities} clusterId={clusterId} /> : null}
         </>
       ) : null}
       {gate.kind === 'allowed' && gate.uncertain ? (

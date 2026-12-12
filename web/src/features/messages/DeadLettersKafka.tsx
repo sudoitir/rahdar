@@ -6,7 +6,7 @@ import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -97,7 +97,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
   const [preset, setPreset] = useState<{ values: MappingValues; at: number } | null>(null);
   const [removing, setRemoving] = useState<DeadLetterDestination | null>(null);
 
-  const manage = gateFor(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', undefined, loading);
+  const manage = permissionGate(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', { loading });
   const fill = (values: MappingValues) => setPreset((previous) => ({ values, at: (previous?.at ?? 0) + 1 }));
   const known = new Set((dlq.data?.destinations ?? []).map((d) => d.id));
   const unconfirmed = (suggestions.data ?? []).filter((s) => !known.has(s.deadLetter));

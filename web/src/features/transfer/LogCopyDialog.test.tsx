@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { Notifications, notifications } from '@mantine/notifications';
 import userEvent from '@testing-library/user-event';
@@ -29,8 +30,6 @@ afterEach(() => {
   act(() => notifications.clean());
 });
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
-
 const WHOLE: LogSelection = {
   ids: null,
   range: { partition: null, fromOffset: null, untilOffset: null, fromTime: null, untilTime: null },
@@ -45,7 +44,6 @@ const summary = (id: string, name: string, system = KAFKA_SYSTEM) => ({
   environmentId: null,
   system,
   kinds: KAFKA_KINDS,
-  views: ['dead-letters', 'transfers'],
 });
 
 const topic = (name: string, allowed = true) => ({
@@ -67,14 +65,7 @@ function mockWorld(permissions?: string[]) {
     ...summary(id, name),
     description: null,
     topology: { clusterId: id, nodes: [] },
-    capabilities: {
-      managementRead: AVAILABLE,
-      managementWrite: AVAILABLE,
-      notifications: AVAILABLE,
-      messageIo: AVAILABLE,
-      slowConsumerDetection: AVAILABLE,
-      versionGates: [],
-    },
+    features: ledger({}, {}, 'kafka'),
     health: { level: 'OK', reasons: [] },
   });
   server.use(

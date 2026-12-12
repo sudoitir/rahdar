@@ -29,6 +29,7 @@ function ReplayItem({
 }: Readonly<{ clusterId: string; kindId: string; onReplay: () => void }>) {
   const host = useActionHost();
   const gate = useActionGate(clusterId, 'retry', kindId);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label="Replay all…"

@@ -1,10 +1,9 @@
 import { http, HttpResponse } from 'msw';
 
+import { ledger } from './features.ts';
 import { paged } from '../kernel/api/paging.ts';
 import { server } from './setup.ts';
 import { RABBITMQ_KINDS, RABBITMQ_SYSTEM } from './wire.ts';
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 /** The shell around a RabbitMQ cluster `r1`: who is signed in, the cluster, and what the shell asks for. */
 export function mockRabbitMqCluster(permissions: string[] = ['*']) {
@@ -29,7 +28,6 @@ export function mockRabbitMqCluster(permissions: string[] = ['*']) {
             environmentId: null,
             system: RABBITMQ_SYSTEM,
             kinds: RABBITMQ_KINDS,
-            views: [],
           },
         ]),
       ),
@@ -45,14 +43,7 @@ export function mockRabbitMqCluster(permissions: string[] = ['*']) {
         kinds: RABBITMQ_KINDS,
         views: [],
         topology: { clusterId: 'r1', nodes: [] },
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-          slowConsumerDetection: AVAILABLE,
-          versionGates: [],
-        },
+        features: ledger({}, {}, 'rabbitmq'),
         health: {
           clusterId: 'r1',
           level: 'OK',

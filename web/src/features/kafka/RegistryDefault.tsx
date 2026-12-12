@@ -3,8 +3,7 @@ import { Button, Select, Stack, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { useCluster } from '../clusters/index.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -28,7 +27,6 @@ const SET: ActionVerb = { verb: 'Set', past: 'Set', progressive: 'Setting' };
  * level on this page: the review's Before line is that level, and nothing is written until it is confirmed.
  */
 export function RegistryDefault({ clusterId }: Readonly<{ clusterId: string }>) {
-  const cluster = useCluster(clusterId);
   const preview = usePreviewDefaultCompatibility(clusterId);
   const apply = useSetDefaultCompatibility(clusterId);
   const { can, loading } = useCan();
@@ -38,7 +36,7 @@ export function RegistryDefault({ clusterId }: Readonly<{ clusterId: string }>) 
   // review opens already finished and the hold is gone.
   const [outcome, setOutcome] = useState<string | null>(null);
 
-  const unavailable = registryReason(cluster.data?.capabilities.findings, preview.error);
+  const unavailable = registryReason(preview.error);
   const gate = schemaWriteGate(can('schema:write', clusterId), loading, unavailable);
 
   const form = useForm({
@@ -102,7 +100,7 @@ export function RegistryDefault({ clusterId }: Readonly<{ clusterId: string }>) 
               allowDeselect={false}
               {...form.getInputProps('level')}
             />
-            <CapabilityGate verdict={gate} what="setting the registry default">
+            <PermissionGate verdict={gate} what="setting the registry default">
               <Button
                 type="submit"
                 variant="default"
@@ -112,7 +110,7 @@ export function RegistryDefault({ clusterId }: Readonly<{ clusterId: string }>) 
               >
                 Review registry default
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
           </FieldRow>
         </form>
         {preview.isError && !unavailable ? <ErrorState variant="inline" error={preview.error} /> : null}

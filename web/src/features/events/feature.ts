@@ -1,4 +1,5 @@
 import { IconBellRinging } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -20,7 +21,7 @@ function validateEventsSearch(raw: Record<string, unknown>): Record<string, unkn
 const eventsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'events',
-  component: lazyFeatureView('events', () => import('./EventsView.tsx'), 'EventsView'),
+  component: lazyFeatureView('events', () => import('./EventsView.tsx'), 'EventsView', FEATURE.eventsLive),
   validateSearch: validateEventsSearch,
 });
 
@@ -39,6 +40,7 @@ export const eventsFeature = defineFeature({
       label: 'Events',
       icon: IconBellRinging,
       path: 'events',
+      feature: FEATURE.eventsLive,
       hotkey: 'v',
       permission: 'cluster:read',
     },

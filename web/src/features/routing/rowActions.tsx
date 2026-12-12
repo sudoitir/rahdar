@@ -27,7 +27,7 @@ export function DeleteDivert({ clusterId, target, host }: Readonly<ActionProps<R
   const divert = target.snapshot;
   const kinds = useClusterKinds(clusterId);
   // Hooks first: only a kind the cluster's system lets Rahdar delete offers the item.
-  if (!kinds?.kinds?.find((k) => k.id === target.kind)?.verbs.includes('delete')) return null;
+  if (!gate || !kinds?.kinds?.find((k) => k.id === target.kind)?.verbs.includes('delete')) return null;
   const verdict =
     divert?.owner === 'MESSAGE_CAPTURE'
       ? ({

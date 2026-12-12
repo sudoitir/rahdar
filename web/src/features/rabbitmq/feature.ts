@@ -1,4 +1,5 @@
 import { IconAdjustmentsHorizontal, IconArrowsShuffle, IconBoxMultiple, IconKey, IconLink } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -10,40 +11,40 @@ import { ExchangeBindings, PublishToExchange } from './PublishToExchange.tsx';
 import { QueuePanel } from './QueuePanel.tsx';
 import { validateFilterSearch } from './search.ts';
 
-const view = <K extends string>(load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
-  lazyFeatureView('rabbitmq', load, name, 'rabbitmq');
+const view = <K extends string>(feature: string, load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
+  lazyFeatureView('rabbitmq', load, name, feature);
 
 const bindingsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'rabbitmq/bindings',
-  component: view(() => import('./BindingsView.tsx'), 'BindingsView'),
+  component: view(FEATURE.rabbitmqBindings, () => import('./BindingsView.tsx'), 'BindingsView'),
   validateSearch: validateFilterSearch,
 });
 
 const linksRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'rabbitmq/links',
-  component: view(() => import('./LinksView.tsx'), 'LinksView'),
+  component: view(FEATURE.rabbitmqLinks, () => import('./LinksView.tsx'), 'LinksView'),
   validateSearch: validateFilterSearch,
 });
 
 const vhostsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'rabbitmq/vhosts',
-  component: view(() => import('./VhostsView.tsx'), 'VhostsView'),
+  component: view(FEATURE.rabbitmqVhosts, () => import('./VhostsView.tsx'), 'VhostsView'),
 });
 
 const policiesRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'rabbitmq/policies',
-  component: view(() => import('./PoliciesView.tsx'), 'PoliciesView'),
+  component: view(FEATURE.rabbitmqPolicies, () => import('./PoliciesView.tsx'), 'PoliciesView'),
   validateSearch: validateFilterSearch,
 });
 
 const permissionsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'rabbitmq/permissions',
-  component: view(() => import('./PermissionsView.tsx'), 'PermissionsView'),
+  component: view(FEATURE.rabbitmqPermissions, () => import('./PermissionsView.tsx'), 'PermissionsView'),
   validateSearch: validateFilterSearch,
 });
 
@@ -64,7 +65,7 @@ export const rabbitmqFeature = defineFeature({
       label: 'Bindings',
       icon: IconLink,
       path: 'rabbitmq/bindings',
-      system: 'rabbitmq',
+      feature: FEATURE.rabbitmqBindings,
       permission: 'destination:read',
     },
     {
@@ -73,7 +74,7 @@ export const rabbitmqFeature = defineFeature({
       label: 'Shovels and federation',
       icon: IconArrowsShuffle,
       path: 'rabbitmq/links',
-      system: 'rabbitmq',
+      feature: FEATURE.rabbitmqLinks,
       permission: 'destination:read',
     },
     {
@@ -82,7 +83,7 @@ export const rabbitmqFeature = defineFeature({
       label: 'Virtual hosts',
       icon: IconBoxMultiple,
       path: 'rabbitmq/vhosts',
-      system: 'rabbitmq',
+      feature: FEATURE.rabbitmqVhosts,
       permission: 'namespace:read',
     },
     {
@@ -91,7 +92,7 @@ export const rabbitmqFeature = defineFeature({
       label: 'Policies',
       icon: IconAdjustmentsHorizontal,
       path: 'rabbitmq/policies',
-      system: 'rabbitmq',
+      feature: FEATURE.rabbitmqPolicies,
       permission: 'policy:read',
     },
     {
@@ -100,21 +101,35 @@ export const rabbitmqFeature = defineFeature({
       label: 'Permissions',
       icon: IconKey,
       path: 'rabbitmq/permissions',
-      system: 'rabbitmq',
+      feature: FEATURE.rabbitmqPermissions,
       permission: 'access-rule:read',
     },
   ],
   slots: {
-    'subscription.detail.panels': [{ id: 'rabbitmq.queue', order: 20, system: 'rabbitmq', Component: QueuePanel }],
+    'subscription.detail.panels': [
+      { id: 'rabbitmq.queue', order: 20, feature: FEATURE.systemRabbitmq, Component: QueuePanel },
+    ],
     'destination.actions': [
-      { id: 'rabbitmq.publish', order: 10, section: 'open', system: 'rabbitmq', Component: PublishToExchange },
-      { id: 'rabbitmq.bindings', order: 20, section: 'open', system: 'rabbitmq', Component: ExchangeBindings },
+      {
+        id: 'rabbitmq.publish',
+        order: 10,
+        section: 'open',
+        feature: FEATURE.systemRabbitmq,
+        Component: PublishToExchange,
+      },
+      {
+        id: 'rabbitmq.bindings',
+        order: 20,
+        section: 'open',
+        feature: FEATURE.systemRabbitmq,
+        Component: ExchangeBindings,
+      },
     ],
     'subscriptions.create': [
-      { id: 'rabbitmq.queue.create', order: 10, system: 'rabbitmq', Component: CreateQueueForm },
+      { id: 'rabbitmq.queue.create', order: 10, feature: FEATURE.systemRabbitmq, Component: CreateQueueForm },
     ],
     'destinations.create': [
-      { id: 'rabbitmq.exchange.create', order: 10, system: 'rabbitmq', Component: CreateExchangeForm },
+      { id: 'rabbitmq.exchange.create', order: 10, feature: FEATURE.systemRabbitmq, Component: CreateExchangeForm },
     ],
   },
 });

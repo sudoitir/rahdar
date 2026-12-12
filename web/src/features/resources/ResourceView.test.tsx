@@ -1,4 +1,5 @@
 import { destinationIdentity, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -32,8 +33,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 const { ResourceView } = await import('./ResourceView.tsx');
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 beforeEach(() => {
   search = {};
@@ -80,7 +79,11 @@ function serve({
         system,
         kinds,
         topology: { nodes },
-        capabilities: { managementWrite: AVAILABLE },
+        features: ledger(
+          {},
+          {},
+          ((system as { id?: string } | undefined)?.id ?? 'artemis') as 'artemis' | 'kafka' | 'rabbitmq',
+        ),
       }),
     ),
     http.get('*/api/v1/clusters/c1/destinations', () =>

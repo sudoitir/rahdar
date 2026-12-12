@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Checkbox, Drawer, Group, Select, Stack, Switch, Text, VisuallyHidden } from '@mantine/core';
 
 import {
@@ -8,11 +11,10 @@ import {
   type ConfigDeclarationView,
 } from './api.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
-import { useCluster } from '../clusters/index.ts';
 import { clearApplyProgress, useApplyProgress } from './applyProgress.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -142,16 +144,18 @@ function planKey(
 /** The permission gate, closed outright while the file owns the configuration. */
 function useApplyGate(declaration: ConfigDeclarationView): GateVerdict {
   const clusterId = declaration.clusterId;
-  const cluster = useCluster(clusterId);
+  const status = useClusterFeature(clusterId, FEATURE.artemisConfigurationApply);
   const { can, loading } = useCan();
-  const permissionGate = gateFor(
-    can('config:apply', clusterId),
-    APPLY_PERMISSION_LABEL,
-    cluster.data?.capabilities.managementWrite,
-    loading || cluster.isPending,
-  );
+  // The drawer opens only from a control that is offered, so a cluster that cannot apply has already hidden it; the
+  // reason is kept here for the moment the ledger changes under an open drawer.
+  const gate: GateVerdict = featureGate(status, can('config:apply', clusterId), APPLY_PERMISSION_LABEL, {
+    loading,
+  }) ?? {
+    kind: 'blocked',
+    reason: status.entry?.reason || 'This cluster cannot apply changes.',
+  };
   if (declaration.applyMode === 'CONFIG_MANAGED') return { kind: 'blocked', reason: CONFIG_MANAGED_REASON };
-  return permissionGate;
+  return gate;
 }
 
 /** The plan → confirm → result state machine, and every choice the operator makes along the way. */
@@ -622,14 +626,14 @@ function ConfirmStage({ flow, previewed }: Readonly<{ flow: Flow; previewed: Con
         </Stack>
       ) : null}
       {running ? <ApplyTimeline progress={progress} /> : null}
-      <CapabilityGate verdict={gate} what="applying this declaration">
+      <PermissionGate verdict={gate} what="applying this declaration">
         <HoldToConfirm
           label={`Apply to ${targets.length} node${plural(targets.length)}, canary first`}
           loading={running}
           disabled={blockers.length > 0}
           onConfirm={flow.run}
         />
-      </CapabilityGate>
+      </PermissionGate>
       {gate.kind === 'allowed' && gate.uncertain ? (
         <Text size="sm" c="dimmed">
           Whether this connection may write has not been established yet; the broker will say if it refuses.

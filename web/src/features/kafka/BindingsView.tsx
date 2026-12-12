@@ -4,8 +4,7 @@ import { useForm } from '@mantine/form';
 import { Link } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { useCluster } from '../clusters/index.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -70,7 +69,6 @@ function bindingColumns(): Column<SchemaBinding>[] {
  * installation runs. A custom name is not offered.
  */
 export function BindingsView({ clusterId }: Readonly<{ clusterId: string }>) {
-  const cluster = useCluster(clusterId);
   const bindings = useSchemaBindings(clusterId);
   const preview = usePreviewBinding(clusterId);
   const apply = useApplyBinding(clusterId);
@@ -79,7 +77,7 @@ export function BindingsView({ clusterId }: Readonly<{ clusterId: string }>) {
   const [applied, setApplied] = useState<string | null>(null);
 
   // A registry that refuses the listing answers 409 with its own reason, as the subjects screen reads it.
-  const unavailable = registryReason(cluster.data?.capabilities.findings, bindings.error);
+  const unavailable = registryReason(bindings.error);
   const gate = schemaWriteGate(can('schema:write', clusterId), loading, unavailable);
   const rows = bindings.data?.items ?? [];
 
@@ -151,11 +149,11 @@ export function BindingsView({ clusterId }: Readonly<{ clusterId: string }>) {
           <TextInput label="Topic" {...form.getInputProps('topic')} />
           <Select label="Side" data={SIDES} allowDeselect={false} {...form.getInputProps('side')} />
           <Select label="Serde" data={SERDE_CHOICES} allowDeselect={false} {...form.getInputProps('choice')} />
-          <CapabilityGate verdict={gate} what="saving a binding">
+          <PermissionGate verdict={gate} what="saving a binding">
             <Button type="submit" disabled={gate.kind === 'blocked'} loading={preview.isPending}>
               Save binding
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </FieldRow>
       </form>
       {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}

@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_SYSTEM } from '../../test/wire.ts';
-import { CapabilitiesSection, ConnectionSection } from './ClusterSettings.tsx';
+import { ConnectionSection } from './ClusterSettings.tsx';
 import { holdButton } from '../../test/hold.ts';
 
 const CLUSTER = '11111111-1111-1111-1111-111111111111';
@@ -296,14 +296,5 @@ describe('ConnectionSection', () => {
     open();
 
     expect(await screen.findByText(/only through a team/)).toBeInTheDocument();
-  });
-});
-
-describe('CapabilitiesSection', () => {
-  it('holds its place while the cluster loads', () => {
-    server.use(http.get('*/api/v1/clusters/:id', () => new Promise(() => undefined)));
-    renderWithProviders(<CapabilitiesSection clusterId={CLUSTER} />);
-
-    expect(screen.getByText('Loading the cluster')).toBeInTheDocument();
   });
 });

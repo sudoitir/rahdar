@@ -5,8 +5,8 @@ import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -109,7 +109,7 @@ function aclColumns(
             Keep (removing)
           </Button>
         ) : (
-          <CapabilityGate verdict={gate} what="removing an ACL">
+          <PermissionGate verdict={gate} what="removing an ACL">
             <Button
               size="compact-xs"
               variant="subtle"
@@ -119,7 +119,7 @@ function aclColumns(
             >
               Remove
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         ),
       kind: 'status',
       priority: 'essential',
@@ -244,7 +244,7 @@ export function AclsView() {
   const previewAcls = usePreviewAcls(clusterId);
   const applyAcls = useApplyAcls(clusterId);
   const { can, loading } = useCan();
-  const gate = gateFor(can('access-rule:write', clusterId), 'Change ACLs', undefined, loading);
+  const gate = permissionGate(can('access-rule:write', clusterId), 'Change ACLs', { loading });
   const [principal, setPrincipal] = useState(search.principal ?? '');
   const [resource, setResource] = useState(search.resource ?? '');
   const [adds, setAdds] = useState<Acl[]>([]);
@@ -350,11 +350,11 @@ export function AclsView() {
             <Text size="xs" c="dimmed" role="status">
               {reviewWords(pending)}
             </Text>
-            <CapabilityGate verdict={gate} what="adding an ACL">
+            <PermissionGate verdict={gate} what="adding an ACL">
               <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setAdding(true)}>
                 Add an ACL
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
             <Button
               size="xs"
               variant="subtle"

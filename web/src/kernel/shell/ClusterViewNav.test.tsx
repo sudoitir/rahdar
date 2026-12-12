@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 
 import { KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
 import { manifestHandler } from '../../test/manifest.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -131,7 +132,21 @@ describe('ClusterViewNav', () => {
 
     server.use(
       http.get('*/api/v1/clusters/c1', () =>
-        HttpResponse.json({ id: 'c1', name: 'c1', system: KAFKA_SYSTEM, kinds: KAFKA_KINDS }),
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          system: KAFKA_SYSTEM,
+          kinds: KAFKA_KINDS,
+          features: ledger(
+            {
+              'dead-letters': 'NOT_APPLICABLE',
+              transfers: 'NOT_APPLICABLE',
+              'resources.connections': 'NOT_APPLICABLE',
+            },
+            {},
+            'kafka',
+          ),
+        }),
       ),
     );
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
@@ -168,7 +183,13 @@ describe('ClusterViewNav', () => {
     mockApi();
     server.use(
       http.get('*/api/v1/clusters/c1', () =>
-        HttpResponse.json({ id: 'c1', name: 'c1', system: RABBITMQ_SYSTEM, kinds: RABBITMQ_KINDS }),
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          system: RABBITMQ_SYSTEM,
+          kinds: RABBITMQ_KINDS,
+          features: ledger({}, {}, 'rabbitmq'),
+        }),
       ),
     );
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);

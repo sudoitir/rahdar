@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,7 +34,6 @@ import { ARTEMIS_SYSTEM } from '../../test/wire.ts';
 beforeAll(() => onlineManager.setOnline(false));
 afterAll(() => onlineManager.setOnline(true));
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 const QUERY = 'SELECT *\nFROM "ORDER.IN"\nORDER BY timestamp DESC\nLIMIT 100';
 const SCAN = 'SELECT * FROM "ORDER.IN" WHERE body LIKE \'%4471%\'';
 const BAD = 'SELECT * FROM "ORDER.IN" JOIN "ORDER.OUT"';
@@ -164,14 +164,10 @@ function seeded(permissions: string[]): QueryClient {
     system: ARTEMIS_SYSTEM,
     kinds: [],
     topology: { clusterId: 'c1', nodes: [] },
-    capabilities: {
-      managementRead: AVAILABLE,
-      managementWrite: AVAILABLE,
-      notifications: { status: 'UNKNOWN', reason: 'n/a', brokerXmlSnippet: null },
-      messageIo: AVAILABLE,
-      slowConsumerDetection: AVAILABLE,
-      versionGates: [],
-    },
+    features: ledger({
+      'events.live': { state: 'UNKNOWN', reason: 'n/a' },
+      'request-reply': { state: 'UNKNOWN', reason: 'n/a' },
+    }),
     health: {
       clusterId: 'c1',
       level: 'OK',

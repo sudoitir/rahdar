@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Button, Code, Progress, Stack, Text } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
@@ -7,8 +8,8 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -219,8 +220,8 @@ function RunActions({
   onResume,
 }: Readonly<{
   run: Run;
-  runGate: ReturnType<typeof gateFor>;
-  returnGate: ReturnType<typeof gateFor>;
+  runGate: GateVerdict;
+  returnGate: GateVerdict;
   stop: ReturnType<typeof useTransferCommand>;
   resume: ReturnType<typeof useTransferCommand>;
   back: ReturnType<typeof useTransferCommand>;
@@ -249,7 +250,7 @@ function RunActions({
         </Link>
       ) : null}
       {ACTIVE.has(run.state) && run.state !== 'RETURNING' ? (
-        <CapabilityGate verdict={runGate} what="stopping this transfer">
+        <PermissionGate verdict={runGate} what="stopping this transfer">
           <Button
             size="xs"
             variant="default"
@@ -259,17 +260,17 @@ function RunActions({
           >
             Stop
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ) : null}
       {run.resumable ? (
-        <CapabilityGate verdict={runGate} what="resuming this transfer">
+        <PermissionGate verdict={runGate} what="resuming this transfer">
           <Button size="xs" disabled={runGate.kind === 'blocked'} loading={resume.isPending} onClick={onResume}>
             Resume
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ) : null}
       {run.returnable ? (
-        <CapabilityGate verdict={returnGate} what="returning these messages">
+        <PermissionGate verdict={returnGate} what="returning these messages">
           <Button
             size="xs"
             variant="default"
@@ -279,7 +280,7 @@ function RunActions({
           >
             Return to source…
           </Button>
-        </CapabilityGate>
+        </PermissionGate>
       ) : null}
     </>
   );
@@ -290,14 +291,11 @@ function commandGates(run: Run, canAnywhere: (action: string, clusterId: string)
   const sourcePermission = run.mode === 'MOVE' ? 'message:move' : 'message:read';
   const sourceLabel = run.mode === 'MOVE' ? 'Move or retry messages' : 'Browse messages';
   const runGate = canAnywhere(sourcePermission, run.source.clusterId)
-    ? gateFor(canAnywhere('message:send', run.target.clusterId), 'Send messages', undefined, loading)
-    : gateFor(false, sourceLabel, undefined, loading);
-  const returnGate = gateFor(
-    canAnywhere('message:move', run.source.clusterId),
-    'Move or retry messages',
-    undefined,
+    ? permissionGate(canAnywhere('message:send', run.target.clusterId), 'Send messages', { loading })
+    : permissionGate(false, sourceLabel, { loading });
+  const returnGate = permissionGate(canAnywhere('message:move', run.source.clusterId), 'Move or retry messages', {
     loading,
-  );
+  });
   return { runGate, returnGate };
 }
 

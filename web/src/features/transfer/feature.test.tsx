@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen } from '@testing-library/react';
 
@@ -9,9 +10,9 @@ import { server } from '../../test/setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
 import { transferFeature } from './feature.ts';
 
-/** The Kafka cluster `k1`, declaring only `views`. */
-function declaring(views: string[]) {
-  const available = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
+/** The Kafka cluster `k1`, whose ledger says the features not named here cannot exist on it. */
+function declaring(declared: string[]) {
+  const views = ['dead-letters', 'transfers'].filter((v) => !declared.includes(v));
   server.use(
     http.get('*/api/v1/clusters/k1', () =>
       HttpResponse.json({
@@ -22,14 +23,16 @@ function declaring(views: string[]) {
         kinds: KAFKA_KINDS,
         views,
         topology: { clusterId: 'k1', nodes: [] },
-        capabilities: {
-          managementRead: available,
-          managementWrite: available,
-          notifications: available,
-          messageIo: available,
-          slowConsumerDetection: available,
-          versionGates: [],
-        },
+        features: ledger(
+          Object.fromEntries(
+            views.map((id) => [
+              id,
+              { state: 'NOT_APPLICABLE', label: 'Transfers', reason: 'Kafka does not declare it.' },
+            ]),
+          ),
+          {},
+          'kafka',
+        ),
         health: {
           clusterId: 'k1',
           level: 'OK',
@@ -64,17 +67,18 @@ describe('the transfers view as a view the system declares (ADR-0244)', () => {
     runs();
     renderAppAt('/clusters/k1/transfers/r1');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Transfers' })).toBeInTheDocument();
+    expect(screen.getByText('Not on this kind of cluster')).toBeInTheDocument();
   });
 
   it('offers the log copy beside a Kafka topic selection and a dead-letter topic, and the relay copy only on Artemis', () => {
     const selection = transferFeature.slots?.['messages.selection'] ?? [];
-    expect(selection.map((s) => [s.id, s.system])).toEqual([
-      ['transfer-actions', 'artemis'],
-      ['log-copy', 'kafka'],
+    expect(selection.map((s) => [s.id, s.feature])).toEqual([
+      ['transfer-actions', 'system.artemis'],
+      ['log-copy', 'system.kafka'],
     ]);
-    expect(transferFeature.slots?.['dead-letters.actions']?.map((s) => [s.id, s.system])).toEqual([
-      ['log-copy', 'kafka'],
+    expect(transferFeature.slots?.['dead-letters.actions']?.map((s) => [s.id, s.feature])).toEqual([
+      ['log-copy', 'system.kafka'],
     ]);
   });
 });

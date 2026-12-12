@@ -1,4 +1,5 @@
 import { IconLock, IconSchema, IconStack2, IconUsersGroup, IconArrowsTransferUp } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -9,71 +10,71 @@ import { TopicConfiguration, TopicPartitions } from './rowActions.tsx';
 import { DeleteTopic, IncreasePartitions } from './TopicLifecycleActions.tsx';
 import { validateAclSearch, validateGroupsSearch, validateReplicationSearch, validateSchemasSearch } from './search.ts';
 
-const view = <K extends string>(load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
-  lazyFeatureView('kafka', load, name, 'kafka');
+const view = <K extends string>(feature: string, load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
+  lazyFeatureView('kafka', load, name, feature);
 
 const groupsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/groups',
-  component: view(() => import('./GroupsView.tsx'), 'GroupsView'),
+  component: view(FEATURE.kafkaGroups, () => import('./GroupsView.tsx'), 'GroupsView'),
   validateSearch: validateGroupsSearch,
 });
 
 const groupRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/groups/$group',
-  component: view(() => import('./GroupView.tsx'), 'GroupView'),
+  component: view(FEATURE.kafkaGroups, () => import('./GroupView.tsx'), 'GroupView'),
 });
 
 const topicConfigRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/topics/$topic/config',
-  component: view(() => import('./TopicConfigView.tsx'), 'TopicConfigView'),
+  component: view(FEATURE.systemKafka, () => import('./TopicConfigView.tsx'), 'TopicConfigView'),
 });
 
 const partitionsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/topics/$topic',
-  component: view(() => import('./PartitionsView.tsx'), 'PartitionsView'),
+  component: view(FEATURE.systemKafka, () => import('./PartitionsView.tsx'), 'PartitionsView'),
 });
 
 const replicationRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/replication',
-  component: view(() => import('./ReplicationView.tsx'), 'ReplicationView'),
+  component: view(FEATURE.kafkaReplication, () => import('./ReplicationView.tsx'), 'ReplicationView'),
   validateSearch: validateReplicationSearch,
 });
 
 const brokerConfigRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/brokers/$broker/config',
-  component: view(() => import('./BrokerConfigView.tsx'), 'BrokerConfigView'),
+  component: view(FEATURE.kafkaReplication, () => import('./BrokerConfigView.tsx'), 'BrokerConfigView'),
 });
 
 const aclsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/acls',
-  component: view(() => import('./AclsView.tsx'), 'AclsView'),
+  component: view(FEATURE.kafkaAcls, () => import('./AclsView.tsx'), 'AclsView'),
   validateSearch: validateAclSearch,
 });
 
 const transactionsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/transactions',
-  component: view(() => import('./TransactionsView.tsx'), 'TransactionsView'),
+  component: view(FEATURE.kafkaTransactions, () => import('./TransactionsView.tsx'), 'TransactionsView'),
 });
 
 const schemasRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/schemas',
-  component: view(() => import('./SchemasView.tsx'), 'SchemasView'),
+  component: view(FEATURE.kafkaSchemas, () => import('./SchemasView.tsx'), 'SchemasView'),
   validateSearch: validateSchemasSearch,
 });
 
 const schemaSubjectRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/schemas/$subject',
-  component: view(() => import('./SubjectView.tsx'), 'SubjectView'),
+  component: view(FEATURE.kafkaSchemas, () => import('./SubjectView.tsx'), 'SubjectView'),
 });
 
 /**
@@ -105,7 +106,7 @@ export const kafkaFeature = defineFeature({
       label: 'Consumer groups',
       icon: IconUsersGroup,
       path: 'kafka/groups',
-      system: 'kafka',
+      feature: FEATURE.kafkaGroups,
       permission: 'subscription:read',
     },
     {
@@ -114,7 +115,7 @@ export const kafkaFeature = defineFeature({
       label: 'Transactions',
       icon: IconArrowsTransferUp,
       path: 'kafka/transactions',
-      system: 'kafka',
+      feature: FEATURE.kafkaTransactions,
       permission: 'transaction:read',
     },
     {
@@ -123,7 +124,7 @@ export const kafkaFeature = defineFeature({
       label: 'Replication',
       icon: IconStack2,
       path: 'kafka/replication',
-      system: 'kafka',
+      feature: FEATURE.kafkaReplication,
       permission: 'destination:read',
     },
     {
@@ -132,7 +133,7 @@ export const kafkaFeature = defineFeature({
       label: 'ACLs',
       icon: IconLock,
       path: 'kafka/acls',
-      system: 'kafka',
+      feature: FEATURE.kafkaAcls,
       permission: 'access-rule:read',
     },
     {
@@ -141,7 +142,7 @@ export const kafkaFeature = defineFeature({
       label: 'Schemas',
       icon: IconSchema,
       path: 'kafka/schemas',
-      system: 'kafka',
+      feature: FEATURE.kafkaSchemas,
       permission: 'schema:read',
     },
   ],
@@ -152,6 +153,8 @@ export const kafkaFeature = defineFeature({
       { id: 'kafka.topic.partitions', order: 16, section: 'operate', Component: IncreasePartitions },
       { id: 'kafka.topic.delete', order: 20, section: 'destroy', Component: DeleteTopic },
     ],
-    'destinations.create': [{ id: 'kafka.topic.create', order: 10, system: 'kafka', Component: CreateTopicForm }],
+    'destinations.create': [
+      { id: 'kafka.topic.create', order: 10, feature: FEATURE.systemKafka, Component: CreateTopicForm },
+    ],
   },
 });

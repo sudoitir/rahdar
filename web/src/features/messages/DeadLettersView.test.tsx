@@ -1,4 +1,5 @@
 import { ARTEMIS_KINDS, destinationIdentity, subscriptionIdentity } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -15,8 +16,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 const { DeadLettersView } = await import('./DeadLettersView.tsx');
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function signedInWith(permissions: string[]) {
   server.use(
@@ -35,12 +34,7 @@ function signedInWith(permissions: string[]) {
         description: null,
         topology: { clusterId: 'c1', nodes: [] },
         kinds: ARTEMIS_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-        },
+        features: ledger(),
         health: {
           clusterId: 'c1',
           level: 'OK',

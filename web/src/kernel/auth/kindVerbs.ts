@@ -1,4 +1,4 @@
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useClusterKinds } from '../shell/useClusterSystem.ts';
 
 /** What each verb a kind can lack says, about a subject such as "Artemis addresses". */

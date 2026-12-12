@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { ledger } from '../../test/features.ts';
+import { renderAppAt } from '../../test/render.tsx';
+import { server } from '../../test/setup.ts';
+import { manifestHandler } from '../../test/manifest.ts';
+import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+
+const CLUSTER = 'k1';
+
+const open = (search = '') => renderAppAt(`/clusters/k1/settings?tab=supported-features${search}`);
+
+type Over = Parameters<typeof ledger>[1];
+
+function serve(states: Parameters<typeof ledger>[0], over: Over = {}, permissions = ['*']) {
+  server.use(
+    manifestHandler([]),
+    http.get('*/api/v1/auth/me', () =>
+      HttpResponse.json({
+        id: 'u1',
+        username: 'operator',
+        mustChangePassword: false,
+        grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions }],
+      }),
+    ),
+    http.get('*/api/v1/clusters/:id', () =>
+      HttpResponse.json({
+        id: CLUSTER,
+        name: 'events',
+        system: KAFKA_SYSTEM,
+        kinds: KAFKA_KINDS,
+        topology: { clusterId: CLUSTER, nodes: [] },
+        features: ledger(states, over),
+        health: {
+          clusterId: CLUSTER,
+          level: 'OK',
+          liveEndpointNames: [],
+          splitBrain: 'NONE',
+          replicationBehind: false,
+          notes: [],
+        },
+      }),
+    ),
+  );
+}
+
+const SCHEMAS = {
+  'kafka.schemas': {
+    label: 'Schemas',
+    group: 'configuration',
+    state: 'UNAVAILABLE',
+    reason: 'No schema registry is configured.',
+    remedy: {
+      kind: 'CONFIGURATION',
+      text: 'Give Rahdar the registry address.',
+      snippet: 'schema.registry.url=http://registry:8081',
+      mediaType: 'text/plain',
+    },
+  },
+  'kafka.groups': { label: 'Consumer groups', group: 'messaging', state: 'AVAILABLE' },
+  'kafka.transactions': { label: 'Transactions', group: 'activity', state: 'UNKNOWN' },
+} as const;
+
+describe('SupportedFeatures', () => {
+  it('lists every feature under the sidebar group it belongs to, with its state in words', async () => {
+    serve(SCHEMAS);
+    open();
+
+    expect(await screen.findByRole('button', { name: /Schemas/ })).toHaveTextContent('Not available');
+    expect(screen.getByRole('button', { name: /Consumer groups/ })).toHaveTextContent('Available');
+    expect(screen.getByRole('button', { name: /Transactions/ })).toHaveTextContent('Unknown');
+    expect(screen.getByRole('region', { name: 'Configuration' })).toContainElement(
+      screen.getByRole('button', { name: /Schemas/ }),
+    );
+  });
+
+  it('opens a feature that is not available to its reason and how to turn it on, with a snippet to copy', async () => {
+    const user = userEvent.setup();
+    serve(SCHEMAS);
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Schemas/ }));
+
+    const detail = within(document.getElementById('feature-kafka.schemas-detail') as HTMLElement);
+    expect(detail.getByText('No schema registry is configured.')).toBeInTheDocument();
+    expect(detail.getByText('How to turn it on')).toBeInTheDocument();
+    expect(detail.getByText('Give Rahdar the registry address.')).toBeInTheDocument();
+    expect(detail.getByText(/schema\.registry\.url=/)).toBeInTheDocument();
+    expect(detail.getByRole('button', { name: /Copy/ })).toBeInTheDocument();
+  });
+
+  it('keeps a feature that works plainly in the list, not as something to open', async () => {
+    serve(SCHEMAS);
+    open();
+
+    expect(await screen.findByRole('button', { name: /Consumer groups/ })).toBeDisabled();
+  });
+
+  it('filters to what is not available, and says so when nothing is', async () => {
+    const user = userEvent.setup();
+    serve({ 'kafka.groups': { label: 'Consumer groups', group: 'messaging', state: 'AVAILABLE' } });
+    open();
+
+    await screen.findByRole('button', { name: /Consumer groups/ });
+    await user.click(screen.getByRole('radio', { name: 'Not available' }));
+
+    expect(await screen.findByText('Everything is available')).toBeInTheDocument();
+  });
+
+  it('keeps what belongs to other systems behind a closed disclosure', async () => {
+    const user = userEvent.setup();
+    serve({
+      routing: { label: 'Routes', group: 'resources', state: 'NOT_APPLICABLE', reason: 'Kafka has no routing.' },
+      'kafka.groups': { label: 'Consumer groups', group: 'messaging', state: 'AVAILABLE' },
+    });
+    open();
+
+    const toggle = await screen.findByRole('button', { name: /Not on/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(await screen.findByText('Kafka has no routing.')).toBeVisible();
+  });
+
+  it('says when the list is from an earlier check, still being made, or withheld', async () => {
+    serve(SCHEMAS, { stale: true, pending: true, redacted: true });
+    open();
+
+    expect(await screen.findByText('This list is from the last time Rahdar reached the cluster')).toBeInTheDocument();
+    expect(screen.getByText('Rahdar is checking this cluster')).toBeInTheDocument();
+    expect(screen.getByText('Some details are withheld')).toBeInTheDocument();
+  });
+
+  it('lets someone who may edit the cluster allow a new attempt after the account is fixed', async () => {
+    const user = userEvent.setup();
+    let posted = false;
+    serve({
+      'subscriptions.manage': {
+        label: 'Change subscriptions',
+        group: 'messaging',
+        access: 'WRITE',
+        state: 'UNAVAILABLE',
+        reason: 'The broker refused a management write.',
+        remedy: { kind: 'CREDENTIALS', text: 'Grant the account manage rights.' },
+      },
+    });
+    server.use(
+      http.post('*/api/v1/clusters/k1/features/write-evidence/reset', () => {
+        posted = true;
+        return HttpResponse.json(ledger());
+      }),
+    );
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Change subscriptions/ }));
+    await user.click(await screen.findByRole('button', { name: 'Allow a new attempt at changing the broker' }));
+
+    await waitFor(() => expect(posted).toBe(true));
+  });
+
+  it('does not offer a new attempt to someone who may not edit the cluster', async () => {
+    const user = userEvent.setup();
+    serve(
+      {
+        'subscriptions.manage': {
+          label: 'Change subscriptions',
+          group: 'messaging',
+          access: 'WRITE',
+          state: 'UNAVAILABLE',
+          reason: 'Refused.',
+          remedy: { kind: 'CREDENTIALS', text: 'Grant the account manage rights.' },
+        },
+      },
+      {},
+      ['cluster:read'],
+    );
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Change subscriptions/ }));
+
+    expect(screen.queryByRole('button', { name: /new attempt/ })).not.toBeInTheDocument();
+  });
+});

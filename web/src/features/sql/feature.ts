@@ -1,4 +1,5 @@
 import { IconTerminal2 } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -29,7 +30,7 @@ function validateSqlSearch(raw: Record<string, unknown>): SqlSearch {
 const sqlRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'sql',
-  component: lazyFeatureView('sql', () => import('./SqlConsoleView.tsx'), 'SqlConsoleView'),
+  component: lazyFeatureView('sql', () => import('./SqlConsoleView.tsx'), 'SqlConsoleView', FEATURE.sql),
   validateSearch: validateSqlSearch,
 });
 
@@ -45,6 +46,7 @@ export const sqlFeature = defineFeature({
       label: 'SQL Console',
       icon: IconTerminal2,
       path: 'sql',
+      feature: FEATURE.sql,
       hotkey: 's',
       permission: 'message:read',
     },
@@ -55,7 +57,7 @@ export const sqlFeature = defineFeature({
         id: 'sql-index',
         order: 60,
         group: 'cluster',
-        system: 'artemis',
+        feature: FEATURE.sqlIndex,
         title: 'Message index',
         Component: IndexSection,
       },

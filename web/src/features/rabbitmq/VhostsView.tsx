@@ -3,8 +3,8 @@ import { Button, Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useParams } from '@tanstack/react-router';
 
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -88,7 +88,7 @@ function columns(
       accessor: () => 'Edit Delete',
       cell: (v) => (
         <Group gap="xs" wrap="nowrap">
-          <CapabilityGate verdict={gate} what="changing a virtual host">
+          <PermissionGate verdict={gate} what="changing a virtual host">
             <Button
               size="compact-xs"
               variant="subtle"
@@ -98,8 +98,8 @@ function columns(
             >
               Edit
             </Button>
-          </CapabilityGate>
-          <CapabilityGate verdict={deleteGate} what="deleting a virtual host">
+          </PermissionGate>
+          <PermissionGate verdict={deleteGate} what="deleting a virtual host">
             <Button
               size="compact-xs"
               variant="subtle"
@@ -109,7 +109,7 @@ function columns(
             >
               Delete
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </Group>
       ),
       kind: 'status',
@@ -252,11 +252,11 @@ export function VhostsView() {
           )
         }
         end={
-          <CapabilityGate verdict={gate} what="creating a virtual host">
+          <PermissionGate verdict={gate} what="creating a virtual host">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
               Create a virtual host
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         }
       />
       <DataTable

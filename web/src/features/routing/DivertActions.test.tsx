@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { holdButton } from '../../test/hold.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -6,10 +7,8 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import type { CapabilityView, RouteView } from './api.ts';
+import type { RouteView } from './api.ts';
 import { CreateDivertAction, DeleteDivertAction } from './DivertActions.tsx';
-
-const AVAILABLE: CapabilityView = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function clusterHandler() {
   return http.get('*/api/v1/clusters/c1', () =>
@@ -18,14 +17,7 @@ function clusterHandler() {
       name: 'c1',
       description: null,
       topology: { nodes: [] },
-      capabilities: {
-        managementRead: AVAILABLE,
-        managementWrite: AVAILABLE,
-        notifications: AVAILABLE,
-        messageIo: AVAILABLE,
-        slowConsumerDetection: AVAILABLE,
-        versionGates: [],
-      },
+      features: ledger(),
       health: { level: 'OK', reasons: [] },
       environmentId: null,
     }),

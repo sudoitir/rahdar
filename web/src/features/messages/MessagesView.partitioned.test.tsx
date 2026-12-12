@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -40,8 +41,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 const { MessagesView, isPartitionedLog } = await import('./MessagesView.tsx');
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 function record(offset: number, extra: Record<string, unknown> = {}) {
   return {
@@ -120,12 +119,7 @@ function mockKafka(answer: (url: URL) => object) {
         system: KAFKA_SYSTEM,
         topology: { clusterId: 'k1', nodes: [] },
         kinds: KAFKA_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-        },
+        features: ledger({}, {}, 'kafka'),
         health: {
           clusterId: 'k1',
           level: 'OK',
@@ -770,7 +764,7 @@ describe('MessagesView on a partitioned log', () => {
     expect(screen.queryByText(/stands at offset 0/)).toBeNull();
   });
 
-  it("keeps move, retry, delete and expire visible but disabled, with the system's own words", async () => {
+  it('leaves out move and delete by selector, which the system cannot do', async () => {
     mockKafka(() =>
       page([record(0)], { partition: 0, start: 0, end: 1, next: null, retentionMoved: false, uncommittedHidden: true }),
     );
@@ -780,13 +774,10 @@ describe('MessagesView on a partitioned log', () => {
 
     await user.click(screen.getByRole('button', { name: 'By selector…' }));
     const menu = await screen.findByRole('menu');
-    for (const [label, words] of [
-      ['Move by selector', /Messages cannot be moved out of Apache Kafka groups on topics/],
-      ['Delete by selector', /Messages cannot be deleted from Apache Kafka groups on topics/],
-    ] as const) {
-      const item = await within(menu).findByRole('menuitem', { name: new RegExp(label) });
-      await vi.waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
-      expect(item).toHaveAccessibleDescription(words);
+    for (const label of ['Move by selector', 'Delete by selector']) {
+      await vi.waitFor(() =>
+        expect(within(menu).queryByRole('menuitem', { name: new RegExp(label) })).not.toBeInTheDocument(),
+      );
     }
   });
 

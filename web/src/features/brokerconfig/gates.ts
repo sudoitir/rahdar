@@ -1,6 +1,8 @@
-import { useCluster } from '../clusters/index.ts';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import type { ConfigDeclarationView } from './api.ts';
 import { APPLY_PERMISSION_LABEL } from './ReviewApplyDrawer.tsx';
 import { CONFIG_MANAGED_REASON } from './words.ts';
@@ -31,19 +33,15 @@ export function useDeclarationGates(
   /** Grants still loading count as allowed: the server is the enforcement point. */
   canWrite: boolean;
   writeGate: GateVerdict;
-  applyGate: GateVerdict;
+  /** `null` when the cluster cannot apply changes (its account may not write), so no control offers it. */
+  applyGate: GateVerdict | null;
 } {
-  const cluster = useCluster(clusterId);
   const { can, loading } = useCan();
+  const status = useClusterFeature(clusterId, FEATURE.artemisConfigurationApply);
 
-  const writeGate = gateFor(can('config:write', clusterId), WRITE_PERMISSION_LABEL, undefined, loading);
-  const applyPermission = gateFor(
-    can('config:apply', clusterId),
-    APPLY_PERMISSION_LABEL,
-    cluster.data?.capabilities.managementWrite,
-    loading || cluster.isPending,
-  );
-  const applyGate = applyGateFor(declaration, applyPermission);
+  const writeGate = permissionGate(can('config:write', clusterId), WRITE_PERMISSION_LABEL, { loading });
+  const applyPermission = featureGate(status, can('config:apply', clusterId), APPLY_PERMISSION_LABEL, { loading });
+  const applyGate = applyPermission ? applyGateFor(declaration, applyPermission) : null;
 
   return { canWrite: loading || can('config:write', clusterId), writeGate, applyGate };
 }

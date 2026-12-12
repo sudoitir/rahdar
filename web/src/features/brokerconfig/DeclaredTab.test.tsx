@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import type { ConfigDeclarationView } from './api.ts';
 import { DeclaredTab } from './DeclaredTab.tsx';
 import { CATALOGUE, declaration } from './fixtures.ts';

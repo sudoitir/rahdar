@@ -215,6 +215,7 @@ function OneMessageItem({
   icon,
 }: ActionProps<MessageTarget> & { action: OneAction; icon: React.ReactNode }) {
   const gate = useActionGate(clusterId, action, target.subscription.kind);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label={`${VERBS[action].verb}…`}

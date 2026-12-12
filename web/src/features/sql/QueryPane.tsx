@@ -1,8 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import { Button, Switch, Text } from '@mantine/core';
 
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import type { SqlPlanView } from './api.ts';
 import type { CostVerdict } from './costVerdict.ts';
@@ -56,7 +56,7 @@ export function QueryToolbar({
             {/* The reason a control is disabled hangs off the gate, not off the control: a disabled
                 input takes no focus, so a hover-only explanation is unreachable for an operator on a
                 keyboard. */}
-            <CapabilityGate verdict={gate} what="Run">
+            <PermissionGate verdict={gate} what="Run">
               <Button
                 size="xs"
                 onClick={onRun}
@@ -66,11 +66,11 @@ export function QueryToolbar({
               >
                 {live ? 'Run and tail' : 'Run'}
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
             <Button size="xs" variant="default" onClick={onCancel} disabled={!cancellable}>
               Cancel
             </Button>
-            <CapabilityGate verdict={gate} what="Live tail">
+            <PermissionGate verdict={gate} what="Live tail">
               <Switch
                 size="xs"
                 label="Live tail"
@@ -78,7 +78,7 @@ export function QueryToolbar({
                 onChange={(e) => onLive(e.currentTarget.checked)}
                 disabled={blocked}
               />
-            </CapabilityGate>
+            </PermissionGate>
           </>
         }
         end={history}

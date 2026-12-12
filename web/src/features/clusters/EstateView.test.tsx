@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,7 +23,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 
 const { ClustersPage } = await import('./EstateView.tsx');
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 const OTHER_SYSTEM = { id: 'other', name: 'Other Broker' };
 /** What a second system offers: its subscriptions can be paused but not purged. */
 const OTHER_KINDS = [
@@ -46,8 +46,8 @@ function cluster(id: string, name: string, over: Partial<ClusterSummary> = {}): 
     environmentId: null,
     system: ARTEMIS_SYSTEM,
     kinds: ARTEMIS_KINDS,
-    views: ['dead-letters', 'transfers'],
     ...over,
+    features: over.features ?? {},
   };
 }
 
@@ -58,14 +58,7 @@ function detail(c: ClusterSummary) {
   return {
     ...c,
     topology: { nodes: [] },
-    capabilities: {
-      managementRead: AVAILABLE,
-      managementWrite: AVAILABLE,
-      notifications: AVAILABLE,
-      messageIo: AVAILABLE,
-      slowConsumerDetection: AVAILABLE,
-      versionGates: [],
-    },
+    features: ledger(),
   };
 }
 

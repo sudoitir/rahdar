@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 
+import { ledger } from '../../test/features.ts';
 import type { Finding, LogTransferRunView, TransferRunView } from './api.ts';
 import { paged } from '../../kernel/api/paging.ts';
 
@@ -56,7 +57,7 @@ export function topology(clusterId: string) {
 
 export function clusterHandlers(
   topologyOf: (clusterId: string) => ReturnType<typeof topology> = topology,
-  capabilities = {},
+  features: Parameters<typeof ledger>[0] = {},
 ) {
   const detail = (id: string, name: string) => ({
     id,
@@ -65,15 +66,7 @@ export function clusterHandlers(
     topology: topologyOf(id),
     system: SYSTEM,
     kinds: KINDS,
-    capabilities: {
-      managementRead: AVAILABLE,
-      managementWrite: AVAILABLE,
-      notifications: AVAILABLE,
-      messageIo: AVAILABLE,
-      slowConsumerDetection: AVAILABLE,
-      versionGates: [],
-      ...capabilities,
-    },
+    features: ledger(features),
     health: { level: 'OK', reasons: [] },
     environmentId: null,
   });
@@ -83,8 +76,22 @@ export function clusterHandlers(
     http.get('*/api/v1/clusters', () =>
       HttpResponse.json(
         paged([
-          { id: 'c1', name: 'primary', nodeCount: 2, updatedAt: '2026-09-21T10:00:00Z', environmentId: null },
-          { id: 'c2', name: 'dr-site', nodeCount: 2, updatedAt: '2026-09-21T10:00:00Z', environmentId: null },
+          {
+            id: 'c1',
+            name: 'primary',
+            nodeCount: 2,
+            updatedAt: '2026-09-21T10:00:00Z',
+            environmentId: null,
+            features: {},
+          },
+          {
+            id: 'c2',
+            name: 'dr-site',
+            nodeCount: 2,
+            updatedAt: '2026-09-21T10:00:00Z',
+            environmentId: null,
+            features: {},
+          },
         ]),
       ),
     ),

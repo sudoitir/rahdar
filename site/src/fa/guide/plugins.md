@@ -575,6 +575,14 @@ class SubscriptionTrend {
 
 React، Mantine و کامپوننت‌های SDK همان‌طور که هستند کار می‌کنند. چیزی که باید بررسی کنید کتابخانه‌ی خودتان است که `innerHTML` را مقداردهی می‌کند (ویرایشگر متن غنی، رندر Markdown): اینجا از کار می‌افتد. کتابخانه‌ای را انتخاب کنید که از راه React رندر می‌کند، یا متن را به‌صورت متن نشان بدهید.
 
+### مهاجرت افزونه از قرارداد ۲۰ به ۲۱ {#moving-a-plugin-from-contract-20-to-21}
+
+قرارداد ۲۱ برای هر cluster یک فهرست واحد از کارهایی که می‌تواند انجام دهد می‌سازد (ADR-0258) و رابط فقط آنچه cluster متصل می‌تواند انجام دهد را نشان می‌دهد. Rahdar افزونه‌ی ساخته‌شده برای قرارداد ۲۰ را رد می‌کند، پس دوباره build کنید و `<rahdar.contract>21</rahdar.contract>` را در `pom.xml` آن بگذارید:
+
+- **ناوبری و slotها یک feature را نام می‌برند، نه یک system را.** `system`، `view` و `resourceClass` روی ورودی ناوبری یا slot حذف شده‌اند؛ `feature` ویژگی cluster را که ورودی لازم دارد نام می‌برد. ورودی بدون `feature` همیشه نمایش داده می‌شود. شناسه‌ی داخلی مانند `sql` یا `system.kafka` بر پایه‌ی آنچه Rahdar می‌داند تصمیم می‌گیرد؛ شناسه‌ی خود افزونه `<شناسه‌ی افزونه>.<نام>` است.
+- **دروازه‌ی capability به دروازه‌ی دسترسی تبدیل می‌شود.** `CapabilityGate` شده است `PermissionGate`، `gateFor` شده است `permissionGate` و `CapabilityReason` حذف شده است. کنترلی که cluster نمی‌تواند به کار ببرد نمایش داده نمی‌شود؛ کنترلی که کاربر اجازه‌ی استفاده از آن را ندارد دیده می‌شود و با ذکر دلیل غیرفعال است. برای اولی `useClusterFeature(clusterId, id)` و برای نشان دادن راه فعال‌سازی `RemedyBlock` را به کار ببرید.
+- **API‌ی cluster.** `capabilities`، `views` و `versionGates` از cluster حذف شده‌اند؛ `features` هر ورودی را با وضعیت، دلیل و راه‌حل فهرست می‌کند و `GET /api/v1/clusters/{id}/features` همان را برمی‌گرداند. `GET /api/v1/clusters/{id}/capabilities` حذف شده است.
+
 ### مهاجرت افزونه از قرارداد ۱۹ به ۲۰ {#moving-a-plugin-from-contract-19-to-20}
 
 قرارداد ۲۰ به افزونه اجازه می‌دهد هم‌زمان روی چند cluster عمل کند. Rahdar افزونه‌ی ساخته‌شده برای قرارداد ۱۹ را رد می‌کند، پس دوباره build کنید و `<rahdar.contract>20</rahdar.contract>` را در `pom.xml` آن بگذارید:

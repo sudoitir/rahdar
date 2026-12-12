@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { Button, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCut } from '@tabler/icons-react';
 
@@ -230,7 +231,7 @@ export function DestinationTruncate({ clusterId, target, host }: Readonly<Action
     label: 'Truncate destinations',
     resource: target.snapshot,
     kind: { id: target.kind, verb: 'truncate' },
-    capability: cluster.data?.capabilities.managementWrite,
+    feature: FEATURE.destinationsManage,
     pending: cluster.isPending,
   });
   const offered = cluster.data?.kinds?.some((k) => k.verbs.includes('truncate'));

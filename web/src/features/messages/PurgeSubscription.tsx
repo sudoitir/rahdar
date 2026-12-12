@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { Button, Stack, Text } from '@mantine/core';
 
 import type { ApiError } from '../../kernel/api/request.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { IdentityBasisNote } from '../../ui/IdentityBasisNote.tsx';
@@ -107,7 +108,7 @@ export function PurgeSubscription({
   const [preview, setPreview] = useState<DryRunView | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const overCap = preview?.overCap ?? false;
-  const gate = useMessageGate(clusterId, 'subscription:purge', 'Purge subscriptions', 'messageIo');
+  const gate = useMessageGate(clusterId, 'subscription:purge', 'Purge subscriptions', FEATURE.messagesPurge);
 
   const estimate = () => {
     setPreview(null);
@@ -146,13 +147,14 @@ export function PurgeSubscription({
       },
     );
 
+  if (!gate) return null;
   return (
     <>
-      <CapabilityGate verdict={gate} what="purging this subscription">
+      <PermissionGate verdict={gate} what="purging this subscription">
         <Button variant="default" disabled={gate.kind === 'blocked'} loading={estimating} onClick={estimate}>
           Purge subscription
         </Button>
-      </CapabilityGate>
+      </PermissionGate>
       <ConfirmDialog
         opened={opened}
         onClose={() => setOpened(false)}

@@ -173,17 +173,17 @@ describe('checkPlugin', () => {
     }
   });
 
-  it('refuses an estate settings section scoped to one broker system', () => {
+  it('refuses an estate settings section that needs a cluster feature', () => {
     const checked = checkPlugin(
       entry,
       plugin({
         slots: {
           'estate.settings.sections': [
-            { id: 'acme-notes.index', order: 1, title: 'Index', system: 'artemis', Component: Panel },
+            { id: 'acme-notes.index', order: 1, title: 'Index', feature: 'sql.index', Component: Panel },
           ],
         },
       }),
     );
-    expect(checked).toEqual({ ok: false, reason: expect.stringMatching(/for the artemis system/) });
+    expect(checked).toEqual({ ok: false, reason: expect.stringMatching(/needs the cluster feature sql\.index/) });
   });
 });

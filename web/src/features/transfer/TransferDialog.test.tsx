@@ -266,7 +266,7 @@ describe('TransferDialog what may not be done', () => {
     server.use(
       meHandler(),
       ...clusterHandlers(undefined, {
-        managementWrite: { status: 'UNAVAILABLE', reason: 'the broker refused a write', brokerXmlSnippet: null },
+        'messages.move': { state: 'UNAVAILABLE', reason: 'the broker refused a write' },
       }),
     );
     const user = userEvent.setup();
@@ -291,12 +291,7 @@ describe('TransferDialog what may not be done', () => {
   });
 
   it('offers the preview anyway, and says what it could not establish, when a capability is not known yet', async () => {
-    server.use(
-      meHandler(),
-      ...clusterHandlers(undefined, {
-        managementWrite: { status: 'UNKNOWN', reason: 'not probed', brokerXmlSnippet: null },
-      }),
-    );
+    server.use(meHandler(), ...clusterHandlers(undefined, { 'messages.move': 'UNKNOWN' }));
     open();
 
     expect(await screen.findByText(/has not been established yet\. The preview is offered anyway/)).toBeInTheDocument();

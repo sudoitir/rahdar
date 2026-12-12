@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../../test/render.tsx';
 import { server } from '../../../test/setup.ts';
-import type { GateVerdict } from '../../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../../ui/permissionGate.ts';
 import type { ConfigBridgeView, ConfigDeclarationView, ConfigDivertView, ConfigDriftFindingView } from '../api.ts';
 import { declaration, NODE_A } from '../fixtures.ts';
 import type { Section } from '../words.ts';

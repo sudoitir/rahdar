@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Select, Tabs, TextInput } from '@mantine/core';
-import { CodeHighlight } from '@mantine/code-highlight';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
-import { useCluster } from '../clusters/index.ts';
 import { useRrFlows } from './api.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -87,9 +85,6 @@ export function FlowsView() {
   };
   const navigate = useNavigate();
 
-  const cluster = useCluster(clusterId);
-  const notificationsCap = cluster.data?.capabilities.notifications;
-
   const [selectedFlow, setSelectedFlow] = useState<string | null>(null);
   const [destination, setDestination] = useState(search.destination ?? '');
   const [debouncedDestination] = useDebouncedValue(destination, 250);
@@ -118,19 +113,6 @@ export function FlowsView() {
       description="Which requests were answered, which are still waiting and which were never answered, reconstructed from the traffic on the destinations you trace."
     />
   );
-
-  if (notificationsCap && notificationsCap.status !== 'AVAILABLE') {
-    return (
-      <Page>
-        {header}
-        <Section variant="card" title="Tracing not available" description={notificationsCap.reason}>
-          {notificationsCap.brokerXmlSnippet ? (
-            <CodeHighlight code={notificationsCap.brokerXmlSnippet} language="xml" />
-          ) : null}
-        </Section>
-      </Page>
-    );
-  }
 
   const filtered = Boolean(search.state || debouncedDestination);
   const clearFilters = () => {

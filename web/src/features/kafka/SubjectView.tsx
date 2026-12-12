@@ -4,8 +4,7 @@ import { useForm } from '@mantine/form';
 import { Link, useParams } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { useCluster } from '../clusters/index.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -178,7 +177,6 @@ function UnavailableNotice({ clusterId, reason }: Readonly<{ clusterId: string; 
  */
 export function SubjectView() {
   const { clusterId, subject } = useParams({ strict: false }) as { clusterId: string; subject: string };
-  const cluster = useCluster(clusterId);
   const detail = useSchemaSubject(clusterId, subject);
   const { can, loading } = useCan();
   const previewLevel = usePreviewCompatibility(clusterId, subject);
@@ -191,7 +189,7 @@ export function SubjectView() {
   const [shown, setShown] = useState<SchemaPreview | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
 
-  const unavailable = registryReason(cluster.data?.capabilities.findings, detail.error);
+  const unavailable = registryReason(detail.error);
   const gate = schemaWriteGate(can('schema:write', clusterId), loading, unavailable);
   const data = detail.data;
   const name = data?.name ?? subject;
@@ -324,7 +322,7 @@ export function SubjectView() {
           />
           <SchemaBlock name={name} text={data.schemaText} />
           <Group>
-            <CapabilityGate verdict={gate} what="setting compatibility">
+            <PermissionGate verdict={gate} what="setting compatibility">
               <Button
                 size="xs"
                 variant="default"
@@ -333,8 +331,8 @@ export function SubjectView() {
               >
                 Set compatibility
               </Button>
-            </CapabilityGate>
-            <CapabilityGate verdict={gate} what="deleting this subject">
+            </PermissionGate>
+            <PermissionGate verdict={gate} what="deleting this subject">
               <Button
                 size="xs"
                 variant="default"
@@ -344,8 +342,8 @@ export function SubjectView() {
               >
                 Delete subject
               </Button>
-            </CapabilityGate>
-            <CapabilityGate verdict={gate} what="permanently deleting this subject">
+            </PermissionGate>
+            <PermissionGate verdict={gate} what="permanently deleting this subject">
               <Button
                 size="xs"
                 variant="danger"
@@ -355,7 +353,7 @@ export function SubjectView() {
               >
                 Permanently delete
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
           </Group>
           {previewDelete.isError ? <ErrorState variant="inline" error={previewDelete.error} /> : null}
         </Stack>

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM } from '../../test/wire.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -17,8 +18,6 @@ import { holdButton } from '../../test/hold.ts';
  * the real router, because the screen no longer has a separate apply address and
  * "it is all one screen" is the claim under test.
  */
-
-const capability = { status: 'AVAILABLE', reason: null, brokerXmlSnippet: null };
 
 /** What the shell itself reads on any cluster screen. */
 function shell() {
@@ -43,12 +42,7 @@ function shell() {
         description: null,
         topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
         health: { clusterId: 'c1', level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
-        capabilities: {
-          managementRead: capability,
-          managementWrite: capability,
-          messageIo: capability,
-          notifications: capability,
-        },
+        features: ledger(),
       }),
     ),
   ];
@@ -298,31 +292,36 @@ describe('the configuration screen', () => {
 });
 
 describe('the Artemis-only screens on a cluster of another system', () => {
-  it.each(['configuration', 'config-diff'])('answers /artemis/%s with the page-not-found page', async (screenName) => {
-    server.use(...shell(), ...baseHandlers(drifted));
-    server.use(
-      http.get('*/api/v1/clusters/c1', () =>
-        HttpResponse.json({
-          id: 'c1',
-          name: 'prod',
-          description: null,
-          topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
-          health: { clusterId: 'c1', level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
-          capabilities: {
-            managementRead: capability,
-            managementWrite: capability,
-            messageIo: capability,
-            notifications: capability,
-          },
-          system: { id: 'kafka', name: 'Kafka' },
-          kinds: [],
-        }),
-      ),
-    );
-    renderAppAt(`/clusters/c1/artemis/${screenName}`);
+  it.each(['configuration', 'config-diff'])(
+    'answers /artemis/%s with the page that says it is not on this kind of cluster',
+    async (screenName) => {
+      server.use(...shell(), ...baseHandlers(drifted));
+      server.use(
+        http.get('*/api/v1/clusters/c1', () =>
+          HttpResponse.json({
+            id: 'c1',
+            name: 'prod',
+            description: null,
+            topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
+            health: { clusterId: 'c1', level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
+            features: ledger(
+              {
+                'artemis.configuration': { state: 'NOT_APPLICABLE', label: 'Configuration', reason: 'Artemis only.' },
+                'artemis.config-diff': { state: 'NOT_APPLICABLE', label: 'Config diff', reason: 'Artemis only.' },
+              },
+              {},
+              'kafka',
+            ),
+            system: { id: 'kafka', name: 'Kafka' },
+            kinds: [],
+          }),
+        ),
+      );
+      renderAppAt(`/clusters/c1/artemis/${screenName}`);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
-    // The sidebar does not offer them either.
-    expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument();
-  });
+      expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
+      // The sidebar does not offer them either.
+      expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument();
+    },
+  );
 });

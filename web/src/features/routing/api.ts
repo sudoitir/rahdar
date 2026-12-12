@@ -12,7 +12,6 @@ import type { components } from '../../kernel/api/schema.d.ts';
 
 type Schemas = components['schemas'];
 
-export type CapabilityView = Schemas['CapabilityView'];
 export type RouteView = Schemas['RouteView'];
 export type CreateDivertRequest = Schemas['CreateDivertRequest'];
 export type DivertMutationView = Schemas['DivertMutationView'];

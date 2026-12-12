@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -111,7 +112,7 @@ function seeded(flows: readonly unknown[]): QueryClient {
   client.setQueryData(['clusters', 'c1'], {
     id: 'c1',
     name: 'prod',
-    capabilities: { notifications: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null } },
+    features: ledger(),
   });
   const page = { data: flows, count: flows.length, page: 1, pageSize: 100 };
   client.setQueryData(['clusters', 'c1', 'rr', 'flows', { page: 1, size: 100 }], page);

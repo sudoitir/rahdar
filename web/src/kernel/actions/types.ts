@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 import type { ResourceRef } from '../api/resourceId.ts';
 import type { components } from '../api/schema.d.ts';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 
 export type { ResourceRef };
 

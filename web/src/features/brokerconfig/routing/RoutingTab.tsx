@@ -5,9 +5,9 @@ import { IconPlus } from '@tabler/icons-react';
 import type { ConfigAddressView, ConfigDeclarationView } from '../api.ts';
 import { AddressEditor } from '../AddressEditor.tsx';
 import { DivertEditor } from '../DivertEditor.tsx';
-import { CapabilityGate } from '../../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../../ui/PermissionGate.tsx';
 import { EmptyState } from '../../../ui/EmptyState.tsx';
-import type { GateVerdict } from '../../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../../ui/permissionGate.ts';
 import { Notice } from '../../../ui/Notice.tsx';
 import type { Section } from '../words.ts';
 import { BridgeEditor, type BridgePrefill } from './BridgeEditor.tsx';
@@ -56,7 +56,7 @@ export function RoutingTab({
 }: Readonly<{
   declaration: ConfigDeclarationView;
   writeGate: GateVerdict;
-  applyGate: GateVerdict;
+  applyGate: GateVerdict | null;
   /** Open the review-and-apply drawer on the whole declaration. */
   onReview: () => void;
   openSection?: Section;
@@ -100,7 +100,7 @@ export function RoutingTab({
   };
 
   const addQueueButton = (
-    <CapabilityGate verdict={writeGate} what="adding a queue">
+    <PermissionGate verdict={writeGate} what="adding a queue">
       <Button
         variant="default"
         size="xs"
@@ -110,11 +110,11 @@ export function RoutingTab({
       >
         Add queue
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 
-  const reviewButton = (
-    <CapabilityGate verdict={applyGate} what="review and apply">
+  const reviewButton = applyGate ? (
+    <PermissionGate verdict={applyGate} what="review and apply">
       <Button
         size="xs"
         variant={behind > 0 ? 'filled' : 'default'}
@@ -130,8 +130,8 @@ export function RoutingTab({
       >
         Review &amp; apply
       </Button>
-    </CapabilityGate>
-  );
+    </PermissionGate>
+  ) : null;
 
   const editors = (
     <>

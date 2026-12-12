@@ -1,12 +1,13 @@
 import { useSlot, type SlotEntry, type SlotName } from '../slots.ts';
-import { useClusterSystem } from './useClusterSystem.ts';
+import { featureStatus } from './useClusterFeature.ts';
+import { useClusterKinds } from './useClusterSystem.ts';
 
 /**
- * The contributions to a slot that apply to this cluster: those with no `system`, and those for the system the
- * cluster runs. While the cluster has not said which system it runs, a system-only contribution is not offered:
- * a claim about what applies is made only once it is known.
+ * The contributions to a slot that apply to this cluster: those with no `feature`, and those whose feature the
+ * cluster's ledger says it can do. While the ledger has not arrived, a contribution that names a feature is not
+ * offered: a claim about what applies is made only once it is known (ADR-0258).
  */
 export function useClusterSlot<K extends SlotName>(name: K, clusterId: string | undefined): SlotEntry<K>[] {
-  const system = useClusterSystem(clusterId);
-  return useSlot(name).filter((c) => !c.system || c.system === system);
+  const features = useClusterKinds(clusterId)?.features;
+  return useSlot(name).filter((c) => !c.feature || featureStatus(features, c.feature).visible);
 }

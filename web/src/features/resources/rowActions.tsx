@@ -105,6 +105,7 @@ export function ConnectionCopy({ target, host }: Readonly<ActionProps<Connection
 
 export function ConnectionClose({ clusterId, target, host }: Readonly<ActionProps<ConnectionTarget>>) {
   const gate = useCloseGate(clusterId, 'connection', target.id);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label="Close connection…"
@@ -161,6 +162,7 @@ export function ChannelCopy({ target, host }: Readonly<ActionProps<ChannelTarget
 
 export function ChannelClose({ clusterId, target, host }: Readonly<ActionProps<ChannelTarget>>) {
   const gate = useCloseGate(clusterId, 'channel', target.id);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label="Close channel…"
@@ -204,6 +206,7 @@ export function ConsumerCopy({ target, host }: Readonly<ActionProps<ConsumerTarg
 
 export function ConsumerClose({ clusterId, target, host }: Readonly<ActionProps<ConsumerTarget>>) {
   const gate = useCloseGate(clusterId, 'consumer', target.id);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label="Close its connection…"
@@ -258,6 +261,7 @@ export function DestinationCopy({ target, host }: Readonly<ActionProps<Destinati
 
 export function DestinationCloseConsumers({ clusterId, target, host }: Readonly<ActionProps<DestinationTarget>>) {
   const gate = useCloseDestinationGate(clusterId, target.kind);
+  if (!gate) return null;
   return (
     <ActionMenuItem
       label="Close every consumer…"

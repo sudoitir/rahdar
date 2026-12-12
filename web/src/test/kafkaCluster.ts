@@ -1,10 +1,9 @@
 import { http, HttpResponse } from 'msw';
 
+import { ledger } from './features.ts';
 import { paged } from '../kernel/api/paging.ts';
 import { server } from './setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from './wire.ts';
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 /** The shell around a Kafka cluster `k1`: who is signed in, the cluster, and what the shell asks for. */
 export function mockKafkaCluster(permissions: string[] = ['*']) {
@@ -29,7 +28,6 @@ export function mockKafkaCluster(permissions: string[] = ['*']) {
             environmentId: null,
             system: KAFKA_SYSTEM,
             kinds: KAFKA_KINDS,
-            views: ['dead-letters', 'transfers'],
           },
         ]),
       ),
@@ -45,14 +43,7 @@ export function mockKafkaCluster(permissions: string[] = ['*']) {
         kinds: KAFKA_KINDS,
         views: ['dead-letters', 'transfers'],
         topology: { clusterId: 'k1', nodes: [] },
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-          slowConsumerDetection: AVAILABLE,
-          versionGates: [],
-        },
+        features: ledger({}, {}, 'kafka'),
         health: {
           clusterId: 'k1',
           level: 'OK',

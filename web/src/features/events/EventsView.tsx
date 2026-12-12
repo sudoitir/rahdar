@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState, useRef } from 'react';
 import { Code, Drawer, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
-import { CodeHighlight } from '@mantine/code-highlight';
 import { IconLink } from '@tabler/icons-react';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -14,7 +13,6 @@ import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
@@ -68,8 +66,6 @@ type EventsSearch = {
   page?: number;
 };
 
-type Notifications = NonNullable<ReturnType<typeof useCluster>['data']>['capabilities']['notifications'];
-
 /**
  * The live feed: events pushed on the `events` topic, newest first, capped. The topic carries each
  * event itself — there is no resource behind it to refetch — so the frame goes straight into the buffer.
@@ -88,19 +84,6 @@ function useLiveEvents(clusterId: string, live: boolean): BrokerEventView[] {
   }, []);
   useClusterStream(clusterId, live ? ['events'] : [], onFrame);
   return buffer;
-}
-
-/** Notifications not available: name the gap, show the broker.xml, infer nothing. */
-function NotificationsUnavailable({ notifications }: Readonly<{ notifications: Notifications }>) {
-  return (
-    <Page>
-      <PageHeader title="Events" description="This cluster's broker notifications, newest first." />
-      <Notice tone="warning" title="Live events not available">
-        {notifications.reason}
-      </Notice>
-      {notifications.brokerXmlSnippet ? <CodeHighlight code={notifications.brokerXmlSnippet} language="xml" /> : null}
-    </Page>
-  );
 }
 
 /** Why the grid is empty: the filters, nodes that did not answer, or genuinely nothing recorded yet. */
@@ -211,7 +194,6 @@ export function EventsView() {
   const navigate = useNavigate();
 
   const cluster = useCluster(clusterId);
-  const notifications = cluster.data?.capabilities.notifications;
 
   const [destination, setDestination] = useState(search.destination ?? '');
   const [debouncedDestination] = useDebouncedValue(destination, 250);
@@ -276,12 +258,6 @@ export function EventsView() {
   const onPage = rows.find((e) => e.seq === search.event);
   const offPage = useEvent(clusterId, !onPage ? search.event : undefined);
   const selected = onPage ?? offPage.data ?? null;
-
-  // Notifications not available: name the gap, show the broker.xml, infer nothing
-  // (same stance as DeadLettersView on address settings). All hooks run above this.
-  if (notifications && notifications.status !== 'AVAILABLE') {
-    return <NotificationsUnavailable notifications={notifications} />;
-  }
 
   return (
     <Page fill>

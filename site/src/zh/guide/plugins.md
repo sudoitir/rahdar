@@ -578,6 +578,14 @@ class SubscriptionTrend {
 
 React、Mantine 和 SDK 的组件可以直接使用。需要检查的是你自己引入的、会设置 `innerHTML` 的库（富文本编辑器、Markdown 渲染器）：它们在这里无法工作。请选择通过 React 渲染的库，或者把文本当作文本来显示。
 
+### 从契约 20 迁移到 21 {#moving-a-plugin-from-contract-20-to-21}
+
+契约 21 为每个集群提供一份"能做什么"的清单（ADR-0258），界面只显示所连接集群能做的事。Rahdar 会拒绝为契约 20 构建的插件，所以请重新构建，并在它的 `pom.xml` 中设置 `<rahdar.contract>21</rahdar.contract>`：
+
+- **导航和插槽声明的是功能，而不是系统。** 导航项或插槽贡献上的 `system`、`view`、`resourceClass` 已移除；`feature` 指明该项所需的集群功能。没有 `feature` 的项始终显示。内置 id（如 `sql`、`system.kafka`）按 Rahdar 已知的情况判断；插件自己的 id 为 `<插件 id>.<名称>`。
+- **能力门变成权限门。** `CapabilityGate` 改为 `PermissionGate`，`gateFor` 改为 `permissionGate`，`CapabilityReason` 已移除。集群不能用的控件不再显示；当前用户无权使用的控件仍然可见但禁用，并说明原因。用 `useClusterFeature(clusterId, id)` 判断前者，用 `RemedyBlock` 展示如何启用某项功能。
+- **集群 API。** 集群上的 `capabilities`、`views`、`versionGates` 已移除；`features` 列出每一项的状态、原因和补救办法，`GET /api/v1/clusters/{id}/features` 返回相同内容。`GET /api/v1/clusters/{id}/capabilities` 已移除。
+
 ### 从契约 19 迁移到 20 {#moving-a-plugin-from-contract-19-to-20}
 
 契约 20 允许插件同时作用于多个集群。Rahdar 会拒绝为契约 19 构建的插件，所以请重新构建，并在它的 `pom.xml` 中设置 `<rahdar.contract>20</rahdar.contract>`：

@@ -1,16 +1,25 @@
 import { useState } from 'react';
 import { Button } from '@mantine/core';
 
-import { useCluster } from '../clusters/index.ts';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature, type FeatureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { SlotProps } from '../../kernel/slots.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import type { BulkOperation } from './api.ts';
 import { BulkPreviewDialog } from './BulkPreviewDialog.tsx';
 import { OPERATIONS } from './words.ts';
 
 const ORDER: BulkOperation[] = ['PAUSE', 'RESUME', 'PURGE', 'DELETE'];
+
+/** The status that decides a control needing two features: the one that hides it, else the one that is not established. */
+function firstStatus(a: FeatureStatus, b: FeatureStatus): FeatureStatus {
+  if (a.known && !a.visible) return a;
+  if (b.known && !b.visible) return b;
+  return { known: a.known && b.known, visible: a.visible && b.visible, uncertain: a.uncertain || b.uncertain };
+}
 
 /**
  * The bulk actions over the subscriptions screen's selection (`subscriptions.selection`). Each is gated on the
@@ -18,8 +27,8 @@ const ORDER: BulkOperation[] = ['PAUSE', 'RESUME', 'PURGE', 'DELETE'];
  */
 export function BulkActionBar({ clusterId, selection, count, clear }: Readonly<SlotProps['subscriptions.selection']>) {
   const { canAnywhere, loading } = useCan();
-  const cluster = useCluster(clusterId);
-  const write = cluster.data?.capabilities.managementWrite;
+  const manage = useClusterFeature(clusterId, FEATURE.subscriptionsManage);
+  const purge = useClusterFeature(clusterId, FEATURE.messagesPurge);
   // The dialog stays mounted and is opened and closed, so the modal hands focus back to the button
   // that opened it.
   const [operation, setOperation] = useState<BulkOperation>('PAUSE');
@@ -29,12 +38,16 @@ export function BulkActionBar({ clusterId, selection, count, clear }: Readonly<S
     <>
       {ORDER.map((each) => {
         const op = OPERATIONS[each];
-        const permitted = gateFor(
+        // What the cluster cannot do is not offered; a purge also needs the purge feature.
+        const permitted = featureGate(
+          each === 'PURGE' ? firstStatus(manage, purge) : manage,
           canAnywhere(op.permission, clusterId),
           op.permissionLabel,
-          write,
-          loading || cluster.isPending,
+          {
+            loading,
+          },
         );
+        if (!permitted) return null;
         // An empty selection is one more reason the control cannot act, explained the same way.
         const gate: GateVerdict =
           permitted.kind === 'allowed' && count === 0
@@ -45,7 +58,7 @@ export function BulkActionBar({ clusterId, selection, count, clear }: Readonly<S
               }
             : permitted;
         return (
-          <CapabilityGate key={each} verdict={gate} what={`${op.gerund} these subscriptions`}>
+          <PermissionGate key={each} verdict={gate} what={`${op.gerund} these subscriptions`}>
             <Button
               size="xs"
               variant="default"
@@ -57,7 +70,7 @@ export function BulkActionBar({ clusterId, selection, count, clear }: Readonly<S
             >
               {op.destructive ? `${op.verb}…` : op.verb}
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         );
       })}
       <BulkPreviewDialog

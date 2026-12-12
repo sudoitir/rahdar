@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { featureStatus, type FeatureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Checkbox, Code, Group, Modal, SegmentedControl, Select, Stack, Text } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useNavigate } from '@tanstack/react-router';
@@ -8,8 +12,7 @@ import { DestinationPicker } from '../resources/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -45,12 +48,22 @@ function selectionWords(selection: MessageSelection, subscriptionName: string, t
   }
 }
 
-type Gate = ReturnType<typeof gateFor>;
+type Gate = GateVerdict;
 
 /** The first gate that blocks, in order: the source's, then the target's. */
 function firstBlocked(source: Gate, target: Gate): Gate | null {
   if (source.kind === 'blocked') return source;
   return target.kind === 'blocked' ? target : null;
+}
+
+/** The permission's verdict, or, where the cluster cannot do the feature, a block that says so. */
+function gateOrReason(status: FeatureStatus, permitted: boolean, label: string, loading: boolean): Gate {
+  return (
+    featureGate(status, permitted, label, { loading }) ?? {
+      kind: 'blocked',
+      reason: status.entry?.reason || 'This cluster cannot do this.',
+    }
+  );
 }
 
 const isUncertain = (gate: Gate) => gate.kind === 'allowed' && gate.uncertain;
@@ -129,6 +142,7 @@ function DestinationForm({
   redistribute,
   form,
   clusterOptions,
+  omittedClusters,
   targetPending,
   targetNodes,
   chosenNode,
@@ -144,6 +158,8 @@ function DestinationForm({
   redistribute: boolean;
   form: UseFormReturnType<Destination>;
   clusterOptions: { value: string; label: string; disabled: boolean }[];
+  /** How many clusters cannot receive messages and so are not listed. */
+  omittedClusters: number;
   targetPending: boolean;
   targetNodes: ReturnType<typeof nodeOptions>;
   chosenNode: string | null;
@@ -194,7 +210,11 @@ function DestinationForm({
             </Stack>
             <Select
               label="Target cluster"
-              description="A cluster you may not send to is listed, and says so."
+              description={
+                omittedClusters > 0
+                  ? `${omittedClusters === 1 ? 'One cluster is' : `${omittedClusters} clusters are`} not listed: ${omittedClusters === 1 ? 'it cannot' : 'they cannot'} receive messages. A cluster you may not send to is listed, and says so.`
+                  : 'A cluster you may not send to is listed, and says so.'
+              }
               data={clusterOptions}
               {...form.getInputProps('targetClusterId')}
               allowDeselect={false}
@@ -236,11 +256,11 @@ function DestinationForm({
           <Button variant="default" size="xs" onClick={onCancel}>
             Cancel
           </Button>
-          <CapabilityGate verdict={blocked ?? { kind: 'allowed', uncertain: false }} what="previewing this transfer">
+          <PermissionGate verdict={blocked ?? { kind: 'allowed', uncertain: false }} what="previewing this transfer">
             <Button type="submit" size="xs" loading={previewing} disabled={blocked !== null || !canPreview}>
               Preview
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </Group>
       </Stack>
     </form>
@@ -382,12 +402,19 @@ function nameOfCluster(
   return list?.find((c) => c.id === id)?.name ?? fallback ?? id;
 }
 
-/** The clusters the operator may send to; one they may not is listed, disabled, with the reason. */
+/**
+ * The clusters the operator may send to. One that cannot receive messages is left out, and counted, so the operator is
+ * told what is missing (ADR-0258); one the operator may not send to is listed, disabled, with the reason.
+ */
 function sendOptions(
-  list: readonly { id: string; name: string }[] | undefined,
+  list: readonly { id: string; name: string; features: Record<string, string> }[] | undefined,
   maySend: (clusterId: string) => boolean,
 ) {
-  return (list ?? []).map((c) => {
+  const canReceive = (c: { features: Record<string, string> }) => {
+    const state = c.features[FEATURE.messagesSend];
+    return state !== 'UNAVAILABLE' && state !== 'NOT_APPLICABLE';
+  };
+  const options = (list ?? []).filter(canReceive).map((c) => {
     const allowed = maySend(c.id);
     return {
       value: c.id,
@@ -395,6 +422,7 @@ function sendOptions(
       disabled: !allowed,
     };
   });
+  return { options, omitted: (list ?? []).filter((c) => !canReceive(c)).length };
 }
 
 /** What the preview, once taken, asks of the operator: its findings, the warnings left to acknowledge, how it is armed. */
@@ -488,17 +516,19 @@ export function TransferDialog({
   };
 
   const effectiveMode: TransferMode = redistribute ? 'MOVE' : mode;
-  const sourceGate = gateFor(
+  // The dialog is offered only where the source can do the mode, so a feature the cluster cannot do is not shown to
+  // this gate: it blocks with the reason instead of leaving an operator with a dialog that cannot work.
+  const sourceGate = gateOrReason(
+    featureStatus(source.data?.features, effectiveMode === 'MOVE' ? FEATURE.messagesMove : FEATURE.messagesBrowse),
     canAnywhere(PERMISSION[effectiveMode].id, clusterId),
     PERMISSION[effectiveMode].label,
-    effectiveMode === 'MOVE' ? source.data?.capabilities.managementWrite : source.data?.capabilities.managementRead,
-    loading || source.isPending,
+    loading,
   );
-  const targetGate = gateFor(
+  const targetGate = gateOrReason(
+    featureStatus(target.data?.features, FEATURE.messagesSend),
     canAnywhere('message:send', targetClusterId),
     'Send messages',
-    target.data?.capabilities.managementRead,
-    loading || target.isPending,
+    loading,
   );
   const blocked = firstBlocked(sourceGate, targetGate);
   const uncertain = isUncertain(sourceGate) || isUncertain(targetGate);
@@ -554,7 +584,10 @@ export function TransferDialog({
     );
   };
 
-  const clusterOptions = sendOptions(clusters.data, (id) => loading || canAnywhere('message:send', id));
+  const { options: clusterOptions, omitted: omittedClusters } = sendOptions(
+    clusters.data,
+    (id) => loading || canAnywhere('message:send', id),
+  );
 
   const title = redistribute
     ? `Redistribute from ${subscriptionName} to another node`
@@ -574,6 +607,7 @@ export function TransferDialog({
             redistribute={redistribute}
             form={form}
             clusterOptions={clusterOptions}
+            omittedClusters={omittedClusters}
             targetPending={target.isPending}
             targetNodes={targetNodes}
             chosenNode={chosenNode}

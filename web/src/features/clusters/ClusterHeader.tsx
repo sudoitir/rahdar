@@ -1,26 +1,16 @@
-import { Button, ColorSwatch, Stack, Text } from '@mantine/core';
+import { ColorSwatch, Stack, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { timesInWords } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { useDismissedNotice } from '../../kernel/useDismissedNotice.ts';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
-import { useCluster, useEnvironments, type CapabilitiesView, type ClusterDetail } from './api.ts';
-import { CapabilityLedger } from './CapabilityLedger.tsx';
+import { useCluster, useEnvironments, type ClusterDetail } from './api.ts';
 import { HEALTH_WORD } from './clusterHealth.ts';
 import styles from './ClusterHeader.module.css';
-
-/** The capabilities the connection reports as unavailable. */
-function capabilityGaps(caps: CapabilitiesView | undefined): string[] {
-  if (!caps) return [];
-  return (['managementRead', 'managementWrite', 'messageIo', 'notifications'] as const).filter(
-    (k) => caps[k].status === 'UNAVAILABLE',
-  );
-}
 
 /**
  * The line's summary: how many nodes, whether they replicate, and the cluster's health in words (the same level the
@@ -60,17 +50,6 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   useDisplayZone();
   // The cluster's name, for the shell's title and breadcrumb (ADR-0109).
   useTitlePart('cluster', data?.name);
-
-  const caps = data?.capabilities;
-  // Nag only on a real, actionable gap. UNKNOWN is not one: since ADR-0049 D5
-  // managementWrite and messageIo stay UNKNOWN until a write has actually been
-  // attempted, and a notice on every freshly registered cluster — for a broker
-  // that is very likely fine — is noise the operator learns to dismiss unread.
-  const gaps = capabilityGaps(caps);
-  // Keyed on which capabilities are short, so dismissing today's gap does not
-  // also hide a different one that appears tomorrow. Computed before the early
-  // returns below so the hook order never depends on the query state.
-  const [capsDismissed, dismissCaps] = useDismissedNotice(`capabilities:${clusterId}:${gaps.join(',')}`);
 
   // The facts' own box, holding the line's height, so the page below does not move when the cluster arrives.
   if (isPending) {
@@ -125,30 +104,12 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
         </Notice>
       ) : null}
 
-      {gaps.length > 0 && !capsDismissed ? (
-        <Notice
-          title="Some broker capabilities need setup"
-          tone="warning"
-          action={
-            <Button variant="default" size="xs" onClick={dismissCaps}>
-              Dismiss until you sign out
-            </Button>
-          }
-        >
-          <Stack gap="xs">
-            <Text size="sm">
-              One or more features are limited by this connection. Each row below expands with the reason and the{' '}
-              {data.system?.id === 'artemis' ? (
-                <>
-                  <code>broker.xml</code> change
-                </>
-              ) : (
-                'broker change'
-              )}{' '}
-              that closes the gap.
-            </Text>
-            <CapabilityLedger capabilities={data.capabilities} clusterId={clusterId} />
-          </Stack>
+      {data.features.stale && data.features.assessedAt ? (
+        <Notice title="This cluster's features are from its last check" tone="warning">
+          <Text size="sm">
+            Rahdar could not reach the cluster at its last check, so what it can do is as of{' '}
+            {timesInWords(data.features.assessedAt)}.
+          </Text>
         </Notice>
       ) : null}
     </>

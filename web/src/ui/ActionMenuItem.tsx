@@ -1,7 +1,7 @@
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import { Menu } from '@mantine/core';
 
-import type { GateVerdict } from './capabilityGate.ts';
+import type { GateVerdict } from './permissionGate.ts';
 import classes from './ActionMenu.module.css';
 
 type Blocked = Extract<GateVerdict, { kind: 'blocked' }>;

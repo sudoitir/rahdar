@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 import {
@@ -71,7 +72,7 @@ const CLUSTER = {
   system: ARTEMIS_SYSTEM,
   kinds: [],
   topology: { nodes: [] },
-  capabilities: {},
+  features: ledger(),
 };
 
 function bodyFor(path: string, query: string): unknown {

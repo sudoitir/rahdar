@@ -14,10 +14,6 @@ export function ClusterLanding() {
   const cluster = useClusterKinds(clusterId);
   const features = useFeatures();
   if (!cluster) return <LoadingState label="Opening the cluster" blockSize="24rem" />;
-  const first = navGroups(
-    features,
-    cluster.system?.id,
-    cluster.kinds?.map((k) => k.resourceClass),
-  )[0]?.items[0];
+  const first = navGroups(features, cluster.features)[0]?.items[0];
   return <Navigate to={`/clusters/${clusterId}/${first?.path ?? 'settings'}`} replace />;
 }

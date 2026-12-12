@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryR
 
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 
 type Schemas = components['schemas'];
 
@@ -56,15 +56,11 @@ export const SCHEMA_TYPE_LABEL: Record<(typeof SCHEMA_TYPES)[number], string> = 
 };
 
 /**
- * The driver's own reason the registry cannot be used, or null when that is not known.
- * A finding wins; a 409 `schema-unavailable` is the same sentence at call time. Never a sentence of our own.
+ * Why the registry stopped answering after the cluster's ledger said it could (a registry that went down between two
+ * assessments): the 409 `schema-unavailable`, in the driver's own words. A registry the cluster does not have is not
+ * a view at all (ADR-0258). Never a sentence of our own.
  */
-export function registryReason(
-  findings: readonly { capability: string; status: string; reason: string }[] | undefined,
-  error: unknown,
-): string | null {
-  const finding = findings?.find((item) => item.capability === REGISTRY_CAPABILITY);
-  if (finding?.status === 'UNAVAILABLE') return finding.reason || null;
+export function registryReason(error: unknown): string | null {
   if (error instanceof ApiError && error.status === 409 && error.type.endsWith('schema-unavailable')) {
     return error.message;
   }

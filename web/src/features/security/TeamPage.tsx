@@ -3,7 +3,7 @@ import { ActionIcon, Group, Stack, Tabs } from '@mantine/core';
 import { IconArrowLeft, IconPencil, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -103,7 +103,7 @@ export function TeamPage({
 
   const actions = (
     <Group gap="xs">
-      <CapabilityGate verdict={verdict('Renaming a team')} what="renaming the team">
+      <PermissionGate verdict={verdict('Renaming a team')} what="renaming the team">
         <ActionIcon
           variant="default"
           size="lg"
@@ -113,8 +113,8 @@ export function TeamPage({
         >
           <IconPencil size="1rem" aria-hidden />
         </ActionIcon>
-      </CapabilityGate>
-      <CapabilityGate verdict={verdict('Deleting a team')} what="deleting the team">
+      </PermissionGate>
+      <PermissionGate verdict={verdict('Deleting a team')} what="deleting the team">
         <ActionIcon
           variant="default"
           size="lg"
@@ -124,7 +124,7 @@ export function TeamPage({
         >
           <IconTrash size="1rem" aria-hidden />
         </ActionIcon>
-      </CapabilityGate>
+      </PermissionGate>
     </Group>
   );
 

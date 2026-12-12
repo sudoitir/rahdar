@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { Notifications, notifications } from '@mantine/notifications';
 import userEvent from '@testing-library/user-event';
@@ -19,8 +20,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 const { DeadLettersView } = await import('./DeadLettersView.tsx');
 
 afterEach(() => act(() => notifications.clean()));
-
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 const topic = (name: string) => ({
   nodeId: 'n1',
@@ -74,16 +73,8 @@ function mockWorld({ destinations = [], suggestions = [], permissions = ['*'] }:
         description: null,
         system: KAFKA_SYSTEM,
         kinds: KAFKA_KINDS,
-        views: ['dead-letters', 'transfers'],
         topology: { clusterId: 'k1', nodes: [] },
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-          slowConsumerDetection: AVAILABLE,
-          versionGates: [],
-        },
+        features: ledger({}, {}, 'kafka'),
         health: { level: 'OK', reasons: [] },
       }),
     ),

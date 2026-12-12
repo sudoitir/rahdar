@@ -893,6 +893,24 @@ React, Mantine and the SDK's components work as they are. A library of your own 
 (a rich-text editor, a Markdown renderer) is what to check: it stops working here. Pick one that renders
 through React, or show the text as text.
 
+### Moving a plugin from contract 20 to 21
+
+Contract 21 gives every cluster one ledger of what it can do (ADR-0258), and a screen shows only what the
+connected cluster can do. Rahdar refuses a plugin built for contract 20, so rebuild it and set
+`<rahdar.contract>21</rahdar.contract>` in its `pom.xml`:
+
+- **Navigation and slots name a feature, not a system.** `system`, `view` and `resourceClass` on a nav entry
+  or a slot contribution are gone; `feature` names the cluster feature the entry needs. An entry without
+  `feature` is always listed. A built-in id such as `sql` or `system.kafka` gates on what Rahdar already knows;
+  a plugin's own ids are `<plugin id>.<name>`.
+- **Capability gates are permission gates.** `CapabilityGate` is `PermissionGate`, `gateFor` is
+  `permissionGate`, and `CapabilityReason` is gone. A control the cluster cannot use is not shown; one the
+  person may not use stays visible and disabled with its reason. Use `useClusterFeature(clusterId, id)` for the
+  first and `RemedyBlock` to show how to turn a feature on.
+- **The cluster API.** `capabilities`, `views` and `versionGates` are gone from a cluster; `features` holds
+  every entry with its state, reason and remedy, and `GET /api/v1/clusters/{id}/features` returns the same.
+  `GET /api/v1/clusters/{id}/capabilities` is removed.
+
 ### Moving a plugin from contract 19 to 20
 
 Contract 20 lets a plugin act on several clusters at once. Rahdar refuses a plugin built for contract 19,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -113,14 +114,9 @@ describe('the consumer groups', () => {
           system: { id: 'artemis', name: 'Artemis' },
           kinds: [],
           topology: { clusterId: 'k1', nodes: [] },
-          capabilities: {
-            managementRead: { status: 'AVAILABLE', reason: 'ok' },
-            managementWrite: { status: 'AVAILABLE', reason: 'ok' },
-            notifications: { status: 'AVAILABLE', reason: 'ok' },
-            messageIo: { status: 'AVAILABLE', reason: 'ok' },
-            slowConsumerDetection: { status: 'AVAILABLE', reason: 'ok' },
-            versionGates: [],
-          },
+          features: ledger({
+            'kafka.groups': { state: 'NOT_APPLICABLE', label: 'Consumer groups', reason: 'Kafka only.' },
+          }),
           health: {
             clusterId: 'k1',
             level: 'OK',
@@ -133,6 +129,6 @@ describe('the consumer groups', () => {
       ),
     );
     renderAppAt('/clusters/k1/kafka/groups');
-    expect(await screen.findByRole('heading', { name: /not found|Page not found/i })).toBeInTheDocument();
+    expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
   });
 });

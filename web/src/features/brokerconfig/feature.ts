@@ -1,4 +1,5 @@
 import { IconAdjustmentsHorizontal, IconGitCompare } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -71,19 +72,28 @@ export function validateConfigDiffSearch(raw: Record<string, unknown>): ConfigDi
 }
 
 /** The broker system these views are for; another system's cluster has neither the views nor the endpoints. */
-const ARTEMIS = 'artemis';
 
 const configDiffRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'artemis/config-diff',
-  component: lazyFeatureView('brokerconfig', () => import('./ConfigDiffView.tsx'), 'ConfigDiffView', ARTEMIS),
+  component: lazyFeatureView(
+    'brokerconfig',
+    () => import('./ConfigDiffView.tsx'),
+    'ConfigDiffView',
+    FEATURE.artemisConfigDiff,
+  ),
   validateSearch: validateConfigDiffSearch,
 });
 
 const configurationRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'artemis/configuration',
-  component: lazyFeatureView('brokerconfig', () => import('./ConfigurationView.tsx'), 'ConfigurationView', ARTEMIS),
+  component: lazyFeatureView(
+    'brokerconfig',
+    () => import('./ConfigurationView.tsx'),
+    'ConfigurationView',
+    FEATURE.artemisConfiguration,
+  ),
   validateSearch: validateConfigurationSearch,
 });
 
@@ -98,7 +108,7 @@ export const brokerconfigFeature = defineFeature({
       order: 10,
       label: 'Configuration',
       icon: IconAdjustmentsHorizontal,
-      system: ARTEMIS,
+      feature: FEATURE.artemisConfiguration,
       path: 'artemis/configuration',
       hotkey: 'k',
       permission: 'cluster:read',
@@ -108,7 +118,7 @@ export const brokerconfigFeature = defineFeature({
       order: 20,
       label: 'Config diff',
       icon: IconGitCompare,
-      system: ARTEMIS,
+      feature: FEATURE.artemisConfigDiff,
       path: 'artemis/config-diff',
       permission: 'cluster:read',
     },
@@ -122,7 +132,7 @@ export const brokerconfigFeature = defineFeature({
     'routes.tabs': [
       {
         id: 'builder',
-        system: ARTEMIS,
+        feature: FEATURE.artemisConfiguration,
         order: 10,
         title: 'Builder',
         Component: lazySlot(() => import('./routing/RoutingBuilderTab.tsx'), 'RoutingBuilderTab'),

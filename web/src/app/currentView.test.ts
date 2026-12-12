@@ -33,10 +33,12 @@ describe('sameViewOn', () => {
     expect(sameViewOn('c2', matchView('/clusters/c1/subscriptions', FEATURES))).toBe('/clusters/c2/subscriptions');
   });
 
-  it('keeps a system-only view only on a cluster of that system', () => {
+  it('keeps a view only on a cluster whose ledger can do its feature', () => {
     const view = matchView('/clusters/c1/artemis/configuration', FEATURES);
-    expect(sameViewOn('c2', view, 'artemis')).toBe('/clusters/c2/artemis/configuration');
-    expect(sameViewOn('c2', view, 'other')).toBe('/clusters/c2');
+    expect(sameViewOn('c2', view, { 'artemis.configuration': 'AVAILABLE' })).toBe('/clusters/c2/artemis/configuration');
+    expect(sameViewOn('c2', view, { 'artemis.configuration': 'NOT_APPLICABLE' })).toBe('/clusters/c2');
+    // A cluster that has not said anything about it is not told it cannot.
+    expect(sameViewOn('c2', view, {})).toBe('/clusters/c2/artemis/configuration');
   });
 
   it("opens the cluster's landing page when there is no view to keep", () => {

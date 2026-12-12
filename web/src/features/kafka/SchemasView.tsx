@@ -5,8 +5,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { SectionNav } from '../../kernel/shell/SectionNav.tsx';
-import { useCluster } from '../clusters/index.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -73,7 +72,6 @@ function SubjectsEmpty({
 
 function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) {
   const navigate = useNavigate();
-  const cluster = useCluster(clusterId);
   const subjects = useSchemaSubjects(clusterId, q);
   const { can, loading } = useCan();
   const [draft, setDraft] = useState(q);
@@ -82,7 +80,7 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, q: value || undefined }) });
   }, 250);
 
-  const unavailable = registryReason(cluster.data?.capabilities.findings, subjects.error);
+  const unavailable = registryReason(subjects.error);
   const gate = schemaWriteGate(can('schema:write', clusterId), loading, unavailable);
   const rows = subjects.data?.pages.flatMap((page) => page.items) ?? [];
   const columns = useMemo(() => schemaColumns(clusterId), [clusterId]);
@@ -90,11 +88,11 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
   const failed = subjects.isError && !unavailable;
 
   const register = (
-    <CapabilityGate verdict={gate} what="registering a schema">
+    <PermissionGate verdict={gate} what="registering a schema">
       <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setRegistering(true)}>
         Register a schema
       </Button>
-    </CapabilityGate>
+    </PermissionGate>
   );
 
   return (

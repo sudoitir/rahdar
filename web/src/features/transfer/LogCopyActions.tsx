@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Group } from '@mantine/core';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { SlotProps } from '../../kernel/slots.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
-import { useCluster } from '../clusters/index.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useSubscription } from '../resources/index.ts';
 import type { LogPurpose, LogSelection } from './api.ts';
 import { LogCopyDialog } from './LogCopyDialog.tsx';
@@ -18,15 +20,10 @@ const WHOLE_TOPIC: LogSelection = {
 };
 
 /** Reading the source is the right every copy needs first; the target's is checked in the dialog. */
-function useReadGate(clusterId: string): GateVerdict {
+function useReadGate(clusterId: string): GateVerdict | null {
   const { canAnywhere, loading } = useCan();
-  const cluster = useCluster(clusterId);
-  return gateFor(
-    canAnywhere('message:read', clusterId),
-    'Browse messages',
-    cluster.data?.capabilities.managementRead,
-    loading || cluster.isPending,
-  );
+  const status = useClusterFeature(clusterId, FEATURE.messagesBrowse);
+  return featureGate(status, canAnywhere('message:read', clusterId), 'Browse messages', { loading });
 }
 
 /**
@@ -48,13 +45,14 @@ export function LogCopySelection({
       ? { ids: records.map((r) => ({ partition: r.partition, offset: r.offset })), range: null, filter: null }
       : WHOLE_TOPIC;
 
+  if (!gate) return null;
   return (
     <>
-      <CapabilityGate verdict={gate} what="copying these records">
+      <PermissionGate verdict={gate} what="copying these records">
         <Button size="xs" variant="light" disabled={gate.kind === 'blocked'} onClick={() => setOpened(true)}>
           Copy to topic…
         </Button>
-      </CapabilityGate>
+      </PermissionGate>
       <LogCopyDialog
         clusterId={clusterId}
         topicId={topic}
@@ -76,11 +74,12 @@ export function LogCopySelection({
 export function LogCopyDeadLetter({ clusterId, destination }: Readonly<SlotProps['dead-letters.actions']>) {
   const [open, setOpen] = useState<LogPurpose | null>(null);
   const gate = useReadGate(clusterId);
+  if (!gate) return null;
   const blocked = gate.kind === 'blocked';
 
   return (
     <Group gap="xs" wrap="nowrap">
-      <CapabilityGate verdict={gate} what={`re-driving ${destination.name}`}>
+      <PermissionGate verdict={gate} what={`re-driving ${destination.name}`}>
         <Button
           size="compact-xs"
           variant="light"
@@ -90,7 +89,7 @@ export function LogCopyDeadLetter({ clusterId, destination }: Readonly<SlotProps
         >
           Re-drive…
         </Button>
-      </CapabilityGate>
+      </PermissionGate>
       <Button
         size="compact-xs"
         variant="default"

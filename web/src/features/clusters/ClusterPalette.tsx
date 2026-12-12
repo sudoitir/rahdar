@@ -20,7 +20,7 @@ export function ClusterPalette({ report }: { report: (groups: SpotlightActionGro
         group: 'Clusters',
         actions: (clusters.data ?? []).map((c) => {
           const nodes = `${c.nodeCount} node${c.nodeCount === 1 ? '' : 's'}`;
-          const sameView = view?.item ? sameViewOn(c.id, view, c.system?.id, c.views) : `/clusters/${c.id}`;
+          const sameView = view?.item ? sameViewOn(c.id, view, c.features) : `/clusters/${c.id}`;
           const keepsView = sameView !== `/clusters/${c.id}`;
           return {
             id: `cluster-${c.id}`,

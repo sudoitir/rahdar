@@ -10,7 +10,8 @@ import { ClusterHeader } from './ClusterHeader.tsx';
 import { ClusterPalette } from './ClusterPalette.tsx';
 import { RemoveClusterSection } from './RemoveClusterSection.tsx';
 import { ClusterSwitcher } from './ClusterSwitcher.tsx';
-import { CapabilitiesSection, ConnectionSection } from './ClusterSettings.tsx';
+import { ConnectionSection } from './ClusterSettings.tsx';
+import { SupportedFeatures } from './SupportedFeatures.tsx';
 import { EnvironmentsPanel } from './EnvironmentsPanel.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
 
@@ -91,11 +92,11 @@ export const clustersFeature = defineFeature({
         Component: ConnectionSection,
       },
       {
-        id: 'clusters-capabilities',
+        id: 'supported-features',
         order: 50,
         group: 'cluster',
-        title: 'Connection capabilities',
-        Component: CapabilitiesSection,
+        title: 'Supported features',
+        Component: SupportedFeatures,
       },
       // Last in the cluster's group, whatever other features contribute to it.
       {

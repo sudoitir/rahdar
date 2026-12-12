@@ -1,5 +1,6 @@
 import { IconEraser } from '@tabler/icons-react';
 
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { useCluster } from '../clusters/index.ts';
 import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
 import type { ActionProps, SubscriptionTarget } from '../../kernel/actions/types.ts';
@@ -22,7 +23,7 @@ export function PurgeSubscription({ clusterId, target, host }: Readonly<ActionPr
     label: op.permissionLabel,
     resource: target.snapshot,
     kind: { id: target.kind, verb: 'purge' },
-    capability: cluster.data?.capabilities.managementWrite,
+    feature: FEATURE.messagesPurge,
     pending: cluster.isPending,
   });
   if (hidden) return null;

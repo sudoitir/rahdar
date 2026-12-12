@@ -1,8 +1,8 @@
 import { Button, Group, Stack, Text } from '@mantine/core';
 
 import type { ConfigCatalogueView, ConfigDeclarationView } from './api.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { asItems, type Row } from './pretty.ts';
@@ -16,7 +16,7 @@ export interface DeclaredContext {
   catalogue: ConfigCatalogueView | undefined;
   canWrite: boolean;
   /** Whether an apply is possible at all, and why not. */
-  applyGate: GateVerdict;
+  applyGate: GateVerdict | null;
   onEdit: (section: Section, item?: string) => void;
   onApply: (scope: ApplyScope) => void;
 }
@@ -105,17 +105,19 @@ export function ItemActions<T>({
       >
         {canWrite ? 'Edit' : 'View'}
       </Button>
-      <CapabilityGate verdict={applyGate} what={`applying ${name}`}>
-        <Button
-          variant="subtle"
-          size="compact-sm"
-          onClick={() => onApply(spec.scopeOf(item))}
-          disabled={applyGate.kind === 'blocked'}
-          aria-label={`Apply this ${name}`}
-        >
-          Apply this
-        </Button>
-      </CapabilityGate>
+      {applyGate ? (
+        <PermissionGate verdict={applyGate} what={`applying ${name}`}>
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            onClick={() => onApply(spec.scopeOf(item))}
+            disabled={applyGate.kind === 'blocked'}
+            aria-label={`Apply this ${name}`}
+          >
+            Apply this
+          </Button>
+        </PermissionGate>
+      ) : null}
     </Group>
   );
 }

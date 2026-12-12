@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +12,7 @@ import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
 
 const SUBJECT = { name: 'orders-value', compatibility: 'BACKWARD', compatibilityNote: null, versions: 2 };
 
-function cluster(findings: { capability: string; status: string; reason: string }[] = []) {
+function cluster() {
   return {
     id: 'k1',
     name: 'events',
@@ -19,15 +20,7 @@ function cluster(findings: { capability: string; status: string; reason: string 
     system: KAFKA_SYSTEM,
     kinds: KAFKA_KINDS,
     topology: { clusterId: 'k1', nodes: [] },
-    capabilities: {
-      managementRead: { status: 'AVAILABLE', reason: 'ok' },
-      managementWrite: { status: 'AVAILABLE', reason: 'ok' },
-      notifications: { status: 'AVAILABLE', reason: 'ok' },
-      messageIo: { status: 'AVAILABLE', reason: 'ok' },
-      slowConsumerDetection: { status: 'AVAILABLE', reason: 'ok' },
-      versionGates: [],
-      findings,
-    },
+    features: ledger({}, {}, 'kafka'),
     health: {
       clusterId: 'k1',
       level: 'OK',
@@ -49,9 +42,7 @@ describe('schema subjects', () => {
     const reason = 'This driver does not speak a registry kind of glue.';
     mockKafkaCluster();
     server.use(
-      http.get('*/api/v1/clusters/k1', () =>
-        HttpResponse.json(cluster([{ capability: 'kafka.schema-registry', status: 'UNAVAILABLE', reason }])),
-      ),
+      http.get('*/api/v1/clusters/k1', () => HttpResponse.json(cluster())),
       http.get('*/api/v1/clusters/k1/kafka/schemas', () =>
         HttpResponse.json(
           {

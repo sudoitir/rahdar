@@ -7,8 +7,8 @@ import { useClusters, useRoleIds } from '../clusters/index.ts';
 import { DestinationPicker } from '../resources/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -39,7 +39,7 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
     validateInputOnBlur: true,
     validate: { subscription: (v) => (v.trim() ? null : 'Name the subscription the messages go back to.') },
   });
-  const gate = gateFor(canAnywhere('message:move', clusterId), 'Move or retry messages', undefined, loading);
+  const gate = permissionGate(canAnywhere('message:move', clusterId), 'Move or retry messages', { loading });
 
   const returnMessages = form.onSubmit(({ subscription }) => {
     if (!chosen) return;
@@ -78,7 +78,7 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
             {orphan.stagingQueue} on {orphan.nodeName} —{' '}
             {orphan.depth == null ? 'depth unknown' : plural(orphan.depth, 'message')}
           </Text>
-          <CapabilityGate verdict={gate} what="returning these messages">
+          <PermissionGate verdict={gate} what="returning these messages">
             <Button
               size="xs"
               variant="default"
@@ -91,7 +91,7 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
             >
               Return to…
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         </Group>
       ))}
 

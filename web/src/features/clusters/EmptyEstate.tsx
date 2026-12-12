@@ -3,7 +3,7 @@ import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 
 /** An estate with no cluster yet: what a cluster is, and the way to add one (the Dashboard, Subscriptions and Clusters). */
@@ -26,7 +26,7 @@ export function RegisterCluster({ variant = 'filled' }: Readonly<{ variant?: 'fi
   const { can, loading } = useCan();
   const denied = !loading && !can('cluster:write');
   return (
-    <CapabilityGate
+    <PermissionGate
       what="registering a cluster"
       verdict={
         denied
@@ -43,6 +43,6 @@ export function RegisterCluster({ variant = 'filled' }: Readonly<{ variant?: 'fi
           Register cluster
         </Button>
       )}
-    </CapabilityGate>
+    </PermissionGate>
   );
 }

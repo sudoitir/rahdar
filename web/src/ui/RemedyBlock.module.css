@@ -1,0 +1,7 @@
+/* A snippet wraps instead of scrolling sideways: a region that scrolls would need its own tab stop, and a copied
+   snippet keeps its line breaks either way. */
+.snippet :global(.mantine-CodeHighlight-code),
+.snippet :global(.mantine-CodeHighlight-pre) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

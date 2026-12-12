@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,7 +14,6 @@ import { ProduceRecord } from './ProduceRecord.tsx';
 
 afterEach(() => act(() => notifications.clean()));
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 const BASE = '*/api/v1/clusters/k1/resources/kafka.topic/orders/messages/produce';
 
 function signedIn(bindings: object[] = []) {
@@ -34,12 +34,7 @@ function signedIn(bindings: object[] = []) {
         system: KAFKA_SYSTEM,
         topology: { clusterId: 'k1', nodes: [] },
         kinds: KAFKA_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-        },
+        features: ledger({}, {}, 'kafka'),
         health: {
           clusterId: 'k1',
           level: 'OK',

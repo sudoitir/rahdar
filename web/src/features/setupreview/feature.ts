@@ -1,4 +1,5 @@
 import { IconStethoscope } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -15,7 +16,12 @@ export interface SetupReviewSearch {
 const setupReviewRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'artemis/setup-review',
-  component: lazyFeatureView('setupreview', () => import('./SetupReviewView.tsx'), 'SetupReviewView', 'artemis'),
+  component: lazyFeatureView(
+    'setupreview',
+    () => import('./SetupReviewView.tsx'),
+    'SetupReviewView',
+    FEATURE.artemisSetupReview,
+  ),
   validateSearch: (raw: Record<string, unknown>): SetupReviewSearch => ({
     severity: (SEVERITY_FILTERS as readonly string[]).includes(String(raw.severity))
       ? (raw.severity as SeverityFilter)
@@ -39,7 +45,7 @@ export const setupreviewFeature = defineFeature({
       order: 5,
       label: 'Setup review',
       icon: IconStethoscope,
-      system: 'artemis',
+      feature: FEATURE.artemisSetupReview,
       path: 'artemis/setup-review',
       permission: 'cluster:read',
     },

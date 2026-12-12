@@ -1,4 +1,5 @@
 import { IconArrowsExchange } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { clusterKey } from '../../kernel/api/request.ts';
@@ -19,7 +20,7 @@ function validateRrSearch(raw: Record<string, unknown>): Record<string, unknown>
 const rrRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'rr',
-  component: lazyFeatureView('rr', () => import('./FlowsView.tsx'), 'FlowsView', 'artemis'),
+  component: lazyFeatureView('rr', () => import('./FlowsView.tsx'), 'FlowsView', FEATURE.requestReply),
   validateSearch: validateRrSearch,
 });
 
@@ -35,7 +36,7 @@ export const rrFeature = defineFeature({
       label: 'Requests',
       icon: IconArrowsExchange,
       path: 'rr',
-      system: 'artemis',
+      feature: FEATURE.requestReply,
       hotkey: 'r',
       permission: 'cluster:read',
     },
@@ -44,7 +45,7 @@ export const rrFeature = defineFeature({
     'metrics.panels': [
       {
         id: 'rr-latency',
-        system: 'artemis',
+        feature: FEATURE.requestReply,
         order: 10,
         Component: lazySlot(() => import('./LatencyCard.tsx'), 'LatencyCard'),
       },

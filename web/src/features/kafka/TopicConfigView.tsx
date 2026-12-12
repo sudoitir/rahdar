@@ -3,8 +3,8 @@ import { Button, Stack, Text, TextInput } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor, type GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -106,7 +106,7 @@ function topicColumns(
             Read-only
           </Text>
         ) : (
-          <CapabilityGate verdict={gate} what={`changing ${entry.name}`}>
+          <PermissionGate verdict={gate} what={`changing ${entry.name}`}>
             <Button
               size="compact-xs"
               variant="subtle"
@@ -116,7 +116,7 @@ function topicColumns(
             >
               Change
             </Button>
-          </CapabilityGate>
+          </PermissionGate>
         ),
       kind: 'status',
       priority: 'essential',
@@ -163,7 +163,7 @@ export function TopicConfigView() {
     () =>
       readOnlyReason
         ? { kind: 'blocked', reason: readOnlyReason }
-        : gateFor(can('destination:update', clusterId), 'Change topic configuration', undefined, loading),
+        : permissionGate(can('destination:update', clusterId), 'Change topic configuration', { loading }),
     [readOnlyReason, can, clusterId, loading],
   );
   const [edits, setEdits] = useState<Record<string, Edit>>({});

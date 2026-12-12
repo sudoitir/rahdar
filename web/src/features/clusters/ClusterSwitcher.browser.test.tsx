@@ -44,7 +44,7 @@ function clusters(count: number): ClusterSummary[] {
     environmentId: i % 3 === 2 ? null : ENVIRONMENTS[i % 3].id,
     system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
     kinds: [],
-    views: [],
+    features: {},
   }));
 }
 

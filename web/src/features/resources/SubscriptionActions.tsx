@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import {
   IconClipboard,
@@ -50,7 +51,7 @@ function useWriteGate(clusterId: string, target: SubscriptionTarget, verb: strin
     label,
     resource: target.snapshot,
     kind: { id: target.kind, verb },
-    capability: cluster.data?.capabilities.managementWrite,
+    feature: FEATURE.subscriptionsManage,
     pending: cluster.isPending,
   });
 }

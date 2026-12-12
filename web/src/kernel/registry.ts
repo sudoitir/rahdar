@@ -1,4 +1,5 @@
 import type { NavContribution, RahdarFeature } from './feature.ts';
+import { featureStatus, type ClusterFeatures } from './shell/useClusterFeature.ts';
 import { NAV_GROUPS, type NavGroupId } from './nav/groups.ts';
 
 export interface NavGroup {
@@ -7,20 +8,9 @@ export interface NavGroup {
   items: NavContribution[];
 }
 
-/**
- * Whether a cluster is offered a view: a system-only view only on a cluster that runs that system
- * (`systemId`), a view the system declares only on a cluster whose `views` list it, and a view of a resource class
- * only where the system has a kind of that class (`classes`).
- */
-export function offeredOn(
-  item: NavContribution,
-  systemId?: string,
-  classes?: readonly string[],
-  views?: readonly string[],
-): boolean {
-  if (item.system && item.system !== systemId) return false;
-  if (item.view && !views?.includes(item.view)) return false;
-  return !item.resourceClass || (classes?.includes(item.resourceClass) ?? false);
+/** Whether the cluster's ledger lets the view be offered: a view with no feature always is (ADR-0258). */
+export function offeredOn(item: NavContribution, features: ClusterFeatures | undefined): boolean {
+  return featureStatus(features, item.feature).visible;
 }
 
 /**
@@ -28,15 +18,8 @@ export function offeredOn(
  * their declared order, and a group none of the features contributes to left out. A view is listed only for a
  * cluster it is offered on ({@link offeredOn}).
  */
-export function navGroups(
-  features: RahdarFeature[],
-  systemId?: string,
-  classes?: readonly string[],
-  views?: readonly string[],
-): NavGroup[] {
-  const items = features
-    .flatMap((feature) => feature.nav ?? [])
-    .filter((item) => offeredOn(item, systemId, classes, views));
+export function navGroups(features: RahdarFeature[], ledger: ClusterFeatures | undefined): NavGroup[] {
+  const items = features.flatMap((feature) => feature.nav ?? []).filter((item) => offeredOn(item, ledger));
   return NAV_GROUPS.map((group) => ({
     id: group.id,
     label: group.label,

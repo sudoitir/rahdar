@@ -1,4 +1,5 @@
 import { IconChartSankey } from '@tabler/icons-react';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
@@ -41,12 +42,26 @@ export const flowFeature = defineFeature({
     'subscription.actions': [{ id: 'flow.subscription', order: 40, section: 'open', Component: SubscriptionInFlow }],
     'destination.actions': [{ id: 'flow.destination', order: 40, section: 'open', Component: DestinationInFlow }],
     'connection.actions': [
-      { id: 'flow.connection', system: 'artemis', order: 40, section: 'open', Component: ConnectionInFlow },
+      {
+        id: 'flow.connection',
+        feature: FEATURE.flowArtemisLinks,
+        order: 40,
+        section: 'open',
+        Component: ConnectionInFlow,
+      },
     ],
-    'route.actions': [{ id: 'flow.route', system: 'artemis', order: 40, section: 'open', Component: RouteInFlow }],
+    'route.actions': [
+      { id: 'flow.route', feature: FEATURE.flowArtemisLinks, order: 40, section: 'open', Component: RouteInFlow },
+    ],
     'client.actions': [
       { id: 'flow.client.focus', order: 10, section: 'open', Component: FocusClient },
-      { id: 'flow.client.connections', system: 'artemis', order: 20, section: 'open', Component: ClientConnections },
+      {
+        id: 'flow.client.connections',
+        feature: FEATURE.flowArtemisLinks,
+        order: 20,
+        section: 'open',
+        Component: ClientConnections,
+      },
     ],
   },
   streamTopics: {

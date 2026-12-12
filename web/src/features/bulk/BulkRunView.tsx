@@ -6,8 +6,8 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { subscriptionLabel } from '../../kernel/api/resourceId.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -140,7 +140,7 @@ export function BulkRunView() {
   const opened = items.find((i) => i.subscription === open) ?? null;
   const openedOutcome = opened ? outcomeOf(opened, run) : null;
   // The server re-checks; this only explains. Offered while grants load.
-  const stopGate = gateFor(can(op.permission, clusterId), op.permissionLabel, undefined, loading);
+  const stopGate = permissionGate(can(op.permission, clusterId), op.permissionLabel, { loading });
 
   const stopRun = () => {
     const pendingId = notify.pending({ action: STOP, subject: 'this run' });
@@ -183,7 +183,7 @@ export function BulkRunView() {
               </Link>
             ) : null}
             {run.status === 'RUNNING' ? (
-              <CapabilityGate verdict={stopGate} what="stopping this run">
+              <PermissionGate verdict={stopGate} what="stopping this run">
                 <Button
                   size="xs"
                   variant="default"
@@ -192,7 +192,7 @@ export function BulkRunView() {
                 >
                   Stop run
                 </Button>
-              </CapabilityGate>
+              </PermissionGate>
             ) : null}
           </>
         }

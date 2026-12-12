@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Button, Checkbox, Group, Modal, Select, Stack, Switch, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useForm, type UseFormReturnType } from '@mantine/form';
@@ -8,7 +12,6 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCluster, useClusters } from '../clusters/index.ts';
 import { useDestinationOptions } from '../resources/index.ts';
-import { gateFor } from '../../ui/capabilityGate.ts';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
@@ -389,12 +392,12 @@ export function LogCopyDialog({
     onClose();
   };
 
-  const sourceGate = gateFor(
+  const sourceGate: GateVerdict = featureGate(
+    featureStatus(source.data?.features, FEATURE.messagesBrowse),
     canAnywhere('message:read', clusterId),
     'Browse messages',
-    source.data?.capabilities.managementRead,
-    loading || source.isPending,
-  );
+    { loading },
+  ) ?? { kind: 'blocked', reason: 'This cluster cannot read these messages.' };
   const tooMany = selection.ids != null && selection.ids.length > MAX_RECORD_IDS;
   let blockedReason: string | null = null;
   if (sourceGate.kind === 'blocked') blockedReason = sourceGate.reason;

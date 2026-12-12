@@ -4,27 +4,25 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { ledger } from '../../test/features.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import type { CapabilityView, SubscriptionView } from './api.ts';
+import type { SubscriptionView } from './api.ts';
 import { SubscriptionLifecycleActions } from './SubscriptionLifecycleActions.tsx';
 import { holdButton, holdByKeyboard } from '../../test/hold.ts';
 
-const AVAILABLE: CapabilityView = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
+type Write = 'AVAILABLE' | 'UNKNOWN' | { state: 'UNAVAILABLE'; reason: string };
 
-function capabilities(managementWrite: CapabilityView) {
-  return {
-    managementRead: AVAILABLE,
-    managementWrite,
-    notifications: AVAILABLE,
-    messageIo: AVAILABLE,
-    slowConsumerDetection: AVAILABLE,
-    versionGates: [],
-  };
+function features(write: Write) {
+  const state = typeof write === 'string' ? write : write.state;
+  const reason = typeof write === 'string' ? '' : write.reason;
+  return ledger({
+    'subscriptions.manage': { state, access: 'WRITE', label: 'Change subscriptions', reason },
+  });
 }
 
-/** The cluster detail carries the capability ledger the controls gate on. */
-function clusterHandler(managementWrite: CapabilityView, system: { id: string; name: string } = ARTEMIS_SYSTEM) {
+/** The cluster detail carries the feature ledger the controls gate on. */
+function clusterHandler(write: Write, system: { id: string; name: string } = ARTEMIS_SYSTEM) {
   return http.get('*/api/v1/clusters/c1', () =>
     HttpResponse.json({
       id: 'c1',
@@ -33,7 +31,7 @@ function clusterHandler(managementWrite: CapabilityView, system: { id: string; n
       system,
       topology: { nodes: [] },
       kinds: ARTEMIS_KINDS,
-      capabilities: capabilities(managementWrite),
+      features: features(write),
       health: { level: 'OK', reasons: [] },
       environmentId: null,
     }),
@@ -93,16 +91,9 @@ function Harness() {
   return <SubscriptionLifecycleActions clusterId="c1" subscription={subscription()} onClose={() => {}} />;
 }
 
-describe('SubscriptionLifecycleActions capability gating', () => {
+describe('SubscriptionLifecycleActions feature gating', () => {
   it('offers the actions and states the uncertainty when the capability is unknown', async () => {
-    server.use(
-      meHandler(),
-      clusterHandler({
-        status: 'UNKNOWN',
-        reason: 'No management write has been attempted on this connection yet.',
-        brokerXmlSnippet: null,
-      }),
-    );
+    server.use(meHandler(), clusterHandler('UNKNOWN'));
     renderWithProviders(<Harness />);
 
     // The uncertainty is stated once the capability ledger has loaded...
@@ -112,35 +103,24 @@ describe('SubscriptionLifecycleActions capability gating', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
   });
 
-  it('keeps the action visible but disabled, with the reason, when the capability is refused', async () => {
+  it('leaves the actions out when the broker refused the connection, since Supported features says why', async () => {
     server.use(
       meHandler(),
-      clusterHandler({
-        status: 'UNAVAILABLE',
-        reason: 'The broker refused a management write for these credentials.',
-        brokerXmlSnippet: '<security-setting match="activemq.management.#"/>',
-      }),
+      clusterHandler({ state: 'UNAVAILABLE', reason: 'The broker refused a management write for these credentials.' }),
     );
-    const user = userEvent.setup();
     renderWithProviders(<Harness />);
 
-    // Visible and disabled — never silently absent (non-negotiable #5).
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete subscription' })).toBeDisabled());
-
-    // And the reason is reachable without a pointer hover: the wrapper is a real
-    // focusable control carrying the explanation.
-    const why = screen.getByRole('button', { name: 'Why deleting this subscription is unavailable' });
-    await user.click(why);
-
-    expect(await screen.findByText('The broker refused a management write for these credentials.')).toBeInTheDocument();
-    expect(screen.getByText(/security-setting match/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete subscription' })).not.toBeInTheDocument());
+    expect(
+      screen.queryByRole('button', { name: /Why deleting this subscription is unavailable/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('hides an action the caller cannot take anywhere on the cluster', async () => {
     // Every lifecycle permission except delete, held on the cluster itself: delete is not theirs to be offered.
     server.use(
       meHandler(['subscription:create', 'subscription:update', 'subscription:pause', 'cluster:read']),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
     );
     renderWithProviders(<Harness />);
 
@@ -180,7 +160,7 @@ describe('SubscriptionLifecycleActions capability gating', () => {
     }
 
     it('shows the others disabled, naming the permission and the team to ask', async () => {
-      server.use(teamAccess(), clusterHandler(AVAILABLE));
+      server.use(teamAccess(), clusterHandler('AVAILABLE'));
       const user = userEvent.setup();
       renderWithProviders(<SharedSubscription />);
 
@@ -196,7 +176,7 @@ describe('SubscriptionLifecycleActions capability gating', () => {
     });
 
     it('puts the reason one Tab from the enabled control, and opens it from the keyboard', async () => {
-      server.use(teamAccess(), clusterHandler(AVAILABLE));
+      server.use(teamAccess(), clusterHandler('AVAILABLE'));
       const user = userEvent.setup();
       renderWithProviders(<SharedSubscription />);
 
@@ -213,7 +193,7 @@ describe('SubscriptionLifecycleActions capability gating', () => {
     });
 
     it('points at a platform administrator when no team owns the subscription', async () => {
-      server.use(teamAccess(), clusterHandler(AVAILABLE));
+      server.use(teamAccess(), clusterHandler('AVAILABLE'));
       const user = userEvent.setup();
       renderWithProviders(
         <SubscriptionLifecycleActions
@@ -233,7 +213,7 @@ describe('the destructive flow is keyboard-complete', () => {
   it('opens on a preview, arms only on the typed name, and closes on escape', async () => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', () =>
         HttpResponse.json({
           dryRun: true,
@@ -267,7 +247,7 @@ describe('the destructive flow is keyboard-complete', () => {
   it('says a recreated resource is not told apart when the preview rests on the configuration', async () => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', () =>
         HttpResponse.json({
           dryRun: true,
@@ -298,7 +278,7 @@ describe('the destructive flow is keyboard-complete', () => {
   ])('states the forward route only where the system has them (%s)', async (_name, system, stated) => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE, system),
+      clusterHandler('AVAILABLE', system),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', () =>
         HttpResponse.json({
           dryRun: true,
@@ -328,7 +308,7 @@ describe('the destructive flow is keyboard-complete', () => {
     const urls: string[] = [];
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', ({ request }) => {
         const url = new URL(request.url);
         urls.push(url.search);
@@ -412,7 +392,7 @@ describe('the destructive flow is keyboard-complete', () => {
     });
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', async ({ request }) => {
         const dryRun = new URL(request.url).searchParams.get('dryRun') === 'true';
         if (!dryRun) await gate;
@@ -459,7 +439,7 @@ describe('a delete that failed everywhere', () => {
   it('leaves the subscription open instead of closing it as though the subscription were gone', async () => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', ({ request }) => {
         const dryRun = new URL(request.url).searchParams.get('dryRun') === 'true';
         return HttpResponse.json({
@@ -507,7 +487,7 @@ describe('a delete no node was live for', () => {
   it('leaves the subscription open, because nothing was deleted', async () => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', ({ request }) => {
         const dryRun = new URL(request.url).searchParams.get('dryRun') === 'true';
         return HttpResponse.json({
@@ -556,7 +536,7 @@ describe('the edit form', () => {
   function editHandlers(values: Record<string, unknown>, onPatch?: (body: unknown) => void) {
     let current = { ...values };
     return [
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       meHandler(),
       http.get('*/api/v1/clusters/c1/resources/artemis.queue/orders', () =>
         HttpResponse.json({
@@ -613,7 +593,7 @@ describe('a pause the broker refused', () => {
   it('states the cause and the next step, and the control is usable again', async () => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.post('*/api/v1/clusters/c1/resources/artemis.queue/orders:pause', () =>
         HttpResponse.json({ title: 'Pause failed', detail: 'node-a did not answer.' }, { status: 502 }),
       ),
@@ -636,7 +616,7 @@ describe('the delete result', () => {
   it('replaces the confirmation with the result in the same dialog, and hands focus back to the Delete button', async () => {
     server.use(
       meHandler(),
-      clusterHandler(AVAILABLE),
+      clusterHandler('AVAILABLE'),
       http.delete('*/api/v1/clusters/c1/resources/artemis.queue/orders', ({ request }) => {
         const dryRun = new URL(request.url).searchParams.get('dryRun') === 'true';
         return HttpResponse.json({

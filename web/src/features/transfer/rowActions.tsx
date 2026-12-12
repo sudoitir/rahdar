@@ -4,7 +4,7 @@ import { useCluster } from '../clusters/index.ts';
 import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
 import type { ActionProps, SubscriptionTarget } from '../../kernel/actions/types.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { TransferDialog } from './TransferDialog.tsx';
 
 /**

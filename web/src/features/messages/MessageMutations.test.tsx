@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,8 +23,6 @@ const { SendMessage } = await import('./SendMessage.tsx');
 
 afterEach(() => act(() => notifications.clean()));
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
-
 /** Who the caller is, and a cluster whose broker accepts management writes and message I/O. */
 function signedInWith(permissions: string[]) {
   server.use(
@@ -42,12 +41,7 @@ function signedInWith(permissions: string[]) {
         description: null,
         topology: { clusterId: 'c1', nodes: [] },
         kinds: ARTEMIS_KINDS,
-        capabilities: {
-          managementRead: AVAILABLE,
-          managementWrite: AVAILABLE,
-          notifications: AVAILABLE,
-          messageIo: AVAILABLE,
-        },
+        features: ledger(),
         health: {
           clusterId: 'c1',
           level: 'OK',

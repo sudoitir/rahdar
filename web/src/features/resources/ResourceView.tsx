@@ -33,8 +33,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { inSentence, verbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import type { GateVerdict } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 
 const PAGE_SIZE = 200;
@@ -360,11 +360,11 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         }
         end={
           offerCreate ? (
-            <CapabilityGate verdict={createGate} what={`creating a ${noun}`}>
+            <PermissionGate verdict={createGate} what={`creating a ${noun}`}>
               <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
                 {createName}
               </Button>
-            </CapabilityGate>
+            </PermissionGate>
           ) : undefined
         }
       />

@@ -16,8 +16,8 @@ import { useUsers } from '../security/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { absoluteHref, clusterHref } from '../../kernel/routing/href.ts';
-import { CapabilityGate } from '../../ui/CapabilityGate.tsx';
-import { gateFor } from '../../ui/capabilityGate.ts';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -331,9 +331,9 @@ function ExportMenu({
   total,
 }: Readonly<{ clusterId: string; filter: AuditFilter; total: number | undefined }>) {
   const { can, loading } = useCan();
-  const gate = gateFor(can('audit:export', clusterId), 'Export the audit trail', undefined, loading);
+  const gate = permissionGate(can('audit:export', clusterId), 'Export the audit trail', { loading });
   return (
-    <CapabilityGate verdict={gate} what="exporting the audit log">
+    <PermissionGate verdict={gate} what="exporting the audit log">
       <Menu shadow="md" position="bottom-end">
         <Menu.Target>
           <Button
@@ -353,7 +353,7 @@ function ExportMenu({
           ))}
         </Menu.Dropdown>
       </Menu>
-    </CapabilityGate>
+    </PermissionGate>
   );
 }
 

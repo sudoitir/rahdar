@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ledger } from '../test/features.ts';
 import { page as browserPage } from 'vitest/browser';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
@@ -32,7 +33,6 @@ const WINDOWS = [
 ] as const;
 
 const ID = 'acme-notes';
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 
 /** A plugin page that begins with a notice and has no page frame of its own, as a plugin author may write one. */
 function NoticeFirst() {
@@ -67,14 +67,10 @@ function seeded(): QueryClient {
     name: 'prod',
     description: null,
     topology: { clusterId: 'c1', nodes: [] },
-    capabilities: {
-      managementRead: AVAILABLE,
-      managementWrite: AVAILABLE,
-      notifications: { status: 'UNKNOWN', reason: 'n/a', brokerXmlSnippet: null },
-      messageIo: AVAILABLE,
-      slowConsumerDetection: AVAILABLE,
-      versionGates: [],
-    },
+    features: ledger({
+      'events.live': { state: 'UNKNOWN', reason: 'n/a' },
+      'request-reply': { state: 'UNKNOWN', reason: 'n/a' },
+    }),
     health: {
       clusterId: 'c1',
       level: 'OK',

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,7 +23,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 
 const { EstateSubscriptionsPage } = await import('./EstateSubscriptionsPage.tsx');
 
-const AVAILABLE = { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null };
 const OTHER_SYSTEM = { id: 'other', name: 'Other Broker' };
 /** What a second system offers: its subscriptions can be paused but not purged. */
 const OTHER_KINDS = [
@@ -46,8 +46,8 @@ function cluster(id: string, name: string, over: Partial<ClusterSummary> = {}): 
     environmentId: null,
     system: ARTEMIS_SYSTEM,
     kinds: ARTEMIS_KINDS,
-    views: ['dead-letters', 'transfers'],
     ...over,
+    features: over.features ?? {},
   };
 }
 
@@ -104,14 +104,7 @@ function detail(c: ClusterSummary) {
   return {
     ...c,
     topology: { nodes: [] },
-    capabilities: {
-      managementRead: AVAILABLE,
-      managementWrite: AVAILABLE,
-      notifications: AVAILABLE,
-      messageIo: AVAILABLE,
-      slowConsumerDetection: AVAILABLE,
-      versionGates: [],
-    },
+    features: ledger(),
   };
 }
 
@@ -231,16 +224,16 @@ describe('the estate Subscriptions page', () => {
     ).toEqual(['3', '0']);
   });
 
-  it("disables a verb the row's system lacks, with the reason, while the other system's row can purge", async () => {
+  it("leaves out a verb the row's system lacks, while the other system's row can purge", async () => {
     mockApi([ARTEMIS, OTHER]);
     const user = userEvent.setup();
     renderWithProviders(<EstateSubscriptionsPage />);
 
     await user.click(await screen.findByRole('button', { name: 'Actions for telemetry' }));
     const menu = await screen.findByRole('menu', { name: 'Actions for telemetry' });
-    const purge = await within(menu).findByRole('menuitem', { name: /Purge messages/ });
-    await waitFor(() => expect(purge).toHaveAttribute('aria-disabled', 'true'));
-    expect(purge).toHaveAccessibleDescription(/Other Broker streams cannot be purged/);
+    await waitFor(() =>
+      expect(within(menu).queryByRole('menuitem', { name: /Purge messages/ })).not.toBeInTheDocument(),
+    );
     expect(within(menu).getByRole('menuitem', { name: /Pause/ })).not.toHaveAttribute('aria-disabled', 'true');
     expect(within(menu).getByRole('menuitem', { name: /Browse messages/ })).toBeInTheDocument();
   });

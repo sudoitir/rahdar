@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 
+import { ledger } from '../../test/features.ts';
 import type { ConfigApplyOutcomeView, ConfigCatalogueView, ConfigDeclarationView, ConfigNodeStateView } from './api.ts';
 import { paged } from '../../kernel/api/paging.ts';
 
@@ -89,18 +90,19 @@ export const CATALOGUE: ConfigCatalogueView = {
   permissionTypes: ['send', 'consume', 'manage', 'browse'],
 };
 
-export function cluster(writeStatus = 'AVAILABLE') {
+export function cluster(writeStatus: 'AVAILABLE' | 'UNAVAILABLE' | 'UNKNOWN' = 'AVAILABLE') {
   return {
     id: 'c1',
     name: 'prod',
     description: null,
     topology: { clusterId: 'c1', nodes: [], unmanaged: [] },
-    capabilities: {
-      managementRead: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      managementWrite: { status: writeStatus, reason: 'the broker refused a write', brokerXmlSnippet: null },
-      messageIo: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-      notifications: { status: 'AVAILABLE', reason: 'ok', brokerXmlSnippet: null },
-    },
+    features: ledger({
+      'artemis.configuration.apply': {
+        state: writeStatus,
+        access: 'WRITE',
+        reason: writeStatus === 'AVAILABLE' ? '' : 'the broker refused a write',
+      },
+    }),
     health: {
       clusterId: 'c1',
       level: 'OK',

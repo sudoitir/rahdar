@@ -15,8 +15,8 @@ import { IconTrash } from '@tabler/icons-react';
 
 import { ActionMenuItem } from '../ActionMenuItem.tsx';
 import { BacklogCell } from '../BacklogCell.tsx';
-import { CapabilityGate } from '../CapabilityGate.tsx';
-import { CapabilityReason } from '../CapabilityReason.tsx';
+import { PermissionGate } from '../PermissionGate.tsx';
+import { RemedyBlock } from '../RemedyBlock.tsx';
 import { CodeEditor } from '../CodeEditor.tsx';
 import { ConfirmDialog, type ConfirmDialogProps } from '../ConfirmDialog.tsx';
 import { DescriptionList } from '../DescriptionList.tsx';
@@ -639,34 +639,36 @@ export const UI_DEMOS = {
   'identity-basis-note': { configuration: () => <IdentityBasisNote basis="CONFIGURATION" /> },
   'replica-lag-notice': { lagging: () => <ReplicaLagNotice mayLag /> },
   'held-request-link': { default: () => <HeldRequestLink id="0192e5a0-0000-7000-8000-000000000000" /> },
-  'capability-gate': {
+  'permission-gate': {
     allowed: () => (
-      <CapabilityGate verdict={{ kind: 'allowed', uncertain: false }}>
+      <PermissionGate verdict={{ kind: 'allowed', uncertain: false }}>
         <Button>Apply setting</Button>
-      </CapabilityGate>
+      </PermissionGate>
     ),
     blocked: () => (
-      <CapabilityGate verdict={BLOCKED} what="applying this setting">
+      <PermissionGate verdict={BLOCKED} what="applying this setting">
         <Button disabled>Apply setting</Button>
-      </CapabilityGate>
-    ),
-    'blocked-with-snippet': () => (
-      <CapabilityGate verdict={{ ...BLOCKED, snippet: CAPABILITY_SNIPPET }} what="applying this setting">
-        <Button disabled>Apply setting</Button>
-      </CapabilityGate>
+      </PermissionGate>
     ),
   },
-  'capability-reason': {
-    reason: () => <CapabilityReason reason="This connection cannot change settings." />,
-    'with-snippet': () => (
-      <CapabilityReason reason="This connection cannot change settings." snippet={CAPABILITY_SNIPPET} />
-    ),
-    'with-command': () => (
-      <CapabilityReason
-        reason="The broker has no management plugin."
-        snippet="rabbitmq-plugins enable rabbitmq_management"
+  'remedy-block': {
+    version: () => (
+      <RemedyBlock
+        remedy={{ kind: 'VERSION', text: 'Upgrade every node to Kafka 3.0 or later.', targetVersion: '3.0' }}
       />
     ),
+    snippet: () => (
+      <RemedyBlock
+        remedy={{
+          kind: 'CONFIGURATION',
+          text: 'Add this to broker.xml.',
+          snippet: CAPABILITY_SNIPPET,
+          mediaType: 'application/xml',
+        }}
+      />
+    ),
+    redacted: () => <RemedyBlock remedy={{ kind: 'CONFIGURATION', text: '' }} redacted />,
+    none: () => <RemedyBlock remedy={null} />,
   },
   'action-menu-item': {
     default: () => (

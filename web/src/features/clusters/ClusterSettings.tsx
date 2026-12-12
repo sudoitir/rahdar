@@ -4,7 +4,6 @@ import { Text } from '@mantine/core';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useCluster } from './api.ts';
-import { CapabilityLedger } from './CapabilityLedger.tsx';
 import { ConnectionForm } from './ConnectionSettings.tsx';
 import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
 import { storedKafka } from './kafkaConnection.ts';
@@ -59,31 +58,6 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
             return <RabbitMqConnectionForm cluster={data} stored={data.connection.rabbitmq} />;
           return <ConnectionForm cluster={data} connection={data.connection} />;
         }}
-      </SectionBody>
-    </>
-  );
-}
-
-/** The Artemis wording: its management channel is Jolokia and its fixes are `broker.xml` changes. */
-const ARTEMIS_CAPABILITY_WORDS = (
-  <>
-    What this connection can and cannot do over Jolokia. Rows that are not plainly available expand with the reason and
-    the exact <code>broker.xml</code> change to close the gap.
-  </>
-);
-
-/** Settings section: what this connection can and cannot do. */
-export function CapabilitiesSection({ clusterId }: Readonly<{ clusterId: string }>) {
-  const cluster = useCluster(clusterId);
-  return (
-    <>
-      <Text size="sm" c="dimmed" mb="sm" className={classes.intro}>
-        {cluster.data?.system.id === 'artemis'
-          ? ARTEMIS_CAPABILITY_WORDS
-          : 'What this connection can and cannot do. Rows that are not plainly available expand with the reason.'}
-      </Text>
-      <SectionBody cluster={cluster} blockSize="14rem">
-        {(data) => <CapabilityLedger capabilities={data.capabilities} clusterId={clusterId} />}
       </SectionBody>
     </>
   );
