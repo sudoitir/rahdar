@@ -18,6 +18,7 @@ _Others_
 * `i.g.s.r.k.s.RahdarInstance`
 * `i.g.s.r.k.s.SettingsContribution` (via `i.g.s.r.k.s.SessionSettings`)
 * `i.g.s.r.k.s.SettingsReader`
+* `i.g.s.r.k.s.SettingsContribution` (via `i.g.s.r.k.s.UpdateCheckSettings`)
 |Bean references
 |* `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.g.ApprovalProviderRegistry` (in Approval gate contract)

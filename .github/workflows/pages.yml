@@ -16,6 +16,10 @@ on:
       - 'web/public/favicon.svg'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
+  # release.yml dispatches this run after every release, so releases.json (the console's update check) and the
+  # changelog follow within minutes. The daily run is the safety net for a release whose dispatch or build failed.
+  schedule:
+    - cron: '17 4 * * *'
 
 permissions:
   contents: read

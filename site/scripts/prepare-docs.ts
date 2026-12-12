@@ -136,7 +136,14 @@ async function copyMarkdown(
 const CALVER = /^(\d{4})\.(\d{2})\.(\d+)$/;
 const RELEASES = 'https://api.github.com/repos/sudoitir/rahdar/releases?per_page=100';
 
-type Release = { tag_name: string; body: string | null; published_at: string | null; draft: boolean };
+type Release = {
+  tag_name: string;
+  html_url: string;
+  body: string | null;
+  published_at: string | null;
+  draft: boolean;
+  prerelease: boolean;
+};
 
 /** Every published release, all pages. `GITHUB_TOKEN` raises the rate limit; CI sets it. */
 async function fetchReleases(): Promise<Release[]> {
@@ -152,6 +159,44 @@ async function fetchReleases(): Promise<Release[]> {
   return out.filter((r) => !r.draft);
 }
 
+/** The number of releases the update check's list carries; an installation only needs the newest few. */
+const FEED_LENGTH = 30;
+
+/**
+ * Write `src/public/releases.json`, the only list the console's update check reads (ADR-0257): the stable
+ * releases, newest first, with whether each has a "### Breaking" heading in its notes. The console validates
+ * `schema`; a change of shape raises it.
+ */
+async function writeReleaseFeed(releases: Release[]) {
+  const parts = (tag: string) => tag.split('.').map(Number);
+  const newestFirst = (a: Release, b: Release) => {
+    const [x, y] = [parts(a.tag_name), parts(b.tag_name)];
+    return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+  };
+  const feed = releases
+    .filter((r) => !r.draft && !r.prerelease && CALVER.test(r.tag_name))
+    .sort(newestFirst)
+    .slice(0, FEED_LENGTH)
+    .map((r) => ({
+      version: r.tag_name,
+      publishedAt: r.published_at ?? '',
+      url: r.html_url,
+      breaking: /^###\s+breaking\b/im.test(r.body ?? ''),
+    }));
+  await mkdir(join(SRC, 'public'), { recursive: true });
+  await writeFile(join(SRC, 'public/releases.json'), `${JSON.stringify({ schema: 1, releases: feed }, null, 2)}\n`);
+  await writeBuiltReleases(feed);
+}
+
+/**
+ * The same list for the upgrade guide's own build, so the page names a real version before its script asks GitHub.
+ * Always written, empty when the releases could not be fetched, because the theme imports it.
+ */
+async function writeBuiltReleases(feed: unknown[]) {
+  const out = join(SRC, '.vitepress/theme/releases.generated.json');
+  await writeFile(out, `${JSON.stringify({ schema: 1, releases: feed }, null, 2)}\n`);
+}
+
 /**
  * Write a page for each release that has no committed file, then rebuild the release table.
  * CI fails rather than publish a changelog that silently stops at the committed files;
@@ -162,9 +207,11 @@ async function addPublishedReleases(dir: string) {
   let releases: Release[] = [];
   try {
     releases = await fetchReleases();
+    await writeReleaseFeed(releases);
   } catch (error) {
     if (process.env.CI) throw error;
     console.warn(`changelog: releases not fetched (${String(error)}); only committed notes are shown`);
+    await writeBuiltReleases([]);
   }
   for (const r of releases) {
     if (!CALVER.test(r.tag_name) || committed.has(r.tag_name)) continue;

@@ -1,11 +1,13 @@
 package io.github.sudoitir.rahdar.kernel.plugin.web;
 
+import io.github.sudoitir.rahdar.kernel.plugin.CalVer;
 import io.github.sudoitir.rahdar.kernel.plugin.Contract;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.IdentityProviderListing;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
+import io.github.sudoitir.rahdar.kernel.plugin.RahdarVersion;
 import io.github.sudoitir.rahdar.kernel.plugin.TopicDef;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptorException;
@@ -44,6 +46,7 @@ public class ManifestController {
     private final PluginInstallRepository installs;
     private final PluginDescriptorParser descriptorParser;
     private final PluginHost host;
+    private final RahdarVersion rahdarVersion;
     private final Supplier<List<ManifestIdentityProviderView>> identityProviders;
 
     public ManifestController(
@@ -51,11 +54,13 @@ public class ManifestController {
             PluginInstallRepository installs,
             PluginDescriptorParser descriptorParser,
             PluginHost host,
+            RahdarVersion rahdarVersion,
             ObjectProvider<IdentityProviderListing> identityProviders) {
         this.registry = registry;
         this.installs = installs;
         this.descriptorParser = descriptorParser;
         this.host = host;
+        this.rahdarVersion = rahdarVersion;
         this.identityProviders = () -> identityProviders.getIfAvailable(() -> List::of).providers().stream()
                 .map(p -> new ManifestIdentityProviderView(p.id(), p.kind(), p.label(), p.startPath()))
                 .toList();
@@ -97,7 +102,8 @@ public class ManifestController {
                 host.safeMode(),
                 features,
                 catalogue,
-                identityProviders.get());
+                identityProviders.get(),
+                rahdarVersion.current().map(CalVer::toString).orElse(null));
     }
 
     private ManifestFeatureView pluginView(PluginInstallEntity entity) {

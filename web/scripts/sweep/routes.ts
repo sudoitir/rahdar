@@ -154,6 +154,7 @@ const ADMIN_TABS: { tab: string; data: DataCall[] }[] = [
   { tab: 'encryption-keys', data: [{ path: '/settings' }] },
   { tab: 'diagnostics', data: [{ path: '/diagnostics/summary' }] },
   { tab: 'rahdar-health', data: [{ path: '/settings' }] },
+  { tab: 'updates', data: [{ path: '/settings' }] },
 ];
 
 /** A cluster's Settings sections (`settings.sections` contributions): only what is about that cluster. */
@@ -164,6 +165,7 @@ const SETTINGS_TABS = [
   'alerting-channels',
   ...['alerting', 'apitokens', 'approvals', 'brokerconfig', 'broker', 'events', 'governance', 'lifecycle'],
   ...['stream', 'flow', 'inbox', 'mcp', 'transfer', 'identity-local', 'rr', 'scrape', 'security', 'setupreview'],
+  'settings',
 ];
 
 /** One held request's page in each state the requester's requests reached, as `approval-provider/install.sh` leaves them. */

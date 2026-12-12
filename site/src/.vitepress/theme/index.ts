@@ -1,6 +1,7 @@
 import DefaultTheme from 'vitepress/theme';
 import type { Theme } from 'vitepress';
 import Layout from './Layout.vue';
+import UpgradeRelease from './UpgradeRelease.vue';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/docs.css';
@@ -11,7 +12,9 @@ const BLOG = /^\/(?:(?:fa|zh)\/)?blog(?:\/|$)/;
 export default {
   extends: DefaultTheme,
   Layout,
-  enhanceApp({ router }) {
+  enhanceApp({ app, router }) {
+    // The upgrade guide fills its commands with the version being upgraded to.
+    app.component('UpgradeRelease', UpgradeRelease);
     // A blog page's Content-Security-Policy is a meta tag, and a meta policy governs only the document that was
     // loaded with it (ADR-0256). VitePress moves between pages inside one document, so a move into or out of the
     // blog is a full page load: a blog page is never shown in a document that lacks its policy. The test is whether

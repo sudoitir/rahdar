@@ -8759,6 +8759,8 @@ export interface components {
             features: components["schemas"]["ManifestFeatureView"][];
             permissionCatalogue: components["schemas"]["ManifestPermissionView"][];
             identityProviders: components["schemas"]["ManifestIdentityProviderView"][];
+            /** @description The running release as CalVer; null for a nightly, snapshot or local build. */
+            productVersion?: string | null;
         };
         ItemView: {
             /** Format: int64 */

@@ -14,6 +14,7 @@ public final class SettingsModule {
             .title("Settings")
             .kind(FeatureDescriptor.Kind.KERNEL)
             .required(true)
+            .settingKey(UpdateCheckSettings.CHECK_FOR_RELEASES)
             .permission(PermissionDef.global(SettingsPermissions.SETTINGS_READ, "View operational settings"))
             .permission(PermissionDef.cluster(
                     SettingsPermissions.SETTINGS_WRITE, "Change operational settings and rotate credentials"))
