@@ -5,5 +5,7 @@ src/reference/
 src/public/img/
 src/public/brand/
 src/public/favicon.svg
+src/public/releases.json
+src/.vitepress/theme/releases.generated.json
 src/.vitepress/cache/
 src/.vitepress/dist/

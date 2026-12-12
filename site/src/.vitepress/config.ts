@@ -94,6 +94,7 @@ const GUIDE = [
       'teams-and-permissions',
       'alert-delivery',
       'high-availability',
+      'upgrading',
       'observability',
       'diagnostics',
       'verify-releases',
