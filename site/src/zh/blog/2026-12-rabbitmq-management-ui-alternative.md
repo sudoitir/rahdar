@@ -38,7 +38,7 @@ tags:
 | 清空或删除队列 | 确认即生效 | 预览丢失的消息、被断开的 consumer 和被移除的 binding，长按确认 |
 | 审计记录 | HTTP 访问日志，默认关闭，用 `management.http_log_dir` 开启 | 每个变更调用都在调用 broker 之前写入，结束后补上结果 |
 | 拓扑 | 节点列表和详情 | 节点图，标出告警和网络分区，shovel 与 federation 链接画到它们连接的 broker |
-| AI 助手 | 不属于该插件 | MCP 服务器，提供只读的 RabbitMQ 工具（[MCP 指南](/zh/guide/mcp)） |
+| AI 助手 | 不属于该插件 | MCP 服务器：RabbitMQ 自身的设置（virtual host、binding、policy、permission、shovel）只读；通用工具可以浏览 stream、发送消息、清空队列、创建或删除队列和 exchange，同样先 dry run 再确认（[MCP 指南](/zh/guide/mcp)） |
 
 管理界面的安装、访问控制和审计三行来自[管理插件指南](https://www.rabbitmq.com/docs/management)；Rahdar 各行来自 [RabbitMQ 指南](/zh/guide/rabbitmq)。
 

@@ -31,11 +31,11 @@ tags:
 | سیستم‌ها | Apache Kafka | Apache Kafka 2.8 به بعد، RabbitMQ 3.13 به بعد، ActiveMQ Artemis 2.33 به بعد |
 | اجرا | یک سرویس، پیکربندی YAML ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | یک container به‌علاوهٔ PostgreSQL، دو replica برای HA ([شروع سریع](/fa/guide/quickstart)) |
 | Kafka Connect و ksqlDB | دارد ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | ندارد |
-| Schema registry | Confluent، TIBCO و AWS Glue ([صفحهٔ اصلی](https://akhq.io/)) | تولید رکورد از راه یک schema ثبت‌شده؛ بدون مدیریت schema |
+| Schema registry | Confluent، TIBCO و AWS Glue ([صفحهٔ اصلی](https://akhq.io/)) | فقط سازگار با Confluent: ثبت نسخه‌ای از Avro، Protobuf یا JSON Schema، تغییر compatibility و حذف subjectها، هر کدام اول با پیش‌نمایش؛ binding هر topic رکوردها را رمزگشایی و رمزگذاری می‌کند |
 | جست‌وجوی پیام | گروه‌هایی از شرط روی key، value، headerها و subjectها، عبارت منظم RE2، URL قابل اشتراک ([جست‌وجوی دادهٔ topic](https://akhq.io/docs/topic-data-search/)) | SQL WHERE روی key، partition، offset، فیلدهای body و headerها، با سقف اسکن اعلام‌شده ([راهنمای Kafka](/fa/guide/kafka#filtering-a-topic)) |
 | Offsetها | به‌روزرسانی و حذف offset ([groups](https://akhq.io/docs/configuration/authentifications/groups/)) | ریست با پیش‌نمایش برای هر partition، بررسی etag و تأیید با نگه داشتن دکمه |
 | کنترل دسترسی | گروه‌هایی از نقش با الگوی منبع و کلاستر | نقش‌ها در سه سطح سراسری، محیط و کلاستر؛ مجوز ناموجود با دلیلش نشان داده می‌شود |
-| ورود | Basic، LDAP، OIDC، GitHub، header، JWT، AWS MSK IAM | کاربران محلی با عامل دوم، OIDC SSO، کلید API |
+| ورود | Basic، LDAP، OIDC، GitHub، header، JWT، AWS MSK IAM | کاربران محلی با عامل دوم، OIDC SSO، کلید API؛ یک directory مثل LDAP از راه پلاگین |
 | Audit | رویدادها به یک topic در Kafka برای اقدام‌های فهرست‌شده ([audit](https://akhq.io/docs/configuration/audit/)) | هر فراخوانی تغییردهنده، در PostgreSQL، پیش و پس از فراخوانی broker |
 | تأیید | در مستنداتش توضیح داده نشده | دروازهٔ تأیید با یک پلاگین به عنوان سیاست؛ دو تأییدکننده لازم است |
 | MCP | ابزارهای خواندن، `akhq.mcp.enabled` | ابزارهای خواندن و تغییر، فهرست ابزار برای هر کلید، پیش‌نمایش و تأیید ([راهنمای MCP](/fa/guide/mcp)) |

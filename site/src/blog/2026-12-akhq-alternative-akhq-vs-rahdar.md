@@ -31,11 +31,11 @@ It is for the teams that are starting to ask more of their console than AKHQ was
 | Systems | Apache Kafka | Apache Kafka 2.8+, RabbitMQ 3.13+, ActiveMQ Artemis 2.33+ |
 | Runs as | One service, YAML configuration ([cluster config](https://akhq.io/docs/configuration/brokers/)) | One container plus PostgreSQL, two replicas for HA ([quickstart](/guide/quickstart)) |
 | Kafka Connect, ksqlDB | Yes ([cluster config](https://akhq.io/docs/configuration/brokers/)) | No |
-| Schema registry | Confluent, TIBCO and AWS Glue ([home](https://akhq.io/)) | Produce through a registered schema; no schema management |
+| Schema registry | Confluent, TIBCO and AWS Glue ([home](https://akhq.io/)) | Confluent-compatible only: register an Avro, Protobuf or JSON Schema version, change compatibility and delete subjects, each previewed first; topic bindings decode and encode records |
 | Message search | Groups of conditions on key, value, headers and subjects, RE2 regular expressions, shareable URL ([topic data search](https://akhq.io/docs/topic-data-search/)) | SQL WHERE on key, partition, offset, body fields and headers, with a stated scan limit ([Kafka guide](/guide/kafka#filtering-a-topic)) |
 | Offsets | Update and delete offsets ([groups](https://akhq.io/docs/configuration/authentifications/groups/)) | Reset with a per-partition preview, an etag check and a held confirmation |
 | Access control | Groups of roles with resource and cluster patterns | Roles scoped global, environment and cluster; a missing permission is shown with its reason |
-| Sign-in | Basic, LDAP, OIDC, GitHub, header, JWT, AWS MSK IAM | Local users with second factors, OIDC SSO, API keys |
+| Sign-in | Basic, LDAP, OIDC, GitHub, header, JWT, AWS MSK IAM | Local users with second factors, OIDC SSO, API keys; a directory such as LDAP through a plugin |
 | Audit | Events to a Kafka topic for listed actions ([audit](https://akhq.io/docs/configuration/audit/)) | Every mutating call, in PostgreSQL, before and after the broker call |
 | Approvals | Not described in its docs | Approval gate with a plugin as the policy; two approvers required |
 | MCP | Read tools, `akhq.mcp.enabled` | Read and change tools, per-key tool lists, previews and approvals ([MCP guide](/guide/mcp)) |

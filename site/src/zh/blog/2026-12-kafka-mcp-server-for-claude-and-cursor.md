@@ -206,7 +206,7 @@ Rahdar 在服务层拦住受关卡控制的操作，界面、REST API 和 MCP �
 
 说清楚，免得意外：
 
-- **RabbitMQ 通过 MCP 只读。** `rabbitmq_*` 工具列出 virtual host、binding、policy、permission 和 shovel；对 RabbitMQ 集群的变更仍在界面和 API 里完成。通用工具（`describe_topology`、`list_resources`、`browse_messages`）对所有系统都可用。
+- **RabbitMQ 自身的设置通过 MCP 只读。** `rabbitmq_*` 工具列出 virtual host、binding、policy、permission 和 shovel；修改它们仍在界面和 API 里完成。通用工具对所有系统都可用，包括 RabbitMQ：读取类如 `describe_topology`、`list_resources`、`browse_messages`，变更类如 `message_action`（清空）和 `resource_lifecycle`，默认 dry run，并需要 `confirm`。
 - **Kafka 记录不可修改。** 在 Kafka 上移动或删除单条记录会被拒绝并说明原因，MCP 也一样。
 - **它不是代码审查。** 关卡确保变更执行前有人看过，但不保证这个变更是个好主意。
 

@@ -36,7 +36,7 @@ broker وقتی `delete.topic.enable` برابر `true` باشد آن را می�
 
 دو اثر جانبی به‌سادگی از چشم می‌افتند، و هر دو در مستندات broker خود Kafka آمده‌اند:
 
-- **offsetهای commit‌شده هم می‌روند.** توضیح `offsets.retention.minutes` می‌گوید وقتی topicی حذف شود، offsetهای commit‌شدهٔ هر group برای آن topic، پس از انتشار به‌روزرسانی metadata، بدون انتظار برای retention پاک می‌شوند.
+- **offsetهای commit‌شده هم می‌روند.** توضیح `offsets.retention.minutes` می‌گوید وقتی topicی حذف شود، offsetهای commit‌شدهٔ هر group برای آن topic، پس از انتشار به‌روزرسانی metadata، بدون انتظار برای retention پاک می‌شوند. این جمله در مستندات فعلی آمده، ولی رفتارش قدیمی‌تر است: در یک کلاستر 2.8 در حالت ZooKeeper، broker partitionهای حذف‌شده را از به‌روزرسانی metadata به group coordinator می‌دهد و او offsetهایشان را از همهٔ groupها پاک می‌کند (`GroupCoordinator.handleDeletedPartitions` در کد Kafka)، و Kafka 3.9 همین کار را با `onPartitionsDeleted` انجام می‌دهد. لحظه‌ای پس از حذف، تا وقتی همهٔ brokerها به‌روزرسانی را بگیرند، یک group ممکن است هنوز offsetهای قدیمی‌اش را نشان دهد.
 - **ساخت خودکار می‌تواند نیت شما را خنثی کند.** `auto.create.topics.enable` به‌طور پیش‌فرض `true` است. producer یا consumerی که هنوز سراغ topic را می‌گیرد می‌تواند آن را با تعداد partition و تنظیمات پیش‌فرض broker برگرداند، که به ندرت همان تنظیمات قبلی است.
 
 کنار هم که بگذاریدشان، نسخهٔ ساعت سه صبح این‌طور است: یک topic «مرده» حذف می‌شود، سرویسی فراموش‌شده هنوز در آن می‌نویسد، topic با تنظیمات پیش‌فرض دوباره پیدا می‌شود، و consumerی که offsetهایش را از دست داده از `auto.offset.reset` از نو شروع می‌کند؛ بسته به اینکه سال‌ها پیش چطور تنظیم شده، یا هیچ چیز را دوباره پردازش نمی‌کند یا همه چیز را.
@@ -77,7 +77,7 @@ Kafka فرمانی ندارد که در همهٔ حالت‌ها «producerها�
 
 در Rahdar، **Delete topic** در منوی ردیف هر topic است و مجوز `destination:delete` می‌خواهد. بدون آن، گزینه دیده می‌شود ولی غیرفعال است و دلیلش را می‌گوید. با انتخاب آن، پیش از اینکه بتوان دکمه‌ای را زد، یک پیش‌نمایش باز می‌شود. پیش‌نمایش از خود broker می‌آید، از راه درایور Kafka در [OpenBroker](/fa/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis)، و سه چیز را با کلمات می‌گوید:
 
-- groupهایی که هنوز روی topic offset دارند، با نام (یا اینکه هیچ‌کدام ندارند)؛
+- groupهایی که هنوز روی topic offset دارند، با نام (یا اینکه هیچ‌کدام ندارند)، و اینکه Kafka این offsetها را همراه topic پاک می‌کند، پس اگر topic برگردد هر group از سیاست reset خود شروع می‌کند؛
 - تقریباً چند رکورد در topic هست، که برای هر partition به صورت end offset منهای log start حساب و با برچسب تخمین نشان داده می‌شود؛
 - کاری که عملیات قرار است انجام دهد.
 

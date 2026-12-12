@@ -206,7 +206,7 @@ Two more switches are worth knowing:
 
 Fair warnings, so nobody is surprised:
 
-- **RabbitMQ is read-only over MCP.** The `rabbitmq_*` tools list virtual hosts, bindings, policies, permissions and shovels; changes to a RabbitMQ cluster stay in the UI and the API. The shared tools (`describe_topology`, `list_resources`, `browse_messages`) work on every system.
+- **RabbitMQ's own settings are read-only over MCP.** The `rabbitmq_*` tools list virtual hosts, bindings, policies, permissions and shovels; changing those stays in the UI and the API. The shared tools work on every system, RabbitMQ included: reads such as `describe_topology`, `list_resources` and `browse_messages`, and changes such as `message_action` (purge) and `resource_lifecycle`, which dry-run by default and need `confirm`.
 - **Kafka records are immutable.** Moving or deleting one record is refused on Kafka with the reason, through MCP as everywhere else.
 - **It is not a reviewer.** The gate makes sure a person sees a change before it runs. It does not make the change a good idea.
 

@@ -38,7 +38,7 @@ This post is about the other half of the job: operating the cluster. Creating an
 | Queue purge or delete | Applied on confirm | Preview of messages lost, consumers cut and bindings removed, held confirmation |
 | Audit trail | An HTTP access log, off by default, enabled with `management.http_log_dir` | Every mutating call, written before the broker call and finished with its outcome |
 | Topology | Node list and details | Graph of nodes with alarms and partitions, shovels and federation links drawn to the brokers they reach |
-| AI assistants | Not part of the plugin | MCP server with read-only RabbitMQ tools ([MCP guide](/guide/mcp)) |
+| AI assistants | Not part of the plugin | MCP server: RabbitMQ's own settings (virtual hosts, bindings, policies, permissions, shovels) are read-only; the shared tools browse streams, send, purge, and create or delete queues and exchanges, with the same dry runs and confirmations ([MCP guide](/guide/mcp)) |
 
 The install, access and audit rows for the management UI come from the [management plugin guide](https://www.rabbitmq.com/docs/management); the Rahdar rows come from the [RabbitMQ guide](/guide/rabbitmq).
 

@@ -38,7 +38,7 @@ tags:
 | purge یا حذف صف | با تأیید اعمال می‌شود | پیش‌نمایش پیام‌های از دست‌رفته، consumerهای قطع‌شده و bindingهای حذف‌شده، تأیید با نگه داشتن دکمه |
 | Audit | یک لاگ دسترسی HTTP، به‌طور پیش‌فرض خاموش، که با `management.http_log_dir` روشن می‌شود | هر فراخوانی تغییردهنده، پیش از فراخوانی broker نوشته و با نتیجه کامل می‌شود |
 | Topology | فهرست nodeها و جزئیات | گرافی از nodeها با alarmها و partitionها، و shovelها و لینک‌های federation که تا brokerهای مقصد کشیده شده‌اند |
-| دستیارهای هوش مصنوعی | بخشی از پلاگین نیست | سرور MCP با ابزارهای فقط‌خواندنی RabbitMQ ([راهنمای MCP](/fa/guide/mcp)) |
+| دستیارهای هوش مصنوعی | بخشی از پلاگین نیست | سرور MCP: تنظیمات خود RabbitMQ (virtual hostها، bindingها، policyها، permissionها، shovelها) فقط‌خواندنی‌اند؛ ابزارهای مشترک streamها را مرور می‌کنند، پیام می‌فرستند، purge می‌کنند و صف و exchange می‌سازند یا حذف می‌کنند، با همان dry run و تأییدها ([راهنمای MCP](/fa/guide/mcp)) |
 
 ردیف‌های نصب، دسترسی و audit برای رابط مدیریت از [راهنمای پلاگین مدیریت](https://www.rabbitmq.com/docs/management) آمده‌اند؛ ردیف‌های Rahdar از [راهنمای RabbitMQ](/fa/guide/rabbitmq).
 

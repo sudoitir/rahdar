@@ -36,7 +36,7 @@ The broker accepts it when `delete.topic.enable` is `true`, which has been the d
 
 Two side effects are easy to miss, and both are in Kafka's own broker documentation:
 
-- **Committed offsets go too.** The description of `offsets.retention.minutes` says that when a topic is deleted, any group's committed offsets for that topic are deleted once the metadata update propagates, without waiting for retention.
+- **Committed offsets go too.** The description of `offsets.retention.minutes` says that when a topic is deleted, any group's committed offsets for that topic are deleted once the metadata update propagates, without waiting for retention. That sentence is in the current docs, but the behaviour is older: on a ZooKeeper-mode 2.8 cluster the broker passes the deleted partitions from its metadata update to the group coordinator, which removes their offsets from every group (`GroupCoordinator.handleDeletedPartitions` in Kafka's source), and Kafka 3.9 does the same through `onPartitionsDeleted`. For a moment after the delete, until every broker has the update, a group can still show its old offsets.
 - **Auto-create can undo your intent.** `auto.create.topics.enable` defaults to `true`. A producer or consumer that still asks for the topic can bring it back with the broker's default partition count and settings, which are rarely the ones the original had.
 
 Put together, the 3 a.m. version goes like this: a "dead" topic is deleted, a forgotten service still produces to it, the topic reappears with default settings, and a consumer that lost its offsets starts again from `auto.offset.reset`, either reprocessing nothing or everything, depending on how it was configured years ago.
@@ -77,7 +77,7 @@ Between your checks and the delete, the world can change: someone recreates the 
 
 In Rahdar, **Delete topic** sits in a topic's row menu and needs the `destination:delete` permission. Without it, the entry stays visible and disabled, with the reason. Choosing it opens a preview before any button can be pressed. The preview comes from the broker, through [OpenBroker](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis)'s Kafka driver, and says three things in words:
 
-- the groups that still have offsets on the topic, by name (or that there are none);
+- the groups that still have offsets on the topic, by name (or that there are none), and that Kafka deletes those offsets with the topic, so each group starts from its reset policy if the topic comes back;
 - about how many records the topic holds, computed per partition as end offset minus log start and labelled an estimate;
 - what the operation is about to do.
 

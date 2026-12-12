@@ -36,7 +36,7 @@ bin/kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic my_topic_
 
 有两个副作用很容易被忽略，而 Kafka 自己的 broker 文档里都写着：
 
-- **已提交的 offset 也会被删。** `offsets.retention.minutes` 的说明写道：topic 被删除后，待元数据更新传播开，任何 group 在该 topic 上提交的 offset 都会被删除，不再等待保留期。
+- **已提交的 offset 也会被删。** `offsets.retention.minutes` 的说明写道：topic 被删除后，待元数据更新传播开，任何 group 在该 topic 上提交的 offset 都会被删除，不再等待保留期。这句话出自当前文档，但这一行为更早就有：在 ZooKeeper 模式的 2.8 集群上，broker 把元数据更新中被删除的分区交给 group coordinator，由它从所有 group 中删除这些分区的 offset（Kafka 源码中的 `GroupCoordinator.handleDeletedPartitions`），Kafka 3.9 则通过 `onPartitionsDeleted` 做同样的事。删除后的片刻里，在所有 broker 收到更新之前，group 仍可能显示旧的 offset。
 - **自动创建可能让你的意图落空。** `auto.create.topics.enable` 默认为 `true`。仍在请求这个 topic 的 producer 或 consumer 可能把它以 broker 默认的分区数和配置重新建出来，而这些配置很少和原来一样。
 
 放在一起，凌晨三点的版本是这样的：一个“已废弃”的 topic 被删了，一个被遗忘的服务还在往里写，topic 以默认配置重新出现，丢了 offset 的 consumer 按 `auto.offset.reset` 从头开始，至于是一条也不重处理，还是全部重处理，取决于多年前是怎么配的。
@@ -77,7 +77,7 @@ Kafka 没有一条能覆盖所有情况的“列出某个 topic 的 producer”�
 
 在 Rahdar 中，**Delete topic** 位于 topic 行的菜单里，需要 `destination:delete` 权限。没有权限时，这一项仍然可见但被禁用，并写明原因。选中后，在任何按钮可以按下之前，先打开一份预览。预览来自 broker 本身，经由 [OpenBroker](/zh/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis) 的 Kafka 驱动，用文字说明三件事：
 
-- 仍在该 topic 上有 offset 的 group，逐个点名（或者说明没有）；
+- 仍在该 topic 上有 offset 的 group，逐个点名（或者说明没有），并说明 Kafka 会随 topic 一起删除这些 offset，topic 重新出现时各 group 会按重置策略从头开始；
 - topic 中大约有多少条记录，按分区以 end offset 减 log start 计算，并标注为估算；
 - 这次操作将要做什么。
 

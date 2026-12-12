@@ -19,7 +19,7 @@ Usually for one of three reasons: the estate is not only Kafka, the console has 
 
 **TL;DR**
 
-- **Pick Kafbat UI** for a light, Kafka-only UI with Kafka Connect, ksqlDB, schema registry management, cloud IAM and managed-service support, and no database to run.
+- **Pick Kafbat UI** for a light, Kafka-only UI with Kafka Connect, ksqlDB, AWS Glue and custom serdes, cloud IAM and managed-service support, and no database to run.
 - **Pick Rahdar** when you run Kafka next to RabbitMQ or ActiveMQ Artemis, or when the console is used to change production and you want previews, conditional execution, an approval gate and an audit trail on every change, including changes an AI assistant makes.
 - Both are Apache-2.0, both have role-based access, data masking, an audit log and an MCP server.
 
@@ -31,14 +31,14 @@ Usually for one of three reasons: the estate is not only Kafka, the console has 
 | Systems | Apache Kafka, including MSK, Azure Event Hubs and Google Cloud's managed Kafka ([features](https://ui.docs.kafbat.io/overview/features)) | Apache Kafka 2.8+, RabbitMQ 3.13+, ActiveMQ Artemis 2.33+ ([supported versions](/guide/supported-versions)) |
 | Runs as | One container, config in YAML, environment or a UI wizard ([README](https://github.com/kafbat/kafka-ui#getting-started)) | One container plus PostgreSQL; two replicas behind a load balancer for HA ([quickstart](/guide/quickstart)) |
 | Kafka Connect, ksqlDB | Yes (Connect and KSQL are RBAC resources, [RBAC docs](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)) | No |
-| Schema registry | Create and manage Avro, JSON Schema and Protobuf schemas ([README](https://github.com/kafbat/kafka-ui#schema-registry)) | Produce through a registered schema; never registers one ([Kafka guide](/guide/kafka#producing-a-record)) |
+| Schema registry | Create and manage Avro, JSON Schema and Protobuf schemas; serde plugins such as AWS Glue and Smile ([README](https://github.com/kafbat/kafka-ui#schema-registry)) | A Confluent-compatible registry: list subjects and versions, register an Avro, Protobuf or JSON Schema version, change compatibility, delete a subject, each previewed first; a topic binding decodes records when browsing and encodes them when producing. No AWS Glue yet |
 | Message browsing | JSON, text and Avro, live view, CEL filters ([features](https://ui.docs.kafbat.io/overview/features)) | Every partition in one table, SQL WHERE filter with a stated scan limit, live follow ([Kafka guide](/guide/kafka#filtering-a-topic)) |
 | Consumer lag | Combined and per partition | Per partition, marked as an estimate where it is one |
 | Offset reset | Yes (RBAC action `RESET_OFFSETS`) | Yes, with a per-partition preview, an etag check and a held confirmation |
 | Topic delete | Yes | Preview naming groups with offsets and the record estimate, etag check, held confirmation |
 | Approval gate | Not described in its docs | Yes, with a plugin as the policy; two approvers required |
 | Audit log | Yes ([audit docs](https://ui.docs.kafbat.io/configuration/audit-log)) | Every mutating call, written before the broker is called and finished with the outcome |
-| Authentication | OAuth 2.0, LDAP, basic, cloud IAM | Local users with second factors, OIDC SSO, API keys |
+| Authentication | OAuth 2.0, LDAP, basic, cloud IAM | Local users with second factors, OIDC SSO, API keys; a directory such as LDAP through a plugin |
 | MCP server | Yes, `mcp.enabled`, SSE at `/mcp/sse` ([MCP docs](https://ui.docs.kafbat.io/faq/mcp)) | Yes, Streamable HTTP at `/mcp` with per-key tool lists ([MCP guide](/guide/mcp)) |
 
 ## Deployment: one container or one container and a database {#deployment-one-container-or-one-container-and-a-database}
@@ -49,9 +49,9 @@ Rahdar needs PostgreSQL. That is a real cost, and it is there on purpose: users,
 
 ## Kafka depth {#kafka-depth}
 
-On pure Kafka feature breadth, Kafbat UI covers more of the ecosystem: Kafka Connect connectors, ksqlDB, schema management with three formats, serde plugins such as AWS Glue, and first-class support for managed services and cloud IAM. Rahdar does not manage Kafka Connect or ksqlDB at all today.
+On pure Kafka feature breadth, Kafbat UI covers more of the ecosystem: Kafka Connect connectors, ksqlDB, serde plugins such as AWS Glue and Smile, and first-class support for managed services and cloud IAM. Rahdar does not manage Kafka Connect or ksqlDB today, and its schema registry support speaks Confluent-compatible registries only.
 
-Rahdar goes deeper on the cluster's own operations: ACL changes reviewed as effective access before and after ("User:app loses READ on topic orders"), hanging transactions that block `read_committed` consumers, preferred leader elections and replica reassignment with a required throttle, and a topology view that says which brokers it reached. The [Kafka guide](/guide/kafka) lists all of it.
+Rahdar goes deeper on the cluster's own operations: ACL changes reviewed as effective access before and after ("User:app loses READ on topic orders"), hanging transactions that block `read_committed` consumers, preferred leader elections and replica reassignment with a required throttle, schema registrations, compatibility changes and subject deletes that are previewed and can be held for approval, and a topology view that says which brokers it reached. The [Kafka guide](/guide/kafka) lists most of it.
 
 ## Safety when people change production {#safety-when-people-change-production}
 
@@ -69,7 +69,7 @@ Numbers are honest about themselves too. A Kafka lag that is summed from partiti
 
 Both ship an MCP server. Kafbat UI's is switched on with `mcp.enabled` and served over SSE at `/mcp/sse`; its docs show how to connect VS Code and Claude through `mcp-remote` ([MCP docs](https://ui.docs.kafbat.io/faq/mcp)).
 
-Rahdar's is always on at `/mcp` and authenticates with a personal API key that never exceeds its owner's rights and can be limited to named tools. Kafka changes through MCP follow the same preview, etag, `confirm` and approval path as the UI, and every call, reads included, is audited under the person with the key's name. The [MCP post](/blog/2026-12-kafka-mcp-server-for-claude-and-cursor) has copy-paste configs for Claude Code, Claude Desktop and Cursor.
+Rahdar's is on by default at `/mcp` and authenticates with a personal API key that never exceeds its owner's rights and can be limited to named tools. Kafka changes through MCP follow the same preview, etag, `confirm` and approval path as the UI, and every call, reads included, is audited under the person with the key's name. The [MCP post](/blog/2026-12-kafka-mcp-server-for-claude-and-cursor) has copy-paste configs for Claude Code, Claude Desktop and Cursor.
 
 ## More than one broker {#more-than-one-broker}
 
@@ -80,7 +80,7 @@ If Kafka is your only broker, skip this section. If it is not, this is likely th
 Be honest with yourself about what you need. Kafbat UI is the better pick when:
 
 - you run only Kafka and want one container with no database;
-- you rely on Kafka Connect, ksqlDB or schema registry management from the UI;
+- you rely on Kafka Connect, ksqlDB or an AWS Glue registry from the UI;
 - you are on MSK, Event Hubs or Google Cloud's managed Kafka and want their IAM integrations ready-made;
 - most people use the console to look, not to change.
 

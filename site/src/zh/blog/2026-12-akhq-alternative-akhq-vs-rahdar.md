@@ -31,11 +31,11 @@ tags:
 | 支持的系统 | Apache Kafka | Apache Kafka 2.8+、RabbitMQ 3.13+、ActiveMQ Artemis 2.33+ |
 | 运行方式 | 一个服务，YAML 配置（[集群配置](https://akhq.io/docs/configuration/brokers/)） | 一个容器加 PostgreSQL，高可用时两个副本（[快速开始](/zh/guide/quickstart)） |
 | Kafka Connect、ksqlDB | 支持（[集群配置](https://akhq.io/docs/configuration/brokers/)） | 不支持 |
-| Schema registry | Confluent、TIBCO 和 AWS Glue（[首页](https://akhq.io/)） | 通过已注册的 schema 生产记录；不管理 schema |
+| Schema registry | Confluent、TIBCO 和 AWS Glue（[首页](https://akhq.io/)） | 仅兼容 Confluent：注册 Avro、Protobuf 或 JSON Schema 版本，修改兼容级别，删除 subject，每一步都先预览；topic 绑定负责解码和编码记录 |
 | 消息搜索 | 对 key、value、header 和 subject 组合条件组，RE2 正则，可分享的 URL（[topic 数据搜索](https://akhq.io/docs/topic-data-search/)） | 对 key、分区、offset、body 字段和 header 使用 SQL WHERE，并写明扫描上限（[Kafka 指南](/zh/guide/kafka#filtering-a-topic)） |
 | Offset | 更新和删除 offset（[groups](https://akhq.io/docs/configuration/authentifications/groups/)） | 重置时有按分区预览、etag 校验和长按确认 |
 | 访问控制 | 由角色组成的组，按资源和集群模式匹配 | 角色按全局、环境和集群三级划分；缺少的权限会显示并说明原因 |
-| 登录 | Basic、LDAP、OIDC、GitHub、header、JWT、AWS MSK IAM | 本地用户加第二因素、OIDC SSO、API 密钥 |
+| 登录 | Basic、LDAP、OIDC、GitHub、header、JWT、AWS MSK IAM | 本地用户加第二因素、OIDC SSO、API 密钥；LDAP 等目录服务可通过插件接入 |
 | 审计 | 针对列出的操作，把事件发到一个 Kafka topic（[审计](https://akhq.io/docs/configuration/audit/)） | 每个变更调用，存于 PostgreSQL，在调用 broker 前后都有记录 |
 | 审批 | 文档中未提及 | 审批关卡，由插件提供策略；需要两名审批人 |
 | MCP | 只读工具，`akhq.mcp.enabled` | 读写工具，每个密钥可限定工具，有预览和审批（[MCP 指南](/zh/guide/mcp)） |

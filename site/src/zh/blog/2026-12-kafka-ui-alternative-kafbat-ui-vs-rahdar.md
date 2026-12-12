@@ -19,7 +19,7 @@ tags:
 
 **要点速览**
 
-- **选 Kafbat UI**：你想要一个只管 Kafka 的轻量界面，包含 Kafka Connect、ksqlDB、schema registry 管理、云 IAM 和托管服务支持，而且不用运行数据库。
+- **选 Kafbat UI**：你想要一个只管 Kafka 的轻量界面，包含 Kafka Connect、ksqlDB、AWS Glue 和自定义 serde、云 IAM 和托管服务支持，而且不用运行数据库。
 - **选 Rahdar**：你的 Kafka 和 RabbitMQ 或 ActiveMQ Artemis 一起运行；或者控制台用来修改生产环境，你希望每次变更（包括 AI 助手发起的变更）都有预览、条件执行、审批关卡和审计记录。
 - 两者都是 Apache-2.0，都有基于角色的访问控制、数据脱敏、审计日志和 MCP 服务器。
 
@@ -31,14 +31,14 @@ tags:
 | 支持的系统 | Apache Kafka，包括 MSK、Azure Event Hubs 和 Google Cloud 托管 Kafka（[功能](https://ui.docs.kafbat.io/overview/features)） | Apache Kafka 2.8+、RabbitMQ 3.13+、ActiveMQ Artemis 2.33+（[支持的版本](/zh/guide/supported-versions)） |
 | 运行方式 | 一个容器，用 YAML、环境变量或界面向导配置（[README](https://github.com/kafbat/kafka-ui#getting-started)） | 一个容器加 PostgreSQL；高可用时两个副本挂在负载均衡后面（[快速开始](/zh/guide/quickstart)） |
 | Kafka Connect、ksqlDB | 支持（Connect 和 KSQL 是 RBAC 资源，[RBAC 文档](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)） | 不支持 |
-| Schema registry | 创建和管理 Avro、JSON Schema、Protobuf schema（[README](https://github.com/kafbat/kafka-ui#schema-registry)） | 通过已注册的 schema 生产记录，从不注册 schema（[Kafka 指南](/zh/guide/kafka#producing-a-record)） |
+| Schema registry | 创建和管理 Avro、JSON Schema、Protobuf schema；AWS Glue、Smile 等 serde 插件（[README](https://github.com/kafbat/kafka-ui#schema-registry)） | 兼容 Confluent 的 registry：列出 subject 和版本，注册 Avro、Protobuf 或 JSON Schema 版本，修改兼容级别，删除 subject，每一步都先预览；topic 绑定在浏览时解码记录、在生产时编码记录。暂不支持 AWS Glue |
 | 浏览消息 | JSON、文本和 Avro，实时视图，CEL 过滤（[功能](https://ui.docs.kafbat.io/overview/features)） | 所有分区在一张表里，SQL WHERE 过滤并写明扫描上限，实时跟随（[Kafka 指南](/zh/guide/kafka#filtering-a-topic)） |
 | Consumer lag | 总量和按分区 | 按分区，凡是估算都标注为估算 |
 | 重置 offset | 支持（RBAC 动作 `RESET_OFFSETS`） | 支持，带按分区预览、etag 校验和长按确认 |
 | 删除 topic | 支持 | 预览会列出有 offset 的 group 和记录估算，etag 校验，长按确认 |
 | 审批关卡 | 文档中未提及 | 支持，由插件提供策略；需要两名审批人 |
 | 审计日志 | 支持（[审计文档](https://ui.docs.kafbat.io/configuration/audit-log)） | 每个变更调用都在调用 broker 之前写入，结束后补上结果 |
-| 认证 | OAuth 2.0、LDAP、basic、云 IAM | 本地用户加第二因素、OIDC SSO、API 密钥 |
+| 认证 | OAuth 2.0、LDAP、basic、云 IAM | 本地用户加第二因素、OIDC SSO、API 密钥；LDAP 等目录服务可通过插件接入 |
 | MCP 服务器 | 支持，`mcp.enabled`，SSE 端点 `/mcp/sse`（[MCP 文档](https://ui.docs.kafbat.io/faq/mcp)） | 支持，Streamable HTTP 端点 `/mcp`，每个密钥可限定工具（[MCP 指南](/zh/guide/mcp)） |
 
 ## 部署：一个容器，还是一个容器加一个数据库 {#deployment-one-container-or-one-container-and-a-database}
@@ -49,9 +49,9 @@ Rahdar 需要 PostgreSQL。这是实实在在的成本，而且是有意为之�
 
 ## Kafka 的深度 {#kafka-depth}
 
-就 Kafka 本身的功能广度而言，Kafbat UI 覆盖的生态更多：Kafka Connect 连接器、ksqlDB、三种格式的 schema 管理、AWS Glue 等 serde 插件，以及对托管服务和云 IAM 的一流支持。Rahdar 目前完全不管理 Kafka Connect 和 ksqlDB。
+就 Kafka 本身的功能广度而言，Kafbat UI 覆盖的生态更多：Kafka Connect 连接器、ksqlDB、AWS Glue 和 Smile 等 serde 插件，以及对托管服务和云 IAM 的一流支持。Rahdar 目前不管理 Kafka Connect 和 ksqlDB，它的 schema registry 支持也只覆盖兼容 Confluent 的 registry。
 
-Rahdar 在集群自身的运维上走得更深：ACL 变更会以变更前后的有效权限来审阅（“User:app loses READ on topic orders”），能发现阻塞 `read_committed` consumer 的悬挂事务，支持首选 leader 选举和带强制限流的副本重分配，拓扑视图会说明连上了哪些 broker。完整列表见 [Kafka 指南](/zh/guide/kafka)。
+Rahdar 在集群自身的运维上走得更深：ACL 变更会以变更前后的有效权限来审阅（“User:app loses READ on topic orders”），能发现阻塞 `read_committed` consumer 的悬挂事务，支持首选 leader 选举和带强制限流的副本重分配，schema 注册、兼容级别修改和 subject 删除都会先预览并可挂起等待审批，拓扑视图会说明连上了哪些 broker。大部分内容见 [Kafka 指南](/zh/guide/kafka)。
 
 ## 有人修改生产环境时的安全 {#safety-when-people-change-production}
 
@@ -69,7 +69,7 @@ Rahdar 还要回答“这个人知道这次重置会做什么吗？它还是同�
 
 两者都带 MCP 服务器。Kafbat UI 的需要用 `mcp.enabled` 开启，通过 SSE 在 `/mcp/sse` 提供服务；文档介绍了如何通过 `mcp-remote` 连接 VS Code 和 Claude（[MCP 文档](https://ui.docs.kafbat.io/faq/mcp)）。
 
-Rahdar 的 MCP 服务器始终在 `/mcp` 上，用个人 API 密钥认证；密钥的权限不会超过其所有者，还可以限定为指定工具。通过 MCP 对 Kafka 的变更和界面一样，要经过预览、etag、`confirm` 和审批；每次调用（包括只读调用）都以该用户的名义、附带密钥名记入审计。[MCP 那篇文章](/zh/blog/2026-12-kafka-mcp-server-for-claude-and-cursor)给出了 Claude Code、Claude Desktop 和 Cursor 的可复制配置。
+Rahdar 的 MCP 服务器默认开启，位于 `/mcp`，用个人 API 密钥认证；密钥的权限不会超过其所有者，还可以限定为指定工具。通过 MCP 对 Kafka 的变更和界面一样，要经过预览、etag、`confirm` 和审批；每次调用（包括只读调用）都以该用户的名义、附带密钥名记入审计。[MCP 那篇文章](/zh/blog/2026-12-kafka-mcp-server-for-claude-and-cursor)给出了 Claude Code、Claude Desktop 和 Cursor 的可复制配置。
 
 ## 不止一种 broker {#more-than-one-broker}
 
@@ -80,7 +80,7 @@ Rahdar 的 MCP 服务器始终在 `/mcp` 上，用个人 API 密钥认证；密�
 对自己的需求诚实一点。以下情况 Kafbat UI 更合适：
 
 - 你只运行 Kafka，想要一个不需要数据库的容器；
-- 你依赖在界面里使用 Kafka Connect、ksqlDB 或 schema registry 管理；
+- 你依赖在界面里使用 Kafka Connect、ksqlDB 或 AWS Glue registry；
 - 你在用 MSK、Event Hubs 或 Google Cloud 托管 Kafka，希望直接用上它们的 IAM 集成；
 - 大多数人用控制台是为了看，而不是改。
 

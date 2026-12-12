@@ -19,7 +19,7 @@ tags:
 
 **خلاصه**
 
-- **Kafbat UI را انتخاب کنید** اگر یک رابط سبک و فقط برای Kafka می‌خواهید، با Kafka Connect، ksqlDB، مدیریت schema registry، IAM ابری و پشتیبانی سرویس‌های مدیریت‌شده، و بدون پایگاه داده‌ای که باید اجرا کنید.
+- **Kafbat UI را انتخاب کنید** اگر یک رابط سبک و فقط برای Kafka می‌خواهید، با Kafka Connect، ksqlDB، serdeهای AWS Glue و serdeهای سفارشی، IAM ابری و پشتیبانی سرویس‌های مدیریت‌شده، و بدون پایگاه داده‌ای که باید اجرا کنید.
 - **Rahdar را انتخاب کنید** وقتی Kafka را کنار RabbitMQ یا ActiveMQ Artemis اجرا می‌کنید، یا وقتی از کنسول برای تغییر production استفاده می‌شود و برای هر تغییر، حتی تغییری که یک دستیار هوش مصنوعی می‌دهد، پیش‌نمایش، اجرای مشروط، دروازهٔ تأیید و audit می‌خواهید.
 - هر دو Apache-2.0 هستند و هر دو کنترل دسترسی مبتنی بر نقش، پوشاندن داده، audit log و سرور MCP دارند.
 
@@ -31,14 +31,14 @@ tags:
 | سیستم‌ها | Apache Kafka، از جمله MSK، Azure Event Hubs و Kafka مدیریت‌شدهٔ Google Cloud ([امکانات](https://ui.docs.kafbat.io/overview/features)) | Apache Kafka 2.8 به بعد، RabbitMQ 3.13 به بعد، ActiveMQ Artemis 2.33 به بعد ([نسخه‌های پشتیبانی‌شده](/fa/guide/supported-versions)) |
 | اجرا | یک container، پیکربندی با YAML، متغیر محیطی یا ویزارد در رابط ([README](https://github.com/kafbat/kafka-ui#getting-started)) | یک container به‌علاوهٔ PostgreSQL؛ برای HA دو replica پشت load balancer ([شروع سریع](/fa/guide/quickstart)) |
 | Kafka Connect و ksqlDB | دارد (Connect و KSQL منابع RBAC هستند، [مستندات RBAC](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)) | ندارد |
-| Schema registry | ساخت و مدیریت schemaهای Avro، JSON Schema و Protobuf ([README](https://github.com/kafbat/kafka-ui#schema-registry)) | تولید رکورد از راه یک schema ثبت‌شده؛ هیچ‌وقت schema ثبت نمی‌کند ([راهنمای Kafka](/fa/guide/kafka#producing-a-record)) |
+| Schema registry | ساخت و مدیریت schemaهای Avro، JSON Schema و Protobuf؛ پلاگین‌های serde مثل AWS Glue و Smile ([README](https://github.com/kafbat/kafka-ui#schema-registry)) | یک registry سازگار با Confluent: فهرست subjectها و نسخه‌ها، ثبت نسخه‌ای از Avro، Protobuf یا JSON Schema، تغییر compatibility و حذف یک subject، هر کدام اول با پیش‌نمایش؛ binding هر topic هنگام مرور رکوردها را رمزگشایی و هنگام تولید رمزگذاری می‌کند. AWS Glue هنوز پشتیبانی نمی‌شود |
 | مرور پیام | JSON، متن و Avro، نمای زنده، فیلتر CEL ([امکانات](https://ui.docs.kafbat.io/overview/features)) | همهٔ partitionها در یک جدول، فیلتر SQL WHERE با سقف اسکن اعلام‌شده، دنبال کردن زنده ([راهنمای Kafka](/fa/guide/kafka#filtering-a-topic)) |
 | Lag مصرف‌کننده | کل و به تفکیک partition | به تفکیک partition، با برچسب تخمین هر جا که تخمین باشد |
 | ریست offset | دارد (اکشن RBAC به نام `RESET_OFFSETS`) | دارد، با پیش‌نمایش برای هر partition، بررسی etag و تأیید با نگه داشتن دکمه |
 | حذف topic | دارد | پیش‌نمایشی که groupهای دارای offset و تخمین رکوردها را می‌گوید، بررسی etag، تأیید با نگه داشتن دکمه |
 | دروازهٔ تأیید | در مستنداتش توضیح داده نشده | دارد، با یک پلاگین به عنوان سیاست؛ دو تأییدکننده لازم است |
 | Audit log | دارد ([مستندات audit](https://ui.docs.kafbat.io/configuration/audit-log)) | هر فراخوانی تغییردهنده، پیش از فراخوانی broker نوشته و با نتیجه کامل می‌شود |
-| احراز هویت | OAuth 2.0، LDAP، basic، IAM ابری | کاربران محلی با عامل دوم، OIDC SSO، کلید API |
+| احراز هویت | OAuth 2.0، LDAP، basic، IAM ابری | کاربران محلی با عامل دوم، OIDC SSO، کلید API؛ یک directory مثل LDAP از راه پلاگین |
 | سرور MCP | دارد، `mcp.enabled`، SSE روی `/mcp/sse` ([مستندات MCP](https://ui.docs.kafbat.io/faq/mcp)) | دارد، Streamable HTTP روی `/mcp` با فهرست ابزار برای هر کلید ([راهنمای MCP](/fa/guide/mcp)) |
 
 ## استقرار: یک container، یا یک container و یک پایگاه داده {#deployment-one-container-or-one-container-and-a-database}
@@ -49,9 +49,9 @@ Rahdar به PostgreSQL نیاز دارد. این هزینه‌ای واقعی ا
 
 ## عمق در Kafka {#kafka-depth}
 
-از نظر گستردگی امکانات خود Kafka، Kafbat UI بخش بیشتری از اکوسیستم را پوشش می‌دهد: connectorهای Kafka Connect، ksqlDB، مدیریت schema در سه قالب، پلاگین‌های serde مثل AWS Glue، و پشتیبانی درجه‌یک از سرویس‌های مدیریت‌شده و IAM ابری. Rahdar امروز اصلاً Kafka Connect یا ksqlDB را مدیریت نمی‌کند.
+از نظر گستردگی امکانات خود Kafka، Kafbat UI بخش بیشتری از اکوسیستم را پوشش می‌دهد: connectorهای Kafka Connect، ksqlDB، پلاگین‌های serde مثل AWS Glue و Smile، و پشتیبانی درجه‌یک از سرویس‌های مدیریت‌شده و IAM ابری. Rahdar امروز Kafka Connect یا ksqlDB را مدیریت نمی‌کند، و پشتیبانی‌اش از schema registry فقط registryهای سازگار با Confluent را در بر می‌گیرد.
 
-Rahdar در عملیات خود کلاستر عمیق‌تر می‌رود: تغییر ACLها که به صورت دسترسی مؤثر پیش و پس از تغییر بررسی می‌شود («User:app loses READ on topic orders»)، تراکنش‌های معلقی که consumerهای `read_committed` را متوقف می‌کنند، انتخاب leader ترجیحی و جابه‌جایی replicaها با throttle الزامی، و نمای topologyای که می‌گوید به کدام brokerها رسیده است. [راهنمای Kafka](/fa/guide/kafka) همه را فهرست کرده است.
+Rahdar در عملیات خود کلاستر عمیق‌تر می‌رود: تغییر ACLها که به صورت دسترسی مؤثر پیش و پس از تغییر بررسی می‌شود («User:app loses READ on topic orders»)، تراکنش‌های معلقی که consumerهای `read_committed` را متوقف می‌کنند، انتخاب leader ترجیحی و جابه‌جایی replicaها با throttle الزامی، ثبت schema، تغییر compatibility و حذف subject که پیش‌نمایش می‌شوند و می‌توانند برای تأیید نگه داشته شوند، و نمای topologyای که می‌گوید به کدام brokerها رسیده است. [راهنمای Kafka](/fa/guide/kafka) بیشتر این‌ها را فهرست کرده است.
 
 ## ایمنی وقتی آدم‌ها production را تغییر می‌دهند {#safety-when-people-change-production}
 
@@ -69,7 +69,7 @@ Rahdar این را اضافه می‌کند: «آیا این شخص می‌دا�
 
 هر دو یک سرور MCP دارند. سرور Kafbat UI با `mcp.enabled` روشن می‌شود و روی SSE در `/mcp/sse` سرو می‌شود؛ مستنداتش نشان می‌دهد چطور VS Code و Claude را از راه `mcp-remote` وصل کنید ([مستندات MCP](https://ui.docs.kafbat.io/faq/mcp)).
 
-سرور Rahdar همیشه روی `/mcp` روشن است و با یک کلید API شخصی احراز هویت می‌کند که هیچ‌وقت از اختیارات صاحبش فراتر نمی‌رود و می‌شود آن را به ابزارهای مشخصی محدود کرد. تغییرهای Kafka از راه MCP همان مسیر پیش‌نمایش، etag، `confirm` و تأیید را طی می‌کنند که در رابط کاربری، و هر فراخوانی، حتی خواندن، به نام آن شخص و با نام کلید در audit ثبت می‌شود. [نوشتهٔ MCP](/fa/blog/2026-12-kafka-mcp-server-for-claude-and-cursor) پیکربندی آمادهٔ Claude Code، Claude Desktop و Cursor را دارد.
+سرور Rahdar به‌طور پیش‌فرض روی `/mcp` روشن است و با یک کلید API شخصی احراز هویت می‌کند که هیچ‌وقت از اختیارات صاحبش فراتر نمی‌رود و می‌شود آن را به ابزارهای مشخصی محدود کرد. تغییرهای Kafka از راه MCP همان مسیر پیش‌نمایش، etag، `confirm` و تأیید را طی می‌کنند که در رابط کاربری، و هر فراخوانی، حتی خواندن، به نام آن شخص و با نام کلید در audit ثبت می‌شود. [نوشتهٔ MCP](/fa/blog/2026-12-kafka-mcp-server-for-claude-and-cursor) پیکربندی آمادهٔ Claude Code، Claude Desktop و Cursor را دارد.
 
 ## بیش از یک broker {#more-than-one-broker}
 
@@ -80,7 +80,7 @@ Rahdar این را اضافه می‌کند: «آیا این شخص می‌دا�
 با خودتان دربارهٔ نیازتان صادق باشید. Kafbat UI انتخاب بهتری است وقتی:
 
 - فقط Kafka اجرا می‌کنید و یک container بدون پایگاه داده می‌خواهید؛
-- از رابط کاربری به Kafka Connect، ksqlDB یا مدیریت schema registry متکی هستید؛
+- از رابط کاربری به Kafka Connect، ksqlDB یا یک registry در AWS Glue متکی هستید؛
 - روی MSK، Event Hubs یا Kafka مدیریت‌شدهٔ Google Cloud هستید و یکپارچگی IAM آن‌ها را آماده می‌خواهید؛
 - بیشتر آدم‌ها از کنسول برای نگاه کردن استفاده می‌کنند، نه تغییر دادن.
 

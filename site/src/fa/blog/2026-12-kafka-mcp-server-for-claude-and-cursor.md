@@ -206,7 +206,7 @@ Rahdar عملیات دروازه‌دار را در لایهٔ سرویس خود
 
 چند هشدار منصفانه، تا کسی غافلگیر نشود:
 
-- **RabbitMQ از راه MCP فقط‌خواندنی است.** ابزارهای `rabbitmq_*` virtual hostها، bindingها، policyها، permissionها و shovelها را فهرست می‌کنند؛ تغییر در کلاستر RabbitMQ در رابط کاربری و API می‌ماند. ابزارهای مشترک (`describe_topology`، `list_resources`، `browse_messages`) روی همهٔ سیستم‌ها کار می‌کنند.
+- **تنظیمات خود RabbitMQ از راه MCP فقط‌خواندنی‌اند.** ابزارهای `rabbitmq_*` virtual hostها، bindingها، policyها، permissionها و shovelها را فهرست می‌کنند؛ تغییر این‌ها در رابط کاربری و API می‌ماند. ابزارهای مشترک روی همهٔ سیستم‌ها، از جمله RabbitMQ، کار می‌کنند: خواندن‌هایی مثل `describe_topology`، `list_resources` و `browse_messages`، و تغییرهایی مثل `message_action` (purge) و `resource_lifecycle` که به‌طور پیش‌فرض dry run هستند و `confirm` می‌خواهند.
 - **رکوردهای Kafka تغییرناپذیرند.** جابه‌جا کردن یا حذف یک رکورد در Kafka با ذکر دلیل رد می‌شود، از راه MCP هم مثل هر جای دیگر.
 - **بازبین نیست.** دروازه مطمئن می‌شود که یک آدم پیش از اجرا تغییر را می‌بیند. خوب بودن تغییر را تضمین نمی‌کند.
 
