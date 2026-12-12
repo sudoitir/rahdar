@@ -30,8 +30,6 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilitiesView;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilityView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RegisteredRef;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemConnectionDetail;
@@ -41,7 +39,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -185,40 +182,6 @@ class SystemRegistration {
     }
 
     /**
-     * What the account may do, from the driver's own assessment of the open connection. A cluster that cannot be
-     * reached answers unknown with the reason, so the cluster screen still opens.
-     */
-    CapabilitiesView capabilities(UUID clusterId) {
-        Map<String, Assessment> found = new HashMap<>();
-        Map<Capability, Assessment> assessed = new HashMap<>();
-        String failure = null;
-        try {
-            gateway.cluster(clusterId).access().probe().assessments().forEach((c, a) -> {
-                found.put(c.id(), a);
-                assessed.put(c, a);
-            });
-        } catch (RuntimeException e) {
-            failure = "The cluster could not be reached: " + e.getMessage();
-        }
-        String reason = failure;
-        Function<String, CapabilityView> of = id -> assessed(found.get(id), reason);
-        CapabilityView io = worst(
-                of.apply(Capability.BROWSE.id()), of.apply(Capability.SEND.id()), of.apply(Capability.RECEIVE.id()));
-        return new CapabilitiesView(
-                of.apply(Capability.MANAGEMENT_READ.id()),
-                of.apply(Capability.MANAGEMENT_WRITE.id()),
-                of.apply(Capability.NOTIFICATIONS.id()),
-                io,
-                new CapabilityView(
-                        UNKNOWN,
-                        "Slow-consumer detection reads Artemis consumers. Alert on this system's backlog or lag metrics instead.",
-                        null),
-                List.of(),
-                // An unreachable cluster has none, so the screen shows the fixed rows with the reason.
-                found.isEmpty() ? List.of() : registrarOf(clusterId).access(assessed));
-    }
-
-    /**
      * The driver's findings for the cluster, from probing it now, or empty when it cannot be reached. What the feature
      * ledger is assessed from; never called for a page view (ADR-0258).
      */
@@ -230,24 +193,6 @@ class SystemRegistration {
             return Optional.empty();
         }
         return Optional.of(registrarOf(clusterId).access(assessed));
-    }
-
-    private static CapabilityView assessed(Assessment assessment, String reason) {
-        if (assessment == null) {
-            return new CapabilityView(UNKNOWN, reason != null ? reason : "Not assessed.", null);
-        }
-        return new CapabilityView(assessment.status().name(), assessment.reason(), null);
-    }
-
-    private static CapabilityView worst(CapabilityView... views) {
-        for (String status : List.of("UNAVAILABLE", UNKNOWN)) {
-            for (CapabilityView v : views) {
-                if (v.status().equals(status)) {
-                    return v;
-                }
-            }
-        }
-        return views[0];
     }
 
     /** What an edit of the connection would find, nothing stored. */

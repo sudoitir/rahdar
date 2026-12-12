@@ -237,7 +237,7 @@ class McpToolCatalog {
                 + "clusters only. "
                 + "Resources mirror the same detail for hosts that read them: rahdar://clusters (the source of "
                 + "cluster ids this key can see), rahdar://permissions (what it may do), rahdar://tools, "
-                + "cluster://{id}/topology, cluster://{id}/capabilities, "
+                + "cluster://{id}/topology, cluster://{id}/features, "
                 + "cluster://{id}/nodes/{nodeId}/settings. "
                 + "Start from rahdar://clusters or " + HELP_TOOL + ". "
                 + "Installed plugins may add their own tools, prefixed with the plugin's id; call " + HELP_TOOL

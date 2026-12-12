@@ -3,14 +3,17 @@ package io.github.sudoitir.rahdar.platform.clusters.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
 import io.github.sudoitir.rahdar.platform.broker.AccountResult;
 import io.github.sudoitir.rahdar.platform.broker.BrokerAccount;
+import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -87,8 +90,9 @@ public interface ClusterViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "The views the cluster's system declares, such as dead-letters and transfers.")
-            List<String> views) {}
+                    description =
+                            "Each feature's state, by id, so a list of clusters offers an action only where it can run.")
+            Map<String, FeatureLedger.State> features) {}
 
     /**
      * What a check of a connection found, before anything is stored (ADR-0219): the version, every node with the
@@ -298,7 +302,7 @@ public interface ClusterViews {
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(nullable = true) String description,
             @Schema(requiredMode = REQUIRED) TopologyView topology,
-            @Schema(requiredMode = REQUIRED) CapabilitiesView capabilities,
+            @Schema(requiredMode = REQUIRED) ClusterFeaturesView features,
             @Schema(requiredMode = REQUIRED) HealthView health,
             @Schema(nullable = true) UUID environmentId,
 
@@ -309,12 +313,7 @@ public interface ClusterViews {
             ClusterConnectionDetail connection,
 
             @Schema(requiredMode = REQUIRED) SystemView system,
-            @Schema(requiredMode = REQUIRED) List<KindView> kinds,
-
-            @Schema(
-                    requiredMode = REQUIRED,
-                    description = "The views the cluster's system declares, such as dead-letters and transfers.")
-            List<String> views) {}
+            @Schema(requiredMode = REQUIRED) List<KindView> kinds) {}
 
     /** {@code PATCH /clusters/{id}}: the cluster as the edit left it. */
     record ClusterConnectionView(
@@ -497,69 +496,76 @@ public interface ClusterViews {
         }
     }
 
-    /** One capability's Phase 1 assessment. */
-    record CapabilityView(
-            @Schema(requiredMode = REQUIRED) String status,
-            @Schema(requiredMode = REQUIRED) String reason,
-            @Schema(nullable = true) String brokerXmlSnippet) {}
+    /** {@code GET /clusters/{id}/features}: what the cluster can do, assessed by the replica that owns it (ADR-0258). */
+    record ClusterFeaturesView(
+            @Schema(requiredMode = REQUIRED, description = "Changes only when an entry does.")
+            long revision,
 
-    /** {@code GET /clusters/{id}/capabilities}. */
-    record CapabilitiesView(
-            @Schema(requiredMode = REQUIRED) CapabilityView managementRead,
-            @Schema(requiredMode = REQUIRED) CapabilityView managementWrite,
-            @Schema(requiredMode = REQUIRED) CapabilityView notifications,
-            @Schema(requiredMode = REQUIRED) CapabilityView messageIo,
-            @Schema(requiredMode = REQUIRED) CapabilityView slowConsumerDetection,
+            @Schema(nullable = true, description = "When the owner last reached the cluster; null while pending.")
+            Instant assessedAt,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Operations that need a newer broker release than some node runs")
-            List<VersionGateView> versionGates,
+                    description =
+                            "The last attempt could not reach the cluster, so the entries are older than they look.")
+            boolean stale,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Every capability the system's driver assessed for the account, with its own reason."
-                            + " Empty for a system whose capabilities are the fixed ones above.")
-            List<AccessFinding> findings) {
+                    description = "Not assessed yet: the entries are what is known without asking a broker.")
+            boolean pending,
 
-        /** The statuses alone: the reasons and advice name hosts, URLs and broker configuration. */
-        public CapabilitiesView withoutConnectionDetails() {
-            return new CapabilitiesView(
-                    bare(managementRead),
-                    bare(managementWrite),
-                    bare(notifications),
-                    bare(messageIo),
-                    bare(slowConsumerDetection),
-                    versionGates,
-                    findings.stream()
-                            .map(f -> new AccessFinding(f.capability(), f.status(), "", null, null, f.applicable()))
-                            .toList());
-        }
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Hosts, releases and configuration snippets are withheld from this caller.")
+            boolean redacted,
 
-        private static CapabilityView bare(CapabilityView capability) {
-            return new CapabilityView(capability.status(), "", null);
-        }
-    }
+            @Schema(requiredMode = REQUIRED) List<FeatureEntryView> entries) {}
 
-    /**
-     * One version-gated operation, shaped like a {@link CapabilityView} so a control
-     * gates on it the same way: unavailable when no node runs a release that has it.
-     */
-    record VersionGateView(
-            @Schema(requiredMode = REQUIRED) String feature,
+    /** One feature's verdict for one cluster. */
+    record FeatureEntryView(
+            @Schema(requiredMode = REQUIRED, description = "Dotted id, such as kafka.schemas.")
+            String id,
+
             @Schema(requiredMode = REQUIRED) String label,
-            @Schema(requiredMode = REQUIRED) String requiredVersion,
-            @Schema(requiredMode = REQUIRED) String status,
-            @Schema(requiredMode = REQUIRED) String reason,
-            @Schema(nullable = true) String brokerXmlSnippet,
-            @Schema(requiredMode = REQUIRED) List<NodeVersionView> nodes) {}
 
-    /** Whether one node's release has a version-gated operation. */
-    record NodeVersionView(
+            @Schema(requiredMode = REQUIRED, description = "The navigation group the feature belongs to.")
+            String group,
+
+            @Schema(requiredMode = REQUIRED) ClusterFeatureDef.Access access,
+            @Schema(requiredMode = REQUIRED) FeatureLedger.State state,
+
+            @Schema(requiredMode = REQUIRED, description = "Why; empty when the feature is available and has no note.")
+            String reason,
+
+            @Schema(nullable = true, description = "What to do to turn it on, when something can be done.")
+            FeatureRemedyView remedy,
+
+            @Schema(requiredMode = REQUIRED, description = "Each node's release, where the feature needs one.")
+            List<FeatureNodeView> nodes) {}
+
+    /** What to do to turn a feature on. */
+    record FeatureRemedyView(
+            @Schema(requiredMode = REQUIRED) FeatureLedger.RemedyKind kind,
+            @Schema(requiredMode = REQUIRED) String text,
+
+            @Schema(nullable = true, description = "A configuration fragment or command to copy.")
+            String snippet,
+
+            @Schema(nullable = true, description = "Such as application/xml or text/plain.")
+            String mediaType,
+
+            @Schema(nullable = true) String targetVersion) {}
+
+    /** One node's release against a feature that needs a release. */
+    record FeatureNodeView(
             @Schema(requiredMode = REQUIRED) UUID nodeId,
-            @Schema(requiredMode = REQUIRED) String nodeName,
+            @Schema(requiredMode = REQUIRED) String name,
             @Schema(nullable = true) String version,
-            @Schema(requiredMode = REQUIRED) boolean supported) {}
+            @Schema(requiredMode = REQUIRED) boolean supported,
+
+            @Schema(requiredMode = REQUIRED, description = "The node has not reported a release Rahdar can read.")
+            boolean unknown) {}
 
     /** {@code GET /clusters/{id}/health}. */
     record HealthView(
@@ -613,7 +619,7 @@ public interface ClusterViews {
 
     /** What the Jolokia check found, before it is laid out as a {@link ConnectionCheck}. Never sent as it is. */
     record RegisterPreview(
-            @Schema(requiredMode = REQUIRED) CapabilitiesView capabilities,
+            @Schema(requiredMode = REQUIRED) BrokerCapabilities capabilities,
             @Schema(requiredMode = REQUIRED) int reachableSeeds,
             @Schema(requiredMode = REQUIRED) int discoveredNodes,
             @Schema(requiredMode = REQUIRED) TopologyView topology,

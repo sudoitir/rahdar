@@ -34,7 +34,6 @@ import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.broker.ProbeSession;
 import io.github.sudoitir.rahdar.platform.broker.SubscriptionVerdict;
-import io.github.sudoitir.rahdar.platform.broker.VersionGate;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyDiscovery.ProbedSeed;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyDiscovery.UrlDerivation;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerCredentialEntity;
@@ -55,10 +54,10 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClu
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionCountsView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionPreviewView;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilitiesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterSummary;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.HealthView;
@@ -128,6 +127,7 @@ public class ClusterService {
     private final BrokerCapabilityProbe capabilityProbe;
     private final CapabilityAssessments capabilityAssessments;
     private final WriteEvidence writeEvidence;
+    private final ClusterFeatureService featureService;
     private final TopologyDiscovery topologyDiscovery;
     private final HaStateEvaluator evaluator;
     private final BrokerNotifications coreSubscriptions;
@@ -289,7 +289,7 @@ public class ClusterService {
 
         audit.succeed(event, nodeCount);
         return new Attempt.Ok<>(new RegisterPreview(
-                viewMapper.capabilities(capabilities, VersionGate.assessAll(endpoints)),
+                capabilities,
                 reachable.size(),
                 nodeCount,
                 viewMapper.topology(preview),
@@ -530,12 +530,11 @@ public class ClusterService {
                 cluster.getName(),
                 cluster.getDescription(),
                 viewMapper.topology(topology),
-                viewMapper.capabilities(capabilities, VersionGate.assessAll(endpoints(topology))),
+                ClusterFeatureViews.of(featureService.current(clusterId), false),
                 viewMapper.health(healthOf(clusterId, topology.nodes())),
                 cluster.getEnvironmentId(),
                 connectionView(clusterId, cluster),
                 clusterKinds.systemOf(clusterId),
-                List.of(),
                 List.of()));
     }
 
@@ -545,13 +544,12 @@ public class ClusterService {
                 d.name(),
                 d.description(),
                 d.topology(),
-                d.capabilities(),
+                d.features(),
                 d.health(),
                 d.environmentId(),
                 d.connection(),
                 d.system(),
-                kinds,
-                clusterKinds.viewsOf(d.id(), kinds));
+                kinds);
     }
 
     // ---- one registration per set of brokers (ADR-0167) ---------------------
@@ -661,7 +659,7 @@ public class ClusterService {
                     c.getEnvironmentId(),
                     clusterKinds.systemOf(c.getId()),
                     kinds,
-                    clusterKinds.viewsOf(c.getId(), kinds)));
+                    ClusterFeatureViews.states(featureService.current(c.getId()))));
         }
         return out;
     }
@@ -670,16 +668,14 @@ public class ClusterService {
         clusterAccess.requireVisible(clusterId);
         requireCluster(clusterId);
         boolean driven = systemRegistration.handles(requireCluster(clusterId).getSystem());
-        // The probe is shared and runs on its own thread; no transaction (and no connection) is open while it is
-        // awaited.
-        CapabilityAssessments.Outcome assessed = driven ? null : capabilityAssessments.outcome(clusterId);
-        CapabilitiesView driverCapabilities = driven ? systemRegistration.capabilities(clusterId) : null;
         // A system that reads its health from the brokers does so outside the transaction below.
         ClusterHealth driverHealth = driven
                 ? healthOf(
                         clusterId, topologyDiscovery.currentTopology(clusterId).nodes())
                 : null;
         List<KindView> kinds = clusterKinds.kindsOf(clusterId);
+        // The stored ledger: a page view never asks a broker what the cluster can do (ADR-0258).
+        ClusterFeaturesView features = features(clusterId);
         return transactions.execute(status -> {
             ClusterEntity cluster = requireCluster(clusterId);
             ClusterTopology topology = topologyDiscovery.currentTopology(clusterId);
@@ -688,15 +684,14 @@ public class ClusterService {
                     cluster.getName(),
                     cluster.getDescription(),
                     withheld(clusterId, viewMapper.topology(topology)),
-                    driven ? driverCapabilities : capabilitiesFor(clusterId, topology, assessed),
+                    features,
                     viewMapper.health(driven ? driverHealth : healthOf(clusterId, topology.nodes())),
                     cluster.getEnvironmentId(),
                     clusterAccess.holds(clusterId, Permissions.CLUSTER_READ)
                             ? connectionView(clusterId, cluster)
                             : null,
                     clusterKinds.systemOf(clusterId),
-                    kinds,
-                    clusterKinds.viewsOf(clusterId, kinds));
+                    kinds);
         });
     }
 
@@ -759,25 +754,6 @@ public class ClusterService {
                 : topology.withoutConnectionDetails();
     }
 
-    /**
-     * The capabilities, from the cluster's shared assessment. For a caller who reads the cluster the reasons say what was tried and where;
-     * for one who does not, the statuses alone, and a probe that could not connect says only that.
-     */
-    private CapabilitiesView capabilitiesFor(
-            UUID clusterId, ClusterTopology topology, CapabilityAssessments.Outcome assessed) {
-        boolean wholeCluster = clusterAccess.holds(clusterId, Permissions.CLUSTER_READ);
-        try {
-            CapabilitiesView view =
-                    viewMapper.capabilities(assessed.orThrow(), VersionGate.assessAll(endpoints(topology)));
-            return wholeCluster ? view : view.withoutConnectionDetails();
-        } catch (BrokerConnectionException e) {
-            if (wholeCluster) {
-                throw e;
-            }
-            throw new BrokerConnectionException(e.kind(), "The cluster's brokers could not be reached.");
-        }
-    }
-
     @Transactional(readOnly = true)
     public TopologyView topology(UUID clusterId) {
         clusterAccess.requireVisible(clusterId);
@@ -801,22 +777,43 @@ public class ClusterService {
     }
 
     /**
-     * The cluster's shared capability assessment (a probe of its first manageable node, at most one per
-     * {@link CapabilityAssessments#TTL}), with the recorded management-write evidence overlaid (ADR-0049 D5).
-     * The probe itself never writes, so without that overlay the write capability could only ever be unknown.
+     * What the cluster can do (ADR-0258): the stored ledger, which the replica that owns the cluster assesses, so no
+     * page view calls a broker. A caller who may not read the cluster sees the states without hosts, releases or snippets.
      */
-    public CapabilitiesView capabilities(UUID clusterId) {
+    public ClusterFeaturesView features(UUID clusterId) {
         clusterAccess.requireVisible(clusterId);
-        ClusterEntity cluster = requireCluster(clusterId);
-        if (systemRegistration.handles(cluster.getSystem())) {
-            return systemRegistration.capabilities(clusterId);
-        }
-        CapabilityAssessments.Outcome assessed = capabilityAssessments.outcome(clusterId);
-        return transactions.execute(
-                status -> capabilitiesFor(clusterId, topologyDiscovery.currentTopology(clusterId), assessed));
+        requireCluster(clusterId);
+        return ClusterFeatureViews.of(
+                featureService.current(clusterId), !clusterAccess.holds(clusterId, Permissions.CLUSTER_READ));
     }
 
-    /** The same assessment as {@link #capabilities}, before it becomes a DTO. */
+    /**
+     * Lets management writes be tried again: the operator fixed the account on the broker, and what a refused write
+     * showed no longer holds. The next write settles it. Audited, and it needs the right to edit the cluster.
+     */
+    public ClusterFeaturesView resetWriteEvidence(UUID clusterId) {
+        clusterAccess.requireVisible(clusterId);
+        ClusterEntity cluster = requireCluster(clusterId);
+        AuditEvent event = audit.begin(
+                actorResolver.resolve(),
+                "RESET_WRITE_EVIDENCE",
+                CLUSTER,
+                cluster.getName(),
+                clusterId,
+                null,
+                Map.of(),
+                false);
+        try {
+            writeEvidence.reset(clusterId);
+        } catch (RuntimeException e) {
+            audit.fail(event, e.getMessage());
+            throw e;
+        }
+        audit.succeed(event, 1);
+        return features(clusterId);
+    }
+
+    /** The cluster's shared probe result, for a feature that reads the raw capabilities. */
     public BrokerCapabilities brokerCapabilities(UUID clusterId) {
         clusterAccess.requireVisible(clusterId);
         requireCluster(clusterId);

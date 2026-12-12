@@ -99,7 +99,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `setup_review` | 集群最近一次的配置审查 |
 | Tool | `alert_rule` / `rahdar_setting` | 告警规则；运维设置 |
 | Resource | `rahdar://clusters`, `rahdar://permissions`, `rahdar://tools` | 这个密钥能看到什么、能做什么 |
-| Resource | `cluster://{id}/topology`, `cluster://{id}/capabilities`, `cluster://{id}/nodes/{nodeId}/settings` | 节点；连接支持什么，以及启用不支持项所需的 `broker.xml`；单个节点的生效设置 |
+| Resource | `cluster://{id}/topology`, `cluster://{id}/features`, `cluster://{id}/nodes/{nodeId}/settings` | 节点；集群能做什么（逐项功能），以及不能做的原因和启用方法；单个节点的生效设置 |
 | Prompt | `triage_cluster`, `investigate_subscription`, `before_you_purge`, `tune_scrape_load` | 运维手册 |
 
 ## 资源、角色与系统 {#resources-roles-and-systems}

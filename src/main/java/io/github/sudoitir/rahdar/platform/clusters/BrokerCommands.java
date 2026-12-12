@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -15,9 +16,9 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
+import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
-import io.github.sudoitir.rahdar.platform.broker.VersionGate;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import java.util.ArrayList;
@@ -127,8 +128,8 @@ public class BrokerCommands {
      *     {@code permission} on; empty for a command on the cluster as a whole, which needs it cluster-wide
      * @param estimate {@code null} for a command that destroys nothing
      * @param preflight {@code null} for a command with nothing to check first
-     * @param requires the operation's version gate (ADR-0142), or {@code null}; a node whose
-     *     recorded release is older is reported {@code UNSUPPORTED_VERSION} and never called
+     * @param requires the first release that has the operation, or {@code null}. The command waits for every node:
+     *     when one that takes it runs an older release it is refused as a whole and names them (ADR-0258)
      * @param auditDetail shapes the per-node outcomes into the audit row's detail
      * @param signal the topic signal published after commit
      */
@@ -145,7 +146,7 @@ public class BrokerCommands {
             boolean override,
             NodeAction action,
             NodePreflight preflight,
-            VersionGate requires,
+            BrokerVersion requires,
             Estimate estimate,
             Function<List<NodeOutcome>, Object> auditDetail,
             Runnable signal) {
@@ -180,6 +181,7 @@ public class BrokerCommands {
         }
         try {
             targets = targets(c.clusterId());
+            requireRelease(c, targets);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -276,10 +278,6 @@ public class BrokerCommands {
         if (!t.live()) {
             return NodeOutcome.skipped(id, t.node().getName());
         }
-        NodeOutcome unsupported = unsupported(c, t);
-        if (unsupported != null) {
-            return unsupported;
-        }
         Check check = preflight(c, t);
         if (check.refusal() != null) {
             return NodeOutcome.failed(id, t.node().getName(), check.refusal());
@@ -303,23 +301,32 @@ public class BrokerCommands {
      * the fan-out: the nodes that succeeded are not reverted, and the divergence is what
      * gets reported (D3).
      */
-    /** The node's outcome when its release is too old for the command, else null. */
-    private static NodeOutcome unsupported(Command c, Target t) {
-        String refusal =
-                c.requires() == null ? null : c.requires().refusal(t.node().getVersion());
-        return refusal == null
-                ? null
-                : new NodeOutcome(t.node().getId(), t.node().getName(), NodeStatus.UNSUPPORTED_VERSION, null, refusal);
+    /**
+     * Refuses a command whose release some node that takes it has not reached. A node whose release is unknown is not
+     * counted as behind: the broker decides.
+     */
+    private static void requireRelease(Command c, List<Target> targets) {
+        if (c.requires() == null) {
+            return;
+        }
+        List<String> behind = targets.stream()
+                .filter(t -> BrokerVersion.parse(t.node().getVersion())
+                        .map(v -> !v.atLeast(c.requires()))
+                        .orElse(false))
+                .map(t -> t.node().getName() + " (" + t.node().getVersion() + ")")
+                .toList();
+        if (!behind.isEmpty()) {
+            throw new ConflictException(
+                    "feature-unavailable",
+                    "This needs Artemis " + c.requires() + " on every node. Still behind: " + String.join(", ", behind)
+                            + ".");
+        }
     }
 
     private NodeOutcome applyTo(Command c, Target t, Long estimated) {
         UUID clusterId = c.clusterId();
         UUID nodeId = t.node().getId();
         String nodeName = t.node().getName();
-        NodeOutcome unsupported = unsupported(c, t);
-        if (unsupported != null) {
-            return unsupported;
-        }
         Check check = preflight(c, t);
         if (check.refusal() != null) {
             return NodeOutcome.failed(nodeId, nodeName, check.refusal());

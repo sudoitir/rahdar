@@ -13,9 +13,9 @@ import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphService;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.NodeOverrideRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilitiesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterSummary;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.HealthView;
@@ -99,9 +99,16 @@ public class ClusterController {
         service.delete(clusterId);
     }
 
-    @GetMapping("/{clusterId}/capabilities")
-    public CapabilitiesView capabilities(@PathVariable UUID clusterId) {
-        return service.capabilities(clusterId);
+    /** What the cluster can do, feature by feature, with the reason and the remedy for what it cannot (ADR-0258). */
+    @GetMapping("/{clusterId}/features")
+    public ClusterFeaturesView features(@PathVariable UUID clusterId) {
+        return service.features(clusterId);
+    }
+
+    /** Lets management writes be tried again after the account was fixed on the broker. */
+    @PostMapping("/{clusterId}/features/write-evidence/reset")
+    public ClusterFeaturesView resetWriteEvidence(@PathVariable UUID clusterId) {
+        return service.resetWriteEvidence(clusterId);
     }
 
     @GetMapping("/{clusterId}/topology")

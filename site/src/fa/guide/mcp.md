@@ -80,7 +80,7 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `setup_review` | آخرین بازبینی پیکربندی یک کلاستر |
 | Tool | `alert_rule` / `rahdar_setting` | قانون‌های هشدار؛ تنظیمات عملیاتی |
 | Resource | `rahdar://clusters`، `rahdar://permissions`، `rahdar://tools` | آنچه این کلید می‌تواند ببیند و انجام بدهد |
-| Resource | `cluster://{id}/topology`، `cluster://{id}/capabilities`، `cluster://{id}/nodes/{nodeId}/settings` | نودها؛ آنچه اتصال پشتیبانی می‌کند، همراه با `broker.xml` برای فعال کردن آنچه پشتیبانی نمی‌کند؛ تنظیمات مؤثر یک نود |
+| Resource | `cluster://{id}/topology`، `cluster://{id}/features`، `cluster://{id}/nodes/{nodeId}/settings` | نودها؛ آنچه خوشه می‌تواند انجام دهد، ویژگی به ویژگی، با دلیل و راه فعال کردن آنچه نمی‌تواند؛ تنظیمات مؤثر یک نود |
 | Prompt | `triage_cluster`، `investigate_subscription`، `before_you_purge`، `tune_scrape_load` | runbookها |
 
 ## منبع‌ها، نقش‌ها و سیستم‌ها {#resources-roles-and-systems}

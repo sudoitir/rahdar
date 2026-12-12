@@ -162,23 +162,6 @@ public class ClusterKinds {
                 .toList();
     }
 
-    /**
-     * The views the cluster's system declares: dead letters when it reports a dead-letter destination, transfers when
-     * one of its kinds can move or copy messages (ADR-0244). The same ids on every system that declares them.
-     */
-    public List<String> viewsOf(UUID clusterId, List<KindView> kinds) {
-        List<String> views = new ArrayList<>();
-        if (extensions.forCluster(clusterId, DeadLetterDestinations.class).isPresent()
-                || extensions.forCluster(clusterId, DeadLetterTopics.class).isPresent()) {
-            views.add("dead-letters");
-        }
-        if (kinds.stream()
-                .anyMatch(k -> k.verbs().contains("move-messages") || k.verbs().contains("copy-messages"))) {
-            views.add("transfers");
-        }
-        return views;
-    }
-
     /** The extensions the cluster's system declares that a feature can require, such as {@code dead-letters}. */
     public Set<String> extensionsOf(UUID clusterId) {
         Set<String> out = new java.util.HashSet<>();

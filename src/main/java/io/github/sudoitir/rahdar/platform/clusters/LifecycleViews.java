@@ -98,9 +98,7 @@ public final class LifecycleViews {
             boolean anySettled = outcome.nodes().stream()
                     .anyMatch(n -> n.status() == NodeStatus.APPLIED || n.status() == NodeStatus.ALREADY);
             boolean anyNot = outcome.nodes().stream()
-                    .anyMatch(n -> n.status() == NodeStatus.FAILED
-                            || n.status() == NodeStatus.SKIPPED_NOT_LIVE
-                            || n.status() == NodeStatus.UNSUPPORTED_VERSION);
+                    .anyMatch(n -> n.status() == NodeStatus.FAILED || n.status() == NodeStatus.SKIPPED_NOT_LIVE);
             return new LifecycleOutcomeView(
                     outcome.dryRun(),
                     outcome.cap(),
