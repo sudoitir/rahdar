@@ -204,7 +204,7 @@ Details and what happens outside those ranges: [supported broker versions](https
 - **[MCP server](https://rahdar.dev/guide/mcp)** — the same
   capabilities for an AI assistant, under the same grants and the same audit trail. Its
   `kafka_*` tools change nothing that was not previewed first, and wait for a person
-  wherever the approval gate is on; six `rabbitmq_*` tools read a RabbitMQ cluster.
+  wherever the approval gate is on; five `rabbitmq_*` tools read a RabbitMQ cluster.
 - **[Plugins](https://rahdar.dev/guide/plugins)** — install a
   plugin's `.jar` from the UI: screens, API, assistant tools and data of its own, with
   everything it can do shown before you confirm, and no restart unless it needs one.
