@@ -21,8 +21,8 @@ import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff.Operator;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
-import io.github.sudoitir.rahdar.platform.clusters.CapabilityLedger;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import java.util.List;
 import java.util.UUID;
@@ -42,7 +42,7 @@ class TransferServiceByPlanTest {
             mock(TransferRunner.class),
             mock(TransferNodes.class),
             mock(ClusterDirectory.class),
-            mock(CapabilityLedger.class),
+            mock(WriteEvidence.class),
             mock(QueueLocator.class),
             mock(ClusterAccessGuard.class),
             mock(PermissionResolver.class),

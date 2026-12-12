@@ -38,7 +38,7 @@ class BrokerCommandsVersionGateTest {
             mock(ActorResolver.class),
             mock(SettingsService.class),
             mock(ClusterAccessGuard.class),
-            mock(CapabilityLedger.class),
+            mock(WriteEvidence.class),
             gateway);
 
     private static ClusterNode node(String name, String version) {

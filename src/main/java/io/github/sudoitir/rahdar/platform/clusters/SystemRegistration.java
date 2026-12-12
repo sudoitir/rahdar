@@ -29,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterR
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilitiesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.CapabilityView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
@@ -215,6 +216,20 @@ class SystemRegistration {
                 List.of(),
                 // An unreachable cluster has none, so the screen shows the fixed rows with the reason.
                 found.isEmpty() ? List.of() : registrarOf(clusterId).access(assessed));
+    }
+
+    /**
+     * The driver's findings for the cluster, from probing it now, or empty when it cannot be reached. What the feature
+     * ledger is assessed from; never called for a page view (ADR-0258).
+     */
+    Optional<List<AccessFinding>> probeFindings(UUID clusterId) {
+        Map<Capability, Assessment> assessed = new HashMap<>();
+        try {
+            assessed.putAll(gateway.cluster(clusterId).access().probe().assessments());
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+        return Optional.of(registrarOf(clusterId).access(assessed));
     }
 
     private static CapabilityView assessed(Assessment assessment, String reason) {

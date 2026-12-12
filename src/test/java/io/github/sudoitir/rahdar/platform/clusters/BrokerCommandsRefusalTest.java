@@ -45,7 +45,7 @@ class BrokerCommandsRefusalTest {
             mock(ActorResolver.class),
             mock(SettingsService.class),
             guard,
-            mock(CapabilityLedger.class),
+            mock(WriteEvidence.class),
             gateway);
 
     private Command command() {

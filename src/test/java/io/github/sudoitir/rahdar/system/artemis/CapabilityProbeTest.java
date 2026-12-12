@@ -105,7 +105,7 @@ class CapabilityProbeTest {
 
     /**
      * The probe makes no write, so it cannot report one as unavailable. Recorded
-     * evidence from a real write is overlaid by {@code CapabilityLedger}; supplying
+     * evidence from a real write is overlaid by {@code WriteEvidence}; supplying
      * it here is what the caller does (ADR-0049 D5).
      */
     @Test

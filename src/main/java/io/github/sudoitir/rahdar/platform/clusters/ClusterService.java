@@ -127,6 +127,7 @@ public class ClusterService {
     private final List<RegistrationCheckContributor> checkContributors;
     private final BrokerCapabilityProbe capabilityProbe;
     private final CapabilityAssessments capabilityAssessments;
+    private final WriteEvidence writeEvidence;
     private final TopologyDiscovery topologyDiscovery;
     private final HaStateEvaluator evaluator;
     private final BrokerNotifications coreSubscriptions;
@@ -933,6 +934,7 @@ public class ClusterService {
             audit.fail(event, e.getMessage());
             throw e;
         }
+        writeEvidence.reset(clusterId);
         capabilityAssessments.invalidate(clusterId);
         audit.succeed(event, 1);
         return new Attempt.Ok<>(viewMapper.endpoint(nodeMapper.toEndpoint(saved)));
@@ -1135,6 +1137,8 @@ public class ClusterService {
 
         try {
             transactions.executeWithoutResult(status -> saveConnection(clusterId, edited));
+            // A connection that was edited may be a different account: what a write showed no longer holds.
+            writeEvidence.reset(clusterId);
             capabilityAssessments.invalidate(clusterId);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());

@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityAssessment;
 import io.github.sudoitir.rahdar.platform.broker.BrokerXmlSnippets;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -40,9 +42,10 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class CapabilityLedger {
+public class WriteEvidence {
 
     private final ClusterRepository clusters;
+    private final RahdarBus bus;
 
     /**
      * The recorded assessment, or empty when no write has been attempted. Empty is
@@ -50,7 +53,7 @@ public class CapabilityLedger {
      */
     @Transactional(readOnly = true)
     public Optional<CapabilityAssessment> managementWrite(UUID clusterId) {
-        return clusters.findById(clusterId).map(CapabilityLedger::toAssessment).filter(Objects::nonNull);
+        return clusters.findById(clusterId).map(WriteEvidence::toAssessment).filter(Objects::nonNull);
     }
 
     /**
@@ -68,6 +71,7 @@ public class CapabilityLedger {
             if (!"AVAILABLE".equals(cluster.getManagementWriteStatus())) {
                 cluster.recordManagementWriteSucceeded("A management write on this connection succeeded.");
                 clusters.save(cluster);
+                changed(clusterId);
             }
         });
     }
@@ -79,7 +83,28 @@ public class CapabilityLedger {
             cluster.recordManagementWriteRefused("The broker refused a management write for these credentials: "
                     + (reason == null ? "no reason given" : reason));
             clusters.save(cluster);
+            changed(clusterId);
         });
+    }
+
+    /**
+     * Forget the recorded outcome, so management writes are unknown again. Called when the connection's credentials or a
+     * node are edited, and when an operator who fixed the account asks for a new attempt (ADR-0258).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void reset(UUID clusterId) {
+        clusters.findById(clusterId).ifPresent(cluster -> {
+            if (cluster.getManagementWriteStatus() != null) {
+                cluster.resetManagementWrite();
+                clusters.save(cluster);
+                changed(clusterId);
+            }
+        });
+    }
+
+    /** What a cluster can do has changed: the replica that owns it assesses its features again (ADR-0258). */
+    private void changed(UUID clusterId) {
+        bus.publish(new ReplicaSignal(CapabilityAssessments.SIGNAL, clusterId.toString()));
     }
 
     private static CapabilityAssessment toAssessment(ClusterEntity cluster) {

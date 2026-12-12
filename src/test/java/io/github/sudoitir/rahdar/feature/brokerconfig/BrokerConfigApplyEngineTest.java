@@ -50,11 +50,11 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
-import io.github.sudoitir.rahdar.platform.clusters.CapabilityLedger;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSecrets;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
+import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -103,7 +103,7 @@ class BrokerConfigApplyEngineTest {
     private final BrokerConfigNodeStateRepository nodeStates = mock(BrokerConfigNodeStateRepository.class);
     private final BrokerConfigDriftService drift = mock(BrokerConfigDriftService.class);
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
-    private final CapabilityLedger capabilities = mock(CapabilityLedger.class);
+    private final WriteEvidence capabilities = mock(WriteEvidence.class);
     private final SettingsService settings = mock(SettingsService.class);
     private final AuditService audit = mock(AuditService.class);
     private final ActorResolver actors = mock(ActorResolver.class);
@@ -588,7 +588,7 @@ class BrokerConfigApplyEngineTest {
     }
 
     @Test
-    void aWriteTheBrokerRefusedForItsCredentialsIsRecordedOnTheCapabilityLedger() {
+    void aWriteTheBrokerRefusedForItsCredentialsIsRecordedOnTheWriteEvidence() {
         document = fullDocument();
         doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.CREDENTIALS_REJECTED, "403"))
                 .when(ops)

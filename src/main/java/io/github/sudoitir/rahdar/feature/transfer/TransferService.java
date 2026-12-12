@@ -52,11 +52,11 @@ import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFi
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceInput;
 import io.github.sudoitir.rahdar.platform.broker.TransferStaging;
 import io.github.sudoitir.rahdar.platform.broker.TransferStaging.TransferSource;
-import io.github.sudoitir.rahdar.platform.clusters.CapabilityLedger;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ServingNodes;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
+import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
 import java.nio.charset.StandardCharsets;
@@ -104,7 +104,7 @@ public class TransferService {
     private final TransferRunner runner;
     private final TransferNodes nodes;
     private final ClusterDirectory directory;
-    private final CapabilityLedger capabilities;
+    private final WriteEvidence capabilities;
     private final QueueLocator locator;
     private final ClusterAccessGuard access;
     private final PermissionResolver permissions;

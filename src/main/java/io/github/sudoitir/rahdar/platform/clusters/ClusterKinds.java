@@ -179,6 +179,16 @@ public class ClusterKinds {
         return views;
     }
 
+    /** The extensions the cluster's system declares that a feature can require, such as {@code dead-letters}. */
+    public Set<String> extensionsOf(UUID clusterId) {
+        Set<String> out = new java.util.HashSet<>();
+        if (extensions.forCluster(clusterId, DeadLetterDestinations.class).isPresent()
+                || extensions.forCluster(clusterId, DeadLetterTopics.class).isPresent()) {
+            out.add("dead-letters");
+        }
+        return out;
+    }
+
     /** The id of the system the cluster runs. */
     public String systemId(UUID clusterId) {
         return systems.idOf(clusterId);

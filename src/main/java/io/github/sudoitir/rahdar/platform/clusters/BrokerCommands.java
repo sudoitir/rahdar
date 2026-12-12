@@ -70,7 +70,7 @@ public class BrokerCommands {
     private final ActorResolver actorResolver;
     private final SettingsService settings;
     private final ClusterAccessGuard clusterAccess;
-    private final CapabilityLedger capabilities;
+    private final WriteEvidence capabilities;
     private final BrokerGateway gateway;
 
     /** What one node's attempt does; returns the state the node reached. */
