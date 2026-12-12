@@ -19,7 +19,7 @@ anything destructive, and an approval gate that holds people and assistants alik
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/sudoitir/rahdar/badge)](https://scorecard.dev/viewer/?uri=github.com/sudoitir/rahdar)
 [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/sudoitir/rahdar)
-[![sudoitir/rahdar MCP server](https://glama.ai/mcp/servers/sudoitir/rahdar/badges/score.svg)](https://glama.ai/mcp/servers/sudoitir/rahdar)
+[![Rahdar MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/sudoitir/rahdar/badges/score.svg)](https://glama.ai/mcp/servers/sudoitir/rahdar)
 
 </div>
 
