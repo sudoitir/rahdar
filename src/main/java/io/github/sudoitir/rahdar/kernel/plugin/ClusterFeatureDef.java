@@ -54,10 +54,32 @@ public record ClusterFeatureDef(String id, String label, String group, Access ac
     }
 
     public ClusterFeatureDef {
-        if (id == null || !id.matches("[a-z][a-z0-9]*([.-][a-z0-9]+)*")) {
+        if (!isFeatureId(id)) {
             throw new IllegalArgumentException("A cluster feature id is dotted lower-case: " + id);
         }
         requires = List.copyOf(requires == null ? List.of() : requires);
+    }
+
+    /** Lower-case words of letters and digits, the first starting with a letter, joined by single dots or hyphens. */
+    static boolean isFeatureId(String id) {
+        if (id == null || id.isEmpty() || !Character.isLowerCase(id.charAt(0)) || id.charAt(0) > 'z') {
+            return false;
+        }
+        boolean wordStart = false;
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (c == '.' || c == '-') {
+                if (wordStart) {
+                    return false;
+                }
+                wordStart = true;
+            } else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+                wordStart = false;
+            } else {
+                return false;
+            }
+        }
+        return !wordStart;
     }
 
     public static Requirement onSystem(String system) {
