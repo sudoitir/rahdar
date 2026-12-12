@@ -111,12 +111,12 @@ class KafkaTopicLifecycleApiTest {
         CallToolResult mcpPreview = tools.kafkaDeleteTopic(CLUSTER.toString(), "orders", null, null, null, null, null);
 
         assertThat(httpPreview.groups()).containsExactly("billing");
-        assertThat(httpPreview.note()).contains("does not erase");
+        assertThat(httpPreview.note()).contains("also deletes those groups");
         assertThat(httpPreview.estimate()).isEqualTo(4);
         assertThat(mcpPreview.isError()).isNotEqualTo(Boolean.TRUE);
         assertThat(mcpPreview.toString())
                 .contains("billing")
-                .contains("does not erase")
+                .contains("also deletes those groups")
                 .doesNotContain(SECRET);
         assertThat(httpPreview.toString()).doesNotContain(SECRET);
         verify(operations, never()).execute(any(), any(), any(), any());
@@ -267,13 +267,17 @@ class KafkaTopicLifecycleApiTest {
     private static Preview deletePreview(long records, String etag, String... groups) {
         List<AttributeChange> diff = new ArrayList<>();
         diff.add(new AttributeChange(KafkaKinds.PARTITIONS, Optional.of(6L), Optional.empty()));
-        diff.add(new AttributeChange(
-                KafkaKinds.NOTE,
-                Optional.empty(),
-                Optional.of("Deleting this topic does not erase those groups' offsets.")));
+        diff.add(
+                new AttributeChange(
+                        KafkaKinds.NOTE,
+                        Optional.empty(),
+                        Optional.of(
+                                "Deleting this topic also deletes those groups' committed offsets; a group that reads a topic of this name again starts from its reset policy.")));
         for (String group : groups) {
             diff.add(new AttributeChange(
-                    KafkaKinds.OFFSETS_KEPT + group, Optional.empty(), Optional.of("offsets remain")));
+                    KafkaKinds.OFFSETS_DELETED + group,
+                    Optional.empty(),
+                    Optional.of("offsets deleted with the topic")));
         }
         return new Preview(
                 diff,

@@ -335,8 +335,8 @@ public class KafkaTopicLifecycle {
         String note = "";
         Long current = null;
         for (AttributeChange change : preview.diff()) {
-            if (change.key().startsWith(KafkaKinds.OFFSETS_KEPT)) {
-                groups.add(change.key().substring(KafkaKinds.OFFSETS_KEPT.length()));
+            if (change.key().startsWith(KafkaKinds.OFFSETS_DELETED)) {
+                groups.add(change.key().substring(KafkaKinds.OFFSETS_DELETED.length()));
             } else if (KafkaKinds.NOTE.equals(change.key())) {
                 note = String.valueOf(change.after().orElse(""));
             } else if (KafkaKinds.PARTITIONS.equals(change.key())

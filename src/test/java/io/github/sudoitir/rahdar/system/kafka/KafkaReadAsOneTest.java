@@ -72,7 +72,7 @@ class KafkaReadAsOneTest {
             assertThat(node.nodeName()).isEqualTo("whole cluster");
             assertThat(node.error())
                     .contains("billing")
-                    .contains("does not erase")
+                    .contains("also deletes those groups")
                     .contains("About 4 records");
         });
     }
@@ -208,7 +208,7 @@ class KafkaReadAsOneTest {
                 "orders",
                 "etag-1",
                 "fp-1",
-                "Deleting this topic does not erase those groups' offsets.",
+                "Deleting this topic also deletes those groups' committed offsets; a group that reads a topic of this name again starts from its reset policy.",
                 List.of("billing"),
                 4L,
                 "estimate",
@@ -224,7 +224,7 @@ class KafkaReadAsOneTest {
                 "orders",
                 "etag-1",
                 "fp-1",
-                "Deleting this topic does not erase those groups' offsets.",
+                "Deleting this topic also deletes those groups' committed offsets; a group that reads a topic of this name again starts from its reset policy.",
                 List.of(),
                 null,
                 "unavailable",
