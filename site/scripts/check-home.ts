@@ -17,7 +17,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SITE = resolve(HERE, '..');
 const SRC = join(SITE, 'src');
 const HOME = join(SRC, '.vitepress/theme/home');
-const ALLOWED = [/rahdar\.dev/, /github\.com\/sudoitir/, /raw\.githubusercontent\.com\/sudoitir/, /localhost:8080/];
+// Anchored at the start, so an allowed name in another URL's path or query (https://evil.example/?rahdar.dev) is not allowed.
+const ALLOWED = [
+  /^(https?:)?\/\/rahdar\.dev(\/|$)/,
+  /^(https?:)?\/\/github\.com\/sudoitir\//,
+  /^(https?:)?\/\/raw\.githubusercontent\.com\/sudoitir\//,
+  /^(https?:)?\/\/localhost:8080(\/|$)/,
+];
 
 const content = await import(join(HOME, 'content.ts'));
 const { QUICKSTART } = await import(join(HOME, 'quickstart.ts'));

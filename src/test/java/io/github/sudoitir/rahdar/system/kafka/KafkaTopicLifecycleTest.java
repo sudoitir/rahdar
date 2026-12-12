@@ -107,7 +107,7 @@ class KafkaTopicLifecycleTest {
         assertThat(preview.groups()).containsExactly("billing", "search");
         assertThat(preview.estimate()).isEqualTo(120);
         assertThat(preview.accuracy()).isEqualTo("estimate");
-        assertThat(preview.note()).contains("does not erase");
+        assertThat(preview.note()).contains("also deletes those groups");
         assertThat(preview.toString()).doesNotContain(SECRET);
         verify(operations, never()).execute(any(), any(), any(), any());
     }
@@ -244,13 +244,17 @@ class KafkaTopicLifecycleTest {
     private static Preview deletePreview(long records, String etag, String... groups) {
         List<AttributeChange> diff = new java.util.ArrayList<>();
         diff.add(new AttributeChange(KafkaKinds.PARTITIONS, Optional.of(6L), Optional.empty()));
-        diff.add(new AttributeChange(
-                KafkaKinds.NOTE,
-                Optional.empty(),
-                Optional.of("Deleting this topic does not erase those groups' offsets.")));
+        diff.add(
+                new AttributeChange(
+                        KafkaKinds.NOTE,
+                        Optional.empty(),
+                        Optional.of(
+                                "Deleting this topic also deletes those groups' committed offsets; a group that reads a topic of this name again starts from its reset policy.")));
         for (String group : groups) {
             diff.add(new AttributeChange(
-                    KafkaKinds.OFFSETS_KEPT + group, Optional.empty(), Optional.of("offsets remain")));
+                    KafkaKinds.OFFSETS_DELETED + group,
+                    Optional.empty(),
+                    Optional.of("offsets deleted with the topic")));
         }
         return new Preview(
                 diff,

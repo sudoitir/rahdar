@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtOriginProblems } from './built-origins.ts';
+import { hasBlogCsp } from './blog-csp.ts';
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), '../src/.vitepress/dist');
 const ALLOWED = /^https:\/\/rahdar\.dev(\/|$)/;
@@ -28,9 +29,10 @@ async function pages(dir: string): Promise<string[]> {
 let checked = 0;
 for (const file of (await Promise.all(['blog', 'fa/blog', 'zh/blog'].map((d) => pages(join(DIST, d))))).flat()) {
   checked++;
-  for (const problem of builtOriginProblems(await readFile(file, 'utf8'), ALLOWED)) {
-    problems.push(file.replace(DIST + '/', '') + ': ' + problem);
-  }
+  const html = await readFile(file, 'utf8');
+  const name = file.replace(DIST + '/', '');
+  for (const problem of builtOriginProblems(html, ALLOWED)) problems.push(name + ': ' + problem);
+  if (!hasBlogCsp(html)) problems.push(name + ': no Content-Security-Policy meta with the blog policy (ADR-0256)');
 }
 
 if (checked === 0) problems.push('no built blog page found under ' + DIST);
