@@ -17,6 +17,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { ClusterViewNav } from './ClusterViewNav.tsx';
 import { CommandPalette } from './CommandPalette.tsx';
 import { FreshnessBar } from './FreshnessBar.tsx';
+import { UpdateChip } from '../updates/UpdateChip.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { EstateNav } from './EstateNav.tsx';
 import { NavToggle } from './NavToggle.tsx';
@@ -169,6 +170,8 @@ export function RootLayout() {
             {header.map(({ id, Component }) => (
               <Component key={id} />
             ))}
+            {/* Beside the product it is about. The start column is as wide whether or not it shows, so nothing moves. */}
+            <UpdateChip />
           </div>
           {/* A visible way into the palette: a shortcut nobody can see is one nobody finds. */}
           <div className={styles.headerCentre}>
