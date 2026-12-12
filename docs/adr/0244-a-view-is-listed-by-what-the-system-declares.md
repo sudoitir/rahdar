@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-12-05
 - **Deciders**: maintainers
+- **Amended by**: [ADR-0258](0258-a-clusters-features-come-from-one-ledger.md) (`views` is replaced by the feature ledger)
 - **Change**: `openspec/changes/46-kafka-dead-letters-transfer-bulk-tail`
 - **Amends**: [ADR-0222](0222-a-view-is-listed-only-where-its-system-has-what-it-shows.md) (a system-only view is no longer the only way to be listed)
 

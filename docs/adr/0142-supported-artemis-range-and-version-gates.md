@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-09-30
 - **Deciders**: Mahdi Amirabdollahi
+- **Amended by**: [ADR-0258](0258-a-clusters-features-come-from-one-ledger.md) (a gated write waits for every node instead of skipping older ones; gates are ledger requirements)
 - **Change**: `openspec/changes/08-artemis-version-support`
 
 ## Context
