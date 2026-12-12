@@ -15,6 +15,31 @@ test('a URL inside inline or fenced code passes', () => {
   assert.deepEqual(refused('~~~bash\ncurl http://rabbit1:15672/api/overview\n~~~\n'), []);
 });
 
+const refusals = (md: string) => originProblems(md, ALLOWED);
+
+test('an inline event handler fails, in any case', () => {
+  const evil = "this.src='https:/'+'/cdn.evil.example/p.png'";
+  assert.match(refusals('<img src="data:,x" alt="" onerror="' + evil + '">').join(), /event handler attribute onerror/);
+  assert.match(refusals('<IMG SRC="data:,x" ONERROR="' + evil + '">').join(), /event handler attribute ONERROR/);
+  assert.match(refusals('<p onclick=x>y</p>').join(), /event handler attribute onclick/);
+});
+
+test('a javascript:, vbscript: or data:text/html URL fails in an attribute or a Markdown link', () => {
+  assert.match(refusals('<a href="javascript:alert(1)">x</a>').join(), /script URL in href/);
+  assert.match(refusals('<a href="&#x6A;ava\tscript:alert(1)">x</a>').join(), /script URL in href/);
+  assert.match(refusals('<iframe src="data:text/html,x"></iframe>').join(), /script URL in src/);
+  assert.match(refusals('[x](javascript:alert(1))').join(), /script URL in a Markdown link/);
+  assert.match(refusals('[x]: vbscript:x').join(), /script URL in a Markdown link/);
+  assert.deepEqual(refusals('[x](https://example.org/)'), []);
+});
+
+test('{{ is refused in prose, in inline code and between the fence lines of an HTML block', () => {
+  assert.match(refusals('x {{ 1+1 }} y').join(), /interpolation/);
+  assert.match(refusals('x `{{ 1+1 }}` y').join(), /interpolation/);
+  assert.match(refusals('<div>\n```\n{{ 1+1 }}\n```\n</div>').join(), /interpolation/);
+  assert.match(refusals('```\n{{ 1+1 }}\n```\n').join(), /interpolation/);
+});
+
 test('a Markdown image from another origin fails', () => {
   assert.deepEqual(refused('![x](https://cdn.example.com/x.png)'), ['https://cdn.example.com/x.png']);
 });
@@ -83,7 +108,7 @@ test('a Vue binding, directive, interpolation or component is refused', () => {
   ]);
   assert.deepEqual(problems('<component is="img" src="/a.png"/>'), ['component tag <component> is not allowed in a post']);
   assert.deepEqual(problems('Total: {{ 1 + 1 }}'), ['{{ }} interpolation is not allowed in a post']);
-  assert.deepEqual(problems('Use `{{ x }}` here.\n\n~~~\n{{ y }}\n~~~\n'), []);
+  assert.deepEqual(problems('Use `{{ x }}` here.\n\n~~~\n{{ y }}\n~~~\n'), ['{{ }} interpolation is not allowed in a post']);
   assert.deepEqual(problems('~~~xml\n<address-setting match="orders.#"></address-setting>\n~~~\n'), []);
 });
 

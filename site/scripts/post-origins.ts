@@ -17,6 +17,12 @@
  * this check nor the rendered page shows it, so a Vue binding or directive (`:src`, `@click`, `#slot`, `v-html`),
  * an interpolation or a capitalised (component) tag outside code, and a Vue built-in tag, are refused too. A
  * capitalised tag in a code sample (`<groupId>`) is only text, and a component could load nothing without a binding.
+ *
+ * Script can run without a `<script>` element: an inline event handler (`onerror="…"`), or a `javascript:`,
+ * `vbscript:` or `data:text/html` URL in an attribute or a Markdown link. A post needs none of them, so they are
+ * refused. VitePress compiles `{{ }}` as a Vue expression wherever it is not in a fenced block, and also inside
+ * inline code and between the fence lines of an HTML block, so a post may not contain `{{` at all.
+ * `foreignOrigins` cannot see a URL built at run time; the Content-Security-Policy of ADR-0256 is the backstop.
  */
 const URL_IN = /(?:https?:)?\/\/[^\s"'`)<>]+/g;
 
@@ -41,6 +47,17 @@ function htmlTagUrls(text: string): string[] {
   for (const tag of text.matchAll(HTML_TAG)) for (const m of tag[0].matchAll(URL_IN)) out.push(m[0]);
   return out;
 }
+
+/** A URL as a browser reads it for its scheme: character references decoded, whitespace and controls dropped. */
+function decodeRefs(value: string): string {
+  return value
+    .replace(/&#(\d+);?/g, (_, d: string) => String.fromCodePoint(Math.min(Number(d), 0x10ffff)))
+    .replace(/&#[xX]([0-9a-fA-F]+);?/g, (_, h: string) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+    .replace(/&colon;?/g, ':')
+    .replace(/&(?:Tab|NewLine);?/g, '');
+}
+const schemeOf = (value: string): string => decodeRefs(value).replace(/[\s\u0000-\u001f]/g, '').toLowerCase();
+const SCRIPT_URL = /^(?:javascript|vbscript|data:text\/html)/;
 
 /** The text without fenced code and inline code. */
 function withoutCode(text: string): string {
@@ -72,7 +89,9 @@ export function rawHtmlRefusals(text: string): string[] {
     for (const attr of tag.slice(written.length + 1).matchAll(ATTR)) {
       const key = attr[1].toLowerCase();
       if (/^[:@#]|^v-/.test(key)) found.add('Vue binding or directive ' + attr[1]);
+      else if (key.startsWith('on')) found.add('event handler attribute ' + attr[1]);
       else if (key.endsWith('style')) found.add('style attribute');
+      if (SCRIPT_URL.test(schemeOf(attr[2] ?? attr[3] ?? attr[4] ?? ''))) found.add('script URL in ' + attr[1]);
     }
   }
   const prose = withoutCode(text);
@@ -80,7 +99,9 @@ export function rawHtmlRefusals(text: string): string[] {
     const written = /^<([A-Za-z][A-Za-z0-9-]*)/.exec(tag)![1];
     if (/[A-Z]/.test(written) && !SVG_TAGS.has(written.toLowerCase())) found.add('component tag <' + written + '>');
   }
-  if (/\{\{/.test(prose)) found.add('{{ }} interpolation');
+  if (text.includes('{{')) found.add('{{ }} interpolation');
+  if (/(?:\]\(|^[ ]{0,3}\[[^\]]*\]:)\s*<?\s*(?:javascript|vbscript|data:text\/html)/im.test(decodeRefs(prose)))
+    found.add('script URL in a Markdown link');
   return [...found];
 }
 
