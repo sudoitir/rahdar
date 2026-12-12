@@ -111,7 +111,7 @@ function preview(over: Partial<TopicPreview> = {}): TopicPreview {
     name: 'orders',
     etag: 'etag-1',
     fingerprint: 'fp-1',
-    note: "Deleting this topic does not erase those groups' offsets.",
+    note: "Deleting this topic also deletes those groups' committed offsets.",
     groups: ['billing'],
     estimate: 4,
     accuracy: 'estimate',
@@ -179,9 +179,9 @@ describe('topic delete and partition increase', () => {
     scheme(color);
     renderWithProviders(<TopicMenu action="delete" />);
     await open(/Delete topic/);
-    expect(await screen.findByText(/does not erase/)).toBeInTheDocument();
+    expect(await screen.findByText(/also deletes those groups/)).toBeInTheDocument();
     expect(screen.getByText(/Groups that still have offsets: billing/)).toBeInTheDocument();
-    expect(screen.getByText(/Their offsets are not erased/)).toBeInTheDocument();
+    expect(screen.getByText(/Kafka deletes their committed offsets with the topic/)).toBeInTheDocument();
     expect(screen.getByText(/About 4 records \(estimate\)/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Delete orders, about 4 records/ })).toBeInTheDocument();
   });

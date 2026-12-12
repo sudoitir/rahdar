@@ -28,8 +28,9 @@ partition and the lag between them, then the members with their client ids, host
 not committed to, or one the account may not read, has no lag to add. The figure is then shown as
 **≈ 12 400** with "estimate" in its accessible name; open it to read the reason and, where the system has a
 breakdown, **Show partitions**, which lists the partitions slowest first with the age of the sample. A lag that
-cannot be read at all is shown as **Unavailable**, with its reason, and never as 0. A topic that was deleted
-while the group still holds offsets for it is called gone.
+cannot be read at all is shown as **Unavailable**, with its reason, and never as 0. Kafka deletes a group's
+committed offsets for a topic when the topic is deleted; until every broker has the change, the group's page
+shows them as last committed, under a note that the topic was deleted.
 
 ### Reset offsets
 

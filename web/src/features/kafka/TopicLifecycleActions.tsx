@@ -33,7 +33,7 @@ export function PreviewWords({ planned }: Readonly<{ planned: TopicPreview }>) {
       <Text size="sm">
         {planned.groups.length === 0
           ? 'No group has offsets on this topic.'
-          : `Groups that still have offsets: ${planned.groups.join(', ')}. Their offsets are not erased.`}
+          : `Groups that still have offsets: ${planned.groups.join(', ')}. Kafka deletes their committed offsets with the topic: if it is created again, each group starts from its reset policy (auto.offset.reset).`}
       </Text>
       <Text size="sm">{count}</Text>
       {planned.overCap ? (
