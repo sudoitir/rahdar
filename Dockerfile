@@ -29,7 +29,7 @@ RUN mvn -q -B clean package -DskipTests
 # - apt is upgraded first with retries off, so a cached layer cannot keep a vulnerable apt.
 # - resolute-security is enabled because the release pocket lacks some fixes (libbrotli1).
 # - Pebble ships outside any package and Rahdar never runs it, so it goes with its Go runtime.
-FROM eclipse-temurin:25-jre-resolute@sha256:480ef64e4540d45b0301e8afb7873bd3fa61ce93c5f66273eb569420718f38e2 AS runtime
+FROM eclipse-temurin:25-jre-resolute@sha256:1e7c7628a7039379d9c207e91f9532e13cfae43482c2f5c82b6efc901a0d853f AS runtime
 RUN groupadd -r rahdar && useradd -r -g rahdar rahdar \
     && printf '%s\n' \
         'deb http://archive.ubuntu.com/ubuntu resolute-updates main universe' \
