@@ -1,6 +1,7 @@
 /** The rendered-HTML cases of the post-build origin check (ADR-0255). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { BLOG_CSP, hasBlogCsp } from './blog-csp.ts';
 import { builtOriginProblems } from './built-origins.ts';
 
 const ALLOWED = /^https:\/\/rahdar\.dev(\/|$)/;
@@ -55,4 +56,14 @@ test('a foreign link, a relative src and an allowed origin pass', () => {
   assert.deepEqual(problems('<img src="/assets/x.webp">'), []);
   assert.deepEqual(problems('<img src="https://rahdar.dev/x.webp">'), []);
   assert.deepEqual(problems('<style>.a{background:url(/x.png)}</style>'), []);
+});
+
+test('a built blog page needs the Content-Security-Policy meta, with the exact policy', () => {
+  const meta = (content: string) => '<head><meta http-equiv="Content-Security-Policy" content="' + content + '"></head>';
+  assert.equal(hasBlogCsp(meta(BLOG_CSP)), true);
+  assert.equal(hasBlogCsp(meta(BLOG_CSP.replace(/'/g, '&#39;'))), true);
+  assert.equal(hasBlogCsp('<head><title>x</title></head>'), false);
+  assert.equal(hasBlogCsp(meta("default-src *")), false);
+  assert.equal(hasBlogCsp(meta(BLOG_CSP.replace("script-src 'self' 'unsafe-inline'", 'script-src *'))), false);
+  assert.equal(hasBlogCsp('<meta name="Content-Security-Policy" content="' + BLOG_CSP + '">'), false);
 });

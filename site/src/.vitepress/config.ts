@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContentLoader, defineConfig, type DefaultTheme, type HeadConfig, type PageData } from 'vitepress';
+import { BLOG_CSP } from '../../scripts/blog-csp.ts';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { meta as homeMeta } from './theme/home/content.ts';
 
@@ -381,7 +382,11 @@ export default defineConfig({
   transformHead({ pageData, siteConfig, title, description }) {
     // Hosts answer an unknown path with this page; it must never be indexed in place of one.
     if (pageData.isNotFound) return [['meta', { name: 'robots', content: 'noindex' }]];
-    const head = seoHead(pageData, title, description, siteConfig.srcDir);
+    const seo = seoHead(pageData, title, description, siteConfig.srcDir);
+    // A blog page loads nothing from another origin whatever its Markdown says (ADR-0256).
+    const head: HeadConfig[] = withoutLocale(pageData.relativePath).startsWith('blog/')
+      ? [['meta', { 'http-equiv': 'Content-Security-Policy', content: BLOG_CSP }], ...seo]
+      : seo;
     if (pageData.frontmatter.layout !== 'road') return head;
     const dir = join(siteConfig.outDir, 'assets');
     const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
