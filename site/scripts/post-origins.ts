@@ -102,10 +102,11 @@ function urlCandidates(key: string, value: string): string[] {
 function htmlTagUrls(text: string): string[] {
   const out: string[] = [];
   for (const [tag] of text.matchAll(HTML_TAG)) {
-    for (const m of tag.matchAll(URL_IN)) out.push(m[0]);
+    // Resolved like the attribute values below, so one URL is reported once, in one form.
+    for (const m of tag.matchAll(URL_IN)) out.push(foreignUrl(m[0]) ?? m[0]);
     for (const attr of tag.matchAll(ATTR)) {
       for (const c of urlCandidates(attr[1].toLowerCase(), attr[2] ?? attr[3] ?? attr[4] ?? '')) {
-        const u = c.includes('/') && /^(?:https?:)?\/\//.test(c) ? null : foreignUrl(c);
+        const u = foreignUrl(c);
         if (u) out.push(u);
       }
     }
@@ -135,7 +136,7 @@ function withoutLinksAndCode(text: string): string {
 
 /** The foreign URLs a post would load, each once, in the order found. */
 export function foreignOrigins(text: string, allowed: RegExp[]): string[] {
-  const found = [...htmlTagUrls(text), ...[...withoutLinksAndCode(text).matchAll(URL_IN)].map((m) => m[0])];
+  const found = [...htmlTagUrls(text), ...[...withoutLinksAndCode(text).matchAll(URL_IN)].map((m) => foreignUrl(m[0]) ?? m[0])];
   return [...new Set(found.filter((u) => /^(?:(?:https?|wss?|ftp):)?\/\//.test(u) && !allowed.some((a) => a.test(u))))];
 }
 

@@ -44,6 +44,11 @@ the HTML sees the URL. The site is static hosting with no control over response 
    page and a hash per page would need a build step this site does not have. The policy therefore limits where
    loads go, not whether inline script runs.
 
+6. **A move into or out of the blog is a full page load.** A meta policy governs only the document that was loaded
+   with it, and VitePress moves between pages inside one document, so a blog page reached by a click from a guide
+   would otherwise run without its policy. The theme's `router.onBeforeRouteChange` (`site/src/.vitepress/theme/index.ts`)
+   loads the target page in full whenever the move crosses the blog's boundary.
+
 ## Consequences
 
 - A request to another origin from a blog page is blocked by the browser, also one no check foresaw, with one

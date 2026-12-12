@@ -69,7 +69,7 @@ test('raw HTML in an HTML block that contains fence lines fails', () => {
 });
 
 test('srcset, a protocol-relative URL and a script fail', () => {
-  assert.deepEqual(refused('<img srcset="//cdn.example.com/a.png 2x">'), ['//cdn.example.com/a.png']);
+  assert.deepEqual(refused('<img srcset="//cdn.example.com/a.png 2x">'), ['https://cdn.example.com/a.png']);
   assert.deepEqual(refused('<script src="https://evil.example/x.js"></script>'), ['https://evil.example/x.js']);
 });
 
