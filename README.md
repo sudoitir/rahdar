@@ -323,6 +323,13 @@ API and the Java client reach Maven Central when a maintainer publishes that rel
 
 Pin a version tag for an install that must not move. A release's breaking changes are listed at the top of its notes.
 
+## Upgrading
+
+Read the notes of every release you skip, back up the database, then start the new version: Rahdar upgrades its
+database in place, and an HA install replaces its replicas one at a time. The
+[upgrade guide](https://rahdar.dev/guide/upgrading) has the steps for compose, HA and the jar. Admins see a newer
+release in the console's top bar; their browser checks GitHub once a day, and the server never does.
+
 ## Licence
 
 [Apache-2.0](LICENSE), the same licence as Artemis and Kafka themselves.
