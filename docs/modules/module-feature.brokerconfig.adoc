@@ -24,7 +24,7 @@ _Others_
 * `i.g.s.r.f.b.ConfigReader`
 |Bean references
 |* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
-* `i.g.s.r.p.c.CapabilityLedger` (in Clusters)
+* `i.g.s.r.p.c.WriteEvidence` (in Clusters)
 * `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)

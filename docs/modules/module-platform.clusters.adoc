@@ -10,15 +10,16 @@
 
 _Services_
 
-* `i.g.s.r.p.c.CapabilityLedger`
 * `i.g.s.r.p.c.ClusterService`
 * `i.g.s.r.p.c.EnvironmentService`
 * `i.g.s.r.p.c.TopologyGraphService`
+* `i.g.s.r.p.c.WriteEvidence`
 
 _Event listeners_
 
 * `i.g.s.r.p.c.CapabilityAssessments`
 * `i.g.s.r.p.c.ClusterEnvironmentIndex`
+* `i.g.s.r.p.c.ClusterFeatureService`
 * `i.g.s.r.p.c.ClusterOwnership`
 
 _Others_
@@ -49,6 +50,8 @@ _Others_
 * `i.g.s.r.p.b.BrokerNotifications` (in Broker connectivity)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)
 * `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
+* `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.p.b.BrokerSystems` (in Broker connectivity)
 * `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
 * `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
@@ -65,6 +68,9 @@ _Others_
 * `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.k.r.BusResumed` 
 * `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.p.c.ClusterDutyAcquired` 
+* `i.g.s.r.p.c.ClusterDutyReleased` 
 * `i.g.s.r.k.r.DrainStarted` 
 * `i.g.s.r.p.c.ClusterRegistered` 
 * `i.g.s.r.k.r.ReplicaSignal` 
