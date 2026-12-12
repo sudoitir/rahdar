@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { http, HttpResponse, delay } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRoute } from '@tanstack/react-router';
@@ -165,9 +165,14 @@ describe('the Updates tab', () => {
 
   it('is busy while it checks, cannot be pressed twice, and announces the outcome', async () => {
     let answer = [release('2026.12.1')];
+    // The pressed check is held open until the test has pressed the busy button, however slow the runner.
+    let releaseHeld: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      releaseHeld = resolve;
+    });
     const calls = serve({
       site: async () => {
-        await delay(60);
+        if (calls.site > 1) await held;
         return HttpResponse.json({ schema: 1, releases: answer });
       },
     });
@@ -185,6 +190,7 @@ describe('the Updates tab', () => {
     expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(busy).toHaveAttribute('aria-disabled', 'true');
     await user.click(busy);
+    releaseHeld();
 
     expect(await screen.findByText('Checked: 2 newer releases out.')).toBeInTheDocument();
     expect(calls.site).toBe(2);
