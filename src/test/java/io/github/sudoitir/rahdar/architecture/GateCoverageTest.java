@@ -69,6 +69,10 @@ class GateCoverageTest extends PostgresIntegrationTest {
     /** Mutating endpoints of the catalogue's services that are not gated, and why (design decision 9). */
     private static final Map<String, String> UNGATED = Map.ofEntries(
             Map.entry(
+                    "platform.clusters.web.ClusterController.resetWriteEvidence",
+                    "forgets a recorded refusal so the next write is tried and the broker decides; it changes nothing on the"
+                            + " broker, needs cluster:write and is audited"),
+            Map.entry(
                     "feature.apitokens.web.TokensController.revoke",
                     "revoking one's own token only takes access away from oneself; token.revoke-any gates another's"),
             Map.entry(

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen } from '@testing-library/react';
 
+import { ledger } from '../../test/features.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
@@ -18,7 +19,15 @@ const { ClusterLanding } = await import('./ClusterLanding.tsx');
 function cluster(system: { id: string; name: string }, kinds: unknown[]) {
   server.use(
     manifestHandler([]),
-    http.get('*/api/v1/clusters/c1', () => HttpResponse.json({ id: 'c1', name: 'c1', system, kinds })),
+    http.get('*/api/v1/clusters/c1', () =>
+      HttpResponse.json({
+        id: 'c1',
+        name: 'c1',
+        system,
+        kinds,
+        features: ledger({}, {}, system.id as 'artemis' | 'kafka' | 'rabbitmq'),
+      }),
+    ),
   );
 }
 
