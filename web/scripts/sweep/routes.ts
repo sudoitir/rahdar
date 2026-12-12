@@ -158,7 +158,7 @@ const ADMIN_TABS: { tab: string; data: DataCall[] }[] = [
 ];
 
 /** A cluster's Settings sections (`settings.sections` contributions): only what is about that cluster. */
-const CLUSTER_SETTINGS_TABS = ['clusters-connection', 'clusters-capabilities', 'sql-index', 'clusters-remove'];
+const CLUSTER_SETTINGS_TABS = ['clusters-connection', 'supported-features', 'sql-index', 'clusters-remove'];
 
 /** The estate's Settings tabs: its sections (`estate.settings.sections`) and one per settings category. */
 const SETTINGS_TABS = [
@@ -403,6 +403,18 @@ export const ROUTES: RouteSpec[] = [
     forbidden: true,
     scenes: { 'clusters-connection': CONNECTION_SCENES }[tab],
   })),
+  // Supported features: only what is not available, and a search nothing matches (ADR-0258).
+  {
+    area: 'settings',
+    id: 'cluster-settings-supported-features-unavailable',
+    path: cluster('settings?tab=supported-features&filter=unavailable'),
+    forbidden: true,
+  },
+  {
+    area: 'settings',
+    id: 'cluster-settings-supported-features-none',
+    path: cluster(`settings?tab=supported-features&q=${NO_MATCH}`),
+  },
   ...SETTINGS_TABS.map((tab): RouteSpec => ({
     area: 'settings',
     id: `settings-${tab.replace(/^settings-/, '')}`,
