@@ -20,10 +20,7 @@ public final class EventsModule {
             .settingKey(EventsSettings.FLUSH)
             .streamTopic(TopicDef.data(TOPIC, null))
             .clusterFeature(ClusterFeatureDef.read(
-                    ClusterFeatureIds.EVENTS_LIVE,
-                    "Events",
-                    "activity",
-                    ClusterFeatureDef.capability("notifications")))
+                    ClusterFeatureIds.EVENTS_LIVE, "Events", "activity", ClusterFeatureDef.capability("notifications")))
             .build();
 
     private EventsModule() {}
