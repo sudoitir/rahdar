@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.routing;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
@@ -85,6 +86,7 @@ public class DivertLifecycleService {
         DivertSettings settings = extensions.require(clusterId, DivertSettings.class);
         return new Attempt.Ok<>(commands.run(Command.builder()
                 .clusterId(clusterId)
+                .feature(ClusterFeatureIds.ROUTING_MANAGE)
                 .permission(DivertKind.CREATE_DIVERT.permission())
                 // A divert copies what reaches one address into another: it needs both.
                 .resources(List.of(
@@ -201,6 +203,7 @@ public class DivertLifecycleService {
         Set<ResourceRef> ends = wholeCluster ? Set.of() : divertEnds(clusterId, name);
         return new Attempt.Ok<>(commands.run(Command.builder()
                 .clusterId(clusterId)
+                .feature(ClusterFeatureIds.ROUTING_MANAGE)
                 .permission(DivertKind.DELETE_DIVERT.permission())
                 .resources(List.copyOf(ends))
                 .auditAction(DivertKind.DELETE_DIVERT.auditName())

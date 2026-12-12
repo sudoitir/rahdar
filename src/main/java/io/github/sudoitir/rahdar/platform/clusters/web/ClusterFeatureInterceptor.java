@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters.web;
 
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,9 +25,11 @@ class ClusterFeatureInterceptor implements HandlerInterceptor {
             PathPatternParser.defaultInstance.parse(ClusterFeatureRoutes.PREFIX + "/**");
 
     private final ClusterFeatureService features;
+    private final ClusterAccessGuard access;
 
-    ClusterFeatureInterceptor(ClusterFeatureService features) {
+    ClusterFeatureInterceptor(ClusterFeatureService features, ClusterAccessGuard access) {
         this.features = features;
+        this.access = access;
     }
 
     @Override
@@ -35,7 +39,10 @@ class ClusterFeatureInterceptor implements HandlerInterceptor {
             PathPattern.PathMatchInfo match = CLUSTER.matchAndExtract(PathContainer.parsePath(path));
             UUID clusterId = clusterId(match == null ? null : match.getUriVariables());
             if (clusterId != null) {
-                features.require(clusterId, feature);
+                // Before anything is said about the cluster's state, it is hidden from a caller who may not see it,
+                // and one who may see it but not read its details is not given the reason (the ledger redacts it).
+                access.requireVisible(clusterId);
+                features.require(clusterId, feature, access.holds(clusterId, Permissions.CLUSTER_READ));
             }
         });
         return true;

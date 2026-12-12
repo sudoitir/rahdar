@@ -247,6 +247,7 @@ public class QueueLifecycleService {
         LifecycleKind kind = LifecycleKind.DELETE_SUBSCRIPTION;
         return new Attempt.Ok<>(commands.run(Command.builder()
                 .clusterId(clusterId)
+                .feature(kind.feature())
                 .permission(kind.permission())
                 .resources(List.of(ResourceRef.subscription(queueName)))
                 .auditAction(kind.auditName())
@@ -602,6 +603,7 @@ public class QueueLifecycleService {
         List<ResourceRef> resources = List.of(kind.resource(targetName));
         return new Attempt.Ok<>(commands.run(Command.builder()
                 .clusterId(clusterId)
+                .feature(kind.feature())
                 .permission(kind.permission())
                 .resources(resources)
                 .auditAction(kind.auditName())

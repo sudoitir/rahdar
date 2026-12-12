@@ -79,6 +79,8 @@ public class ClusterFeatureService {
     private final Map<UUID, Instant> lastRun = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, State>> held = new ConcurrentHashMap<>();
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
+    /** Clusters that had an event while a pass was running, so one more pass follows it. */
+    private final Set<UUID> again = ConcurrentHashMap.newKeySet();
 
     /** Every cluster feature the enabled modules declare. */
     List<ClusterFeatureDef> definitions() {
@@ -103,6 +105,14 @@ public class ClusterFeatureService {
      * not found when it cannot exist on the system. Unknown passes, and so does a feature nobody declared.
      */
     public void require(UUID clusterId, String featureId) {
+        require(clusterId, featureId, true);
+    }
+
+    /**
+     * As {@link #require(UUID, String)}; a caller who may not see the cluster's details ({@code detailed} false) is told
+     * that the feature is unavailable, without the reason, which is what the ledger shows such a caller too.
+     */
+    public void require(UUID clusterId, String featureId, boolean detailed) {
         Optional<Entry> entry = current(clusterId).entry(featureId);
         if (entry.isEmpty()) {
             return;
@@ -113,7 +123,8 @@ public class ClusterFeatureService {
         }
         if (e.state() == State.UNAVAILABLE) {
             throw new ConflictException(
-                    "feature-unavailable", e.label() + " is not available on this cluster. " + e.reason());
+                    "feature-unavailable",
+                    e.label() + " is not available on this cluster." + (detailed ? " " + e.reason() : ""));
         }
     }
 
@@ -127,7 +138,14 @@ public class ClusterFeatureService {
 
     /** Assesses the cluster and stores the result, if this replica owns it and no other pass is running. */
     public void assess(UUID clusterId, Cause cause) {
-        if (!ownership.owns(clusterId) || !running.add(clusterId)) {
+        if (!ownership.owns(clusterId)) {
+            return;
+        }
+        if (!running.add(clusterId)) {
+            // An assessment is under way, and what it reads may predate this event: run once more when it ends.
+            if (cause != Cause.PERIODIC) {
+                again.add(clusterId);
+            }
             return;
         }
         try {
@@ -157,6 +175,9 @@ public class ClusterFeatureService {
             }
         } finally {
             running.remove(clusterId);
+            if (again.remove(clusterId)) {
+                assess(clusterId, Cause.EVENT);
+            }
         }
     }
 

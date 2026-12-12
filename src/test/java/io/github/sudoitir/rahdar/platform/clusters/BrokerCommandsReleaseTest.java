@@ -36,7 +36,8 @@ class BrokerCommandsReleaseTest {
             mock(SettingsService.class),
             mock(ClusterAccessGuard.class),
             mock(WriteEvidence.class),
-            gateway);
+            gateway,
+            mock(ClusterFeatureService.class));
 
     private static ClusterNode node(String name, String version) {
         ClusterNode n = mock(ClusterNode.class);

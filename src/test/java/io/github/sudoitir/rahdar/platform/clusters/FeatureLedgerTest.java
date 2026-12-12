@@ -155,11 +155,12 @@ class FeatureLedgerTest {
     }
 
     @Test
-    void resourceClassesAreNotClaimedBeforeKindsAreRead() {
+    void resourceClassesAreUnknownNotUnavailableBeforeKindsAreRead() {
         Facts unread = new Facts("kafka", "Kafka", false, Set.of(), Set.of(), Set.of(), Map.of(), List.of());
         ClusterFeatureDef def = ClusterFeatureDef.read(
                 "resources.connections", "Connections", "g", new Requirement.HasResourceClass("CONNECTION"));
-        assertThat(one(def, unread).state()).isEqualTo(State.UNAVAILABLE);
+        // Not read yet is not "cannot": the screen shows it, and a request for it passes.
+        assertThat(one(def, unread).state()).isEqualTo(State.UNKNOWN);
         assertThat(one(def, kafka(Map.of(), List.of())).state()).isEqualTo(State.NOT_APPLICABLE);
         assertThat(one(def, artemis(Map.of(), List.of())).state()).isEqualTo(State.AVAILABLE);
     }

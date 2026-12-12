@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.resources.ConnectionOperations.Connecti
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
@@ -223,6 +224,7 @@ public class ConnectionControlService {
         String subject = requireId(kind, address);
         LifecycleOutcome outcome = commands.run(Command.builder()
                 .clusterId(clusterId)
+                .feature(ClusterFeatureIds.CONNECTIONS_CLOSE)
                 .permission(kind.permission())
                 .auditAction(kind.auditName())
                 .targetType(kind.targetType())

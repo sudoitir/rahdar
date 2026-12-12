@@ -106,6 +106,24 @@ class ClusterFeatureServiceTest {
     }
 
     @Test
+    void anEventThatArrivesDuringAPassRunsOneMorePassWhenItEnds() {
+        storedLedger(State.AVAILABLE, false);
+        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        when(facts.live(cluster)).thenAnswer(call -> {
+            if (reads.getAndIncrement() == 0) {
+                // The refusal lands while the periodic pass is still reading the broker.
+                service.assess(cluster, Cause.EVENT);
+            }
+            return new FeatureFactsReader.Read(factsWith(State.UNAVAILABLE), true);
+        });
+
+        service.assess(cluster, Cause.PERIODIC);
+
+        assertThat(reads).hasValue(2);
+    }
+
+    @Test
     void anEventDowngradeAppliesAtOnce() {
         storedLedger(State.AVAILABLE, false);
         reads(State.UNAVAILABLE, true);

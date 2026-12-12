@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 
 /**
@@ -53,6 +54,13 @@ public enum LifecycleKind {
      */
     public boolean destructive() {
         return destructive;
+    }
+
+    /** The cluster feature this kind acts through (ADR-0258): the one that creates and removes destinations, or subscriptions. */
+    public String feature() {
+        return DESTINATION_TARGET.equals(targetType)
+                ? ClusterFeatureIds.DESTINATIONS_MANAGE
+                : ClusterFeatureIds.SUBSCRIPTIONS_MANAGE;
     }
 
     /** Whether re-running this kind leaves the cluster in the same state. */

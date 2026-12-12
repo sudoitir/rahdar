@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
@@ -73,6 +74,7 @@ public class BrokerCommands {
     private final ClusterAccessGuard clusterAccess;
     private final WriteEvidence capabilities;
     private final BrokerGateway gateway;
+    private final ClusterFeatureService features;
 
     /** What one node's attempt does; returns the state the node reached. */
     @FunctionalInterface
@@ -130,6 +132,8 @@ public class BrokerCommands {
      * @param preflight {@code null} for a command with nothing to check first
      * @param requires the first release that has the operation, or {@code null}. The command waits for every node:
      *     when one that takes it runs an older release it is refused as a whole and names them (ADR-0258)
+     * @param feature the cluster feature the command acts through, or {@code null}: it is refused up front, with the
+     *     reason the Supported features list gives, when the cluster's ledger says it is unavailable (ADR-0258)
      * @param auditDetail shapes the per-node outcomes into the audit row's detail
      * @param signal the topic signal published after commit
      */
@@ -147,6 +151,7 @@ public class BrokerCommands {
             NodeAction action,
             NodePreflight preflight,
             BrokerVersion requires,
+            String feature,
             Estimate estimate,
             Function<List<NodeOutcome>, Object> auditDetail,
             Runnable signal) {
@@ -180,6 +185,10 @@ public class BrokerCommands {
             throw e;
         }
         try {
+            if (c.feature() != null) {
+                features.require(
+                        c.clusterId(), c.feature(), clusterAccess.holds(c.clusterId(), Permissions.CLUSTER_READ));
+            }
             targets = targets(c.clusterId());
             requireRelease(c, targets);
         } catch (RuntimeException e) {

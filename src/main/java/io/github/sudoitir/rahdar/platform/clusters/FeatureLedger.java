@@ -179,7 +179,7 @@ public final class FeatureLedger {
     private static Verdict resourceClass(Requirement.HasResourceClass c, Facts facts) {
         if (!facts.kindsKnown()) {
             return new Verdict(
-                    State.UNAVAILABLE, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
+                    State.UNKNOWN, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
         }
         return facts.resourceClasses().contains(c.resourceClass())
                 ? Verdict.available()
@@ -190,7 +190,7 @@ public final class FeatureLedger {
     private static Verdict kindVerb(Requirement.HasKindVerb v, Facts facts) {
         if (!facts.kindsKnown()) {
             return new Verdict(
-                    State.UNAVAILABLE, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
+                    State.UNKNOWN, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
         }
         return facts.kindVerbs().contains(v.verb())
                 ? Verdict.available()
