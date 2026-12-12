@@ -141,3 +141,23 @@ test('frontmatter that VitePress turns into markup fails: head, layout, hero, fe
   assert.deepEqual(frontmatterRefusals('---\ntitle: x\ntags:\n  - head\nimage: /a.webp\n---\nhead: not frontmatter'), []);
   assert.deepEqual(frontmatterRefusals('# no frontmatter\nhead: x'), []);
 });
+
+test('link, meta, base, iframe, object, embed, form and portal elements are refused', () => {
+  const problems = (md: string) => originProblems(md, ALLOWED);
+  for (const tag of ['link', 'meta', 'base', 'iframe', 'object', 'embed', 'form', 'portal']) {
+    assert.deepEqual(problems('<' + tag + ' x="y">'), ['<' + tag.toLowerCase() + '> element is not allowed in a post'], tag);
+  }
+  assert.ok(problems('<LINK x="y">').includes('<link> element is not allowed in a post'));
+  assert.ok(problems('<link rel="preconnect" href="&#1;https:&#47;&#47;evil.example">').length > 0);
+});
+
+test('a URL hidden behind character references, control characters or a missing slash is foreign', () => {
+  const found = (v: string) => foreignOrigins('<img src="' + v + '">', ALLOWED);
+  assert.ok(found('&#1;https:&#47;&#47;evil.example').some((u) => u.includes('evil.example')), '&#1;https:&#47;&#47;evil.example');
+  assert.ok(found('http:evil.example').some((u) => u.includes('evil.example')), 'http:evil.example');
+  assert.ok(found('&#1;https:\\\\evil.example').some((u) => u.includes('evil.example')), '&#1;https:\\\\\\\\evil.example');
+  assert.ok(found('ht&Tab;tps&colon;&sol;&sol;evil.example').some((u) => u.includes('evil.example')), 'ht&Tab;tps&colon;&sol;&sol;evil.example');
+  assert.ok(found('&#x68;ttps://evil.example').some((u) => u.includes('evil.example')), '&#x68;ttps://evil.example');
+  assert.ok(found('wss://evil.example/s').some((u) => u.includes('evil.example')), 'wss://evil.example/s');
+  assert.deepEqual(found('/assets/a.png'), []);
+});

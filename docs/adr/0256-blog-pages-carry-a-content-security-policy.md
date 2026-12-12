@@ -29,7 +29,11 @@ the HTML sees the URL. The site is static hosting with no control over response 
    `javascript:`, `vbscript:` or `data:text/html` URL in an attribute or a Markdown link, and Vue's double-brace
    interpolation anywhere in a post (code included, since Vue reads it there too). It also refuses the frontmatter
    keys `head`, `layout`, `hero` and `features`, which VitePress turns into markup (a `head` entry writes a tag, a
-   script included, into the page). No existing post used any of them. The blog index is the
+   script included, into the page). It also refuses the elements `<link>`, `<meta>`, `<base>`, `<iframe>`, `<object>`,
+   `<embed>`, `<form>` and `<portal>`: a post needs none, and `<link rel="preconnect">` and `dns-prefetch` open a
+   connection outside any CSP directive, so only the checks stop them. Attribute values are decoded and stripped of
+   control characters and whitespace, then resolved against the page, as a browser does, before they are judged. No
+   existing post used any of them. The blog index is the
    site's own page and is not held to these.
 4. **A meta tag, not a header.** The site is served statically and sets no headers. A meta policy applies only to
    what follows it in the document. VitePress's `transformHead` output lands after the config head, the frontmatter
@@ -42,7 +46,9 @@ the HTML sees the URL. The site is static hosting with no control over response 
 
 ## Consequences
 
-- A request to another origin from a blog page is blocked by the browser, also one no check foresaw.
+- A request to another origin from a blog page is blocked by the browser, also one no check foresaw, with one
+  exception: `preconnect` and `dns-prefetch` hints are outside CSP, so the Markdown check refuses the `<link>` element
+  and the built check refuses such a hint pointing off-origin.
 - Links out are unaffected: navigation is not governed by these directives.
 - Anything a blog page legitimately loads from another origin now needs a change to the policy and to this record.
 - A page opened by a browser without CSP support (rare) has only the checks of [ADR-0255](0255-a-post-may-link-to-its-sources.md).

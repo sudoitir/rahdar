@@ -84,3 +84,29 @@ test('withBlogCsp puts the policy right after the charset, before anything else'
   assert.ok(out.indexOf('Content-Security-Policy') < out.indexOf('<title>'));
   assert.equal(hasBlogCsp(withBlogCsp('<html><head><title>x</title></head></html>')), true);
 });
+
+test('a URL hidden behind character references, control characters or a missing slash is refused', () => {
+  for (const v of ['&#1;https:&#47;&#47;evil.example', 'http:evil.example', '&#1;https:\\\\evil.example', 'ht&Tab;tps&colon;&sol;&sol;evil.example', '\u0001//evil.example', 'wss://evil.example/s']) {
+    assert.equal(problems('<img src="' + v + '">').length, 1, v);
+    if (!v.includes('\\')) assert.equal(problems('<div style="background:url(\'' + v + '\')"></div>').length, 1, v); // in CSS a backslash is an escape
+  }
+  assert.equal(problems('<img srcset="/a.png 1x, &#1;http:evil.example 2x">').length, 1);
+  assert.deepEqual(problems('<img src="https:/assets/x.png">'), []);
+  assert.deepEqual(problems('<img src="https://rahdar.dev:443/x.png">'), []);
+  assert.equal(problems('<img src="https://rahdar.dev:444/x.png">').length, 1);
+});
+
+test('a javascript: URL is refused in any attribute, an <a> included', () => {
+  assert.equal(problems('<iframe src="java&Tab;script:alert(1)"></iframe>').length, 1);
+  assert.equal(problems('<a href="&#1;javascript:alert(1)">x</a>').length, 1);
+  assert.deepEqual(problems('<img src="data:image/png;base64,AAAA">'), []);
+});
+
+test('a link that preconnects, prefetches or preloads off-origin is refused and named', () => {
+  for (const rel of ['preconnect', 'dns-prefetch', 'prefetch', 'preload', 'modulepreload', 'prerender', 'stylesheet preload']) {
+    const out = problems('<link rel="' + rel + '" href="&#1;https:&#47;&#47;evil.example">');
+    assert.equal(out.length, 1, rel);
+    assert.match(out[0], /<link rel=\S+ href> loads https:\/\/evil\.example\//, rel);
+  }
+  assert.deepEqual(problems('<link rel="preload" href="/assets/a.woff2" as="font">'), []);
+});
