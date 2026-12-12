@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.rr;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
@@ -34,6 +36,17 @@ public final class RrModule {
                                     "flows only: a destination's id from list_resources, to list the flows "
                                             + "requested of it."),
                             McpToolDef.Param.note("window", "e.g. 15m. Defaults to 15m."))))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.REQUEST_REPLY,
+                    "Requests",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.REQUEST_REPLY_LIVE,
+                    "Live request tracing",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
+                    ClusterFeatureDef.capability("notifications")))
             .build();
 
     private RrModule() {}

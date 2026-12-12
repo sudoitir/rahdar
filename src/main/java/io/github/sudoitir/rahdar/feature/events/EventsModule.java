@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.events;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.TopicDef;
 
@@ -17,6 +19,11 @@ public final class EventsModule {
             .settingKey(EventsSettings.BUFFER_SIZE)
             .settingKey(EventsSettings.FLUSH)
             .streamTopic(TopicDef.data(TOPIC, null))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.EVENTS_LIVE,
+                    "Live events",
+                    "activity",
+                    ClusterFeatureDef.capability("notifications")))
             .build();
 
     private EventsModule() {}

@@ -12,8 +12,9 @@ import java.util.List;
  * @param id dotted id, such as {@code kafka.schemas}; the console names it in navigation and slot contributions
  * @param label what the feature is, as an operator reads it
  * @param group the navigation group the feature belongs to, so Supported features lists it where the sidebar would
- * @param access {@link Access#WRITE} when it changes the broker: it then also needs the connection account to be
- *     allowed to
+ * @param access {@link Access#WRITE} when it changes the broker through its management channel: it then also needs the
+ *     connection account to be allowed to. Sending and copying messages use the data plane and are {@link Access#READ}
+ *     with their own capability
  * @param requires what the cluster must have
  */
 public record ClusterFeatureDef(String id, String label, String group, Access access, List<Requirement> requires) {
@@ -59,7 +60,31 @@ public record ClusterFeatureDef(String id, String label, String group, Access ac
         requires = List.copyOf(requires == null ? List.of() : requires);
     }
 
-    /** A feature that only reads. */
+    public static Requirement onSystem(String system) {
+        return new Requirement.OnSystem(system);
+    }
+
+    public static Requirement resourceClass(String resourceClass) {
+        return new Requirement.HasResourceClass(resourceClass);
+    }
+
+    public static Requirement verb(String verb) {
+        return new Requirement.HasKindVerb(verb);
+    }
+
+    public static Requirement capability(String id) {
+        return new Requirement.HasCapability(id);
+    }
+
+    public static Requirement extension(String name) {
+        return new Requirement.HasExtension(name);
+    }
+
+    public static Requirement anyOf(Requirement... any) {
+        return new Requirement.AnyOf(List.of(any));
+    }
+
+    /** A feature that only reads, or that changes data through the data plane (sending, copying). */
     public static ClusterFeatureDef read(String id, String label, String group, Requirement... requires) {
         return new ClusterFeatureDef(id, label, group, Access.READ, List.of(requires));
     }

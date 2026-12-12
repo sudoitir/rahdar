@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.TopicDef;
@@ -23,6 +25,11 @@ public final class SetupReviewModule {
                             "A cluster's configuration review: HA, clustering and durability mistakes with the fix.",
                             List.of())
                     .forSystem(ArtemisModule.SYSTEM))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.ARTEMIS_SETUP_REVIEW,
+                    "Setup review",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
             .build();
 
     private SetupReviewModule() {}

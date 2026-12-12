@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.flow;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.TopicDef;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -19,6 +21,11 @@ public final class FlowModule {
             .settingKey(FlowSettings.MAX_ROWS_PER_NODE)
             .settingKey(FlowSettings.DEMAND_LEASE)
             .streamTopic(TopicDef.signal(TOPIC, Permissions.SUBSCRIPTION_READ))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.FLOW_ARTEMIS_LINKS,
+                    "Flow links to connections and routes",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
             .build();
 
     private FlowModule() {}

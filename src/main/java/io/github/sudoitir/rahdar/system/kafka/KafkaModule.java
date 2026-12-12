@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -35,6 +37,87 @@ public final class KafkaModule {
             .permission(PermissionDef.cluster(
                     SCHEMA_WRITE, "Register schemas, change compatibility and delete subjects", SCHEMA_READ))
             .mcpTools(KafkaMcpToolDefs.ALL)
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_GROUPS,
+                    "Consumer groups",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_REPLICATION,
+                    "Replication",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_ACLS,
+                    "ACLs",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_TRANSACTIONS,
+                    "Transactions",
+                    "activity",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.transaction-listing")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_SCHEMAS,
+                    "Schemas",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.schema-registry")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_SCHEMAS_MANAGE,
+                    "Change schemas",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.schema-registry")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_REASSIGNMENT,
+                    "Move replicas",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.reassignment")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_PREFERRED_ELECTION,
+                    "Elect preferred leaders",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.preferred-election")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_SHARE_GROUPS,
+                    "Share groups",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.share-groups")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_STREAMS_GROUPS,
+                    "Streams groups",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.streams-groups")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_CONSUMER_PROTOCOL_GROUPS,
+                    "Consumer-protocol groups",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.consumer-protocol-groups")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_ELIGIBLE_LEADERS,
+                    "Eligible leader replicas",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.eligible-leaders")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_FENCED_BROKERS,
+                    "Fenced brokers",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.fenced-brokers")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_TIERED_OFFSETS,
+                    "Tiered-storage offsets",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.tiered-offsets")))
             .build();
 
     private KafkaModule() {}

@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.system.rabbitmq;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -36,6 +38,52 @@ public final class RabbitMqModule {
                     PermissionDef.cluster(POLICY_READ, "See a RabbitMQ cluster's policies", Permissions.CLUSTER_READ))
             .permission(PermissionDef.cluster(POLICY_WRITE, "Set and clear a RabbitMQ cluster's policies", POLICY_READ))
             .mcpTools(RabbitMqMcpToolDefs.ALL)
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_BINDINGS,
+                    "Bindings",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_VHOSTS,
+                    "Virtual hosts",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_POLICIES,
+                    "Policies",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_PERMISSIONS,
+                    "Permissions",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_LINKS,
+                    "Shovels and federation",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ),
+                    ClusterFeatureDef.anyOf(
+                            ClusterFeatureDef.capability("rabbitmq.shovels"),
+                            ClusterFeatureDef.capability("rabbitmq.federation"))))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_SHOVELS,
+                    "Shovels",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ),
+                    ClusterFeatureDef.capability("rabbitmq.shovels")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_FEDERATION,
+                    "Federation links",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ),
+                    ClusterFeatureDef.capability("rabbitmq.federation")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RABBITMQ_STREAMS,
+                    "Stream queues",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ),
+                    ClusterFeatureDef.capability("rabbitmq.streams")))
             .build();
 
     private RabbitMqModule() {}

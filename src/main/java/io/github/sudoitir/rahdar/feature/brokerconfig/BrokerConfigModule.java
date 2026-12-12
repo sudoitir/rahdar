@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.brokerconfig;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
@@ -88,6 +90,21 @@ public final class BrokerConfigModule {
                                             "confirm", "Required to turn dryRun off; must equal the cluster's name."),
                                     McpToolDef.Param.note("override", McpToolDef.OVERRIDE)))
                     .forSystem(ArtemisModule.SYSTEM))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.ARTEMIS_CONFIGURATION,
+                    "Configuration",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.ARTEMIS_CONFIG_DIFF,
+                    "Config diff",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY,
+                    "Apply configuration changes",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS)))
             .build();
 
     private BrokerConfigModule() {}

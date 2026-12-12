@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import io.github.sudoitir.rahdar.feature.resources.mcp.ResourcesMcpReadTools.ListRole;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
@@ -177,6 +179,46 @@ public final class ResourcesModule {
                                             + "per node."),
                             McpToolDef.Param.note("dryRun", McpToolDef.DRY_RUN),
                             McpToolDef.Param.note("confirm", McpToolDef.CONFIRM))))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RESOURCES_DESTINATIONS,
+                    "Destinations",
+                    "resources",
+                    ClusterFeatureDef.resourceClass("DESTINATION")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RESOURCES_CONSUMERS,
+                    "Consumers",
+                    "resources",
+                    ClusterFeatureDef.resourceClass("CONSUMER")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RESOURCES_CHANNELS,
+                    "Channels",
+                    "resources",
+                    ClusterFeatureDef.resourceClass("CHANNEL")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RESOURCES_CONNECTIONS,
+                    "Connections",
+                    "resources",
+                    ClusterFeatureDef.resourceClass("CONNECTION")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.RESOURCES_PRODUCERS,
+                    "Producers",
+                    "resources",
+                    ClusterFeatureDef.resourceClass("PRODUCER")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.SUBSCRIPTIONS_MANAGE,
+                    "Change subscriptions",
+                    "messaging",
+                    ClusterFeatureDef.resourceClass("SUBSCRIPTION")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.DESTINATIONS_MANAGE,
+                    "Change destinations",
+                    "messaging",
+                    ClusterFeatureDef.resourceClass("DESTINATION")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.CONNECTIONS_CLOSE,
+                    "Close connections",
+                    "resources",
+                    ClusterFeatureDef.verb("close")))
             .build();
 
     private ResourcesModule() {}
