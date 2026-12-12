@@ -1,8 +1,8 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
-import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.State;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureNodeView;
@@ -30,8 +30,8 @@ final class ClusterFeatureViews {
     }
 
     /** Each feature's state by id, for a list of clusters. */
-    static Map<String, State> states(ClusterFeatureService.Ledger ledger) {
-        Map<String, State> out = new LinkedHashMap<>();
+    static Map<String, FeatureState> states(ClusterFeatureService.Ledger ledger) {
+        Map<String, FeatureState> out = new LinkedHashMap<>();
         ledger.entries().forEach(e -> out.put(e.id(), e.state()));
         return out;
     }
@@ -59,7 +59,7 @@ final class ClusterFeatureViews {
                 : new FeatureRemedyView(r.kind(), r.text(), r.snippet(), r.mediaType(), r.targetVersion());
     }
 
-    private static String generic(State state) {
+    private static String generic(FeatureState state) {
         return switch (state) {
             case AVAILABLE -> "";
             case UNAVAILABLE -> "This cluster cannot do this.";

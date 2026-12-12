@@ -15,9 +15,9 @@ import java.util.UUID;
  * Evaluates the features modules declare against what is known of one cluster (ADR-0258). A pure function of its
  * inputs: it reads no broker and no database, so every rule is a unit test.
  *
- * <p>A feature is {@link State#NOT_APPLICABLE} when its system or a kind of resource does not exist on the cluster's
- * system, {@link State#UNAVAILABLE} when a requirement is known to be unmet, {@link State#UNKNOWN} when one is not
- * known yet, and {@link State#AVAILABLE} otherwise. When several requirements fail, the first in declaration order
+ * <p>A feature is {@link FeatureState#NOT_APPLICABLE} when its system or a kind of resource does not exist on the cluster's
+ * system, {@link FeatureState#UNAVAILABLE} when a requirement is known to be unmet, {@link FeatureState#UNKNOWN} when one is not
+ * known yet, and {@link FeatureState#AVAILABLE} otherwise. When several requirements fail, the first in declaration order
  * speaks, so the order is the order of fixes. A feature that changes the broker also needs the connection account to
  * be allowed to ({@code management.write}).
  */
@@ -25,7 +25,7 @@ public final class FeatureLedger {
 
     public static final String MANAGEMENT_WRITE = "management.write";
 
-    public enum State {
+    public enum FeatureState {
         AVAILABLE,
         UNAVAILABLE,
         UNKNOWN,
@@ -48,7 +48,7 @@ public final class FeatureLedger {
     public record NodeSupport(UUID nodeId, String name, String version, boolean supported, boolean unknown) {}
 
     /** One capability the driver or the probe assessed. */
-    public record CapabilityFact(State state, String reason, Remedy remedy) {}
+    public record CapabilityFact(FeatureState state, String reason, Remedy remedy) {}
 
     /** One node, as far as the ledger needs it. */
     public record NodeFact(UUID id, String name, String version, boolean takesCommands) {}
@@ -83,20 +83,20 @@ public final class FeatureLedger {
             String label,
             String group,
             Access access,
-            State state,
+            FeatureState state,
             String reason,
             Remedy remedy,
             List<NodeSupport> nodes) {
 
         public boolean visible() {
-            return state == State.AVAILABLE || state == State.UNKNOWN;
+            return state == FeatureState.AVAILABLE || state == FeatureState.UNKNOWN;
         }
     }
 
-    private record Verdict(State state, String reason, Remedy remedy, List<NodeSupport> nodes) {
+    private record Verdict(FeatureState state, String reason, Remedy remedy, List<NodeSupport> nodes) {
 
         static Verdict available() {
-            return new Verdict(State.AVAILABLE, "", null, List.of());
+            return new Verdict(FeatureState.AVAILABLE, "", null, List.of());
         }
     }
 
@@ -127,7 +127,7 @@ public final class FeatureLedger {
             if (!v.nodes().isEmpty()) {
                 nodes = v.nodes();
             }
-            if (v.state() == State.AVAILABLE && !v.reason().isEmpty()) {
+            if (v.state() == FeatureState.AVAILABLE && !v.reason().isEmpty()) {
                 note = v.reason();
             }
             switch (v.state()) {
@@ -144,7 +144,7 @@ public final class FeatureLedger {
         } else if (firstUnknown != null) {
             result = firstUnknown;
         } else {
-            result = new Verdict(State.AVAILABLE, note, null, List.of());
+            result = new Verdict(FeatureState.AVAILABLE, note, null, List.of());
         }
         return new Entry(
                 def.id(),
@@ -179,7 +179,7 @@ public final class FeatureLedger {
     private static Verdict resourceClass(Requirement.HasResourceClass c, Facts facts) {
         if (!facts.kindsKnown()) {
             return new Verdict(
-                    State.UNKNOWN, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
+                    FeatureState.UNKNOWN, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
         }
         return facts.resourceClasses().contains(c.resourceClass())
                 ? Verdict.available()
@@ -190,7 +190,7 @@ public final class FeatureLedger {
     private static Verdict kindVerb(Requirement.HasKindVerb v, Facts facts) {
         if (!facts.kindsKnown()) {
             return new Verdict(
-                    State.UNKNOWN, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
+                    FeatureState.UNKNOWN, "Rahdar has not read this cluster's resource kinds yet.", null, List.of());
         }
         return facts.kindVerbs().contains(v.verb())
                 ? Verdict.available()
@@ -200,7 +200,7 @@ public final class FeatureLedger {
     private static Verdict capability(Requirement.HasCapability c, Facts facts) {
         CapabilityFact fact = facts.capabilities().get(c.id());
         if (fact == null) {
-            return new Verdict(State.UNKNOWN, "Not assessed yet.", null, List.of());
+            return new Verdict(FeatureState.UNKNOWN, "Not assessed yet.", null, List.of());
         }
         return switch (fact.state()) {
             case AVAILABLE -> Verdict.available();
@@ -236,29 +236,32 @@ public final class FeatureLedger {
                 null,
                 m.version());
         if (relevant.isEmpty() || relevant.stream().allMatch(NodeSupport::unknown)) {
-            return new Verdict(State.UNKNOWN, "No node has reported its release yet.", null, support);
+            return new Verdict(FeatureState.UNKNOWN, "No node has reported its release yet.", null, support);
         }
         if (access == Access.WRITE) {
             if (!behind.isEmpty()) {
                 return new Verdict(
-                        State.UNAVAILABLE,
+                        FeatureState.UNAVAILABLE,
                         "Needs " + m.system() + " " + m.version() + " on every node. Still behind: " + names(behind)
                                 + ".",
                         remedy,
                         support);
             }
             return unknown.isEmpty()
-                    ? new Verdict(State.AVAILABLE, "", null, support)
-                    : new Verdict(State.UNKNOWN, "Not every node has reported its release.", null, support);
+                    ? new Verdict(FeatureState.AVAILABLE, "", null, support)
+                    : new Verdict(FeatureState.UNKNOWN, "Not every node has reported its release.", null, support);
         }
         // A read needs one node that has it; the others are listed.
         boolean any = relevant.stream().anyMatch(NodeSupport::supported);
         if (any) {
             return new Verdict(
-                    State.AVAILABLE, behind.isEmpty() ? "" : "Not reported by " + names(behind) + ".", null, support);
+                    FeatureState.AVAILABLE,
+                    behind.isEmpty() ? "" : "Not reported by " + names(behind) + ".",
+                    null,
+                    support);
         }
         return new Verdict(
-                State.UNAVAILABLE,
+                FeatureState.UNAVAILABLE,
                 "Needs " + m.system() + " " + m.version() + ". This cluster runs " + names(behind) + ".",
                 remedy,
                 support);
@@ -303,6 +306,6 @@ public final class FeatureLedger {
     }
 
     private static Verdict notApplicable(String reason) {
-        return new Verdict(State.NOT_APPLICABLE, reason, null, List.of());
+        return new Verdict(FeatureState.NOT_APPLICABLE, reason, null, List.of());
     }
 }

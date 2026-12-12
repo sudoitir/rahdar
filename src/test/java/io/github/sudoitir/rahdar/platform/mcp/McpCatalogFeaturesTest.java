@@ -7,8 +7,8 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Access;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
-import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.State;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureRemedyView;
@@ -41,7 +41,7 @@ class McpCatalogFeaturesTest {
                                         "Schemas",
                                         "configuration",
                                         Access.READ,
-                                        State.UNAVAILABLE,
+                                        FeatureState.UNAVAILABLE,
                                         "No schema registry is configured.",
                                         new FeatureRemedyView(
                                                 RemedyKind.CONFIGURATION,
@@ -55,7 +55,7 @@ class McpCatalogFeaturesTest {
                                         "Routes",
                                         "resources",
                                         Access.READ,
-                                        State.NOT_APPLICABLE,
+                                        FeatureState.NOT_APPLICABLE,
                                         "Kafka has no routing.",
                                         null,
                                         List.of()))));

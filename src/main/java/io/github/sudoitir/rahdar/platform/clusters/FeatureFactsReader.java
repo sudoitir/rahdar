@@ -6,10 +6,10 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilitySt
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Facts;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.NodeFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
-import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.State;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
 import java.util.HashMap;
@@ -110,7 +110,7 @@ class FeatureFactsReader {
     }
 
     private static CapabilityFact fact(AccessFinding f) {
-        State state = !f.applicable() ? State.NOT_APPLICABLE : state(f.status());
+        FeatureState state = !f.applicable() ? FeatureState.NOT_APPLICABLE : state(f.status());
         Remedy remedy = null;
         if (f.remedy() != null) {
             remedy = new Remedy(
@@ -119,7 +119,7 @@ class FeatureFactsReader {
                     f.remedy().snippet(),
                     f.remedy().mediaType(),
                     null);
-        } else if (f.snippet() != null && state != State.AVAILABLE) {
+        } else if (f.snippet() != null && state != FeatureState.AVAILABLE) {
             remedy = new Remedy(remedyKind(f.capability()), f.reason(), f.snippet(), mediaType(f.snippet()), null);
         }
         return new CapabilityFact(state, f.reason(), remedy);
@@ -144,11 +144,11 @@ class FeatureFactsReader {
         return new CapabilityFact(state(a.status().name()), a.reason(), remedy);
     }
 
-    private static State state(String status) {
+    private static FeatureState state(String status) {
         return switch (status) {
-            case "AVAILABLE" -> State.AVAILABLE;
-            case "UNAVAILABLE" -> State.UNAVAILABLE;
-            default -> State.UNKNOWN;
+            case "AVAILABLE" -> FeatureState.AVAILABLE;
+            case "UNAVAILABLE" -> FeatureState.UNAVAILABLE;
+            default -> FeatureState.UNKNOWN;
         };
     }
 

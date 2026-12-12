@@ -9,8 +9,7 @@ import { navGroups } from '../kernel/registry.ts';
  * another system, or of a kind the system lacks, is not applicable. This was recorded before the ledger drove the sidebar
  * (ADR-0258) and must stay as it was, so a view that works is never hidden by accident.
  */
-const SYSTEMS = ['artemis', 'kafka', 'rabbitmq'] as const;
-type System = (typeof SYSTEMS)[number];
+type System = 'artemis' | 'kafka' | 'rabbitmq';
 
 function listed(system: System) {
   return navGroups(FEATURES, ledger({}, {}, system)).map(

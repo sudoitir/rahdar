@@ -8,7 +8,7 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
-import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.State;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -77,7 +77,7 @@ public class ClusterFeatureService {
     private final Clock clock;
 
     private final Map<UUID, Instant> lastRun = new ConcurrentHashMap<>();
-    private final Map<UUID, Map<String, State>> held = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, FeatureState>> held = new ConcurrentHashMap<>();
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
     /** Clusters that had an event while a pass was running, so one more pass follows it. */
     private final Set<UUID> again = ConcurrentHashMap.newKeySet();
@@ -118,10 +118,10 @@ public class ClusterFeatureService {
             return;
         }
         Entry e = entry.get();
-        if (e.state() == State.NOT_APPLICABLE) {
+        if (e.state() == FeatureState.NOT_APPLICABLE) {
             throw new NotFoundException(e.label(), clusterId);
         }
-        if (e.state() == State.UNAVAILABLE) {
+        if (e.state() == FeatureState.UNAVAILABLE) {
             throw new ConflictException(
                     "feature-unavailable",
                     e.label() + " is not available on this cluster." + (detailed ? " " + e.reason() : ""));
@@ -188,7 +188,7 @@ public class ClusterFeatureService {
     private List<Entry> settle(UUID clusterId, List<Entry> before, List<Entry> next, Cause cause) {
         Map<String, Entry> was = new HashMap<>();
         before.forEach(e -> was.put(e.id(), e));
-        Map<String, State> holds = held.computeIfAbsent(clusterId, id -> new ConcurrentHashMap<>());
+        Map<String, FeatureState> holds = held.computeIfAbsent(clusterId, id -> new ConcurrentHashMap<>());
         List<Entry> out = new ArrayList<>();
         for (Entry n : next) {
             Entry p = was.get(n.id());
@@ -208,7 +208,7 @@ public class ClusterFeatureService {
         return out;
     }
 
-    private static int rank(State state) {
+    private static int rank(FeatureState state) {
         return switch (state) {
             case AVAILABLE -> 3;
             case UNKNOWN -> 2;

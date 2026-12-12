@@ -92,7 +92,7 @@ public interface ClusterViews {
                     requiredMode = REQUIRED,
                     description =
                             "Each feature's state, by id, so a list of clusters offers an action only where it can run.")
-            Map<String, FeatureLedger.State> features) {}
+            Map<String, FeatureLedger.FeatureState> features) {}
 
     /**
      * What a check of a connection found, before anything is stored (ADR-0219): the version, every node with the
@@ -533,7 +533,7 @@ public interface ClusterViews {
             String group,
 
             @Schema(requiredMode = REQUIRED) ClusterFeatureDef.Access access,
-            @Schema(requiredMode = REQUIRED) FeatureLedger.State state,
+            @Schema(requiredMode = REQUIRED) FeatureLedger.FeatureState state,
 
             @Schema(requiredMode = REQUIRED, description = "Why; empty when the feature is available and has no note.")
             String reason,
