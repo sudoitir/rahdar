@@ -191,11 +191,12 @@ than retrying blindly.
 
 The system SHALL expose, as read-only context requiring no arguments, the catalogue of
 clusters the caller may see, what the caller's own credential is permitted to do, and per
-cluster its topology and the broker capabilities that connection can reach.
+cluster its topology and its feature ledger.
 
-Where a capability is unavailable because the broker connection lacks it, the published
-capability context SHALL say so explicitly and include the exact broker configuration needed
-to enable it. A capability SHALL NEVER be silently absent.
+Where a feature is unavailable because the cluster cannot do it, the published ledger
+SHALL say so explicitly with the reason and the remedy, including the exact configuration
+needed to enable it. A feature SHALL NEVER be silently absent. A tool that acts through an
+unavailable feature SHALL fail with the same reason.
 
 #### Scenario: The catalogue is filtered to the caller
 
@@ -204,9 +205,13 @@ to enable it. A capability SHALL NEVER be silently absent.
 
 #### Scenario: Missing broker capability is stated with its remedy
 
-- **WHEN** capability context is read for a cluster whose connection cannot reach a feature
-- **THEN** that feature is reported unavailable together with the broker configuration that
-  would enable it
+- **WHEN** the feature ledger is read for a cluster that cannot do a feature
+- **THEN** that feature is reported unavailable together with the remedy that would enable it
+
+#### Scenario: A tool acts through an unavailable feature
+
+- **WHEN** a tool changes something through a feature that is unavailable for the cluster
+- **THEN** it fails with the feature's reason
 
 ### Requirement: Prompts orchestrate and never act
 
