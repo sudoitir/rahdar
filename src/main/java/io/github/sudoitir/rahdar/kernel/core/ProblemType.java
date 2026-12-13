@@ -16,7 +16,8 @@ import org.springframework.http.HttpStatus;
  */
 public final class ProblemType {
 
-    private static final Pattern SLUG = Pattern.compile("[a-z][a-z0-9]*(-[a-z0-9]+)*");
+    /** Lower-case kebab: letters and digits in words joined by single hyphens, starting with a letter. */
+    private static final Pattern SLUG = Pattern.compile("[a-z][a-z0-9-]*");
 
     private final String slug;
     private final String title;
@@ -33,7 +34,7 @@ public final class ProblemType {
     /** Declares a type. Call it only from a static initialiser, so every type exists before the first request. */
     public static ProblemType define(
             String slug, String title, String description, HttpStatus status, HttpStatus... more) {
-        if (slug == null || !SLUG.matcher(slug).matches()) {
+        if (slug == null || !SLUG.matcher(slug).matches() || slug.contains("--") || slug.endsWith("-")) {
             throw new IllegalArgumentException("A problem slug is lower-case kebab: " + slug);
         }
         if (title == null || title.isBlank() || description == null || description.isBlank()) {
