@@ -49,11 +49,28 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
         working-directory: site
+      # A deploy replaces the whole site, so the previous build's hashed chunks vanish while a tab or a cached page
+      # still asks for them. The assets of the last seven days are carried forward (ADR-0259).
+      - name: Restore the assets of earlier deploys
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/.asset-history
+          key: site-assets-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: site-assets-
+      # The build includes every check on the built site (check-built-site, check-built-origins).
       - run: npm run build
         working-directory: site
         env:
           # Release notes after 2026.09.60 are fetched from GitHub Releases (ADR-0129).
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Keep the earlier deploys' assets for open tabs and cached pages
+        run: node --experimental-strip-types scripts/keep-assets.ts --dist src/.vitepress/dist --history .asset-history --days 7
+        working-directory: site
+      - name: Remember this deploy's assets
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/.asset-history
+          key: site-assets-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -68,3 +85,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # What a build cannot know: that the CDN now serves this commit and every address, asset, feed and data file
+  # answers (ADR-0259). A red run is a deploy to look at; it does not gate a pull request.
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: site/scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: The deployed site answers as built
+        run: node --experimental-strip-types site/scripts/smoke-live.ts https://rahdar.dev/ --sha "$GITHUB_SHA"
