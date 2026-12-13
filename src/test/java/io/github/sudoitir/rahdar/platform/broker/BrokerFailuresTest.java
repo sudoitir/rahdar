@@ -219,6 +219,25 @@ class BrokerFailuresTest {
         assertThat(((ConflictException) refusal).type()).isEqualTo(BrokerProblems.IMMUTABLE_FIELD);
     }
 
+    @ParameterizedTest
+    @MethodSource("reasonsAndTheSlugsTheyAlwaysHad")
+    void aPreconditionKeepsTheSlugItsReasonAlwaysMadeForIt(String reason, String slug) {
+        RuntimeException refusal = BrokerFailures.preconditionFailed(failure(reason, Map.of()));
+        assertThat(refusal).isInstanceOf(ConflictException.class);
+        assertThat(((ConflictException) refusal).type().slug()).isEqualTo(slug);
+    }
+
+    private static Stream<Arguments> reasonsAndTheSlugsTheyAlwaysHad() {
+        return Stream.of(
+                Arguments.of(ErrorReasons.INVALID_ARGUMENT, "invalid-argument"),
+                Arguments.of(ErrorReasons.ENDPOINT_NOT_FOUND, "endpoint-not-found"),
+                Arguments.of(ErrorReasons.UNSUPPORTED_VERSION, "unsupported-version"),
+                Arguments.of(ErrorReasons.IMMUTABLE_FIELD, "immutable-field"),
+                Arguments.of(ErrorReasons.HAS_CONSUMERS, "has-consumers"),
+                Arguments.of(ErrorReasons.NOT_EMPTY, "not-empty"),
+                Arguments.of(ErrorReasons.DELIVERY_STALE, "delivery-stale"));
+    }
+
     @Test
     void aPreconditionWithAReasonNoTypeNamesIsStillAConflict() {
         // The reason set is open: a driver may report one this release does not know, and it was always a 409.

@@ -142,6 +142,9 @@ public final class BrokerFailures {
                     case ErrorReasons.UNEXPECTED_SYSTEM -> BrokerProblems.UNEXPECTED_SYSTEM;
                     case ErrorReasons.UNREACHABLE -> BrokerProblems.UNREACHABLE;
                     case ErrorReasons.IMMUTABLE_FIELD -> BrokerProblems.IMMUTABLE_FIELD;
+                    case ErrorReasons.INVALID_ARGUMENT -> BrokerProblems.INVALID_ARGUMENT;
+                    case ErrorReasons.ENDPOINT_NOT_FOUND -> BrokerProblems.ENDPOINT_NOT_FOUND;
+                    case ErrorReasons.UNSUPPORTED_VERSION -> BrokerProblems.UNSUPPORTED_VERSION;
                     // A driver may report a reason this release has no type for: still the conflict it always was.
                     default -> BrokerProblems.PRECONDITION_REFUSED;
                 };

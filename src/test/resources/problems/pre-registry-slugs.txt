@@ -50,6 +50,7 @@ duplicate-team-name
 duplicate-team-pattern
 duplicate-team-share
 duplicate-username
+endpoint-not-found
 evaluation-in-progress
 feature-disabled
 feature-unavailable
@@ -65,8 +66,10 @@ held-operation-closed
 idempotency-in-progress
 idempotency-key-reused
 idempotency-unsupported
+immutable-field
 internal-error
 invalid-api-version
+invalid-argument
 invalid-config
 invalid-credentials
 invalid-filter
@@ -189,5 +192,6 @@ unsupported-media-type
 unsupported-on-kind
 unsupported-on-system
 unsupported-system
+unsupported-version
 validation
 vote-refused

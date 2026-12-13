@@ -126,6 +126,24 @@ public final class BrokerProblems {
             "The setting or field cannot be changed once the resource exists, or can only be changed by a restart. The detail gives the broker's words.",
             CONFLICT);
 
+    public static final ProblemType INVALID_ARGUMENT = ProblemType.define(
+            "invalid-argument",
+            "Conflict",
+            "A policy on the cluster refused the request, or the system answered that an argument conflicts with its state. The detail gives the broker's words.",
+            CONFLICT);
+
+    public static final ProblemType ENDPOINT_NOT_FOUND = ProblemType.define(
+            "endpoint-not-found",
+            "Conflict",
+            "The system answered with a redirect or has no endpoint for this call, so Rahdar could not complete it. Check the address registered for the cluster.",
+            CONFLICT);
+
+    public static final ProblemType UNSUPPORTED_VERSION = ProblemType.define(
+            "unsupported-version",
+            "Conflict",
+            "The cluster's version is outside what Rahdar supports for this operation. See the cluster's supported versions and upgrade the system or use another feature.",
+            CONFLICT);
+
     /** A precondition the broker reported with a reason that has no type of its own; the reason is in the detail. */
     public static final ProblemType PRECONDITION_REFUSED = ProblemType.define(
             "precondition-refused",
