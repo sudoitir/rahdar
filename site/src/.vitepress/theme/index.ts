@@ -2,6 +2,7 @@ import DefaultTheme from 'vitepress/theme';
 import type { Theme } from 'vitepress';
 import Layout from './Layout.vue';
 import UpgradeRelease from './UpgradeRelease.vue';
+import { decide } from './recover.ts';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/docs.css';
@@ -29,6 +30,27 @@ export default {
       if (BLOG.test(to.pathname) === hasPolicy) return;
       window.location.assign(to.href);
       return false;
+    };
+    // A page that exists can still render as not found right after a deploy (ADR-0259): reload it once, or send a
+    // reader who followed a translated address of an English-only page to the page itself.
+    router.onAfterRouteChange = () => {
+      if (typeof window === 'undefined' || !router.route.data.isNotFound) return;
+      const { pathname } = window.location;
+      const key = `vp-reload:${pathname}`;
+      const last = Number(window.sessionStorage.getItem(key));
+      const action = decide({
+        pathname,
+        hashMap: (window as { __VP_HASH_MAP__?: Record<string, string> }).__VP_HASH_MAP__,
+        now: Date.now(),
+        lastReload: last > 0 ? last : undefined,
+      });
+      if (action === null) return;
+      if ('replace' in action) {
+        window.location.replace(action.replace);
+        return;
+      }
+      window.sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
     };
   },
 } satisfies Theme;
