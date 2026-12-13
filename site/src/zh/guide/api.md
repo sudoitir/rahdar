@@ -54,7 +54,7 @@ Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI �
 | `heavy-request-timed-out` | 503 | 历史数据读取达到时间上限，请缩小时间范围或过滤条件 |
 | `internal-error` | 500 | 意外错误；响应体只带一个可在反馈时引用的 `requestId`，从不包含错误原因 |
 
-各模块会添加自己的类型，例如 `broker-unreachable`；每个操作可能返回的类型见 OpenAPI 文档。
+各模块会添加自己的类型，例如 `broker-unreachable`；每个操作可能返回的类型见 OpenAPI 文档。每个类型的状态码和处理方法都有一个页面，位于它自己的 URI，[API 问题类型](/problems/)（英文）列出了全部类型。
 
 ## 限流 {#rate-limits}
 

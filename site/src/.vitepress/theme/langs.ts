@@ -3,11 +3,11 @@ import { useData } from 'vitepress';
 
 /**
  * VitePress's own `useLangs` (theme-default/composables/langs), with one change: a page that exists in English only
- * (the reference tree) offers each other language's home, not the same path under that language, which does not
+ * (the reference tree and the API problem types) offers each other language's home, not the same path under that language, which does not
  * exist. Every other page has its counterpart in every language (`scripts/check-locales.ts`). Without this the
  * language menu of every reference page linked a 404 (ADR-0253). `config.ts` aliases the theme's import to this file.
  */
-const ENGLISH_ONLY = /^reference\//;
+const ENGLISH_ONLY = /^(?:reference|problems)\//;
 
 export function useLangs({ correspondingLink = false } = {}) {
   const { site, localeIndex, page, theme, hash } = useData();
