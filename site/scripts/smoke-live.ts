@@ -110,7 +110,14 @@ export async function smoke(options: Options): Promise<string[]> {
   // 4. The API problem types: the index and a few type pages from it.
   try {
     const index = await status(at('problems/'));
-    const links = [...new Set([...index.body.matchAll(/href="(\/problems\/[a-z0-9-]+)"/g)].map((m) => m[1]))];
+    // The index links its types relative to itself (`./csrf`), so resolve each against the page.
+    const links = [
+      ...new Set(
+        [...index.body.matchAll(/<a href="(\.?\/?[a-z0-9-]+)"/g)]
+          .map((m) => new URL(m[1], at('problems/')).pathname)
+          .filter((p) => /^\/problems\/[a-z0-9-]+$/.test(p)),
+      ),
+    ];
     if (links.length === 0) bad('problems/', 'lists no type');
     for (const link of links.slice(0, 3)) {
       const res = await status(at(link));
