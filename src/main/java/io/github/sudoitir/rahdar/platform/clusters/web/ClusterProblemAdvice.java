@@ -2,7 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters.web;
 
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterAlreadyRegisteredException;
-import org.springframework.http.HttpStatus;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -18,11 +18,7 @@ class ClusterProblemAdvice {
      */
     @ExceptionHandler(ClusterAlreadyRegisteredException.class)
     ProblemDetail onAlreadyRegistered(ClusterAlreadyRegisteredException e) {
-        ProblemDetail problem = Problems.of(
-                HttpStatus.CONFLICT,
-                "cluster-already-registered",
-                "These brokers are already registered",
-                e.getMessage());
+        ProblemDetail problem = Problems.of(ClustersProblems.CLUSTER_ALREADY_REGISTERED, e.getMessage());
         if (e.existingClusterId() != null) {
             problem.setProperty("existingClusterId", e.existingClusterId());
             problem.setProperty("existingClusterName", e.existingClusterName());

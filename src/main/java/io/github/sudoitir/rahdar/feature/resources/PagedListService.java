@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
@@ -324,7 +325,7 @@ public class PagedListService {
     private static void requireKind(ClusterConnection connection, ResourceClass kind) {
         if (!offers(connection, kind)) {
             throw new ConflictException(
-                    "unavailable-on-system",
+                    BrokerProblems.UNAVAILABLE_ON_SYSTEM,
                     "This cluster's system has no " + kind.name().toLowerCase(Locale.ROOT) + " resources to list.");
         }
     }

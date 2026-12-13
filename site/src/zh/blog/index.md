@@ -1,6 +1,7 @@
 ---
 layout: doc
 title: "博客"
+seoTitle: "Rahdar 博客：运行 Kafka、RabbitMQ 与 Artemis 的工程笔记"
 description: "关于在生产环境中运行 Apache Kafka、RabbitMQ 和 ActiveMQ Artemis 的工程笔记，来自 Rahdar 的开发者。"
 outline: false
 ---

@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsets.Plan;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetResult;
@@ -171,7 +172,7 @@ public class KafkaOffsetResets {
 
     private static void refuseIfBlocked(Plan plan) {
         if (plan.view().blocked() != null) {
-            throw new ConflictException("not-empty", plan.view().blocked());
+            throw new ConflictException(BrokerProblems.NOT_EMPTY, plan.view().blocked());
         }
         List<String> refused = plan.view().partitions().stream()
                 .map(OffsetRow::refused)

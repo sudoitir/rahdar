@@ -36,7 +36,7 @@ public class SystemExtensions {
     public <T extends SystemExtension> T require(UUID clusterId, Class<T> type) {
         return forCluster(clusterId, type)
                 .orElseThrow(() -> new ConflictException(
-                        "unsupported-on-system",
+                        BrokerProblems.UNSUPPORTED_ON_SYSTEM,
                         "This cluster runs %s, which does not offer this.".formatted(directory.system(clusterId))));
     }
 }

@@ -38,7 +38,6 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 
 /** Starting, stopping and resuming a previewed log run: what is checked again for the caller now (ADR-0243). */
 class LogTransferExecuteTest {
@@ -122,7 +121,8 @@ class LogTransferExecuteTest {
 
         assertThatThrownBy(() -> f.service.execute(f.source, run, confirm(List.of(), false)))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("transfer-run-started"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-run-started"));
         verify(f.runner, never()).start(any(), any());
     }
 
@@ -132,7 +132,8 @@ class LogTransferExecuteTest {
 
         assertThatThrownBy(() -> f.service.execute(f.source, run, confirm(List.of(), false)))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("transfer-run-started"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-run-started"));
     }
 
     @Test
@@ -140,7 +141,8 @@ class LogTransferExecuteTest {
         assertThatThrownBy(() ->
                         f.service.execute(f.source, run, new TransferExecuteRequest("other", false, List.of(), null)))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("stale-preview"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("stale-preview"));
     }
 
     @Test
@@ -149,7 +151,7 @@ class LogTransferExecuteTest {
 
         assertThatThrownBy(() -> f.service.execute(f.source, run, confirm(List.of(), false)))
                 .isInstanceOfSatisfying(TransferRefusedException.class, e -> {
-                    assertThat(e.status()).isEqualTo(HttpStatus.GONE);
+                    assertThat(e.type()).isEqualTo(TransferProblems.TRANSFER_PREVIEW_EXPIRED);
                     assertThat(e.getMessage()).contains("expired");
                 });
     }
@@ -163,7 +165,7 @@ class LogTransferExecuteTest {
 
         assertThatThrownBy(() -> f.service.execute(f.source, run, confirm(List.of(), false)))
                 .isInstanceOfSatisfying(TransferRefusedException.class, e -> {
-                    assertThat(e.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(e.type()).isEqualTo(TransferProblems.TRANSFER_REFUSED);
                     assertThat(e.getMessage()).isEqualTo("The topic is gone. Same topic.");
                 });
     }
@@ -222,7 +224,8 @@ class LogTransferExecuteTest {
 
         assertThatThrownBy(() -> f.service.stop(f.source, run))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("transfer-run-not-running"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-run-not-running"));
         verify(f.runs, never()).requestStop(any(), any());
     }
 
@@ -249,7 +252,8 @@ class LogTransferExecuteTest {
         TransferRunEntity again = inState(run(List.of(), 10L, Instant.now()), TransferState.FAILED);
         assertThatThrownBy(() -> f.service.resume(f.source, again))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("transfer-run-not-resumable"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-run-not-resumable"));
     }
 
     @Test

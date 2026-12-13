@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
@@ -308,7 +309,7 @@ public class SqlTailPoller {
     public Tail start(UUID clusterId, QueryPlan plan, Listener listener, Duration minInterval, boolean fromBeginning) {
         if (logs.applies(clusterId)) {
             throw new ConflictException(
-                    "unsupported-on-system",
+                    BrokerProblems.UNSUPPORTED_ON_SYSTEM,
                     "A live tail follows a queue's enqueue counter, which this cluster's system does not keep."
                             + " Run the query again to read the log as it is now.");
         }

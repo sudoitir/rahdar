@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Subscriptio
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.time.Duration;
 import java.time.Instant;
@@ -62,7 +63,8 @@ class BulkLogPurgeTest extends BulkTestSupport {
         when(messages.previewLogSkip(clusterId, ResourceId.parse("kafka.group-topic/g-empty/u")))
                 .thenReturn(4L);
         when(messages.previewLogSkip(clusterId, ResourceId.parse("kafka.group-topic/g-rebalancing/t")))
-                .thenThrow(new ConflictException("group-rebalancing", "The group g-rebalancing is rebalancing."));
+                .thenThrow(
+                        new ConflictException(BrokerProblems.PURGE_REFUSED, "The group g-rebalancing is rebalancing."));
         when(messages.purgeLog(clusterId, ResourceId.parse("kafka.group-topic/g-empty/t"), false))
                 .thenReturn(new Attempt.Ok<>(new MessageService.Outcome.LogPurged(7, null)));
         when(messages.purgeLog(clusterId, ResourceId.parse("kafka.group-topic/g-empty/u"), false))
@@ -130,10 +132,10 @@ class BulkLogPurgeTest extends BulkTestSupport {
                 .thenReturn(List.of(group("g-zero", "t", 40, 0), group("g-unknown", "t", 40, 0)));
         when(messages.previewLogSkip(clusterId, ResourceId.parse("kafka.group-topic/g-zero/t")))
                 .thenThrow(new ConflictException(
-                        "purge-nothing-to-skip", "This group is already at the last record it can read."));
+                        BrokerProblems.PURGE_NOTHING_TO_SKIP, "This group is already at the last record it can read."));
         when(messages.previewLogSkip(clusterId, ResourceId.parse("kafka.group-topic/g-unknown/t")))
                 .thenThrow(new ConflictException(
-                        "purge-uncounted", "Rahdar could not count the records this group would skip."));
+                        BrokerProblems.PURGE_UNCOUNTED, "Rahdar could not count the records this group would skip."));
 
         BulkRunDetailView preview = bulk.preview(
                 clusterId,

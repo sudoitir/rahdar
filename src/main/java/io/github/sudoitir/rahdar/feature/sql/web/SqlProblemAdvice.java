@@ -2,9 +2,9 @@ package io.github.sudoitir.rahdar.feature.sql.web;
 
 import io.github.sudoitir.rahdar.feature.sql.CostRefusedException;
 import io.github.sudoitir.rahdar.feature.sql.GovernanceRefusedException;
+import io.github.sudoitir.rahdar.feature.sql.SqlProblems;
 import io.github.sudoitir.rahdar.feature.sql.SqlSyntaxException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,8 +22,7 @@ public class SqlProblemAdvice {
      */
     @ExceptionHandler(SqlSyntaxException.class)
     public ProblemDetail onSqlSyntax(SqlSyntaxException e) {
-        ProblemDetail problem =
-                Problems.of(HttpStatus.BAD_REQUEST, "sql-syntax", "That is not the console's dialect", e.getMessage());
+        ProblemDetail problem = Problems.of(SqlProblems.SQL_SYNTAX, e.getMessage());
         if (e.offending() != null) {
             problem.setProperty("offending", e.offending());
         }
@@ -40,11 +39,7 @@ public class SqlProblemAdvice {
      */
     @ExceptionHandler(CostRefusedException.class)
     public ProblemDetail onCostRefused(CostRefusedException e) {
-        ProblemDetail problem = Problems.of(
-                HttpStatus.UNPROCESSABLE_ENTITY,
-                "query-too-expensive",
-                "Query refused before it was started",
-                e.getMessage());
+        ProblemDetail problem = Problems.of(SqlProblems.QUERY_TOO_EXPENSIVE, e.getMessage());
         problem.setProperty("estimate", e.estimate());
         problem.setProperty("ceiling", e.ceiling());
         problem.setProperty("hint", e.hint());
@@ -54,8 +49,7 @@ public class SqlProblemAdvice {
     /** A predicate or ordering on a masked field from a caller without clear access (sql-console spec). */
     @ExceptionHandler(GovernanceRefusedException.class)
     public ProblemDetail onGovernanceRefused(GovernanceRefusedException e) {
-        ProblemDetail problem = Problems.of(
-                HttpStatus.FORBIDDEN, "masked-field-predicate", "The query filters on a masked field", e.getMessage());
+        ProblemDetail problem = Problems.of(SqlProblems.MASKED_FIELD_PREDICATE, e.getMessage());
         problem.setProperty("field", e.field());
         return problem;
     }

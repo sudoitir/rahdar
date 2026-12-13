@@ -77,7 +77,7 @@ class RequestReplyServiceTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> service.create(clusterId, duplicate))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("rr.request")
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("duplicate-rr-expectation");
 
         // The rejected attempt leaves no audit row: it never opened one.

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.plugin.web;
 
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.Unversioned;
+import io.github.sudoitir.rahdar.kernel.plugin.PluginProblems;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntime;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeRegistry.Active;
@@ -144,8 +145,8 @@ public class PluginAssetController {
     }
 
     private void notFound(HttpServletResponse response, String id) throws IOException {
-        ProblemDetail problem = Problems.of(
-                HttpStatus.NOT_FOUND, "plugin-asset-not-found", "Not Found", "No such asset for plugin '" + id + "'.");
+        ProblemDetail problem =
+                Problems.of(PluginProblems.PLUGIN_ASSET_NOT_FOUND, "No such asset for plugin '" + id + "'.");
         response.setStatus(HttpStatus.NOT_FOUND.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         json.writeValue(response.getOutputStream(), problem);

@@ -72,7 +72,7 @@ class PluginAdministrationTest {
 
         assertThatThrownBy(() -> disabled.upload(jar, 1))
                 .isInstanceOf(PluginAccessDeniedException.class)
-                .extracting(e -> ((PluginAccessDeniedException) e).slug())
+                .extracting(e -> ((PluginAccessDeniedException) e).type().slug())
                 .isEqualTo("plugin-upload-disabled");
         verifyNoInteractions(host, audit);
     }
@@ -124,7 +124,7 @@ class PluginAdministrationTest {
 
         assertThat(administration(true).installBlocker())
                 .get()
-                .extracting(PluginAccessDeniedException::slug)
+                .extracting(e -> e.type().slug())
                 .isEqualTo("plugin-install-interactive-only");
     }
 

@@ -101,7 +101,8 @@ public interface RecordEncoder {
             @Override
             public Encoded encode(UUID clusterId, String topic, Side side, Input input) {
                 throw new ConflictException(
-                        "produce-unavailable", "This cluster's system cannot produce a record from Rahdar.");
+                        BrokerProblems.PRODUCE_UNAVAILABLE,
+                        "This cluster's system cannot produce a record from Rahdar.");
             }
         };
     }

@@ -140,7 +140,7 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var value = name.toUpperCase();
         assertThatThrownBy(() -> teams.create(value))
                 .isInstanceOf(ConflictException.class)
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("duplicate-team-name");
     }
 
@@ -177,7 +177,7 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var request3 = pattern(prod, PatternKind.SUBSCRIPTION, "orders.audit.*");
         assertThatThrownBy(() -> teams.addPattern(audit, request3))
                 .isInstanceOfSatisfying(ConflictException.class, e -> {
-                    assertThat(e.slug()).isEqualTo("team-pattern-overlap");
+                    assertThat(e.type().slug()).isEqualTo("team-pattern-overlap");
                     assertThat(e.getMessage()).contains(teams.get(orders).name(), "orders.#");
                 });
     }
@@ -216,7 +216,8 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var request5 = pattern(prod, PatternKind.SUBSCRIPTION, "orders.in");
         assertThatThrownBy(() -> teams.addPattern(orders, request5))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("duplicate-team-pattern"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("duplicate-team-pattern"));
     }
 
     @Test
@@ -317,7 +318,8 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var member = new MemberRequest(PrincipalType.USER, user(), null, null, role("OPERATOR"));
         assertThatThrownBy(() -> teams.addMember(id, member))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("not-a-team-role"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("not-a-team-role"));
     }
 
     @Test
@@ -329,7 +331,8 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var member2 = new MemberRequest(PrincipalType.USER, alice, null, null, role("TEAM_VIEWER"));
         assertThatThrownBy(() -> teams.addMember(id, member2))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("team-member-exists"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("team-member-exists"));
         var changed = teams.changeMemberRole(id, member.id(), role("TEAM_OPERATOR"));
 
         assertThat(changed.roleName()).isEqualTo("TEAM_OPERATOR");
@@ -541,7 +544,8 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var share2 = new ShareRequest(billing, prod, PatternKind.ANY, "billing.#", viewer);
         assertThatThrownBy(() -> teams.addShare(orders, share2))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("share-outside-owner"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("share-outside-owner"));
         var share3 = new ShareRequest(billing, prod, PatternKind.ANY, "audit.x", viewer);
         assertThatThrownBy(() -> teams.addShare(orders, share3))
                 .as("the owner owns audit.* for queues only")
@@ -561,11 +565,13 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
         var share5 = new ShareRequest(orders, prod, PatternKind.ANY, "orders.#", role("TEAM_VIEWER"));
         assertThatThrownBy(() -> teams.addShare(orders, share5))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("share-with-self"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("share-with-self"));
         var share6 = new ShareRequest(billing, prod, PatternKind.ANY, "orders.#", role("VIEWER"));
         assertThatThrownBy(() -> teams.addShare(orders, share6))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("not-a-team-role"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("not-a-team-role"));
         var share7 = new ShareRequest(UUID.randomUUID(), prod, PatternKind.ANY, "orders.#", role("TEAM_VIEWER"));
         assertThatThrownBy(() -> teams.addShare(orders, share7)).isInstanceOf(NotFoundException.class);
     }

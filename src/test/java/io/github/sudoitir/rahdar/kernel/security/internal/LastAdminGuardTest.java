@@ -122,7 +122,7 @@ class LastAdminGuardTest {
 
         assertThatThrownBy(() -> service.disable(adminUserId))
                 .isInstanceOf(ConflictException.class)
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("last-admin");
     }
 
@@ -160,7 +160,7 @@ class LastAdminGuardTest {
 
         assertThatThrownBy(() -> service.removeGrant(adminUserId, adminRoleId, "GLOBAL", null))
                 .isInstanceOf(ConflictException.class)
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("last-admin");
     }
 
@@ -183,7 +183,7 @@ class LastAdminGuardTest {
 
         assertThatThrownBy(() -> service.removeGrant(adminUserId, adminRoleId, "GLOBAL", null))
                 .isInstanceOf(ConflictException.class)
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("self-revoke-admin");
     }
 

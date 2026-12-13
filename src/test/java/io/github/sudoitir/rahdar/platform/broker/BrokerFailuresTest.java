@@ -152,7 +152,8 @@ class BrokerFailuresTest {
     void aMessageNoQueueReceivedIsAConflictThatSaysNothingWasStored() {
         assertThat(BrokerFailures.translate(failure(ErrorReasons.NOT_ROUTED, Map.of())))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("not-routed"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("not-routed"));
         assertThat(BrokerFailures.notRouted("orders", "eu"))
                 .hasMessage("No queue received the message: the exchange 'orders' has no binding that matches"
                         + " routing key 'eu'. Nothing was stored.");
@@ -162,14 +163,16 @@ class BrokerFailuresTest {
     void anOperationTheKindDoesNotHaveIsAConflictWithTheDriversReason() {
         assertThat(BrokerFailures.translate(failure(ErrorReasons.NOT_SUPPORTED, Map.of())))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("unsupported-on-kind"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("unsupported-on-kind"));
     }
 
     @Test
     void aFullDestinationIsAConflict() {
         assertThat(BrokerFailures.translate(failure(ErrorReasons.DESTINATION_FULL, Map.of())))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("destination-full"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("destination-full"));
     }
 
     @Test
@@ -207,5 +210,39 @@ class BrokerFailuresTest {
                 BrokerFailures.translate(failure(ErrorReasons.BAD_RESPONSE, Map.of("artemis.error", "AMQ1: no")));
 
         assertThat(BrokerFailures.answeredError(translated)).contains("AMQ1: no");
+    }
+
+    @Test
+    void aPreconditionWithAReasonOfItsOwnKeepsItsType() {
+        RuntimeException refusal = BrokerFailures.preconditionFailed(failure(ErrorReasons.IMMUTABLE_FIELD, Map.of()));
+        assertThat(refusal).isInstanceOf(ConflictException.class);
+        assertThat(((ConflictException) refusal).type()).isEqualTo(BrokerProblems.IMMUTABLE_FIELD);
+    }
+
+    @ParameterizedTest
+    @MethodSource("reasonsAndTheSlugsTheyAlwaysHad")
+    void aPreconditionKeepsTheSlugItsReasonAlwaysMadeForIt(String reason, String slug) {
+        RuntimeException refusal = BrokerFailures.preconditionFailed(failure(reason, Map.of()));
+        assertThat(refusal).isInstanceOf(ConflictException.class);
+        assertThat(((ConflictException) refusal).type().slug()).isEqualTo(slug);
+    }
+
+    private static Stream<Arguments> reasonsAndTheSlugsTheyAlwaysHad() {
+        return Stream.of(
+                Arguments.of(ErrorReasons.INVALID_ARGUMENT, "invalid-argument"),
+                Arguments.of(ErrorReasons.ENDPOINT_NOT_FOUND, "endpoint-not-found"),
+                Arguments.of(ErrorReasons.UNSUPPORTED_VERSION, "unsupported-version"),
+                Arguments.of(ErrorReasons.IMMUTABLE_FIELD, "immutable-field"),
+                Arguments.of(ErrorReasons.HAS_CONSUMERS, "has-consumers"),
+                Arguments.of(ErrorReasons.NOT_EMPTY, "not-empty"),
+                Arguments.of(ErrorReasons.DELIVERY_STALE, "delivery-stale"));
+    }
+
+    @Test
+    void aPreconditionWithAReasonNoTypeNamesIsStillAConflict() {
+        // The reason set is open: a driver may report one this release does not know, and it was always a 409.
+        RuntimeException refusal = BrokerFailures.preconditionFailed(failure("SOMETHING_NEW", Map.of()));
+        assertThat(refusal).isInstanceOf(ConflictException.class);
+        assertThat(((ConflictException) refusal).type()).isEqualTo(BrokerProblems.PRECONDITION_REFUSED);
     }
 }

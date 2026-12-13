@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.security.PersonalTokens;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
@@ -88,7 +89,7 @@ public class UserService {
     private void requireNewUser(CreateUserRequest request) {
         if (users.existsByUsernameIgnoreCase(request.username())) {
             throw new ConflictException(
-                    "duplicate-username", "A user named '" + request.username() + "' already exists.");
+                    SecurityProblems.DUPLICATE_USERNAME, "A user named '" + request.username() + "' already exists.");
         }
         passwordRules.ifPresent(rules -> rules.check(request.username(), request.password()));
     }
@@ -215,7 +216,8 @@ public class UserService {
             guardNotLastAdmin(user, "strip the administrator role from");
             RahdarPrincipal principal = currentPrincipalOrNull();
             if (principal != null && principal.userId().equals(userId)) {
-                throw new ConflictException("self-revoke-admin", "You cannot remove your own administrator grant.");
+                throw new ConflictException(
+                        SecurityProblems.SELF_REVOKE_ADMIN, "You cannot remove your own administrator grant.");
             }
         }
         return user;
@@ -248,7 +250,8 @@ public class UserService {
         AppUserEntity user = requireUser(userId);
         RahdarPrincipal actor = currentPrincipalOrNull();
         if (actor != null && userId.equals(actor.userId())) {
-            throw new ConflictException("self-reset", "Use one of your recovery codes, or ask another administrator.");
+            throw new ConflictException(
+                    SecurityProblems.SELF_RESET, "Use one of your recovery codes, or ask another administrator.");
         }
         return user;
     }
@@ -273,7 +276,8 @@ public class UserService {
         boolean userHoldsAdmin = userRoles.findByIdUserId(user.getId()).stream()
                 .anyMatch(ur -> ur.getRoleId().equals(admin.getId()) && GLOBAL_SCOPE.equals(ur.getScopeType()));
         if (userHoldsAdmin && adminHolders <= 1) {
-            throw new ConflictException("last-admin", "Cannot " + verb + " the last enabled global administrator.");
+            throw new ConflictException(
+                    SecurityProblems.LAST_ADMIN, "Cannot " + verb + " the last enabled global administrator.");
         }
     }
 

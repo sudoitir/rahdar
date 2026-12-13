@@ -37,7 +37,7 @@ class KafkaSchemaCredentialTest {
 
     @Test
     void problemsOfRedactsACredential() {
-        ProblemDetail problem = Problems.of(HttpStatus.CONFLICT, "schema-unavailable", "Unavailable", SECRET);
+        ProblemDetail problem = Problems.of(KafkaProblems.SCHEMA_UNAVAILABLE, SECRET);
 
         assertThat(problem.getDetail()).doesNotContain("registry-secret-value");
     }

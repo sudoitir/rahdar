@@ -59,7 +59,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -125,14 +124,11 @@ public class BulkService {
         int subscriptionCap = settings.intValue(BrokerSettings.BULK_SUBSCRIPTION_CAP);
         if (names.isEmpty()) {
             throw new BulkRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "bulk-nothing-selected",
-                    "No subscription matches this selection.");
+                    BulkProblems.BULK_NOTHING_SELECTED, "No subscription matches this selection.");
         }
         if (names.size() > subscriptionCap) {
             throw new BulkRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "bulk-subscription-cap-exceeded",
+                    BulkProblems.BULK_SUBSCRIPTION_CAP_EXCEEDED,
                     "%d subscriptions matched; a bulk run is capped at %d subscriptions (safety.bulk-subscription-cap). Narrow the selection."
                             .formatted(names.size(), subscriptionCap));
         }
@@ -336,17 +332,17 @@ public class BulkService {
         requireOnRun(clusterId, run, operation.permission());
         if (run.getStatus() != BulkRunStatus.PREVIEWED) {
             throw new ConflictException(
-                    "bulk-run-started", "This bulk run has already been executed. Preview again to run it again.");
+                    BulkProblems.BULK_RUN_STARTED,
+                    "This bulk run has already been executed. Preview again to run it again.");
         }
         if (!run.getPlanHash().equals(request.planHash())) {
             throw new ConflictException(
-                    "bulk-plan-mismatch",
+                    BulkProblems.BULK_PLAN_MISMATCH,
                     "This is not the plan that was previewed. Preview again and confirm what it shows.");
         }
         if (Instant.now().isAfter(run.getExpiresAt())) {
             throw new BulkRefusedException(
-                    HttpStatus.GONE,
-                    "bulk-preview-expired",
+                    BulkProblems.BULK_PREVIEW_EXPIRED,
                     "This preview expired at %s; queues may have changed since. Preview again."
                             .formatted(run.getExpiresAt()));
         }
@@ -409,14 +405,15 @@ public class BulkService {
             // Claimed once: a second execute of the same preview finds it no longer PREVIEWED.
             if (runs.transition(runId, BulkRunStatus.PREVIEWED, BulkRunStatus.RUNNING) == 0) {
                 throw new ConflictException(
-                        "bulk-run-started", "This bulk run has already been executed. Preview again to run it again.");
+                        BulkProblems.BULK_RUN_STARTED,
+                        "This bulk run has already been executed. Preview again to run it again.");
             }
         } catch (DataIntegrityViolationException _) {
             String running = runs.findFirstByClusterIdAndStatus(clusterId, BulkRunStatus.RUNNING)
                     .map(r -> r.getId().toString())
                     .orElse("another run");
             throw new ConflictException(
-                    "bulk-run-in-progress",
+                    BulkProblems.BULK_RUN_IN_PROGRESS,
                     "Bulk run " + running + " is executing on this cluster. Wait for it to finish, or stop it.");
         }
         run.start(
@@ -460,7 +457,7 @@ public class BulkService {
         boolean here = runner.requestStop(runId);
         if (!here && run.getStatus() != BulkRunStatus.RUNNING) {
             throw new ConflictException(
-                    "bulk-run-not-running", "This bulk run is not executing, so there is nothing to stop.");
+                    BulkProblems.BULK_RUN_NOT_RUNNING, "This bulk run is not executing, so there is nothing to stop.");
         }
         // Recorded on the run, so a signal that is lost cannot leave it running (ADR-0152).
         runs.requestStop(runId, Instant.now());

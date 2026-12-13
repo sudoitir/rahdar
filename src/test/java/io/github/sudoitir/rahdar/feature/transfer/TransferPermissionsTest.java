@@ -112,7 +112,8 @@ class TransferPermissionsTest extends TransferTestSupport {
 
         assertThatThrownBy(() -> execute(second))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("transfer-run-in-progress"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-run-in-progress"));
 
         transfers.stop(clusterP.id(), first.id());
         assertThat(awaitEnded(first).state()).isEqualTo(TransferState.STOPPED);
@@ -128,7 +129,8 @@ class TransferPermissionsTest extends TransferTestSupport {
 
         assertThatThrownBy(() -> execute(second))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("transfer-concurrency-limit"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-concurrency-limit"));
 
         transfers.stop(clusterP.id(), first.id());
         assertThat(awaitEnded(first).state()).isEqualTo(TransferState.STOPPED);

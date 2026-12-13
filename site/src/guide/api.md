@@ -71,7 +71,8 @@ Every error is `application/problem+json` ([RFC 9457](https://www.rfc-editor.org
 | `internal-error` | 500 | Unexpected; the body carries a `requestId` to quote, never the cause |
 
 Modules add types of their own, for example `broker-unreachable`; the document lists what each operation
-can return.
+can return. Every type, with its statuses and what to do about it, has a page at its own URI, and
+[API problem types](/problems/) lists them all.
 
 ## Rate limits
 

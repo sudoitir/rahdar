@@ -1,6 +1,7 @@
 ---
 layout: doc
 title: "وبلاگ"
+seoTitle: "وبلاگ Rahdar: اجرای Kafka، RabbitMQ و Artemis"
 description: "یادداشت‌های فنی سازندگان Rahdar دربارهٔ اجرای Apache Kafka، RabbitMQ و ActiveMQ Artemis در محیط عملیاتی."
 outline: false
 ---

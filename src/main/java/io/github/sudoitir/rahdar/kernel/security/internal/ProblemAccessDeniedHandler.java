@@ -1,10 +1,10 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
@@ -27,14 +27,8 @@ class ProblemAccessDeniedHandler implements AccessDeniedHandler {
                 response,
                 e instanceof CsrfException
                         ? Problems.of(
-                                HttpStatus.FORBIDDEN,
-                                "csrf",
-                                "CSRF token missing or invalid",
+                                SecurityProblems.CSRF,
                                 "Send the X-XSRF-TOKEN header with the XSRF-TOKEN cookie's value.")
-                        : Problems.of(
-                                HttpStatus.FORBIDDEN,
-                                "forbidden",
-                                "Access denied",
-                                "You do not have permission to do this."));
+                        : Problems.of(SecurityProblems.FORBIDDEN_TYPE, "You do not have permission to do this."));
     }
 }

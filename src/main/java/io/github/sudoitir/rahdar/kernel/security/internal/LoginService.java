@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ReauthenticationFailedException;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactorInvalidException;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
 import io.github.sudoitir.rahdar.kernel.security.SessionFacts;
 import io.github.sudoitir.rahdar.kernel.security.SignInExpiredException;
@@ -140,7 +141,8 @@ public class LoginService {
         UUID userId = waitingUser(request);
         SecondFactors.PasskeyChallenge challenge = factors.passkeyChallenge(userId)
                 .orElseThrow(() -> new ConflictException(
-                        "no-passkey", "There is no passkey to use here. Use a code or a recovery code instead."));
+                        SecurityProblems.NO_PASSKEY,
+                        "There is no passkey to use here. Use a code or a recovery code instead."));
         sessions.awaitPasskey(userId, challenge.state(), request);
         return challenge.options();
     }

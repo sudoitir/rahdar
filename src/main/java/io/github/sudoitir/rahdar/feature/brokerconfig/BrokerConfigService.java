@@ -25,6 +25,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSecrets;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.RegistrationAdoption;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
@@ -284,13 +285,13 @@ public class BrokerConfigService {
             List<ClosedFinding> closes = openFindings(clusterId);
             if (!closes.isEmpty() && !clusterName(clusterId).equals(confirm)) {
                 throw new ConflictException(
-                        "adoption-unconfirmed",
+                        BrokerConfigProblems.ADOPTION_UNCONFIRMED,
                         "Adopting this document closes " + closes.size() + " open drift finding(s) without writing"
                                 + " to any broker. Confirm with the cluster's name to record that as intended.");
             }
             if (lock.isHeld(clusterId, ClusterLock.Scope.CONFIG_APPLY)) {
                 throw new ConflictException(
-                        "apply-in-progress",
+                        BrokerConfigProblems.APPLY_IN_PROGRESS,
                         "A configuration apply is running on this cluster. Adopting now would move the"
                                 + " declaration it is applying. Wait for it to finish.");
             }
@@ -303,7 +304,7 @@ public class BrokerConfigService {
                 .orElse(0);
         if (expectedRevision != null && expectedRevision != currentNumber) {
             throw new ConflictException(
-                    "stale-revision",
+                    BrokerConfigProblems.STALE_REVISION,
                     "Revision " + currentNumber + " was saved while you were editing revision " + expectedRevision
                             + ". Reload it and re-apply your edit.");
         }
@@ -341,7 +342,7 @@ public class BrokerConfigService {
         BrokerConfigDeclarationEntity header = declarations
                 .findById(clusterId)
                 .orElseThrow(() -> new ConflictException(
-                        "no-declaration",
+                        BrokerConfigProblems.NO_DECLARATION,
                         "Declare the cluster's configuration first; the mode belongs to a declaration."));
         List<String> exclusions = undeclaredExclusions == null
                 ? List.of()
@@ -477,7 +478,8 @@ public class BrokerConfigService {
         List<String> notes = adoptionNotes();
         List<ObservedNodeConfig> observed = readLiveNodes(clusterId, notes);
         if (observed.isEmpty()) {
-            throw new ConflictException("no-live-node", "No live node could be read, so there is nothing to adopt.");
+            throw new ConflictException(
+                    ClustersProblems.NO_LIVE_NODE, "No live node could be read, so there is nothing to adopt.");
         }
         return build(observed, notes, clusterId);
     }

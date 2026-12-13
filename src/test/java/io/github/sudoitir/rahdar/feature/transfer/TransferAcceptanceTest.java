@@ -53,7 +53,7 @@ class TransferAcceptanceTest extends TransferTestSupport {
         assertThatThrownBy(() -> execute(dropping))
                 .isInstanceOfSatisfying(
                         TransferRefusedException.class,
-                        e -> assertThat(e.slug()).isEqualTo("transfer-refused"));
+                        e -> assertThat(e.type().slug()).isEqualTo("transfer-refused"));
 
         String filtered = queue(d, "accept.filtered", "color = 'red'");
         refusal(preview(TransferMode.COPY, src, all(), filtered), "target-filtered");

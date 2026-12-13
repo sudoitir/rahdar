@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.kernel.plugin.web;
 
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
+import io.github.sudoitir.rahdar.kernel.plugin.PluginProblems;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntime;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeRegistry.Active;
@@ -17,7 +19,6 @@ import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
@@ -52,15 +53,14 @@ public class PluginGateway implements HttpRequestHandler {
             throws ServletException, IOException {
         String pluginId = pluginIdOf(request.getRequestURI());
         if (pluginId == null) {
-            writeProblem(response, HttpStatus.NOT_FOUND, "feature-disabled", "No plugin addressed by this path.");
+            writeProblem(response, PluginProblems.FEATURE_DISABLED, "No plugin addressed by this path.");
             return;
         }
         Optional<Slot> slot = registry.get(pluginId);
         if (slot.isEmpty()) {
             writeProblem(
                     response,
-                    HttpStatus.NOT_FOUND,
-                    "feature-disabled",
+                    PluginProblems.FEATURE_DISABLED,
                     pluginMessage(pluginId, "is not installed, or is disabled on this installation."));
             return;
         }
@@ -70,15 +70,13 @@ public class PluginGateway implements HttpRequestHandler {
                 response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
                 writeProblem(
                         response,
-                        HttpStatus.SERVICE_UNAVAILABLE,
-                        "plugin-updating",
+                        PluginProblems.PLUGIN_UPDATING,
                         pluginMessage(pluginId, "is updating; retry in " + retryAfterSeconds + "s."));
             }
             case Failed(var reason) ->
                 writeProblem(
                         response,
-                        HttpStatus.SERVICE_UNAVAILABLE,
-                        "plugin-failed",
+                        PluginProblems.PLUGIN_FAILED,
                         pluginMessage(pluginId, "failed to activate: " + reason));
         }
     }
@@ -90,11 +88,7 @@ public class PluginGateway implements HttpRequestHandler {
         // up a moment ago is gone, so this answers the same way an absent registry entry would
         // rather than forwarding into a context that may already be torn down.
         if (!runtime.beginCall()) {
-            writeProblem(
-                    response,
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "plugin-updating",
-                    pluginMessage(runtime.id(), "is updating; retry."));
+            writeProblem(response, PluginProblems.PLUGIN_UPDATING, pluginMessage(runtime.id(), "is updating; retry."));
             return;
         }
         ClassLoader previous = Thread.currentThread().getContextClassLoader();
@@ -112,7 +106,7 @@ public class PluginGateway implements HttpRequestHandler {
             ModelAndView resolved = mainResolver.resolveException(request, response, null, e);
             if (resolved == null && !response.isCommitted()) {
                 log.error("Unhandled exception forwarding to plugin '{}'", runtime.id(), e);
-                writeProblem(response, HttpStatus.INTERNAL_SERVER_ERROR, "plugin-error", "The plugin call failed.");
+                writeProblem(response, PluginProblems.PLUGIN_ERROR, "The plugin call failed.");
             }
         } finally {
             runtime.endCall();
@@ -120,13 +114,12 @@ public class PluginGateway implements HttpRequestHandler {
         }
     }
 
-    private void writeProblem(HttpServletResponse response, HttpStatus status, String slug, String detail)
-            throws IOException {
+    private void writeProblem(HttpServletResponse response, ProblemType type, String detail) throws IOException {
         if (response.isCommitted()) {
             return;
         }
-        ProblemDetail problem = Problems.of(status, slug, status.getReasonPhrase(), detail);
-        response.setStatus(status.value());
+        ProblemDetail problem = Problems.of(type, detail);
+        response.setStatus(problem.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         json.writeValue(response.getOutputStream(), problem);
     }

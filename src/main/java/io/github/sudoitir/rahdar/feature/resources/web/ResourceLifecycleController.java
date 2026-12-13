@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleViews.LifecycleOutcomeView;
@@ -61,7 +62,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ResourceLifecycleController {
 
-    private static final String UNSUPPORTED = "unsupported-on-kind";
     private static final String CREATE = "create";
 
     private final QueueLifecycleService lifecycle;
@@ -186,19 +186,23 @@ public class ResourceLifecycleController {
                         case SUBSCRIPTION -> handler.get().deleteSubscription(clusterId, target, dryRun, etag);
                         case DESTINATION ->
                             handler.get().deleteDestination(clusterId, target, dryRun, override, etag, fingerprint);
-                        default -> throw new ConflictException(UNSUPPORTED, "This kind cannot be deleted here.");
+                        default ->
+                            throw new ConflictException(
+                                    BrokerProblems.UNSUPPORTED_ON_KIND, "This kind cannot be deleted here.");
                     });
         }
         // A group on a topic is not an Artemis queue, and this route does not remove its members (ADR-0226).
         if (kafka(clusterId)) {
-            throw new ConflictException(UNSUPPORTED, "This kind cannot be deleted here.");
+            throw new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, "This kind cannot be deleted here.");
         }
         return respond(
                 switch (target.resourceClass()) {
                     case SUBSCRIPTION ->
                         lifecycle.deleteQueue(clusterId, target, dryRun, override, disconnectConsumers);
                     case DESTINATION -> lifecycle.deleteAddress(clusterId, target, dryRun);
-                    default -> throw new ConflictException(UNSUPPORTED, "This kind cannot be deleted here.");
+                    default ->
+                        throw new ConflictException(
+                                BrokerProblems.UNSUPPORTED_ON_KIND, "This kind cannot be deleted here.");
                 });
     }
 
@@ -250,7 +254,7 @@ public class ResourceLifecycleController {
 
     private void requireNotKafkaQueue(UUID clusterId, String message) {
         if (kafka(clusterId)) {
-            throw new ConflictException(UNSUPPORTED, message);
+            throw new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, message);
         }
     }
 
@@ -259,7 +263,7 @@ public class ResourceLifecycleController {
         if (clusters.readAsOne(clusterId)
                 && clusters.kindsOf(clusterId).stream()
                         .noneMatch(k -> k.id().equals(kind) && k.verbs().contains(CREATE))) {
-            throw new ConflictException(UNSUPPORTED, "This kind cannot be created here.");
+            throw new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, "This kind cannot be created here.");
         }
     }
 

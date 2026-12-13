@@ -93,6 +93,8 @@ jobs:
               - *ci
               - 'site/**'
               - 'docs/**'
+              # A problem type added in code adds a page at its type URI (ADR-0260).
+              - 'src/main/java/**/*Problems.java'
               - 'changelog/**'
               - 'web/public/favicon.svg'
             manifests:
@@ -198,7 +200,7 @@ jobs:
           if [ -n "$RABBITMQ_IMAGE" ]; then images="$images -Drabbitmq.image=$RABBITMQ_IMAGE"; fi
           # shellcheck disable=SC2086 # the image flags are meant to split
           ./mvnw -B verify -Dtest="$(paste -sd, "$RUNNER_TEMP/shard.txt")" -Dsurefire.failIfNoSpecifiedTests=false $images
-      - name: Fail on unformatted sources or a stale OpenAPI snapshot
+      - name: Fail on unformatted sources or a stale snapshot (OpenAPI, manifest, docs/problems.json)
         run: git diff --exit-code
       # This shard's coverage; the `coverage` job merges them all (ADR-0128).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

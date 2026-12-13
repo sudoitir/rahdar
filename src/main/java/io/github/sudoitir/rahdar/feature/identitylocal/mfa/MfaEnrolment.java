@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.identitylocal.mfa;
 
+import io.github.sudoitir.rahdar.feature.identitylocal.IdentityLocalProblems;
 import io.github.sudoitir.rahdar.feature.identitylocal.web.MfaViews.MfaStatusView;
 import io.github.sudoitir.rahdar.feature.identitylocal.web.MfaViews.PasskeyRegisteredView;
 import io.github.sudoitir.rahdar.feature.identitylocal.web.MfaViews.PasskeyView;
@@ -12,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.Branding;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ReauthenticationRequiredException;
@@ -156,7 +158,7 @@ public class MfaEnrolment {
 
     private void requirePasskeysAvailable() {
         if (!passkeys.available()) {
-            throw new ConflictException("passkeys-unavailable", Passkeys.UNAVAILABLE_REASON);
+            throw new ConflictException(IdentityLocalProblems.PASSKEYS_UNAVAILABLE, Passkeys.UNAVAILABLE_REASON);
         }
     }
 
@@ -180,14 +182,16 @@ public class MfaEnrolment {
         boolean hadFactor = requireStepUpWhenEnrolled(principal, request);
         byte[] pending = totp.pending(userId)
                 .orElseThrow(() -> new ConflictException(
-                        "no-pending-totp", "There is no authenticator waiting for a code. Start the set-up again."));
+                        IdentityLocalProblems.NO_PENDING_TOTP,
+                        "There is no authenticator waiting for a code. Start the set-up again."));
         OptionalLong step = Totp.matchingStep(pending, code, Instant.now());
         if (step.isEmpty()) {
             throw new IllegalArgumentException(
                     "That code does not match. Check the clock on your phone, then try the next code.");
         }
         if (!totp.activate(userId, step.getAsLong())) {
-            throw new ConflictException("no-pending-totp", "That authenticator was already confirmed.");
+            throw new ConflictException(
+                    IdentityLocalProblems.NO_PENDING_TOTP, "That authenticator was already confirmed.");
         }
         List<String> codes = hadFactor ? null : recoveryCodes.issue(userId);
         audited(principal, "MFA_ENROL", Map.of(METHOD, Method.TOTP.name(), "firstFactor", !hadFactor));
@@ -200,7 +204,8 @@ public class MfaEnrolment {
         requirePasswordSession(principal);
         if (!requireStepUpWhenEnrolled(principal, request)) {
             throw new ConflictException(
-                    "mfa-not-enrolled", "Recovery codes belong to a second factor. Set one up first.");
+                    IdentityLocalProblems.MFA_NOT_ENROLLED,
+                    "Recovery codes belong to a second factor. Set one up first.");
         }
         List<String> codes = recoveryCodes.issue(principal.userId());
         audited(principal, "RECOVERY_CODES_REGENERATE", null);
@@ -216,7 +221,7 @@ public class MfaEnrolment {
                 principal,
                 request,
                 totp.hasActive(userId),
-                "no-totp",
+                IdentityLocalProblems.NO_TOTP,
                 "You have no authenticator app to remove.",
                 remaining);
         totp.remove(userId);
@@ -242,14 +247,14 @@ public class MfaEnrolment {
     /**
      * Removing a factor needs a step-up, and a user who must hold one keeps at least one.
      *
-     * @param present whether the factor to remove is there; when it is not, the conflict {@code missingSlug}
+     * @param present whether the factor to remove is there; when it is not, the conflict {@code missingType}
      * @param remaining how many factors the user has left once it is removed
      */
     private void guardRemoval(
             RahdarPrincipal principal,
             HttpServletRequest request,
             boolean present,
-            String missingSlug,
+            ProblemType missingType,
             String missingMessage,
             int remaining) {
         requirePasswordSession(principal);
@@ -257,10 +262,11 @@ public class MfaEnrolment {
             throw new ReauthenticationRequiredException();
         }
         if (!present) {
-            throw new ConflictException(missingSlug, missingMessage);
+            throw new ConflictException(missingType, missingMessage);
         }
         if (remaining == 0 && factors.required(principal.userId())) {
-            throw new ConflictException("last-factor-required", "Add another way to sign in first.");
+            throw new ConflictException(
+                    IdentityLocalProblems.LAST_FACTOR_REQUIRED, "Add another way to sign in first.");
         }
     }
 
@@ -285,7 +291,7 @@ public class MfaEnrolment {
         requireSession(principal);
         if (!factors.passwordAccount(principal.userId())) {
             throw new ConflictException(
-                    "mfa-not-password-account",
+                    IdentityLocalProblems.MFA_NOT_PASSWORD_ACCOUNT,
                     "Your account signs in through another provider, which manages two-step verification.");
         }
     }

@@ -1,15 +1,16 @@
 package io.github.sudoitir.rahdar.kernel.plugin.internal.runtime;
 
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
+import io.github.sudoitir.rahdar.kernel.plugin.PluginProblems;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.core.type.AnnotatedTypeMetadata;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
@@ -115,14 +116,13 @@ class PluginAccessDeniedAdvice {
     /** A queue or address the caller may not read answers as one that does not exist. */
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail onNotFound(NotFoundException e) {
-        return Problems.of(HttpStatus.NOT_FOUND, "not-found", "Resource not found", e.getMessage());
+        return Problems.of(CoreProblems.NOT_FOUND_TYPE, e.getMessage());
     }
 
     /** One the caller may read and may not use names the permission and the resource, as Rahdar's own do. */
     @ExceptionHandler(ResourceForbiddenException.class)
     ProblemDetail onResourceForbidden(ResourceForbiddenException e) {
-        ProblemDetail problem =
-                Problems.of(HttpStatus.FORBIDDEN, "resource-forbidden", "Access denied", e.getMessage());
+        ProblemDetail problem = Problems.of(CoreProblems.RESOURCE_FORBIDDEN, e.getMessage());
         problem.setProperty("permission", e.permission());
         problem.setProperty("resource", Map.of("kind", e.kind(), "name", e.name()));
         return problem;
@@ -130,7 +130,7 @@ class PluginAccessDeniedAdvice {
 
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail onAccessDenied(AccessDeniedException e) {
-        return Problems.of(HttpStatus.FORBIDDEN, "plugin-access-denied", "Access denied", e.getMessage());
+        return Problems.of(PluginProblems.PLUGIN_ACCESS_DENIED, e.getMessage());
     }
 }
 

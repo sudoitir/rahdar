@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -41,6 +42,7 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BrokerXmlSnippets;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
@@ -78,7 +80,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -153,8 +154,7 @@ public class TransferService {
         for (ClusterNode node : List.of(source, target)) {
             if (node.getNativeNodeId() == null || node.getManagementUrl() == null) {
                 throw new TransferRefusedException(
-                        HttpStatus.UNPROCESSABLE_ENTITY,
-                        "transfer-node-unmanaged",
+                        TransferProblems.TRANSFER_NODE_UNMANAGED,
                         "Node %s has not been read yet or has no management URL, so it cannot take part in a transfer."
                                 .formatted(node.getName()));
             }
@@ -251,21 +251,19 @@ public class TransferService {
             case IDS -> {
                 if (selection.ids() == null || selection.ids().isEmpty()) {
                     throw new TransferRefusedException(
-                            HttpStatus.UNPROCESSABLE_ENTITY, "transfer-nothing-selected", "No message id was given.");
+                            TransferProblems.TRANSFER_NOTHING_SELECTED, "No message id was given.");
                 }
                 yield new TransferSelection(SelectionKind.IDS, List.copyOf(new LinkedHashSet<>(selection.ids())), null);
             }
             case FILTER -> {
                 if (selection.filter() == null || selection.filter().isBlank()) {
                     throw new TransferRefusedException(
-                            HttpStatus.UNPROCESSABLE_ENTITY,
-                            "transfer-nothing-selected",
+                            TransferProblems.TRANSFER_NOTHING_SELECTED,
                             "A filter selection needs a filter. Choose the whole queue instead to take everything.");
                 }
                 if (!staging.isCompleteFilter(selection.filter())) {
                     throw new TransferRefusedException(
-                            HttpStatus.UNPROCESSABLE_ENTITY,
-                            "transfer-invalid-filter",
+                            TransferProblems.TRANSFER_INVALID_FILTER,
                             "The filter is not one complete selector expression, so it cannot be limited to the"
                                     + " messages that existed when the transfer started. Check its parentheses and"
                                     + " quotes.");
@@ -299,8 +297,7 @@ public class TransferService {
     Target targetOf(TransferPreviewRequest request) {
         ResourceType type = ids.typeOf(request.targetClusterId(), request.target())
                 .orElseThrow(() -> new TransferRefusedException(
-                        HttpStatus.UNPROCESSABLE_ENTITY,
-                        "transfer-target-unknown",
+                        TransferProblems.TRANSFER_TARGET_UNKNOWN,
                         "%s is not a subscription or a destination of the target cluster."
                                 .formatted(request.target())));
         String name = ResourceIds.nameOf(request.target());
@@ -316,8 +313,7 @@ public class TransferService {
                 .filter(t -> t == ResourceType.SUBSCRIPTION)
                 .isEmpty()) {
             throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "transfer-not-a-subscription",
+                    TransferProblems.TRANSFER_NOT_A_SUBSCRIPTION,
                     "%s is not a subscription of this cluster.".formatted(id));
         }
     }
@@ -341,8 +337,7 @@ public class TransferService {
                             new Requirement(ResourceRef.destination(bound), MessagePermissions.MESSAGE_SEND)));
             if (supplied != null && !supplied.equals(bound)) {
                 throw new TransferRefusedException(
-                        HttpStatus.UNPROCESSABLE_ENTITY,
-                        "transfer-target-destination",
+                        TransferProblems.TRANSFER_TARGET_DESTINATION,
                         "Subscription %s is bound to destination %s, not %s. Name the subscription to send to its own."
                                 .formatted(target.name(), bound, supplied));
             }
@@ -506,17 +501,17 @@ public class TransferService {
         requireRunPermissions(run);
         if (run.getState() != TransferState.PREVIEWED) {
             throw new ConflictException(
-                    "transfer-run-started", "This transfer has already been started. Preview again to run it again.");
+                    TransferProblems.TRANSFER_RUN_STARTED,
+                    "This transfer has already been started. Preview again to run it again.");
         }
         if (!run.getPlanHash().equals(request.planHash())) {
             throw new ConflictException(
-                    "transfer-plan-mismatch",
+                    TransferProblems.TRANSFER_PLAN_MISMATCH,
                     "This is not the plan that was previewed. Preview again and confirm what it shows.");
         }
         if (Instant.now().isAfter(run.getExpiresAt())) {
             throw new TransferRefusedException(
-                    HttpStatus.GONE,
-                    "transfer-preview-expired",
+                    TransferProblems.TRANSFER_PREVIEW_EXPIRED,
                     "This preview expired at %s; the queues may have changed since. Preview again."
                             .formatted(run.getExpiresAt()));
         }
@@ -526,8 +521,7 @@ public class TransferService {
                 .map(Finding::words)
                 .toList();
         if (!refusals.isEmpty()) {
-            throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "transfer-refused", String.join(" ", refusals));
+            throw new TransferRefusedException(TransferProblems.TRANSFER_REFUSED, String.join(" ", refusals));
         }
         Set<String> acknowledged = request.acknowledged() == null ? Set.of() : Set.copyOf(request.acknowledged());
         List<String> missing = findings.stream()
@@ -536,23 +530,20 @@ public class TransferService {
                 .toList();
         if (!missing.isEmpty()) {
             throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "transfer-unacknowledged",
+                    TransferProblems.TRANSFER_UNACKNOWLEDGED,
                     "Acknowledge every warning the preview raised before running it: " + String.join(", ", missing)
                             + ".");
         }
         if (run.getMode() == TransferMode.MOVE && !run.getSourceQueue().equals(request.confirmSubscription())) {
             throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "transfer-confirmation-mismatch",
+                    TransferProblems.TRANSFER_CONFIRMATION_MISMATCH,
                     "Send the source subscription's name, %s, as confirmSubscription to confirm the move."
                             .formatted(run.getSourceQueue()));
         }
         long cap = settings.intValue(BrokerSettings.BULK_CAP);
         if (!request.override() && run.getEstimate() == null) {
             throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "transfer-size-unknown",
+                    TransferProblems.TRANSFER_SIZE_UNKNOWN,
                     "How many messages this transfer selects is not known, so it cannot be held to the safety cap"
                             + " of %d. Confirm the override to run it.".formatted(cap));
         }
@@ -633,7 +624,8 @@ public class TransferService {
         boolean here = runner.requestStop(runId);
         if (!here && !run.getState().active()) {
             throw new ConflictException(
-                    "transfer-run-not-running", "This transfer is not running, so there is nothing to stop.");
+                    TransferProblems.TRANSFER_RUN_NOT_RUNNING,
+                    "This transfer is not running, so there is nothing to stop.");
         }
         // Recorded on the run, so a signal that is lost cannot leave it running (ADR-0152).
         runs.requestStop(runId, Instant.now());
@@ -696,8 +688,7 @@ public class TransferService {
         requireResumable(run);
         if (run.getMode() != TransferMode.MOVE || run.isSameNode()) {
             throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "transfer-not-returnable",
+                    TransferProblems.TRANSFER_NOT_RETURNABLE,
                     "Only a move between two nodes holds messages in staging; this run holds none to return.");
         }
         Operator operator = handoff.capture();
@@ -731,7 +722,7 @@ public class TransferService {
     private void requireResumable(TransferRunEntity run) {
         if (!run.getState().resumable()) {
             throw new ConflictException(
-                    "transfer-run-not-resumable",
+                    TransferProblems.TRANSFER_RUN_NOT_RESUMABLE,
                     "This transfer is %s; only a stopped, interrupted or failed run can be resumed or returned."
                             .formatted(run.getState()));
         }
@@ -745,7 +736,7 @@ public class TransferService {
         int max = settings.intValue(TransferSettings.MAX_CONCURRENT_RUNS);
         if (runs.countByStateIn(TransferState.ACTIVE) >= max) {
             throw new ConflictException(
-                    "transfer-concurrency-limit",
+                    TransferProblems.TRANSFER_CONCURRENCY_LIMIT,
                     "%d transfers are already running, the most allowed at once (transfer.max-concurrent-runs)."
                                     .formatted(max)
                             + " Wait for one to finish.");
@@ -753,11 +744,12 @@ public class TransferService {
         try {
             if (runs.transition(run.getId(), from, to) == 0) {
                 throw new ConflictException(
-                        "transfer-run-state", "This transfer changed state meanwhile. Reload it and try again.");
+                        TransferProblems.TRANSFER_RUN_STATE,
+                        "This transfer changed state meanwhile. Reload it and try again.");
             }
         } catch (DataIntegrityViolationException _) {
             throw new ConflictException(
-                    "transfer-run-in-progress",
+                    TransferProblems.TRANSFER_RUN_IN_PROGRESS,
                     "Another transfer is running from queue %s. Wait for it to finish, or stop it."
                             .formatted(run.getSourceQueue()));
         }
@@ -839,7 +831,8 @@ public class TransferService {
         TransferRunEntity run = mine.stream()
                 .findFirst()
                 .orElseThrow(() -> new ConflictException(
-                        "stale-preview", "No preview has this plan hash. Run a dry run and send its planHash."));
+                        CoreProblems.STALE_PREVIEW,
+                        "No preview has this plan hash. Run a dry run and send its planHash."));
         List<String> warnings = logs.findings(run).stream()
                 .filter(f -> f.kind() == FindingKind.WARN)
                 .map(Finding::code)
@@ -861,7 +854,7 @@ public class TransferService {
     public TransferRun returnRun(UUID clusterId, UUID runId) {
         TransferRunEntity run = load(clusterId, runId);
         if (run.log()) {
-            throw new ConflictException("action-unavailable", LogTransferService.RETURN_UNAVAILABLE);
+            throw new ConflictException(BrokerProblems.ACTION_UNAVAILABLE, LogTransferService.RETURN_UNAVAILABLE);
         }
         return returnToSource(clusterId, runId);
     }
@@ -977,7 +970,7 @@ public class TransferService {
         UUID runId = runIdOf(queue);
         if (runId != null && runs.existsById(runId)) {
             throw new ConflictException(
-                    "transfer-not-orphaned",
+                    TransferProblems.TRANSFER_NOT_ORPHANED,
                     "Staging queue %s belongs to transfer %s. Resume or return that run instead."
                             .formatted(queue, runId));
         }

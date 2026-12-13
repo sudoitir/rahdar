@@ -1,0 +1,1204 @@
+{
+  "schema" : 1,
+  "types" : [ {
+    "description" : "The caller is signed in but may not do this. The detail names what is missing; ask an administrator for the permission.",
+    "module" : "kernel.core",
+    "slug" : "access-denied",
+    "statuses" : [ 403 ],
+    "title" : "Access denied"
+  }, {
+    "description" : "The cluster has no authorizer configured, so access control lists cannot be read or changed. Configure an authorizer on the brokers to use them.",
+    "module" : "system.kafka",
+    "slug" : "acls-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster's system does not offer this action on a single message, for example a partitioned log is append-only. The detail gives the reason.",
+    "module" : "platform.broker",
+    "slug" : "action-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Adopting the running configuration needs the broker configuration feature, which is switched off. Enable the feature, or register without adopting.",
+    "module" : "platform.clusters",
+    "slug" : "adoption-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Adopting the document closes open drift findings without writing to any broker, and that needs confirming with the cluster's name. Send the confirmation.",
+    "module" : "feature.brokerconfig",
+    "slug" : "adoption-unconfirmed",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A partitioned log is append-only, so its records cannot be moved. Copy them instead.",
+    "module" : "feature.transfer",
+    "slug" : "append-only",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A configuration apply is running on this cluster. Wait for it to finish, then retry.",
+    "module" : "feature.brokerconfig",
+    "slug" : "apply-in-progress",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The operation needs approval and the approval provider cannot take requests now, so it was not held and not run. Retry later or ask an administrator to check the provider.",
+    "module" : "kernel.approval",
+    "slug" : "approval-unavailable",
+    "statuses" : [ 503 ],
+    "title" : "Approval unavailable"
+  }, {
+    "description" : "Fewer than two people could approve this request, so holding it would lock the gate. Give another user the approval permission first.",
+    "module" : "kernel.approval",
+    "slug" : "approver-quorum",
+    "statuses" : [ 409 ],
+    "title" : "Too few approvers"
+  }, {
+    "description" : "The request could not be read or completed: a malformed body, an unreadable parameter or another client error the framework reports.",
+    "module" : "kernel.core",
+    "slug" : "bad-request",
+    "statuses" : [ 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 413, 414, 415, 416, 417, 418, 421, 422, 422, 423, 424, 425, 426, 428, 429, 431, 451 ],
+    "title" : "Bad request"
+  }, {
+    "description" : "The broker answered with something Rahdar could not read or does not expect. Check that the endpoint is the right system and version.",
+    "module" : "platform.broker",
+    "slug" : "broker-bad-response",
+    "statuses" : [ 502 ],
+    "title" : "Broker sent a response Rahdar cannot use"
+  }, {
+    "description" : "The broker refused the username and password stored for this cluster. Update the cluster's credentials. The problem names the account that was rejected.",
+    "module" : "platform.broker",
+    "slug" : "broker-credentials-rejected",
+    "statuses" : [ 422 ],
+    "title" : "Broker rejected the credentials"
+  }, {
+    "description" : "The management agent answered, but there is no Artemis broker behind it. Check the address of the agent and the broker name.",
+    "module" : "platform.broker",
+    "slug" : "broker-not-artemis",
+    "statuses" : [ 422 ],
+    "title" : "No Artemis broker at this agent"
+  }, {
+    "description" : "The broker accepted the credentials but the account may not do this. Grant it the broker role the operation needs, or use another account.",
+    "module" : "platform.broker",
+    "slug" : "broker-not-authorized",
+    "statuses" : [ 422 ],
+    "title" : "Broker refused this account"
+  }, {
+    "description" : "Rahdar limits how fast it calls each node so it never overloads a broker, and this call exceeded that limit. Retry in a moment.",
+    "module" : "platform.broker",
+    "slug" : "broker-throttled",
+    "statuses" : [ 503 ],
+    "title" : "Rahdar is throttling calls to this broker"
+  }, {
+    "description" : "The TLS handshake with the broker failed. Check the broker's certificate, the trust store and whether the address should use TLS.",
+    "module" : "platform.broker",
+    "slug" : "broker-tls-failed",
+    "statuses" : [ 502 ],
+    "title" : "TLS handshake failed"
+  }, {
+    "description" : "Rahdar could not open a connection to the broker. Check that the node is running, the address and port are right, and no firewall blocks them.",
+    "module" : "platform.broker",
+    "slug" : "broker-unreachable",
+    "statuses" : [ 502 ],
+    "title" : "Broker unreachable"
+  }, {
+    "description" : "The broker runs a release Rahdar does not support. Upgrade the broker to a supported version.",
+    "module" : "platform.broker",
+    "slug" : "broker-unsupported-version",
+    "statuses" : [ 422 ],
+    "title" : "Broker version not supported"
+  }, {
+    "description" : "Something answered at this address but it is not the broker's management endpoint. Check the URL and its path.",
+    "module" : "platform.broker",
+    "slug" : "broker-wrong-path",
+    "statuses" : [ 422 ],
+    "title" : "No management endpoint at this address"
+  }, {
+    "description" : "Built-in roles cannot be deleted, and keep their name and permissions. Only whether they require two-step verification can change. Copy the role to change more.",
+    "module" : "kernel.security",
+    "slug" : "builtin-role",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A built-in masking rule can only be enabled or disabled. Add a rule of your own to change what is masked.",
+    "module" : "platform.governance",
+    "slug" : "builtin-rule-immutable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A built-in masking rule cannot be deleted. Disable it instead.",
+    "module" : "platform.governance",
+    "slug" : "builtin-rule-not-deletable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The operation would affect more resources than the safety cap allows. The problem gives the count and the cap; narrow the selection.",
+    "module" : "platform.broker",
+    "slug" : "bulk-cap-exceeded",
+    "statuses" : [ 422 ],
+    "title" : "Safety cap exceeded"
+  }, {
+    "description" : "No subscription matches the selection. Widen the selection and preview again.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-nothing-selected",
+    "statuses" : [ 422 ],
+    "title" : "Bulk run refused"
+  }, {
+    "description" : "The bulk plan sent is not the one that was previewed, so nothing ran. Preview the bulk operation again and confirm what it shows.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-plan-mismatch",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The preview expired and queues may have changed since. Preview again and confirm what it shows.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-preview-expired",
+    "statuses" : [ 410 ],
+    "title" : "Bulk run refused"
+  }, {
+    "description" : "Another bulk run is executing on this cluster. Wait for it to finish, or stop it.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-run-in-progress",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The bulk run is not executing, so there is nothing to stop.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-run-not-running",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "This bulk run has already been executed. Preview again to run it again.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-run-started",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "More subscriptions matched than a bulk run may take (the bulk subscription cap). Narrow the selection.",
+    "module" : "feature.bulk",
+    "slug" : "bulk-subscription-cap-exceeded",
+    "statuses" : [ 422 ],
+    "title" : "Bulk run refused"
+  }, {
+    "description" : "The brokers belong to a cluster that is already registered. The problem names that cluster when the caller may read it; use it instead of registering another.",
+    "module" : "platform.clusters",
+    "slug" : "cluster-already-registered",
+    "statuses" : [ 409 ],
+    "title" : "These brokers are already registered"
+  }, {
+    "description" : "The brokers did not report an identity for the cluster, so Rahdar cannot tell whether it is already registered. Check the connection and the brokers' health, then retry.",
+    "module" : "platform.clusters",
+    "slug" : "cluster-identity-unknown",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster is in split-brain, so which node is authoritative is not settled and a setting could land on the member that loses. Resolve the split first.",
+    "module" : "feature.brokerconfig",
+    "slug" : "cluster-unstable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The declared configuration cannot be saved or applied. The errors property lists each problem with its field path; fix them and save again.",
+    "module" : "feature.brokerconfig",
+    "slug" : "config-invalid",
+    "statuses" : [ 400 ],
+    "title" : "The declaration is invalid"
+  }, {
+    "description" : "The cluster's configuration is managed outside Rahdar, so Rahdar will not write to it. Export the broker.xml fragment and deploy it yourself, or switch the cluster to Rahdar-managed.",
+    "module" : "feature.brokerconfig",
+    "slug" : "config-managed",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A trusted publisher key that the configuration pins cannot be changed or removed here. Change the installation's configuration instead.",
+    "module" : "feature.plugins",
+    "slug" : "configured-key",
+    "statuses" : [ 409 ],
+    "title" : "Refused"
+  }, {
+    "description" : "The connection check against the brokers failed. The detail says why and what to do next.",
+    "module" : "platform.clusters",
+    "slug" : "connection-check-failed",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The change conflicts with something that already exists. Look the existing item up, or choose another name.",
+    "module" : "kernel.core",
+    "slug" : "constraint-violation",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A state-changing browser request carried no valid CSRF token. Send the X-XSRF-TOKEN header with the value of the XSRF-TOKEN cookie.",
+    "module" : "kernel.security",
+    "slug" : "csrf",
+    "statuses" : [ 403 ],
+    "title" : "CSRF token missing or invalid"
+  }, {
+    "description" : "A rejection needs a reason, which the requester sees. Send a reason with the vote.",
+    "module" : "kernel.approval",
+    "slug" : "decision-reason-required",
+    "statuses" : [ 422 ],
+    "title" : "Decision refused"
+  }, {
+    "description" : "Only a notification delivery that failed permanently can be retried, and this one is not in that state. Wait for it to finish or fail.",
+    "module" : "feature.alerting",
+    "slug" : "delivery-not-dead",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The message was received before the connection was recovered, so it can no longer be settled. Receive it again.",
+    "module" : "platform.broker",
+    "slug" : "delivery-stale",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The destination refused the message because it is full or blocked. Free space, consume messages or raise the limit, then retry.",
+    "module" : "platform.broker",
+    "slug" : "destination-full",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A copy stays within one system, and the source and the target run different ones. Choose a target on the same system.",
+    "module" : "feature.transfer",
+    "slug" : "different-system",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "An environment with this name already exists. Choose another name.",
+    "module" : "platform.clusters",
+    "slug" : "duplicate-environment-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Another node of this cluster already uses this management address. Give each node its own.",
+    "module" : "platform.clusters",
+    "slug" : "duplicate-node-url",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A role with this name already exists. Choose another name.",
+    "module" : "kernel.security",
+    "slug" : "duplicate-role-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The request destination is already traced on this cluster. Edit the existing expectation instead.",
+    "module" : "feature.rr",
+    "slug" : "duplicate-rr-expectation",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A team with this name already exists. Choose another name.",
+    "module" : "kernel.security",
+    "slug" : "duplicate-team-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The team already owns this pattern on the cluster. Nothing needs to change.",
+    "module" : "kernel.security",
+    "slug" : "duplicate-team-pattern",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "This pattern is already shared with the team. Edit the existing share instead.",
+    "module" : "kernel.security",
+    "slug" : "duplicate-team-share",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A user with this name already exists. Choose another username.",
+    "module" : "kernel.security",
+    "slug" : "duplicate-username",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The system answered with a redirect or has no endpoint for this call, so Rahdar could not complete it. Check the address registered for the cluster.",
+    "module" : "platform.broker",
+    "slug" : "endpoint-not-found",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "An evaluation of this cluster is already running. Its result appears when it finishes.",
+    "module" : "feature.brokerconfig",
+    "slug" : "evaluation-in-progress",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The request addressed a feature or plugin that is not installed or is disabled on this installation. The problem names the property that enables a feature; an administrator can install or enable the plugin.",
+    "module" : "kernel.plugin",
+    "slug" : "feature-disabled",
+    "statuses" : [ 404 ],
+    "title" : "Feature disabled"
+  }, {
+    "description" : "The connected cluster cannot do this: the feature is not available on it, or a node still runs an older release. The detail says what is needed.",
+    "module" : "platform.clusters",
+    "slug" : "feature-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The filter reads a field the content policy masks, and the caller has no clear access to it. Remove the field from the filter or ask for clear access.",
+    "module" : "feature.messages",
+    "slug" : "filter-masked-field",
+    "statuses" : [ 403 ],
+    "title" : "The filter names a masked field"
+  }, {
+    "description" : "The finding was already accepted or dismissed, so it cannot be decided again. Change the masking rule instead.",
+    "module" : "platform.governance",
+    "slug" : "finding-already-decided",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The request was refused for lack of permission, before any handler ran. Ask an administrator for the permission the endpoint needs.",
+    "module" : "kernel.security",
+    "slug" : "forbidden",
+    "statuses" : [ 403 ],
+    "title" : "Access denied"
+  }, {
+    "description" : "The resource still has resources that depend on it, such as bindings or queues. Remove those first.",
+    "module" : "platform.broker",
+    "slug" : "has-children",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The broker will not do this while consumers are attached. Stop the consumers or disconnect them, then retry.",
+    "module" : "platform.broker",
+    "slug" : "has-consumers",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A real apply needs every high hazard of the plan acknowledged, and some were not. The missing property lists them; acknowledge each and apply again.",
+    "module" : "feature.brokerconfig",
+    "slug" : "hazard-not-acknowledged",
+    "statuses" : [ 422 ],
+    "title" : "Hazards not acknowledged"
+  }, {
+    "description" : "A history read stopped at its time bound. Narrow the time range or the filters.",
+    "module" : "kernel.core",
+    "slug" : "heavy-request-timed-out",
+    "statuses" : [ 503 ],
+    "title" : "The request reached its time bound"
+  }, {
+    "description" : "The request changed since the approver was shown it, so the decision was refused. Reload the request and decide again.",
+    "module" : "kernel.approval",
+    "slug" : "held-operation-changed",
+    "statuses" : [ 409 ],
+    "title" : "Decision refused"
+  }, {
+    "description" : "The request was already decided, cancelled or expired, so the action no longer applies. Open the request to see how it ended.",
+    "module" : "kernel.approval",
+    "slug" : "held-operation-closed",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A request with this Idempotency-Key is still running. Wait for the Retry-After seconds and send the same request again to get its result.",
+    "module" : "kernel.security",
+    "slug" : "idempotency-in-progress",
+    "statuses" : [ 409 ],
+    "title" : "Request in progress"
+  }, {
+    "description" : "This key was already used for a different request. Send a new key for each new request.",
+    "module" : "kernel.security",
+    "slug" : "idempotency-key-reused",
+    "statuses" : [ 422 ],
+    "title" : "Idempotency-Key reused"
+  }, {
+    "description" : "The request cannot be made idempotent: it is a multipart upload or its body is too large to record. Send it without the key.",
+    "module" : "kernel.security",
+    "slug" : "idempotency-unsupported",
+    "statuses" : [ 400 ],
+    "title" : "Idempotency-Key not supported"
+  }, {
+    "description" : "The setting or field cannot be changed once the resource exists, or can only be changed by a restart. The detail gives the broker's words.",
+    "module" : "platform.broker",
+    "slug" : "immutable-field",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Something Rahdar did not expect failed. The body never echoes the cause; the server log has it under the request id.",
+    "module" : "kernel.core",
+    "slug" : "internal-error",
+    "statuses" : [ 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511 ],
+    "title" : "Internal error"
+  }, {
+    "description" : "The path names an API version that does not exist. Use v1.",
+    "module" : "kernel.core",
+    "slug" : "invalid-api-version",
+    "statuses" : [ 400 ],
+    "title" : "Unsupported API version"
+  }, {
+    "description" : "A policy on the cluster refused the request, or the system answered that an argument conflicts with its state. The detail gives the broker's words.",
+    "module" : "platform.broker",
+    "slug" : "invalid-argument",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The broker refused a setting, so nothing was applied. The preview shows which one and why.",
+    "module" : "system.kafka",
+    "slug" : "invalid-config",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The username or password is wrong, or the account is disabled. The answer does not say which. Check them or ask an administrator.",
+    "module" : "kernel.security",
+    "slug" : "invalid-credentials",
+    "statuses" : [ 401 ],
+    "title" : "Authentication failed"
+  }, {
+    "description" : "The log filter is not in the filter dialect, or names a column a log record does not have. The detail names the construct and may suggest a fix; it never repeats the literals you wrote.",
+    "module" : "feature.messages",
+    "slug" : "invalid-filter",
+    "statuses" : [ 400 ],
+    "title" : "That filter is not in the dialect"
+  }, {
+    "description" : "The Idempotency-Key header is not 1 to 255 printable ASCII characters. Send a shorter key, for example a UUID.",
+    "module" : "kernel.security",
+    "slug" : "invalid-idempotency-key",
+    "statuses" : [ 400 ],
+    "title" : "Invalid Idempotency-Key"
+  }, {
+    "description" : "The record to produce does not fit the topic or its encoding. The field property names the part to fix; the content is never echoed.",
+    "module" : "feature.messages",
+    "slug" : "invalid-record",
+    "statuses" : [ 400 ],
+    "title" : "That record does not fit"
+  }, {
+    "description" : "The resource id in the request is not in the form the system uses. Copy the id from a listing.",
+    "module" : "platform.broker",
+    "slug" : "invalid-resource-id",
+    "statuses" : [ 400 ],
+    "title" : "Invalid resource id"
+  }, {
+    "description" : "A parameter or field holds a value the endpoint does not accept. The detail names it; correct it and retry.",
+    "module" : "kernel.core",
+    "slug" : "invalid-value",
+    "statuses" : [ 400 ],
+    "title" : "Invalid value"
+  }, {
+    "description" : "The Kafka state a preview was built from has moved on (offsets, assignments or topic configuration), so nothing was changed. Preview again and confirm the new numbers.",
+    "module" : "system.kafka",
+    "slug" : "kafka-stale",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The change would leave no enabled global administrator. Make another user an administrator first.",
+    "module" : "kernel.security",
+    "slug" : "last-admin",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The account must use two-step verification, so its last factor cannot be removed. Add another way to sign in first.",
+    "module" : "feature.identitylocal",
+    "slug" : "last-factor-required",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Rahdar could not keep reading the topic and stopped the tail. Follow the topic again; if it repeats, check the cluster's connection.",
+    "module" : "feature.messages",
+    "slug" : "log-tail-failed",
+    "statuses" : [ 502 ],
+    "title" : "The tail stopped"
+  }, {
+    "description" : "The reference for a tail is single use and expires after a minute, and this one is no longer valid. Follow the topic again.",
+    "module" : "feature.messages",
+    "slug" : "log-tail-ticket-gone",
+    "statuses" : [ 410 ],
+    "title" : "The tail could not be opened"
+  }, {
+    "description" : "Too many failed sign-in attempts for this account or address. Wait for the Retry-After seconds and try again.",
+    "module" : "kernel.security",
+    "slug" : "login-throttled",
+    "statuses" : [ 429 ],
+    "title" : "Too many attempts"
+  }, {
+    "description" : "The broker rejected the operation, for example an address that queues are still bound to, or an argument it will not accept. The refusalKind property says which; the detail names what to change.",
+    "module" : "platform.broker",
+    "slug" : "management-refused",
+    "statuses" : [ 400, 409 ],
+    "title" : "The broker refused this operation"
+  }, {
+    "description" : "The query filters on a field the content policy masks, and the caller has no clear access to it. Remove the condition or ask for clear access.",
+    "module" : "feature.sql",
+    "slug" : "masked-field-predicate",
+    "statuses" : [ 403 ],
+    "title" : "The query filters on a masked field"
+  }, {
+    "description" : "The endpoint does not serve this HTTP method. The Allow header lists the ones it does.",
+    "module" : "kernel.core",
+    "slug" : "method-not-allowed",
+    "statuses" : [ 405 ],
+    "title" : "Method not allowed"
+  }, {
+    "description" : "The account is required to use two-step verification and has not set it up. Enrol an authenticator app or passkey, then continue.",
+    "module" : "kernel.security",
+    "slug" : "mfa-enrolment-required",
+    "statuses" : [ 423 ],
+    "title" : "Two-step verification required"
+  }, {
+    "description" : "Recovery codes belong to a second factor and the account has none. Set up an authenticator app or a passkey first.",
+    "module" : "feature.identitylocal",
+    "slug" : "mfa-not-enrolled",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The account signs in through another provider, which manages two-step verification. Change it there.",
+    "module" : "feature.identitylocal",
+    "slug" : "mfa-not-password-account",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The action needs a session that has passed two-step verification. Verify with your second factor and repeat it.",
+    "module" : "kernel.security",
+    "slug" : "mfa-required",
+    "statuses" : [ 403 ],
+    "title" : "Two-step verification required"
+  }, {
+    "description" : "The account must set a new password before it can do anything else. Change the password, then sign in again.",
+    "module" : "kernel.security",
+    "slug" : "must-change-password",
+    "statuses" : [ 423 ],
+    "title" : "Password change required"
+  }, {
+    "description" : "The cluster has no declared configuration yet. Declare it first.",
+    "module" : "feature.brokerconfig",
+    "slug" : "no-declaration",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "No live node could be read, so there is nothing to adopt. Check that a node is up and reachable.",
+    "module" : "platform.clusters",
+    "slug" : "no-live-node",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The key provider holds no key version newer than the one in use, so there is nothing to rotate to. Add a newer key version to the provider first.",
+    "module" : "kernel.security",
+    "slug" : "no-newer-key",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster has no node to read from. Register or repair a node, then retry.",
+    "module" : "feature.sql",
+    "slug" : "no-node",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The account has no passkey to sign in with. Use an authenticator code or a recovery code instead.",
+    "module" : "kernel.security",
+    "slug" : "no-passkey",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "There is no authenticator set-up waiting for a code, or it was already confirmed. Start the set-up again.",
+    "module" : "feature.identitylocal",
+    "slug" : "no-pending-totp",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The account has no authenticator app to remove. Nothing needs to change.",
+    "module" : "feature.identitylocal",
+    "slug" : "no-totp",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The resource is not a log (a partitioned topic), or the cluster's system has no logs. Choose a topic.",
+    "module" : "feature.messages",
+    "slug" : "not-a-log",
+    "statuses" : [ 400, 409 ],
+    "title" : "That dead-letter mapping cannot be saved"
+  }, {
+    "description" : "The role is not marked team-assignable, so it cannot be used in a team. Mark it team-assignable first.",
+    "module" : "kernel.security",
+    "slug" : "not-a-team-role",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The endpoint cannot answer in any media type the Accept header allows.",
+    "module" : "kernel.core",
+    "slug" : "not-acceptable",
+    "statuses" : [ 406 ],
+    "title" : "Not acceptable"
+  }, {
+    "description" : "The named queues cannot be read as logs, for example because they can only be consumed. The detail names them and the reason.",
+    "module" : "feature.sql",
+    "slug" : "not-browsable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The resource still holds messages or members, and the operation requires it to be empty. Drain it or choose an operation that allows it.",
+    "module" : "platform.broker",
+    "slug" : "not-empty",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "No such resource or route. The resource may have been deleted, or the id may belong to another cluster.",
+    "module" : "kernel.core",
+    "slug" : "not-found",
+    "statuses" : [ 404 ],
+    "title" : "Resource not found"
+  }, {
+    "description" : "No queue received the message, so nothing was stored. Check the exchange has a binding that matches the routing key.",
+    "module" : "platform.broker",
+    "slug" : "not-routed",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The broker does not support this operation on this resource. Choose another operation.",
+    "module" : "platform.broker",
+    "slug" : "not-supported",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "None of the cluster's capability gaps can be closed from the declaration. The remaining ones need a broker.xml edit and a restart.",
+    "module" : "feature.brokerconfig",
+    "slug" : "nothing-to-declare",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The approval gate denied the operation outright, for example by policy. The detail gives the reason; the operation cannot be requested as it stands.",
+    "module" : "kernel.approval",
+    "slug" : "operation-denied",
+    "statuses" : [ 403 ],
+    "title" : "Not allowed"
+  }, {
+    "description" : "Passkeys are not available on this installation, because no relying party is configured. Use an authenticator app, or ask an administrator to configure passkeys.",
+    "module" : "feature.identitylocal",
+    "slug" : "passkeys-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The password does not meet the installation's password policy. The detail says which rule it broke; choose another password.",
+    "module" : "kernel.security",
+    "slug" : "password-policy",
+    "statuses" : [ 400 ],
+    "title" : "Password not accepted"
+  }, {
+    "description" : "The cluster changed since the preview, so the plan is no longer the one that was confirmed. Preview again.",
+    "module" : "feature.brokerconfig",
+    "slug" : "plan-changed",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A plugin endpoint refused the caller. The caller lacks a permission the plugin requires; ask an administrator for it.",
+    "module" : "kernel.plugin",
+    "slug" : "plugin-access-denied",
+    "statuses" : [ 403 ],
+    "title" : "Access denied"
+  }, {
+    "description" : "The plugin ships no such file for its user interface. Check the asset path against the plugin's version.",
+    "module" : "kernel.plugin",
+    "slug" : "plugin-asset-not-found",
+    "statuses" : [ 404 ],
+    "title" : "Not Found"
+  }, {
+    "description" : "A call to the plugin failed with an error the plugin did not handle. The server log has the cause under the request id.",
+    "module" : "kernel.plugin",
+    "slug" : "plugin-error",
+    "statuses" : [ 500 ],
+    "title" : "Plugin error"
+  }, {
+    "description" : "The plugin failed to activate, so its endpoints are unavailable. The detail gives the reason; an administrator can read the plugin log and reload or reinstall it.",
+    "module" : "kernel.plugin",
+    "slug" : "plugin-failed",
+    "statuses" : [ 503 ],
+    "title" : "Plugin failed"
+  }, {
+    "description" : "Plugins are installed from a signed-in browser session, never with an API token. Sign in to the console and install it there.",
+    "module" : "feature.plugins",
+    "slug" : "plugin-install-interactive-only",
+    "statuses" : [ 403 ],
+    "title" : "Not allowed"
+  }, {
+    "description" : "Only someone who can install plugins can do this. Ask an existing installer to add you.",
+    "module" : "feature.plugins",
+    "slug" : "plugin-installer-required",
+    "statuses" : [ 403 ],
+    "title" : "Not allowed"
+  }, {
+    "description" : "A plugin action was refused, and the violations property lists every reason with what the plugin author or the operator must change. The status says what kind of refusal it was: not found, bad input, too large, a conflict or an unprocessable plugin.",
+    "module" : "feature.plugins",
+    "slug" : "plugin-refused",
+    "statuses" : [ 400, 404, 409, 413, 422 ],
+    "title" : "Refused"
+  }, {
+    "description" : "The uploaded plugin file is larger than the limit. Upload a smaller file.",
+    "module" : "feature.plugins",
+    "slug" : "plugin-too-large",
+    "statuses" : [ 413 ],
+    "title" : "Too large"
+  }, {
+    "description" : "The plugin is being updated or reloaded and cannot take calls for a moment. Retry after the number of seconds in the Retry-After header.",
+    "module" : "kernel.plugin",
+    "slug" : "plugin-updating",
+    "statuses" : [ 503 ],
+    "title" : "Plugin updating"
+  }, {
+    "description" : "Installing and updating plugins is switched off on this installation (rahdar.plugins.upload.enabled=false). An operator can switch it on.",
+    "module" : "feature.plugins",
+    "slug" : "plugin-upload-disabled",
+    "statuses" : [ 403 ],
+    "title" : "Not allowed"
+  }, {
+    "description" : "The user already uploaded the most plugins allowed in an hour. Try again later.",
+    "module" : "feature.plugins",
+    "slug" : "plugin-upload-rate-limited",
+    "statuses" : [ 429 ],
+    "title" : "Not allowed"
+  }, {
+    "description" : "The broker refused the operation because the resource is not in a state that allows it. The detail gives the broker's own words; change the state, or preview again.",
+    "module" : "platform.broker",
+    "slug" : "precondition-refused",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster's system cannot produce a record from Rahdar. Use a producer of your own.",
+    "module" : "platform.broker",
+    "slug" : "produce-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The subscription is already at the end of the log, so a purge would skip nothing.",
+    "module" : "platform.broker",
+    "slug" : "purge-nothing-to-skip",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The purge was refused: the group has active members, or its state changed since the preview. Stop the members or preview again.",
+    "module" : "platform.broker",
+    "slug" : "purge-refused",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The driver could not count the records a purge would skip, so a purge is not offered. Retry, or use another way to clear the data.",
+    "module" : "platform.broker",
+    "slug" : "purge-uncounted",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The query failed while it ran, for a reason the console does not map to a more specific type. The detail has the broker's message with secrets removed; check the cluster's connection and try again.",
+    "module" : "feature.sql",
+    "slug" : "query-failed",
+    "statuses" : [ 502 ],
+    "title" : "The query could not be run"
+  }, {
+    "description" : "The reference for a query stream is single use and expires after a minute, and this one is no longer valid. Run the query again.",
+    "module" : "feature.sql",
+    "slug" : "query-ticket-gone",
+    "statuses" : [ 410 ],
+    "title" : "The query could not be run"
+  }, {
+    "description" : "The query would examine more messages than the ceiling allows, so it was not started. The estimate and ceiling properties give the numbers; narrow the query.",
+    "module" : "feature.sql",
+    "slug" : "query-too-expensive",
+    "statuses" : [ 422 ],
+    "title" : "Query refused before it was started"
+  }, {
+    "description" : "The search text is shorter than the minimum, which keeps a search across every cluster from matching nearly everything. Type a longer query.",
+    "module" : "feature.estate",
+    "slug" : "query-too-short",
+    "statuses" : [ 400 ],
+    "title" : "The query is too short"
+  }, {
+    "description" : "The time range in the request is not one the estate offers. The detail lists the ranges it does; use one of them.",
+    "module" : "feature.estate",
+    "slug" : "range-unknown",
+    "statuses" : [ 400 ],
+    "title" : "The range is not offered"
+  }, {
+    "description" : "The token made more requests than its rate limit allows. Wait for the Retry-After seconds and retry, or slow the client down.",
+    "module" : "feature.apitokens",
+    "slug" : "rate-limited",
+    "statuses" : [ 429 ],
+    "title" : "Too many requests"
+  }, {
+    "description" : "The cluster does not manage the offsets of this kind of group, so they cannot be changed here. The detail gives the reason.",
+    "module" : "system.kafka",
+    "slug" : "read-only",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The confirmation of your identity was wrong. Check the password or code and try again.",
+    "module" : "kernel.security",
+    "slug" : "reauthentication-failed",
+    "statuses" : [ 403 ],
+    "title" : "Not confirmed"
+  }, {
+    "description" : "The action is sensitive and the sign-in is no longer fresh. Confirm your password or second factor, then repeat it.",
+    "module" : "kernel.security",
+    "slug" : "reauthentication-required",
+    "statuses" : [ 403 ],
+    "title" : "Confirm it is you"
+  }, {
+    "description" : "The caller has the permission, but not on this cluster or resource. The problem's permission and resource properties say which.",
+    "module" : "kernel.core",
+    "slug" : "resource-forbidden",
+    "statuses" : [ 403 ],
+    "title" : "Access denied"
+  }, {
+    "description" : "The role is still granted to a user or used by a team member or share, so the change is refused. Remove those uses first.",
+    "module" : "kernel.security",
+    "slug" : "role-in-use",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The role holds permissions that need others it lacks. Add the permissions the detail lists.",
+    "module" : "kernel.security",
+    "slug" : "role-missing-requirements",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A security setting would grant nobody anything. Name at least one role before declaring it.",
+    "module" : "feature.brokerconfig",
+    "slug" : "roles-required",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A key rotation is already running. Wait for it to finish before starting or resuming another.",
+    "module" : "kernel.security",
+    "slug" : "rotation-running",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The subject was soft-deleted, and the permanent delete did not finish, so its state is in doubt. Read the subject again to see what is left.",
+    "module" : "system.kafka",
+    "slug" : "schema-delete-in-doubt",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster has no schema registry that Rahdar can reach, or it does not support this. The system property names the system; check the registry's address and credentials.",
+    "module" : "system.kafka",
+    "slug" : "schema-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "The schema registry is unavailable"
+  }, {
+    "description" : "The two-step code or recovery code was wrong or already used. Check the code and try again, or use a recovery code.",
+    "module" : "kernel.security",
+    "slug" : "second-factor-invalid",
+    "statuses" : [ 401 ],
+    "title" : "Code not accepted"
+  }, {
+    "description" : "You cannot reset your own second factors this way. Use one of your recovery codes, or ask another administrator.",
+    "module" : "kernel.security",
+    "slug" : "self-reset",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "You cannot remove your own administrator grant. Ask another administrator to do it.",
+    "module" : "kernel.security",
+    "slug" : "self-revoke-admin",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A message was sent to a Kafka topic, which is produced to instead. Use the produce action.",
+    "module" : "feature.messages",
+    "slug" : "send-is-not-produce",
+    "statuses" : [ 400 ],
+    "title" : "A topic is produced to, not sent to"
+  }, {
+    "description" : "The action needs a person signed in to the console, not an API token or an assistant. Sign in in a browser and repeat it.",
+    "module" : "kernel.security",
+    "slug" : "session-required",
+    "statuses" : [ 403 ],
+    "title" : "Sign in to do this"
+  }, {
+    "description" : "The pattern to share lies outside the patterns the owning team has on the cluster. Share a pattern inside one of them.",
+    "module" : "kernel.security",
+    "slug" : "share-outside-owner",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A team cannot share with itself. Choose another team.",
+    "module" : "kernel.security",
+    "slug" : "share-with-self",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The half-finished sign-in took too long, so it was dropped. Start the sign-in again.",
+    "module" : "kernel.security",
+    "slug" : "sign-in-expired",
+    "statuses" : [ 401 ],
+    "title" : "Sign-in timed out"
+  }, {
+    "description" : "The query is not in the console's SQL dialect. The offending and suggestion properties point at the part to change.",
+    "module" : "feature.sql",
+    "slug" : "sql-syntax",
+    "statuses" : [ 400 ],
+    "title" : "That is not the console's dialect"
+  }, {
+    "description" : "What the preview showed no longer matches the cluster, so nothing was changed. Preview again and confirm the new numbers.",
+    "module" : "kernel.core",
+    "slug" : "stale-preview",
+    "statuses" : [ 409, 412 ],
+    "title" : "The preview is stale"
+  }, {
+    "description" : "The revision sent is not the current one, because the declaration was saved meanwhile. Reload it, then apply or edit again.",
+    "module" : "feature.brokerconfig",
+    "slug" : "stale-revision",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A node the plan targets is no longer live. The cluster moved since the preview; preview again.",
+    "module" : "feature.brokerconfig",
+    "slug" : "target-not-live",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The user or group is already a member of the team. Edit the existing membership instead.",
+    "module" : "kernel.security",
+    "slug" : "team-member-exists",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The pattern could match names that another team owns on the cluster, and teams may not own overlapping names. Narrow the pattern.",
+    "module" : "kernel.security",
+    "slug" : "team-pattern-overlap",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A team role may hold only permissions that act on a queue or address, and team:admin. Remove the others the detail lists.",
+    "module" : "kernel.security",
+    "slug" : "team-role-permissions",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A revoked or expired token cannot be rotated. Create a new token instead.",
+    "module" : "feature.apitokens",
+    "slug" : "token-inactive",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Rahdar limits how many heavy reads run together so a console never loads a broker or the database. Wait Retry-After seconds and retry.",
+    "module" : "kernel.core",
+    "slug" : "too-many-heavy-requests",
+    "statuses" : [ 429 ],
+    "title" : "Too many heavy requests at once"
+  }, {
+    "description" : "The requester already has the most open approval requests allowed. Wait for one to be decided, cancel one, or ask an approver to decide.",
+    "module" : "kernel.approval",
+    "slug" : "too-many-held-operations",
+    "statuses" : [ 429 ],
+    "title" : "Too many open requests"
+  }, {
+    "description" : "The caller already has the most tails open that Rahdar allows. Close one and try again.",
+    "module" : "feature.messages",
+    "slug" : "too-many-streams",
+    "statuses" : [ 429 ],
+    "title" : "Too many streams open"
+  }, {
+    "description" : "The transaction is not hanging, so it cannot be aborted. Only a transaction that has stopped making progress can be.",
+    "module" : "system.kafka",
+    "slug" : "transaction-not-hanging",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The most transfers allowed at once are already running. Wait for one to finish.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-concurrency-limit",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A move is confirmed by sending the source subscription's name as confirmSubscription, and it was missing or different. Send the exact name.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-confirmation-mismatch",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The filter is not one complete selector expression, so it cannot be limited to the messages that existed when the transfer started. Check its parentheses and quotes.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-invalid-filter",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "A node of the cluster has not been read yet or has no management address, so it cannot take part. Wait for the next scrape or set its address.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-node-unmanaged",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The resource is not a subscription of this cluster. Name a subscription of the cluster.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-not-a-subscription",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The staging queue belongs to a transfer that can still be resumed or returned. Resume or return that run instead.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-not-orphaned",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Only a move between two nodes holds messages in staging, and this run holds none to return.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-not-returnable",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The selection names no messages: no id was given, or a filter selection has no filter. Select messages, or choose the whole queue.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-nothing-selected",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The transfer plan sent is not the one that was previewed, so nothing moved. Preview the transfer again and confirm what it shows.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-plan-mismatch",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The preview expired, and the queues may have changed since. Preview again and confirm what it shows.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-preview-expired",
+    "statuses" : [ 410 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The transfer fails a check made when it runs, such as a source whose content the policy masks. The detail lists the reasons.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-refused",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "Another transfer is already running from the same queue. Wait for it to finish, or stop it.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-run-in-progress",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "Only a run that stopped, was interrupted or failed can be resumed or returned.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-run-not-resumable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The transfer is not running, so there is nothing to stop.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-run-not-running",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "This transfer has already been started. Preview again to run it again.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-run-started",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The transfer changed state while the request was made. Reload it and try again.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-run-state",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "How many messages the transfer selects is not known, so it cannot be held to the safety cap. Confirm the override to run it.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-size-unknown",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The subscription is bound to a different destination than the one named. Name the subscription to send to its own destination.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-target-destination",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The target is neither a subscription nor a destination of the target cluster. Name one that exists there.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-target-unknown",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The preview raised warnings that were not acknowledged. Acknowledge each warning the detail lists, then run it again.",
+    "module" : "feature.transfer",
+    "slug" : "transfer-unacknowledged",
+    "statuses" : [ 422 ],
+    "title" : "Transfer refused"
+  }, {
+    "description" : "The driver cannot make this cut, for example on a compacted topic or an offset out of range. The detail gives the driver's reason; choose another position.",
+    "module" : "feature.resources",
+    "slug" : "truncate-refused",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The request carried no credentials, or a session or token that is not valid. Sign in again, or send a valid API token.",
+    "module" : "kernel.core",
+    "slug" : "unauthenticated",
+    "statuses" : [ 401 ],
+    "title" : "Authentication required"
+  }, {
+    "description" : "The resource's kind cannot be browsed or used this way. The detail gives the system's own reason.",
+    "module" : "platform.broker",
+    "slug" : "unavailable-on-kind",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster's system has no resources of this class to work with. The feature does not apply to this kind of cluster.",
+    "module" : "platform.broker",
+    "slug" : "unavailable-on-system",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The address answered as a different system than the cluster is registered as. Check the cluster's address.",
+    "module" : "platform.broker",
+    "slug" : "unexpected-system",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "A dead-letter mapping names a topic that is not an id, or that the cluster does not have. The field property says which one; choose an existing topic.",
+    "module" : "feature.messages",
+    "slug" : "unknown-topic",
+    "statuses" : [ 400 ],
+    "title" : "That dead-letter mapping cannot be saved"
+  }, {
+    "description" : "The connection to the broker was closed during the operation. Retry once the broker is reachable.",
+    "module" : "platform.broker",
+    "slug" : "unreachable",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster's brokers are too old to answer this request. Upgrade the brokers to use it.",
+    "module" : "platform.broker",
+    "slug" : "unsupported-by-release",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The endpoint does not read the Content-Type of the body. Send application/json.",
+    "module" : "kernel.core",
+    "slug" : "unsupported-media-type",
+    "statuses" : [ 415 ],
+    "title" : "Unsupported media type"
+  }, {
+    "description" : "The resource's kind does not have this operation, for example purging a stream. Use an operation the kind offers.",
+    "module" : "platform.broker",
+    "slug" : "unsupported-on-kind",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The cluster's system does not offer this. The detail names the system; the feature is hidden or disabled where the cluster cannot do it.",
+    "module" : "platform.broker",
+    "slug" : "unsupported-on-system",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "The system the request names is not one this installation supports. Use one of the installed systems.",
+    "module" : "platform.broker",
+    "slug" : "unsupported-system",
+    "statuses" : [ 400 ],
+    "title" : "Unsupported system"
+  }, {
+    "description" : "The cluster's version is outside what Rahdar supports for this operation. See the cluster's supported versions and upgrade the system or use another feature.",
+    "module" : "platform.broker",
+    "slug" : "unsupported-version",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
+    "description" : "One or more fields of the body are invalid. The errors property lists each field with its message.",
+    "module" : "kernel.core",
+    "slug" : "validation",
+    "statuses" : [ 400 ],
+    "title" : "Invalid request"
+  }, {
+    "description" : "Rahdar's approver rules or the approval provider do not let this user decide this request, for example the requester deciding their own. The detail gives the reason.",
+    "module" : "kernel.approval",
+    "slug" : "vote-refused",
+    "statuses" : [ 403 ],
+    "title" : "Decision refused"
+  } ]
+}

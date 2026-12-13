@@ -22,6 +22,7 @@ function reference(labels: {
   sizing: string;
   adr: string;
   changelog: string;
+  problems: string;
 }): DefaultTheme.SidebarItem {
   return {
     text: labels.reference,
@@ -31,6 +32,7 @@ function reference(labels: {
       { text: labels.sizing, link: '/reference/sizing' },
       { text: labels.adr, link: '/reference/adr/' },
       { text: labels.changelog, link: '/reference/changelog/' },
+      { text: labels.problems, link: '/problems/' },
     ],
   };
 }
@@ -57,8 +59,11 @@ const pathOf = (relativePath: string): string =>
   '/' + relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '');
 const abs = (path: string): string => ORIGIN + path.replace(/^\//, '');
 
-/** One record per release and per decision: kept for readers who follow a link, out of the search index (ADR-0253). */
-const NOINDEX = /^reference\/(changelog|adr)\/(?!index\.md$)[^/]+\.md$/;
+/**
+ * One record per release, per decision and per API problem type: kept for readers and clients who follow a link,
+ * out of the search index (ADR-0253, ADR-0260). Their indexes stay indexable.
+ */
+const NOINDEX = /^(?:reference\/(?:changelog|adr)|problems)\/(?!index\.md$)[^/]+\.md$/;
 const isPost = (relativePath: string): boolean => /^blog\/(?!index\.md$)[^/]+\.md$/.test(withoutLocale(relativePath));
 
 /** A page's `title` frontmatter, so a sidebar label is the page's own title in its own language. */
@@ -130,6 +135,7 @@ const enSidebar = guideSidebar(
     sizing: 'Sizing',
     adr: 'Decision records',
     changelog: 'Changelog',
+    problems: 'API problem types',
   },
 );
 
@@ -477,7 +483,7 @@ export default defineConfig({
           { text: 'Reference', link: '/reference/architecture' },
         ],
         // An object keyed by path, so the blog has no sidebar.
-        sidebar: { '/guide/': enSidebar, '/reference/': enSidebar },
+        sidebar: { '/guide/': enSidebar, '/reference/': enSidebar, '/problems/': enSidebar },
         editLink: { pattern: `${REPO}/edit/main/site/src/:path`, text: 'Edit this page on GitHub' },
         docFooter: { prev: 'Previous', next: 'Next' },
         outline: { label: 'On this page', level: [2, 3] },
@@ -507,6 +513,7 @@ export default defineConfig({
               sizing: '容量规划',
               adr: '架构决策记录',
               changelog: '更新日志',
+              problems: 'API 问题类型（英文）',
             },
           ),
         },
@@ -555,6 +562,7 @@ export default defineConfig({
               sizing: 'اندازه‌گذاری',
               adr: 'سوابق تصمیم‌های معماری',
               changelog: 'تغییرات',
+              problems: 'انواع خطای API (انگلیسی)',
             },
           ),
         },

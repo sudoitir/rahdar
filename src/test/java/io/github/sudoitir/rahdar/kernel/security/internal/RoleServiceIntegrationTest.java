@@ -46,7 +46,7 @@ class RoleServiceIntegrationTest extends PostgresIntegrationTest {
 
     private static void rejected(Runnable save, String slug, String... mentions) {
         assertThatThrownBy(save::run).isInstanceOfSatisfying(ConflictException.class, e -> {
-            assertThat(e.slug()).isEqualTo(slug);
+            assertThat(e.type().slug()).isEqualTo(slug);
             for (String mention : mentions) {
                 assertThat(e.getMessage()).contains(mention);
             }

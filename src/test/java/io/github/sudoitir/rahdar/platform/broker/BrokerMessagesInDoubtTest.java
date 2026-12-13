@@ -81,7 +81,8 @@ class BrokerMessagesInDoubtTest {
 
         assertThatThrownBy(() -> sendById(ResourceClass.DESTINATION, "eu"))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("not-routed"))
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("not-routed"))
                 .hasMessageContaining("exchange 'orders'")
                 .hasMessageContaining("routing key 'eu'");
     }

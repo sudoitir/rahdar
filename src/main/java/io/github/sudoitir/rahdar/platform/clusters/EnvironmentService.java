@@ -161,7 +161,7 @@ public class EnvironmentService {
     private void requireNameFree(String name) {
         if (environments.existsByName(name)) {
             throw new ConflictException(
-                    "duplicate-environment-name", "An environment named '" + name + "' already exists.");
+                    ClustersProblems.DUPLICATE_ENVIRONMENT_NAME, "An environment named '" + name + "' already exists.");
         }
     }
 

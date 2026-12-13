@@ -1,12 +1,12 @@
 package io.github.sudoitir.rahdar.feature.estate.web;
 
+import io.github.sudoitir.rahdar.feature.estate.EstateProblems;
 import io.github.sudoitir.rahdar.feature.estate.EstateRange;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,9 +25,7 @@ class EstateRangeAdvice {
         String offered =
                 Arrays.stream(EstateRange.values()).map(EstateRange::wire).collect(Collectors.joining(", "));
         return Problems.of(
-                HttpStatus.BAD_REQUEST,
-                "range-unknown",
-                "The range is not offered",
+                EstateProblems.RANGE_UNKNOWN,
                 "The range \"" + e.getValue() + "\" is not offered. Use one of " + offered + ".");
     }
 }

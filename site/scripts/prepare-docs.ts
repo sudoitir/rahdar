@@ -16,7 +16,9 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NAME } from '../src/.vitepress/brand.ts';
+import { execFileSync } from 'node:child_process';
+import { NAME, ORIGIN } from '../src/.vitepress/brand.ts';
+import { parseCatalogue, renderProblemPages } from './problem-pages.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -255,6 +257,7 @@ async function addPublishedReleases(dir: string) {
 }
 
 await rm(REFERENCE, { recursive: true, force: true });
+await rm(join(SRC, 'problems'), { recursive: true, force: true });
 await rm(join(SRC, 'public/img'), { recursive: true, force: true });
 await rm(join(SRC, 'public/brand'), { recursive: true, force: true });
 
@@ -275,5 +278,16 @@ await cp(join(REPO, 'web/public/favicon.svg'), join(SRC, 'public/favicon.svg'));
 for (const name of ['rahdar-horizontal-light.svg', 'rahdar-horizontal-dark.svg']) {
   await cp(join(REPO, 'brand', name), join(SRC, 'public/brand', name));
 }
+
+// The API's problem types, one page at each type URI (ADR-0260). The catalogue is written by the backend's tests.
+const catalogue = parseCatalogue(await readFile(join(REPO, 'docs/problems.json'), 'utf8'));
+await mkdir(join(SRC, 'problems'), { recursive: true });
+for (const [name, text] of Object.entries(renderProblemPages(catalogue, ORIGIN))) {
+  await writeFile(join(SRC, 'problems', name), text);
+}
+
+// Which commit this build is, so the smoke check after a deploy knows the new site is the one answering.
+const sha = process.env.GITHUB_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO }).toString().trim();
+await writeFile(join(SRC, 'public/build.json'), `${JSON.stringify({ sha, builtAt: new Date().toISOString() })}\n`);
 
 console.log('prepared src/reference, src/public/img and src/public/brand from docs/, brand/ and changelog/');

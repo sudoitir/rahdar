@@ -213,7 +213,7 @@ public class TruncateService {
         if (e.status() == Status.FAILED_PRECONDITION
                 || e.status() == Status.OUT_OF_RANGE
                 || ErrorReasons.PRECONDITION_FAILED.equals(e.reason())) {
-            return new ConflictException("truncate-refused", e.getMessage());
+            return new ConflictException(ResourcesProblems.TRUNCATE_REFUSED, e.getMessage());
         }
         return BrokerFailures.translate(e);
     }

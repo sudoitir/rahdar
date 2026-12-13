@@ -1,24 +1,18 @@
 package io.github.sudoitir.rahdar.feature.bulk;
 
-import org.springframework.http.HttpStatus;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
 /** A bulk request refused before anything was done, with the problem type it answers as. */
 public class BulkRefusedException extends RuntimeException {
 
-    private final HttpStatus status;
-    private final String slug;
+    private final transient ProblemType type;
 
-    public BulkRefusedException(HttpStatus status, String slug, String message) {
+    public BulkRefusedException(ProblemType type, String message) {
         super(message);
-        this.status = status;
-        this.slug = slug;
+        this.type = type;
     }
 
-    public HttpStatus status() {
-        return status;
-    }
-
-    public String slug() {
-        return slug;
+    public ProblemType type() {
+        return type;
     }
 }

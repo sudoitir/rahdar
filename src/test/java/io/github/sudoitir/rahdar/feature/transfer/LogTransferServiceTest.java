@@ -119,7 +119,7 @@ class LogTransferServiceTest {
 
         assertThatThrownBy(() -> service.preview(source, request(TransferMode.MOVE)))
                 .isInstanceOfSatisfying(ConflictException.class, e -> {
-                    assertThat(e.slug()).isEqualTo("append-only");
+                    assertThat(e.type().slug()).isEqualTo("append-only");
                     assertThat(e.getMessage()).isEqualTo("A log is append-only.");
                 });
     }
@@ -132,7 +132,8 @@ class LogTransferServiceTest {
 
         assertThatThrownBy(() -> service.preview(source, request(TransferMode.COPY)))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("different-system"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("different-system"));
         verify(access).requireVisible(target);
     }
 

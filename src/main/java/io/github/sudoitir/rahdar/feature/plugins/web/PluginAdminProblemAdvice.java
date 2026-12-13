@@ -3,6 +3,8 @@ package io.github.sudoitir.rahdar.feature.plugins.web;
 import static io.github.sudoitir.rahdar.kernel.plugin.internal.trust.PluginTrust.CONFIGURED_KEY;
 
 import io.github.sudoitir.rahdar.feature.plugins.PluginAccessDeniedException;
+import io.github.sudoitir.rahdar.feature.plugins.PluginsProblems;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginRefusedException;
 import java.util.Set;
@@ -40,8 +42,9 @@ class PluginAdminProblemAdvice {
         String first = e.violations().isEmpty() ? "" : e.violations().getFirst().code();
         HttpStatus status = statusOf(first);
         // A key the configuration pins has its own type, so a client can tell it from any other conflict.
-        String slug = CONFIGURED_KEY.equals(first) ? CONFIGURED_KEY : "plugin-refused";
-        ProblemDetail problem = Problems.of(status, slug, "Refused", e.getMessage());
+        ProblemType type =
+                CONFIGURED_KEY.equals(first) ? PluginsProblems.CONFIGURED_KEY : PluginsProblems.PLUGIN_REFUSED;
+        ProblemDetail problem = Problems.of(type, status, e.getMessage());
         problem.setProperty(
                 "violations",
                 e.violations().stream().map(PluginAdminController::violation).toList());
@@ -50,13 +53,11 @@ class PluginAdminProblemAdvice {
 
     @ExceptionHandler(PluginAccessDeniedException.class)
     ProblemDetail onDenied(PluginAccessDeniedException e) {
-        HttpStatus status =
-                "plugin-upload-rate-limited".equals(e.slug()) ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.FORBIDDEN;
-        return Problems.of(status, e.slug(), "Not allowed", e.getMessage());
+        return Problems.of(e.type(), e.getMessage());
     }
 
     @ExceptionHandler(PluginUploadTooLargeException.class)
     ProblemDetail onTooLarge(PluginUploadTooLargeException e) {
-        return Problems.of(HttpStatus.CONTENT_TOO_LARGE, "plugin-too-large", "Too large", e.getMessage());
+        return Problems.of(PluginsProblems.PLUGIN_TOO_LARGE, e.getMessage());
     }
 }

@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -29,25 +30,16 @@ public final class BrokerFailures {
     private static final String ARTEMIS = "Artemis";
     private static final String UNSUPPORTED_REQUEST = "UnsupportedVersionException";
 
-    /** The problem type of a request the broker's release is too old to answer, such as Kafka's LIST_TRANSACTIONS. */
-    public static final String UNSUPPORTED_BY_RELEASE = "unsupported-by-release";
-
     private static final String NATIVE_CODE = "artemis.code";
     private static final String DIFFERING = "differing";
     private static final String MBEAN_ABSENT = "InstanceNotFoundException";
-
-    /** The problem type of an operation the resource's kind does not have, such as purging a stream. */
-    public static final String UNSUPPORTED_ON_KIND = "unsupported-on-kind";
-
-    /** The problem type of a send no queue received. */
-    public static final String NOT_ROUTED = "not-routed";
 
     private BrokerFailures() {}
 
     /** The refusal of a send the exchange could not route: it names the exchange and the request's routing key. */
     public static ConflictException notRouted(String exchange, String routingKey) {
         return new ConflictException(
-                NOT_ROUTED,
+                BrokerProblems.NOT_ROUTED,
                 "No queue received the message: the exchange '" + exchange
                         + "' has no binding that matches routing key '" + routingKey + "'. Nothing was stored.");
     }
@@ -88,7 +80,7 @@ public final class BrokerFailures {
             case ErrorReasons.UNSUPPORTED_VERSION ->
                 UNSUPPORTED_REQUEST.equals(metadata.get(KAFKA_CODE))
                         ? new ConflictException(
-                                UNSUPPORTED_BY_RELEASE,
+                                BrokerProblems.UNSUPPORTED_BY_RELEASE,
                                 "This Kafka cluster's brokers are too old for this request ("
                                         + metadata.getOrDefault(KAFKA_ERROR, e.getMessage())
                                         + "). Upgrade the brokers to use it.")
@@ -121,15 +113,42 @@ public final class BrokerFailures {
                 metadata.containsKey(NATIVE_CODE)
                         ? new ManagementRefusal(ManagementRefusal.Kind.ARGUMENT, e.getMessage())
                         : new IllegalArgumentException(e.getMessage(), e);
-            case ErrorReasons.NOT_ROUTED -> new ConflictException(NOT_ROUTED, e.getMessage(), e);
-            case ErrorReasons.DESTINATION_FULL -> new ConflictException("destination-full", e.getMessage(), e);
-            case ErrorReasons.NOT_SUPPORTED -> new ConflictException(UNSUPPORTED_ON_KIND, e.getMessage(), e);
+            case ErrorReasons.NOT_ROUTED -> new ConflictException(BrokerProblems.NOT_ROUTED, e.getMessage(), e);
+            case ErrorReasons.DESTINATION_FULL ->
+                new ConflictException(BrokerProblems.DESTINATION_FULL, e.getMessage(), e);
+            case ErrorReasons.NOT_SUPPORTED ->
+                new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, e.getMessage(), e);
             case ErrorReasons.CALL_REFUSED ->
                 metadata.containsKey(GUARD)
                         ? new IllegalStateException(e.getMessage(), e)
                         : connection(BrokerConnectionException.Kind.UNREACHABLE, e);
             default -> connection(BrokerConnectionException.Kind.BAD_RESPONSE, e);
         };
+    }
+
+    /**
+     * A failed precondition a driver reported, as the conflict its reason names; a reason with no type of its own is
+     * a {@link BrokerProblems#PRECONDITION_REFUSED} conflict, as every failed precondition was before problem types.
+     */
+    public static RuntimeException preconditionFailed(BrokerException e) {
+        ProblemType type =
+                switch (e.reason()) {
+                    case ErrorReasons.DELIVERY_STALE -> BrokerProblems.DELIVERY_STALE;
+                    case ErrorReasons.HAS_CONSUMERS -> BrokerProblems.HAS_CONSUMERS;
+                    case ErrorReasons.HAS_CHILDREN -> BrokerProblems.HAS_CHILDREN;
+                    case ErrorReasons.NOT_EMPTY -> BrokerProblems.NOT_EMPTY;
+                    case ErrorReasons.NOT_ROUTED -> BrokerProblems.NOT_ROUTED;
+                    case ErrorReasons.NOT_SUPPORTED -> BrokerProblems.NOT_SUPPORTED;
+                    case ErrorReasons.UNEXPECTED_SYSTEM -> BrokerProblems.UNEXPECTED_SYSTEM;
+                    case ErrorReasons.UNREACHABLE -> BrokerProblems.UNREACHABLE;
+                    case ErrorReasons.IMMUTABLE_FIELD -> BrokerProblems.IMMUTABLE_FIELD;
+                    case ErrorReasons.INVALID_ARGUMENT -> BrokerProblems.INVALID_ARGUMENT;
+                    case ErrorReasons.ENDPOINT_NOT_FOUND -> BrokerProblems.ENDPOINT_NOT_FOUND;
+                    case ErrorReasons.UNSUPPORTED_VERSION -> BrokerProblems.UNSUPPORTED_VERSION;
+                    // A driver may report a reason this release has no type for: still the conflict it always was.
+                    default -> BrokerProblems.PRECONDITION_REFUSED;
+                };
+        return new ConflictException(type, e.getMessage(), e);
     }
 
     /** The broker's own error text, when a translated failure is an answer that carried an error. */

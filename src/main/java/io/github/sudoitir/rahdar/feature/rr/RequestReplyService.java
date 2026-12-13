@@ -126,7 +126,7 @@ public class RequestReplyService {
         // with it, and surface as an unmapped 500 the operator cannot act on.
         if (expectations.existsByClusterIdAndRequestDestination(clusterId, request.requestDestination())) {
             throw new ConflictException(
-                    "duplicate-rr-expectation",
+                    RrProblems.DUPLICATE_RR_EXPECTATION,
                     "'" + request.requestDestination()
                             + "' is already traced on this cluster. Edit the existing expectation instead.");
         }

@@ -328,7 +328,7 @@ class SecretRotationTest extends PostgresIntegrationTest {
         MockHttpServletRequest running = freshSession();
         assertThatThrownBy(() -> service.start(running))
                 .isInstanceOf(ConflictException.class)
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("rotation-running");
 
         settleAndSweep();
@@ -337,7 +337,7 @@ class SecretRotationTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> service.start(settled))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("newer key version")
-                .extracting(e -> ((ConflictException) e).slug())
+                .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("no-newer-key");
         assertThat(startAudits()).extracting(a -> a.get("outcome")).containsExactly("SUCCESS", "FAILURE", "FAILURE");
     }

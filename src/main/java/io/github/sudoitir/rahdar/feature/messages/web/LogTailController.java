@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.messages.web;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.messages.LogTail;
 import io.github.sudoitir.rahdar.feature.messages.LogTails;
+import io.github.sudoitir.rahdar.feature.messages.MessagesProblems;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogTailRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogTailTicketView;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
@@ -23,7 +24,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -102,9 +102,7 @@ public class LogTailController {
             Optional<LogTails.Running> opened = tails.open(clusterId, parse(ticket), session);
             if (opened.isEmpty()) {
                 ProblemDetail gone = Problems.of(
-                        HttpStatus.GONE,
-                        "log-tail-ticket-gone",
-                        "The tail could not be opened",
+                        MessagesProblems.LOG_TAIL_TICKET_GONE,
                         "This reference is no longer valid. A reference is single use and expires after a minute;"
                                 + " follow the topic again.");
                 session.send("error", gone);

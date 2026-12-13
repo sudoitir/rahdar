@@ -1,6 +1,7 @@
 ---
 layout: doc
 title: Blog
+seoTitle: "Rahdar blog: running Kafka, RabbitMQ and Artemis"
 description: Engineering notes on running Apache Kafka, RabbitMQ and ActiveMQ Artemis in production, from the people who build Rahdar.
 outline: false
 ---

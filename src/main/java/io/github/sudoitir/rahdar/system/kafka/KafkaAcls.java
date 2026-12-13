@@ -133,7 +133,7 @@ public class KafkaAcls {
             return new Held(List.copyOf(found), truncated);
         } catch (RuntimeException e) {
             if (noAuthorizer(e)) {
-                throw new ConflictException("acls-unavailable", NO_AUTHORIZER);
+                throw new ConflictException(KafkaProblems.ACLS_UNAVAILABLE, NO_AUTHORIZER);
             }
             throw e;
         }

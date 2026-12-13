@@ -477,10 +477,10 @@ public class BrokerMessages {
     /** A purge is offered only when the driver reported a count of records it would skip. */
     static void refuseUnlessCounted(Long records) {
         if (records == null) {
-            throw new ConflictException("purge-uncounted", UNCOUNTED);
+            throw new ConflictException(BrokerProblems.PURGE_UNCOUNTED, UNCOUNTED);
         }
         if (records == 0L) {
-            throw new ConflictException("purge-nothing-to-skip", NOTHING_TO_SKIP);
+            throw new ConflictException(BrokerProblems.PURGE_NOTHING_TO_SKIP, NOTHING_TO_SKIP);
         }
     }
 
@@ -496,7 +496,7 @@ public class BrokerMessages {
             for (var change : preview.diff()) {
                 if (change.key().endsWith(".members") && change.before().isPresent()) {
                     throw new ConflictException(
-                            "purge-refused",
+                            BrokerProblems.PURGE_REFUSED,
                             "Cannot purge " + subscription + " while its group has active members: "
                                     + change.before().get() + ". Stop them first.");
                 }
@@ -525,7 +525,7 @@ public class BrokerMessages {
 
     private static RuntimeException refusedPurge(BrokerException e) {
         if (e.status() == Status.FAILED_PRECONDITION || ErrorReasons.PRECONDITION_FAILED.equals(e.reason())) {
-            return new ConflictException("purge-refused", e.getMessage());
+            return new ConflictException(BrokerProblems.PURGE_REFUSED, e.getMessage());
         }
         return BrokerFailures.translate(e);
     }

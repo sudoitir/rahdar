@@ -11,11 +11,13 @@ class ProblemsTest {
 
     @Test
     void masksCredentialsInDetailAndTitle() {
-        ProblemDetail problem = Problems.of(
-                HttpStatus.BAD_GATEWAY,
-                "broker-unreachable",
+        ProblemType type = ProblemType.define(
+                "credential-in-title",
                 "Failed for token=abc123",
-                "Could not connect to tcp://bob:hunter2@broker:61616 with password=hunter2");
+                "A type whose title carries a secret.",
+                HttpStatus.BAD_GATEWAY);
+        ProblemDetail problem =
+                Problems.of(type, "Could not connect to tcp://bob:hunter2@broker:61616 with password=hunter2");
 
         assertThat(problem.getDetail())
                 .isEqualTo("Could not connect to tcp://[redacted]@broker:61616 with password=[redacted]");

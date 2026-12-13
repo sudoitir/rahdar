@@ -865,7 +865,8 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
         assertThatThrownBy(() -> approvals.decide(id, Vote.APPROVE, null, "00".repeat(32), detail.version()))
                 .isInstanceOfSatisfying(
-                        VoteRefusedException.class, e -> assertThat(e.slug()).isEqualTo("held-operation-changed"));
+                        VoteRefusedException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("held-operation-changed"));
         String hash = detail.view().paramsHash();
         assertThatThrownBy(() -> approvals.decide(id, Vote.APPROVE, null, hash, 7))
                 .isInstanceOf(VoteRefusedException.class);
@@ -882,7 +883,8 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
         assertThatThrownBy(() -> decide(bob, id, Vote.REJECT, " "))
                 .isInstanceOfSatisfying(
-                        VoteRefusedException.class, e -> assertThat(e.slug()).isEqualTo("decision-reason-required"));
+                        VoteRefusedException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("decision-reason-required"));
         decide(bob, id, Vote.REJECT, "Wrong queue");
 
         assertThat(stateOf(id)).isEqualTo(HeldState.REJECTED);

@@ -209,19 +209,21 @@ public class DeadLetterMappings {
         try {
             id = ResourceId.parse(text);
         } catch (RuntimeException _) {
-            throw new DeadLetterMappingException("unknown-topic", field, "That is not a topic id.");
+            throw new DeadLetterMappingException(MessagesProblems.UNKNOWN_TOPIC, field, "That is not a topic id.");
         }
         if (!kinds.partitioned(clusterId, id.kind().value())) {
-            throw new DeadLetterMappingException("not-a-log", field, "That resource is not a topic: it is not a log.");
+            throw new DeadLetterMappingException(
+                    MessagesProblems.NOT_A_LOG, field, "That resource is not a topic: it is not a log.");
         }
         LogBounds bounds = extensions
                 .forCluster(clusterId, LogBounds.class)
                 .orElseThrow(() -> new DeadLetterMappingException(
-                        "not-a-log", field, "This cluster's system has no logs to map."));
+                        MessagesProblems.NOT_A_LOG, field, "This cluster's system has no logs to map."));
         try {
             bounds.partitions(clusterId, id);
         } catch (NotFoundException _) {
-            throw new DeadLetterMappingException("unknown-topic", field, "This cluster has no such topic.");
+            throw new DeadLetterMappingException(
+                    MessagesProblems.UNKNOWN_TOPIC, field, "This cluster has no such topic.");
         }
         return id;
     }

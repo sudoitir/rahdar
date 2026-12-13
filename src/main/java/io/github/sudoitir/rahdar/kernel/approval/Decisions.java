@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
@@ -19,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.gate.VoteCheck;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ReauthenticationRequiredException;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
 import io.github.sudoitir.rahdar.kernel.security.SessionFacts;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
@@ -30,7 +32,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -47,7 +48,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 class Decisions {
 
-    private static final String SESSION_REQUIRED = "session-required";
     private static final String HELD_OPERATION_PARAM = "heldOperation";
     private static final String HELD_OPERATION_TARGET = "HELD_OPERATION";
 
@@ -156,7 +156,7 @@ class Decisions {
         if (decided.isEmpty()) {
             audit.refuse(event, "Another decision, a cancellation or the expiry came first.");
             throw new ConflictException(
-                    "held-operation-closed",
+                    ApprovalProblems.HELD_OPERATION_CLOSED,
                     "Someone else decided this request first, or it was" + " cancelled or expired.");
         }
         audit.succeed(event, 1);
@@ -174,21 +174,18 @@ class Decisions {
                     row,
                     me,
                     vote,
-                    HttpStatus.FORBIDDEN,
-                    SESSION_REQUIRED,
+                    SecurityProblems.SESSION_REQUIRED,
                     "Only a person signed in to the console may decide a request; an API token cannot.");
         }
         if (GateContext.ORIGIN.isBound() && GateContext.ORIGIN.get() == AuthKind.AGENT) {
-            throw refuse(
-                    row, me, vote, HttpStatus.FORBIDDEN, SESSION_REQUIRED, "An assistant may not decide a request.");
+            throw refuse(row, me, vote, SecurityProblems.SESSION_REQUIRED, "An assistant may not decide a request.");
         }
         SessionFacts facts = sessions.current()
                 .orElseThrow(() -> refuse(
                         row,
                         me,
                         vote,
-                        HttpStatus.FORBIDDEN,
-                        SESSION_REQUIRED,
+                        SecurityProblems.SESSION_REQUIRED,
                         "Only a person signed in to the console may decide a request."));
         Instant authenticatedAt = facts.authenticatedAt();
         if (authenticatedAt == null
@@ -203,15 +200,14 @@ class Decisions {
     private void requireShownRequest(
             HeldRow row, RahdarPrincipal me, Vote vote, String paramsHash, int version, String why) {
         if (row.state() != HeldState.HELD || !row.expiresAt().isAfter(store.now())) {
-            throw new ConflictException("held-operation-closed", closedMessage(row));
+            throw new ConflictException(ApprovalProblems.HELD_OPERATION_CLOSED, closedMessage(row));
         }
         if (paramsHash == null || !paramsHash.equalsIgnoreCase(row.paramsHashHex()) || version != row.version()) {
             throw refuse(
                     row,
                     me,
                     vote,
-                    HttpStatus.CONFLICT,
-                    "held-operation-changed",
+                    ApprovalProblems.HELD_OPERATION_CHANGED,
                     "This request is not the one you were shown. Reload it and decide again.");
         }
         if (why != null && why.length() > GateEngine.MAX_REASON) {
@@ -222,8 +218,7 @@ class Decisions {
                     row,
                     me,
                     vote,
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "decision-reason-required",
+                    ApprovalProblems.DECISION_REASON_REQUIRED,
                     "Say why you reject it; the requester sees your reason.");
         }
     }
@@ -236,7 +231,7 @@ class Decisions {
         Optional<String> refusal =
                 rules.refusal(me.userId(), me.getUsername(), subject, provider.approverPermission(), vote);
         if (refusal.isPresent()) {
-            throw refuse(row, me, vote, HttpStatus.FORBIDDEN, "vote-refused", refusal.get());
+            throw refuse(row, me, vote, ApprovalProblems.VOTE_REFUSED, refusal.get());
         }
         Approver approver = new Approver(
                 me.userId(),
@@ -250,8 +245,7 @@ class Decisions {
                     row,
                     me,
                     vote,
-                    HttpStatus.FORBIDDEN,
-                    "vote-refused",
+                    ApprovalProblems.VOTE_REFUSED,
                     check.reason() == null
                             ? "The approval policy does not let you decide this request."
                             : check.reason());
@@ -290,7 +284,8 @@ class Decisions {
         if (cancelled.isEmpty()) {
             audit.refuse(event, "It was no longer held or approved.");
             throw new ConflictException(
-                    "held-operation-closed", closedMessage(store.get(id).orElse(row)));
+                    ApprovalProblems.HELD_OPERATION_CLOSED,
+                    closedMessage(store.get(id).orElse(row)));
         }
         audit.succeed(event, 1);
         return cancelled.get();
@@ -307,10 +302,9 @@ class Decisions {
     }
 
     /** Audits and records a refused vote, and returns what to throw. */
-    private VoteRefusedException refuse(
-            HeldRow row, RahdarPrincipal me, Vote vote, HttpStatus status, String slug, String message) {
+    private VoteRefusedException refuse(HeldRow row, RahdarPrincipal me, Vote vote, ProblemType type, String message) {
         record(row, me, vote, message);
-        return new VoteRefusedException(status, slug, message);
+        return new VoteRefusedException(type, message);
     }
 
     private void record(HeldRow row, RahdarPrincipal me, Vote vote, String message) {

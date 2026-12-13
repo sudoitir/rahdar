@@ -52,6 +52,7 @@ import io.github.sudoitir.rahdar.platform.broker.BodyEncoding;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
@@ -1079,7 +1080,7 @@ public class MessageService {
      */
     public void requireBrowsable(UUID clusterId, ResourceId id) {
         messages.unavailableBecause(clusterId, BROWSE_CAPABILITY, id).ifPresent(reason -> {
-            throw new ConflictException("unavailable-on-kind", reason);
+            throw new ConflictException(BrokerProblems.UNAVAILABLE_ON_KIND, reason);
         });
     }
 
@@ -1094,7 +1095,7 @@ public class MessageService {
                     case DELETE, EXPIRE -> Capability.DELETE_MESSAGES.id();
                 };
         messages.unavailableBecause(clusterId, capability).ifPresent(reason -> {
-            throw new ConflictException("action-unavailable", reason);
+            throw new ConflictException(BrokerProblems.ACTION_UNAVAILABLE, reason);
         });
     }
 

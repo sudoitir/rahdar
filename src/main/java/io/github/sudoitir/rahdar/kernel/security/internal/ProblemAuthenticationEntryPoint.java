@@ -1,10 +1,10 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.AuthenticationException;
@@ -23,14 +23,7 @@ class ProblemAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
             throws IOException {
-        write(
-                json,
-                response,
-                Problems.of(
-                        HttpStatus.UNAUTHORIZED,
-                        "unauthenticated",
-                        "Authentication required",
-                        "Sign in, or send a valid bearer token."));
+        write(json, response, Problems.of(CoreProblems.UNAUTHENTICATED, "Sign in, or send a valid bearer token."));
     }
 
     static void write(JsonMapper json, HttpServletResponse response, ProblemDetail problem) throws IOException {

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.alerting;
 
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,7 +40,7 @@ final class SystemRules {
         String name = NAMES.getOrDefault(system, system);
         String what = rule.isThreshold() ? rule.getMetric() : rule.getStateCondition();
         throw new ConflictException(
-                "unsupported-on-system",
+                BrokerProblems.UNSUPPORTED_ON_SYSTEM,
                 what + " reads what only Artemis reports, so a " + name + " cluster cannot be watched by it."
                         + " Watch CLUSTER_DEGRADED, which " + name + "'s own health answers, or a backlog metric.");
     }

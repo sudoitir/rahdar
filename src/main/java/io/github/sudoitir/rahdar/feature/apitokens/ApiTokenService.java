@@ -292,7 +292,8 @@ public class ApiTokenService implements PersonalTokens {
     public Minted rotate(UUID userId, UUID tokenId) {
         ApiTokenEntity token = owned(userId, tokenId);
         if (!token.isActive(Instant.now(), maxLifetime())) {
-            throw new ConflictException("token-inactive", "A revoked or expired token cannot be rotated");
+            throw new ConflictException(
+                    ApiTokensProblems.TOKEN_INACTIVE, "A revoked or expired token cannot be rotated");
         }
         Secret secret = newSecret();
         token.rotate(

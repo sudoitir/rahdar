@@ -144,20 +144,20 @@ class DeadLetterMappingsTest {
     void whatIsNotATopicIdAnOriginOfAnotherKindOrATopicTheClusterLacksIsRefusedNamingTheField() {
         DeadLetterMappingException id =
                 refused(catchThrowable(() -> mappings.put(cluster, request("nonsense", ORDERS))));
-        assertThat(id.code()).isEqualTo("unknown-topic");
+        assertThat(id.type()).isEqualTo(MessagesProblems.UNKNOWN_TOPIC);
         assertThat(id.field()).isEqualTo("deadLetter");
 
         when(kinds.partitioned(cluster, "kafka.group")).thenReturn(false);
         DeadLetterMappingException kind =
                 refused(catchThrowable(() -> mappings.put(cluster, request(DLT, "kafka.group/g"))));
-        assertThat(kind.code()).isEqualTo("not-a-log");
+        assertThat(kind.type()).isEqualTo(MessagesProblems.NOT_A_LOG);
         assertThat(kind.field()).isEqualTo("origins[0]");
 
         when(bounds.partitions(cluster, ResourceId.parse("kafka.topic/gone")))
                 .thenThrow(new NotFoundException("topic", "gone"));
         DeadLetterMappingException missing =
                 refused(catchThrowable(() -> mappings.put(cluster, request(DLT, ORDERS, "kafka.topic/gone"))));
-        assertThat(missing.code()).isEqualTo("unknown-topic");
+        assertThat(missing.type()).isEqualTo(MessagesProblems.UNKNOWN_TOPIC);
         assertThat(missing.field()).isEqualTo("origins[1]");
     }
 
@@ -167,7 +167,7 @@ class DeadLetterMappingsTest {
 
         DeadLetterMappingException e = refused(catchThrowable(() -> mappings.put(cluster, request(DLT, ORDERS))));
 
-        assertThat(e.code()).isEqualTo("not-a-log");
+        assertThat(e.type()).isEqualTo(MessagesProblems.NOT_A_LOG);
         assertThat(e.getMessage()).contains("no logs to map");
     }
 

@@ -107,7 +107,13 @@ one is missing.
 8. **Logical CSS properties** (`inline-start`, `block-end`), never `left`/`right`.
 9. **State has one owner.** Server state via TanStack Query; navigable state in the
    URL; local state stays local. No global store for what a URL can hold.
-10. **The product name lives in two files.** `Branding.java` and `web/src/branding.ts`.
+10. **Every API error is a declared problem type** (ADR-0260). Add a `ProblemType` constant (slug, fixed title,
+   statuses, description for an API client) to the module's `*Problems` class (`CoreProblems` for shared ones) and
+   raise it with `Problems.of(type, detail)`; never build a problem from a string or `ProblemDetail.forStatus*`.
+   A slug never changes or disappears (clients switch on it; `pre-registry-slugs.txt` guards it) and a title is the
+   same in every response of its type; variable text goes in `detail` or a property. `ProblemCatalogueTest`
+   regenerates `docs/problems.json`: commit it. The site publishes a page at each type's URI from it.
+11. **The product name lives in two files.** `Branding.java` and `web/src/branding.ts`.
    Never hard-code "Rahdar" anywhere else. See ADR-0001 and ADR-0201 for why.
 
 ## Process

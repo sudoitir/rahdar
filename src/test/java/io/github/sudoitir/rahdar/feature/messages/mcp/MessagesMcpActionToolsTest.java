@@ -32,6 +32,7 @@ import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.broker.Produced;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.platform.mcp.McpResourcesFixture;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews.MutationOutcome;
 import io.modelcontextprotocol.spec.McpError;
@@ -82,7 +83,7 @@ class MessagesMcpActionToolsTest {
     @Test
     void aFeatureTheClusterCannotDoRefusesTheToolBeforeTheServiceIsCalled() {
         org.mockito.Mockito.doThrow(new ConflictException(
-                        "feature-unavailable", "Purge messages is not available on this cluster."))
+                        ClustersProblems.FEATURE_UNAVAILABLE, "Purge messages is not available on this cluster."))
                 .when(features)
                 .require(eq(cluster), eq("messages.purge"), anyBoolean());
 

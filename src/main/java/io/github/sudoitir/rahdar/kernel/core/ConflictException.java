@@ -3,20 +3,20 @@ package io.github.sudoitir.rahdar.kernel.core;
 /** A mutation that is individually well-formed but conflicts with existing state. Mapped to HTTP 409. */
 public class ConflictException extends RuntimeException {
 
-    private final String slug;
+    private final transient ProblemType type;
 
-    public ConflictException(String slug, String message) {
+    public ConflictException(ProblemType type, String message) {
         super(message);
-        this.slug = slug;
+        this.type = type;
     }
 
     /** One the broker answered, keeping its failure so a caller can still read what the broker said. */
-    public ConflictException(String slug, String message, Throwable cause) {
+    public ConflictException(ProblemType type, String message, Throwable cause) {
         super(message, cause);
-        this.slug = slug;
+        this.type = type;
     }
 
-    public String slug() {
-        return slug;
+    public ProblemType type() {
+        return type;
     }
 }

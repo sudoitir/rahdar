@@ -6,12 +6,12 @@ import io.github.sudoitir.rahdar.feature.sql.GovernanceRefusedException;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult;
 import io.github.sudoitir.rahdar.feature.sql.SqlConsoleService;
 import io.github.sudoitir.rahdar.feature.sql.SqlGovernance;
+import io.github.sudoitir.rahdar.feature.sql.SqlProblems;
 import io.github.sudoitir.rahdar.feature.sql.SqlSyntaxException;
 import io.github.sudoitir.rahdar.feature.sql.SqlTailPoller;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.StreamFrameView;
 import io.github.sudoitir.rahdar.kernel.core.HeavyLimitException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
-import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -40,7 +40,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.context.SecurityContext;
@@ -162,11 +161,10 @@ public class SqlStreamController {
             // Not a reference at all; the message below is the same either way.
         }
         if (ticket == null) {
-            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                    HttpStatus.GONE,
+            ProblemDetail problem = Problems.of(
+                    SqlProblems.QUERY_TICKET_GONE,
                     "This query reference is no longer valid. A reference is single use and expires after a"
                             + " minute; run the query again.");
-            problem.setTitle("The query could not be run");
             session.send("failed", problem);
             session.complete();
         }
@@ -225,11 +223,8 @@ public class SqlStreamController {
             return Problems.heavyLimit(tooMany);
         }
         log.debug("SQL console query failed", e);
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_GATEWAY,
-                SecretRedactor.redact(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
-        problem.setTitle("The query could not be run");
-        return problem;
+        return Problems.of(
+                SqlProblems.QUERY_FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
     }
 
     /**

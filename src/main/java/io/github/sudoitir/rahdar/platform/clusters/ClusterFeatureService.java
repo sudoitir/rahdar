@@ -131,7 +131,7 @@ public class ClusterFeatureService {
         }
         if (e.state() == FeatureState.UNAVAILABLE) {
             throw new ConflictException(
-                    "feature-unavailable",
+                    ClustersProblems.FEATURE_UNAVAILABLE,
                     e.label() + " is not available on this cluster." + (detailed ? " " + e.reason() : ""));
         }
     }

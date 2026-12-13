@@ -1,6 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
-import org.springframework.http.HttpStatus;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
 /**
  * A decision on a held request was refused by Rahdar's rules or the provider's (ADR-0181). It was audited and
@@ -8,20 +8,14 @@ import org.springframework.http.HttpStatus;
  */
 public class VoteRefusedException extends RuntimeException {
 
-    private final HttpStatus status;
-    private final String slug;
+    private final transient ProblemType type;
 
-    VoteRefusedException(HttpStatus status, String slug, String message) {
+    VoteRefusedException(ProblemType type, String message) {
         super(message);
-        this.status = status;
-        this.slug = slug;
+        this.type = type;
     }
 
-    public HttpStatus status() {
-        return status;
-    }
-
-    public String slug() {
-        return slug;
+    public ProblemType type() {
+        return type;
     }
 }
