@@ -1,0 +1,16 @@
+# The documentation site (rahdar.dev)
+
+VitePress, deployed by `pages.yml` (ADR-0061, ADR-0253, ADR-0259). Every guide page and blog post exists in en, fa and zh
+(`scripts/check-locales.ts`); the reference tree and the API problem types are English only.
+
+- **Generated, never committed** (`.gitignore`): `src/reference/`, `src/problems/` (from `docs/problems.json`, written by the
+  backend's `ProblemCatalogueTest`), `src/public/releases.json`, `build.json`, `img/`, `brand/`. Run `npm run prepare-docs` first.
+- **`npm run build` is the gate** (the PR's `site` job and the deploy): script tests, `check-home`, `check-locales`,
+  `vitepress build`, `check-built-origins` (blog loads nothing foreign), `check-built-site` (every reference resolves, one
+  canonical, hreflang reciprocal, sitemap = the pages that are not `noindex`, feeds and data files). A new page kind joins
+  `NOINDEX` in `config.ts` only if it should stay out of search; a new language-only tree joins `ENGLISH_ONLY` in
+  `theme/langs.ts`.
+- **After a deploy** the `smoke` job runs `scripts/smoke-live.ts` against the live site. Hashed assets of the last 7 days are
+  carried forward (`scripts/keep-assets.ts`); `theme/recover.ts` reloads once a page that exists but rendered "not found".
+- Rules are pure modules with `node --test` units beside them (`built-site.ts`, `recover.ts`, `keep-assets.ts`); prove a new rule fails.
+- Posts and translated pages: no em dash, en dash or middle dot. A blog post loads nothing from another origin (ADR-0256).
