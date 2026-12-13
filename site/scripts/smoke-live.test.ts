@@ -17,7 +17,7 @@ function routes(overrides: Record<string, () => Response> = {}): Fetch {
     'blog/feed.xml': () => new Response(atom),
     'fa/blog/feed.xml': () => new Response(atom),
     'zh/blog/feed.xml': () => new Response(atom),
-    'problems/': () => html('<a href="/problems/csrf">csrf</a>'),
+    'problems/': () => html('<a href="#VPContent">skip</a><a href="./csrf">csrf</a><a href="https://www.rfc-editor.org/rfc/rfc9457">rfc</a>'),
     'problems/csrf': () => html(),
     'assets/app.AAA.js': () => new Response('x'),
     ['this-page-does-not-exist-' + SHA.slice(0, 7)]: () => new Response('<meta name="robots" content="noindex">', { status: 404 }),
@@ -64,6 +64,11 @@ test('a missing address must answer 404 with the noindex page', async () => {
   const gone = 'this-page-does-not-exist-' + SHA.slice(0, 7);
   assert.match((await run(routes({ [gone]: () => html() }))).join('\n'), /HTTP 200, not 404/);
   assert.match((await run(routes({ [gone]: () => new Response('x', { status: 404 }) }))).join('\n'), /not noindex/);
+});
+
+test('an index that lists no type fails', async () => {
+  const problems = await run(routes({ 'problems/': () => html('<a href="#VPContent">skip</a>') }));
+  assert.match(problems.join('\n'), /problems\/: lists no type/);
 });
 
 test('a problem type page that is gone fails', async () => {
