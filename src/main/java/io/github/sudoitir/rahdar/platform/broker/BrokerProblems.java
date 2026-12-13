@@ -120,6 +120,19 @@ public final class BrokerProblems {
             "The cluster's system does not offer this. The detail names the system; the feature is hidden or disabled where the cluster cannot do it.",
             CONFLICT);
 
+    public static final ProblemType IMMUTABLE_FIELD = ProblemType.define(
+            "immutable-field",
+            "Conflict",
+            "The setting or field cannot be changed once the resource exists, or can only be changed by a restart. The detail gives the broker's words.",
+            CONFLICT);
+
+    /** A precondition the broker reported with a reason that has no type of its own; the reason is in the detail. */
+    public static final ProblemType PRECONDITION_REFUSED = ProblemType.define(
+            "precondition-refused",
+            "Conflict",
+            "The broker refused the operation because the resource is not in a state that allows it. The detail gives the broker's own words; change the state, or preview again.",
+            CONFLICT);
+
     public static final ProblemType DELIVERY_STALE = ProblemType.define(
             "delivery-stale",
             "Conflict",

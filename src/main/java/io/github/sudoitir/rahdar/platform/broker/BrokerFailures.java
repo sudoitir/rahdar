@@ -128,7 +128,7 @@ public final class BrokerFailures {
 
     /**
      * A failed precondition a driver reported, as the conflict its reason names; a reason with no type of its own is
-     * read as any other failure.
+     * a {@link BrokerProblems#PRECONDITION_REFUSED} conflict, as every failed precondition was before problem types.
      */
     public static RuntimeException preconditionFailed(BrokerException e) {
         ProblemType type =
@@ -141,9 +141,11 @@ public final class BrokerFailures {
                     case ErrorReasons.NOT_SUPPORTED -> BrokerProblems.NOT_SUPPORTED;
                     case ErrorReasons.UNEXPECTED_SYSTEM -> BrokerProblems.UNEXPECTED_SYSTEM;
                     case ErrorReasons.UNREACHABLE -> BrokerProblems.UNREACHABLE;
-                    default -> null;
+                    case ErrorReasons.IMMUTABLE_FIELD -> BrokerProblems.IMMUTABLE_FIELD;
+                    // A driver may report a reason this release has no type for: still the conflict it always was.
+                    default -> BrokerProblems.PRECONDITION_REFUSED;
                 };
-        return type == null ? translate(e) : new ConflictException(type, e.getMessage(), e);
+        return new ConflictException(type, e.getMessage(), e);
     }
 
     /** The broker's own error text, when a translated failure is an answer that carried an error. */

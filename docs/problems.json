@@ -403,6 +403,12 @@
     "statuses" : [ 400 ],
     "title" : "Idempotency-Key not supported"
   }, {
+    "description" : "The setting or field cannot be changed once the resource exists, or can only be changed by a restart. The detail gives the broker's words.",
+    "module" : "platform.broker",
+    "slug" : "immutable-field",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "Something Rahdar did not expect failed. The body never echoes the cause; the server log has it under the request id.",
     "module" : "kernel.core",
     "slug" : "internal-error",
@@ -726,6 +732,12 @@
     "slug" : "plugin-upload-rate-limited",
     "statuses" : [ 429 ],
     "title" : "Not allowed"
+  }, {
+    "description" : "The broker refused the operation because the resource is not in a state that allows it. The detail gives the broker's own words; change the state, or preview again.",
+    "module" : "platform.broker",
+    "slug" : "precondition-refused",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "The cluster's system cannot produce a record from Rahdar. Use a producer of your own.",
     "module" : "platform.broker",

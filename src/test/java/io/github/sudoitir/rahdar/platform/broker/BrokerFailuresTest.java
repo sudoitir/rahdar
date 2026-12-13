@@ -211,4 +211,19 @@ class BrokerFailuresTest {
 
         assertThat(BrokerFailures.answeredError(translated)).contains("AMQ1: no");
     }
+
+    @Test
+    void aPreconditionWithAReasonOfItsOwnKeepsItsType() {
+        RuntimeException refusal = BrokerFailures.preconditionFailed(failure(ErrorReasons.IMMUTABLE_FIELD, Map.of()));
+        assertThat(refusal).isInstanceOf(ConflictException.class);
+        assertThat(((ConflictException) refusal).type()).isEqualTo(BrokerProblems.IMMUTABLE_FIELD);
+    }
+
+    @Test
+    void aPreconditionWithAReasonNoTypeNamesIsStillAConflict() {
+        // The reason set is open: a driver may report one this release does not know, and it was always a 409.
+        RuntimeException refusal = BrokerFailures.preconditionFailed(failure("SOMETHING_NEW", Map.of()));
+        assertThat(refusal).isInstanceOf(ConflictException.class);
+        assertThat(((ConflictException) refusal).type()).isEqualTo(BrokerProblems.PRECONDITION_REFUSED);
+    }
 }
