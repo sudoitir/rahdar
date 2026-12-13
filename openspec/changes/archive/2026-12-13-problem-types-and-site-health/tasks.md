@@ -1,9 +1,9 @@
 ## 1. Problem-type registry
 
 - [x] 1.1 `ProblemType`, `CoreProblems`, `Problems.of(type, ...)`; exceptions take a type
-- [ ] 1.2 A `<Module>Problems` per module; every call site uses a type; broker kinds by exhaustive switch
-- [ ] 1.3 `ProblemCatalogueTest` writes `docs/problems.json` and guards the pre-registry slugs
-- [ ] 1.4 ArchUnit rules in `BoundaryRulesTest`
+- [x] 1.2 A `<Module>Problems` per module; every call site uses a type; broker kinds by exhaustive switch
+- [x] 1.3 `ProblemCatalogueTest` writes `docs/problems.json` and guards the pre-registry slugs
+- [x] 1.4 ArchUnit rules in `BoundaryRulesTest`
 
 ## 2. Documentation site
 
@@ -20,5 +20,5 @@
 
 ## 4. Records
 
-- [ ] 4.1 ADR-0259, ADR-0260 and the ADR index
-- [ ] 4.2 Archive this change
+- [x] 4.1 ADR-0259, ADR-0260 and the ADR index
+- [x] 4.2 Archive this change
