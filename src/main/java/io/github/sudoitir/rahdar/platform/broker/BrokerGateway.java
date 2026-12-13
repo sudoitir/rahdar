@@ -232,7 +232,7 @@ public class BrokerGateway implements DisposableBean {
                 .filter(c -> c.system().equals(system))
                 .findFirst()
                 .orElseThrow(() -> new ConflictException(
-                        "unsupported-on-system", "No connection options for the system " + system + "."));
+                        BrokerProblems.UNSUPPORTED_ON_SYSTEM, "No connection options for the system " + system + "."));
     }
 
     /** The system whose clusters are registered from Jolokia seeds, which the seed and data-plane probes speak. */
@@ -242,7 +242,7 @@ public class BrokerGateway implements DisposableBean {
                 .map(ConnectionOptions::system)
                 .findFirst()
                 .orElseThrow(() -> new ConflictException(
-                        "unsupported-on-system", "No installed system is registered from Jolokia seeds."));
+                        BrokerProblems.UNSUPPORTED_ON_SYSTEM, "No installed system is registered from Jolokia seeds."));
     }
 
     /**

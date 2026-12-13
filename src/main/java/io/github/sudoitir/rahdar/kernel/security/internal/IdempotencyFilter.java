@@ -1,7 +1,9 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -27,8 +29,8 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -85,9 +87,7 @@ class IdempotencyFilter extends OncePerRequestFilter {
         if (!KEY.matcher(key).matches()) {
             refuse(
                     response,
-                    HttpStatus.BAD_REQUEST,
-                    "invalid-idempotency-key",
-                    "Invalid Idempotency-Key",
+                    SecurityProblems.INVALID_IDEMPOTENCY_KEY,
                     "The key must be 1 to 255 printable ASCII characters.");
             return;
         }
@@ -95,9 +95,7 @@ class IdempotencyFilter extends OncePerRequestFilter {
         if (contentType != null && contentType.regionMatches(true, 0, "multipart/", 0, 10)) {
             refuse(
                     response,
-                    HttpStatus.BAD_REQUEST,
-                    "idempotency-unsupported",
-                    "Idempotency-Key not supported",
+                    SecurityProblems.IDEMPOTENCY_UNSUPPORTED,
                     "A multipart upload cannot be made idempotent; send it without the key.");
             return;
         }
@@ -105,9 +103,7 @@ class IdempotencyFilter extends OncePerRequestFilter {
         if (body.length > MAX_BODY) {
             refuse(
                     response,
-                    HttpStatus.BAD_REQUEST,
-                    "idempotency-unsupported",
-                    "Idempotency-Key not supported",
+                    SecurityProblems.IDEMPOTENCY_UNSUPPORTED,
                     "The request body is too large to record for an Idempotency-Key.");
             return;
         }
@@ -127,9 +123,7 @@ class IdempotencyFilter extends OncePerRequestFilter {
         }
         refuse(
                 response,
-                HttpStatus.CONFLICT,
-                "idempotency-in-progress",
-                "Request in progress",
+                SecurityProblems.IDEMPOTENCY_IN_PROGRESS,
                 "A request with this Idempotency-Key is still running.");
     }
 
@@ -167,17 +161,13 @@ class IdempotencyFilter extends OncePerRequestFilter {
         if (!stored.fingerprint().equals(fingerprint)) {
             refuse(
                     response,
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "idempotency-key-reused",
-                    "Idempotency-Key reused",
+                    SecurityProblems.IDEMPOTENCY_KEY_REUSED,
                     "This key was used for a different request. Send a new key for a new request.");
         } else if (!stored.done()) {
             response.setHeader("Retry-After", "1");
             refuse(
                     response,
-                    HttpStatus.CONFLICT,
-                    "idempotency-in-progress",
-                    "Request in progress",
+                    SecurityProblems.IDEMPOTENCY_IN_PROGRESS,
                     "A request with this Idempotency-Key is still running.");
         } else {
             response.setStatus(stored.status());
@@ -195,11 +185,11 @@ class IdempotencyFilter extends OncePerRequestFilter {
         }
     }
 
-    private void refuse(HttpServletResponse response, HttpStatus status, String slug, String title, String detail)
-            throws IOException {
-        response.setStatus(status.value());
+    private void refuse(HttpServletResponse response, ProblemType type, String detail) throws IOException {
+        ProblemDetail problem = Problems.of(type, detail);
+        response.setStatus(problem.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        json.writeValue(response.getOutputStream(), Problems.of(status, slug, title, detail));
+        json.writeValue(response.getOutputStream(), problem);
     }
 
     /** SHA-256 over method, path, sorted query and body, so a dry run and the real run differ. */

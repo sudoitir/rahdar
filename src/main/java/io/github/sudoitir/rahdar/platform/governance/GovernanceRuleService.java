@@ -70,7 +70,7 @@ public class GovernanceRuleService {
         GovernanceRuleEntity entity = require(id);
         if (entity.isBuiltin() && !sameFacts(entity, request)) {
             throw new ConflictException(
-                    "builtin-rule-immutable",
+                    GovernanceProblems.BUILTIN_RULE_IMMUTABLE,
                     "Built-in rule '" + entity.getSelector() + "' can only be enabled or disabled.");
         }
         Map<String, Object> params = describe(request);
@@ -104,7 +104,7 @@ public class GovernanceRuleService {
         GovernanceRuleEntity entity = require(id);
         if (entity.isBuiltin()) {
             throw new ConflictException(
-                    "builtin-rule-not-deletable",
+                    GovernanceProblems.BUILTIN_RULE_NOT_DELETABLE,
                     "Built-in rule '" + entity.getSelector() + "' cannot be deleted. Disable it instead.");
         }
         AuditEvent event = begin(

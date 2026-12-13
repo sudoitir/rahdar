@@ -71,7 +71,8 @@ class TransferServiceByPlanTest {
 
         assertThatThrownBy(() -> service.executeByPlan(cluster, "hash"))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("stale-preview"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("stale-preview"));
         verify(runs)
                 .findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
                         cluster, "hash", TransferState.PREVIEWED, bobId);
@@ -99,7 +100,8 @@ class TransferServiceByPlanTest {
 
         assertThatThrownBy(() -> service.executeByPlan(cluster, "hash"))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("stale-preview"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("stale-preview"));
         verify(runs, never())
                 .findBySourceClusterIdAndPlanHashAndStateAndPreviewedByOrderByCreatedAtDescIdAsc(
                         any(), any(), any(), any());

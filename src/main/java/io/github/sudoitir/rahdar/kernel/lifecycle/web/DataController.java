@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle.web;
 
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
+import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService;
@@ -61,6 +63,6 @@ public class DataController {
 
     @ExceptionHandler(NoSuchElementException.class)
     ProblemDetail notFound(NoSuchElementException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        return Problems.of(CoreProblems.NOT_FOUND_TYPE, e.getMessage());
     }
 }

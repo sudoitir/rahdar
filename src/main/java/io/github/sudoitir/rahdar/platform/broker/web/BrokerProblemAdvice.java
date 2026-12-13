@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.platform.broker.web;
 
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.InvalidResourceIdException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
@@ -35,8 +37,7 @@ class BrokerProblemAdvice {
     @ExceptionHandler(BrokerConnectionException.class)
     ProblemDetail onBrokerConnection(BrokerConnectionException e, HttpServletRequest request) {
         String system = e.system() != null ? e.system() : systemOf(request);
-        ProblemDetail problem = Problems.of(
-                statusFor(e.kind()), "broker-" + kebab(e.kind()), titleFor(e.kind(), system), e.getMessage());
+        ProblemDetail problem = Problems.of(typeFor(e.kind()), e.getMessage());
         problem.setProperty("brokerErrorKind", e.kind().name());
         if (system != null) {
             problem.setProperty("system", system);
@@ -56,37 +57,40 @@ class BrokerProblemAdvice {
     @ExceptionHandler(ManagementRefusal.class)
     ProblemDetail onManagementRefusal(ManagementRefusal e) {
         HttpStatus status = e.kind() == ManagementRefusal.Kind.ARGUMENT ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
-        ProblemDetail problem =
-                Problems.of(status, "management-refused", "The broker refused this operation", e.getMessage());
+        ProblemDetail problem = Problems.of(BrokerProblems.MANAGEMENT_REFUSED, status, e.getMessage());
         problem.setProperty("refusalKind", e.kind().name());
         return problem;
     }
 
     @ExceptionHandler(UnsupportedSystemException.class)
     ProblemDetail onUnsupportedSystem(UnsupportedSystemException e) {
-        return Problems.of(HttpStatus.BAD_REQUEST, "unsupported-system", "Unsupported system", e.getMessage());
+        return Problems.of(BrokerProblems.UNSUPPORTED_SYSTEM, e.getMessage());
     }
 
     @ExceptionHandler(InvalidResourceIdException.class)
     ProblemDetail onInvalidResourceId(InvalidResourceIdException e) {
-        return Problems.of(HttpStatus.BAD_REQUEST, "invalid-resource-id", "Invalid resource id", e.getMessage());
+        return Problems.of(BrokerProblems.INVALID_RESOURCE_ID, e.getMessage());
     }
 
     @ExceptionHandler(BulkCapExceededException.class)
     ProblemDetail onBulkCap(BulkCapExceededException e) {
-        ProblemDetail problem = Problems.of(
-                HttpStatus.UNPROCESSABLE_ENTITY, "bulk-cap-exceeded", "Safety cap exceeded", e.getMessage());
+        ProblemDetail problem = Problems.of(BrokerProblems.BULK_CAP_EXCEEDED, e.getMessage());
         problem.setProperty("affectedCount", e.affectedCount());
         problem.setProperty("cap", e.cap());
         return problem;
     }
 
-    private static HttpStatus statusFor(Kind kind) {
+    private static ProblemType typeFor(Kind kind) {
         return switch (kind) {
-            case CREDENTIALS_REJECTED, NOT_AUTHORIZED, NOT_ARTEMIS, WRONG_PATH, UNSUPPORTED_VERSION ->
-                HttpStatus.UNPROCESSABLE_ENTITY;
-            case UNREACHABLE, TLS_FAILED, BAD_RESPONSE -> HttpStatus.BAD_GATEWAY;
-            case THROTTLED -> HttpStatus.SERVICE_UNAVAILABLE;
+            case UNREACHABLE -> BrokerProblems.BROKER_UNREACHABLE;
+            case THROTTLED -> BrokerProblems.BROKER_THROTTLED;
+            case CREDENTIALS_REJECTED -> BrokerProblems.BROKER_CREDENTIALS_REJECTED;
+            case NOT_AUTHORIZED -> BrokerProblems.BROKER_NOT_AUTHORIZED;
+            case NOT_ARTEMIS -> BrokerProblems.BROKER_NOT_ARTEMIS;
+            case WRONG_PATH -> BrokerProblems.BROKER_WRONG_PATH;
+            case TLS_FAILED -> BrokerProblems.BROKER_TLS_FAILED;
+            case BAD_RESPONSE -> BrokerProblems.BROKER_BAD_RESPONSE;
+            case UNSUPPORTED_VERSION -> BrokerProblems.BROKER_UNSUPPORTED_VERSION;
         };
     }
 
@@ -107,27 +111,5 @@ class BrokerProblemAdvice {
         } catch (RuntimeException _) {
             return null;
         }
-    }
-
-    private static String titleFor(Kind kind, String system) {
-        String broker = system == null ? "Broker" : system;
-        return switch (kind) {
-            case UNREACHABLE -> broker + " unreachable";
-            case THROTTLED -> "Rahdar is throttling calls to this broker";
-            case CREDENTIALS_REJECTED -> broker + " rejected the credentials";
-            case NOT_AUTHORIZED -> broker + " refused this account";
-            case NOT_ARTEMIS -> "No Artemis broker at this agent";
-            case WRONG_PATH ->
-                system == null || "Artemis".equals(system)
-                        ? "No Jolokia agent at this address"
-                        : "No " + system + " management endpoint at this address";
-            case TLS_FAILED -> "TLS handshake failed";
-            case BAD_RESPONSE -> broker + " sent a response Rahdar cannot use";
-            case UNSUPPORTED_VERSION -> broker + " version not supported";
-        };
-    }
-
-    private static String kebab(Kind kind) {
-        return kind.name().toLowerCase().replace('_', '-');
     }
 }

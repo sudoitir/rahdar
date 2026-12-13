@@ -7,12 +7,17 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.messaging.Message;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import jakarta.persistence.Entity;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -20,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.repository.Repository;
+import org.springframework.http.ProblemDetail;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -100,6 +106,52 @@ class BoundaryRulesTest {
                 .areAssignableTo(Repository.class)
                 .should()
                 .resideInAPackage("..internal.persistence")
+                .check(CLASSES);
+    }
+
+    private static final String PROBLEMS = ROOT + ".kernel.core.Problems";
+    private static final String PROBLEM_HANDLER = ROOT + ".kernel.core.web.ApiExceptionHandler";
+
+    /**
+     * A problem type exists before the first request and is documented (ADR-0260): it is declared in a static
+     * initialiser, never built at run time from a string.
+     */
+    @Test
+    void aProblemTypeIsDeclaredOnlyInAStaticInitialiser() {
+        classes()
+                .should(new ArchCondition<JavaClass>("declare problem types only in static initialisers") {
+                    @Override
+                    public void check(JavaClass item, ConditionEvents events) {
+                        for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
+                            boolean declares = call.getTargetOwner().isEquivalentTo(ProblemType.class)
+                                    && call.getName().startsWith("define");
+                            if (declares && !"<clinit>".equals(call.getOrigin().getName())) {
+                                events.add(SimpleConditionEvent.violated(call, call.getDescription()));
+                            }
+                        }
+                    }
+                })
+                .check(CLASSES);
+    }
+
+    /** One owner builds problem documents, so a type URI and its title cannot be made up at a call site. */
+    @Test
+    void onlyTheProblemsKernelBuildsAProblemDocument() {
+        noClasses()
+                .that()
+                .doNotHaveFullyQualifiedName(PROBLEMS)
+                .and()
+                .doNotHaveFullyQualifiedName(PROBLEM_HANDLER)
+                .should()
+                .callMethodWhere(
+                        new DescribedPredicate<JavaMethodCall>("it sets a problem's type or builds one by status") {
+                            @Override
+                            public boolean test(JavaMethodCall call) {
+                                return call.getTargetOwner().isAssignableTo(ProblemDetail.class)
+                                        && (call.getName().startsWith("forStatus")
+                                                || call.getName().equals("setType"));
+                            }
+                        })
                 .check(CLASSES);
     }
 

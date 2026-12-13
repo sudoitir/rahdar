@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.core.web;
 
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.RequestIds;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,9 +41,8 @@ class UnexpectedFailureResolver implements HandlerExceptionResolver, WebMvcConfi
         String requestId = RequestIds.of(request);
         log.error("Unhandled failure in request {}", requestId, e);
         ProblemDetail problem = Problems.of(
+                CoreProblems.INTERNAL_ERROR,
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "internal-error",
-                "Internal error",
                 "Something went wrong. Quote the request id when reporting it.");
         problem.setProperty("requestId", requestId);
         response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());

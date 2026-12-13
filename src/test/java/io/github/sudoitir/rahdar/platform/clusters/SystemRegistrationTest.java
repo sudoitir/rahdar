@@ -101,7 +101,8 @@ class SystemRegistrationTest {
 
         assertThatThrownBy(() -> registration.update(clusterId, new UpdateClusterRequest("orders", null, null, null)))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("cluster-identity-unknown"))
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("cluster-identity-unknown"))
                 .hasMessageContaining("did not report its id");
 
         verify(audit).fail(org.mockito.ArgumentMatchers.eq(event), anyString());

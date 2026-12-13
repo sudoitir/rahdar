@@ -73,7 +73,7 @@ public class BrokerConfigRecommendationService {
                 .toList();
         if (selected.isEmpty()) {
             throw new ConflictException(
-                    "nothing-to-declare",
+                    BrokerConfigProblems.NOTHING_TO_DECLARE,
                     "None of this cluster's capability gaps can be closed from the declaration."
                             + " The remaining ones need a broker.xml edit and a restart.");
         }
@@ -81,7 +81,7 @@ public class BrokerConfigRecommendationService {
             if (r.section() == BrokerConfigRecommendations.Section.SECURITY_SETTING
                     && r.roles().values().stream().allMatch(Set::isEmpty)) {
                 throw new ConflictException(
-                        "roles-required",
+                        BrokerConfigProblems.ROLES_REQUIRED,
                         "The security setting for " + r.match() + " would grant nobody anything."
                                 + " Name at least one role before declaring it.");
             }

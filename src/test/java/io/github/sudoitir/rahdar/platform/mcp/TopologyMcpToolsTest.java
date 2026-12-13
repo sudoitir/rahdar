@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphService;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyStrip;
@@ -55,7 +56,8 @@ class TopologyMcpToolsTest {
 
     @Test
     void aSystemThatDrawsNoTopologyIsAToolError() {
-        doThrow(new ConflictException("unsupported-on-system", "This cluster runs x, which does not offer this."))
+        doThrow(new ConflictException(
+                        BrokerProblems.UNSUPPORTED_ON_SYSTEM, "This cluster runs x, which does not offer this."))
                 .when(service)
                 .graph(CLUSTER);
 

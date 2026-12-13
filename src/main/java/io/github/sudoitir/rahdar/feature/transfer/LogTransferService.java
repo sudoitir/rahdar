@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.Mapped;
 import io.github.sudoitir.rahdar.feature.messages.FilterGovernance;
 import io.github.sudoitir.rahdar.feature.messages.MessagePermissions;
+import io.github.sudoitir.rahdar.feature.messages.MessagesProblems;
 import io.github.sudoitir.rahdar.feature.transfer.LogCursors.Cursor;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferExecuteParams;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunEntity;
@@ -27,6 +28,7 @@ import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.Finding;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.FindingKind;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExecuteRequest;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -67,7 +69,6 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -135,7 +136,7 @@ public class LogTransferService {
     public LogTransferRunView preview(UUID clusterId, LogTransferPreviewRequest request) {
         if (request.mode() == TransferMode.MOVE) {
             throw new ConflictException(
-                    "append-only",
+                    TransferProblems.APPEND_ONLY,
                     messages.unavailableBecause(clusterId, MOVE_CAPABILITY).orElse(APPEND_ONLY));
         }
         ResourceId source = parse(request.source(), "source");
@@ -145,7 +146,7 @@ public class LogTransferService {
         access.requireVisible(targetCluster);
         if (!kinds.systemId(clusterId).equals(kinds.systemId(targetCluster))) {
             throw new ConflictException(
-                    "different-system",
+                    TransferProblems.DIFFERENT_SYSTEM,
                     "A copy stays within one system: the source runs %s and the target %s."
                             .formatted(kinds.systemName(clusterId), kinds.systemName(targetCluster)));
         }
@@ -245,7 +246,7 @@ public class LogTransferService {
         LogPlan plan = plan(run);
         boolean cross = !run.getSourceClusterId().equals(run.getTargetClusterId());
         if (carriesMasked(plan.purpose(), cross, run.getSourceClusterId(), ResourceId.parse(plan.source()))) {
-            throw new TransferRefusedException(HttpStatus.UNPROCESSABLE_ENTITY, "transfer-refused", MASKED_SOURCE);
+            throw new TransferRefusedException(TransferProblems.TRANSFER_REFUSED, MASKED_SOURCE);
         }
     }
 
@@ -481,7 +482,7 @@ public class LogTransferService {
 
     private void requireLog(UUID clusterId, ResourceId topic) {
         if (!kinds.partitioned(clusterId, topic.kind().value())) {
-            throw new ConflictException("not-a-log", "That resource is not a partitioned log.");
+            throw new ConflictException(MessagesProblems.NOT_A_LOG, "That resource is not a partitioned log.");
         }
     }
 
@@ -511,17 +512,17 @@ public class LogTransferService {
         requireClearSource(run);
         if (run.getState() != TransferState.PREVIEWED) {
             throw new ConflictException(
-                    "transfer-run-started", "This transfer has already been started. Preview again to run it again.");
+                    TransferProblems.TRANSFER_RUN_STARTED,
+                    "This transfer has already been started. Preview again to run it again.");
         }
         if (!run.getPlanHash().equals(request.planHash())) {
             throw new ConflictException(
-                    "stale-preview",
+                    CoreProblems.STALE_PREVIEW,
                     "This is not the plan that was previewed. Preview again and confirm what it shows.");
         }
         if (Instant.now().isAfter(run.getExpiresAt())) {
             throw new TransferRefusedException(
-                    HttpStatus.GONE,
-                    "transfer-preview-expired",
+                    TransferProblems.TRANSFER_PREVIEW_EXPIRED,
                     "This preview expired at %s; the topics may have changed since. Preview again."
                             .formatted(run.getExpiresAt()));
         }
@@ -531,8 +532,7 @@ public class LogTransferService {
                 .map(Finding::words)
                 .toList();
         if (!refusals.isEmpty()) {
-            throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "transfer-refused", String.join(" ", refusals));
+            throw new TransferRefusedException(TransferProblems.TRANSFER_REFUSED, String.join(" ", refusals));
         }
         Set<String> acknowledged = request.acknowledged() == null ? Set.of() : Set.copyOf(request.acknowledged());
         List<String> unacknowledged = findings.stream()
@@ -541,8 +541,7 @@ public class LogTransferService {
                 .toList();
         if (!unacknowledged.isEmpty()) {
             throw new TransferRefusedException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "transfer-unacknowledged",
+                    TransferProblems.TRANSFER_UNACKNOWLEDGED,
                     "Acknowledge every warning the preview raised before running it: "
                             + String.join(", ", unacknowledged) + ".");
         }
@@ -578,7 +577,8 @@ public class LogTransferService {
         requireClearSource(preview);
         Operator operator = handoff.capture();
         if (runs.transition(preview.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING) == 0) {
-            throw new ConflictException("transfer-run-started", "This transfer has already been started.");
+            throw new ConflictException(
+                    TransferProblems.TRANSFER_RUN_STARTED, "This transfer has already been started.");
         }
         TransferRunEntity run = runs.findById(preview.getId()).orElseThrow();
         run.begin(
@@ -608,7 +608,8 @@ public class LogTransferService {
         boolean here = runner.requestStop(run.getId());
         if (!here && !run.getState().active()) {
             throw new ConflictException(
-                    "transfer-run-not-running", "This transfer is not running, so there is nothing to stop.");
+                    TransferProblems.TRANSFER_RUN_NOT_RUNNING,
+                    "This transfer is not running, so there is nothing to stop.");
         }
         runs.requestStop(run.getId(), Instant.now());
         if (!here) {
@@ -622,11 +623,12 @@ public class LogTransferService {
         requireClearSource(run);
         if (!run.getState().resumable()) {
             throw new ConflictException(
-                    "transfer-run-not-resumable", "Only a run that stopped, was interrupted or failed can be resumed.");
+                    TransferProblems.TRANSFER_RUN_NOT_RESUMABLE,
+                    "Only a run that stopped, was interrupted or failed can be resumed.");
         }
         Operator operator = handoff.capture();
         if (runs.transition(run.getId(), TransferState.RESUMABLE, TransferState.RUNNING) == 0) {
-            throw new ConflictException("transfer-run-not-resumable", "This run was already resumed.");
+            throw new ConflictException(TransferProblems.TRANSFER_RUN_NOT_RESUMABLE, "This run was already resumed.");
         }
         TransferRunEntity fresh = runs.findById(run.getId()).orElseThrow();
         fresh.begin(

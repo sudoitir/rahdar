@@ -157,7 +157,7 @@ public class BrokerConfigApplyService {
         });
         if (!ran) {
             throw new ConflictException(
-                    "apply-in-progress",
+                    BrokerConfigProblems.APPLY_IN_PROGRESS,
                     "Another configuration apply is running on this cluster. Wait for it to finish.");
         }
         if (failure.get() != null) {
@@ -208,10 +208,11 @@ public class BrokerConfigApplyService {
     private Prepared prepare(UUID clusterId, BrokerConfigApplyRequest request) {
         BrokerConfigService.CurrentRevision revision = configs.current(clusterId)
                 .orElseThrow(() -> new ConflictException(
-                        "no-declaration", "Declare the cluster's configuration before applying it."));
+                        BrokerConfigProblems.NO_DECLARATION,
+                        "Declare the cluster's configuration before applying it."));
         if (request.revision() != null && request.revision() != revision.revision()) {
             throw new ConflictException(
-                    "stale-revision",
+                    BrokerConfigProblems.STALE_REVISION,
                     "Revision " + request.revision() + " is not current; revision " + revision.revision()
                             + " is. Preview again.");
         }
@@ -313,14 +314,14 @@ public class BrokerConfigApplyService {
             // UI is not the enforcement point — an MCP tool or a plain POST reached the
             // engine and applied. A dry run is still allowed: a plan is a comparison.
             throw new ConflictException(
-                    "config-managed",
+                    BrokerConfigProblems.CONFIG_MANAGED,
                     "This cluster's configuration is managed outside Rahdar, so Rahdar will not write to it."
                             + " Export the broker.xml fragment and deploy it with your own tooling, or switch the"
                             + " cluster to Rahdar-managed first.");
         }
         if (request.expectedPlanHash() != null && !request.expectedPlanHash().equals(p.plan.planHash())) {
             throw new ConflictException(
-                    "plan-changed",
+                    BrokerConfigProblems.PLAN_CHANGED,
                     "The cluster changed since the preview: the plan is no longer the one that was confirmed."
                             + " Preview again.");
         }
@@ -638,7 +639,7 @@ public class BrokerConfigApplyService {
                 .toList();
         if (!notLive.isEmpty()) {
             throw new ConflictException(
-                    "target-not-live",
+                    BrokerConfigProblems.TARGET_NOT_LIVE,
                     "The plan targets " + String.join(", ", notLive)
                             + ", which is no longer live. The cluster moved since the preview; preview again.");
         }
@@ -650,7 +651,7 @@ public class BrokerConfigApplyService {
                 .toList();
         if (!unstable.isEmpty()) {
             throw new ConflictException(
-                    "cluster-unstable",
+                    BrokerConfigProblems.CLUSTER_UNSTABLE,
                     "This cluster is in split-brain (" + String.join(", ", unstable)
                             + "), so which node is authoritative is not settled. A setting applied now can land on"
                             + " the member that loses. Resolve the split first.");

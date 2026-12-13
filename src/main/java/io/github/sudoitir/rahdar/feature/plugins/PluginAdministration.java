@@ -77,12 +77,12 @@ public class PluginAdministration {
         Actor actor = actor();
         if (actor.tokenName() != null) {
             return Optional.of(new PluginAccessDeniedException(
-                    "plugin-install-interactive-only",
+                    PluginsProblems.PLUGIN_INSTALL_INTERACTIVE_ONLY,
                     "Plugins are installed from a signed-in browser session, never with an API token."));
         }
         if (!installers.isInstaller(actor.userId())) {
             return Optional.of(new PluginAccessDeniedException(
-                    "plugin-installer-required",
+                    PluginsProblems.PLUGIN_INSTALLER_REQUIRED,
                     "Only someone who can install plugins can do this; an installer can add you."));
         }
         return Optional.empty();
@@ -100,7 +100,7 @@ public class PluginAdministration {
         requireUploadEnabled();
         if (!uploads.tryAcquire(actor().userId())) {
             throw new PluginAccessDeniedException(
-                    "plugin-upload-rate-limited",
+                    PluginsProblems.PLUGIN_UPLOAD_RATE_LIMITED,
                     "At most %d uploads an hour; try again later.".formatted(UploadRateLimit.LIMIT));
         }
         return audited("PLUGIN_UPLOAD", UPLOAD, Map.of("bytes", bytes), () -> {
@@ -452,7 +452,7 @@ public class PluginAdministration {
     private void requireUploadEnabled() {
         if (!uploadEnabled()) {
             throw new PluginAccessDeniedException(
-                    "plugin-upload-disabled",
+                    PluginsProblems.PLUGIN_UPLOAD_DISABLED,
                     "Installing and updating plugins is switched off (rahdar.plugins.upload.enabled=false).");
         }
     }

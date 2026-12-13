@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerNotifications;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
@@ -382,7 +383,7 @@ public class ClusterService {
         }
         if (request.adopts() && adoption.isEmpty()) {
             throw new ConflictException(
-                    "adoption-unavailable",
+                    ClustersProblems.ADOPTION_UNAVAILABLE,
                     "Adopting the running configuration needs the broker configuration feature, which is off.");
         }
         if (request.environmentId() != null && !environments.existsById(request.environmentId())) {
@@ -456,7 +457,7 @@ public class ClusterService {
                         .map(e -> new RegistrationAdoption.LiveNode(e.name(), session.node(e.managementUrl())))
                         .toList())
                 .orElseThrow(() -> new ConflictException(
-                        "no-live-node", "No live node could be read, so there is nothing to adopt."));
+                        ClustersProblems.NO_LIVE_NODE, "No live node could be read, so there is nothing to adopt."));
     }
 
     private Attempt<ClusterDetail> saveRegistration(
@@ -740,7 +741,8 @@ public class ClusterService {
                 .filter(e -> e.system().equals(system))
                 .findFirst()
                 .orElseThrow(() -> new ConflictException(
-                        "unsupported-on-system", "Rahdar cannot judge the health of a " + system + " cluster."))
+                        BrokerProblems.UNSUPPORTED_ON_SYSTEM,
+                        "Rahdar cannot judge the health of a " + system + " cluster."))
                 .evaluate(clusterId, logical, coreRejected);
     }
 
@@ -873,7 +875,8 @@ public class ClusterService {
         BrokerNodeEntity node = requireNode(clusterId, nodeId);
         if (request.hasJolokiaUrl() && nodes.existsManagementUrlElsewhere(clusterId, request.jolokiaUrl(), nodeId)) {
             throw new ConflictException(
-                    "duplicate-node-url", "Another node of this cluster already uses " + request.jolokiaUrl() + ".");
+                    ClustersProblems.DUPLICATE_NODE_URL,
+                    "Another node of this cluster already uses " + request.jolokiaUrl() + ".");
         }
         return gatedOverride(
                 new NodeOverrideParams(

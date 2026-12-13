@@ -83,7 +83,7 @@ class TransferTargetAuthorisationTest {
         assertThatThrownBy(() -> service.authorisedTargetAddress(
                         CLUSTER, target("orders.out", "orders.other"), boundTo("orders.out", "orders.out")))
                 .isInstanceOfSatisfying(TransferRefusedException.class, e -> {
-                    assertThat(e.slug()).isEqualTo("transfer-target-destination");
+                    assertThat(e.type().slug()).isEqualTo("transfer-target-destination");
                     assertThat(e.getMessage()).contains("orders.out");
                 });
     }

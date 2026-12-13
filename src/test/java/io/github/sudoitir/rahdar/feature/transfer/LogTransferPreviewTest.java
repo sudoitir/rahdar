@@ -139,7 +139,8 @@ class LogTransferPreviewTest {
         when(f.kinds.partitioned(f.source, "kafka.topic")).thenReturn(false);
         assertThatThrownBy(() -> f.service.preview(f.source, copy(ids(new RecordId(0, 1)), true)))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("not-a-log"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("not-a-log"));
     }
 
     @Test

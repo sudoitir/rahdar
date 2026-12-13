@@ -1463,7 +1463,7 @@ class MessageServiceTest {
 
         assertThatThrownBy(() -> service.requireBrowsable(CLUSTER, QUEUE))
                 .isInstanceOfSatisfying(ConflictException.class, e -> {
-                    assertThat(e.slug()).isEqualTo("unavailable-on-kind");
+                    assertThat(e.type().slug()).isEqualTo("unavailable-on-kind");
                     assertThat(e.getMessage()).isEqualTo("A quorum queue cannot be read without taking its messages.");
                 });
     }

@@ -100,12 +100,12 @@ public class BrokerConfigDriftService {
         });
         if (!ran) {
             throw new ConflictException(
-                    "evaluation-in-progress",
+                    BrokerConfigProblems.EVALUATION_IN_PROGRESS,
                     "An evaluation of this cluster is already running. Its result will appear when it finishes.");
         }
         if (report.get() == null) {
             throw new ConflictException(
-                    "apply-in-progress",
+                    BrokerConfigProblems.APPLY_IN_PROGRESS,
                     "A configuration apply is running on this cluster. A node read while it is half applied would"
                             + " be reported as drifted; evaluate again when the apply has finished.");
         }

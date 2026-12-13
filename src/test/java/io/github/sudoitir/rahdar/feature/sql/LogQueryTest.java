@@ -223,7 +223,7 @@ class LogQueryTest {
     void aQueueThatCanOnlyBeConsumedRefusesThePlanWithItsReason() {
         when(logs.resolve(any(), any(), anyList()))
                 .thenThrow(new ConflictException(
-                        "not-browsable",
+                        SqlProblems.NOT_BROWSABLE,
                         "RabbitMQ can browse only streams; classic and quorum queues can only be"
                                 + " consumed, which would take the messages."));
         QueryPlanner planner = planner(props(50_000));

@@ -54,7 +54,7 @@ public class KafkaTransactionAborts {
     /** Only a transaction that is open and past its timeout is aborted; the preview says why another is not. */
     private static void refuseUnlessHanging(AbortPreview preview) {
         if (!preview.abortable()) {
-            throw new ConflictException("transaction-not-hanging", preview.effect());
+            throw new ConflictException(KafkaProblems.TRANSACTION_NOT_HANGING, preview.effect());
         }
     }
 

@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.core.web;
 
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.Unversioned;
 import io.swagger.v3.oas.annotations.Hidden;
@@ -40,14 +42,14 @@ class ApiErrorController implements ErrorController {
         HttpStatus status = code instanceof Integer i && HttpStatus.resolve(i) != null
                 ? HttpStatus.valueOf(i)
                 : HttpStatus.INTERNAL_SERVER_ERROR;
-        String slug = "internal-error";
+        ProblemType type = CoreProblems.INTERNAL_ERROR;
         if (status == HttpStatus.NOT_FOUND) {
-            slug = "not-found";
+            type = CoreProblems.NOT_FOUND_TYPE;
         } else if (status.is4xxClientError()) {
-            slug = "bad-request";
+            type = CoreProblems.BAD_REQUEST_TYPE;
         }
         return ResponseEntity.status(status)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(Problems.of(status, slug, status.getReasonPhrase(), "The request could not be completed."));
+                .body(Problems.of(type, status, "The request could not be completed."));
     }
 }

@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.security.AccessChanges;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
@@ -100,7 +101,8 @@ public class RoleService {
 
     private void requireNewRole(RoleRequest request) {
         if (roles.findByName(request.name()).isPresent()) {
-            throw new ConflictException("duplicate-role-name", "A role named '" + request.name() + "' already exists.");
+            throw new ConflictException(
+                    SecurityProblems.DUPLICATE_ROLE_NAME, "A role named '" + request.name() + "' already exists.");
         }
         requireConsistent(request);
     }
@@ -139,7 +141,7 @@ public class RoleService {
             requireConsistent(request);
             if (role.isTeamAssignable() && !request.teamAssignable() && usedByATeam(roleId)) {
                 throw new ConflictException(
-                        "role-in-use",
+                        SecurityProblems.ROLE_IN_USE,
                         "This role is still the role of a team member or a share, so it must stay a team role.");
             }
         }
@@ -185,7 +187,8 @@ public class RoleService {
         RoleEntity role = requireEditable(roleId);
         if (userRoles.countByIdRoleId(roleId) > 0 || usedByATeam(roleId)) {
             throw new ConflictException(
-                    "role-in-use", "This role is still granted to a user, or is the role of a team member or share.");
+                    SecurityProblems.ROLE_IN_USE,
+                    "This role is still granted to a user, or is the role of a team member or share.");
         }
         return role;
     }
@@ -219,7 +222,7 @@ public class RoleService {
         }
         if (!missing.isEmpty()) {
             throw new ConflictException(
-                    "role-missing-requirements",
+                    SecurityProblems.ROLE_MISSING_REQUIREMENTS,
                     "The role lacks permissions that the ones it holds require: "
                             + missing.stream().distinct().sorted().collect(Collectors.joining(", "))
                             + ".");
@@ -234,7 +237,7 @@ public class RoleService {
                     .toList();
             if (!notForTeams.isEmpty()) {
                 throw new ConflictException(
-                        "team-role-permissions",
+                        SecurityProblems.TEAM_ROLE_PERMISSIONS,
                         "A team role may hold only permissions that act on a queue or address, and team:admin;"
                                 + " remove "
                                 + String.join(", ", notForTeams)
@@ -252,7 +255,7 @@ public class RoleService {
     private RoleEntity requireEditable(UUID roleId) {
         RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
         if (role.isBuiltin()) {
-            throw new ConflictException("builtin-role", "Built-in roles cannot be deleted.");
+            throw new ConflictException(SecurityProblems.BUILTIN_ROLE, "Built-in roles cannot be deleted.");
         }
         return role;
     }
@@ -265,7 +268,7 @@ public class RoleService {
                 || !current.equals(new HashSet<>(request.permissions()))
                 || role.isTeamAssignable() != request.teamAssignable()) {
             throw new ConflictException(
-                    "builtin-role",
+                    SecurityProblems.BUILTIN_ROLE,
                     "Built-in roles keep their name, permissions and use as a team role; only whether they require"
                             + " two-step verification can change.");
         }

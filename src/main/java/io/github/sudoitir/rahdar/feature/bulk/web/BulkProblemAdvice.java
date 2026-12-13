@@ -12,6 +12,6 @@ class BulkProblemAdvice {
 
     @ExceptionHandler(BulkRefusedException.class)
     ProblemDetail onBulkRefused(BulkRefusedException e) {
-        return Problems.of(e.status(), e.slug(), "Bulk run refused", e.getMessage());
+        return Problems.of(e.type(), e.getMessage());
     }
 }

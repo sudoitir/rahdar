@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.kernel.core;
 
-import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
@@ -14,10 +13,22 @@ public final class Problems {
 
     public static final String TYPE_BASE = "https://rahdar.dev/problems/";
 
-    public static ProblemDetail of(HttpStatus status, String slug, String title, String detail) {
+    /** A problem of a type that answers with one status. */
+    public static ProblemDetail of(ProblemType type, String detail) {
+        if (type.statuses().size() != 1) {
+            throw new IllegalArgumentException(type + " answers with several statuses; name one");
+        }
+        return of(type, type.statuses().getFirst(), detail);
+    }
+
+    /** A problem of a type, with the status this occurrence answers with (one the type declares). */
+    public static ProblemDetail of(ProblemType type, HttpStatus status, String detail) {
+        if (!type.statuses().contains(status)) {
+            throw new IllegalArgumentException(type + " does not answer with " + status);
+        }
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, SecretRedactor.redact(detail));
-        problem.setType(URI.create(TYPE_BASE + slug));
-        problem.setTitle(SecretRedactor.redact(title));
+        problem.setType(type.uri());
+        problem.setTitle(SecretRedactor.redact(type.title()));
         return problem;
     }
 
@@ -29,11 +40,7 @@ public final class Problems {
      * {@code Retry-After} header, because an event stream reports it as a frame inside a 200.
      */
     public static ProblemDetail heavyLimit(HeavyLimitException e) {
-        ProblemDetail problem = of(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "too-many-heavy-requests",
-                "Too many heavy requests at once",
-                e.getMessage());
+        ProblemDetail problem = of(CoreProblems.TOO_MANY_HEAVY_REQUESTS, e.getMessage());
         problem.setProperty("endpoint", e.endpoint());
         problem.setProperty("cap", e.cap());
         problem.setProperty("installation", e.installation());
@@ -43,11 +50,7 @@ public final class Problems {
 
     /** A heavy read stopped at its time bound; the bound is named in the body, as in a bounded response. */
     public static ProblemDetail heavyTimeout(HeavyTimeoutException e) {
-        ProblemDetail problem = of(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                "heavy-request-timed-out",
-                "The request reached its time bound",
-                e.getMessage());
+        ProblemDetail problem = of(CoreProblems.HEAVY_REQUEST_TIMED_OUT, e.getMessage());
         problem.setProperty("endpoint", e.endpoint());
         problem.setProperty("bound", HeavyRequests.Bound.TIME);
         problem.setProperty("seconds", e.limit().toSeconds());

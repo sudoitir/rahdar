@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval.web;
 
+import io.github.sudoitir.rahdar.kernel.approval.ApprovalProblems;
 import io.github.sudoitir.rahdar.kernel.approval.TooManyHeldOperationsException;
 import io.github.sudoitir.rahdar.kernel.approval.VoteRefusedException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
@@ -12,7 +13,6 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import java.net.URI;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -37,28 +37,26 @@ public class GateProblemAdvice {
 
     @ExceptionHandler(OperationDeniedException.class)
     ProblemDetail onDenied(OperationDeniedException e) {
-        return Problems.of(HttpStatus.FORBIDDEN, "operation-denied", "Not allowed", e.getMessage());
+        return Problems.of(ApprovalProblems.OPERATION_DENIED, e.getMessage());
     }
 
     @ExceptionHandler(ApprovalUnavailableException.class)
     ProblemDetail onUnavailable(ApprovalUnavailableException e) {
-        return Problems.of(
-                HttpStatus.SERVICE_UNAVAILABLE, "approval-unavailable", "Approval unavailable", e.getMessage());
+        return Problems.of(ApprovalProblems.APPROVAL_UNAVAILABLE, e.getMessage());
     }
 
     @ExceptionHandler(ApproverQuorumException.class)
     ProblemDetail onQuorum(ApproverQuorumException e) {
-        return Problems.of(HttpStatus.CONFLICT, "approver-quorum", "Too few approvers", e.getMessage());
+        return Problems.of(ApprovalProblems.APPROVER_QUORUM, e.getMessage());
     }
 
     @ExceptionHandler(TooManyHeldOperationsException.class)
     ProblemDetail onTooMany(TooManyHeldOperationsException e) {
-        return Problems.of(
-                HttpStatus.TOO_MANY_REQUESTS, "too-many-held-operations", "Too many open requests", e.getMessage());
+        return Problems.of(ApprovalProblems.TOO_MANY_HELD_OPERATIONS, e.getMessage());
     }
 
     @ExceptionHandler(VoteRefusedException.class)
     ProblemDetail onVoteRefused(VoteRefusedException e) {
-        return Problems.of(e.status(), e.slug(), "Decision refused", e.getMessage());
+        return Problems.of(e.type(), e.getMessage());
     }
 }

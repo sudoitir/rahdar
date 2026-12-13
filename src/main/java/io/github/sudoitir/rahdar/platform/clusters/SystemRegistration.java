@@ -141,7 +141,7 @@ class SystemRegistration {
         if (view.clusterId() == null) {
             AuditEvent event = begin(REGISTER_CLUSTER, name, null, registrar.auditParams(connection));
             audit.fail(event, IDENTITY_UNKNOWN);
-            throw new ConflictException("cluster-identity-unknown", IDENTITY_UNKNOWN);
+            throw new ConflictException(ClustersProblems.CLUSTER_IDENTITY_UNKNOWN, IDENTITY_UNKNOWN);
         }
         Optional<UUID> holder = identityClaims.holder(CLUSTER_ID, view.clusterId());
         if (holder.isPresent()) {
@@ -217,7 +217,7 @@ class SystemRegistration {
         }
         if (checked.view().clusterId() == null) {
             audit.fail(event, IDENTITY_UNKNOWN);
-            throw new ConflictException("cluster-identity-unknown", IDENTITY_UNKNOWN);
+            throw new ConflictException(ClustersProblems.CLUSTER_IDENTITY_UNKNOWN, IDENTITY_UNKNOWN);
         }
         try {
             transactions.executeWithoutResult(status -> saveUpdate(clusterId, request, registrar, resolved, checked));
@@ -250,7 +250,7 @@ class SystemRegistration {
                 .claim(clusterId, Map.of(CLUSTER_ID, Set.of(checked.view().clusterId())))
                 .ifPresent(holder -> {
                     throw new ConflictException(
-                            "cluster-already-registered",
+                            ClustersProblems.CLUSTER_ALREADY_REGISTERED,
                             "The edited connection reaches a cluster that is registered.");
                 });
         registrar.store(clusterId, resolved.connection());
@@ -299,7 +299,7 @@ class SystemRegistration {
 
     private static ConflictException failedCheck(ConnectionCheck view) {
         return new ConflictException(
-                "connection-check-failed",
+                ClustersProblems.CONNECTION_CHECK_FAILED,
                 view.failure().message() + " " + view.failure().next());
     }
 

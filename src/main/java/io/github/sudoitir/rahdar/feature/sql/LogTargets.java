@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds.Bounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
@@ -67,7 +68,7 @@ public class LogTargets {
         if (applies(clusterId)) {
             String system = kinds.systemName(clusterId);
             throw new ConflictException(
-                    "unsupported-on-system",
+                    BrokerProblems.UNSUPPORTED_ON_SYSTEM,
                     "The message index captures Artemis queues; this cluster runs " + system + ". "
                             + (streamsOnly(clusterId)
                                     ? "Query a stream directly: its log is kept."
@@ -79,7 +80,8 @@ public class LogTargets {
     public ClusterNode node(UUID clusterId) {
         return nodes.nodes(clusterId).stream()
                 .min(Comparator.comparing(ClusterNode::getName))
-                .orElseThrow(() -> new ConflictException("no-node", "This cluster has no node to read from."));
+                .orElseThrow(
+                        () -> new ConflictException(SqlProblems.NO_NODE, "This cluster has no node to read from."));
     }
 
     /**
@@ -105,7 +107,8 @@ public class LogTargets {
                     + " can browse only streams; classic and quorum queues can only be consumed, which would take"
                     + " the messages.";
             if (readable.isEmpty()) {
-                throw new ConflictException("not-browsable", reason + " Not read: " + String.join(", ", refused) + ".");
+                throw new ConflictException(
+                        SqlProblems.NOT_BROWSABLE, reason + " Not read: " + String.join(", ", refused) + ".");
             }
             notices.add(
                     new Notice(Notice.Kind.NOT_BROWSABLE, reason + " Skipped: " + String.join(", ", refused) + "."));

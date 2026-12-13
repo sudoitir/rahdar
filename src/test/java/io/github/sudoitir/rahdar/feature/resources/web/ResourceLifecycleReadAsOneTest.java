@@ -113,8 +113,8 @@ class ResourceLifecycleReadAsOneTest {
 
         assertThatThrownBy(() -> controller.createSubscription(CLUSTER, false, request))
                 .isInstanceOf(ConflictException.class)
-                .satisfies(
-                        error -> assertThat(((ConflictException) error).slug()).isEqualTo("unsupported-on-kind"));
+                .satisfies(error ->
+                        assertThat(((ConflictException) error).type().slug()).isEqualTo("unsupported-on-kind"));
 
         verify(queues, never()).createQueue(any(), any(), anyBoolean());
     }
@@ -131,25 +131,25 @@ class ResourceLifecycleReadAsOneTest {
         assertThatThrownBy(() -> controller.delete(
                         CLUSTER, "kafka.group-topic", "billing/orders", false, false, true, null, null))
                 .isInstanceOf(ConflictException.class)
-                .satisfies(
-                        error -> assertThat(((ConflictException) error).slug()).isEqualTo("unsupported-on-kind"));
+                .satisfies(error ->
+                        assertThat(((ConflictException) error).type().slug()).isEqualTo("unsupported-on-kind"));
         assertThatThrownBy(() -> controller.pause(CLUSTER, "kafka.group-topic", "billing/orders", false))
                 .isInstanceOf(ConflictException.class)
-                .satisfies(
-                        error -> assertThat(((ConflictException) error).slug()).isEqualTo("unsupported-on-kind"));
+                .satisfies(error ->
+                        assertThat(((ConflictException) error).type().slug()).isEqualTo("unsupported-on-kind"));
         assertThatThrownBy(() -> controller.update(
                         CLUSTER, "kafka.group-topic", "billing/orders", false, new UpdateResourceRequest(Map.of())))
                 .isInstanceOf(ConflictException.class)
-                .satisfies(
-                        error -> assertThat(((ConflictException) error).slug()).isEqualTo("unsupported-on-kind"));
+                .satisfies(error ->
+                        assertThat(((ConflictException) error).type().slug()).isEqualTo("unsupported-on-kind"));
         assertThatThrownBy(() -> controller.resume(CLUSTER, "kafka.group-topic", "billing/orders", false))
                 .isInstanceOf(ConflictException.class)
-                .satisfies(
-                        error -> assertThat(((ConflictException) error).slug()).isEqualTo("unsupported-on-kind"));
+                .satisfies(error ->
+                        assertThat(((ConflictException) error).type().slug()).isEqualTo("unsupported-on-kind"));
         assertThatThrownBy(() -> controller.resetCounters(CLUSTER, "kafka.group-topic", "billing/orders", false))
                 .isInstanceOf(ConflictException.class)
-                .satisfies(
-                        error -> assertThat(((ConflictException) error).slug()).isEqualTo("unsupported-on-kind"));
+                .satisfies(error ->
+                        assertThat(((ConflictException) error).type().slug()).isEqualTo("unsupported-on-kind"));
 
         verify(queues, never()).deleteQueue(any(), any(Target.class), anyBoolean(), anyBoolean(), anyBoolean());
         verify(queues, never()).setPaused(any(), any(), anyBoolean(), anyBoolean());

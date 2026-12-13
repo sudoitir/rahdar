@@ -86,7 +86,8 @@ class BrokerCommandsRefusalTest {
                 .thenReturn(event);
         when(guard.holds(CLUSTER, "cluster:read")).thenReturn(true);
         doThrow(new io.github.sudoitir.rahdar.kernel.core.ConflictException(
-                        "feature-unavailable", "Change subscriptions is not available on this cluster. Read-only."))
+                        ClustersProblems.FEATURE_UNAVAILABLE,
+                        "Change subscriptions is not available on this cluster. Read-only."))
                 .when(features)
                 .require(CLUSTER, "subscriptions.manage", true);
 

@@ -1,7 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.plugin;
 
 import io.github.sudoitir.rahdar.kernel.core.Problems;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
 /**
@@ -24,7 +23,7 @@ public class FeatureDisabledException extends RuntimeException {
     }
 
     public ProblemDetail toProblem() {
-        ProblemDetail problem = Problems.of(HttpStatus.NOT_FOUND, "feature-disabled", "Feature disabled", getMessage());
+        ProblemDetail problem = Problems.of(PluginProblems.FEATURE_DISABLED, getMessage());
         problem.setProperty("featureId", feature.id());
         problem.setProperty("property", Contract.enabledProperty(feature.id()));
         return problem;

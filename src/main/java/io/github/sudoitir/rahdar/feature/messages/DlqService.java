@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
@@ -124,7 +125,7 @@ public class DlqService {
     private static ResourceId idOf(List<KindInfo> kinds, ResourceClass resourceClass, String name) {
         KindId kind = ResourceIds.firstKind(kinds, resourceClass)
                 .orElseThrow(() -> new ConflictException(
-                        "unavailable-on-system",
+                        BrokerProblems.UNAVAILABLE_ON_SYSTEM,
                         "This cluster's system has no " + resourceClass.name().toLowerCase(Locale.ROOT)
                                 + " resources."));
         return new ResourceId(kind, ResourcePath.of(name));

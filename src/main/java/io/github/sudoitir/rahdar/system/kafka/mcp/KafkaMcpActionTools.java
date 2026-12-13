@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingTransactions;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets;
+import io.github.sudoitir.rahdar.system.kafka.KafkaProblems;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigs;
@@ -399,7 +400,7 @@ public class KafkaMcpActionTools {
             try {
                 return body.get();
             } catch (StalePreviewException e) {
-                throw new ConflictException("kafka-stale", e.getMessage());
+                throw new ConflictException(KafkaProblems.KAFKA_STALE, e.getMessage());
             }
         });
     }

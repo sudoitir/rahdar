@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -102,7 +103,8 @@ class ClusterFeatureInterceptorTest {
 
     @Test
     void anUnavailableFeatureRefusesTheRequestWithItsReason() {
-        doThrow(new ConflictException("feature-unavailable", "Change subscriptions is not available on this cluster."))
+        doThrow(new ConflictException(
+                        ClustersProblems.FEATURE_UNAVAILABLE, "Change subscriptions is not available on this cluster."))
                 .when(features)
                 .require(CLUSTER, "subscriptions.manage", false);
 

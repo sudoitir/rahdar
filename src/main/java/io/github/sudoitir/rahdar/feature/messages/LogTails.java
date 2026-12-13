@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageProblemAdvice;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogTailTicketView;
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
@@ -37,7 +38,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
@@ -242,28 +242,18 @@ public class LogTails {
             case FilterSyntaxException syntax -> ADVICE.onInvalidFilter(syntax);
             case FilterMaskedFieldException masked -> ADVICE.onMaskedField(masked);
             case ResourceForbiddenException forbidden -> {
-                ProblemDetail problem = Problems.of(
-                        HttpStatus.FORBIDDEN, "resource-forbidden", "Access denied", forbidden.getMessage());
+                ProblemDetail problem = Problems.of(CoreProblems.RESOURCE_FORBIDDEN, forbidden.getMessage());
                 problem.setProperty("permission", forbidden.permission());
                 problem.setProperty("resource", Map.of("kind", forbidden.kind(), "name", forbidden.name()));
                 yield problem;
             }
-            case AccessDeniedException denied ->
-                Problems.of(HttpStatus.FORBIDDEN, "access-denied", "Access denied", denied.getMessage());
-            case TooManyTailsException tooMany ->
-                Problems.of(
-                        HttpStatus.TOO_MANY_REQUESTS,
-                        "too-many-streams",
-                        "Too many streams open",
-                        tooMany.getMessage());
-            case NotFoundException missing ->
-                Problems.of(HttpStatus.NOT_FOUND, "not-found", "Resource not found", missing.getMessage());
+            case AccessDeniedException denied -> Problems.of(CoreProblems.ACCESS_DENIED, denied.getMessage());
+            case TooManyTailsException tooMany -> Problems.of(MessagesProblems.TOO_MANY_STREAMS, tooMany.getMessage());
+            case NotFoundException missing -> Problems.of(CoreProblems.NOT_FOUND_TYPE, missing.getMessage());
             default -> {
                 log.debug("A log tail failed", e);
                 yield Problems.of(
-                        HttpStatus.BAD_GATEWAY,
-                        "log-tail-failed",
-                        "The tail stopped",
+                        MessagesProblems.LOG_TAIL_FAILED,
                         "The tail stopped: Rahdar could not read the topic. Try again.");
             }
         };

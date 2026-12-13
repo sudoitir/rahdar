@@ -76,7 +76,7 @@ public class KafkaOffsets {
         String readOnly = KafkaGroups.readOnly(groupResource);
         if (kind == null) {
             throw new ConflictException(
-                    "read-only",
+                    KafkaProblems.READ_ONLY,
                     readOnly != null ? readOnly : "This cluster does not manage the offsets of this kind of group.");
         }
         List<Resource> subscriptions = KafkaGroups.read(

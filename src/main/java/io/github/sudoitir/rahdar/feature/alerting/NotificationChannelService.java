@@ -201,7 +201,7 @@ public class NotificationChannelService {
                 .orElseThrow(() -> new NotFoundException("AlertDelivery", seq));
         if (!"DEAD".equals(delivery.getState())) {
             throw new ConflictException(
-                    "delivery-not-dead",
+                    AlertingProblems.DELIVERY_NOT_DEAD,
                     "Delivery " + seq + " is " + delivery.getState()
                             + "; only a permanently failed delivery can be retried.");
         }

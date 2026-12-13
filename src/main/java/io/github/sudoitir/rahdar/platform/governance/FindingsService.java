@@ -60,7 +60,7 @@ public class FindingsService {
                 findings.findById(id).orElseThrow(() -> new NotFoundException("classification finding", id));
         if (!"OPEN".equals(finding.getStatus())) {
             throw new ConflictException(
-                    "finding-already-decided",
+                    GovernanceProblems.FINDING_ALREADY_DECIDED,
                     "This finding was already " + finding.getStatus().toLowerCase() + ". Change the rule instead.");
         }
         AuditEvent event = audit.begin(

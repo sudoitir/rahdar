@@ -105,7 +105,7 @@ public class PluginAdminController {
         Map<String, PluginLicenseStore.Summary> stored = licenses.summaries();
         return new PluginsView(
                 blocker.isEmpty(),
-                blocker.map(e -> new PluginProblemReasonView(e.slug(), e.getMessage()))
+                blocker.map(e -> new PluginProblemReasonView(e.type().slug(), e.getMessage()))
                         .orElse(null),
                 administration.uploadEnabled(),
                 host.safeMode(),

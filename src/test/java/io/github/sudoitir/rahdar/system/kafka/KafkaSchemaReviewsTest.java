@@ -35,6 +35,7 @@ import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
@@ -256,14 +257,14 @@ class KafkaSchemaReviewsTest {
                 .contains("soft-deleted")
                 .contains("in doubt")
                 .doesNotContain("not found");
-        assertThat(((ConflictException) translated).slug()).isEqualTo(KafkaSchemaRegistry.DELETE_IN_DOUBT);
+        assertThat(((ConflictException) translated).type()).isEqualTo(KafkaProblems.SCHEMA_DELETE_IN_DOUBT);
     }
 
     @Test
     void aThrownRegistryErrorLeavesTheAuditFailedAndRedacted() {
         when(catalog.previewRegister(any(), any(), any())).thenReturn(preview("etag-1", "ok"));
         when(catalog.register(any(), any(), any(), any()))
-                .thenThrow(new ConflictException("schema-refused", "password=registry-secret-value"));
+                .thenThrow(new ConflictException(CoreProblems.CONSTRAINT_VIOLATION, "password=registry-secret-value"));
         String etag = reviews.previewRegister(CLUSTER, "orders-value", SchemaType.AVRO, "{}")
                 .etag();
 
@@ -277,7 +278,7 @@ class KafkaSchemaReviewsTest {
     @Test
     void aPermanentDeleteInDoubtIsRecordedAsInDoubt() {
         when(catalog.previewDelete("orders-value", true)).thenReturn(preview("etag-1", "gone"));
-        doThrow(new ConflictException(KafkaSchemaRegistry.DELETE_IN_DOUBT, "password=registry-secret-value"))
+        doThrow(new ConflictException(KafkaProblems.SCHEMA_DELETE_IN_DOUBT, "password=registry-secret-value"))
                 .when(catalog)
                 .delete(any(), anyBoolean(), any());
         String etag = reviews.previewDelete(CLUSTER, "orders-value", true).etag();

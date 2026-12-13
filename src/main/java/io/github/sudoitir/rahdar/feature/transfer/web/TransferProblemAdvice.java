@@ -15,6 +15,6 @@ class TransferProblemAdvice {
 
     @ExceptionHandler(TransferRefusedException.class)
     ProblemDetail onTransferRefused(TransferRefusedException e) {
-        return Problems.of(e.status(), e.slug(), "Transfer refused", e.getMessage());
+        return Problems.of(e.type(), e.getMessage());
     }
 }

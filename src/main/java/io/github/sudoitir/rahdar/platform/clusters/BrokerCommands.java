@@ -326,7 +326,7 @@ public class BrokerCommands {
                 .toList();
         if (!behind.isEmpty()) {
             throw new ConflictException(
-                    "feature-unavailable",
+                    ClustersProblems.FEATURE_UNAVAILABLE,
                     "This needs Artemis " + c.requires() + " on every node. Still behind: " + String.join(", ", behind)
                             + ".");
         }

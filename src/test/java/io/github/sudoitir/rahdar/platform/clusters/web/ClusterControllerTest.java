@@ -34,6 +34,7 @@ import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.broker.ProbeSession;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.platform.clusters.RegistrationAdoption;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerCredentialRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
@@ -412,7 +413,7 @@ class ClusterControllerTest extends PostgresIntegrationTest {
     void anAdoptionThatFailsLeavesNoClusterBehind() throws Exception {
         when(session.node(SEED)).thenReturn(client(registerSequence()));
         when(adoption.read(any())).thenReturn(Optional.of(new RegistrationAdoption.Reading() {}));
-        doThrow(new ConflictException("adoption-failed", "The first revision could not be saved."))
+        doThrow(new ConflictException(ClustersProblems.ADOPTION_UNAVAILABLE, "The first revision could not be saved."))
                 .when(adoption)
                 .adopt(any(), any());
 

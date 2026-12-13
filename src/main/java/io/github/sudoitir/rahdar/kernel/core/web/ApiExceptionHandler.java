@@ -1,13 +1,14 @@
 package io.github.sudoitir.rahdar.kernel.core.web;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.HeavyLimitException;
 import io.github.sudoitir.rahdar.kernel.core.HeavyTimeoutException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
-import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -40,12 +41,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail onNotFound(NotFoundException e) {
-        return Problems.of(HttpStatus.NOT_FOUND, "not-found", "Resource not found", e.getMessage());
+        return Problems.of(CoreProblems.NOT_FOUND_TYPE, e.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail onIllegalArgument(IllegalArgumentException e) {
-        return Problems.of(HttpStatus.BAD_REQUEST, "invalid-value", "Invalid value", e.getMessage());
+        return Problems.of(CoreProblems.INVALID_VALUE, e.getMessage());
     }
 
     @ExceptionHandler(HeavyLimitException.class)
@@ -62,12 +63,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(StalePreviewException.class)
     ProblemDetail onStale(StalePreviewException e) {
-        return Problems.of(HttpStatus.PRECONDITION_FAILED, "stale-preview", "The preview is stale", e.getMessage());
+        return Problems.of(CoreProblems.STALE_PREVIEW, HttpStatus.PRECONDITION_FAILED, e.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)
     ProblemDetail onConflict(ConflictException e) {
-        return Problems.of(HttpStatus.CONFLICT, e.slug(), "Conflict", e.getMessage());
+        return Problems.of(e.type(), HttpStatus.CONFLICT, e.getMessage());
     }
 
     /**
@@ -78,26 +79,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail onDataIntegrityViolation(DataIntegrityViolationException e) {
         log.warn("Unmapped constraint violation surfaced to the API", e);
-        return Problems.of(
-                HttpStatus.CONFLICT,
-                "constraint-violation",
-                "Conflict",
-                "This conflicts with something that already exists.");
+        return Problems.of(CoreProblems.CONSTRAINT_VIOLATION, "This conflicts with something that already exists.");
     }
 
     @ExceptionHandler(InvalidApiVersionException.class)
     ProblemDetail onInvalidApiVersion(InvalidApiVersionException e) {
         return Problems.of(
-                HttpStatus.BAD_REQUEST,
-                "invalid-api-version",
-                "Unsupported API version",
-                "API version '" + e.getVersion() + "' is not supported. Use v1.");
+                CoreProblems.INVALID_API_VERSION, "API version '" + e.getVersion() + "' is not supported. Use v1.");
     }
 
     @ExceptionHandler(ResourceForbiddenException.class)
     ProblemDetail onResourceForbidden(ResourceForbiddenException e) {
-        ProblemDetail problem =
-                Problems.of(HttpStatus.FORBIDDEN, "resource-forbidden", "Access denied", e.getMessage());
+        ProblemDetail problem = Problems.of(CoreProblems.RESOURCE_FORBIDDEN, e.getMessage());
         problem.setProperty("permission", e.permission());
         problem.setProperty("resource", Map.of("kind", e.kind(), "name", e.name()));
         return problem;
@@ -105,19 +98,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail onAccessDenied(AccessDeniedException e) {
-        return Problems.of(HttpStatus.FORBIDDEN, "access-denied", "Access denied", e.getMessage());
+        return Problems.of(CoreProblems.ACCESS_DENIED, e.getMessage());
     }
 
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail onAuthentication(AuthenticationException e) {
-        return Problems.of(HttpStatus.UNAUTHORIZED, "unauthenticated", "Authentication required", e.getMessage());
+        return Problems.of(CoreProblems.UNAUTHENTICATED, e.getMessage());
     }
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ProblemDetail problem =
-                Problems.of(HttpStatus.BAD_REQUEST, "validation", "Invalid request", "One or more fields are invalid.");
+        ProblemDetail problem = Problems.of(CoreProblems.VALIDATION, "One or more fields are invalid.");
         List<Map<String, String>> errors = e.getBindingResult().getFieldErrors().stream()
                 .map(fe -> Map.of("field", fe.getField(), "message", String.valueOf(fe.getDefaultMessage())))
                 .toList();
@@ -137,18 +129,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem = er.getBody();
         }
         if (problem != null && !String.valueOf(problem.getType()).startsWith(Problems.TYPE_BASE)) {
-            problem.setType(URI.create(Problems.TYPE_BASE + slugFor(status)));
+            ProblemType type = typeFor(status);
+            problem.setType(type.uri());
+            problem.setTitle(type.title());
         }
         return super.handleExceptionInternal(e, body, headers, status, request);
     }
 
-    private static String slugFor(HttpStatusCode status) {
+    private static ProblemType typeFor(HttpStatusCode status) {
         return switch (status.value()) {
-            case 404 -> "not-found";
-            case 405 -> "method-not-allowed";
-            case 406 -> "not-acceptable";
-            case 415 -> "unsupported-media-type";
-            default -> status.is4xxClientError() ? "bad-request" : "internal-error";
+            case 404 -> CoreProblems.NOT_FOUND_TYPE;
+            case 405 -> CoreProblems.METHOD_NOT_ALLOWED_TYPE;
+            case 406 -> CoreProblems.NOT_ACCEPTABLE_TYPE;
+            case 415 -> CoreProblems.UNSUPPORTED_MEDIA_TYPE_TYPE;
+            default -> status.is4xxClientError() ? CoreProblems.BAD_REQUEST_TYPE : CoreProblems.INTERNAL_ERROR;
         };
     }
 }

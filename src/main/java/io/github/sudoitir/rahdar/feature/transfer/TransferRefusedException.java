@@ -1,24 +1,18 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
-import org.springframework.http.HttpStatus;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
 /** A transfer request refused before anything was done, with the problem type it answers as. */
 public class TransferRefusedException extends RuntimeException {
 
-    private final HttpStatus status;
-    private final String slug;
+    private final transient ProblemType type;
 
-    public TransferRefusedException(HttpStatus status, String slug, String message) {
+    public TransferRefusedException(ProblemType type, String message) {
         super(message);
-        this.status = status;
-        this.slug = slug;
+        this.type = type;
     }
 
-    public HttpStatus status() {
-        return status;
-    }
-
-    public String slug() {
-        return slug;
+    public ProblemType type() {
+        return type;
     }
 }

@@ -312,7 +312,7 @@ public class KafkaSchemaReviews {
     static void close(AuditService audit, AuditEvent event, RuntimeException failure) {
         String detail = SecretRedactor.redact(failure.getMessage());
         if (failure instanceof ConflictException conflict
-                && KafkaSchemaRegistry.DELETE_IN_DOUBT.equals(conflict.slug())) {
+                && KafkaProblems.SCHEMA_DELETE_IN_DOUBT.equals(conflict.type())) {
             audit.inDoubt(event, detail);
         } else {
             audit.fail(event, detail);

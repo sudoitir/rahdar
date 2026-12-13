@@ -103,7 +103,7 @@ public class SecretRotations implements SmartInitializingSingleton {
      */
     public Rotation start(String startedBy) {
         if (running().isPresent()) {
-            throw new ConflictException("rotation-running", "A key rotation is already running.");
+            throw new ConflictException(SecurityProblems.ROTATION_RUNNING, "A key rotation is already running.");
         }
         int target = vault.reloadKeyring().highest();
         int current = vault.refreshCurrentVersion();
@@ -114,7 +114,7 @@ public class SecretRotations implements SmartInitializingSingleton {
                     .filter(v -> v < current)
                     .findFirst()
                     .orElseThrow(() -> new ConflictException(
-                            "no-newer-key",
+                            SecurityProblems.NO_NEWER_KEY,
                             "The provider holds no key version newer than " + current
                                     + ". Add a newer key version to the provider first."));
             target = current;
@@ -140,7 +140,7 @@ public class SecretRotations implements SmartInitializingSingleton {
                 return created;
             });
         } catch (DuplicateKeyException _) {
-            throw new ConflictException("rotation-running", "A key rotation is already running.");
+            throw new ConflictException(SecurityProblems.ROTATION_RUNNING, "A key rotation is already running.");
         }
         vault.refreshCurrentVersion();
         counts = null;

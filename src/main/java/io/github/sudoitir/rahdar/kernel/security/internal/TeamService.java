@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.ResourceNames;
 import io.github.sudoitir.rahdar.kernel.security.ResourcePattern;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
+import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
@@ -286,13 +287,14 @@ public class TeamService {
                         && p.getPattern().equals(pattern.text()));
         if (duplicate) {
             throw new ConflictException(
-                    "duplicate-team-pattern", "Team '" + team.getName() + "' already owns '" + pattern + "' there.");
+                    SecurityProblems.DUPLICATE_TEAM_PATTERN,
+                    "Team '" + team.getName() + "' already owns '" + pattern + "' there.");
         }
         List<PatternConflict> conflicts = conflicts(request.clusterId(), request.kind(), pattern, teamId);
         if (!conflicts.isEmpty()) {
             PatternConflict first = conflicts.getFirst();
             throw new ConflictException(
-                    "team-pattern-overlap",
+                    SecurityProblems.TEAM_PATTERN_OVERLAP,
                     "Some names could match both '" + pattern + "' and pattern '" + first.pattern() + "' of team '"
                             + first.teamName() + "' on this cluster. Teams may not own overlapping names.");
         }
@@ -421,7 +423,8 @@ public class TeamService {
         TeamMemberEntity member = candidate.member();
         String description = candidate.description();
         if (existing(teamId, member).isPresent()) {
-            throw new ConflictException("team-member-exists", "The " + description + " is already a member.");
+            throw new ConflictException(
+                    SecurityProblems.TEAM_MEMBER_EXISTS, "The " + description + " is already a member.");
         }
         TeamMemberEntity saved = members.save(member);
         audit.changed("TEAM_MEMBER_ADD", "team", team.getName(), Map.of(MEMBER, description, "role", role.getName()));
@@ -551,7 +554,7 @@ public class TeamService {
     private ShareView addShareNow(UUID ownerTeamId, ShareRequest request) {
         TeamEntity owner = requireTeam(ownerTeamId);
         if (ownerTeamId.equals(request.targetTeamId())) {
-            throw new ConflictException("share-with-self", "A team cannot share with itself.");
+            throw new ConflictException(SecurityProblems.SHARE_WITH_SELF, "A team cannot share with itself.");
         }
         TeamEntity target = requireTeam(request.targetTeamId());
         ResourcePattern pattern = ResourcePattern.parse(request.pattern().strip());
@@ -559,7 +562,7 @@ public class TeamService {
         RoleEntity role = requireTeamRole(request.roleId());
         if (!covered(ownerTeamId, request.clusterId(), request.kind(), pattern)) {
             throw new ConflictException(
-                    "share-outside-owner",
+                    SecurityProblems.SHARE_OUTSIDE_OWNER,
                     "'" + pattern + "' does not lie within the "
                             + request.kind().name().toLowerCase()
                             + " patterns team '" + owner.getName() + "' owns on this cluster; "
@@ -572,7 +575,7 @@ public class TeamService {
                         && s.getPattern().equals(pattern.text()));
         if (duplicate) {
             throw new ConflictException(
-                    "duplicate-team-share",
+                    SecurityProblems.DUPLICATE_TEAM_SHARE,
                     "'" + pattern + "' is already shared with team '" + target.getName() + "'.");
         }
         TeamShareEntity saved = shares.save(new TeamShareEntity(
@@ -674,7 +677,8 @@ public class TeamService {
         boolean taken = teams.findAll().stream()
                 .anyMatch(t -> t.getName().equalsIgnoreCase(name) && (renaming == null || !t.equals(renaming)));
         if (taken) {
-            throw new ConflictException("duplicate-team-name", "A team named '" + name + "' already exists.");
+            throw new ConflictException(
+                    SecurityProblems.DUPLICATE_TEAM_NAME, "A team named '" + name + "' already exists.");
         }
     }
 
@@ -720,7 +724,7 @@ public class TeamService {
         RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
         if (!role.isTeamAssignable()) {
             throw new ConflictException(
-                    "not-a-team-role",
+                    SecurityProblems.NOT_A_TEAM_ROLE,
                     "Role '" + role.getName() + "' is not a team role: mark it team-assignable first.");
         }
         return role;

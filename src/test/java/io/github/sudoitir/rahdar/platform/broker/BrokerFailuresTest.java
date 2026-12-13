@@ -152,7 +152,8 @@ class BrokerFailuresTest {
     void aMessageNoQueueReceivedIsAConflictThatSaysNothingWasStored() {
         assertThat(BrokerFailures.translate(failure(ErrorReasons.NOT_ROUTED, Map.of())))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("not-routed"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("not-routed"));
         assertThat(BrokerFailures.notRouted("orders", "eu"))
                 .hasMessage("No queue received the message: the exchange 'orders' has no binding that matches"
                         + " routing key 'eu'. Nothing was stored.");
@@ -162,14 +163,16 @@ class BrokerFailuresTest {
     void anOperationTheKindDoesNotHaveIsAConflictWithTheDriversReason() {
         assertThat(BrokerFailures.translate(failure(ErrorReasons.NOT_SUPPORTED, Map.of())))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("unsupported-on-kind"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("unsupported-on-kind"));
     }
 
     @Test
     void aFullDestinationIsAConflict() {
         assertThat(BrokerFailures.translate(failure(ErrorReasons.DESTINATION_FULL, Map.of())))
                 .isInstanceOfSatisfying(
-                        ConflictException.class, e -> assertThat(e.slug()).isEqualTo("destination-full"));
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("destination-full"));
     }
 
     @Test
