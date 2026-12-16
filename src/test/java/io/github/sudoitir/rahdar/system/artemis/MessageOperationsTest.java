@@ -59,7 +59,7 @@ class MessageOperationsTest {
         assertThat(result.partial()).isTrue();
         // Every result of the first batch is counted, because the broker ran all of them.
         assertThat(result.affected()).isEqualTo(49);
-        assertThat(result.notDone()).hasSize(11).startsWith(3L).contains(51L, 60L);
+        assertThat(result.notDone()).hasSize(11).startsWith("3").contains("51", "60");
         assertThat(result.error()).contains("AMQ229067");
         verify(client, times(1)).batch(anyList());
     }
@@ -75,7 +75,9 @@ class MessageOperationsTest {
         BulkResult result = operations.moveByIds(client, QUEUE, ids(1, 60), "DLQ");
 
         assertThat(result.affected()).isEqualTo(50);
-        assertThat(result.notDone()).containsExactlyElementsOf(ids(51, 60));
+        assertThat(result.notDone())
+                .containsExactlyElementsOf(
+                        ids(51, 60).stream().map(String::valueOf).toList());
         assertThat(result.error()).contains("connection reset");
     }
 

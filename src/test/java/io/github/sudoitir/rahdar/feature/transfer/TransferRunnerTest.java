@@ -204,7 +204,7 @@ class TransferRunnerTest {
             TransferMode mode,
             boolean sameNode,
             SelectionKind kind,
-            List<Long> ids,
+            List<String> ids,
             String filter,
             Long estimate,
             Long estimateBytes) {
@@ -244,15 +244,15 @@ class TransferRunnerTest {
         return run(TransferMode.COPY, false, SelectionKind.ALL, null, null, estimate, null);
     }
 
-    private TransferRunEntity moveAcross(SelectionKind kind, List<Long> ids) {
+    private TransferRunEntity moveAcross(SelectionKind kind, List<String> ids) {
         return run(TransferMode.MOVE, false, kind, ids, null, null, null);
     }
 
-    private TransferRunEntity moveOnOneNode(SelectionKind kind, List<Long> ids) {
+    private TransferRunEntity moveOnOneNode(SelectionKind kind, List<String> ids) {
         return run(TransferMode.MOVE, true, kind, ids, null, null, null);
     }
 
-    private static Batch relayed(int delivered, long bytes, Long... ids) {
+    private static Batch relayed(int delivered, long bytes, String... ids) {
         return new Batch(Outcome.RELAYED, delivered, 0, bytes, List.of(ids));
     }
 
@@ -273,7 +273,7 @@ class TransferRunnerTest {
         return current;
     }
 
-    private static BulkResult bulk(long affected, String error, Long... notDone) {
+    private static BulkResult bulk(long affected, String error, String... notDone) {
         return new BulkResult(affected, List.of(notDone), error);
     }
 
@@ -303,7 +303,7 @@ class TransferRunnerTest {
     void aRunRecoveryInterruptedWhileItExecutedIsNotOverwrittenAndStopsActing() throws Exception {
         copyOfAll(5L).attachAudit(11L, 12L);
         when(audit.byId(11L)).thenReturn(Optional.of(mock(AuditEvent.class)));
-        relaying(relayed(3, 300, 1L, 2L, 3L), relayed(2, 200, 4L, 5L), empty());
+        relaying(relayed(3, 300, "1", "2", "3"), relayed(2, 200, "4", "5"), empty());
         // Recovery marked the run interrupted while the first batch was relaying: the fence finds it so.
         when(runs.fence(RUN, REPLICA)).thenReturn(0);
 
@@ -319,7 +319,7 @@ class TransferRunnerTest {
     void aReplicaWhoseHeartbeatLapsedStopsBeforeTheNextBatch() throws Exception {
         copyOfAll(5L).attachAudit(11L, 12L);
         when(audit.byId(11L)).thenReturn(Optional.of(mock(AuditEvent.class)));
-        relaying(relayed(3, 300, 1L, 2L, 3L), empty());
+        relaying(relayed(3, 300, "1", "2", "3"), empty());
         when(replicas.heartbeatFresh()).thenReturn(false);
 
         execute();
@@ -332,7 +332,7 @@ class TransferRunnerTest {
     @Test
     void aStopOnTheRunsRowStopsItBeforeTheNextBatchWhateverTheSignalDid() throws Exception {
         copyOfAll(5L);
-        relaying(relayed(3, 300, 1L, 2L, 3L), empty());
+        relaying(relayed(3, 300, "1", "2", "3"), empty());
         when(runs.existsByIdAndStopRequestedAtIsNotNull(RUN)).thenReturn(true);
 
         TransferRunEntity run = execute();
@@ -348,7 +348,7 @@ class TransferRunnerTest {
     @Test
     void aCopyRelaysBatchesUntilTheSourceIsEmptyAndRecordsWhatItDelivered() throws Exception {
         copyOfAll(5L);
-        relaying(relayed(3, 300, 1L, 2L, 3L), relayed(2, 200, 4L, 5L), empty());
+        relaying(relayed(3, 300, "1", "2", "3"), relayed(2, 200, "4", "5"), empty());
         when(ledger.count(RUN)).thenReturn(5L);
 
         TransferRunEntity run = execute();
@@ -386,27 +386,27 @@ class TransferRunnerTest {
         assertThat(route.getValue().targetQueue()).isEqualTo("TGT.Q");
         assertThat(route.getValue().provenance().staged()).isFalse();
         verify(link).relay(eq(BATCH), hooks.capture());
-        when(ledger.known(RUN, List.of(1L, 2L))).thenReturn(Set.of(1L));
-        assertThat(hooks.getValue().selected(99L)).isTrue();
-        assertThat(hooks.getValue().alreadyRelayed(List.of(1L, 2L))).containsExactly(1L);
-        hooks.getValue().afterTargetCommit(List.of(1L, 2L));
+        when(ledger.known(RUN, List.of("1", "2"))).thenReturn(Set.of("1"));
+        assertThat(hooks.getValue().selected("99")).isTrue();
+        assertThat(hooks.getValue().alreadyRelayed(List.of("1", "2"))).containsExactly("1");
+        hooks.getValue().afterTargetCommit(List.of("1", "2"));
         verify(faults).afterTargetCommit(RUN);
-        verify(ledger).recordCopied(RUN, List.of(1L, 2L));
+        verify(ledger).recordCopied(RUN, List.of("1", "2"));
     }
 
     @Test
     void aCopyOfIdsRelaysOnlyThoseIdsAndStopsOnceAllAreInTheLedger() throws Exception {
-        run(TransferMode.COPY, false, SelectionKind.IDS, List.of(1L, 2L), null, null, null);
+        run(TransferMode.COPY, false, SelectionKind.IDS, List.of("1", "2"), null, null, null);
         ArgumentCaptor<Hooks> hooks = ArgumentCaptor.forClass(Hooks.class);
-        relaying(relayed(2, 20, 1L, 2L));
+        relaying(relayed(2, 20, "1", "2"));
         when(ledger.count(RUN)).thenReturn(2L);
 
         TransferRunEntity run = execute();
 
         assertThat(run.getState()).isEqualTo(TransferState.SUCCEEDED);
         verify(link, times(1)).relay(anyInt(), hooks.capture());
-        assertThat(hooks.getValue().selected(1L)).isTrue();
-        assertThat(hooks.getValue().selected(9L)).isFalse();
+        assertThat(hooks.getValue().selected("1")).isTrue();
+        assertThat(hooks.getValue().selected("9")).isFalse();
         ArgumentCaptor<RelayLink.Route> route = ArgumentCaptor.forClass(RelayLink.Route.class);
         verify(relay).link(any(), any(), route.capture());
         assertThat(route.getValue().browseFilter()).isNull();
@@ -415,8 +415,8 @@ class TransferRunnerTest {
 
     @Test
     void aCopyOfIdsThatFoundOnlySomeIsPartial() throws Exception {
-        run(TransferMode.COPY, false, SelectionKind.IDS, List.of(1L, 2L, 3L), null, null, null);
-        relaying(relayed(1, 10, 1L), empty());
+        run(TransferMode.COPY, false, SelectionKind.IDS, List.of("1", "2", "3"), null, null, null);
+        relaying(relayed(1, 10, "1"), empty());
         when(ledger.count(RUN)).thenReturn(1L);
 
         TransferRunEntity run = execute();
@@ -428,7 +428,7 @@ class TransferRunnerTest {
     @Test
     void aCopyWithAnEstimateLargerThanWhatWasCopiedIsPartial() throws Exception {
         copyOfAll(10L);
-        relaying(relayed(4, 40, 1L, 2L, 3L, 4L), empty());
+        relaying(relayed(4, 40, "1", "2", "3", "4"), empty());
         when(ledger.count(RUN)).thenReturn(4L);
 
         TransferRunEntity run = execute();
@@ -453,7 +453,7 @@ class TransferRunnerTest {
     @Test
     void aCopyPacesItselfToTheConfiguredRate() throws Exception {
         copyOfAll(0L);
-        relaying(relayed(5, 50, 1L, 2L, 3L, 4L, 5L), empty());
+        relaying(relayed(5, 50, "1", "2", "3", "4", "5"), empty());
         when(settings.intValue(TransferSettings.MESSAGES_PER_SECOND)).thenReturn(50);
 
         long started = System.nanoTime();
@@ -646,7 +646,7 @@ class TransferRunnerTest {
     @Test
     void aBatchTheTargetRefusedForRoomWaitsAndIsRetried() throws Exception {
         copyOfAll(0L);
-        relaying(addressFull(), relayed(1, 10, 1L), empty());
+        relaying(addressFull(), relayed(1, 10, "1"), empty());
 
         TransferRunEntity run = execute();
 
@@ -740,10 +740,11 @@ class TransferRunnerTest {
 
     @Test
     void aMoveOfIdsOnOneNodeWalksTheIdsInBatches() {
-        TransferRunEntity run = moveOnOneNode(SelectionKind.IDS, List.of(1L, 2L, 3L));
-        when(staging.moveIds(any(), any(), any(), eq(List.of(1L, 2L)), eq("TGT.Q")))
+        TransferRunEntity run = moveOnOneNode(SelectionKind.IDS, List.of("1", "2", "3"));
+        when(staging.moveIds(any(), any(), any(), eq(List.of("1", "2")), eq("TGT.Q")))
                 .thenReturn(bulk(2, null));
-        when(staging.moveIds(any(), any(), any(), eq(List.of(3L)), eq("TGT.Q"))).thenReturn(bulk(0, null));
+        when(staging.moveIds(any(), any(), any(), eq(List.of("3")), eq("TGT.Q")))
+                .thenReturn(bulk(0, null));
 
         execute();
 
@@ -766,8 +767,8 @@ class TransferRunnerTest {
 
     @Test
     void aMoveOfIdsThatTheBrokerStoppedPartwayFailsWithWhatWasMoved() {
-        TransferRunEntity run = moveOnOneNode(SelectionKind.IDS, List.of(1L, 2L));
-        when(staging.moveIds(any(), any(), any(), anyList(), anyString())).thenReturn(bulk(1, "broker said no", 2L));
+        TransferRunEntity run = moveOnOneNode(SelectionKind.IDS, List.of("1", "2"));
+        when(staging.moveIds(any(), any(), any(), anyList(), anyString())).thenReturn(bulk(1, "broker said no", "2"));
 
         execute();
 
@@ -790,7 +791,7 @@ class TransferRunnerTest {
         when(staging.stagedCount(any(), any(), anyString())).thenReturn(0L);
         when(staging.countSelected(any(), any(), any(), any(), any())).thenReturn(0L);
         when(staging.destroyIfEmpty(any(), any(), eq(stagingQueue))).thenReturn(true);
-        relaying(relayed(2, 20, 1L, 2L), relayed(1, 10, 3L), empty());
+        relaying(relayed(2, 20, "1", "2"), relayed(1, 10, "3"), empty());
 
         execute();
 
@@ -798,7 +799,7 @@ class TransferRunnerTest {
         assertThat(run.getStaged()).isEqualTo(3);
         assertThat(run.getDelivered()).isEqualTo(3);
         verify(staging).create(any(), any(), eq(RUN));
-        verify(ledger).remove(RUN, List.of(1L, 2L));
+        verify(ledger).remove(RUN, List.of("1", "2"));
         verify(ledger).forget(RUN);
     }
 
@@ -808,14 +809,14 @@ class TransferRunnerTest {
         when(staging.moveSelected(any(), any(), any(), any(), any(), anyInt(), anyString()))
                 .thenReturn(0L);
         when(staging.stagedCount(any(), any(), anyString())).thenReturn(0L);
-        when(ledger.known(RUN, List.of(1L, 2L))).thenReturn(Set.of(1L));
+        when(ledger.known(RUN, List.of("1", "2"))).thenReturn(Set.of("1"));
         when(staging.destroyIfEmpty(any(), any(), anyString())).thenReturn(true);
         AtomicBoolean first = new AtomicBoolean(true);
         when(link.relay(anyInt(), any())).thenAnswer(call -> {
             Hooks hooks = call.getArgument(1);
             if (first.compareAndSet(true, false)) {
-                hooks.beforeTargetCommit(List.of(1L, 2L));
-                hooks.afterTargetCommit(List.of(1L, 2L));
+                hooks.beforeTargetCommit(List.of("1", "2"));
+                hooks.afterTargetCommit(List.of("1", "2"));
                 return addressFull();
             }
             return empty();
@@ -823,10 +824,10 @@ class TransferRunnerTest {
 
         execute();
 
-        verify(ledger).recordCopied(RUN, List.of(1L, 2L));
+        verify(ledger).recordCopied(RUN, List.of("1", "2"));
         verify(faults).afterTargetCommit(RUN);
         // only the id that was not already in doubt is taken out again
-        verify(ledger).remove(RUN, Set.of(2L));
+        verify(ledger).remove(RUN, Set.of("2"));
     }
 
     @Test
@@ -881,13 +882,13 @@ class TransferRunnerTest {
 
     @Test
     void aStagedMoveOfIdsTakesThemByIdAndDoesNotCountTheSourceAgain() throws Exception {
-        TransferRunEntity run = moveAcross(SelectionKind.IDS, List.of(10L, 20L, 30L));
+        TransferRunEntity run = moveAcross(SelectionKind.IDS, List.of("10", "20", "30"));
         String stagingQueue = RahdarNames.stagingQueue(RUN);
-        when(staging.moveIds(any(), any(), any(), eq(List.of(10L, 20L, 30L)), eq(stagingQueue)))
+        when(staging.moveIds(any(), any(), any(), eq(List.of("10", "20", "30")), eq(stagingQueue)))
                 .thenReturn(bulk(3, null));
         when(staging.stagedCount(any(), any(), anyString())).thenReturn(0L);
         when(staging.destroyIfEmpty(any(), any(), anyString())).thenReturn(true);
-        relaying(relayed(2, 20, 10L, 20L), relayed(1, 10, 30L), empty());
+        relaying(relayed(2, 20, "10", "20"), relayed(1, 10, "30"), empty());
 
         execute();
 
@@ -911,9 +912,9 @@ class TransferRunnerTest {
 
     @Test
     void aStagedMoveThatTheBrokerStoppedTakingIntoStagingFailsWithItsReason() {
-        TransferRunEntity run = moveAcross(SelectionKind.IDS, List.of(10L, 20L));
+        TransferRunEntity run = moveAcross(SelectionKind.IDS, List.of("10", "20"));
         when(staging.stagedCount(any(), any(), anyString())).thenReturn(0L);
-        when(staging.moveIds(any(), any(), any(), anyList(), anyString())).thenReturn(bulk(1, "disk full", 20L));
+        when(staging.moveIds(any(), any(), any(), anyList(), anyString())).thenReturn(bulk(1, "disk full", "20"));
 
         execute();
 
@@ -930,7 +931,7 @@ class TransferRunnerTest {
         when(staging.stagedCount(any(), any(), anyString())).thenReturn(0L);
         when(staging.countSelected(any(), any(), any(), any(), any())).thenReturn(0L);
         when(staging.destroyIfEmpty(any(), any(), anyString())).thenReturn(true);
-        relaying(relayed(2, 20, 1L, 2L), empty());
+        relaying(relayed(2, 20, "1", "2"), empty());
 
         execute();
 
@@ -997,8 +998,8 @@ class TransferRunnerTest {
     @Test
     void aReturnSettlesInDoubtBatchesWithTheTargetBeforePuttingTheRestBack() throws Exception {
         TransferRunEntity run = returning();
-        when(ledger.all(RUN)).thenReturn(Set.of(1L, 2L));
-        when(link.relay(anyInt(), any())).thenReturn(relayed(2, 20, 1L, 2L));
+        when(ledger.all(RUN)).thenReturn(Set.of("1", "2"));
+        when(link.relay(anyInt(), any())).thenReturn(relayed(2, 20, "1", "2"));
         when(staging.moveStaged(any(), any(), anyString(), anyInt(), anyString()))
                 .thenReturn(0L);
         when(staging.destroyIfEmpty(any(), any(), anyString())).thenReturn(true);
@@ -1007,18 +1008,18 @@ class TransferRunnerTest {
 
         assertThat(run.getState()).isEqualTo(TransferState.RETURNED);
         // they arrived on the target, so they are settled there and not put back
-        verify(ledger).remove(RUN, Set.of(1L, 2L));
+        verify(ledger).remove(RUN, Set.of("1", "2"));
         verify(link).close();
     }
 
     @Test
     void aReturnWhoseSettlingTheTargetCouldNotAnswerKeepsTheInDoubtMessagesInStaging() {
         TransferRunEntity run = returning();
-        when(ledger.all(RUN)).thenReturn(Set.of(1L, 2L));
+        when(ledger.all(RUN)).thenReturn(Set.of("1", "2"));
         when(nodes.serving(eq(TGT_CLUSTER), any(), any()))
                 .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "target down"));
-        when(staging.stagedIds(any(), any(), anyString())).thenReturn(List.of(1L, 2L, 3L));
-        when(staging.moveStagedIds(any(), any(), anyString(), eq(List.of(3L)), eq("SRC.Q")))
+        when(staging.stagedIds(any(), any(), anyString())).thenReturn(List.of("1", "2", "3"));
+        when(staging.moveStagedIds(any(), any(), anyString(), eq(List.of("3")), eq("SRC.Q")))
                 .thenReturn(bulk(1, null));
 
         execute();
@@ -1032,9 +1033,9 @@ class TransferRunnerTest {
     @Test
     void aSettlingRelayThatMakesNoProgressLeavesTheMessagesUnsettled() throws Exception {
         TransferRunEntity run = returning();
-        when(ledger.all(RUN)).thenReturn(Set.of(1L));
+        when(ledger.all(RUN)).thenReturn(Set.of("1"));
         when(link.relay(anyInt(), any())).thenReturn(empty());
-        when(staging.stagedIds(any(), any(), anyString())).thenReturn(List.of(1L));
+        when(staging.stagedIds(any(), any(), anyString())).thenReturn(List.of("1"));
         when(staging.moveStagedIds(any(), any(), anyString(), eq(List.of()), anyString()))
                 .thenReturn(bulk(0, null));
 
@@ -1053,7 +1054,7 @@ class TransferRunnerTest {
         AuditEvent source = mock(AuditEvent.class);
         when(audit.byId(11L)).thenReturn(Optional.of(source));
         when(audit.byId(12L)).thenReturn(Optional.empty());
-        relaying(relayed(1, 10, 1L), empty());
+        relaying(relayed(1, 10, "1"), empty());
         when(ledger.count(RUN)).thenReturn(1L);
 
         execute();
@@ -1090,7 +1091,7 @@ class TransferRunnerTest {
         run.attachAudit(11L, null);
         AuditEvent source = mock(AuditEvent.class);
         when(audit.byId(11L)).thenReturn(Optional.of(source));
-        relaying(relayed(1, 10, 1L), empty());
+        relaying(relayed(1, 10, "1"), empty());
         when(ledger.count(RUN)).thenReturn(1L);
 
         execute();

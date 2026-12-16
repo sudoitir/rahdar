@@ -60,7 +60,7 @@ class MessagesMcpActionToolsTest {
     void namesBecomeIds() {
         when(messages.actionRequest(any(), any(), any(), any()))
                 .thenAnswer(call ->
-                        MessageRequestFixtures.of(call.getArgument(1), call.getArgument(2), call.getArgument(3)));
+                        MessageRequestFixtures.ofText(call.getArgument(1), call.getArgument(2), call.getArgument(3)));
     }
 
     private static MutationOutcome structured(CallToolResult result) {
@@ -121,7 +121,7 @@ class MessagesMcpActionToolsTest {
                         request.capture(),
                         eq(true),
                         eq(false));
-        assertThat(request.getValue().ids()).containsExactly(1L, 2L, 3L);
+        assertThat(request.getValue().ids()).containsExactly("1", "2", "3");
         assertThat(request.getValue().filter()).isEqualTo("color='red'");
         assertThat(request.getValue().targetQueue()).isEqualTo("dlq");
     }
@@ -180,7 +180,7 @@ class MessagesMcpActionToolsTest {
     @Test
     void aPartialRunNamesWhatWasNotDone() {
         when(messages.execute(any(), any(), any(), any(), any(), anyBoolean(), anyBoolean()))
-                .thenReturn(new Attempt.Ok<>(new Outcome.Partial(2, List.of(30L, 40L), "broker hiccup", node)));
+                .thenReturn(new Attempt.Ok<>(new Outcome.Partial(2, List.of("30", "40"), "broker hiccup", node)));
 
         MutationOutcome outcome = structured(action("retry", "10,20,30,40", false, "orders", null));
 
@@ -218,9 +218,6 @@ class MessagesMcpActionToolsTest {
         assertThatThrownBy(() -> action(null, null, true, null, null))
                 .isInstanceOf(McpError.class)
                 .hasMessageContaining("action is required");
-        assertThatThrownBy(() -> action("move", "1,abc", true, null, null))
-                .isInstanceOf(McpError.class)
-                .hasMessageContaining("positions must be comma-separated numbers; got \"abc\"");
     }
 
     @Test

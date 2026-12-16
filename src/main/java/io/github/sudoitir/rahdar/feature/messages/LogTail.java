@@ -123,7 +123,7 @@ public final class LogTail {
                 at = bounds.end();
             }
             for (LogPage.LogRecord record : page.records()) {
-                long offset = record.message().messageId();
+                long offset = record.message().offset();
                 if (offset < at) {
                     continue;
                 }

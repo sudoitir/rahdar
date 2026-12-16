@@ -178,6 +178,20 @@ class KafkaRegistrar implements ClusterRegistrar {
     }
 
     @Override
+    public Map<String, String> endpoints(Connection connection) {
+        KafkaConnection kafka = (KafkaConnection) connection;
+        Map<String, String> endpoints = new LinkedHashMap<>();
+        List<String> servers = kafka.bootstrapServers() == null ? List.of() : kafka.bootstrapServers();
+        for (int i = 0; i < servers.size(); i++) {
+            endpoints.put("bootstrapServers[" + i + "]", servers.get(i));
+        }
+        if (kafka.registryUrl() != null && !kafka.registryUrl().isBlank()) {
+            endpoints.put("registryUrl", kafka.registryUrl());
+        }
+        return endpoints;
+    }
+
+    @Override
     public Map<String, Object> auditParams(Connection connection) {
         KafkaConnection kafka = (KafkaConnection) connection;
         Map<String, Object> params = new LinkedHashMap<>();

@@ -649,6 +649,21 @@ class RabbitMqRegistrar implements ClusterRegistrar {
     }
 
     @Override
+    public Map<String, String> endpoints(Connection connection) {
+        RabbitMqConnection rabbit = (RabbitMqConnection) connection;
+        Map<String, String> endpoints = new LinkedHashMap<>();
+        List<String> management = rabbit.managementUrls() == null ? List.of() : rabbit.managementUrls();
+        for (int i = 0; i < management.size(); i++) {
+            endpoints.put("managementUrls[" + i + "]", management.get(i));
+        }
+        List<String> amqp = rabbit.amqpEndpoints() == null ? List.of() : rabbit.amqpEndpoints();
+        for (int i = 0; i < amqp.size(); i++) {
+            endpoints.put("amqpEndpoints[" + i + "]", amqp.get(i));
+        }
+        return endpoints;
+    }
+
+    @Override
     public Map<String, Object> auditParams(Connection connection) {
         RabbitMqConnection rabbit = (RabbitMqConnection) connection;
         Map<String, Object> params = new LinkedHashMap<>();

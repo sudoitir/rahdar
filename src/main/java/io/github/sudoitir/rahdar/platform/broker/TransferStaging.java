@@ -35,16 +35,16 @@ public interface TransferStaging extends SystemExtension {
     long stagedCount(UUID clusterId, UUID nodeId, String stagingQueue);
 
     /** The ids of the messages a staging queue holds. */
-    List<Long> stagedIds(UUID clusterId, UUID nodeId, String stagingQueue);
+    List<String> stagedIds(UUID clusterId, UUID nodeId, String stagingQueue);
 
     /** Move these staged messages to a queue. */
-    BulkResult moveStagedIds(UUID clusterId, UUID nodeId, String stagingQueue, List<Long> ids, String toQueue);
+    BulkResult moveStagedIds(UUID clusterId, UUID nodeId, String stagingQueue, List<String> ids, String toQueue);
 
     /** Move up to {@code max} staged messages to a queue; how many moved. */
     long moveStaged(UUID clusterId, UUID nodeId, String stagingQueue, int max, String toQueue);
 
     /** Move these messages out of a queue to another queue on the node. */
-    BulkResult moveIds(UUID clusterId, UUID nodeId, TransferSource from, List<Long> ids, String toQueue);
+    BulkResult moveIds(UUID clusterId, UUID nodeId, TransferSource from, List<String> ids, String toQueue);
 
     /**
      * Move up to {@code max} of the messages that match a filter, as the filter reads at {@code t0}, to

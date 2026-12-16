@@ -27,42 +27,46 @@ public class TransferLedger {
 
     private final JdbcClient jdbc;
 
-    public void recordCopied(UUID runId, List<Long> messageIds) {
+    /** The id as the row holds it: the text of the id, or the number of a row written before the text column. */
+    private static final String REF = "COALESCE(message_ref, message_id::text)";
+
+    public void recordCopied(UUID runId, List<String> messageIds) {
         if (messageIds.isEmpty()) {
             return;
         }
-        jdbc.sql("INSERT INTO transfer_copied (message_id, run_id) SELECT unnest(?::bigint[]), ?"
-                        + " ON CONFLICT DO NOTHING")
-                .params(messageIds.toArray(Long[]::new), runId)
+        jdbc.sql("INSERT INTO transfer_copied (message_id, message_ref, run_id)"
+                        + " SELECT CASE WHEN r ~ '^[0-9]{1,18}$' THEN r::bigint END, r, ?"
+                        + " FROM unnest(?::text[]) AS r ON CONFLICT DO NOTHING")
+                .params(runId, messageIds.toArray(String[]::new))
                 .update();
     }
 
     /** The ids among {@code messageIds} already copied by this run. */
-    public Set<Long> known(UUID runId, List<Long> messageIds) {
+    public Set<String> known(UUID runId, List<String> messageIds) {
         if (messageIds.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(jdbc.sql("SELECT message_id FROM transfer_copied WHERE run_id = ?"
-                        + " AND message_id = ANY(?::bigint[])")
-                .params(runId, messageIds.toArray(Long[]::new))
-                .query(Long.class)
+        return new HashSet<>(jdbc.sql("SELECT " + REF + " FROM transfer_copied WHERE run_id = ?" + " AND " + REF
+                        + " = ANY(?::text[])")
+                .params(runId, messageIds.toArray(String[]::new))
+                .query(String.class)
                 .list());
     }
 
     /** Every id recorded for this run. For a move's in-doubt ids, which are at most a batch or two. */
-    public Set<Long> all(UUID runId) {
-        return new HashSet<>(jdbc.sql("SELECT message_id FROM transfer_copied WHERE run_id = ?")
+    public Set<String> all(UUID runId) {
+        return new HashSet<>(jdbc.sql("SELECT " + REF + " FROM transfer_copied WHERE run_id = ?")
                 .param(runId)
-                .query(Long.class)
+                .query(String.class)
                 .list());
     }
 
-    public void remove(UUID runId, Collection<Long> messageIds) {
+    public void remove(UUID runId, Collection<String> messageIds) {
         if (messageIds.isEmpty()) {
             return;
         }
-        jdbc.sql("DELETE FROM transfer_copied WHERE run_id = ? AND message_id = ANY(?::bigint[])")
-                .params(runId, messageIds.toArray(Long[]::new))
+        jdbc.sql("DELETE FROM transfer_copied WHERE run_id = ? AND " + REF + " = ANY(?::text[])")
+                .params(runId, messageIds.toArray(String[]::new))
                 .update();
     }
 

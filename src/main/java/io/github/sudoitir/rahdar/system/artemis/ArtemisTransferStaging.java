@@ -50,15 +50,16 @@ class ArtemisTransferStaging implements TransferStaging {
     }
 
     @Override
-    public List<Long> stagedIds(UUID clusterId, UUID nodeId, String stagingQueue) {
+    public List<String> stagedIds(UUID clusterId, UUID nodeId, String stagingQueue) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
-        return messages.listIds(client, stagingMbean(client, stagingQueue));
+        return ArtemisMessageIds.texts(messages.listIds(client, stagingMbean(client, stagingQueue)));
     }
 
     @Override
-    public BulkResult moveStagedIds(UUID clusterId, UUID nodeId, String stagingQueue, List<Long> ids, String toQueue) {
+    public BulkResult moveStagedIds(
+            UUID clusterId, UUID nodeId, String stagingQueue, List<String> ids, String toQueue) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
-        return messages.moveByIds(client, stagingMbean(client, stagingQueue), ids, toQueue);
+        return messages.moveByIds(client, stagingMbean(client, stagingQueue), ArtemisMessageIds.numbers(ids), toQueue);
     }
 
     @Override
@@ -68,9 +69,9 @@ class ArtemisTransferStaging implements TransferStaging {
     }
 
     @Override
-    public BulkResult moveIds(UUID clusterId, UUID nodeId, TransferSource from, List<Long> ids, String toQueue) {
+    public BulkResult moveIds(UUID clusterId, UUID nodeId, TransferSource from, List<String> ids, String toQueue) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
-        return messages.moveByIds(client, mbean(client, from), ids, toQueue);
+        return messages.moveByIds(client, mbean(client, from), ArtemisMessageIds.numbers(ids), toQueue);
     }
 
     @Override

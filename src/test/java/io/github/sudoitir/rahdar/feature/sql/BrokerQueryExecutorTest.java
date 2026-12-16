@@ -147,7 +147,7 @@ class BrokerQueryExecutorTest {
 
     private static BrowsedMessage message(int i, boolean truncated) {
         return new BrowsedMessage(
-                i,
+                String.valueOf(i),
                 3,
                 true,
                 4,

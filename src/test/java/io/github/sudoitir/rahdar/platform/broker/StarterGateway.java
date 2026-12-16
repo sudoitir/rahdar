@@ -44,6 +44,7 @@ final class StarterGateway {
                 context.getBean(SslBundleTls.class),
                 options,
                 context.getBean(OpenBrokerProperties.class),
-                new BrokerTelemetry(context.getBean(BrokerLinks.class), options));
+                new BrokerTelemetry(context.getBean(BrokerLinks.class), options),
+                new EndpointPolicy(() -> new EndpointPolicy.Rules(List.of(), List.of(), List.of()), host -> List.of()));
     }
 }

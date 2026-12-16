@@ -177,7 +177,7 @@ public class MessagePredicate {
 
     private Object column(Column column, BrowsedMessage message, EvalContext context) {
         return switch (column) {
-            case MESSAGE_ID -> Long.toString(message.messageId());
+            case MESSAGE_ID -> message.messageId();
             case SUBSCRIPTION -> context.subscription();
             case DESTINATION -> context.destination();
             case NODE -> context.node();

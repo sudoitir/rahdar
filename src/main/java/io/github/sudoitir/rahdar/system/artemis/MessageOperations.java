@@ -252,7 +252,7 @@ public class MessageOperations {
                 if (affected == 0) {
                     throw e;
                 }
-                return new BulkResult(affected, List.copyOf(ids.subList(from, ids.size())), e.getMessage());
+                return new BulkResult(affected, ArtemisMessageIds.texts(ids.subList(from, ids.size())), e.getMessage());
             }
             ChunkOutcome outcome = countChunk(chunk, responses, op);
             affected += outcome.affected();
@@ -263,7 +263,9 @@ public class MessageOperations {
                 List<Long> notDone = new ArrayList<>(outcome.refused());
                 notDone.addAll(later);
                 return new BulkResult(
-                        affected, List.copyOf(notDone), outcome.firstError().getMessage());
+                        affected,
+                        ArtemisMessageIds.texts(notDone),
+                        outcome.firstError().getMessage());
             }
         }
         return new BulkResult(affected, List.of(), null);

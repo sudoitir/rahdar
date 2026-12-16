@@ -209,7 +209,7 @@ class MessageServiceTest {
 
     private static BrowsedMessage message(long id, String body, BodyEncoding encoding) {
         return new BrowsedMessage(
-                id,
+                String.valueOf(id),
                 3,
                 true,
                 4,
@@ -322,7 +322,7 @@ class MessageServiceTest {
     void detailFindsOneMessageAndListsItsTypedProperties() {
         browses(List.of(message(1, "a", BodyEncoding.TEXT), message(2, "b", BodyEncoding.BASE64)));
 
-        MessageDetailView detail = service.detail(CLUSTER, "orders", 2, null, null);
+        MessageDetailView detail = service.detail(CLUSTER, "orders", "2", null, null);
 
         assertThat(detail.position()).isEqualTo("2");
         assertThat(detail.bodyEncoding()).isEqualTo("BASE64");
@@ -352,7 +352,7 @@ class MessageServiceTest {
                 .when(policy)
                 .govern(any(), any());
 
-        MessageDetailView detail = service.detail(CLUSTER, "orders", 1, null, null);
+        MessageDetailView detail = service.detail(CLUSTER, "orders", "1", null, null);
 
         assertThat(detail.stringProperties())
                 .containsEntry("attempt", "[redacted]")
@@ -390,7 +390,7 @@ class MessageServiceTest {
                 m.booleanProperties());
         browses(List.of(gzipped));
 
-        MessageDetailView detail = service.detail(CLUSTER, "orders", 3, null, null);
+        MessageDetailView detail = service.detail(CLUSTER, "orders", "3", null, null);
 
         assertThat(detail.type()).isEqualTo(4);
         assertThat(detail.bodyEncoding()).isEqualTo("TEXT");
@@ -398,14 +398,15 @@ class MessageServiceTest {
         assertThat(detail.body()).isEqualTo("{\"a\":1}");
         // Text, so the content policy masks it field by field instead of withholding it as binary.
         assertThat(MessageService.content(gzipped).base64()).isFalse();
-        assertThat(service.detail(CLUSTER, "orders", 3, null, null).withheld()).isEmpty();
+        assertThat(service.detail(CLUSTER, "orders", "3", null, null).withheld())
+                .isEmpty();
     }
 
     @Test
     void detailOfAnAbsentMessageIs404() {
         browses(List.of(message(1, "a", BodyEncoding.TEXT)));
 
-        assertThatThrownBy(() -> service.detail(CLUSTER, "orders", 99, null, null))
+        assertThatThrownBy(() -> service.detail(CLUSTER, "orders", "99", null, null))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -735,9 +736,9 @@ class MessageServiceTest {
     @Test
     void byIdOperationsCallTheirOwnBrokerOperation() {
         when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
-        when(messages.byIds(eq(CLUSTER), eq(NODE_B), eq("orders"), eq(List.of(1L, 2L)), any()))
+        when(messages.byIds(eq(CLUSTER), eq(NODE_B), eq("orders"), eq(List.of("1", "2")), any()))
                 .thenReturn(done(2));
-        when(expiry.byIds(CLUSTER, NODE_B, "orders", List.of(1L, 2L))).thenReturn(new BulkResult(2, List.of(), null));
+        when(expiry.byIds(CLUSTER, NODE_B, "orders", List.of("1", "2"))).thenReturn(new BulkResult(2, List.of(), null));
 
         for (MessageAction action : MessageAction.values()) {
             MessageActionRequest request = MessageRequestFixtures.of(List.of(1L, 2L), null, "target");
@@ -751,7 +752,7 @@ class MessageServiceTest {
     @Test
     void anIdOperationThatStoppedPartWayIsReportedAsPartialNotFailed() {
         ResourceId queue = ResourceId.of("artemis.queue", "orders");
-        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of(1L, 2L, 3L), new Delete()))
+        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of("1", "2", "3"), new Delete()))
                 .thenReturn(new BulkOutcome(
                         1,
                         List.of(
@@ -766,7 +767,7 @@ class MessageServiceTest {
                 .isInstanceOfSatisfying(
                         Attempt.Ok.class,
                         ok -> assertThat(ok.value())
-                                .isEqualTo(new Outcome.Partial(1, List.of(2L, 3L), "connection reset", NODE_B)));
+                                .isEqualTo(new Outcome.Partial(1, List.of("2", "3"), "connection reset", NODE_B)));
         verify(audit).failPartial(event, 1, "Stopped after 1 of 3: connection reset");
         verify(audit, never()).succeed(any(), anyLong());
         verify(hub).publishAbout(eq(CLUSTER), eq("subscriptions"), anyCollection(), anyCollection());
@@ -1018,8 +1019,8 @@ class MessageServiceTest {
     @Test
     void aRetryByIdsLeavesOutAMessageThatDidNotComeFromACheckedAddress() {
         origins("a");
-        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of(1L));
-        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of(1L), new Retry()))
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1"));
+        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of("1"), new Retry()))
                 .thenReturn(done(1));
 
         service.execute(
@@ -1031,8 +1032,8 @@ class MessageServiceTest {
                 false,
                 false);
 
-        verify(messages).byIds(CLUSTER, NODE_B, "orders", List.of(1L), new Retry());
-        verify(messages, never()).byIds(CLUSTER, NODE_B, "orders", List.of(1L, 99L), new Retry());
+        verify(messages).byIds(CLUSTER, NODE_B, "orders", List.of("1"), new Retry());
+        verify(messages, never()).byIds(CLUSTER, NODE_B, "orders", List.of("1", "99"), new Retry());
     }
 
     @Test
@@ -1276,7 +1277,7 @@ class MessageServiceTest {
         }
         List<LogPage.LogRecord> records = log.stream()
                 .filter(record -> {
-                    long id = record.message().messageId();
+                    long id = record.message().offset();
                     return id >= offset && id < end;
                 })
                 .limit(size)
@@ -1284,7 +1285,7 @@ class MessageServiceTest {
         if (records.isEmpty()) {
             return new LogPage(List.of(), null);
         }
-        long next = records.getLast().message().messageId() + 1;
+        long next = records.getLast().message().offset() + 1;
         return new LogPage(records, next < end ? next : null);
     }
 
@@ -1317,7 +1318,7 @@ class MessageServiceTest {
     private static LogPage.LogRecord timed(long offset, long timestamp) {
         return new LogPage.LogRecord(
                 new BrowsedMessage(
-                        offset,
+                        String.valueOf(offset),
                         3,
                         true,
                         4,
@@ -1692,8 +1693,7 @@ class MessageServiceTest {
         record Placed(int partition, long offset, long timestamp) {}
         List<Placed> rows = new ArrayList<>();
         for (LogPage.LogRecord record : alternatingPartition(holes)) {
-            rows.add(
-                    new Placed(0, record.message().messageId(), record.message().timestamp()));
+            rows.add(new Placed(0, record.message().offset(), record.message().timestamp()));
         }
         for (int index = 0; index <= holes; index++) {
             rows.add(new Placed(1, index, 50L + 50L * index));

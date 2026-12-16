@@ -1,0 +1,143 @@
+package io.github.sudoitir.rahdar.platform.broker;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy.Resolver;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy.Rules;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class EndpointPolicyTest {
+
+    private static final Resolver LITERAL = host -> List.of(InetAddress.getByName(host));
+
+    private static EndpointPolicy policy(Rules rules, Resolver resolver) {
+        return new EndpointPolicy(() -> rules, resolver);
+    }
+
+    private static final Rules DEFAULT = new Rules(List.of(), List.of(), List.of());
+
+    @ParameterizedTest
+    @CsvSource({
+        "http://169.254.169.254/latest/meta-data, link-local",
+        "169.254.169.254:9092, link-local",
+        "tcp://[fe80::1]:61616, link-local",
+        "tcp://[::ffff:169.254.1.1]:61616, link-local",
+        "ssl://0.0.0.0:61617, unspecified",
+        "[::]:9092, unspecified",
+    })
+    void refusedByDefault(String endpoint, String rule) {
+        assertThat(policy(DEFAULT, LITERAL).inspect(endpoint))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo(rule));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "tcp://10.0.4.7:61616",
+        "10.0.0.1:9092",
+        "http://127.0.0.1:8161/console/jolokia",
+        "https://[2001:db8::1]:8161",
+        "kafka-1.example.org:9092",
+    })
+    void allowedByDefault(String endpoint) {
+        assertThat(policy(DEFAULT, host -> {
+                            if (host.contains("example")) {
+                                return List.of(InetAddress.getByName("93.184.216.34"));
+                            }
+                            return LITERAL.resolve(host);
+                        })
+                        .inspect(endpoint))
+                .isEmpty();
+    }
+
+    @Test
+    void everyHostOfAFailoverUriIsChecked() {
+        assertThat(policy(DEFAULT, LITERAL).inspect("failover:(tcp://10.0.0.1:61616,tcp://169.254.169.254:61616)"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.host()).isEqualTo("169.254.169.254"));
+    }
+
+    @Test
+    void anAllowedRangeOverridesTheDefaultButNotADenial() {
+        Rules allow = new Rules(List.of(), List.of("169.254.10.0/24"), List.of());
+        assertThat(policy(allow, LITERAL).inspect("tcp://169.254.10.5:61616")).isEmpty();
+        assertThat(policy(allow, LITERAL).inspect("tcp://169.254.11.5:61616")).isPresent();
+
+        Rules both = new Rules(List.of("169.254.10.0/25"), List.of("169.254.10.0/24"), List.of());
+        assertThat(policy(both, LITERAL).inspect("tcp://169.254.10.5:61616"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("denied-range"));
+    }
+
+    @Test
+    void aDeniedRangeRefusesAPrivateAddress() {
+        Rules deny = new Rules(List.of("10.9.0.0/16", "fd00::/8"), List.of(), List.of());
+        assertThat(policy(deny, LITERAL).inspect("10.9.4.1:9092"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("denied-range"));
+        assertThat(policy(deny, LITERAL).inspect("[fd00::5]:9092")).isPresent();
+        assertThat(policy(deny, LITERAL).inspect("10.8.4.1:9092")).isEmpty();
+    }
+
+    @Test
+    void aDeniedHostPatternIsMatchedBeforeResolutionAndIgnoresCase() {
+        Rules deny = new Rules(List.of(), List.of(), List.of("*.internal", "db?.example.org"));
+        Resolver unreachable = host -> {
+            throw new UnknownHostException(host);
+        };
+        assertThat(policy(deny, unreachable).inspect("tcp://DB.Internal:61616"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("denied-host"));
+        assertThat(policy(deny, unreachable).inspect("db1.example.org:9092")).isPresent();
+        assertThat(policy(deny, unreachable).inspect("db10.example.org:9092")).isEmpty();
+        assertThat(policy(deny, unreachable).inspect("internal:9092")).isEmpty();
+    }
+
+    @Test
+    void aNameThatResolvesToALinkLocalAddressIsRefusedOnEveryCheck() {
+        AtomicInteger calls = new AtomicInteger();
+        Resolver rebinding =
+                host -> List.of(InetAddress.getByName(calls.getAndIncrement() == 0 ? "10.0.0.5" : "169.254.169.254"));
+        EndpointPolicy policy = policy(DEFAULT, rebinding);
+
+        assertThat(policy.inspect("tcp://broker.example.org:61616")).isEmpty();
+        assertThat(policy.inspect("tcp://broker.example.org:61616")).hasValueSatisfying(refusal -> {
+            assertThat(refusal.rule()).isEqualTo("link-local");
+            assertThat(refusal.address()).isEqualTo("169.254.169.254");
+        });
+        assertThat(calls).hasValue(2);
+    }
+
+    @Test
+    void aNameThatDoesNotResolveIsLeftToTheConnection() {
+        Resolver none = host -> {
+            throw new UnknownHostException(host);
+        };
+        assertThat(policy(DEFAULT, none).inspect("tcp://nowhere.invalid:61616")).isEmpty();
+    }
+
+    @Test
+    void requireNamesTheFieldAndTheRule() {
+        assertThatThrownBy(() -> policy(DEFAULT, LITERAL).require("nodes[0].jolokiaUrl", "http://169.254.169.254/"))
+                .isInstanceOfSatisfying(EndpointRefusedException.class, e -> {
+                    assertThat(e.field()).isEqualTo("nodes[0].jolokiaUrl");
+                    assertThat(e.rule()).isEqualTo("link-local");
+                    assertThat(e.getMessage()).contains("169.254.169.254");
+                });
+    }
+
+    @Test
+    void theSettingsListsAreValidated() {
+        EndpointPolicy.requireRanges("10.0.0.0/8, 192.168.1.5, fd00::/8");
+        EndpointPolicy.requireRanges("");
+        assertThatThrownBy(() -> EndpointPolicy.requireRanges("10.0.0.0/40"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> EndpointPolicy.requireRanges("not a range"))
+                .isInstanceOf(IllegalArgumentException.class);
+        EndpointPolicy.requireHostPatterns("*.internal,db?.example.org");
+        assertThatThrownBy(() -> EndpointPolicy.requireHostPatterns("a b"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}
