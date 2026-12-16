@@ -77,7 +77,7 @@ function titleOf(relativePath: string): string | undefined {
 /** The guide, grouped by what a reader is doing. Every language has every page (`scripts/check-locales.ts`). */
 const GUIDE = [
   ['start', ['index', 'quickstart', 'supported-versions']],
-  ['systems', ['kafka', 'rabbitmq', 'artemis']],
+  ['systems', ['kafka', 'rabbitmq', 'artemis', 'activemq']],
   [
     'use',
     [
@@ -123,7 +123,7 @@ function guideSidebar(locale: Locale, groups: Record<Group, string>, ref: Parame
 }
 
 const systemsNav = (locale: Locale): DefaultTheme.NavItemWithLink[] =>
-  (['kafka', 'rabbitmq', 'artemis'] as const).map((p) => guideLink(locale, p) as DefaultTheme.NavItemWithLink);
+  (['kafka', 'rabbitmq', 'artemis', 'activemq'] as const).map((p) => guideLink(locale, p) as DefaultTheme.NavItemWithLink);
 
 const enSidebar = guideSidebar(
   'root',
@@ -364,7 +364,7 @@ export default defineConfig({
   lang: 'en',
   title: NAME,
   description:
-    'One open-source console for your Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
+    'One open-source console for your Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
   transformPageData(page) {
     if (isPost(page.relativePath)) {

@@ -8,7 +8,7 @@
 export const branding = {
   productName: 'Rahdar',
   productShortName: 'Rahdar',
-  tagline: 'Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis',
+  tagline: 'Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis',
   trademarkNotice:
     'Apache Kafka, Apache ActiveMQ and Apache ActiveMQ Artemis are trademarks of the Apache ' +
     'Software Foundation. RabbitMQ is a trademark of its owner. Rahdar is an ' +

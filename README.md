@@ -4,7 +4,7 @@
 
 # Rahdar
 
-**Open-source operations console for Apache Kafka®, RabbitMQ and Apache ActiveMQ® Artemis.**
+**Open-source operations console for Apache Kafka®, RabbitMQ, Apache ActiveMQ® Classic and Apache ActiveMQ® Artemis.**
 
 Every cluster you run in one estate, lag shown as the estimate it is, a preview before
 anything destructive, and an approval gate that holds people and assistants alike.
