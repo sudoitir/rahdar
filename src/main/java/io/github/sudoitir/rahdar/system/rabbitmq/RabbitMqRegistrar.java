@@ -316,7 +316,8 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 failure == null ? null : causeOf(failure),
                 message,
                 node.version().map(text -> new NodeVersion(text, support(text))).orElse(null),
-                null);
+                null,
+                running ? node.membership().serving().name() : null);
     }
 
     /** The alarms and network partitions a running node reports, in the driver's words; empty when it has none. */

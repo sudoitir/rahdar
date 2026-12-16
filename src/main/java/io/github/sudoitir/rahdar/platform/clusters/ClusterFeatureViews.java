@@ -36,6 +36,11 @@ final class ClusterFeatureViews {
         return out;
     }
 
+    /** Entries as a client reads them, with nothing redacted: for a check by someone who may register clusters. */
+    static List<FeatureEntryView> entries(List<Entry> entries) {
+        return entries.stream().map(e -> entry(e, false)).toList();
+    }
+
     private static FeatureEntryView entry(Entry e, boolean redacted) {
         return new FeatureEntryView(
                 e.id(),

@@ -24,8 +24,18 @@ import java.util.UUID;
  */
 public interface ClusterRegistrar extends SystemExtension {
 
-    /** One broker or controller the check found, as it is stored. */
-    record DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints) {}
+    /**
+     * One broker or controller the check found, as it is stored. {@code serving} is ACTIVE, STANDBY or UNKNOWN, and
+     * {@code pair} names the group of nodes that share one store with this node (such as an ActiveMQ Classic group),
+     * so that more than one serving node in a pair is refused. Both are null where a system has no such group.
+     */
+    record DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints, String serving, String pair) {
+
+        /** A node that is not part of a group sharing one store, or whose serving state was not read. */
+        public DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints) {
+            this(nativeId, name, endpoints, null, null);
+        }
+    }
 
     /**
      * What a check found. {@code view} is what the client sees; {@code nodes} are the nodes reached, to store.

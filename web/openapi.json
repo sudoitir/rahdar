@@ -40873,9 +40873,16 @@
             "items" : {
               "$ref" : "#/components/schemas/EndpointReach"
             }
+          },
+          "features" : {
+            "type" : "array",
+            "description" : "What the cluster would be able to do once registered: each feature's verdict, as the cluster's feature ledger would hold it. Nothing is stored by a check. Empty when the check failed.",
+            "items" : {
+              "$ref" : "#/components/schemas/FeatureEntryView"
+            }
           }
         },
-        "required" : [ "access", "contributions", "nodes", "supported", "system" ]
+        "required" : [ "access", "contributions", "features", "nodes", "supported", "system" ]
       },
       "EndpointReach" : {
         "type" : "object",
@@ -40907,7 +40914,7 @@
         "properties" : {
           "cause" : {
             "type" : "string",
-            "description" : "DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection."
+            "description" : "DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION, two-serving for a group of nodes with a shared store in which more than one node serves, or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection."
           },
           "message" : {
             "type" : "string"
@@ -40917,6 +40924,97 @@
           }
         },
         "required" : [ "cause", "message", "next" ]
+      },
+      "FeatureEntryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Dotted id, such as kafka.schemas."
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "group" : {
+            "type" : "string",
+            "description" : "The navigation group the feature belongs to."
+          },
+          "access" : {
+            "type" : "string",
+            "enum" : [ "READ", "WRITE" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Why; empty when the feature is available and has no note."
+          },
+          "remedy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FeatureRemedyView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "What to do to turn it on, when something can be done."
+          },
+          "nodes" : {
+            "type" : "array",
+            "description" : "Each node's release, where the feature needs one.",
+            "items" : {
+              "$ref" : "#/components/schemas/FeatureNodeView"
+            }
+          }
+        },
+        "required" : [ "access", "group", "id", "label", "nodes", "reason", "state" ]
+      },
+      "FeatureNodeView" : {
+        "type" : "object",
+        "properties" : {
+          "nodeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : [ "string", "null" ]
+          },
+          "supported" : {
+            "type" : "boolean"
+          },
+          "unknown" : {
+            "type" : "boolean",
+            "description" : "The node has not reported a release Rahdar can read."
+          }
+        },
+        "required" : [ "name", "nodeId", "supported", "unknown" ]
+      },
+      "FeatureRemedyView" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : [ "string", "null" ],
+            "description" : "A configuration fragment or command to copy."
+          },
+          "mediaType" : {
+            "type" : [ "string", "null" ],
+            "description" : "Such as application/xml or text/plain."
+          },
+          "targetVersion" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "kind", "text" ]
       },
       "NodeReach" : {
         "type" : "object",
@@ -40961,6 +41059,10 @@
               "type" : "null"
             } ],
             "description" : "Artemis only: the node's pair role and how each account fared."
+          },
+          "serving" : {
+            "type" : [ "string", "null" ],
+            "description" : "ACTIVE, STANDBY or UNKNOWN: whether the node serves clients, as the node reports it. Null where the check did not read it."
           }
         },
         "required" : [ "functions", "id", "outcome" ]
@@ -41165,97 +41267,6 @@
           }
         },
         "required" : [ "account", "nodeNames" ]
-      },
-      "FeatureEntryView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "description" : "Dotted id, such as kafka.schemas."
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "group" : {
-            "type" : "string",
-            "description" : "The navigation group the feature belongs to."
-          },
-          "access" : {
-            "type" : "string",
-            "enum" : [ "READ", "WRITE" ]
-          },
-          "state" : {
-            "type" : "string",
-            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
-          },
-          "reason" : {
-            "type" : "string",
-            "description" : "Why; empty when the feature is available and has no note."
-          },
-          "remedy" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/FeatureRemedyView"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "What to do to turn it on, when something can be done."
-          },
-          "nodes" : {
-            "type" : "array",
-            "description" : "Each node's release, where the feature needs one.",
-            "items" : {
-              "$ref" : "#/components/schemas/FeatureNodeView"
-            }
-          }
-        },
-        "required" : [ "access", "group", "id", "label", "nodes", "reason", "state" ]
-      },
-      "FeatureNodeView" : {
-        "type" : "object",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : [ "string", "null" ]
-          },
-          "supported" : {
-            "type" : "boolean"
-          },
-          "unknown" : {
-            "type" : "boolean",
-            "description" : "The node has not reported a release Rahdar can read."
-          }
-        },
-        "required" : [ "name", "nodeId", "supported", "unknown" ]
-      },
-      "FeatureRemedyView" : {
-        "type" : "object",
-        "properties" : {
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
-          },
-          "text" : {
-            "type" : "string"
-          },
-          "snippet" : {
-            "type" : [ "string", "null" ],
-            "description" : "A configuration fragment or command to copy."
-          },
-          "mediaType" : {
-            "type" : [ "string", "null" ],
-            "description" : "Such as application/xml or text/plain."
-          },
-          "targetVersion" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "kind", "text" ]
       },
       "HealthView" : {
         "type" : "object",
@@ -41972,8 +41983,7 @@
           "ids" : {
             "type" : [ "array", "null" ],
             "items" : {
-              "type" : "integer",
-              "format" : "int64"
+              "type" : "string"
             }
           },
           "filter" : {

@@ -1123,6 +1123,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "Two or more nodes of a group that shares one store report that they serve clients, which is a split brain. Rahdar does not register such a cluster: stop all but one of them and check again.",
+    "module" : "platform.clusters",
+    "slug" : "two-serving-nodes",
+    "statuses" : [ 409 ],
+    "title" : "More than one node serves"
+  }, {
     "description" : "The request carried no credentials, or a session or token that is not valid. Sign in again, or send a valid API token.",
     "module" : "kernel.core",
     "slug" : "unauthenticated",

@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -32,9 +33,12 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.Failure;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RegisteredRef;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemConnectionDetail;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,6 +66,10 @@ class SystemRegistration {
     private static final String UPDATE_CONNECTION = "UPDATE_CLUSTER_CONNECTION";
     private static final String CLUSTER = "CLUSTER";
     private static final String UNKNOWN = "UNKNOWN";
+    private static final String ACTIVE = "ACTIVE";
+
+    /** The failure code of a check that found two serving nodes in one group that shares a store. */
+    static final String TWO_SERVING = "two-serving";
 
     /**
      * A reached cluster whose brokers did not report its id (a broker still starting, or one that does not say) has
@@ -126,7 +134,7 @@ class SystemRegistration {
     ConnectionCheck check(RegisterClusterRequest request) {
         ClusterRegistrar registrar = registrar(request.system());
         requireAllowed(registrar, request.connection());
-        Checked checked = registrar.check(request.connection());
+        Checked checked = checkedOf(registrar, request.connection());
         return withHolder(checked.view(), null);
     }
 
@@ -136,7 +144,7 @@ class SystemRegistration {
         Connection connection = request.connection();
         requireAllowed(registrar, connection);
         String name = request.name() != null ? request.name() : registrar.defaultName(connection);
-        Checked checked = registrar.check(connection);
+        Checked checked = checkedOf(registrar, connection);
         ConnectionCheck view = checked.view();
         if (!checked.passed()) {
             AuditEvent event = begin(REGISTER_CLUSTER, name, null, registrar.auditParams(connection));
@@ -205,7 +213,7 @@ class SystemRegistration {
         ClusterRegistrar registrar = registrarOf(clusterId);
         Resolved resolved = registrar.edited(clusterId, request.connection());
         requireAllowed(registrar, resolved.connection());
-        return withHolder(registrar.check(resolved.connection()).view(), clusterId);
+        return withHolder(checkedOf(registrar, resolved.connection()).view(), clusterId);
     }
 
     /** Saves an edit of the connection once the edited connection has been reached. */
@@ -217,7 +225,7 @@ class SystemRegistration {
         requireAllowed(registrar, resolved.connection());
         Map<String, Object> params = registrar.auditParams(resolved.connection());
         AuditEvent event = begin(UPDATE_CONNECTION, cluster.getName(), clusterId, params);
-        Checked checked = registrar.check(resolved.connection());
+        Checked checked = checkedOf(registrar, resolved.connection());
         if (!checked.passed()) {
             audit.fail(event, checked.view().failure().message());
             throw failedCheck(checked.view());
@@ -310,9 +318,40 @@ class SystemRegistration {
     }
 
     private static ConflictException failedCheck(ConnectionCheck view) {
+        ProblemType type = TWO_SERVING.equals(view.failure().cause())
+                ? ClustersProblems.TWO_SERVING_NODES
+                : ClustersProblems.CONNECTION_CHECK_FAILED;
         return new ConflictException(
-                ClustersProblems.CONNECTION_CHECK_FAILED,
-                view.failure().message() + " " + view.failure().next());
+                type, view.failure().message() + " " + view.failure().next());
+    }
+
+    /**
+     * The registrar's check, failed when it found two serving nodes in one group that shares a store: registering that
+     * would manage a split brain. Any system whose registrar reports a pair and each node's serving state gets it.
+     */
+    private static Checked checkedOf(ClusterRegistrar registrar, Connection connection) {
+        Checked checked = registrar.check(connection);
+        if (!checked.passed()) {
+            return checked;
+        }
+        Map<String, List<String>> serving = new LinkedHashMap<>();
+        for (DiscoveredNode node : checked.nodes()) {
+            if (node.pair() != null && ACTIVE.equals(node.serving())) {
+                serving.computeIfAbsent(node.pair(), pair -> new ArrayList<>()).add(node.name());
+            }
+        }
+        for (Map.Entry<String, List<String>> pair : serving.entrySet()) {
+            if (pair.getValue().size() > 1) {
+                String names = String.join(", ", pair.getValue());
+                Failure failure = new Failure(
+                        TWO_SERVING,
+                        "More than one node of the group " + pair.getKey() + " serves clients (" + names
+                                + "), though they share one store.",
+                        "Stop all but one of them, then check again.");
+                return new Checked(checked.view().withFailure(failure), List.of());
+            }
+        }
+        return checked;
     }
 
     private AuditEvent begin(String action, String name, UUID clusterId, Map<String, Object> params) {

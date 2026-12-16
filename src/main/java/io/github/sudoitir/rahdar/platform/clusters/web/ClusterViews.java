@@ -143,7 +143,46 @@ public interface ClusterViews {
                     nullable = true,
                     description = "Every endpoint the check tried, one row each, so one that is down is named even when"
                             + " another answered. Null where a system reports only its nodes.")
-            List<EndpointReach> endpoints) {
+            List<EndpointReach> endpoints,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "What the cluster would be able to do once registered: each feature's verdict, as"
+                            + " the cluster's feature ledger would hold it. Nothing is stored by a check. Empty when the"
+                            + " check failed.")
+            List<FeatureEntryView> features) {
+
+        /** A check that carries no feature preview yet. */
+        public ConnectionCheck(
+                String system,
+                VersionFound version,
+                boolean supported,
+                String clusterId,
+                RegisteredRef alreadyRegistered,
+                List<NodeReach> nodes,
+                Quorum quorum,
+                List<AccessFinding> access,
+                Failure failure,
+                AdoptionPreviewView adoption,
+                String managementUrlPattern,
+                Map<String, Object> contributions,
+                List<EndpointReach> endpoints) {
+            this(
+                    system,
+                    version,
+                    supported,
+                    clusterId,
+                    alreadyRegistered,
+                    nodes,
+                    quorum,
+                    access,
+                    failure,
+                    adoption,
+                    managementUrlPattern,
+                    contributions,
+                    endpoints,
+                    List.of());
+        }
 
         public ConnectionCheck withAlreadyRegistered(RegisteredRef ref) {
             return new ConnectionCheck(
@@ -159,7 +198,44 @@ public interface ClusterViews {
                     adoption,
                     managementUrlPattern,
                     contributions,
-                    endpoints);
+                    endpoints,
+                    features);
+        }
+
+        public ConnectionCheck withFailure(Failure cause) {
+            return new ConnectionCheck(
+                    system,
+                    version,
+                    supported,
+                    clusterId,
+                    alreadyRegistered,
+                    nodes,
+                    quorum,
+                    access,
+                    cause,
+                    adoption,
+                    managementUrlPattern,
+                    contributions,
+                    endpoints,
+                    features);
+        }
+
+        public ConnectionCheck withFeatures(List<FeatureEntryView> preview) {
+            return new ConnectionCheck(
+                    system,
+                    version,
+                    supported,
+                    clusterId,
+                    alreadyRegistered,
+                    nodes,
+                    quorum,
+                    access,
+                    failure,
+                    adoption,
+                    managementUrlPattern,
+                    contributions,
+                    endpoints,
+                    preview);
         }
     }
 
@@ -216,7 +292,27 @@ public interface ClusterViews {
             NodeVersion version,
 
             @Schema(nullable = true, description = "Artemis only: the node's pair role and how each account fared.")
-            ArtemisNodeDetail artemis) {}
+            ArtemisNodeDetail artemis,
+
+            @Schema(
+                    nullable = true,
+                    description = "ACTIVE, STANDBY or UNKNOWN: whether the node serves clients, as the node reports it."
+                            + " Null where the check did not read it.")
+            String serving) {
+
+        /** A node whose serving state the check did not read. */
+        public NodeReach(
+                String id,
+                String address,
+                List<String> functions,
+                String outcome,
+                String cause,
+                String message,
+                NodeVersion version,
+                ArtemisNodeDetail artemis) {
+            this(id, address, functions, outcome, cause, message, version, artemis, null);
+        }
+    }
 
     /** What only an Artemis node reports: its HA role, where its management URL came from, and each account's result. */
     record ArtemisNodeDetail(
@@ -286,7 +382,8 @@ public interface ClusterViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description =
-                            "DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION or, for a Kafka"
+                            "DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION, two-serving for a group of nodes with a"
+                                    + " shared store in which more than one node serves, or, for a Kafka"
                                     + " cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach,"
                                     + " ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers"
                                     + " but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none"

@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.DiscoveredNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Resolved;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerIdentityClaims;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
@@ -29,6 +30,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.Failure;
 import java.net.InetAddress;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +129,68 @@ class SystemRegistrationTest {
                 false,
                 new KafkaConnection(
                         "kafka", List.of(bootstrap), "PLAINTEXT", null, null, null, null, null, null, null));
+    }
+
+    private Checked twoOfAPair(String second) {
+        ConnectionCheck view = mock(ConnectionCheck.class);
+        when(view.failure()).thenReturn(null);
+        ConnectionCheck failed = mock(ConnectionCheck.class);
+        when(view.withFailure(any())).thenReturn(failed);
+        when(failed.failure()).thenReturn(new Failure("two-serving", "More than one node serves.", "Stop one."));
+        return new Checked(
+                view,
+                List.of(
+                        new DiscoveredNode("a", "a", List.of(), "ACTIVE", "group-1"),
+                        new DiscoveredNode("b", "b", List.of(), second, "group-1"),
+                        new DiscoveredNode("c", "c", List.of(), "ACTIVE", null)));
+    }
+
+    @Test
+    void aCheckThatFindsTwoServingNodesOfOneGroupFails() {
+        when(registrar.system()).thenReturn("kafka");
+        Checked pair = twoOfAPair("ACTIVE");
+        when(registrar.check(any())).thenReturn(pair);
+        SystemRegistration registration = registration(mock(BrokerSystems.class), mock(TransactionTemplate.class));
+
+        ConnectionCheck result = registration.check(kafka("h:9092"));
+
+        assertThat(result.failure().cause()).isEqualTo("two-serving");
+    }
+
+    @Test
+    void aCheckWithOneServingNodePerGroupPasses() {
+        when(registrar.system()).thenReturn("kafka");
+        Checked pair = twoOfAPair("STANDBY");
+        when(registrar.check(any())).thenReturn(pair);
+        SystemRegistration registration = registration(mock(BrokerSystems.class), mock(TransactionTemplate.class));
+
+        assertThat(registration.check(kafka("h:9092")).failure()).isNull();
+    }
+
+    @Test
+    void registeringTwoServingNodesIsRefusedWithItsOwnProblem() {
+        when(registrar.system()).thenReturn("kafka");
+        when(registrar.defaultName(any())).thenReturn("orders");
+        when(registrar.auditParams(any())).thenReturn(Map.of());
+        Checked pair = twoOfAPair("ACTIVE");
+        when(registrar.check(any())).thenReturn(pair);
+        when(audit.begin(any(), anyString(), anyString(), anyString(), any(), any(), any(), any(Boolean.class)))
+                .thenReturn(event);
+        SystemRegistration registration = registration(mock(BrokerSystems.class), mock(TransactionTemplate.class));
+        RegisterClusterRequest request = new RegisterClusterRequest(
+                "kafka",
+                null,
+                null,
+                null,
+                false,
+                new KafkaConnection("kafka", List.of("h:9092"), "PLAINTEXT", null, null, null, null, null, null, null));
+
+        assertThatThrownBy(() -> registration.register(request))
+                .isInstanceOfSatisfying(
+                        ConflictException.class,
+                        e -> assertThat(e.type().slug()).isEqualTo("two-serving-nodes"));
+
+        verify(clusters, never()).saveAndFlush(any());
     }
 
     @Test

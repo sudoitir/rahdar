@@ -472,7 +472,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                         .raw(CLUSTER_VERSION)
                         .map(String::valueOf)
                         .or(node::version)),
-                null);
+                null,
+                ok ? node.membership().serving().name() : null);
     }
 
     private static String detail(boolean ok, BrokerException failure) {

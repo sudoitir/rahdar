@@ -5973,6 +5973,8 @@ export interface components {
             };
             /** @description Every endpoint the check tried, one row each, so one that is down is named even when another answered. Null where a system reports only its nodes. */
             endpoints?: components["schemas"]["EndpointReach"][] | null;
+            /** @description What the cluster would be able to do once registered: each feature's verdict, as the cluster's feature ledger would hold it. Nothing is stored by a check. Empty when the check failed. */
+            features: components["schemas"]["FeatureEntryView"][];
         };
         EndpointReach: {
             /** @description MANAGEMENT or DATA. */
@@ -5986,10 +5988,46 @@ export interface components {
             message?: string | null;
         };
         Failure: {
-            /** @description DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection. */
+            /** @description DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION, two-serving for a group of nodes with a shared store in which more than one node serves, or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection. */
             cause: string;
             message: string;
             next: string;
+        };
+        FeatureEntryView: {
+            /** @description Dotted id, such as kafka.schemas. */
+            id: string;
+            label: string;
+            /** @description The navigation group the feature belongs to. */
+            group: string;
+            /** @enum {string} */
+            access: "READ" | "WRITE";
+            /** @enum {string} */
+            state: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+            /** @description Why; empty when the feature is available and has no note. */
+            reason: string;
+            /** @description What to do to turn it on, when something can be done. */
+            remedy?: components["schemas"]["FeatureRemedyView"] | null;
+            /** @description Each node's release, where the feature needs one. */
+            nodes: components["schemas"]["FeatureNodeView"][];
+        };
+        FeatureNodeView: {
+            /** Format: uuid */
+            nodeId: string;
+            name: string;
+            version?: string | null;
+            supported: boolean;
+            /** @description The node has not reported a release Rahdar can read. */
+            unknown: boolean;
+        };
+        FeatureRemedyView: {
+            /** @enum {string} */
+            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
+            text: string;
+            /** @description A configuration fragment or command to copy. */
+            snippet?: string | null;
+            /** @description Such as application/xml or text/plain. */
+            mediaType?: string | null;
+            targetVersion?: string | null;
         };
         NodeReach: {
             id: string;
@@ -6006,6 +6044,8 @@ export interface components {
             version?: components["schemas"]["NodeVersion"] | null;
             /** @description Artemis only: the node's pair role and how each account fared. */
             artemis?: components["schemas"]["ArtemisNodeDetail"] | null;
+            /** @description ACTIVE, STANDBY or UNKNOWN: whether the node serves clients, as the node reports it. Null where the check did not read it. */
+            serving?: string | null;
         };
         NodeVersion: {
             text: string;
@@ -6085,42 +6125,6 @@ export interface components {
             /** @enum {string} */
             account: "MANAGEMENT" | "CORE";
             nodeNames: string[];
-        };
-        FeatureEntryView: {
-            /** @description Dotted id, such as kafka.schemas. */
-            id: string;
-            label: string;
-            /** @description The navigation group the feature belongs to. */
-            group: string;
-            /** @enum {string} */
-            access: "READ" | "WRITE";
-            /** @enum {string} */
-            state: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
-            /** @description Why; empty when the feature is available and has no note. */
-            reason: string;
-            /** @description What to do to turn it on, when something can be done. */
-            remedy?: components["schemas"]["FeatureRemedyView"] | null;
-            /** @description Each node's release, where the feature needs one. */
-            nodes: components["schemas"]["FeatureNodeView"][];
-        };
-        FeatureNodeView: {
-            /** Format: uuid */
-            nodeId: string;
-            name: string;
-            version?: string | null;
-            supported: boolean;
-            /** @description The node has not reported a release Rahdar can read. */
-            unknown: boolean;
-        };
-        FeatureRemedyView: {
-            /** @enum {string} */
-            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
-            text: string;
-            /** @description A configuration fragment or command to copy. */
-            snippet?: string | null;
-            /** @description Such as application/xml or text/plain. */
-            mediaType?: string | null;
-            targetVersion?: string | null;
         };
         HealthView: {
             /** Format: uuid */
@@ -6419,7 +6423,7 @@ export interface components {
         TransferSelection: {
             /** @enum {string} */
             kind: "IDS" | "FILTER" | "ALL";
-            ids?: number[] | null;
+            ids?: string[] | null;
             filter?: string | null;
         };
         TransferExecuteRequest: {

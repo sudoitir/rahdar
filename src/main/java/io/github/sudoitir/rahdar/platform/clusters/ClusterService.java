@@ -228,6 +228,18 @@ public class ClusterService {
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).CLUSTER_WRITE)")
     public ConnectionCheck checkConnection(RegisterClusterRequest request) {
+        return withFeatures(reachConnection(request));
+    }
+
+    /** The check with what the cluster would be able to do once registered; nothing is stored. */
+    private ConnectionCheck withFeatures(ConnectionCheck check) {
+        if (check.failure() != null || check.nodes().isEmpty()) {
+            return check;
+        }
+        return check.withFeatures(featureService.preview(check.system(), check.access(), check.nodes()));
+    }
+
+    private ConnectionCheck reachConnection(RegisterClusterRequest request) {
         systemRegistration.requireSupported(request);
         if (systemRegistration.handles(request.system())) {
             return systemRegistration.check(request);
@@ -991,6 +1003,10 @@ public class ClusterService {
      * pattern is checked with the accounts the cluster already uses.
      */
     public ConnectionCheck checkUpdate(UUID clusterId, UpdateClusterRequest request) {
+        return withFeatures(reachUpdate(clusterId, request));
+    }
+
+    private ConnectionCheck reachUpdate(UUID clusterId, UpdateClusterRequest request) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         ClusterEntity cluster = requireCluster(clusterId);
         systemRegistration.requireSameSystem(cluster.getSystem(), request);
