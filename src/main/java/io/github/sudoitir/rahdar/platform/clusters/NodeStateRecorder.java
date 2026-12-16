@@ -92,7 +92,7 @@ public class NodeStateRecorder {
     @Transactional
     public void adopt(UUID clusterId, String name, String nativeNodeId, List<Endpoint> endpoints) {
         for (Endpoint endpoint : endpoints) {
-            Optional<EndpointPolicy.Refusal> refusal = endpointPolicy.inspect(endpoint.address());
+            Optional<EndpointPolicy.Refusal> refusal = endpointPolicy.inspect(endpoint.address(), false);
             if (refusal.isPresent()) {
                 // The cluster advertises an address Rahdar will not connect to: the node is not adopted.
                 log.warn(

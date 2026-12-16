@@ -1,6 +1,6 @@
 ---
 title: ActiveMQ Classic
-seoTitle: "ActiveMQ Classic management console and migration to Artemis | Rahdar"
+seoTitle: "ActiveMQ Classic console and migration to Artemis | Rahdar"
 description: "Manage an ActiveMQ Classic broker or shared-store pair: who is live, destinations, messages, dead letters, alerts for store and memory, and moving a backlog to Artemis."
 ---
 

@@ -24,6 +24,11 @@ The system SHALL check every broker address before it connects to it, and SHALL 
 - **WHEN** an operator checks a connection whose host does not resolve, or whose address cannot be read
 - **THEN** the check fails with the problem `endpoint-refused`, naming the field and the rule `unresolvable` or `unparseable`, and nothing is contacted
 
+#### Scenario: An advertised name only the broker's network resolves
+
+- **WHEN** a broker advertises a node address whose host Rahdar cannot resolve
+- **THEN** the policy lets it through, because nothing can be dialled at it, and every other rule still applies
+
 #### Scenario: A name that resolves differently later
 
 - **WHEN** a registered host's name later resolves to a link-local address

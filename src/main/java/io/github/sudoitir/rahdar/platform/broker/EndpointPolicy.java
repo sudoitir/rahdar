@@ -83,11 +83,27 @@ public class EndpointPolicy {
     }
 
     /**
+     * {@link #require} for an address Rahdar is about to dial or that a broker advertised, rather than one an
+     * operator typed. A host that does not resolve here is let through: nothing can be dialled at it, and a broker
+     * may advertise a name only its own network resolves. Every other rule applies.
+     */
+    public void requireAtConnect(String field, String endpoint) {
+        inspect(endpoint, false).ifPresent(refusal -> {
+            throw new EndpointRefusedException(field, refusal);
+        });
+    }
+
+    /**
      * Checks a URL ({@code http://host:8161/path}, {@code failover:(tcp://a:1,tcp://b:2)}), or a {@code host:port}
      * or bare host. Every host in it is checked; the first refusal is returned. An address that cannot be read, and a
      * host that does not resolve, are refused too: an address Rahdar cannot place is not one it may connect to.
      */
     public Optional<Refusal> inspect(String endpoint) {
+        return inspect(endpoint, true);
+    }
+
+    /** {@link #inspect}, letting an unresolvable host through when {@code refuseUnresolvable} is false. */
+    public Optional<Refusal> inspect(String endpoint, boolean refuseUnresolvable) {
         if (endpoint == null || endpoint.isBlank()) {
             return Optional.empty();
         }
@@ -103,7 +119,7 @@ public class EndpointPolicy {
                     e.getMessage() + " Rahdar does not connect to an address it cannot read."));
         }
         for (String host : hosts) {
-            Optional<Refusal> refusal = inspectHost(host, current);
+            Optional<Refusal> refusal = inspectHost(host, current, refuseUnresolvable);
             if (refusal.isPresent()) {
                 return refusal;
             }
@@ -111,7 +127,7 @@ public class EndpointPolicy {
         return Optional.empty();
     }
 
-    private Optional<Refusal> inspectHost(String host, Rules current) {
+    private Optional<Refusal> inspectHost(String host, Rules current, boolean refuseUnresolvable) {
         for (String pattern : current.denyHosts()) {
             if (globMatches(pattern, host)) {
                 return Optional.of(new Refusal(
@@ -125,6 +141,9 @@ public class EndpointPolicy {
         try {
             addresses = resolver.resolve(host);
         } catch (UnknownHostException e) {
+            if (!refuseUnresolvable) {
+                return Optional.empty();
+            }
             return Optional.of(new Refusal(
                     RULE_UNRESOLVABLE,
                     host,

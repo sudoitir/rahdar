@@ -188,18 +188,19 @@ public class BrokerGateway implements DisposableBean {
 
     /** Refuses a management address the endpoint policy refuses. */
     private void requireManagementAllowed(String managementUrl) {
-        endpointPolicy.require("managementUrl", managementUrl);
+        endpointPolicy.requireAtConnect("managementUrl", managementUrl);
     }
 
     /** Refuses a spec that names an address the endpoint policy refuses, before anything is contacted. */
     private void requireAllowed(ClusterSpec spec) {
         for (NodeSpec node : spec.nodes()) {
             for (Endpoint endpoint : node.endpoints()) {
-                endpointPolicy.require(endpoint.protocol() + " endpoint of node " + node.id(), endpoint.address());
+                endpointPolicy.requireAtConnect(
+                        endpoint.protocol() + " endpoint of node " + node.id(), endpoint.address());
             }
         }
         for (Endpoint endpoint : spec.clusterEndpoints()) {
-            endpointPolicy.require(endpoint.protocol() + " cluster endpoint", endpoint.address());
+            endpointPolicy.requireAtConnect(endpoint.protocol() + " cluster endpoint", endpoint.address());
         }
     }
 

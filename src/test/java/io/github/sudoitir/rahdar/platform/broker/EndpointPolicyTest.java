@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy.Resolver;
@@ -140,6 +141,18 @@ class EndpointPolicyTest {
     void theHostIsReadAsAUriReadsItAndAnUnreadableOneIsRefused(String endpoint, String rule) {
         assertThat(policy(DEFAULT, LITERAL).inspect(endpoint))
                 .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo(rule));
+    }
+
+    @Test
+    void anUnresolvableHostIsRefusedWhenTypedAndLetThroughAtConnect() {
+        EndpointPolicy policy = policy(DEFAULT, host -> {
+            throw new UnknownHostException(host);
+        });
+        assertThat(policy.inspect("tcp://artemis-primary:61616"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("unresolvable"));
+        assertThat(policy.inspect("tcp://artemis-primary:61616", false)).isEmpty();
+        assertThatCode(() -> policy.requireAtConnect("node", "tcp://artemis-primary:61616"))
+                .doesNotThrowAnyException();
     }
 
     @Test

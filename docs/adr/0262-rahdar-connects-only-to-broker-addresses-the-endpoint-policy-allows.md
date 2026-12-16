@@ -21,7 +21,10 @@ refusing private addresses by default would refuse most real registrations.
 2. Installation settings hold `broker.endpoints.deny-cidrs`, `broker.endpoints.allow-cidrs` and
    `broker.endpoints.deny-hosts` (globs). Private and loopback addresses are allowed by default.
 3. It is enforced at registration (check, register, edit), on Artemis seed and derived URLs, on addresses a broker
-   advertises, and in the broker gateway before every connect and verify, which resolves the name again.
+   advertises, and in the broker gateway before every connect and verify, which resolves the name again. An address
+   that cannot be read is always refused. A host that does not resolve is refused where an operator typed it; where
+   a broker advertised it or Rahdar is about to dial it, it is let through, because nothing can be dialled at it and
+   a broker may advertise a name only its own network resolves.
 4. A refusal is the problem `endpoint-refused` (422) naming the field and the rule.
 
 ## Consequences
