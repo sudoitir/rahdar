@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.broker.ProbeSession;
@@ -151,6 +152,7 @@ public class ClusterService {
     private final ClusterViewMapper viewMapper;
     private final OperationGate gate;
     private final SystemRegistration systemRegistration;
+    private final EndpointPolicy endpointPolicy;
     private final List<ClusterHealthEvaluator> healthEvaluators;
 
     /**
@@ -301,6 +303,7 @@ public class ClusterService {
     }
 
     private ConnectionInputs inputsOf(RegisterClusterRequest request) {
+        requireSeedsAllowed(request.seedUrls());
         String pattern = request.managementUrlPattern() != null
                         && !request.managementUrlPattern().isBlank()
                 ? request.managementUrlPattern()
@@ -995,6 +998,7 @@ public class ClusterService {
             return systemRegistration.checkUpdate(clusterId, request);
         }
         Edited edited = merge(clusterId, cluster, request);
+        requireSeedsAllowed(edited.seedUrls());
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
                 UPDATE_CONNECTION,
@@ -1238,6 +1242,13 @@ public class ClusterService {
                 core,
                 managementSupplied,
                 newHosts || managementRenamed || managementSupplied);
+    }
+
+    /** Refuses a seed address the endpoint policy refuses, before anything is contacted. */
+    private void requireSeedsAllowed(List<String> seedUrls) {
+        for (int i = 0; i < seedUrls.size(); i++) {
+            endpointPolicy.require("seedUrls[" + i + "]", seedUrls.get(i));
+        }
     }
 
     /** The seeds after the request: its own, or the ones the stored nodes were found from. */

@@ -1,0 +1,276 @@
+package io.github.sudoitir.rahdar.platform.broker;
+
+import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * Which broker addresses Rahdar may connect to (ADR-0262). A host is resolved and refused when any address it
+ * resolves to is link-local (169.254.0.0/16, fe80::/10, an IPv4-mapped form included) or unspecified (0.0.0.0, ::),
+ * unless an allowed range covers it, or lies in a denied range, or when the host matches a denied pattern. Private
+ * ranges stay allowed: that is where most brokers live. The three lists are installation settings.
+ *
+ * <p>The address is resolved on every check, never cached here. The driver resolves again when it connects, so a
+ * name that rebinds narrows the window rather than closing it.
+ */
+@Component
+public class EndpointPolicy {
+
+    public static final String DENY_CIDRS = "broker.endpoints.deny-cidrs";
+    public static final String ALLOW_CIDRS = "broker.endpoints.allow-cidrs";
+    public static final String DENY_HOSTS = "broker.endpoints.deny-hosts";
+
+    public static final String RULE_LINK_LOCAL = "link-local";
+    public static final String RULE_UNSPECIFIED = "unspecified";
+    public static final String RULE_DENIED_RANGE = "denied-range";
+    public static final String RULE_DENIED_HOST = "denied-host";
+
+    private static final Pattern URL_HOST =
+            Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@?,)\\s]*@)?(\\[[^\\]]+\\]|[^/:?,)\\s]+)");
+
+    /** The lists as configured. */
+    public record Rules(List<String> denyCidrs, List<String> allowCidrs, List<String> denyHosts) {}
+
+    /** How a host name becomes addresses; replaceable so a test can make a name rebind. */
+    @FunctionalInterface
+    public interface Resolver {
+        List<InetAddress> resolve(String host) throws UnknownHostException;
+    }
+
+    /** Why an address was refused: which rule, and the host and address it was refused for. */
+    public record Refusal(String rule, String host, String address, String reason) {}
+
+    private final Supplier<Rules> rules;
+    private final Resolver resolver;
+
+    @Autowired
+    public EndpointPolicy(SettingsService settings) {
+        this(
+                () -> new Rules(
+                        list(settings.value(DENY_CIDRS)),
+                        list(settings.value(ALLOW_CIDRS)),
+                        list(settings.value(DENY_HOSTS))),
+                host -> Arrays.asList(InetAddress.getAllByName(host)));
+    }
+
+    public EndpointPolicy(Supplier<Rules> rules, Resolver resolver) {
+        this.rules = rules;
+        this.resolver = resolver;
+    }
+
+    /** Refuses an endpoint: an exception naming the field and the rule, or nothing when it is allowed. */
+    public void require(String field, String endpoint) {
+        inspect(endpoint).ifPresent(refusal -> {
+            throw new EndpointRefusedException(field, refusal);
+        });
+    }
+
+    /**
+     * Checks a URL ({@code http://host:8161/path}, {@code failover:(tcp://a:1,tcp://b:2)}), or a {@code host:port}
+     * or bare host. Every host in it is checked; the first refusal is returned. A host that does not resolve is
+     * not refused here: connecting to it fails by itself.
+     */
+    public Optional<Refusal> inspect(String endpoint) {
+        if (endpoint == null || endpoint.isBlank()) {
+            return Optional.empty();
+        }
+        Rules current = rules.get();
+        for (String host : hostsOf(endpoint)) {
+            Optional<Refusal> refusal = inspectHost(host, current);
+            if (refusal.isPresent()) {
+                return refusal;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Refusal> inspectHost(String host, Rules current) {
+        for (String pattern : current.denyHosts()) {
+            if (globMatches(pattern, host)) {
+                return Optional.of(new Refusal(
+                        RULE_DENIED_HOST,
+                        host,
+                        null,
+                        "The host " + host + " matches the denied pattern " + pattern + "."));
+            }
+        }
+        List<InetAddress> addresses;
+        try {
+            addresses = resolver.resolve(host);
+        } catch (UnknownHostException e) {
+            return Optional.empty();
+        }
+        for (InetAddress address : addresses) {
+            byte[] bytes = normalised(address);
+            String shown = address.getHostAddress();
+            for (String cidr : current.denyCidrs()) {
+                if (covers(cidr, bytes)) {
+                    return Optional.of(new Refusal(
+                            RULE_DENIED_RANGE,
+                            host,
+                            shown,
+                            "The address " + shown + " of " + host + " is in the denied range " + cidr + "."));
+                }
+            }
+            String rule = specialRule(bytes);
+            if (rule != null && current.allowCidrs().stream().noneMatch(cidr -> covers(cidr, bytes))) {
+                return Optional.of(new Refusal(
+                        rule,
+                        host,
+                        shown,
+                        "The address " + shown + " of " + host + " is "
+                                + (RULE_LINK_LOCAL.equals(rule) ? "link-local" : "unspecified")
+                                + ", which Rahdar does not connect to unless an allowed range covers it."));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The hosts an endpoint text names. */
+    static List<String> hostsOf(String endpoint) {
+        List<String> hosts = new ArrayList<>();
+        Matcher m = URL_HOST.matcher(endpoint);
+        while (m.find()) {
+            hosts.add(unbracketed(m.group(1)));
+        }
+        if (hosts.isEmpty()) {
+            hosts.add(plainHost(endpoint.trim()));
+        }
+        return hosts;
+    }
+
+    private static String plainHost(String text) {
+        if (text.startsWith("[")) {
+            int end = text.indexOf(']');
+            return end > 0 ? text.substring(1, end) : text;
+        }
+        int colon = text.indexOf(':');
+        boolean singleColon = colon >= 0 && colon == text.lastIndexOf(':');
+        return singleColon ? text.substring(0, colon) : text;
+    }
+
+    private static String unbracketed(String host) {
+        return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+    }
+
+    private static String specialRule(byte[] a) {
+        if (a.length == 4) {
+            if (a[0] == (byte) 169 && a[1] == (byte) 254) {
+                return RULE_LINK_LOCAL;
+            }
+            return a[0] == 0 && a[1] == 0 && a[2] == 0 && a[3] == 0 ? RULE_UNSPECIFIED : null;
+        }
+        if ((a[0] & 0xff) == 0xfe && (a[1] & 0xc0) == 0x80) {
+            return RULE_LINK_LOCAL;
+        }
+        for (byte b : a) {
+            if (b != 0) {
+                return null;
+            }
+        }
+        return RULE_UNSPECIFIED;
+    }
+
+    /** The address bytes, an IPv4-mapped IPv6 address as its four IPv4 bytes. */
+    private static byte[] normalised(InetAddress address) {
+        byte[] a = address.getAddress();
+        if (a.length == 16) {
+            boolean mapped = true;
+            for (int i = 0; i < 10; i++) {
+                mapped &= a[i] == 0;
+            }
+            if (mapped && a[10] == (byte) 0xff && a[11] == (byte) 0xff) {
+                return Arrays.copyOfRange(a, 12, 16);
+            }
+        }
+        return a;
+    }
+
+    private static boolean covers(String cidr, byte[] address) {
+        byte[] network = networkOf(cidr);
+        if (network.length != address.length) {
+            return false;
+        }
+        int bits = prefixOf(cidr);
+        for (int i = 0; i < bits; i++) {
+            int mask = 0x80 >> (i % 8);
+            if ((network[i / 8] & mask) != (address[i / 8] & mask)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static byte[] networkOf(String cidr) {
+        String text = cidr.trim();
+        int slash = text.indexOf('/');
+        try {
+            return normalised(InetAddress.getByName(slash < 0 ? text : text.substring(0, slash)));
+        } catch (UnknownHostException e) {
+            throw new IllegalArgumentException("'" + cidr + "' is not an address range.", e);
+        }
+    }
+
+    private static int prefixOf(String cidr) {
+        String text = cidr.trim();
+        int slash = text.indexOf('/');
+        int length = networkOf(text).length * 8;
+        if (slash < 0) {
+            return length;
+        }
+        try {
+            int bits = Integer.parseInt(text.substring(slash + 1).trim());
+            // An IPv4-mapped range written in IPv6 form counts its prefix from the IPv6 start.
+            boolean mappedV6 = text.substring(0, slash).contains(":") && length == 32;
+            int effective = mappedV6 ? bits - 96 : bits;
+            if (effective < 0 || effective > length) {
+                throw new IllegalArgumentException("'" + cidr + "' has a prefix length out of range.");
+            }
+            return effective;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("'" + cidr + "' is not an address range.", e);
+        }
+    }
+
+    /** Rejects a list of ranges ({@code 10.0.0.0/8}, a bare address) when any entry is not one. */
+    public static void requireRanges(String value) {
+        list(value).forEach(cidr -> prefixOf(cidr));
+    }
+
+    /** Rejects a list of host patterns when any entry is not a host or a glob of one. */
+    public static void requireHostPatterns(String value) {
+        for (String pattern : list(value)) {
+            if (!pattern.matches("[A-Za-z0-9*?._-]+")) {
+                throw new IllegalArgumentException(
+                        "'" + pattern + "' is not a host pattern: use letters, digits, dots, dashes and * or ?.");
+            }
+        }
+    }
+
+    private static boolean globMatches(String pattern, String host) {
+        String regex = Pattern.quote(pattern.toLowerCase(Locale.ROOT))
+                .replace("*", "\\E.*\\Q")
+                .replace("?", "\\E.\\Q");
+        return host.toLowerCase(Locale.ROOT).matches(regex);
+    }
+
+    private static List<String> list(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+    }
+}

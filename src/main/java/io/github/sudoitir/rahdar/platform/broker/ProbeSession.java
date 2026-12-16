@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.NodeSpec;
 import io.github.sudoitir.openbroker.Plane;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -20,6 +21,7 @@ public final class ProbeSession implements AutoCloseable {
 
     private final Function<ClusterSpec, ClusterConnection> connect;
     private final UnaryOperator<ClusterSpec> complete;
+    private final Consumer<String> guard;
     private final List<NodeSpec> nodes = new ArrayList<>();
     private ClusterConnection connection;
 
@@ -32,12 +34,22 @@ public final class ProbeSession implements AutoCloseable {
      * that a {@link ClusterConnection#reconfigure} with a new node set keeps them.
      */
     ProbeSession(Function<ClusterSpec, ClusterConnection> connect, UnaryOperator<ClusterSpec> complete) {
+        this(connect, complete, url -> {});
+    }
+
+    /** A session that asks {@code guard} about every management address before it is contacted; it may throw to refuse. */
+    ProbeSession(
+            Function<ClusterSpec, ClusterConnection> connect,
+            UnaryOperator<ClusterSpec> complete,
+            Consumer<String> guard) {
         this.connect = connect;
         this.complete = complete;
+        this.guard = guard;
     }
 
     /** The node at this management address, added to the session on first use. */
     public synchronized BrokerTarget node(String managementUrl) {
+        guard.accept(managementUrl);
         NodeId id = NodeId.of(managementUrl);
         if (nodes.stream().noneMatch(n -> n.id().equals(id))) {
             nodes.add(new NodeSpec(id, List.of(new Endpoint(Plane.MANAGEMENT, BrokerGateway.JOLOKIA, managementUrl))));

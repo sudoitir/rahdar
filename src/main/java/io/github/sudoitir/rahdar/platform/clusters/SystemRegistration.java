@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.UnsupportedSystemException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Account;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
@@ -84,6 +85,7 @@ class SystemRegistration {
     private final ClusterEnvironmentIndex environmentIndex;
     private final TransactionTemplate transactions;
     private final BrokerGateway gateway;
+    private final EndpointPolicy endpointPolicy;
 
     /** Whether the system registers through a {@link ClusterRegistrar}; Artemis registers from Jolokia seeds. */
     boolean handles(String system) {
@@ -122,7 +124,9 @@ class SystemRegistration {
 
     /** Reaches the cluster once and reports; nothing is stored. */
     ConnectionCheck check(RegisterClusterRequest request) {
-        Checked checked = registrar(request.system()).check(request.connection());
+        ClusterRegistrar registrar = registrar(request.system());
+        requireAllowed(registrar, request.connection());
+        Checked checked = registrar.check(request.connection());
         return withHolder(checked.view(), null);
     }
 
@@ -130,6 +134,7 @@ class SystemRegistration {
     UUID register(RegisterClusterRequest request) {
         ClusterRegistrar registrar = registrar(request.system());
         Connection connection = request.connection();
+        requireAllowed(registrar, connection);
         String name = request.name() != null ? request.name() : registrar.defaultName(connection);
         Checked checked = registrar.check(connection);
         ConnectionCheck view = checked.view();
@@ -199,6 +204,7 @@ class SystemRegistration {
     ConnectionCheck checkUpdate(UUID clusterId, UpdateClusterRequest request) {
         ClusterRegistrar registrar = registrarOf(clusterId);
         Resolved resolved = registrar.edited(clusterId, request.connection());
+        requireAllowed(registrar, resolved.connection());
         return withHolder(registrar.check(resolved.connection()).view(), clusterId);
     }
 
@@ -208,6 +214,7 @@ class SystemRegistration {
                 clusters.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
         ClusterRegistrar registrar = registrarOf(clusterId);
         Resolved resolved = registrar.edited(clusterId, request.connection());
+        requireAllowed(registrar, resolved.connection());
         Map<String, Object> params = registrar.auditParams(resolved.connection());
         AuditEvent event = begin(UPDATE_CONNECTION, cluster.getName(), clusterId, params);
         Checked checked = registrar.check(resolved.connection());
@@ -269,6 +276,11 @@ class SystemRegistration {
                 existing.mergeReported(node.name(), node.endpoints());
             }
         }
+    }
+
+    /** Refuses a connection that names an address the endpoint policy refuses, before anything is contacted. */
+    private void requireAllowed(ClusterRegistrar registrar, Connection connection) {
+        registrar.endpoints(connection).forEach(endpointPolicy::require);
     }
 
     /** The check with the registered cluster that holds this one, when the caller may read it. */

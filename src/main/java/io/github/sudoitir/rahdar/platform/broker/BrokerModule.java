@@ -15,6 +15,9 @@ public final class BrokerModule {
             .settingKey(BrokerSettings.READ_TIMEOUT)
             .settingKey(BrokerSettings.BULK_CAP)
             .settingKey(BrokerSettings.BULK_SUBSCRIPTION_CAP)
+            .settingKey(BrokerSettings.ENDPOINT_DENY_CIDRS)
+            .settingKey(BrokerSettings.ENDPOINT_ALLOW_CIDRS)
+            .settingKey(BrokerSettings.ENDPOINT_DENY_HOSTS)
             .build();
 
     private BrokerModule() {}

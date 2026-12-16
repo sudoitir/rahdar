@@ -17,6 +17,8 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
+import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Resolved;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerIdentityClaims;
@@ -27,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
+import java.net.InetAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -111,6 +114,60 @@ class SystemRegistrationTest {
         verify(claims, never()).holder(anyString(), any());
     }
 
+    private EndpointPolicy policy = new EndpointPolicy(
+            () -> new EndpointPolicy.Rules(List.of(), List.of(), List.of()),
+            host -> List.of(InetAddress.getByName(host)));
+
+    private static RegisterClusterRequest kafka(String bootstrap) {
+        return new RegisterClusterRequest(
+                "kafka",
+                null,
+                null,
+                null,
+                false,
+                new KafkaConnection(
+                        "kafka", List.of(bootstrap), "PLAINTEXT", null, null, null, null, null, null, null));
+    }
+
+    @Test
+    void aCheckOfALinkLocalAddressIsRefusedAndNothingIsContacted() {
+        when(registrar.system()).thenReturn("kafka");
+        when(registrar.endpoints(any())).thenReturn(Map.of("bootstrapServers[0]", "169.254.169.254:9092"));
+        SystemRegistration registration = registration(mock(BrokerSystems.class), mock(TransactionTemplate.class));
+
+        assertThatThrownBy(() -> registration.check(kafka("169.254.169.254:9092")))
+                .isInstanceOfSatisfying(EndpointRefusedException.class, e -> {
+                    assertThat(e.field()).isEqualTo("bootstrapServers[0]");
+                    assertThat(e.rule()).isEqualTo("link-local");
+                });
+
+        verify(registrar, never()).check(any());
+    }
+
+    @Test
+    void aRegistrationAndAnEditOfARefusedAddressAreRefusedBeforeTheCheck() {
+        UUID clusterId = UUID.randomUUID();
+        ClusterEntity cluster = mock(ClusterEntity.class);
+        when(clusters.findById(clusterId)).thenReturn(Optional.of(cluster));
+        BrokerSystems systems = mock(BrokerSystems.class);
+        when(systems.idOf(clusterId)).thenReturn("kafka");
+        when(registrar.system()).thenReturn("kafka");
+        when(registrar.endpoints(any())).thenReturn(Map.of("bootstrapServers[0]", "0.0.0.0:9092"));
+        when(registrar.edited(any(), any())).thenReturn(new Resolved(null, null));
+        SystemRegistration registration = registration(systems, mock(TransactionTemplate.class));
+
+        assertThatThrownBy(() -> registration.register(kafka("0.0.0.0:9092")))
+                .isInstanceOfSatisfying(
+                        EndpointRefusedException.class,
+                        e -> assertThat(e.rule()).isEqualTo("unspecified"));
+        UpdateClusterRequest edit = new UpdateClusterRequest("orders", null, null, null);
+        assertThatThrownBy(() -> registration.checkUpdate(clusterId, edit))
+                .isInstanceOf(EndpointRefusedException.class);
+        assertThatThrownBy(() -> registration.update(clusterId, edit)).isInstanceOf(EndpointRefusedException.class);
+
+        verify(registrar, never()).check(any());
+    }
+
     private SystemRegistration registration(BrokerSystems systems, TransactionTemplate transactions) {
         return new SystemRegistration(
                 List.of(registrar),
@@ -125,6 +182,7 @@ class SystemRegistrationTest {
                 mock(ApplicationEventPublisher.class),
                 mock(ClusterEnvironmentIndex.class),
                 transactions,
-                mock(BrokerGateway.class));
+                mock(BrokerGateway.class),
+                policy);
     }
 }

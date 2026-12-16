@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.broker.InvalidResourceIdException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
@@ -59,6 +60,14 @@ class BrokerProblemAdvice {
         HttpStatus status = e.kind() == ManagementRefusal.Kind.ARGUMENT ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
         ProblemDetail problem = Problems.of(BrokerProblems.MANAGEMENT_REFUSED, status, e.getMessage());
         problem.setProperty("refusalKind", e.kind().name());
+        return problem;
+    }
+
+    @ExceptionHandler(EndpointRefusedException.class)
+    ProblemDetail onEndpointRefused(EndpointRefusedException e) {
+        ProblemDetail problem = Problems.of(BrokerProblems.ENDPOINT_REFUSED, e.getMessage());
+        problem.setProperty("field", e.field());
+        problem.setProperty("rule", e.rule());
         return problem;
     }
 

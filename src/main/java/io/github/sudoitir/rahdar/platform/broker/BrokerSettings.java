@@ -21,6 +21,10 @@ public class BrokerSettings implements SettingsContribution {
     /** Most queues one bulk run may act on; there is no override (ADR-0093). */
     public static final String BULK_SUBSCRIPTION_CAP = "safety.bulk-subscription-cap";
 
+    public static final String ENDPOINT_DENY_CIDRS = EndpointPolicy.DENY_CIDRS;
+    public static final String ENDPOINT_ALLOW_CIDRS = EndpointPolicy.ALLOW_CIDRS;
+    public static final String ENDPOINT_DENY_HOSTS = EndpointPolicy.DENY_HOSTS;
+
     private final RateLimitProperties rateLimit;
     private final BrokerProperties broker;
     private final SafetyProperties safety;
@@ -74,7 +78,40 @@ public class BrokerSettings implements SettingsContribution {
                         "Most queues one bulk run may act on. There is no override: narrow the selection instead.",
                         Kind.INT,
                         () -> Integer.toString(safety.bulkSubscriptionCap()),
-                        null));
+                        null),
+                new SettingDef(
+                        ENDPOINT_DENY_CIDRS,
+                        "Endpoint policy",
+                        "Denied address ranges",
+                        "Comma-separated ranges (10.9.0.0/16) Rahdar never connects to, a broker address in one is refused.",
+                        Kind.LIST,
+                        () -> "",
+                        null,
+                        null,
+                        null,
+                        EndpointPolicy::requireRanges),
+                new SettingDef(
+                        ENDPOINT_ALLOW_CIDRS,
+                        "Endpoint policy",
+                        "Allowed address ranges",
+                        "Comma-separated ranges that may be connected to although they are link-local or unspecified (the cloud metadata range 169.254.0.0/16 is refused by default).",
+                        Kind.LIST,
+                        () -> "",
+                        null,
+                        null,
+                        null,
+                        EndpointPolicy::requireRanges),
+                new SettingDef(
+                        ENDPOINT_DENY_HOSTS,
+                        "Endpoint policy",
+                        "Denied host patterns",
+                        "Comma-separated host names, with * as a wildcard (*.internal), that Rahdar never connects to.",
+                        Kind.LIST,
+                        () -> "",
+                        null,
+                        null,
+                        null,
+                        EndpointPolicy::requireHostPatterns));
     }
 
     private void applyTimeouts(SettingsService s) {

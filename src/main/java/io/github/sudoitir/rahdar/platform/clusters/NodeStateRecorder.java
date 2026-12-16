@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ConditionTypes;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity.HaObservation;
@@ -14,8 +15,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  * runs <em>after</em> the network I/O, never around it (ADR-0015 — "network I/O
  * never inside a DB transaction").
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class NodeStateRecorder {
@@ -31,6 +35,7 @@ public class NodeStateRecorder {
     private final BrokerNodeRepository nodes;
     private final BrokerNodeMapper nodeMapper;
     private final ClusterIdentityClaims identityClaims;
+    private final EndpointPolicy endpointPolicy;
 
     /**
      * Apply a tier-A HA read to one node, tagged with the cycle it was observed in. A NodeID that differs
@@ -74,6 +79,19 @@ public class NodeStateRecorder {
      */
     @Transactional
     public void adopt(UUID clusterId, String name, String nativeNodeId, List<Endpoint> endpoints) {
+        for (Endpoint endpoint : endpoints) {
+            Optional<EndpointPolicy.Refusal> refusal = endpointPolicy.inspect(endpoint.address());
+            if (refusal.isPresent()) {
+                // The cluster advertises an address Rahdar will not connect to: the node is not adopted.
+                log.warn(
+                        "Not adopting node {} of cluster {}: {} (rule {})",
+                        name,
+                        clusterId,
+                        refusal.get().reason(),
+                        refusal.get().rule());
+                return;
+            }
+        }
         boolean known = nodes.findByClusterIdOrderByNameAsc(clusterId).stream()
                 .anyMatch(n -> name.equals(n.getName()) || nativeNodeId.equals(n.getNativeNodeId()));
         if (!known) {
