@@ -40,6 +40,9 @@ public class EndpointPolicy {
     public static final String RULE_UNRESOLVABLE = "unresolvable";
 
     /** A host name with a character a URI host forbids (an underscore, as docker names have), and an optional port. */
+    /** A composite address, {@code failover:(tcp://a:1,tcp://b:2)?x=y} or {@code (tcp://a:1,tcp://b:2)}. */
+    private static final Pattern COMPOSITE = Pattern.compile("^(?:[A-Za-z][A-Za-z0-9+.-]*:)?\\((.*)\\)(?:\\?.*)?$");
+
     private static final Pattern PLAIN_AUTHORITY = Pattern.compile("([A-Za-z0-9_.-]+)(?::\\d+)?");
 
     /** The lists as configured. */
@@ -162,11 +165,12 @@ public class EndpointPolicy {
      */
     static List<String> hostsOf(String endpoint) {
         String text = endpoint.trim();
-        int open = text.indexOf('(');
-        int close = text.lastIndexOf(')');
+        // Only a whole composite is taken apart: a bracket in a path, a query or user info is part of one URL, whose
+        // own host is the one a client dials.
+        Matcher composite = COMPOSITE.matcher(text);
         List<String> parts = new ArrayList<>();
-        if (open >= 0 && close > open) {
-            parts.addAll(Arrays.asList(text.substring(open + 1, close).split(",")));
+        if (composite.matches()) {
+            parts.addAll(Arrays.asList(composite.group(1).split(",")));
         } else {
             parts.add(text);
         }

@@ -131,6 +131,10 @@ class EndpointPolicyTest {
         "http://a@b@169.254.169.254/, unparseable",
         "http:///path, unparseable",
         "tcp://:61616, unparseable",
+        "'http://169.254.169.254:8161/api/jolokia/(10.0.0.1)', link-local",
+        "'http://169.254.169.254/?x=(10.0.0.1)', link-local",
+        "'tcp://169.254.169.254:61616?jms.clientID=(10.0.0.1)', link-local",
+        "'failover:(tcp://10.0.0.1:61616,tcp://169.254.169.254:61616)?randomize=false', link-local",
         "http://[fe80::1/, unparseable",
     })
     void theHostIsReadAsAUriReadsItAndAnUnreadableOneIsRefused(String endpoint, String rule) {
