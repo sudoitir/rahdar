@@ -1,8 +1,7 @@
 # Rahdar — project instructions
 
 Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ
-Artemis. One instance,
-many clusters: topology, cross-node resource views, safe message operations, and
+Artemis. One instance, many clusters: topology, cross-node resource views, safe message operations, and
 first-class request-reply tracing. Open source, Apache-2.0.
 
 The full design rationale is in `docs/architecture.md` and the ADRs. Planned work is
