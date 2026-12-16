@@ -5844,7 +5844,21 @@ export interface components {
             tlsBundle?: string;
             managementUrlPattern?: string;
         };
-        Connection: components["schemas"]["ArtemisConnection"] | components["schemas"]["KafkaConnection"] | components["schemas"]["RabbitMqConnection"];
+        ActiveMqConnection: {
+            /** @enum {string} */
+            system: "activemq";
+            nodes: components["schemas"]["ActiveMqNode"][];
+            credentials?: components["schemas"]["Credentials"];
+            tlsBundle?: string;
+            /** Format: int32 */
+            watchIntervalSeconds?: number;
+        };
+        ActiveMqNode: {
+            name: string;
+            openwireUrl: string;
+            jolokiaUrl: string;
+        };
+        Connection: components["schemas"]["ArtemisConnection"] | components["schemas"]["KafkaConnection"] | components["schemas"]["RabbitMqConnection"] | components["schemas"]["ActiveMqConnection"];
         Credentials: {
             username: string;
             password: string;
@@ -5973,6 +5987,8 @@ export interface components {
             };
             /** @description Every endpoint the check tried, one row each, so one that is down is named even when another answered. Null where a system reports only its nodes. */
             endpoints?: components["schemas"]["EndpointReach"][] | null;
+            /** @description What the check found each feature to be, computed from this dry run's facts; nothing is stored. */
+            features: components["schemas"]["FeatureEntryView"][];
         };
         EndpointReach: {
             /** @description MANAGEMENT or DATA. */
@@ -6006,6 +6022,8 @@ export interface components {
             version?: components["schemas"]["NodeVersion"] | null;
             /** @description Artemis only: the node's pair role and how each account fared. */
             artemis?: components["schemas"]["ArtemisNodeDetail"] | null;
+            /** @description Whether the node serves; null for a system with no such notion. */
+            serving?: "ACTIVE" | "STANDBY" | "UNKNOWN" | null;
         };
         NodeVersion: {
             text: string;
@@ -6046,6 +6064,8 @@ export interface components {
             kafka?: components["schemas"]["KafkaConnectionDetail"] | null;
             /** @description A RabbitMQ cluster's connection; null for other systems. */
             rabbitmq?: components["schemas"]["RabbitMqConnectionDetail"] | null;
+            /** @description An ActiveMQ Classic cluster's connection; null for other systems. */
+            activemq?: components["schemas"]["ActiveMqConnectionDetail"] | null;
         };
         ClusterDetail: {
             /** Format: uuid */
@@ -6211,6 +6231,15 @@ export interface components {
             /** @description Whether an operator set the Core URL */
             coreUrlManual: boolean;
             manageable: boolean;
+        };
+        ActiveMqConnectionDetail: {
+            nodes: components["schemas"]["ActiveMqNode"][];
+            username?: string | null;
+            /** @description Whether a password is stored. */
+            secretStored: boolean;
+            tlsBundle?: string | null;
+            /** Format: int32 */
+            watchIntervalSeconds: number;
         };
         RabbitMqConnectionDetail: {
             managementUrls: string[];
@@ -6419,7 +6448,7 @@ export interface components {
         TransferSelection: {
             /** @enum {string} */
             kind: "IDS" | "FILTER" | "ALL";
-            ids?: number[] | null;
+            ids?: string[] | null;
             filter?: string | null;
         };
         TransferExecuteRequest: {
@@ -6561,8 +6590,7 @@ export interface components {
             /** Format: uuid */
             nodeId?: string;
             subscription?: string;
-            /** Format: int64 */
-            messageId: number;
+            messageId: string;
             /** Format: int64 */
             timestamp: number;
         };
@@ -8036,7 +8064,21 @@ export interface components {
             /** @description Null clears the Core account, so Core uses the management account. Leave the field out to keep it. */
             core?: components["schemas"]["AccountUpdate"] | null;
         };
-        ConnectionUpdate: components["schemas"]["ArtemisConnectionUpdate"] | components["schemas"]["KafkaConnectionUpdate"] | components["schemas"]["RabbitMqConnectionUpdate"];
+        ActiveMqConnectionUpdate: {
+            /** @enum {string} */
+            system: "activemq";
+            nodes?: components["schemas"]["ActiveMqNode"][];
+            /** @description An empty password keeps the stored one. */
+            credentials?: components["schemas"]["ActiveMqCredentialsUpdate"];
+            tlsBundle?: string;
+            /** Format: int32 */
+            watchIntervalSeconds?: number;
+        };
+        ActiveMqCredentialsUpdate: {
+            username?: string;
+            password?: string;
+        };
+        ConnectionUpdate: components["schemas"]["ArtemisConnectionUpdate"] | components["schemas"]["KafkaConnectionUpdate"] | components["schemas"]["RabbitMqConnectionUpdate"] | components["schemas"]["ActiveMqConnectionUpdate"];
         KafkaConnectionUpdate: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -9763,8 +9805,7 @@ export interface components {
             subscription?: string;
             /** @description The id of the destination the subscription is bound to. */
             destination?: string;
-            /** Format: int64 */
-            messageId: number;
+            messageId: string;
             /** Format: int32 */
             messageType: number;
             durable: boolean;
@@ -10162,6 +10203,12 @@ export interface components {
             /** @description Where a merged page continues: one offset per partition that still has records, and any earlier offsets that page still owes. Empty when a merged page is finished. Null when the page is one partition, whose next offset is next. There is no offset that applies to every partition. */
             resume?: components["schemas"]["PartitionResume"][] | null;
         };
+        BrowseBound: {
+            /** @description What bounded the browse, with the broker's limit. */
+            reason: string;
+            /** @description The setting that widens it. */
+            remedy?: components["schemas"]["FeatureRemedyView"] | null;
+        };
         MessagePageView: {
             data: components["schemas"]["MessageSummaryView"][];
             /** Format: int32 */
@@ -10188,6 +10235,8 @@ export interface components {
             truncated: boolean;
             /** @description Something worth saying about this page, such as why it is empty. */
             notice?: string | null;
+            /** @description Set when the broker bounded the browse: the page is a window of the queue. */
+            bound?: components["schemas"]["BrowseBound"] | null;
             /**
              * @description The filter dialect this list accepts: the broker's selector on a queue or a stream, Rahdar's SQL WHERE dialect on a partitioned log.
              * @enum {string}
