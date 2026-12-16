@@ -212,6 +212,7 @@ function checkOf(over: Record<string, unknown> = {}) {
     ],
     failure: null,
     contributions: {},
+    features: [],
     ...over,
   };
 }
