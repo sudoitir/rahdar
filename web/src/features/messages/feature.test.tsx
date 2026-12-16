@@ -73,7 +73,13 @@ describe('the messages view address', () => {
       value: '9',
       follow: true,
     });
-    expect(search({ node: '', filter: '', message: 'abc', page: 1, follow: 'no' })).toEqual({});
+    expect(search({ node: '', filter: '', message: '', page: 1, follow: 'no' })).toEqual({});
+    expect(search({ message: 'x'.repeat(513) })).toEqual({});
+  });
+
+  it('keeps a message id that is not a number, as its system gave it', () => {
+    expect(search({ message: 'ID:host-1234-1:1:1:1:7' })).toEqual({ message: 'ID:host-1234-1:1:1:1:7' });
+    expect(search({ message: 'abc' })).toEqual({ message: 'abc' });
   });
 });
 

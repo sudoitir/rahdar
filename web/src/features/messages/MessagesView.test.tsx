@@ -303,6 +303,49 @@ describe('MessagesView', () => {
     expect(await screen.findByText(/You do not have the "Send messages" permission/)).toBeInTheDocument();
   });
 
+  it('opens a message whose id is not a number from the address, asking for exactly that id', async () => {
+    const id = 'ID:host-1234-1:1:1:1:7';
+    searchState = { message: id };
+    mockCluster([endpoint('n1', 'primary')]);
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages/:id', ({ params }) => {
+        asked.push(decodeURIComponent(String(params.id)));
+        return HttpResponse.json({
+          position: id,
+          type: 3,
+          durable: true,
+          priority: 4,
+          timestamp: 1789847475826,
+          expiration: 0,
+          size: 5,
+          groupId: null,
+          correlationId: null,
+          bodyPreview: 'order',
+          bodyTruncated: false,
+          propertyCount: 0,
+          redactions: [],
+          userId: null,
+          body: 'order',
+          bodyEncoding: 'TEXT',
+          contentType: null,
+          observedLimitBytes: null,
+          node: 'n1',
+          stringProperties: {},
+          intProperties: {},
+          longProperties: {},
+          doubleProperties: {},
+          booleanProperties: {},
+          withheld: [],
+        });
+      }),
+    );
+    renderWithProviders(<MessagesView />);
+
+    expect(await screen.findByRole('dialog', { name: `Message ${id}` })).toBeInTheDocument();
+    await vi.waitFor(() => expect(asked).toContain(id));
+  });
+
   it('renders every message of a populated page and opens the one clicked', async () => {
     const summary = (messageId: number, body: string, truncated = false) => ({
       position: String(messageId),

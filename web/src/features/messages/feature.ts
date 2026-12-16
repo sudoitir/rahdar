@@ -34,13 +34,17 @@ export interface MessagesSearch {
   follow?: true;
 }
 
+/** The longest message id the address keeps; a longer one is not an id. */
+const MAX_MESSAGE_ID = 512;
+
 function validateMessagesSearch(raw: Record<string, unknown>): MessagesSearch {
   const out: MessagesSearch = {};
   if (typeof raw.node === 'string' && raw.node) out.node = raw.node;
   if (typeof raw.filter === 'string' && raw.filter) out.filter = raw.filter;
-  if ((typeof raw.message === 'string' || typeof raw.message === 'number') && /^\d+$/.test(String(raw.message))) {
-    out.message = String(raw.message);
-  }
+  // A message id is opaque, as its system gives it: Artemis a number, ActiveMQ Classic `ID:host-1234-1:1:1:1:7`.
+  // Router search parsing may hand back a number for a numeric one.
+  const message = typeof raw.message === 'number' ? String(raw.message) : raw.message;
+  if (typeof message === 'string' && message !== '' && message.length <= MAX_MESSAGE_ID) out.message = message;
   const page = Number(raw.page);
   if (Number.isFinite(page) && page > 1) out.page = Math.floor(page);
   const browse = browseAddress(raw);
