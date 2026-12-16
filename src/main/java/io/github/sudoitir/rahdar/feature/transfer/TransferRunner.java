@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -374,13 +375,7 @@ class TransferRunner {
     private End finishStaged(Segment s, ClusterNode source, String stagingQueue) {
         s.run.expired(Math.max(0, s.run.getStaged() - s.run.getDelivered() - s.run.getReturned()));
         if (s.selection.kind() != SelectionKind.IDS) {
-            s.run.notTransferred(nodes.staging(source)
-                    .countSelected(
-                            source.getClusterId(),
-                            source.getId(),
-                            s.sourceQueue(),
-                            s.selection.filter(),
-                            s.run.getT0()));
+            recordRemainder(s, source);
         }
         if (!nodes.staging(source).destroyIfEmpty(source.getClusterId(), source.getId(), stagingQueue)) {
             return End.stopped("Staging queue %s received messages again after it emptied; resume to relay them."
@@ -422,13 +417,7 @@ class TransferRunner {
             publish(s);
             if (done) {
                 if (!byIds) {
-                    s.run.notTransferred(nodes.staging(source)
-                            .countSelected(
-                                    source.getClusterId(),
-                                    source.getId(),
-                                    s.sourceQueue(),
-                                    s.selection.filter(),
-                                    s.run.getT0()));
+                    recordRemainder(s, source);
                 }
                 return completed(s);
             }
@@ -539,14 +528,14 @@ class TransferRunner {
         } else {
             // ponytail: countMessages looks at no more than management-browse-page-size messages, so on
             // a deep queue this under-counts; only reached when the preview could not size the selection.
-            long matching = nodes.staging(s.source)
-                    .countSelected(
-                            s.source.getClusterId(),
-                            s.source.getId(),
-                            s.sourceQueue(),
-                            s.selection.filter(),
-                            s.run.getT0());
-            s.run.notTransferred(Math.max(0, matching - copied));
+            TransferStaging staging = nodes.staging(s.source);
+            OptionalLong matching = staging.remainingSelected(
+                    s.source.getClusterId(), s.source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0());
+            if (matching.isPresent()) {
+                s.run.notTransferred(Math.max(0, matching.getAsLong() - copied));
+            } else {
+                s.run.notTransferredUnknown(staging.unknownRemainderReason());
+            }
         }
     }
 
@@ -830,9 +819,26 @@ class TransferRunner {
                 s.id(), s.run.getSourceClusterId(), s.run.getSourceNodeName(), s.run.getSourceQueue(), staged);
     }
 
+    /**
+     * What the source still holds of a selection by filter or of the whole queue, once the run has taken all it could:
+     * a count, or, when the system cannot count it, the reason the run does not know, which ends it as partial.
+     */
+    private void recordRemainder(Segment s, ClusterNode source) {
+        TransferStaging staging = nodes.staging(source);
+        OptionalLong left = staging.remainingSelected(
+                source.getClusterId(), source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0());
+        if (left.isPresent()) {
+            s.run.notTransferred(left.getAsLong());
+            s.run.notTransferredUnknown(null);
+        } else {
+            s.run.notTransferredUnknown(staging.unknownRemainderReason());
+        }
+    }
+
     private static End completed(Segment s) {
-        return End.of(
-                s.run.getNotTransferred() + s.run.getExpired() > 0 ? TransferState.PARTIAL : TransferState.SUCCEEDED);
+        boolean partial =
+                s.run.getNotTransferred() + s.run.getExpired() > 0 || s.run.getNotTransferredUnknown() != null;
+        return End.of(partial ? TransferState.PARTIAL : TransferState.SUCCEEDED);
     }
 
     /** The relay between the two endpoints serving now; reopened when either side fails over. */
@@ -968,6 +974,9 @@ class TransferRunner {
         detail.put("state", end.state().name());
         detail.put("delivered", run.getDelivered());
         detail.put("notTransferred", run.getNotTransferred());
+        if (run.getNotTransferredUnknown() != null) {
+            detail.put("notTransferredUnknown", run.getNotTransferredUnknown());
+        }
         detail.put("expired", run.getExpired());
         detail.put("returned", run.getReturned());
         for (Long id : new Long[] {run.getAuditEventId(), run.getTargetAuditEventId()}) {

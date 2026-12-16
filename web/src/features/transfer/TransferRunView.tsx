@@ -52,6 +52,9 @@ function sentence(run: Run): string {
     case 'SUCCEEDED':
       return `This run finished. Succeeded: every selected message was ${MODE[run.mode].past}.`;
     case 'PARTIAL':
+      if (run.notTransferredUnknown) {
+        return `This run finished. Partial: some selected messages may remain on ${nameOf(run.source.subscription)}, and how many is not known. ${run.notTransferredUnknown}`;
+      }
       return `This run finished. Partial: ${plural(run.notTransferred, 'selected message')} could not be taken, because ${run.notTransferred === 1 ? 'it was' : 'they were'} being delivered to a consumer, scheduled, or already gone.`;
     case 'STOPPED':
       return `Stopped.${held} Resume it${stages(run) ? ', or return the held messages to the source' : ''}.`;
@@ -111,7 +114,15 @@ function Pipeline({ run, staging }: Readonly<{ run: Run; staging: boolean }>) {
       <div className={classes.stage}>
         <Stat label="Delivered" value={n(run.delivered)} />
       </div>
-      {run.notTransferred > 0 ? (
+      {run.notTransferredUnknown ? (
+        <div className={classes.stage} data-tone="warning">
+          <Stat
+            label="Not transferred"
+            value={run.notTransferred > 0 ? `${n(run.notTransferred)} or more` : 'Unknown'}
+          />
+          <Text size="xs">{run.notTransferredUnknown}</Text>
+        </div>
+      ) : run.notTransferred > 0 ? (
         <div className={classes.stage} data-tone="warning">
           <Stat label="Not transferred" value={n(run.notTransferred)} />
         </div>

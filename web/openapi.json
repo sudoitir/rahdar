@@ -42083,6 +42083,10 @@
           },
           "errorSnippet" : {
             "type" : [ "string", "null" ]
+          },
+          "notTransferredUnknown" : {
+            "type" : [ "string", "null" ],
+            "description" : "Set when the run could not count the selected messages left on the source: why, and what to do. notTransferred then counts only what the run knows, and is not the whole remainder."
           }
         },
         "required" : [ "bytes", "cap", "createdAt", "delivered", "engine", "expired", "expiresAt", "findings", "held", "id", "mode", "notTransferred", "notes", "overCap", "overrideCap", "planHash", "resumable", "returnable", "returned", "sameNode", "selection", "source", "staged", "state", "t0", "target", "username" ]

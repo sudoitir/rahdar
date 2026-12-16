@@ -38,6 +38,7 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -153,13 +154,14 @@ class ActiveMqTransferStagingTest {
         moves();
         classicDialect();
         when(messages.byFilter(eq(CLUSTER), eq(NODE), eq("orders"), any(MessageFilter.class), any(MessageAction.class)))
-                .thenReturn(BulkOutcome.of(5_000));
+                .thenReturn(BulkOutcome.of(5_000))
+                .thenReturn(BulkOutcome.of(0));
 
         long moved = staging.moveSelected(CLUSTER, NODE, SOURCE, "region = 'eu'", T0, 50, STAGING);
 
         assertThat(moved).isEqualTo(5_000);
         ArgumentCaptor<MessageFilter> filter = ArgumentCaptor.forClass(MessageFilter.class);
-        verify(messages)
+        verify(messages, times(2))
                 .byFilter(
                         eq(CLUSTER),
                         eq(NODE),
@@ -174,7 +176,7 @@ class ActiveMqTransferStagingTest {
     }
 
     @Test
-    void aWholeQueueDeeperThanTheWindowIsMovedInOneCallAndTheNextFindsNothing() {
+    void aWholeQueueDeeperThanTheWindowIsMovedInOneCallAndTheCheckFindsNothing() {
         moves();
         classicDialect();
         when(messages.byFilter(eq(CLUSTER), eq(NODE), eq("orders"), any(MessageFilter.class), any(MessageAction.class)))
@@ -184,19 +186,71 @@ class ActiveMqTransferStagingTest {
         assertThat(staging.movesWholeSelection()).isTrue();
         assertThat(staging.moveSelected(CLUSTER, NODE, SOURCE, "", T0, 400, STAGING))
                 .isEqualTo(100_000);
-        assertThat(staging.moveSelected(CLUSTER, NODE, SOURCE, "", T0, 400, STAGING))
-                .isZero();
         ArgumentCaptor<MessageFilter> filter = ArgumentCaptor.forClass(MessageFilter.class);
         verify(messages, times(2)).byFilter(any(), any(), any(), filter.capture(), any(MessageAction.class));
         assertThat(filter.getValue().expression()).isEqualTo("JMSTimestamp <= " + T0.toEpochMilli());
     }
 
     @Test
-    void aCountTheBrowseCannotMakeOnADeepQueueLeavesNothingToCount() {
+    void aCountTheBrowseCannotMakeIsAFailureForThePreviewSoItsEstimateIsUnknown() {
         when(messages.count(eq(CLUSTER), eq(NODE), eq("orders"), any()))
                 .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.BAD_RESPONSE, "unavailable"));
 
-        assertThat(staging.countSelected(CLUSTER, NODE, SOURCE, "a = 1", T0)).isZero();
+        assertThatThrownBy(() -> staging.countSelected(CLUSTER, NODE, SOURCE, "a = 1", T0))
+                .isInstanceOf(BrokerConnectionException.class);
+    }
+
+    @Test
+    void whatTheSourceStillHoldsIsExactWhenTheBrokerCountsTheSelector() {
+        when(messages.countIfExact(eq(CLUSTER), eq(NODE), eq("orders"), any())).thenReturn(OptionalLong.of(7));
+
+        assertThat(staging.remainingSelected(CLUSTER, NODE, SOURCE, "a = 1", T0))
+                .hasValue(7);
+    }
+
+    @Test
+    void aSelectorPastTheWindowOnAnEmptiedQueueLeavesAnExactZero() {
+        when(messages.countIfExact(eq(CLUSTER), eq(NODE), eq("orders"), any())).thenReturn(OptionalLong.empty());
+        when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(0L);
+
+        assertThat(staging.remainingSelected(CLUSTER, NODE, SOURCE, "a = 1", T0))
+                .hasValue(0);
+    }
+
+    @Test
+    void aSelectorPastTheWindowOnAQueueThatStillHoldsMessagesIsUnknownNeverZero() {
+        when(messages.countIfExact(eq(CLUSTER), eq(NODE), eq("orders"), any())).thenReturn(OptionalLong.empty());
+        when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(9_000L);
+
+        assertThat(staging.remainingSelected(CLUSTER, NODE, SOURCE, "a = 1", T0))
+                .isEmpty();
+        assertThat(staging.unknownRemainderReason())
+                .contains("page into memory")
+                .contains("maxPageSize")
+                .contains("without a filter");
+    }
+
+    @Test
+    void aBrokerThatFailsToAnswerIsNeverReadAsAnUnknownRemainder() {
+        when(messages.countIfExact(eq(CLUSTER), eq(NODE), eq("orders"), any()))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "down"));
+
+        assertThatThrownBy(() -> staging.remainingSelected(CLUSTER, NODE, SOURCE, "a = 1", T0))
+                .isInstanceOf(BrokerConnectionException.class);
+    }
+
+    @Test
+    void aMoveByFilterIsRepeatedUntilOneMovesNothingSoPagesTheMovesFreedAreExaminedAgain() {
+        moves();
+        classicDialect();
+        when(messages.byFilter(eq(CLUSTER), eq(NODE), eq("orders"), any(MessageFilter.class), any(MessageAction.class)))
+                .thenReturn(BulkOutcome.of(3))
+                .thenReturn(BulkOutcome.of(2))
+                .thenReturn(BulkOutcome.of(0));
+
+        assertThat(staging.moveSelected(CLUSTER, NODE, SOURCE, "a = 1", T0, 50, STAGING))
+                .isEqualTo(5);
+        verify(messages, times(3)).byFilter(any(), any(), any(), any(MessageFilter.class), any(MessageAction.class));
     }
 
     @Test

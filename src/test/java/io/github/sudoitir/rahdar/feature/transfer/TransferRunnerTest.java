@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -57,6 +58,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -131,6 +133,14 @@ class TransferRunnerTest {
         when(nodes.serving(eq(SRC_CLUSTER), any(), any())).thenReturn(sourceNode);
         when(nodes.serving(eq(TGT_CLUSTER), any(), any())).thenReturn(targetNode);
         when(nodes.staging(any(ClusterNode.class))).thenReturn(staging);
+        // The default of a system that can always count: what the source still matches is its count.
+        when(staging.remainingSelected(any(), any(), any(), any(), any()))
+                .thenAnswer(call -> OptionalLong.of(staging.countSelected(
+                        call.getArgument(0),
+                        call.getArgument(1),
+                        call.getArgument(2),
+                        call.getArgument(3),
+                        call.getArgument(4))));
         when(nodes.acceptance(any(ClusterNode.class))).thenReturn(acceptance);
         when(relay.link(any(), any(), any())).thenReturn(link);
         when(acceptance.read(any(), any(), any())).thenReturn(TARGET_FACTS);
@@ -736,6 +746,50 @@ class TransferRunnerTest {
 
         assertThat(run.getState()).isEqualTo(TransferState.PARTIAL);
         assertThat(run.getNotTransferred()).isEqualTo(4);
+    }
+
+    @Test
+    void aMoveOnOneNodeThatCannotCountWhatItLeftEndsPartialWithTheReasonNotAZero() {
+        TransferRunEntity run = run(TransferMode.MOVE, true, SelectionKind.FILTER, null, "a = 1", null, null);
+        when(staging.moveSelected(any(), any(), any(), any(), any(), anyInt(), anyString()))
+                .thenReturn(1L);
+        doReturn(OptionalLong.empty()).when(staging).remainingSelected(any(), any(), any(), any(), any());
+        when(staging.unknownRemainderReason()).thenReturn("Classic pages in only part of the queue.");
+
+        execute();
+
+        assertThat(run.getState()).isEqualTo(TransferState.PARTIAL);
+        assertThat(run.getNotTransferred()).isZero();
+        assertThat(run.getNotTransferredUnknown()).isEqualTo("Classic pages in only part of the queue.");
+    }
+
+    @Test
+    void aMoveOnOneNodeWhoseSourceBrokerFailsToCountFailsTheRunInsteadOfEndingClean() {
+        TransferRunEntity run = moveOnOneNode(SelectionKind.ALL, null);
+        when(staging.moveSelected(any(), any(), any(), any(), any(), anyInt(), anyString()))
+                .thenReturn(1L);
+        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "down"))
+                .when(staging)
+                .remainingSelected(any(), any(), any(), any(), any());
+
+        execute();
+
+        assertThat(run.getState()).isEqualTo(TransferState.FAILED);
+        assertThat(run.getNotTransferredUnknown()).isNull();
+    }
+
+    @Test
+    void aMoveOnOneNodeThatEmptiedTheSourceEndsSucceededWithAnExactZero() {
+        TransferRunEntity run = moveOnOneNode(SelectionKind.ALL, null);
+        when(staging.moveSelected(any(), any(), any(), any(), any(), anyInt(), anyString()))
+                .thenReturn(1L);
+        doReturn(OptionalLong.of(0)).when(staging).remainingSelected(any(), any(), any(), any(), any());
+
+        execute();
+
+        assertThat(run.getState()).isEqualTo(TransferState.SUCCEEDED);
+        assertThat(run.getNotTransferred()).isZero();
+        assertThat(run.getNotTransferredUnknown()).isNull();
     }
 
     @Test

@@ -6459,6 +6459,8 @@ export interface components {
             targetAuditEventId?: number | null;
             lastError?: string | null;
             errorSnippet?: string | null;
+            /** @description Set when the run could not count the selected messages left on the source: why, and what to do. notTransferred then counts only what the run knows, and is not the whole remainder. */
+            notTransferredUnknown?: string | null;
         };
         TransferSelection: {
             /** @enum {string} */

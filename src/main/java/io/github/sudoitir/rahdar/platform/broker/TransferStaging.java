@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.broker;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -61,6 +62,20 @@ public interface TransferStaging extends SystemExtension {
      */
     long moveSelected(
             UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0, int max, String toQueue);
+
+    /**
+     * How many selected messages the source queue still holds after a move, or empty when the system cannot say. Never
+     * a guess: a system answers zero only when it knows. The default is {@link #countSelected}.
+     */
+    default OptionalLong remainingSelected(
+            UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0) {
+        return OptionalLong.of(countSelected(clusterId, nodeId, from, filter, t0));
+    }
+
+    /** What a run says when {@link #remainingSelected} is empty: why, and what to do about it. */
+    default String unknownRemainderReason() {
+        return "The source could not say how many selected messages remain on it.";
+    }
 
     /** How many messages match the filter, as it reads at {@code t0}. */
     long countSelected(UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0);
