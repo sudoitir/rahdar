@@ -55,6 +55,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClustersModule;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceModule;
 import io.github.sudoitir.rahdar.platform.mcp.McpModule;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeModule;
+import io.github.sudoitir.rahdar.system.activemq.ActiveMqModule;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqModule;
@@ -111,6 +112,7 @@ public class RahdarFeatures {
                 ArtemisModule.DESCRIPTOR,
                 KafkaModule.DESCRIPTOR,
                 RabbitMqModule.DESCRIPTOR,
+                ActiveMqModule.DESCRIPTOR,
                 McpModule.DESCRIPTOR,
                 ResourcesModule.DESCRIPTOR,
                 MessagesModule.DESCRIPTOR,

@@ -25,6 +25,12 @@ public final class ClustersProblems {
             "The connection check against the brokers failed. The detail says why and what to do next.",
             CONFLICT);
 
+    public static final ProblemType TWO_SERVING_NODES = ProblemType.define(
+            "two-serving-nodes",
+            "Conflict",
+            "Two nodes of the declared shared-store pair both serve, so the pair is split or the nodes do not share one store. Declare only the nodes that share one store, or stop one of them, then check again.",
+            CONFLICT);
+
     public static final ProblemType ADOPTION_UNAVAILABLE = ProblemType.define(
             "adoption-unavailable",
             "Conflict",

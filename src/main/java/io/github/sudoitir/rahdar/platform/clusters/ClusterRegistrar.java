@@ -24,6 +24,9 @@ import java.util.UUID;
  */
 public interface ClusterRegistrar extends SystemExtension {
 
+    /** The failure cause of a check that found two nodes of one shared-store pair serving: registering is refused. */
+    String TWO_SERVING = "TWO_SERVING";
+
     /** One broker or controller the check found, as it is stored. */
     record DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints) {}
 

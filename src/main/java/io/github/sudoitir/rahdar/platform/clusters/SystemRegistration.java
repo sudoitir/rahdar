@@ -299,7 +299,9 @@ class SystemRegistration {
 
     private static ConflictException failedCheck(ConnectionCheck view) {
         return new ConflictException(
-                ClustersProblems.CONNECTION_CHECK_FAILED,
+                ClusterRegistrar.TWO_SERVING.equals(view.failure().cause())
+                        ? ClustersProblems.TWO_SERVING_NODES
+                        : ClustersProblems.CONNECTION_CHECK_FAILED,
                 view.failure().message() + " " + view.failure().next());
     }
 

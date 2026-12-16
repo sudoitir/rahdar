@@ -53,6 +53,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ArtemisConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ActiveMqConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionCountsView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionPreviewView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionDetail;
@@ -721,7 +722,8 @@ public class ClusterService {
                         .map(BrokerCredentialEntity::getUsername)
                         .orElse(null),
                 detail instanceof KafkaConnectionDetail kafka ? kafka : null,
-                detail instanceof RabbitMqConnectionDetail rabbitmq ? rabbitmq : null);
+                detail instanceof RabbitMqConnectionDetail rabbitmq ? rabbitmq : null,
+                detail instanceof ActiveMqConnectionDetail activemq ? activemq : null);
     }
 
     /**

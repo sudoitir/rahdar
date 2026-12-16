@@ -1,0 +1,9 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.system.activemq`
+|Bean references
+|* `i.g.s.r.p.b.ConnectionSettingsSource` (in Broker connectivity)
+* `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
+* `i.g.s.r.p.b.NodeDirectory` (in Broker connectivity)
+|===

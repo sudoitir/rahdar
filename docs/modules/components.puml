@@ -18,6 +18,7 @@ top to bottom direction
 System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
   Container_Boundary("RahdarApplication.RahdarApplication_boundary", "RahdarApplication", $tags="") {
     Component(RahdarApplication.RahdarApplication.APItokens, "API tokens", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.ActiveMQClassic, "ActiveMQ Classic", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Alerting, "Alerting", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Approvalgatecontract, "Approval gate contract", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Approvals, "Approvals", $techn="Module", $descr="", $tags="", $link="")
@@ -72,6 +73,10 @@ Rel(RahdarApplication.RahdarApplication.APItokens, RahdarApplication.RahdarAppli
 Rel(RahdarApplication.RahdarApplication.APItokens, RahdarApplication.RahdarApplication.Security, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.APItokens, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.APItokens, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.ActiveMQClassic, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.ActiveMQClassic, RahdarApplication.RahdarApplication.Clusters, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.ActiveMQClassic, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.ActiveMQClassic, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Auditdelivery, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")

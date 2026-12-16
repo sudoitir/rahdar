@@ -40466,6 +40466,67 @@
         },
         "required" : [ "bytes", "rows" ]
       },
+      "ActiveMqConnection" : {
+        "type" : "object",
+        "properties" : {
+          "system" : {
+            "type" : "string",
+            "enum" : [ "activemq" ],
+            "minLength" : 1
+          },
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveMqNode"
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          },
+          "credentials" : {
+            "$ref" : "#/components/schemas/ActiveMqCredentials"
+          },
+          "tlsBundle" : {
+            "type" : "string"
+          },
+          "watchIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        },
+        "required" : [ "nodes", "system" ]
+      },
+      "ActiveMqCredentials" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ActiveMqNode" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "openwireUrl" : {
+            "type" : "string",
+            "description" : "tcp://host:port or ssl://host:port",
+            "minLength" : 1
+          },
+          "jolokiaUrl" : {
+            "type" : "string",
+            "description" : "http(s)://host:port/api/jolokia; every node is asked who is live.",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
+      },
       "ArtemisConnection" : {
         "type" : "object",
         "properties" : {
@@ -40503,7 +40564,8 @@
           "mapping" : {
             "artemis" : "#/components/schemas/ArtemisConnection",
             "kafka" : "#/components/schemas/KafkaConnection",
-            "rabbitmq" : "#/components/schemas/RabbitMqConnection"
+            "rabbitmq" : "#/components/schemas/RabbitMqConnection",
+            "activemq" : "#/components/schemas/ActiveMqConnection"
           }
         },
         "oneOf" : [ {
@@ -40512,6 +40574,8 @@
           "$ref" : "#/components/schemas/KafkaConnection"
         }, {
           "$ref" : "#/components/schemas/RabbitMqConnection"
+        }, {
+          "$ref" : "#/components/schemas/ActiveMqConnection"
         } ]
       },
       "Credentials" : {
@@ -41028,6 +41092,48 @@
         },
         "required" : [ "exact", "text" ]
       },
+      "ActiveMqConnectionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveMqNodeDetail"
+            }
+          },
+          "username" : {
+            "type" : [ "string", "null" ],
+            "description" : "The account's user name; null when none is stored."
+          },
+          "secretStored" : {
+            "type" : "boolean",
+            "description" : "Whether a password is stored."
+          },
+          "tlsBundle" : {
+            "type" : [ "string", "null" ]
+          },
+          "watchIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "nodes", "secretStored", "watchIntervalSeconds" ]
+      },
+      "ActiveMqNodeDetail" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "openwireUrl" : {
+            "type" : "string"
+          },
+          "jolokiaUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
+      },
       "ClusterConnectionDetail" : {
         "type" : "object",
         "properties" : {
@@ -41066,6 +41172,14 @@
               "type" : "null"
             } ],
             "description" : "A RabbitMQ cluster's connection; null for other systems."
+          },
+          "activemq" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ActiveMqConnectionDetail"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "An ActiveMQ Classic cluster's connection; null for other systems."
           }
         },
         "required" : [ "seedUrls" ]
@@ -45839,6 +45953,34 @@
           }
         }
       },
+      "ActiveMqConnectionUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "system" : {
+            "type" : "string",
+            "enum" : [ "activemq" ]
+          },
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveMqNode"
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          },
+          "credentials" : {
+            "$ref" : "#/components/schemas/ActiveMqCredentials"
+          },
+          "tlsBundle" : {
+            "type" : "string"
+          },
+          "watchIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }
+      },
       "ArtemisConnectionUpdate" : {
         "type" : "object",
         "properties" : {
@@ -45878,7 +46020,8 @@
           "mapping" : {
             "artemis" : "#/components/schemas/ArtemisConnectionUpdate",
             "kafka" : "#/components/schemas/KafkaConnectionUpdate",
-            "rabbitmq" : "#/components/schemas/RabbitMqConnectionUpdate"
+            "rabbitmq" : "#/components/schemas/RabbitMqConnectionUpdate",
+            "activemq" : "#/components/schemas/ActiveMqConnectionUpdate"
           }
         },
         "oneOf" : [ {
@@ -45887,6 +46030,8 @@
           "$ref" : "#/components/schemas/KafkaConnectionUpdate"
         }, {
           "$ref" : "#/components/schemas/RabbitMqConnectionUpdate"
+        }, {
+          "$ref" : "#/components/schemas/ActiveMqConnectionUpdate"
         } ]
       },
       "KafkaConnectionUpdate" : {
@@ -46669,7 +46814,7 @@
           },
           "connection" : {
             "type" : "string",
-            "enum" : [ "jolokia-seeds", "bootstrap", "management-api" ]
+            "enum" : [ "jolokia-seeds", "bootstrap", "management-api", "declared-nodes" ]
           }
         }
       },

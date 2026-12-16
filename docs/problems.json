@@ -1117,6 +1117,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "Two nodes of the declared shared-store pair both serve, so the pair is split or the nodes do not share one store. Declare only the nodes that share one store, or stop one of them, then check again.",
+    "module" : "platform.clusters",
+    "slug" : "two-serving-nodes",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "The request carried no credentials, or a session or token that is not valid. Sign in again, or send a valid API token.",
     "module" : "kernel.core",
     "slug" : "unauthenticated",
