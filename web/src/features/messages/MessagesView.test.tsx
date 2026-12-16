@@ -220,6 +220,31 @@ describe('MessagesView', () => {
     expect(screen.queryByText(/^0 messages/)).not.toBeInTheDocument();
   });
 
+  it('marks a bounded browse as a window, with the broker limit and the setting that widens it, and keeps the total', async () => {
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages', () =>
+        HttpResponse.json({
+          data: [],
+          count: 5000,
+          page: 1,
+          pageSize: 200,
+          node: 'n1',
+          bound: {
+            reason: 'The broker returns at most 400 messages of a browse.',
+            remedy: { kind: 'CONFIGURATION', text: 'Raise maxBrowsePageSize on the broker.' },
+          },
+        }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+
+    expect(await screen.findByText('This page is a window of the queue')).toBeInTheDocument();
+    expect(screen.getByText('The broker returns at most 400 messages of a browse.')).toBeInTheDocument();
+    expect(screen.getByText('Raise maxBrowsePageSize on the broker.')).toBeInTheDocument();
+    expect(screen.getByText(/5000 messages/)).toBeInTheDocument();
+  });
+
   it('teaches what a subscription is when it has no messages, and clears the selector when one emptied it', async () => {
     mockCluster([endpoint('n1', 'primary')]);
     const { unmount } = renderWithProviders(<MessagesView />);

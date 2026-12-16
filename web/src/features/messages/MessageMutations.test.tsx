@@ -182,7 +182,7 @@ describe('MessageActions', () => {
       http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:delete', () =>
         HttpResponse.json({
           affectedCount: 1,
-          notDone: [2],
+          notDone: ['2'],
           error: 'The broker stopped answering.',
           partial: true,
         }),

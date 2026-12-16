@@ -36,6 +36,7 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
     access: [],
     failure: null,
     contributions: {},
+    features: [],
     endpoints: [
       { plane: 'MANAGEMENT', address: 'http://r1:15672', outcome: 'OK' },
       { plane: 'DATA', address: 'amqp://r1:5672', outcome: 'OK' },

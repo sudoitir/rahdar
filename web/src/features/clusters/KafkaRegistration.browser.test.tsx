@@ -42,6 +42,7 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
     ],
     failure: null,
     contributions: {},
+    features: [],
     ...over,
   };
 }

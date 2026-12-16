@@ -97,7 +97,7 @@ describe('TransferDialog', () => {
     const bodies: unknown[] = [];
     server.use(meHandler(), ...clusterHandlers(), previewHandler(run({ estimate: 2 }), bodies));
     const user = userEvent.setup();
-    renderWithProviders(<Actions selection={{ kind: 'ids', ids: [11, 12] }} total={2} />);
+    renderWithProviders(<Actions selection={{ kind: 'ids', ids: ['11', '12'] }} total={2} />);
 
     const dialog = await openDialog(user);
     await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
@@ -105,7 +105,7 @@ describe('TransferDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
 
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ selection: { kind: 'IDS', ids: [11, 12], filter: null } });
+    expect(bodies[0]).toMatchObject({ selection: { kind: 'IDS', ids: ['11', '12'], filter: null } });
   });
 
   it('lists a node that cannot take messages, disabled, saying why', async () => {
