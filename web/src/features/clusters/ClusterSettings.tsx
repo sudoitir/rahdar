@@ -4,6 +4,7 @@ import { Text } from '@mantine/core';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useCluster } from './api.ts';
+import { ActiveMqConnectionForm } from './ActiveMqConnectionSettings.tsx';
 import { ConnectionForm } from './ConnectionSettings.tsx';
 import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
 import { storedKafka } from './kafkaConnection.ts';
@@ -34,6 +35,9 @@ function connectionWords(system: string | undefined): ReactNode {
   if (system === 'rabbitmq') {
     return 'the management URLs, the AMQP endpoints, the account or token and the TLS bundle. A secret left empty keeps the stored one, unless the URLs, endpoints or account change.';
   }
+  if (system === 'activemq') {
+    return "each node's OpenWire and Jolokia addresses, the account and the TLS bundle. A password left empty keeps the stored one, unless the addresses or the user change.";
+  }
   return 'the management address you gave, the pattern that gives every other node its own, and the management and Core accounts, which are stored separately.';
 }
 
@@ -56,6 +60,9 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
           }
           if (data.connection.rabbitmq)
             return <RabbitMqConnectionForm cluster={data} stored={data.connection.rabbitmq} />;
+          if (data.connection.activemq) {
+            return <ActiveMqConnectionForm cluster={data} stored={data.connection.activemq} />;
+          }
           return <ConnectionForm cluster={data} connection={data.connection} />;
         }}
       </SectionBody>
