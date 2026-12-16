@@ -1,6 +1,7 @@
 # Rahdar — project instructions
 
-Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis. One instance,
+Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ
+Artemis. One instance,
 many clusters: topology, cross-node resource views, safe message operations, and
 first-class request-reply tracing. Open source, Apache-2.0.
 
@@ -114,7 +115,7 @@ one is missing.
    same in every response of its type; variable text goes in `detail` or a property. `ProblemCatalogueTest`
    regenerates `docs/problems.json`: commit it. The site publishes a page at each type's URI from it.
 11. **The product name lives in two files.** `Branding.java` and `web/src/branding.ts`.
-   Never hard-code "Rahdar" anywhere else. See ADR-0001 and ADR-0201 for why.
+   Never hard-code "Rahdar" anywhere else. See ADR-0001 and ADR-0263 for why.
 
 ## Process
 
@@ -172,6 +173,6 @@ ADR-0051). `just changelog` previews the pending release.
 
 ## Trademark
 
-"Artemis" is an Apache Software Foundation mark. The product is Rahdar (ADR-0201, which
-superseded ADR-0001), so "Artemis" names only the broker, as nominative use. Keep the
+"Artemis" and "ActiveMQ" are Apache Software Foundation marks. The product is Rahdar (ADR-0263, which
+superseded ADR-0201), so "Artemis" and "ActiveMQ" name only the brokers, as nominative use. Keep the
 disclaimer (`NOTICE`, README, About dialog) intact.

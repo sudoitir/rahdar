@@ -16,7 +16,7 @@ used under the MIT License.
 Apache Kafka, Apache ActiveMQ and Apache ActiveMQ Artemis are trademarks
 of the Apache Software Foundation. Rahdar is an independent project. It is not
 produced by, endorsed by, or affiliated with the Apache Software Foundation.
-References to "Kafka" and "Artemis" in this project describe the brokers
+References to "Kafka", "ActiveMQ" and "Artemis" in this project describe the brokers
 that Rahdar manages, as nominative use under trademark law.
 
 RabbitMQ is a trademark of its owner. Rahdar is not affiliated with or

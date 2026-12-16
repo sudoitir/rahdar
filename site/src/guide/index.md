@@ -10,7 +10,7 @@ Most broker consoles manage **one broker at a time** and know one system. That i
 have spans nodes, clusters or systems, which it always does, because the interesting questions are "which node is
 live", "where is the depth", and "where did that message go".
 
-Rahdar is one instance across many clusters of **Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis**: one estate,
+Rahdar is one instance across many clusters of **Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis**: one estate,
 one vocabulary, one set of totals that each say how exact they are, and screens that appear only where a system
 can do the thing.
 

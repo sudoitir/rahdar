@@ -25,7 +25,7 @@ public final class Branding {
     public static final String PRODUCT_SHORT_NAME = "Rahdar";
 
     public static final String TAGLINE =
-            "Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis";
+            "Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis";
 
     /**
      * Mandatory disclaimer. Rendered in the About dialog and the docs footer.

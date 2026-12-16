@@ -8,7 +8,7 @@ export const ORDER = '48213';
 export const meta = {
   title: NAME + ': one console for Kafka, RabbitMQ and Artemis',
   description:
-    'Follow one message across Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis, and see what an open-source operations console does at every stop.',
+    'Follow one message across Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis, and see what an open-source operations console does at every stop.',
 };
 
 export const header = {
