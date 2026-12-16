@@ -3,7 +3,21 @@ import { nodeName } from './checkColumns.tsx';
 
 /** Whether a check says the cluster may be registered: nothing failed, it is new and some node answered. */
 export function checkPassed(check: ConnectionCheck): boolean {
-  return !check.failure && check.supported && !check.alreadyRegistered && check.nodes.some((n) => n.outcome === 'OK');
+  return (
+    !check.failure &&
+    check.supported &&
+    !check.alreadyRegistered &&
+    !twoServing(check) &&
+    check.nodes.some((n) => n.outcome === 'OK')
+  );
+}
+
+/**
+ * Whether the check found two nodes of one store both serving: registering that would hold two live brokers on one
+ * store, so it is refused whatever else passed.
+ */
+export function twoServing(check: ConnectionCheck): boolean {
+  return check.failure?.cause === 'two-serving' || check.nodes.filter((n) => n.serving === 'ACTIVE').length >= 2;
 }
 
 /** The nodes a check did not reach, which register the cluster degraded. */
@@ -27,6 +41,7 @@ const SYSTEM_NAMES: Record<string, string> = {
   kafka: 'Apache Kafka',
   rabbitmq: 'RabbitMQ',
   artemis: 'Apache ActiveMQ Artemis',
+  activemq: 'Apache ActiveMQ Classic',
 };
 
 /** A system's name for the check's version line. */

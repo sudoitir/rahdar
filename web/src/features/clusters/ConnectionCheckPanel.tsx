@@ -9,7 +9,7 @@ import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import type { ConnectionCheck } from './api.ts';
 import { CAUSE_WORDS, CHECK_ENDPOINT_COLUMNS, CHECK_NODE_COLUMNS } from './checkColumns.tsx';
-import { GATE_PREFIX, systemWords, unreachedNodes, untestedNodes } from './connectionCheck.ts';
+import { GATE_PREFIX, systemWords, twoServing, unreachedNodes, untestedNodes } from './connectionCheck.ts';
 
 function quorumWords(check: ConnectionCheck): string {
   const { quorum } = check;
@@ -54,6 +54,16 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
             <Text size="sm">{check.failure.message}</Text>
             <Text size="sm">{`Next: ${check.failure.next}`}</Text>
           </Stack>
+        </Notice>
+      ) : null}
+      {!check.failure && twoServing(check) ? (
+        <Notice title="Two nodes both serve this store" tone="danger">
+          {`${check.nodes
+            .filter((n) => n.serving === 'ACTIVE')
+            .map((n) => n.id)
+            .join(
+              ' and ',
+            )} both answer as the live broker. Two live brokers on one store corrupt it, so Rahdar will not register them. Stop one, then check again.`}
         </Notice>
       ) : null}
       {other ? (

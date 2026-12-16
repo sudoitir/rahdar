@@ -19,6 +19,13 @@ export const CAUSE_WORDS: Record<string, string> = {
   ADVERTISED_UNREACHABLE: 'The brokers advertise addresses Rahdar cannot reach',
   WRONG_ENDPOINT: 'A management URL does not answer as a RabbitMQ management API',
   DATA_UNREACHABLE: 'No AMQP endpoint accepts a connection',
+  'two-serving': 'Two nodes both serve this store',
+};
+
+const SERVING: Record<string, string> = {
+  ACTIVE: 'Serving',
+  STANDBY: 'Standby',
+  UNKNOWN: 'Not known whether it serves',
 };
 
 const ROLE: Record<string, string> = { PRIMARY: 'Primary', BACKUP: 'Backup', NONE: 'Standalone' };
@@ -31,7 +38,10 @@ export const nodeName = (n: CheckNode): string => (!n.artemis && /^\d+$/.test(n.
 
 /** Who the node is, in one line under its name. */
 function nodeFacts(n: CheckNode): string {
-  if (!n.artemis) return n.functions.map((f) => f.toLowerCase()).join(', ');
+  if (!n.artemis) {
+    const functions = n.functions.map((f) => f.toLowerCase()).join(', ');
+    return n.serving ? [SERVING[n.serving] ?? n.serving, functions].filter(Boolean).join(' · ') : functions;
+  }
   const role = ROLE[n.artemis.haRole] ?? n.artemis.haRole;
   return [role, n.version?.text ?? 'version unknown', `NodeID ${n.artemis.nativeNodeId ?? 'not reported'}`].join(' · ');
 }

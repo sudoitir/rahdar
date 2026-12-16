@@ -9,23 +9,9 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { useSystems, type LoadedSystem } from './api.ts';
-import { ArtemisRegistrationForm } from './ArtemisRegistrationForm.tsx';
 import classes from './Clusters.module.css';
 import { versionRangeWords } from './versionRange.ts';
-import { KafkaRegistrationForm } from './KafkaRegistrationForm.tsx';
-import { RabbitMqRegistrationForm } from './RabbitMqRegistrationForm.tsx';
-
-/** The system's connection form; one per kind of connection the drivers take. */
-function ConnectionForm({ system }: Readonly<{ system: LoadedSystem }>) {
-  switch (system.connection) {
-    case 'bootstrap':
-      return <KafkaRegistrationForm />;
-    case 'management-api':
-      return <RabbitMqRegistrationForm />;
-    default:
-      return <ArtemisRegistrationForm />;
-  }
-}
+import { RegisterClusterForm } from './registration/RegisterClusterForm.tsx';
 
 /** The system the address names, or the only loaded one when the address names none. */
 function chosenSystem(list: LoadedSystem[], chosen: string | undefined): LoadedSystem | undefined {
@@ -95,7 +81,7 @@ export function RegisterClusterPage() {
         ) : null}
         {selected ? (
           <Section title={`${selected.name} connection`} key={selected.id}>
-            <ConnectionForm system={selected} />
+            <RegisterClusterForm system={selected} />
           </Section>
         ) : null}
         {!chosen && !selected ? (
