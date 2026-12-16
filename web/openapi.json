@@ -42086,8 +42086,7 @@
           "ids" : {
             "type" : [ "array", "null" ],
             "items" : {
-              "type" : "integer",
-              "format" : "int64"
+              "type" : "string"
             }
           },
           "filter" : {

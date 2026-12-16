@@ -1,0 +1,150 @@
+package io.github.sudoitir.rahdar.system.activemq;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.openbroker.model.MetricValue;
+import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFinding;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceInput;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.BatchVerdict;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.FindingKind;
+import io.github.sudoitir.rahdar.platform.broker.TransferStaging.TransferSource;
+import io.github.sudoitir.rahdar.platform.clusters.NodeLoads;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+/** A Classic target is judged from its store and memory load, and a full store makes a run wait, not fail. */
+class ActiveMqTransferAcceptanceTest {
+
+    private static final UUID CLUSTER = UUID.fromString("00000000-0000-0000-0000-0000000000a9");
+    private static final UUID NODE = UUID.fromString("00000000-0000-0000-0000-0000000000b9");
+    private static final TransferSource QUEUE = new TransferSource("orders", "orders", "ANYCAST");
+    private static final long MB = 1024L * 1024L;
+
+    private final BrokerMessages messages = Mockito.mock(BrokerMessages.class);
+    private final NodeLoads loads = new NodeLoads();
+    private final ActiveMqTransferAcceptance acceptance = new ActiveMqTransferAcceptance(messages, loads);
+
+    private static AcceptanceInput input(Long bytes) {
+        return new AcceptanceInput(10L, bytes, false, false, true, false, false, 80);
+    }
+
+    private ActiveMqTransferAcceptance.Facts facts(
+            double storeUsed, double storeLimit, double memUsed, double memLimit) {
+        loads.record(
+                CLUSTER,
+                NODE,
+                Attributes.builder()
+                        .put(MetricKeys.NODE_STORE_USED, MetricValue.estimate(storeUsed))
+                        .put(MetricKeys.NODE_STORE_LIMIT, MetricValue.exact(storeLimit))
+                        .put(MetricKeys.NODE_MEMORY_USED, MetricValue.estimate(memUsed))
+                        .put(MetricKeys.NODE_MEMORY_LIMIT, MetricValue.exact(memLimit))
+                        .build());
+        return (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+    }
+
+    private static List<String> codes(List<AcceptanceFinding> findings, FindingKind kind) {
+        return findings.stream()
+                .filter(f -> f.kind() == kind)
+                .map(AcceptanceFinding::code)
+                .toList();
+    }
+
+    @Test
+    void aTargetWithRoomOnlyCarriesTheDuplicateWarning() {
+        var target = facts(100 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        List<AcceptanceFinding> findings = acceptance.evaluate(target, input(10 * MB), "orders", "orders");
+
+        assertThat(codes(findings, FindingKind.REFUSE)).isEmpty();
+        assertThat(codes(findings, FindingKind.WARN)).containsExactly("duplicates-possible");
+        assertThat(codes(findings, FindingKind.UNKNOWN)).isEmpty();
+    }
+
+    @Test
+    void aFullStoreRefuses() {
+        var target = facts(1000 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        assertThat(codes(acceptance.evaluate(target, input(MB), "orders", "orders"), FindingKind.REFUSE))
+                .containsExactly("store-full");
+    }
+
+    @Test
+    void aSelectionLargerThanTheRoomLeftRefuses() {
+        var target = facts(900 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        assertThat(codes(acceptance.evaluate(target, input(200 * MB), "orders", "orders"), FindingKind.REFUSE))
+                .containsExactly("capacity");
+    }
+
+    @Test
+    void aStoreNearTheThresholdWarns() {
+        var target = facts(790 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        assertThat(codes(acceptance.evaluate(target, input(20 * MB), "orders", "orders"), FindingKind.WARN))
+                .contains("store-tight");
+    }
+
+    @Test
+    void memoryNearTheThresholdWarns() {
+        var target = facts(100 * MB, 1000 * MB, 900 * MB, 1000 * MB);
+
+        assertThat(codes(acceptance.evaluate(target, input(MB), "orders", "orders"), FindingKind.WARN))
+                .contains("memory-tight");
+    }
+
+    @Test
+    void aTargetThatReportedNoLoadIsUnknownNeverPassing() {
+        var target = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        List<AcceptanceFinding> findings = acceptance.evaluate(target, input(MB), "orders", "orders");
+
+        assertThat(codes(findings, FindingKind.UNKNOWN)).containsExactlyInAnyOrder("store-unknown", "memory-unknown");
+    }
+
+    @Test
+    void aSplitPairAndTheSameQueueRefuse() {
+        var target = facts(100 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        AcceptanceInput split = new AcceptanceInput(10L, MB, false, false, true, false, true, 80);
+        assertThat(codes(acceptance.evaluate(target, split, "orders", "orders"), FindingKind.REFUSE))
+                .containsExactly("target-split-brain");
+        AcceptanceInput same = new AcceptanceInput(10L, MB, true, true, true, false, false, 80);
+        assertThat(codes(acceptance.evaluate(target, same, "orders", "orders"), FindingKind.REFUSE))
+                .containsExactly("same-subscription");
+    }
+
+    @Test
+    void aStandbyTargetWarnsBecauseTheServingNodeTakesTheMessages() {
+        var target = facts(100 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+        AcceptanceInput standby = new AcceptanceInput(10L, MB, false, false, false, false, false, 80);
+
+        assertThat(codes(acceptance.evaluate(target, standby, "orders", "orders"), FindingKind.WARN))
+                .contains("target-standby");
+    }
+
+    @Test
+    void aFullStoreMakesABatchWaitAndARoomyOneProceed() {
+        BatchVerdict full = acceptance.batch(facts(1000 * MB, 1000 * MB, 1, 10), MB, 80, "orders", "orders");
+        assertThat(full.proceed()).isFalse();
+        assertThat(full.refusal()).isNull();
+        assertThat(full.waitReason()).contains("store").contains("100%");
+
+        BatchVerdict roomy =
+                acceptance.batch(facts(100 * MB, 1000 * MB, 100 * MB, 1000 * MB), MB, 80, "orders", "orders");
+        assertThat(roomy.proceed()).isTrue();
+    }
+
+    @Test
+    void aBatchIsNotHeldAgainstTheRunForWhatCannotBeReadNow() {
+        loads.remove(CLUSTER, NODE);
+        var target = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        assertThat(acceptance.batch(target, MB, 80, "orders", "orders").proceed())
+                .isTrue();
+    }
+}

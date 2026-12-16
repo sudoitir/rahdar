@@ -13,4 +13,5 @@
 * `i.g.s.r.p.c.NodeLoads` (in Clusters)
 * `i.g.s.r.p.s.ScrapeCycle` (in Scraping)
 * `i.g.s.r.p.s.StreamSignals` (in Scraping)
+* `i.g.s.r.p.b.BrokerMessages` (in Broker connectivity)
 |===
