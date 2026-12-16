@@ -143,6 +143,9 @@ class ActiveMqRegistrar implements ClusterRegistrar {
     private Checked found(ActiveMqConnection connection, List<Asked> asked) {
         List<NodeReach> rows = new ArrayList<>();
         List<DiscoveredNode> declared = new ArrayList<>();
+        String pairKey = ActiveMqPairKey.of(
+                ActiveMqPairKey.GROUP,
+                connection.nodes().stream().map(ActiveMqNode::openwireUrl).toList());
         List<String> serving = new ArrayList<>();
         String lowest = null;
         Asked first = null;
@@ -150,7 +153,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         for (Asked each : asked) {
             NodeDescription description = each.description();
             rows.add(reach(each, description));
-            declared.add(discovered(each.declared()));
+            declared.add(discovered(each.declared(), pairKey));
             if (description == null) {
                 continue;
             }
@@ -215,11 +218,8 @@ class ActiveMqRegistrar implements ClusterRegistrar {
 
     /** The cluster's own id: ActiveMQ Classic reports none, so it is the declared OpenWire addresses, sorted. */
     private static String identityOf(ActiveMqConnection connection) {
-        return connection.nodes().stream()
-                .map(n -> n.openwireUrl().strip().toLowerCase(Locale.ROOT))
-                .sorted()
-                .reduce((a, b) -> a + "," + b)
-                .orElse(null);
+        return ActiveMqPairKey.addresses(
+                connection.nodes().stream().map(ActiveMqNode::openwireUrl).toList());
     }
 
     private NodeReach reach(Asked asked, NodeDescription description) {
@@ -255,8 +255,9 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         return description.membership().serving();
     }
 
-    private static DiscoveredNode discovered(ActiveMqNode node) {
-        return new DiscoveredNode(node.name(), node.name(), endpoints(node));
+    /** A node is stored under the pair's key, which every scrape of the pair keeps, so the claim made here stands. */
+    private static DiscoveredNode discovered(ActiveMqNode node, String pairKey) {
+        return new DiscoveredNode(pairKey, node.name(), endpoints(node));
     }
 
     private static NodeSpec specOf(ActiveMqNode node) {

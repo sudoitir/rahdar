@@ -108,10 +108,12 @@ public class BrokerMessages {
                             Scope.node(node),
                             new BrowseRequest(at, size, filter(c, filter), MAX_BODY_BYTES));
             Within<BrowsedMessage> kept = within(result.messages(), BrowsedMessages::of);
+            BrowseBound bound = BrowseBound.of(result);
             return switch (result.total().count()) {
-                case Count.Exact(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated());
-                case Count.Estimate(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated());
-                case Count.Unavailable(var u) -> new BrowsePage(kept.items(), null, u, kept.truncated());
+                case Count.Exact(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated()).withBound(bound);
+                case Count.Estimate(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated()).withBound(bound);
+                case Count.Unavailable(var u) ->
+                    new BrowsePage(kept.items(), null, u, kept.truncated()).withBound(bound);
             };
         });
     }

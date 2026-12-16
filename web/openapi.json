@@ -50850,6 +50850,20 @@
           }
         }
       },
+      "BrowseBoundView" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "What ended the page and how far it reached."
+          },
+          "remedy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The broker setting that widens the limit; null when there is none."
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "HeaderView" : {
         "type" : "object",
         "properties" : {
@@ -50979,6 +50993,14 @@
               "type" : "null"
             } ],
             "description" : "What a filtered log page read to find its matches. Null when no filter was given."
+          },
+          "bound" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BrowseBoundView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Set when the broker bounded the page: it shows a window of the queue's first messages and more remain past it. Null when the broker put no limit on the page."
           }
         },
         "required" : [ "data", "filterDialect", "hasNext", "page", "pageSize", "truncated" ]

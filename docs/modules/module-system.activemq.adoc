@@ -2,8 +2,14 @@
 |===
 |Base package
 |`io.github.sudoitir.rahdar.system.activemq`
+|Spring components
+|* `i.g.s.r.s.a.ActiveMqTopologyGraph`
 |Bean references
 |* `i.g.s.r.p.b.ConnectionSettingsSource` (in Broker connectivity)
 * `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
 * `i.g.s.r.p.b.NodeDirectory` (in Broker connectivity)
+* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+* `i.g.s.r.p.c.NodeStateRecorder` (in Clusters)
+* `i.g.s.r.p.s.ScrapeCycle` (in Scraping)
+* `i.g.s.r.p.s.StreamSignals` (in Scraping)
 |===

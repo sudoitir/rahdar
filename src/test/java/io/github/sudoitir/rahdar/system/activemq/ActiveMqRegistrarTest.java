@@ -121,11 +121,14 @@ class ActiveMqRegistrarTest {
 
         assertThat(checked.passed()).isTrue();
         assertThat(checked.nodes())
-                .extracting(ClusterRegistrar.DiscoveredNode::nativeId)
+                .extracting(ClusterRegistrar.DiscoveredNode::name)
                 .containsExactly("a", "b");
         assertThat(checked.view().nodes()).extracting(NodeReach::outcome).containsExactly("OK", "OK");
         assertThat(checked.view().nodes().get(1).message()).contains("standby");
         assertThat(checked.view().clusterId()).isEqualTo("tcp://a:61616,tcp://b:61616");
+        assertThat(checked.nodes())
+                .extracting(ClusterRegistrar.DiscoveredNode::nativeId)
+                .containsOnly("shared-store@tcp://a:61616,tcp://b:61616");
         assertThat(checked.nodes().getFirst().endpoints())
                 .extracting(e -> e.plane() + ":" + e.protocol())
                 .containsExactly("MANAGEMENT:" + ActiveMqOptions.JOLOKIA, "DATA:" + ActiveMqOptions.OPENWIRE);
@@ -153,7 +156,7 @@ class ActiveMqRegistrarTest {
 
         assertThat(checked.passed()).isTrue();
         assertThat(checked.nodes())
-                .extracting(ClusterRegistrar.DiscoveredNode::nativeId)
+                .extracting(ClusterRegistrar.DiscoveredNode::name)
                 .containsExactly("a", "b");
         NodeReach down = checked.view().nodes().get(1);
         assertThat(down.outcome()).isEqualTo("UNREACHABLE");

@@ -38,6 +38,18 @@ public class NodeStateRecorder {
      */
     @Transactional
     public void applyTierA(UUID nodeId, NodeDescription ha, long cycle) {
+        applyTierA(nodeId, ha, cycle, ha.nativeId().isEmpty() ? null : ha.nativeId());
+    }
+
+    /**
+     * As above for a system whose nodes form a pair that no node id names (ActiveMQ Classic's shared-store group):
+     * every node of the pair is stored under {@code pairKey}, so the evaluator groups the pair as one logical node and
+     * two live nodes in it are a split brain, as in an Artemis pair.
+     *
+     * @param pairKey the key the pair's nodes share, or null to keep the node's stored id
+     */
+    @Transactional
+    public void applyTierA(UUID nodeId, NodeDescription ha, long cycle, String pairKey) {
         nodes.findById(nodeId).ifPresent(node -> {
             String nodeIdBefore = node.getNativeNodeId();
             // A node that reports serving rather than started (a Kafka broker) is started while it serves.
@@ -59,7 +71,7 @@ public class NodeStateRecorder {
                             haDesignation,
                             ha.membership().inSync().orElse(null),
                             ha.version().orElse(null),
-                            ha.nativeId().isEmpty() ? null : ha.nativeId()),
+                            pairKey),
                     cycle,
                     Instant.now());
             if (!Objects.equals(nodeIdBefore, node.getNativeNodeId())) {
