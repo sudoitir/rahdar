@@ -76,7 +76,7 @@ Artemis run uses the existing runner, estimate (`QueueSize`, exact) and per-mess
 - `PATCH /api/v1/clusters/{id}/connection` takes the matching `ActiveMqConnectionUpdate` (an empty password keeps the
   stored one).
 - Any endpoint refused: problem `endpoint-refused` (422), properties `field` (such as `nodes[0].jolokiaUrl`) and
-  `rule` (`link-local|unspecified|denied-range|denied-host`).
+  `rule` (`link-local|unspecified|denied-range|denied-host|unparseable|unresolvable`).
 - Message ids: every `messageId` and `ids[]` in the message, bulk and transfer APIs and MCP tools is a string.
 - Permissions: unchanged (`clusters:write` registers; message verbs keep theirs).
 

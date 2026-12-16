@@ -91,8 +91,11 @@ class EndpointPolicyTest {
         assertThat(policy(deny, unreachable).inspect("tcp://DB.Internal:61616"))
                 .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("denied-host"));
         assertThat(policy(deny, unreachable).inspect("db1.example.org:9092")).isPresent();
-        assertThat(policy(deny, unreachable).inspect("db10.example.org:9092")).isEmpty();
-        assertThat(policy(deny, unreachable).inspect("internal:9092")).isEmpty();
+        // Not denied by a pattern, so they go on to be resolved, and this resolver knows no name.
+        assertThat(policy(deny, unreachable).inspect("db10.example.org:9092"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("unresolvable"));
+        assertThat(policy(deny, unreachable).inspect("internal:9092"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("unresolvable"));
     }
 
     @Test
@@ -111,11 +114,35 @@ class EndpointPolicyTest {
     }
 
     @Test
-    void aNameThatDoesNotResolveIsLeftToTheConnection() {
+    void aNameThatDoesNotResolveIsRefused() {
         Resolver none = host -> {
             throw new UnknownHostException(host);
         };
-        assertThat(policy(DEFAULT, none).inspect("tcp://nowhere.invalid:61616")).isEmpty();
+        assertThat(policy(DEFAULT, none).inspect("tcp://nowhere.invalid:61616")).hasValueSatisfying(refusal -> {
+            assertThat(refusal.rule()).isEqualTo("unresolvable");
+            assertThat(refusal.host()).isEqualTo("nowhere.invalid");
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "http://169.254.169.254#x/api/jolokia, link-local",
+        "http://user@169.254.169.254:8161/, link-local",
+        "http://a@b@169.254.169.254/, unparseable",
+        "http:///path, unparseable",
+        "tcp://:61616, unparseable",
+        "http://[fe80::1/, unparseable",
+    })
+    void theHostIsReadAsAUriReadsItAndAnUnreadableOneIsRefused(String endpoint, String rule) {
+        assertThat(policy(DEFAULT, LITERAL).inspect(endpoint))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo(rule));
+    }
+
+    @Test
+    void aHostNameWithAnUnderscoreIsStillRead() {
+        assertThat(policy(DEFAULT, host -> List.of(InetAddress.getByName("10.0.0.9")))
+                        .inspect("tcp://my_broker:61616"))
+                .isEmpty();
     }
 
     @Test

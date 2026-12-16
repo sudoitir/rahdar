@@ -319,7 +319,7 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
-    "description" : "Rahdar does not connect to this address: it is link-local or unspecified, in a denied range, or its host is denied. The problem names the field and the rule (link-local, unspecified, denied-range or denied-host). An administrator can change the ranges and host patterns in the installation settings.",
+    "description" : "Rahdar does not connect to this address: it is link-local or unspecified, in a denied range, its host is denied, it cannot be read, or its host does not resolve. The problem names the field and the rule (link-local, unspecified, denied-range, denied-host, unparseable or unresolvable). An administrator can change the ranges and host patterns in the installation settings.",
     "module" : "platform.broker",
     "slug" : "endpoint-refused",
     "statuses" : [ 422 ],

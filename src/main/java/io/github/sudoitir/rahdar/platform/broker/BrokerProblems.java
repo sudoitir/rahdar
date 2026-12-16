@@ -14,7 +14,7 @@ public final class BrokerProblems {
     public static final ProblemType ENDPOINT_REFUSED = ProblemType.define(
             "endpoint-refused",
             "Broker address refused by the endpoint policy",
-            "Rahdar does not connect to this address: it is link-local or unspecified, in a denied range, or its host is denied. The problem names the field and the rule (link-local, unspecified, denied-range or denied-host). An administrator can change the ranges and host patterns in the installation settings.",
+            "Rahdar does not connect to this address: it is link-local or unspecified, in a denied range, its host is denied, it cannot be read, or its host does not resolve. The problem names the field and the rule (link-local, unspecified, denied-range, denied-host, unparseable or unresolvable). An administrator can change the ranges and host patterns in the installation settings.",
             UNPROCESSABLE_ENTITY);
 
     public static final ProblemType BROKER_UNREACHABLE = ProblemType.define(

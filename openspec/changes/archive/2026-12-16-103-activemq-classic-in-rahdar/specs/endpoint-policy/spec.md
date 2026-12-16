@@ -2,7 +2,7 @@
 
 ### Requirement: Rahdar connects only to addresses the endpoint policy allows
 
-The system SHALL check every broker address before it connects to it, and SHALL refuse an address whose host resolves to a link-local or unspecified address unless an allowed range covers it, or to an address in a denied range, or whose host matches a denied pattern.
+The system SHALL check every broker address before it connects to it, and SHALL refuse an address whose host resolves to a link-local or unspecified address unless an allowed range covers it, or to an address in a denied range, or whose host matches a denied pattern, and SHALL refuse an address it cannot read and a host that does not resolve.
 
 #### Scenario: A cloud metadata address is refused
 
@@ -18,6 +18,11 @@ The system SHALL check every broker address before it connects to it, and SHALL 
 
 - **WHEN** the installation denies `*.internal` and an operator registers `tcp://db.internal:61616`
 - **THEN** registration is refused with the rule `denied-host`
+
+#### Scenario: A host that cannot be resolved is refused
+
+- **WHEN** an operator checks a connection whose host does not resolve, or whose address cannot be read
+- **THEN** the check fails with the problem `endpoint-refused`, naming the field and the rule `unresolvable` or `unparseable`, and nothing is contacted
 
 #### Scenario: A name that resolves differently later
 

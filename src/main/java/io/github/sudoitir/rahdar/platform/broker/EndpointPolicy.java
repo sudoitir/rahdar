@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.platform.broker;
 
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import java.net.InetAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,9 +36,11 @@ public class EndpointPolicy {
     public static final String RULE_UNSPECIFIED = "unspecified";
     public static final String RULE_DENIED_RANGE = "denied-range";
     public static final String RULE_DENIED_HOST = "denied-host";
+    public static final String RULE_UNPARSEABLE = "unparseable";
+    public static final String RULE_UNRESOLVABLE = "unresolvable";
 
-    private static final Pattern URL_HOST =
-            Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@?,)\\s]*@)?(\\[[^\\]]+\\]|[^/:?,)\\s]+)");
+    /** A host name with a character a URI host forbids (an underscore, as docker names have), and an optional port. */
+    private static final Pattern PLAIN_AUTHORITY = Pattern.compile("([A-Za-z0-9_.-]+)(?::\\d+)?");
 
     /** The lists as configured. */
     public record Rules(List<String> denyCidrs, List<String> allowCidrs, List<String> denyHosts) {}
@@ -77,15 +81,25 @@ public class EndpointPolicy {
 
     /**
      * Checks a URL ({@code http://host:8161/path}, {@code failover:(tcp://a:1,tcp://b:2)}), or a {@code host:port}
-     * or bare host. Every host in it is checked; the first refusal is returned. A host that does not resolve is
-     * not refused here: connecting to it fails by itself.
+     * or bare host. Every host in it is checked; the first refusal is returned. An address that cannot be read, and a
+     * host that does not resolve, are refused too: an address Rahdar cannot place is not one it may connect to.
      */
     public Optional<Refusal> inspect(String endpoint) {
         if (endpoint == null || endpoint.isBlank()) {
             return Optional.empty();
         }
         Rules current = rules.get();
-        for (String host : hostsOf(endpoint)) {
+        List<String> hosts;
+        try {
+            hosts = hostsOf(endpoint);
+        } catch (IllegalArgumentException e) {
+            return Optional.of(new Refusal(
+                    RULE_UNPARSEABLE,
+                    null,
+                    null,
+                    e.getMessage() + " Rahdar does not connect to an address it cannot read."));
+        }
+        for (String host : hosts) {
             Optional<Refusal> refusal = inspectHost(host, current);
             if (refusal.isPresent()) {
                 return refusal;
@@ -108,7 +122,11 @@ public class EndpointPolicy {
         try {
             addresses = resolver.resolve(host);
         } catch (UnknownHostException e) {
-            return Optional.empty();
+            return Optional.of(new Refusal(
+                    RULE_UNRESOLVABLE,
+                    host,
+                    null,
+                    "The host " + host + " does not resolve, so Rahdar cannot tell where it would connect."));
         }
         for (InetAddress address : addresses) {
             byte[] bytes = normalised(address);
@@ -136,31 +154,45 @@ public class EndpointPolicy {
         return Optional.empty();
     }
 
-    /** The hosts an endpoint text names. */
+    /**
+     * The hosts an endpoint text names: a URL, a {@code host:port}, or a composite such as
+     * {@code failover:(tcp://a:1,tcp://b:2)?x=y}, whose URLs are each taken in turn.
+     *
+     * @throws IllegalArgumentException when an endpoint has no host that can be read
+     */
     static List<String> hostsOf(String endpoint) {
-        List<String> hosts = new ArrayList<>();
-        Matcher m = URL_HOST.matcher(endpoint);
-        while (m.find()) {
-            hosts.add(unbracketed(m.group(1)));
+        String text = endpoint.trim();
+        int open = text.indexOf('(');
+        int close = text.lastIndexOf(')');
+        List<String> parts = new ArrayList<>();
+        if (open >= 0 && close > open) {
+            parts.addAll(Arrays.asList(text.substring(open + 1, close).split(",")));
+        } else {
+            parts.add(text);
         }
-        if (hosts.isEmpty()) {
-            hosts.add(plainHost(endpoint.trim()));
+        List<String> hosts = new ArrayList<>();
+        for (String part : parts) {
+            hosts.add(hostOf(part.trim()));
         }
         return hosts;
     }
 
-    private static String plainHost(String text) {
-        if (text.startsWith("[")) {
-            int end = text.indexOf(']');
-            return end > 0 ? text.substring(1, end) : text;
+    private static String hostOf(String endpoint) {
+        String url = endpoint.contains("://") ? endpoint : "tcp://" + endpoint;
+        try {
+            URI uri = new URI(url);
+            String host = uri.getHost();
+            if (host == null && uri.getRawAuthority() != null) {
+                Matcher plain = PLAIN_AUTHORITY.matcher(uri.getRawAuthority());
+                host = plain.matches() ? plain.group(1) : null;
+            }
+            if (host == null || host.isBlank()) {
+                throw new IllegalArgumentException("'" + endpoint + "' has no host that can be read.");
+            }
+            return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("'" + endpoint + "' is not an address that can be read.", e);
         }
-        int colon = text.indexOf(':');
-        boolean singleColon = colon >= 0 && colon == text.lastIndexOf(':');
-        return singleColon ? text.substring(0, colon) : text;
-    }
-
-    private static String unbracketed(String host) {
-        return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
     }
 
     private static String specialRule(byte[] a) {
