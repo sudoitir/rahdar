@@ -32,4 +32,4 @@
 ## 7. Documents
 
 - [x] 7.1 ADR-0261, ADR-0262, ADR-0263 (supersedes 0201); `NOTICE`; `CLAUDE.md`; README and About trademark lines
-- [ ] 7.2 Docs page for registering ActiveMQ Classic; glossary terms
+- [x] 7.2 Docs page for registering ActiveMQ Classic; glossary terms
