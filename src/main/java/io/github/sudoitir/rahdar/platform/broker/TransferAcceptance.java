@@ -23,6 +23,11 @@ public interface TransferAcceptance extends SystemExtension {
         /** The queue's persistent size in bytes. */
         Long persistentSize();
 
+        /** Whether {@link #persistentSize} is an estimate rather than the broker's own figure. */
+        default boolean persistentSizeIsEstimate() {
+            return false;
+        }
+
         /** How many messages the broker looks at to count a filter. */
         int filterCountLimit();
     }

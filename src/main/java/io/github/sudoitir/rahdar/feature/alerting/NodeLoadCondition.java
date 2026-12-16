@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * A node near the limit of its memory, store or temporary store: {@code used / limit} of the latest scrape, as a
- * fraction, per node ({@code node:<id>}). A node that reports no limit, or no use, is outside the universe: the measure
- * is unavailable for it, so the rule neither fires nor resolves on a figure that is not there.
+ * fraction, per node ({@code node:<id>}). A node that reports no limit, or no use, or that did not answer its last scrape, is
+ * unknown with the reason: the rule neither fires nor resolves on a figure that is not there.
  */
 @Component
 @Order(25)
@@ -61,15 +61,23 @@ class NodeLoadCondition implements AlertCondition {
         }
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
-        loads.latest(clusterId)
-                .forEach((node, attributes) -> fraction(attributes, measure).ifPresent(used -> {
-                    String subject = "node:" + node;
-                    universe.add(subject);
-                    if (Comparators.test(rule.comparator(), used, rule.threshold())) {
-                        active.put(subject, used);
-                    }
-                }));
-        return new Evaluation(Set.copyOf(universe), Map.copyOf(active));
+        Map<String, String> unknown = new HashMap<>();
+        loads.latest(clusterId).forEach((node, load) -> {
+            String subject = "node:" + node;
+            Optional<Double> used = fraction(load.attributes(), measure);
+            if (!load.answering()) {
+                unknown.put(subject, "The node did not answer on its last scrape, so its load is not known now.");
+            } else if (used.isEmpty()) {
+                unknown.put(
+                        subject, "The node reports no limit for " + rule.metric() + ", so the measure is unavailable.");
+            } else {
+                universe.add(subject);
+                if (Comparators.test(rule.comparator(), used.get(), rule.threshold())) {
+                    active.put(subject, used.get());
+                }
+            }
+        });
+        return new Evaluation(Set.copyOf(universe), Map.copyOf(active), Map.copyOf(unknown));
     }
 
     /** Used over limit, or empty when the node reported no limit (zero or less is none) or no use. */

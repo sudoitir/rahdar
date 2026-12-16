@@ -28,6 +28,7 @@ import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.Shard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BulkResult;
@@ -139,26 +140,63 @@ class ActiveMqTransferStagingTest {
                 .hasMessage("refused");
     }
 
-    @Test
-    void aFilteredSelectionIsReadAsIdsFrozenAtT0ThenMoved() {
-        moves();
+    private void classicDialect() {
         ClusterConnection c = mock(ClusterConnection.class);
         BrokerSystem system = mock(BrokerSystem.class);
         when(gateway.cluster(CLUSTER)).thenReturn(c);
         when(c.system()).thenReturn(system);
         when(system.filterDialects()).thenReturn(List.of("activemq.selector"));
-        when(messages.ids(eq(CLUSTER), eq(NODE), eq("orders"), any(), eq(50))).thenReturn(new LinkedHashSet<>(ids(50)));
-        when(messages.byIds(eq(CLUSTER), eq(NODE), eq("orders"), anyList(), any(MessageAction.class)))
-                .thenReturn(BulkOutcome.of(50));
+    }
+
+    @Test
+    void aFilterWhoseMatchesSitPastTheBrowseWindowIsMovedByTheBrokerNotByIds() {
+        moves();
+        classicDialect();
+        when(messages.byFilter(eq(CLUSTER), eq(NODE), eq("orders"), any(MessageFilter.class), any(MessageAction.class)))
+                .thenReturn(BulkOutcome.of(5_000));
 
         long moved = staging.moveSelected(CLUSTER, NODE, SOURCE, "region = 'eu'", T0, 50, STAGING);
 
-        ArgumentCaptor<Optional<MessageFilter>> filter = ArgumentCaptor.forClass(Optional.class);
-        verify(messages).ids(eq(CLUSTER), eq(NODE), eq("orders"), filter.capture(), eq(50));
+        assertThat(moved).isEqualTo(5_000);
+        ArgumentCaptor<MessageFilter> filter = ArgumentCaptor.forClass(MessageFilter.class);
+        verify(messages)
+                .byFilter(
+                        eq(CLUSTER),
+                        eq(NODE),
+                        eq("orders"),
+                        filter.capture(),
+                        eq(new MessageAction.Move(queue(STAGING))));
         assertThat(filter.getValue())
-                .contains(new MessageFilter(
+                .isEqualTo(new MessageFilter(
                         "activemq.selector", "(region = 'eu') AND JMSTimestamp <= " + T0.toEpochMilli()));
-        assertThat(moved).isEqualTo(50);
+        verify(messages, never()).ids(any(), any(), any(), any(), anyInt());
+        verify(messages, never()).byIds(any(), any(), any(), anyList(), any(MessageAction.class));
+    }
+
+    @Test
+    void aWholeQueueDeeperThanTheWindowIsMovedInOneCallAndTheNextFindsNothing() {
+        moves();
+        classicDialect();
+        when(messages.byFilter(eq(CLUSTER), eq(NODE), eq("orders"), any(MessageFilter.class), any(MessageAction.class)))
+                .thenReturn(BulkOutcome.of(100_000))
+                .thenReturn(BulkOutcome.of(0));
+
+        assertThat(staging.movesWholeSelection()).isTrue();
+        assertThat(staging.moveSelected(CLUSTER, NODE, SOURCE, "", T0, 400, STAGING))
+                .isEqualTo(100_000);
+        assertThat(staging.moveSelected(CLUSTER, NODE, SOURCE, "", T0, 400, STAGING))
+                .isZero();
+        ArgumentCaptor<MessageFilter> filter = ArgumentCaptor.forClass(MessageFilter.class);
+        verify(messages, times(2)).byFilter(any(), any(), any(), filter.capture(), any(MessageAction.class));
+        assertThat(filter.getValue().expression()).isEqualTo("JMSTimestamp <= " + T0.toEpochMilli());
+    }
+
+    @Test
+    void aCountTheBrowseCannotMakeOnADeepQueueLeavesNothingToCount() {
+        when(messages.count(eq(CLUSTER), eq(NODE), eq("orders"), any()))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.BAD_RESPONSE, "unavailable"));
+
+        assertThat(staging.countSelected(CLUSTER, NODE, SOURCE, "a = 1", T0)).isZero();
     }
 
     @Test

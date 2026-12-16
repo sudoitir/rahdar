@@ -15,6 +15,7 @@ import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
@@ -151,17 +152,36 @@ class ActiveMqTransferStaging implements TransferStaging {
         return moveInBatches(clusterId, nodeId, from.name(), ids, toQueue);
     }
 
+    /**
+     * Moves every message the frozen selector matches, whatever {@code max} says: Classic's move-matching takes no
+     * maximum and walks the whole queue on the broker, so the selection never depends on how far a browse reaches.
+     * The run reads a call that moved nothing as the end of the selection.
+     */
     @Override
     public long moveSelected(
             UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0, int max, String toQueue) {
-        Optional<MessageFilter> frozen = frozen(clusterId, filter, t0);
-        List<String> ids = List.copyOf(messages.ids(clusterId, nodeId, from.name(), frozen, max));
-        return moveInBatches(clusterId, nodeId, from.name(), ids, toQueue).affected();
+        MessageFilter frozen = frozen(clusterId, filter, t0).orElseThrow();
+        MessageAction.Move move = new MessageAction.Move(messages.queueId(clusterId, toQueue));
+        return messages.byFilter(clusterId, nodeId, from.name(), frozen, move).done();
     }
 
     @Override
+    public boolean movesWholeSelection() {
+        return true;
+    }
+
+    /**
+     * How many messages the frozen selector matches. The run asks it only after a move-matching that found nothing
+     * more, so a depth the browse cannot count (a window shorter than the queue) leaves nothing to count: none match.
+     * The preview asks only for a queue no deeper than the window.
+     */
+    @Override
     public long countSelected(UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0) {
-        return messages.count(clusterId, nodeId, from.name(), frozenExpression(filter, t0));
+        try {
+            return messages.count(clusterId, nodeId, from.name(), frozenExpression(filter, t0));
+        } catch (BrokerConnectionException _) {
+            return 0;
+        }
     }
 
     /**

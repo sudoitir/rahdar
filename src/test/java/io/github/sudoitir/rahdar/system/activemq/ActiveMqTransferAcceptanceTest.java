@@ -6,13 +6,18 @@ import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
+import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFinding;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceInput;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.BatchVerdict;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.FindingKind;
 import io.github.sudoitir.rahdar.platform.broker.TransferStaging.TransferSource;
 import io.github.sudoitir.rahdar.platform.clusters.NodeLoads;
+import io.github.sudoitir.rahdar.platform.clusters.NodeLoads.NodeLoad;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -26,7 +31,7 @@ class ActiveMqTransferAcceptanceTest {
     private static final long MB = 1024L * 1024L;
 
     private final BrokerMessages messages = Mockito.mock(BrokerMessages.class);
-    private final NodeLoads loads = new NodeLoads();
+    private final NodeLoads loads = Mockito.mock(NodeLoads.class);
     private final ActiveMqTransferAcceptance acceptance = new ActiveMqTransferAcceptance(messages, loads);
 
     private static AcceptanceInput input(Long bytes) {
@@ -35,15 +40,13 @@ class ActiveMqTransferAcceptanceTest {
 
     private ActiveMqTransferAcceptance.Facts facts(
             double storeUsed, double storeLimit, double memUsed, double memLimit) {
-        loads.record(
-                CLUSTER,
-                NODE,
-                Attributes.builder()
-                        .put(MetricKeys.NODE_STORE_USED, MetricValue.estimate(storeUsed))
-                        .put(MetricKeys.NODE_STORE_LIMIT, MetricValue.exact(storeLimit))
-                        .put(MetricKeys.NODE_MEMORY_USED, MetricValue.estimate(memUsed))
-                        .put(MetricKeys.NODE_MEMORY_LIMIT, MetricValue.exact(memLimit))
-                        .build());
+        Attributes attributes = Attributes.builder()
+                .put(MetricKeys.NODE_STORE_USED, MetricValue.estimate(storeUsed))
+                .put(MetricKeys.NODE_STORE_LIMIT, MetricValue.exact(storeLimit))
+                .put(MetricKeys.NODE_MEMORY_USED, MetricValue.estimate(memUsed))
+                .put(MetricKeys.NODE_MEMORY_LIMIT, MetricValue.exact(memLimit))
+                .build();
+        Mockito.when(loads.latest(CLUSTER)).thenReturn(Map.of(NODE, new NodeLoad(attributes, true, Instant.now())));
         return (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
     }
 
@@ -141,10 +144,37 @@ class ActiveMqTransferAcceptanceTest {
 
     @Test
     void aBatchIsNotHeldAgainstTheRunForWhatCannotBeReadNow() {
-        loads.remove(CLUSTER, NODE);
+        Mockito.when(loads.latest(CLUSTER)).thenReturn(Map.of());
         var target = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
 
         assertThat(acceptance.batch(target, MB, 80, "orders", "orders").proceed())
                 .isTrue();
+    }
+
+    @Test
+    void theSourceQueueSizeIsTheMeanOfASampleTimesTheDepthAndIsMarkedAnEstimate() {
+        BrowsedMessage small = Mockito.mock(BrowsedMessage.class);
+        BrowsedMessage large = Mockito.mock(BrowsedMessage.class);
+        Mockito.when(small.size()).thenReturn(100L);
+        Mockito.when(large.size()).thenReturn(300L);
+        Mockito.when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(1000L);
+        Mockito.when(messages.browse(CLUSTER, NODE, "orders", 1, ActiveMqTransferAcceptance.SAMPLE, null))
+                .thenReturn(new BrowsePage(List.of(small, large), 1000L));
+
+        var facts = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        assertThat(facts.messageCount()).isEqualTo(1000L);
+        assertThat(facts.persistentSize()).isEqualTo(200_000L);
+        assertThat(facts.persistentSizeIsEstimate()).isTrue();
+    }
+
+    @Test
+    void anEmptyQueueHasNoSizeToEstimate() {
+        Mockito.when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(0L);
+
+        var facts = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        assertThat(facts.persistentSize()).isNull();
+        assertThat(facts.persistentSizeIsEstimate()).isFalse();
     }
 }

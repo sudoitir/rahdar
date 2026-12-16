@@ -139,6 +139,8 @@ public class AlertEvaluator {
             bySubject.put(s.getSubjectKey(), s);
         }
 
+        // A subject that cannot be judged this tick keeps its state: it neither fires nor resolves.
+        evaluation.unknown().keySet().forEach(bySubject::remove);
         List<Transition> transitions = new ArrayList<>();
         for (String subject : evaluation.universe()) {
             AlertStateEntity state = bySubject.remove(subject);

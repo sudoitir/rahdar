@@ -47,6 +47,15 @@ public interface TransferStaging extends SystemExtension {
     BulkResult moveIds(UUID clusterId, UUID nodeId, TransferSource from, List<String> ids, String toQueue);
 
     /**
+     * Whether {@link #moveSelected} moves every matching message in one call, whatever {@code max} says, because the
+     * system cannot bound a move by count (ActiveMQ Classic's move-matching). A run then reads a move that found
+     * nothing as the end of the selection, and does not pace a move that has already happened.
+     */
+    default boolean movesWholeSelection() {
+        return false;
+    }
+
+    /**
      * Move up to {@code max} of the messages that match a filter, as the filter reads at {@code t0}, to
      * another queue on the node; how many moved.
      */

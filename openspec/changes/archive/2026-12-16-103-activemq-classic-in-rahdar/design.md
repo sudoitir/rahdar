@@ -56,16 +56,22 @@ private ranges where most brokers live. Limit: the driver resolves again itself,
 window rather than closing it.
 
 ### D6. Alerts
-`platform/clusters/NodeLoads` keeps the latest node load attributes from each scrape (in memory: scrape and
-evaluation run on the same duty owner; a restart refills it on the next scrape). `feature/alerting/NodeLoadCondition`
+`platform/clusters/NodeLoads` keeps the latest node load (the numeric node measures) on the node's own row, in two nullable `broker_node` columns, so every replica reads the same figures whichever one scraped and whichever one holds the evaluation lock. A node that stops answering keeps its last load, flagged as not answering. `feature/alerting/NodeLoadCondition`
 measures `used / limit` for `openbroker.node.memory`, `openbroker.node.store` and `activemq.node.temp_store`,
 subject `node:<id>`. `SystemRules` becomes a per-system map; `BuiltinAlertRules` seeds for Classic: Split-brain
-(critical), Node down, and Store, Memory and Temp store near limit (warning at 0.8 for 5 minutes).
+(critical), Node down, and Store, Memory and Temp store near limit (warning at 0.8 for 5 minutes). A condition may
+return subjects it cannot judge this tick (`Evaluation.unknown`, each with a reason): the evaluator keeps their state, so
+a full node that stops answering keeps firing and a node that reports no limit is unknown with the reason, not absent.
 
 ### D7. Transfer
-`ActiveMqTransferStaging` stages through the driver (move by id in batches into a staging queue on the source
-node); `ActiveMqTransferAcceptance` answers for a Classic target from the store and memory load. A Classic to
-Artemis run uses the existing runner, estimate (`QueueSize`, exact) and per-message result.
+`ActiveMqTransferStaging` stages through the driver by the broker's own move-matching, with the selector bounded by
+`JMSTimestamp <= t0`, because a Classic browse stops at `maxBrowsePageSize` and a selection must never depend on how far
+a browse reaches; a call that moves nothing is the end of the selection (`TransferStaging.movesWholeSelection` tells
+the run the move cannot be bounded by count, so it does not pace it). Moves by id stay in batches of 200. The staging
+queue's depth is exact (`QueueSize`). `ActiveMqTransferAcceptance` answers for a Classic target from the store and
+memory load, and estimates a Classic source's bytes as the mean size of a sample of its first messages times its exact
+depth, which the preview says is an estimate (`size-estimate`). A Classic to Artemis run uses the existing runner and
+per-message result.
 
 ## API contract
 

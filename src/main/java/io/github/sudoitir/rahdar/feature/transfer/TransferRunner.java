@@ -432,7 +432,9 @@ class TransferRunner {
                 }
                 return completed(s);
             }
-            pace(started, moved);
+            if (!nodes.staging(source).movesWholeSelection()) {
+                pace(started, moved);
+            }
         }
     }
 
