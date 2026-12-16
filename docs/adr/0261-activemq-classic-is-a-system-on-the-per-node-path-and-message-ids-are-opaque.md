@@ -19,8 +19,11 @@ neutrally, but it held a message position as a `long`. Classic's message id is a
    node), through a `ClusterRegistrar`, and runs on the per-node queue path like Artemis.
 2. A message id is an opaque string through the platform, every feature, the HTTP API, MCP and the web. A module
    that needs an Artemis number (`sql`, `rr`) parses it at its own edge.
-3. `transfer_copied` gains `message_ref text` (expand). The code writes both columns and reads `message_ref`,
-   falling back to `message_id`; a later release contracts `message_id`.
+3. `transfer_copied` gains `message_ref text` (expand only; the primary key stays). `message_id` keeps the number,
+   or a 64-bit hash of a non-numeric id (the first 8 bytes of its SHA-256); `message_ref` holds the id. A read
+   uses `message_ref`, falling back to `message_id`, and a write that hits an existing key checks that the row holds
+   the same id, so a hash collision stops the run instead of skipping a message. A later release makes
+   `(run_id, message_ref)` the key and drops `message_id`.
 4. The pair is keyed from the driver's group, so `HaStateEvaluator` judges a Classic pair as an Artemis one: two
    serving nodes are the critical split-brain state. The topology is the neutral graph view.
 5. Classic provides transfer staging and acceptance, so a Classic queue drains into an Artemis queue on the same

@@ -165,6 +165,37 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theLedgerKeepsIdsThatAreNotNumbersAndReadsRowsWrittenBeforeTheTextColumn() {
+        UUID runId = preview(TransferMode.COPY, "orders").getId();
+        String classic = "ID:host-1234-1:1:1:1:7";
+        jdbc.update("INSERT INTO transfer_copied (message_id, run_id) VALUES (7, ?)", runId);
+
+        ledger.recordCopied(runId, List.of(classic, "8"));
+        ledger.recordCopied(runId, List.of(classic, "7"));
+
+        assertThat(ledger.count(runId)).isEqualTo(3);
+        assertThat(ledger.known(runId, List.of(classic, "7", "8", "9"))).isEqualTo(Set.of(classic, "7", "8"));
+        assertThat(ledger.all(runId)).isEqualTo(Set.of(classic, "7", "8"));
+        ledger.remove(runId, List.of(classic, "7"));
+        assertThat(ledger.all(runId)).isEqualTo(Set.of("8"));
+    }
+
+    @Test
+    void aTransferKeyThatTwoDifferentIdsShareStopsTheRunInsteadOfSkippingAMessage() {
+        UUID runId = preview(TransferMode.COPY, "orders").getId();
+        String ours = "ID:host-1234-1:1:1:1:9";
+        jdbc.update(
+                "INSERT INTO transfer_copied (message_id, message_ref, run_id) VALUES (?, 'another-id', ?)",
+                TransferLedger.keyOf(ours),
+                runId);
+
+        assertThatThrownBy(() -> ledger.recordCopied(runId, List.of(ours)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(ours)
+                .hasMessageContaining("another-id");
+    }
+
+    @Test
     void aRunIsClaimedOnce() {
         TransferRunEntity run = preview(TransferMode.MOVE, "orders");
 
