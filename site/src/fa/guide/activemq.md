@@ -1,7 +1,7 @@
 ---
 title: "ActiveMQ Classic"
 seoTitle: "کنسول مدیریت ActiveMQ Classic و مهاجرت به Artemis | Rahdar"
-description: "مدیریت یک broker یا یک جفت ActiveMQ Classic با ذخیره‌ساز مشترک: کدام گره سرویس می‌دهد، destinationها، پیام‌ها، dead letterها، هشدار ذخیره‌ساز و حافظه، و انتقال backlog به Artemis."
+description: "مدیریت broker یا جفت ActiveMQ Classic: گره‌ی در حال سرویس، destinationها، پیام‌ها، dead letterها، هشدار ذخیره‌ساز و حافظه، و انتقال backlog به Artemis."
 ---
 
 # ActiveMQ Classic {#activemq-classic}
