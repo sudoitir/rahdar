@@ -317,7 +317,7 @@ class SystemRegistration {
     }
 
     private static ConflictException failedCheck(ConnectionCheck view) {
-        ProblemType type = TWO_SERVING.equals(view.failure().cause())
+        ProblemType type = ClusterRegistrar.TWO_SERVING.equals(view.failure().cause())
                 ? ClustersProblems.TWO_SERVING_NODES
                 : ClustersProblems.CONNECTION_CHECK_FAILED;
         return new ConflictException(
@@ -343,7 +343,7 @@ class SystemRegistration {
             if (pair.getValue().size() > 1) {
                 String names = String.join(", ", pair.getValue());
                 Failure failure = new Failure(
-                        TWO_SERVING,
+                        ClusterRegistrar.TWO_SERVING,
                         "More than one node of the group " + pair.getKey() + " serves clients (" + names
                                 + "), though they share one store.",
                         "Stop all but one of them, then check again.");

@@ -124,6 +124,13 @@ class ActiveMqRegistrarTest {
                 .extracting(ClusterRegistrar.DiscoveredNode::name)
                 .containsExactly("a", "b");
         assertThat(checked.view().nodes()).extracting(NodeReach::outcome).containsExactly("OK", "OK");
+        assertThat(checked.view().nodes()).extracting(NodeReach::serving).containsExactly("ACTIVE", "STANDBY");
+        assertThat(checked.nodes())
+                .extracting(ClusterRegistrar.DiscoveredNode::serving)
+                .containsExactly("ACTIVE", "STANDBY");
+        assertThat(checked.nodes())
+                .extracting(ClusterRegistrar.DiscoveredNode::pair)
+                .containsOnly("shared-store@tcp://a:61616,tcp://b:61616");
         assertThat(checked.view().nodes().get(1).message()).contains("standby");
         assertThat(checked.view().clusterId()).isEqualTo("tcp://a:61616,tcp://b:61616");
         assertThat(checked.nodes())

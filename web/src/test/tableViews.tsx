@@ -480,7 +480,7 @@ const sqlRow = (f: Fixture, i: number): SqlRowView => ({
   nodeName: f === 'normal' ? `broker-${(i % 2) + 1}` : name(f, 'broker', i % 2),
   subscription: resourceId('artemis.queue', name(f, 'orders', i)),
   destination: resourceId('artemis.address', address(f, i)),
-  messageId: String(num(f, 5_000_000 + i)),
+  messageId: num(f, 5_000_000 + i),
   messageType: 4,
   durable: true,
   priority: 4,

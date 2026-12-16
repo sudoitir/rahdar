@@ -11,7 +11,7 @@ const row = (id: number): SqlRowView => ({
   nodeName: 'primary',
   subscription: 'artemis.queue/ORDER.IN',
   destination: 'artemis.address/ORDER.IN',
-  messageId: String(id),
+  messageId: id,
   messageType: 4,
   durable: true,
   priority: 4,
@@ -70,7 +70,7 @@ describe('useSqlTail: batching', () => {
     expect(renders).toBe(before);
 
     frame();
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1', '2', '3']);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2, 3]);
     expect(renders).toBe(before + 1);
     expect(frames).toHaveLength(0);
   });
@@ -80,7 +80,7 @@ describe('useSqlTail: batching', () => {
     emit('row', row(1));
     emit('done', done);
     expect(finished.result.current.status).toBe('done');
-    expect(finished.result.current.rows.map((r) => r.messageId)).toEqual(['1']);
+    expect(finished.result.current.rows.map((r) => r.messageId)).toEqual([1]);
     finished.unmount();
 
     EventSourceStub.reset();
@@ -88,7 +88,7 @@ describe('useSqlTail: batching', () => {
     emit('row', row(2));
     emit('failed', { status: 500, title: 'Query failed' });
     expect(failed.result.current.status).toBe('failed');
-    expect(failed.result.current.rows.map((r) => r.messageId)).toEqual(['2']);
+    expect(failed.result.current.rows.map((r) => r.messageId)).toEqual([2]);
     failed.unmount();
 
     EventSourceStub.reset();
@@ -96,7 +96,7 @@ describe('useSqlTail: batching', () => {
     emit('row', row(3));
     act(() => EventSourceStub.instances[0].onerror?.());
     expect(dropped.result.current.status).toBe('disconnected');
-    expect(dropped.result.current.rows.map((r) => r.messageId)).toEqual(['3']);
+    expect(dropped.result.current.rows.map((r) => r.messageId)).toEqual([3]);
   });
 
   it('puts a tail’s newest rows first and marks each batch fresh at once', async () => {
@@ -110,7 +110,7 @@ describe('useSqlTail: batching', () => {
     emit('row', row(12));
     frame();
 
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['12', '11', '10']);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([12, 11, 10]);
     expect([...hook.result.current.freshKeys].sort()).toEqual([
       'n1/artemis.queue/ORDER.IN/10',
       'n1/artemis.queue/ORDER.IN/11',
@@ -131,7 +131,7 @@ describe('useSqlTail: batching', () => {
 
     act(() => hook.result.current.resume());
     expect(hook.result.current.rows).toHaveLength(2_000);
-    expect(hook.result.current.rows[0].messageId).toBe('2500');
+    expect(hook.result.current.rows[0].messageId).toBe(2500);
     expect(hook.result.current.buffered).toBe(0);
   });
 });
@@ -144,7 +144,7 @@ describe('useSqlTail: cancel and the run', () => {
     act(() => hook.result.current.cancel());
 
     expect(hook.result.current.status).toBe('cancelled');
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1']);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1]);
     expect(EventSourceStub.instances[0].readyState).toBe(2);
   });
 

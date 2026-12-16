@@ -22,6 +22,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurge
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.BrowseBoundView;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.BrowseRemedyView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.HeaderView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageDetailView;
@@ -55,6 +56,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
+import io.github.sudoitir.rahdar.platform.broker.BrowseBound;
 import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessages;
@@ -231,11 +233,14 @@ public class MessageService {
                                 : null,
                         DIALECT_SELECTOR,
                         null)
-                .withBound(
-                        result.bound() == null
-                                ? null
-                                : new BrowseBoundView(
-                                        result.bound().reason(), result.bound().remedy()));
+                .withBound(result.bound() == null ? null : browseBound(result.bound()));
+    }
+
+    private static BrowseBoundView browseBound(BrowseBound bound) {
+        BrowseBound.Remedy remedy = bound.remedy();
+        return new BrowseBoundView(
+                bound.reason(),
+                remedy == null ? null : new BrowseRemedyView(remedy.text(), remedy.snippet(), remedy.mediaType()));
     }
 
     // ---- browse a partition of a log --------------------------------------

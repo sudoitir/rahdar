@@ -2,7 +2,7 @@
   "openapi" : "3.1.0",
   "info" : {
     "title" : "Rahdar API",
-    "description" : "Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis",
+    "description" : "Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis",
     "version" : "0.0.0"
   },
   "servers" : [ {
@@ -50868,11 +50868,31 @@
             "description" : "What ended the page and how far it reached."
           },
           "remedy" : {
-            "type" : [ "string", "null" ],
-            "description" : "The broker setting that widens the limit; null when there is none."
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BrowseRemedyView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The broker change that widens the limit; null when there is none."
           }
         },
         "required" : [ "reason" ]
+      },
+      "BrowseRemedyView" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : [ "string", "null" ]
+          },
+          "mediaType" : {
+            "type" : [ "string", "null" ],
+            "description" : "Such as application/xml; the language the snippet is shown in."
+          }
+        },
+        "required" : [ "text" ]
       },
       "HeaderView" : {
         "type" : "object",

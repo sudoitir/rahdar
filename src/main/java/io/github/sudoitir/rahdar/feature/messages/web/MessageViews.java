@@ -436,8 +436,16 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED, description = "What ended the page and how far it reached.")
             String reason,
 
-            @Schema(nullable = true, description = "The broker setting that widens the limit; null when there is none.")
-            String remedy) {}
+            @Schema(nullable = true, description = "The broker change that widens the limit; null when there is none.")
+            BrowseRemedyView remedy) {}
+
+    /** How to widen a browse limit: what to change, and the setting to copy. */
+    public record BrowseRemedyView(
+            @Schema(requiredMode = REQUIRED) String text,
+            @Schema(nullable = true) String snippet,
+
+            @Schema(nullable = true, description = "Such as application/xml; the language the snippet is shown in.")
+            String mediaType) {}
 
     /**
      * What a filtered log page examined. {@code exhausted} means the scan reached the end of the log, so no further

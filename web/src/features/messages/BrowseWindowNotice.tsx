@@ -13,7 +13,7 @@ export function BrowseWindowNotice({ bound }: Readonly<{ bound: NonNullable<Mess
     <Notice tone="info" title="This page is a window of the queue">
       <Stack gap="xs">
         <Text size="sm">{bound.reason}</Text>
-        {bound.remedy ? <RemedyBlock remedy={bound.remedy} /> : null}
+        {bound.remedy ? <RemedyBlock remedy={{ kind: 'CONFIGURATION', ...bound.remedy }} /> : null}
       </Stack>
     </Notice>
   );

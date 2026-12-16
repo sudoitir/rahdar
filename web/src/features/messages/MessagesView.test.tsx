@@ -232,7 +232,7 @@ describe('MessagesView', () => {
           node: 'n1',
           bound: {
             reason: 'The broker returns at most 400 messages of a browse.',
-            remedy: { kind: 'CONFIGURATION', text: 'Raise maxBrowsePageSize on the broker.' },
+            remedy: { text: 'Raise maxBrowsePageSize on the broker.' },
           },
         }),
       ),

@@ -5832,6 +5832,29 @@ export interface components {
             /** Format: int64 */
             bytes: number;
         };
+        ActiveMqConnection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            system: "activemq";
+            nodes: components["schemas"]["ActiveMqNode"][];
+            credentials?: components["schemas"]["ActiveMqCredentials"];
+            tlsBundle?: string;
+            /** Format: int32 */
+            watchIntervalSeconds?: number;
+        };
+        ActiveMqCredentials: {
+            username?: string;
+            password?: string;
+        };
+        ActiveMqNode: {
+            name: string;
+            /** @description tcp://host:port or ssl://host:port */
+            openwireUrl: string;
+            /** @description http(s)://host:port/api/jolokia; every node is asked who is live. */
+            jolokiaUrl: string;
+        };
         ArtemisConnection: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -5844,7 +5867,7 @@ export interface components {
             tlsBundle?: string;
             managementUrlPattern?: string;
         };
-        Connection: components["schemas"]["ArtemisConnection"] | components["schemas"]["KafkaConnection"] | components["schemas"]["RabbitMqConnection"];
+        Connection: components["schemas"]["ArtemisConnection"] | components["schemas"]["KafkaConnection"] | components["schemas"]["RabbitMqConnection"] | components["schemas"]["ActiveMqConnection"];
         Credentials: {
             username: string;
             password: string;
@@ -6074,6 +6097,21 @@ export interface components {
             mode?: string | null;
             exact: boolean;
         };
+        ActiveMqConnectionDetail: {
+            nodes: components["schemas"]["ActiveMqNodeDetail"][];
+            /** @description The account's user name; null when none is stored. */
+            username?: string | null;
+            /** @description Whether a password is stored. */
+            secretStored: boolean;
+            tlsBundle?: string | null;
+            /** Format: int32 */
+            watchIntervalSeconds: number;
+        };
+        ActiveMqNodeDetail: {
+            name: string;
+            openwireUrl: string;
+            jolokiaUrl: string;
+        };
         ClusterConnectionDetail: {
             managementUrlPattern?: string | null;
             /** @description The management URLs the operator gave as seeds, from the nodes that hold one */
@@ -6086,6 +6124,8 @@ export interface components {
             kafka?: components["schemas"]["KafkaConnectionDetail"] | null;
             /** @description A RabbitMQ cluster's connection; null for other systems. */
             rabbitmq?: components["schemas"]["RabbitMqConnectionDetail"] | null;
+            /** @description An ActiveMQ Classic cluster's connection; null for other systems. */
+            activemq?: components["schemas"]["ActiveMqConnectionDetail"] | null;
         };
         ClusterDetail: {
             /** Format: uuid */
@@ -8027,6 +8067,18 @@ export interface components {
             username?: string;
             password?: string;
         };
+        ActiveMqConnectionUpdate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            system: "activemq";
+            nodes?: components["schemas"]["ActiveMqNode"][];
+            credentials?: components["schemas"]["ActiveMqCredentials"];
+            tlsBundle?: string;
+            /** Format: int32 */
+            watchIntervalSeconds?: number;
+        };
         ArtemisConnectionUpdate: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -8040,7 +8092,7 @@ export interface components {
             /** @description Null clears the Core account, so Core uses the management account. Leave the field out to keep it. */
             core?: components["schemas"]["AccountUpdate"] | null;
         };
-        ConnectionUpdate: components["schemas"]["ArtemisConnectionUpdate"] | components["schemas"]["KafkaConnectionUpdate"] | components["schemas"]["RabbitMqConnectionUpdate"];
+        ConnectionUpdate: components["schemas"]["ArtemisConnectionUpdate"] | components["schemas"]["KafkaConnectionUpdate"] | components["schemas"]["RabbitMqConnectionUpdate"] | components["schemas"]["ActiveMqConnectionUpdate"];
         KafkaConnectionUpdate: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -8372,7 +8424,7 @@ export interface components {
             name?: string;
             supportedVersions?: string;
             /** @enum {string} */
-            connection?: "jolokia-seeds" | "bootstrap" | "management-api";
+            connection?: "jolokia-seeds" | "bootstrap" | "management-api" | "declared-nodes";
         };
         JobStatusView: {
             id: string;
@@ -10127,6 +10179,18 @@ export interface components {
             placements?: components["schemas"]["PlacementView"][];
             nodes?: components["schemas"]["NodeConfiguration"][];
         };
+        BrowseBoundView: {
+            /** @description What ended the page and how far it reached. */
+            reason: string;
+            /** @description The broker change that widens the limit; null when there is none. */
+            remedy?: components["schemas"]["BrowseRemedyView"] | null;
+        };
+        BrowseRemedyView: {
+            text: string;
+            snippet?: string | null;
+            /** @description Such as application/xml; the language the snippet is shown in. */
+            mediaType?: string | null;
+        };
         HeaderView: {
             name: string;
             /** @description The value, or its marker when a content rule masks it. */
@@ -10199,6 +10263,8 @@ export interface components {
             filterDialect: "selector" | "rahdar";
             /** @description What a filtered log page read to find its matches. Null when no filter was given. */
             scan?: components["schemas"]["ScanView"] | null;
+            /** @description Set when the broker bounded the page: it shows a window of the queue's first messages and more remain past it. Null when the broker put no limit on the page. */
+            bound?: components["schemas"]["BrowseBoundView"] | null;
         };
         MessageSummaryView: {
             /** @description The message's position on its node, opaque. */

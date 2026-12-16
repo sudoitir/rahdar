@@ -153,7 +153,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         for (Asked each : asked) {
             NodeDescription description = each.description();
             rows.add(reach(each, description));
-            declared.add(discovered(each.declared(), pairKey));
+            declared.add(discovered(each.declared(), pairKey, description));
             if (description == null) {
                 continue;
             }
@@ -234,7 +234,8 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                     failure == null ? TIMEOUT : causeOf(failure),
                     failure == null ? "The node did not answer." : wordsOf(failure),
                     null,
-                    null);
+                    null,
+                    serving(null));
         }
         return new NodeReach(
                 node.name(),
@@ -247,7 +248,15 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                         .version()
                         .map(text -> new NodeVersion(text, support(text)))
                         .orElse(null),
-                null);
+                null,
+                serving(description));
+    }
+
+    /** ACTIVE, STANDBY or UNKNOWN: what the node answered, UNKNOWN when it did not. */
+    private static String serving(NodeDescription description) {
+        return description == null
+                ? Serving.UNKNOWN.name()
+                : servingOf(description).name();
     }
 
     /** Whether the node serves, as it answered. */
@@ -256,8 +265,8 @@ class ActiveMqRegistrar implements ClusterRegistrar {
     }
 
     /** A node is stored under the pair's key, which every scrape of the pair keeps, so the claim made here stands. */
-    private static DiscoveredNode discovered(ActiveMqNode node, String pairKey) {
-        return new DiscoveredNode(pairKey, node.name(), endpoints(node));
+    private static DiscoveredNode discovered(ActiveMqNode node, String pairKey, NodeDescription description) {
+        return new DiscoveredNode(pairKey, node.name(), endpoints(node), serving(description), pairKey);
     }
 
     private static NodeSpec specOf(ActiveMqNode node) {
