@@ -39,10 +39,10 @@ public class EndpointPolicy {
     public static final String RULE_UNPARSEABLE = "unparseable";
     public static final String RULE_UNRESOLVABLE = "unresolvable";
 
-    /** A host name with a character a URI host forbids (an underscore, as docker names have), and an optional port. */
     /** A composite address, {@code failover:(tcp://a:1,tcp://b:2)?x=y} or {@code (tcp://a:1,tcp://b:2)}. */
     private static final Pattern COMPOSITE = Pattern.compile("^(?:[A-Za-z][A-Za-z0-9+.-]*:)?\\((.*)\\)(?:\\?.*)?$");
 
+    /** A host name with a character a URI host forbids (an underscore, as docker names have), and an optional port. */
     private static final Pattern PLAIN_AUTHORITY = Pattern.compile("([A-Za-z0-9_.-]+)(?::\\d+)?");
 
     /** The lists as configured. */
