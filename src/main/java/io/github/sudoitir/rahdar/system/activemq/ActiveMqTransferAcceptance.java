@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance;
 import io.github.sudoitir.rahdar.platform.broker.TransferStaging.TransferSource;
 import io.github.sudoitir.rahdar.platform.clusters.NodeLoads;
@@ -28,21 +29,26 @@ class ActiveMqTransferAcceptance implements TransferAcceptance {
     /** How many messages a browse looks at to count a filter: Classic's default browse page size. */
     static final int FILTER_COUNT_LIMIT = 400;
 
+    /** How many messages from the head of the queue are measured to estimate its size. */
+    static final int SAMPLE = 20;
+
     private static final String MB = " MB";
     private static final double MEGABYTE = 1024.0 * 1024.0;
 
     /** The target node's load: what the scrape last read of its store and memory, empty where it reported none. */
     record Facts(
             Long messageCount,
+            Long persistentSize,
             Optional<Double> storeUsed,
             Optional<Double> storeLimit,
             Optional<Double> memoryUsed,
             Optional<Double> memoryLimit)
             implements AcceptanceFacts {
 
+        /** The size is the mean of a sample of the queue's messages times its depth: an estimate. */
         @Override
-        public Long persistentSize() {
-            return null;
+        public boolean persistentSizeIsEstimate() {
+            return persistentSize != null;
         }
 
         @Override
@@ -71,8 +77,10 @@ class ActiveMqTransferAcceptance implements TransferAcceptance {
         Attributes load = Optional.ofNullable(loads.latest(clusterId).get(nodeId))
                 .map(NodeLoads.NodeLoad::attributes)
                 .orElse(Attributes.empty());
+        Long count = countOf(clusterId, nodeId, queue);
         return new Facts(
-                countOf(clusterId, nodeId, queue),
+                count,
+                estimatedSize(clusterId, nodeId, queue, count),
                 value(load, MetricKeys.NODE_STORE_USED),
                 value(load, MetricKeys.NODE_STORE_LIMIT),
                 value(load, MetricKeys.NODE_MEMORY_USED),
@@ -83,6 +91,28 @@ class ActiveMqTransferAcceptance implements TransferAcceptance {
     private Long countOf(UUID clusterId, UUID nodeId, TransferSource queue) {
         try {
             return messages.count(clusterId, nodeId, queue.name(), null);
+        } catch (RuntimeException _) {
+            return null;
+        }
+    }
+
+    /**
+     * The queue's size in bytes: the mean size of the first {@link #SAMPLE} messages times the queue's exact depth, or
+     * null when either could not be had. Classic reports no queue size in bytes, so this is only ever an estimate.
+     */
+    private Long estimatedSize(UUID clusterId, UUID nodeId, TransferSource queue, Long count) {
+        if (count == null || count <= 0) {
+            return null;
+        }
+        try {
+            List<BrowsedMessage> sample = messages.browse(clusterId, nodeId, queue.name(), 1, SAMPLE, null)
+                    .messages();
+            if (sample.isEmpty()) {
+                return null;
+            }
+            double mean =
+                    sample.stream().mapToLong(BrowsedMessage::size).average().orElse(0);
+            return Math.round(mean * count);
         } catch (RuntimeException _) {
             return null;
         }

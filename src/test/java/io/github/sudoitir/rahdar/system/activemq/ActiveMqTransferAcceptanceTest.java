@@ -6,6 +6,8 @@ import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
+import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFinding;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceInput;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.BatchVerdict;
@@ -147,5 +149,32 @@ class ActiveMqTransferAcceptanceTest {
 
         assertThat(acceptance.batch(target, MB, 80, "orders", "orders").proceed())
                 .isTrue();
+    }
+
+    @Test
+    void theSourceQueueSizeIsTheMeanOfASampleTimesTheDepthAndIsMarkedAnEstimate() {
+        BrowsedMessage small = Mockito.mock(BrowsedMessage.class);
+        BrowsedMessage large = Mockito.mock(BrowsedMessage.class);
+        Mockito.when(small.size()).thenReturn(100L);
+        Mockito.when(large.size()).thenReturn(300L);
+        Mockito.when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(1000L);
+        Mockito.when(messages.browse(CLUSTER, NODE, "orders", 1, ActiveMqTransferAcceptance.SAMPLE, null))
+                .thenReturn(new BrowsePage(List.of(small, large), 1000L));
+
+        var facts = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        assertThat(facts.messageCount()).isEqualTo(1000L);
+        assertThat(facts.persistentSize()).isEqualTo(200_000L);
+        assertThat(facts.persistentSizeIsEstimate()).isTrue();
+    }
+
+    @Test
+    void anEmptyQueueHasNoSizeToEstimate() {
+        Mockito.when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(0L);
+
+        var facts = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        assertThat(facts.persistentSize()).isNull();
+        assertThat(facts.persistentSizeIsEstimate()).isFalse();
     }
 }

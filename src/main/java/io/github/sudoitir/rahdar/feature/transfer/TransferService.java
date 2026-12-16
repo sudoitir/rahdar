@@ -202,6 +202,7 @@ public class TransferService {
                 .map(TransferService::finding)
                 .toList());
         findings.addAll(capabilityFindings(mode, clusterId, source, target, sameNode));
+        sizeEstimateFinding(bytes, sourceFacts).ifPresent(findings::add);
         if (count == null && sourceFacts.messageCount() != null) {
             findings.add(new Finding(
                     FindingKind.UNKNOWN,
@@ -374,6 +375,21 @@ public class TransferService {
                 }
             }
         };
+    }
+
+    /** Says, when the projected size is an estimate, that it is: the capacity check runs on it, not on a measure. */
+    static Optional<Finding> sizeEstimateFinding(Long bytes, AcceptanceFacts source) {
+        if (bytes == null || !source.persistentSizeIsEstimate()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Finding(
+                FindingKind.UNKNOWN,
+                "size-estimate",
+                ("The size of the selection (about %d bytes) is an estimate: the source broker reports no size for a queue,"
+                                + " so it is the mean size of a sample of the queue's messages times the count. The target's"
+                                + " capacity check ran on it.")
+                        .formatted(bytes),
+                null));
     }
 
     /** The count times the source queue's mean persistent message size; null when either is unknown. */
