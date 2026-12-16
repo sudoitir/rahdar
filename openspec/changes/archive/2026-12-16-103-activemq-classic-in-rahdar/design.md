@@ -66,8 +66,7 @@ a full node that stops answering keeps firing and a node that reports no limit i
 ### D7. Transfer
 `ActiveMqTransferStaging` stages through the driver by the broker's own move-matching, with the selector bounded by
 `JMSTimestamp <= t0`, because a Classic browse stops at `maxBrowsePageSize` and a selection must never depend on how far
-a browse reaches; a call that moves nothing is the end of the selection (`TransferStaging.movesWholeSelection` tells
-the run the move cannot be bounded by count, so it does not pace it). Moves by id stay in batches of 200. The staging
+a browse reaches; the call is repeated until one moves nothing, because Classic examines only the messages it can page into memory and the pages the moved matches freed are then examined again (`TransferStaging.movesWholeSelection` tells the run the move cannot be bounded by count, so it does not pace it). What the source still holds is `TransferStaging.remainingSelected`: exact when the broker counts the selector, exact 0 when the queue is empty, and otherwise unknown; a broker that fails to answer is a failure, never an unknown. An unknown remainder is kept on the run (`transfer_run.not_transferred_unknown`, a reason with the remedy), ends it partial and shows as "Unknown" in the console, never 0. Moves by id stay in batches of 200. The staging
 queue's depth is exact (`QueueSize`). `ActiveMqTransferAcceptance` answers for a Classic target from the store and
 memory load, and estimates a Classic source's bytes as the mean size of a sample of its first messages times its exact
 depth, which the preview says is an estimate (`size-estimate`). A Classic to Artemis run uses the existing runner and

@@ -15,7 +15,6 @@ import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation;
-import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
@@ -26,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -45,6 +45,12 @@ class ActiveMqTransferStaging implements TransferStaging {
     static final int BATCH = 200;
 
     private static final int PAGE = 200;
+
+    /** What a run says when it cannot count the messages a selector left on the source. */
+    static final String UNKNOWN_REMAINDER =
+            "ActiveMQ Classic examines only the messages it can page into memory when it"
+                    + " moves by a selector, so messages that match may remain on the source queue, and how many is not known."
+                    + " Raise maxPageSize or memoryLimit in the queue's destination policy, or move without a filter.";
 
     private final BrokerGateway gateway;
     private final BrokerMessages messages;
@@ -154,15 +160,23 @@ class ActiveMqTransferStaging implements TransferStaging {
 
     /**
      * Moves every message the frozen selector matches, whatever {@code max} says: Classic's move-matching takes no
-     * maximum and walks the whole queue on the broker, so the selection never depends on how far a browse reaches.
-     * The run reads a call that moved nothing as the end of the selection.
+     * maximum, and it examines only the messages it can page into memory, so a call can leave matches that sit behind
+     * non-matching ones. The call is therefore repeated until one moves nothing, because the pages the moved matches
+     * freed are then examined again. A call that moves nothing is the end of the selection as far as the broker can see.
      */
     @Override
     public long moveSelected(
             UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0, int max, String toQueue) {
         MessageFilter frozen = frozen(clusterId, filter, t0).orElseThrow();
         MessageAction.Move move = new MessageAction.Move(messages.queueId(clusterId, toQueue));
-        return messages.byFilter(clusterId, nodeId, from.name(), frozen, move).done();
+        long total = 0;
+        long moved;
+        do {
+            moved = messages.byFilter(clusterId, nodeId, from.name(), frozen, move)
+                    .done();
+            total += moved;
+        } while (moved > 0);
+        return total;
     }
 
     @Override
@@ -170,18 +184,29 @@ class ActiveMqTransferStaging implements TransferStaging {
         return true;
     }
 
-    /**
-     * How many messages the frozen selector matches. The run asks it only after a move-matching that found nothing
-     * more, so a depth the browse cannot count (a window shorter than the queue) leaves nothing to count: none match.
-     * The preview asks only for a queue no deeper than the window.
-     */
+    /** How many messages the frozen selector matches: exact, or a failure when the browse cannot count that far. */
     @Override
     public long countSelected(UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0) {
-        try {
-            return messages.count(clusterId, nodeId, from.name(), frozenExpression(filter, t0));
-        } catch (BrokerConnectionException _) {
-            return 0;
+        return messages.count(clusterId, nodeId, from.name(), frozenExpression(filter, t0));
+    }
+
+    /**
+     * What the source still holds of the selection. Exact when the broker counts the selector; otherwise zero only when
+     * the queue itself is empty, and unknown when it is not, because a selector past the browse window cannot be
+     * counted. A broker that fails to answer is a failure, never an unknown.
+     */
+    @Override
+    public OptionalLong remainingSelected(UUID clusterId, UUID nodeId, TransferSource from, String filter, Instant t0) {
+        OptionalLong matching = messages.countIfExact(clusterId, nodeId, from.name(), frozenExpression(filter, t0));
+        if (matching.isPresent()) {
+            return matching;
         }
+        return messages.count(clusterId, nodeId, from.name(), null) == 0 ? OptionalLong.of(0) : OptionalLong.empty();
+    }
+
+    @Override
+    public String unknownRemainderReason() {
+        return UNKNOWN_REMAINDER;
     }
 
     /**

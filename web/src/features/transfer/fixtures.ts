@@ -158,6 +158,7 @@ export function run(over: Partial<TransferRunView> = {}): TransferRunView {
     targetAuditEventId: 8,
     lastError: null,
     errorSnippet: null,
+    notTransferredUnknown: null,
     ...over,
   };
 }

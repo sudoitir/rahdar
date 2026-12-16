@@ -444,6 +444,7 @@ const transfer = (f: Fixture, i: number): TransferRunView => ({
   targetAuditEventId: null,
   lastError: null,
   errorSnippet: null,
+  notTransferredUnknown: null,
 });
 
 const health = (f: Fixture, i: number): ConsumerHealthView => ({

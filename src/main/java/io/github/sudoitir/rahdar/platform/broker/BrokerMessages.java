@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -372,6 +373,21 @@ public class BrokerMessages {
                     .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
                     .orThrow();
             return exact(total.count());
+        });
+    }
+
+    /**
+     * How many messages the queue holds on the node, or match a filter, when the broker counted them exactly; empty when
+     * it could only estimate or could not count (a selector past the window a browse reaches). Every other failure
+     * propagates.
+     */
+    public OptionalLong countIfExact(UUID clusterId, UUID nodeId, String queue, String filter) {
+        return translated(() -> {
+            ClusterConnection c = gateway.cluster(clusterId);
+            Total total = c.messages()
+                    .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
+                    .orThrow();
+            return total.count() instanceof Count.Exact(var e) ? OptionalLong.of(e) : OptionalLong.empty();
         });
     }
 
