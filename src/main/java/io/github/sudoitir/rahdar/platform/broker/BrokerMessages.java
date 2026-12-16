@@ -108,10 +108,12 @@ public class BrokerMessages {
                             Scope.node(node),
                             new BrowseRequest(at, size, filter(c, filter), MAX_BODY_BYTES));
             Within<BrowsedMessage> kept = within(result.messages(), BrowsedMessages::of);
+            BrowseBound bound = BrowseBound.of(result);
             return switch (result.total().count()) {
-                case Count.Exact(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated());
-                case Count.Estimate(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated());
-                case Count.Unavailable(var u) -> new BrowsePage(kept.items(), null, u, kept.truncated());
+                case Count.Exact(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated()).withBound(bound);
+                case Count.Estimate(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated()).withBound(bound);
+                case Count.Unavailable(var u) ->
+                    new BrowsePage(kept.items(), null, u, kept.truncated()).withBound(bound);
             };
         });
     }
@@ -192,28 +194,35 @@ public class BrokerMessages {
      * read a page at a time without their bodies.
      */
     public Set<String> ids(UUID clusterId, UUID nodeId, String queue, MessageFilter filter) {
+        return ids(clusterId, nodeId, queue, Optional.of(filter), Integer.MAX_VALUE);
+    }
+
+    /**
+     * The ids of the first {@code max} messages of the queue on the node, or of those that match a filter when one is
+     * given, read a page at a time without their bodies.
+     */
+    public Set<String> ids(UUID clusterId, UUID nodeId, String queue, Optional<MessageFilter> filter, int max) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
             NodeId node = BrokerGateway.idOf(nodeId);
             ResourceId id = queueId(c, queue);
             Set<String> found = new LinkedHashSet<>();
             long offset = 0;
-            while (true) {
+            while (found.size() < max) {
+                int size = (int) Math.min(PAGE_CAP, (long) max - found.size());
                 var page = c.messages()
                         .browse(
                                 id,
                                 Scope.node(node),
                                 new BrowseRequest(
-                                        new Position.AtOffsets(Map.of(Shard.node(node), offset)),
-                                        PAGE_CAP,
-                                        Optional.of(filter),
-                                        0));
+                                        new Position.AtOffsets(Map.of(Shard.node(node), offset)), size, filter, 0));
                 page.messages().forEach(m -> found.add(m.ref().position()));
-                if (page.messages().size() < PAGE_CAP) {
-                    return found;
+                if (page.messages().size() < size) {
+                    break;
                 }
-                offset += PAGE_CAP;
+                offset += size;
             }
+            return found;
         });
     }
 

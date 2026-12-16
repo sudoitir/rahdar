@@ -253,4 +253,58 @@ class HaStateEvaluatorTest {
 
         assertThat(health.credentialRejections()).isEmpty();
     }
+
+    @Test
+    void theNodesOfAClassicPairShareOnePairKeyAndFormOneLogicalNode() {
+        String pairKey = "shared-store@tcp://a:61616,tcp://b:61616";
+        NodeEndpoint live = pairMember("a", pairKey, true, 7L);
+        NodeEndpoint standby = pairMember("b", pairKey, false, 7L);
+
+        List<LogicalNode> nodes = evaluator.toLogicalNodes(List.of(live, standby));
+
+        assertThat(nodes).singleElement().satisfies(pair -> {
+            assertThat(pair.nativeNodeId()).isEqualTo(pairKey);
+            assertThat(pair.endpoints()).extracting(NodeEndpoint::name).containsExactly("a", "b");
+            assertThat(pair.serving()).extracting(NodeEndpoint::name).containsExactly("a");
+        });
+    }
+
+    @Test
+    void twoLiveNodesOfAClassicPairAreTheSplitBrainOfOneLogicalNode() {
+        String pairKey = "shared-store@tcp://a:61616,tcp://b:61616";
+        NodeEndpoint a = pairMember("a", pairKey, true, 9L);
+        NodeEndpoint b = pairMember("b", pairKey, true, 9L);
+
+        List<LogicalNode> nodes = evaluator.toLogicalNodes(List.of(a, b), Map.of(pairKey, SplitBrainStatus.CRITICAL));
+        ClusterHealth health = evaluator.toHealth(UUID.randomUUID(), nodes);
+
+        assertThat(nodes).singleElement().satisfies(pair -> {
+            assertThat(pair.splitBrain()).isEqualTo(SplitBrainStatus.CRITICAL);
+            assertThat(pair.serving()).hasSize(2);
+        });
+        assertThat(health.level()).isEqualTo(Level.CRITICAL);
+        assertThat(health.splitBrain()).isEqualTo(SplitBrainStatus.CRITICAL);
+    }
+
+    private static NodeEndpoint pairMember(String name, String pairKey, boolean active, Long cycle) {
+        return new NodeEndpoint(
+                UUID.randomUUID(),
+                name,
+                pairKey,
+                "http://" + name + ":8161/api/jolokia",
+                "tcp://" + name + ":61616",
+                "NONE",
+                "STARTED",
+                active,
+                null,
+                cycle,
+                "6.4.0",
+                null,
+                null,
+                Instant.now(),
+                null,
+                null,
+                false,
+                true);
+    }
 }

@@ -34,6 +34,7 @@ _Others_
 * `i.g.s.r.f.a.DestinationPolicy`
 * `i.g.s.r.f.a.NotificationSender` (via `i.g.s.r.f.a.EmailSender`)
 * `i.g.s.r.f.a.AlertCondition` (via `i.g.s.r.f.a.GaugeCondition`)
+* `i.g.s.r.f.a.AlertCondition` (via `i.g.s.r.f.a.NodeLoadCondition`)
 * `i.g.s.r.f.a.NotificationHttpConfig`
 * `i.g.s.r.f.a.NotificationSender` (via `i.g.s.r.f.a.PagerDutySender`)
 * `i.g.s.r.f.a.AlertCondition` (via `i.g.s.r.f.a.PluginMetricCondition`)
@@ -61,6 +62,7 @@ _Others_
 * `i.g.s.r.p.c.RahdarInfo` (in Clusters)
 * `i.g.s.r.k.a.AuditDeliveryHealth` (in Audit delivery)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
+* `i.g.s.r.p.c.NodeLoads` (in Clusters)
 * `i.g.s.r.p.s.PluginMetrics` (in Scraping)
 * `i.g.s.r.p.s.MetricSamples` (in Scraping)
 * `i.g.s.r.p.s.ScrapeProperties` (in Scraping)

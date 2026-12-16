@@ -443,10 +443,34 @@ public interface ClusterViews {
             KafkaConnectionDetail kafka,
 
             @Schema(nullable = true, description = "A RabbitMQ cluster's connection; null for other systems.")
-            RabbitMqConnectionDetail rabbitmq) {}
+            RabbitMqConnectionDetail rabbitmq,
+
+            @Schema(nullable = true, description = "An ActiveMQ Classic cluster's connection; null for other systems.")
+            ActiveMqConnectionDetail activemq) {}
 
     /** How a cluster of a driver-reached system is connected, as stored: never a secret. */
-    sealed interface SystemConnectionDetail permits KafkaConnectionDetail, RabbitMqConnectionDetail {}
+    sealed interface SystemConnectionDetail
+            permits KafkaConnectionDetail, RabbitMqConnectionDetail, ActiveMqConnectionDetail {}
+
+    /** How an ActiveMQ Classic cluster is reached, as stored: never a secret. */
+    record ActiveMqConnectionDetail(
+            @Schema(requiredMode = REQUIRED) List<ActiveMqNodeDetail> nodes,
+
+            @Schema(nullable = true, description = "The account's user name; null when none is stored.")
+            String username,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether a password is stored.")
+            boolean secretStored,
+
+            @Schema(nullable = true) String tlsBundle,
+            @Schema(requiredMode = REQUIRED) int watchIntervalSeconds)
+            implements SystemConnectionDetail {}
+
+    /** One stored ActiveMQ Classic node and where it is reached. */
+    record ActiveMqNodeDetail(
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) String openwireUrl,
+            @Schema(requiredMode = REQUIRED) String jolokiaUrl) {}
 
     /** How a RabbitMQ cluster is reached, as stored: never a secret. */
     record RabbitMqConnectionDetail(

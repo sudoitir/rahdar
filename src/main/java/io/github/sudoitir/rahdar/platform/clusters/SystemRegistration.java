@@ -69,7 +69,6 @@ class SystemRegistration {
     private static final String ACTIVE = "ACTIVE";
 
     /** The failure code of a check that found two serving nodes in one group that shares a store. */
-    static final String TWO_SERVING = "two-serving";
 
     /**
      * A reached cluster whose brokers did not report its id (a broker still starting, or one that does not say) has

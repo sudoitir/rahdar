@@ -374,7 +374,70 @@ public final class MessageViews {
             @Schema(
                     nullable = true,
                     description = "What a filtered log page read to find its matches. Null when no filter was given.")
-            ScanView scan) {}
+            ScanView scan,
+
+            @Schema(
+                    nullable = true,
+                    description = "Set when the broker bounded the page: it shows a window of the queue's first"
+                            + " messages and more remain past it. Null when the broker put no limit on the page.")
+            BrowseBoundView bound) {
+
+        /** A page the broker did not bound. */
+        public MessagePageView(
+                List<MessageSummaryView> data,
+                int page,
+                int pageSize,
+                Long count,
+                boolean hasNext,
+                String countUnavailable,
+                UUID node,
+                LogView log,
+                boolean truncated,
+                String notice,
+                String filterDialect,
+                ScanView scan) {
+            this(
+                    data,
+                    page,
+                    pageSize,
+                    count,
+                    hasNext,
+                    countUnavailable,
+                    node,
+                    log,
+                    truncated,
+                    notice,
+                    filterDialect,
+                    scan,
+                    null);
+        }
+
+        /** The same page, with the limit the broker put on it. */
+        public MessagePageView withBound(BrowseBoundView limit) {
+            return new MessagePageView(
+                    data,
+                    page,
+                    pageSize,
+                    count,
+                    hasNext,
+                    countUnavailable,
+                    node,
+                    log,
+                    truncated,
+                    notice,
+                    filterDialect,
+                    scan,
+                    limit);
+        }
+    }
+
+    /** The limit a broker put on a browse page: what ended it, and the setting that widens it. */
+    public record BrowseBoundView(
+            @Schema(requiredMode = REQUIRED, description = "What ended the page and how far it reached.")
+            String reason,
+
+            @Schema(nullable = true, description = "The broker setting that widens the limit; null when there is none.")
+            String remedy) {}
 
     /**
      * What a filtered log page examined. {@code exhausted} means the scan reached the end of the log, so no further

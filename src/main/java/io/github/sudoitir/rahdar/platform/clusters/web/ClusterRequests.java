@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -123,18 +124,25 @@ public final class ClusterRequests {
         @JsonSubTypes({
             @JsonSubTypes.Type(value = ArtemisConnection.class, name = "artemis"),
             @JsonSubTypes.Type(value = KafkaConnection.class, name = "kafka"),
-            @JsonSubTypes.Type(value = RabbitMqConnection.class, name = "rabbitmq")
+            @JsonSubTypes.Type(value = RabbitMqConnection.class, name = "rabbitmq"),
+            @JsonSubTypes.Type(value = ActiveMqConnection.class, name = "activemq")
         })
         @Schema(
                 discriminatorProperty = "system",
                 discriminatorMapping = {
                     @DiscriminatorMapping(value = "artemis", schema = ArtemisConnection.class),
                     @DiscriminatorMapping(value = "kafka", schema = KafkaConnection.class),
-                    @DiscriminatorMapping(value = "rabbitmq", schema = RabbitMqConnection.class)
+                    @DiscriminatorMapping(value = "rabbitmq", schema = RabbitMqConnection.class),
+                    @DiscriminatorMapping(value = "activemq", schema = ActiveMqConnection.class)
                 },
-                oneOf = {ArtemisConnection.class, KafkaConnection.class, RabbitMqConnection.class})
+                oneOf = {
+                    ArtemisConnection.class,
+                    KafkaConnection.class,
+                    RabbitMqConnection.class,
+                    ActiveMqConnection.class
+                })
         public sealed interface Connection
-                permits ArtemisConnection, KafkaConnection, RabbitMqConnection, UnknownConnection {
+                permits ArtemisConnection, KafkaConnection, RabbitMqConnection, ActiveMqConnection, UnknownConnection {
 
             String system();
 
@@ -302,6 +310,101 @@ public final class ClusterRequests {
                         && RabbitMqLimits.schemesIn(amqpEndpoints, "amqp", "amqps");
             }
         }
+
+        /**
+         * An ActiveMQ Classic broker or shared-store pair: the declared nodes, each with an OpenWire URL for messages
+         * and a Jolokia URL for management. Every node is asked who is live, so every node needs a Jolokia URL.
+         *
+         * @param nodes one broker or the nodes of one shared store, at most {@value ActiveMqLimits#MAX_NODES}
+         * @param credentials one account for both planes
+         * @param tlsBundle optional Spring SSL bundle: the trust store and a client certificate
+         * @param watchIntervalSeconds how often the cluster is read, at least 1; 10 when left out
+         */
+        public record ActiveMqConnection(
+                @NotBlank @Schema(allowableValues = "activemq")
+                String system,
+
+                @NotEmpty @Size(max = ActiveMqLimits.MAX_NODES) List<@Valid @NotNull ActiveMqNode> nodes,
+
+                @Valid ActiveMqCredentials credentials,
+                String tlsBundle,
+                @Min(1) Integer watchIntervalSeconds)
+                implements Connection {
+
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
+                return ActiveMqLimits.noUserInfo(nodes);
+            }
+
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "OpenWire URLs are tcp or ssl; Jolokia URLs are http or https.") public boolean isSchemesValid() {
+                return ActiveMqLimits.schemesValid(nodes);
+            }
+
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "Every node needs a name, and no two nodes share one.") public boolean isNamesUnique() {
+                return ActiveMqLimits.namesUnique(nodes);
+            }
+        }
+    }
+
+    /** One declared ActiveMQ Classic node. */
+    public record ActiveMqNode(
+            @NotBlank String name,
+
+            @NotBlank @Schema(description = "tcp://host:port or ssl://host:port")
+            String openwireUrl,
+
+            @NotBlank @Schema(description = "http(s)://host:port/api/jolokia; every node is asked who is live.")
+            String jolokiaUrl) {}
+
+    /** Limits and checks the ActiveMQ Classic connection shares with the module that reaches the cluster. */
+    static final class ActiveMqLimits {
+
+        static final int MAX_NODES = 8;
+
+        private ActiveMqLimits() {}
+
+        static boolean noUserInfo(List<ActiveMqNode> nodes) {
+            return nodes == null
+                    || nodes.stream()
+                            .filter(n -> n != null)
+                            .allMatch(n -> RabbitMqLimits.noUserInfo(Arrays.asList(n.openwireUrl(), n.jolokiaUrl())));
+        }
+
+        static boolean schemesValid(List<ActiveMqNode> nodes) {
+            return nodes == null
+                    || nodes.stream()
+                            .filter(n -> n != null)
+                            .allMatch(n -> RabbitMqLimits.schemesIn(Arrays.asList(n.openwireUrl()), "tcp", "ssl")
+                                    && RabbitMqLimits.schemesIn(Arrays.asList(n.jolokiaUrl()), "http", "https"));
+        }
+
+        static boolean namesUnique(List<ActiveMqNode> nodes) {
+            if (nodes == null) {
+                return true;
+            }
+            List<String> names = nodes.stream()
+                    .filter(n -> n != null)
+                    .map(n -> n.name() == null ? "" : n.name().strip().toLowerCase(Locale.ROOT))
+                    .toList();
+            return names.stream().noneMatch(String::isEmpty)
+                    && names.stream().distinct().count() == names.size();
+        }
+    }
+
+    /** An ActiveMQ Classic account: a user name and password. Never returned. */
+    public record ActiveMqCredentials(String username, String password) {
+
+        /** The password is never printed; whether it is set is. */
+        @Override
+        public String toString() {
+            return "ActiveMqCredentials[username=" + username + PASSWORD_FIELD
+                    + (password == null ? "none" : SecretRedactor.MASK) + "]";
+        }
     }
 
     /** Limits and checks the RabbitMQ connection shares with the module that reaches the cluster. */
@@ -418,20 +521,28 @@ public final class ClusterRequests {
         @JsonSubTypes({
             @JsonSubTypes.Type(value = ArtemisConnectionUpdate.class, name = "artemis"),
             @JsonSubTypes.Type(value = KafkaConnectionUpdate.class, name = "kafka"),
-            @JsonSubTypes.Type(value = RabbitMqConnectionUpdate.class, name = "rabbitmq")
+            @JsonSubTypes.Type(value = RabbitMqConnectionUpdate.class, name = "rabbitmq"),
+            @JsonSubTypes.Type(value = ActiveMqConnectionUpdate.class, name = "activemq")
         })
         @Schema(
                 discriminatorProperty = "system",
                 discriminatorMapping = {
                     @DiscriminatorMapping(value = "artemis", schema = ArtemisConnectionUpdate.class),
                     @DiscriminatorMapping(value = "kafka", schema = KafkaConnectionUpdate.class),
-                    @DiscriminatorMapping(value = "rabbitmq", schema = RabbitMqConnectionUpdate.class)
+                    @DiscriminatorMapping(value = "rabbitmq", schema = RabbitMqConnectionUpdate.class),
+                    @DiscriminatorMapping(value = "activemq", schema = ActiveMqConnectionUpdate.class)
                 },
-                oneOf = {ArtemisConnectionUpdate.class, KafkaConnectionUpdate.class, RabbitMqConnectionUpdate.class})
+                oneOf = {
+                    ArtemisConnectionUpdate.class,
+                    KafkaConnectionUpdate.class,
+                    RabbitMqConnectionUpdate.class,
+                    ActiveMqConnectionUpdate.class
+                })
         public sealed interface ConnectionUpdate
                 permits ArtemisConnectionUpdate,
                         KafkaConnectionUpdate,
                         RabbitMqConnectionUpdate,
+                        ActiveMqConnectionUpdate,
                         UnknownConnectionUpdate {
 
             String system();
@@ -580,6 +691,40 @@ public final class ClusterRequests {
             @AssertTrue(message = "Management URLs are http or https; AMQP endpoints are amqp or amqps.") public boolean isSchemesValid() {
                 return RabbitMqLimits.schemesIn(managementUrls, "http", "https")
                         && RabbitMqLimits.schemesIn(amqpEndpoints, "amqp", "amqps");
+            }
+        }
+
+        /**
+         * An ActiveMQ Classic cluster's edit: a field left out is left as it is, and a password left out keeps the
+         * stored one, unless the nodes or the user name changed, which need it again so a stored secret never reaches
+         * a server the cluster did not already use.
+         */
+        public record ActiveMqConnectionUpdate(
+                @Schema(allowableValues = "activemq") String system,
+
+                @Size(max = ActiveMqLimits.MAX_NODES) List<@Valid @NotNull ActiveMqNode> nodes,
+
+                @Valid ActiveMqCredentials credentials,
+                String tlsBundle,
+                @Min(1) Integer watchIntervalSeconds)
+                implements ConnectionUpdate {
+
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
+                return ActiveMqLimits.noUserInfo(nodes);
+            }
+
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "OpenWire URLs are tcp or ssl; Jolokia URLs are http or https.") public boolean isSchemesValid() {
+                return ActiveMqLimits.schemesValid(nodes);
+            }
+
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "Every node needs a name, and no two nodes share one.") public boolean isNamesUnique() {
+                return ActiveMqLimits.namesUnique(nodes);
             }
         }
 

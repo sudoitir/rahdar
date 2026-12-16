@@ -2,16 +2,20 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.AccountUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ActiveMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ArtemisConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.RabbitMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.UnknownConnection;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ActiveMqConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.KafkaConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.RabbitMqConnectionUpdate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * The rows the gate shows for a cluster registration or edit (ADR-0179): what changes, with a secret shown only as
@@ -36,6 +40,8 @@ final class ClusterDisplays {
             case ArtemisConnection a -> a.seedUrls();
             case KafkaConnection k -> k.bootstrapServers();
             case RabbitMqConnection r -> r.managementUrls();
+            case ActiveMqConnection a ->
+                a.nodes().stream().map(ActiveMqNode::jolokiaUrl).toList();
             case UnknownConnection _ -> List.of(p.system());
         };
     }
@@ -50,6 +56,7 @@ final class ClusterDisplays {
             case ArtemisConnection a -> artemisRows(rows, a, p.adopts());
             case KafkaConnection k -> kafkaRows(rows, k);
             case RabbitMqConnection r -> rabbitMqRows(rows, r);
+            case ActiveMqConnection a -> activeMqRows(rows, a);
             case UnknownConnection _ -> {
                 // An unknown system has no account or protocol rows to show.
             }
@@ -87,10 +94,20 @@ final class ClusterDisplays {
         }
     }
 
+    private static void activeMqRows(List<DisplayRow> rows, ActiveMqConnection a) {
+        rows.add(DisplayRow.of(
+                "OpenWire URLs",
+                a.nodes().stream().map(ActiveMqNode::openwireUrl).collect(Collectors.joining(SEPARATOR))));
+        if (a.credentials() != null && a.credentials().username() != null) {
+            rows.add(DisplayRow.of(LABEL_ACCOUNT, a.credentials().username()));
+        }
+    }
+
     private static String registerTargetLabel(Connection connection) {
         return switch (connection) {
             case KafkaConnection _ -> "Bootstrap servers";
             case RabbitMqConnection _ -> "Management URLs";
+            case ActiveMqConnection _ -> "Jolokia URLs";
             default -> "Seed URLs";
         };
     }
@@ -111,6 +128,9 @@ final class ClusterDisplays {
         }
         if (p.connection() instanceof RabbitMqConnectionUpdate r) {
             rabbitMqUpdateRows(rows, r);
+        }
+        if (p.connection() instanceof ActiveMqConnectionUpdate a) {
+            activeMqUpdateRows(rows, a);
         }
         if (p.environmentId() != null) {
             rows.add(DisplayRow.of(LABEL_ENVIRONMENT, environments.labelOf(p.environmentId())));
@@ -148,6 +168,20 @@ final class ClusterDisplays {
             if (credential) {
                 rows.add(DisplayRow.of("Schema registry credential", REDACTED_PASSWORD));
             }
+        }
+    }
+
+    private static void activeMqUpdateRows(List<DisplayRow> rows, ActiveMqConnectionUpdate a) {
+        if (a.nodes() != null) {
+            rows.add(DisplayRow.of(
+                    "Nodes", a.nodes().stream().map(ActiveMqNode::name).collect(Collectors.joining(SEPARATOR))));
+        }
+        if (a.credentials() != null) {
+            addIfSet(rows, LABEL_ACCOUNT, a.credentials().username());
+            rows.add(DisplayRow.of(LABEL_ACCOUNT_SECRET, REDACTED_PASSWORD));
+        }
+        if (a.watchIntervalSeconds() != null) {
+            rows.add(DisplayRow.of("Watch interval (seconds)", String.valueOf(a.watchIntervalSeconds())));
         }
     }
 

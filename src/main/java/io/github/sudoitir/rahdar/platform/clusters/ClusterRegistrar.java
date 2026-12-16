@@ -24,6 +24,9 @@ import java.util.UUID;
  */
 public interface ClusterRegistrar extends SystemExtension {
 
+    /** The failure cause of a check that found more than one serving node in a group that shares one store. */
+    String TWO_SERVING = "two-serving";
+
     /**
      * One broker or controller the check found, as it is stored. {@code serving} is ACTIVE, STANDBY or UNKNOWN, and
      * {@code pair} names the group of nodes that share one store with this node (such as an ActiveMQ Classic group),

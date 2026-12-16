@@ -23,13 +23,23 @@ class BuiltinAlertRules {
     private static final String CRITICAL = "CRITICAL";
     private static final String WARNING = "WARNING";
 
+    /** A node is near a limit once it uses more than this fraction of it for {@link #NEAR_LIMIT_SECONDS}. */
+    private static final double NEAR_LIMIT = 0.8;
+
+    private static final int NEAR_LIMIT_SECONDS = 300;
+
     private final AlertRuleRepository rules;
     private final ClusterKinds clusterKinds;
 
     @EventListener
     void onClusterRegistered(ClusterRegistered event) {
         UUID clusterId = event.clusterId();
-        if (!SystemRules.ARTEMIS.equals(clusterKinds.systemId(clusterId))) {
+        String system = clusterKinds.systemId(clusterId);
+        if (SystemRules.ACTIVEMQ.equals(system)) {
+            seedActiveMq(clusterId);
+            return;
+        }
+        if (!SystemRules.ARTEMIS.equals(system)) {
             rules.save(AlertRuleEntity.state(clusterId, "Cluster degraded", "CLUSTER_DEGRADED", 60, CRITICAL));
             return;
         }
@@ -40,5 +50,28 @@ class BuiltinAlertRules {
         rules.save(AlertRuleEntity.state(clusterId, "Clock skew", "CLOCK_SKEW", 0, WARNING));
         rules.save(AlertRuleEntity.state(clusterId, "Node down", "NODE_DOWN", 30, CRITICAL));
         rules.save(AlertRuleEntity.state(clusterId, "Replication behind", "REPLICATION_BEHIND", 120, WARNING));
+    }
+
+    /**
+     * An ActiveMQ Classic cluster is watched for two live nodes in its pair and for a node that does not answer, as an
+     * Artemis one is, and for a node near the limit of its store, memory or temporary store: the figures that make a
+     * broker block its producers when they run out.
+     */
+    private void seedActiveMq(UUID clusterId) {
+        rules.save(AlertRuleEntity.state(clusterId, "Split-brain", "SPLIT_BRAIN", 0, CRITICAL));
+        rules.save(AlertRuleEntity.state(clusterId, "Node down", "NODE_DOWN", 30, CRITICAL));
+        nearLimit(clusterId, "Store near limit", NodeLoadCondition.STORE);
+        nearLimit(clusterId, "Memory near limit", NodeLoadCondition.MEMORY);
+        nearLimit(clusterId, "Temp store near limit", NodeLoadCondition.TEMP_STORE);
+    }
+
+    private void nearLimit(UUID clusterId, String name, String metric) {
+        rules.save(AlertRuleEntity.threshold(
+                clusterId,
+                name,
+                new AlertRuleEntity.Condition(metric, "GT", NEAR_LIMIT),
+                NEAR_LIMIT_SECONDS,
+                WARNING,
+                null));
     }
 }

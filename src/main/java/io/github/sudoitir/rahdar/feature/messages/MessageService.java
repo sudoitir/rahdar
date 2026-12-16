@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageRet
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.BrowseBoundView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.HeaderView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageDetailView;
@@ -215,21 +216,26 @@ public class MessageService {
         // ponytail: with no broker count, a full page is taken to have a successor; the last page can be a false yes
         boolean hasNext = total != null ? (long) page * size < total : rows.size() == size;
         return new MessagePageView(
-                rows,
-                page,
-                size,
-                total,
-                hasNext,
-                result.totalUnavailable(),
-                resolved.node().getId(),
-                null,
-                result.truncated(),
-                result.truncated()
-                        ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
-                                + " MB budget: ask for a smaller page to see every message."
-                        : null,
-                DIALECT_SELECTOR,
-                null);
+                        rows,
+                        page,
+                        size,
+                        total,
+                        hasNext,
+                        result.totalUnavailable(),
+                        resolved.node().getId(),
+                        null,
+                        result.truncated(),
+                        result.truncated()
+                                ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
+                                        + " MB budget: ask for a smaller page to see every message."
+                                : null,
+                        DIALECT_SELECTOR,
+                        null)
+                .withBound(
+                        result.bound() == null
+                                ? null
+                                : new BrowseBoundView(
+                                        result.bound().reason(), result.bound().remedy()));
     }
 
     // ---- browse a partition of a log --------------------------------------
