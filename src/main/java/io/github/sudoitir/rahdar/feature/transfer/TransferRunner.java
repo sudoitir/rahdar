@@ -306,22 +306,22 @@ class TransferRunner {
     private final class InDoubt implements RelayLink.Hooks {
         private final UUID runId;
         /** The last attempt's ids that were not in doubt before it. */
-        private Set<Long> attempted = Set.of();
+        private Set<String> attempted = Set.of();
 
         InDoubt(UUID runId) {
             this.runId = runId;
         }
 
         @Override
-        public void beforeTargetCommit(List<Long> sourceIds) {
-            Set<Long> fresh = new HashSet<>(sourceIds);
+        public void beforeTargetCommit(List<String> sourceIds) {
+            Set<String> fresh = new HashSet<>(sourceIds);
             fresh.removeAll(ledger.known(runId, sourceIds));
             ledger.recordCopied(runId, sourceIds);
             attempted = fresh;
         }
 
         @Override
-        public void afterTargetCommit(List<Long> sourceIds) {
+        public void afterTargetCommit(List<String> sourceIds) {
             faults.afterTargetCommit(runId);
         }
 
@@ -338,12 +338,12 @@ class TransferRunner {
     private boolean refill(Segment s, ClusterNode source, int want, String stagingQueue) {
         TransferStaging broker = nodes.staging(source);
         if (s.selection.kind() == SelectionKind.IDS) {
-            List<Long> ids = s.selection.ids();
+            List<String> ids = s.selection.ids();
             int from = s.run.getIdCursor();
             if (from >= ids.size()) {
                 return true;
             }
-            List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + want));
+            List<String> chunk = ids.subList(from, Math.min(ids.size(), from + want));
             BulkResult result =
                     broker.moveIds(source.getClusterId(), source.getId(), s.sourceQueue(), chunk, stagingQueue);
             int taken = chunk.size() - result.notDone().size();
@@ -438,9 +438,9 @@ class TransferRunner {
 
     /** Moves the next {@code batch} selected ids straight to the target queue; how many moved. */
     private long moveIdChunk(Segment s, ClusterNode source, int batch) {
-        List<Long> ids = s.selection.ids();
+        List<String> ids = s.selection.ids();
         int from = s.run.getIdCursor();
-        List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + batch));
+        List<String> chunk = ids.subList(from, Math.min(ids.size(), from + batch));
         BulkResult result = nodes.staging(source)
                 .moveIds(source.getClusterId(), source.getId(), s.sourceQueue(), chunk, s.run.getTargetQueue());
         int taken = chunk.size() - result.notDone().size();
@@ -459,7 +459,7 @@ class TransferRunner {
     // ---- copy ------------------------------------------------------------------
 
     private End copy(Segment s) throws IOException {
-        Set<Long> ids = s.selection.kind() == SelectionKind.IDS ? Set.copyOf(s.selection.ids()) : null;
+        Set<String> ids = s.selection.kind() == SelectionKind.IDS ? Set.copyOf(s.selection.ids()) : null;
         // The selection's end is when the run started: a filter or the whole queue is read as it was then.
         RelayLink.Route route = new RelayLink.Route(
                 s.run.getSourceQueue(),
@@ -470,17 +470,17 @@ class TransferRunner {
                 provenance(s, false));
         RelayLink.Hooks hooks = new RelayLink.Hooks() {
             @Override
-            public boolean selected(long sourceId) {
+            public boolean selected(String sourceId) {
                 return ids == null || ids.contains(sourceId);
             }
 
             @Override
-            public Set<Long> alreadyRelayed(List<Long> sourceIds) {
+            public Set<String> alreadyRelayed(List<String> sourceIds) {
                 return ledger.known(s.id(), sourceIds);
             }
 
             @Override
-            public void afterTargetCommit(List<Long> sourceIds) {
+            public void afterTargetCommit(List<String> sourceIds) {
                 faults.afterTargetCommit(s.id());
                 ledger.recordCopied(s.id(), sourceIds);
             }
@@ -495,7 +495,7 @@ class TransferRunner {
     }
 
     /** Relays batches until the source has nothing more for the run; an end when the run must stop first. */
-    private End relayAll(Segment s, RelayLink.Route route, RelayLink.Hooks hooks, Set<Long> ids) throws IOException {
+    private End relayAll(Segment s, RelayLink.Route route, RelayLink.Hooks hooks, Set<String> ids) throws IOException {
         Link link = new Link();
         try {
             while (true) {
@@ -527,7 +527,7 @@ class TransferRunner {
     }
 
     /** Records how many of the selection a copy left uncopied: still in delivery, scheduled or gone. */
-    private void countNotCopied(Segment s, Set<Long> ids) {
+    private void countNotCopied(Segment s, Set<String> ids) {
         long copied = ledger.count(s.id());
         if (ids != null) {
             s.run.notTransferred(ids.size() - copied);
@@ -561,9 +561,9 @@ class TransferRunner {
         ClusterNode node =
                 nodes.serving(s.run.getSourceClusterId(), s.run.getSourceNativeNodeId(), s.run.getSourceNodeName());
         TransferStaging broker = nodes.staging(node);
-        Set<Long> unsettled = settle(s, node, ledger.all(s.id()));
+        Set<String> unsettled = settle(s, node, ledger.all(s.id()));
         if (!unsettled.isEmpty()) {
-            List<Long> safe = broker.stagedIds(node.getClusterId(), node.getId(), stagingQueue).stream()
+            List<String> safe = broker.stagedIds(node.getClusterId(), node.getId(), stagingQueue).stream()
                     .filter(id -> !unsettled.contains(id))
                     .toList();
             BulkResult result =
@@ -604,11 +604,11 @@ class TransferRunner {
      * Relay the in-doubt staged messages to the target once more, so each ends on exactly one
      * broker. Returns the ids still unsettled: all of them when the target cannot be reached.
      */
-    private Set<Long> settle(Segment s, ClusterNode source, Set<Long> inDoubt) throws IOException {
+    private Set<String> settle(Segment s, ClusterNode source, Set<String> inDoubt) throws IOException {
         if (inDoubt.isEmpty()) {
             return inDoubt;
         }
-        Set<Long> left = new HashSet<>(inDoubt);
+        Set<String> left = new HashSet<>(inDoubt);
         RelayLink.Route route = new RelayLink.Route(
                 RahdarNames.stagingQueue(s.id()),
                 true,
@@ -618,7 +618,7 @@ class TransferRunner {
                 provenance(s, true));
         RelayLink.Hooks only = new RelayLink.Hooks() {
             @Override
-            public boolean selected(long sourceId) {
+            public boolean selected(String sourceId) {
                 return left.contains(sourceId);
             }
         };
@@ -643,7 +643,7 @@ class TransferRunner {
                     left.size(),
                     e.getMessage());
         }
-        Set<Long> settled = new HashSet<>(inDoubt);
+        Set<String> settled = new HashSet<>(inDoubt);
         settled.removeAll(left);
         ledger.remove(s.id(), settled);
         return left;

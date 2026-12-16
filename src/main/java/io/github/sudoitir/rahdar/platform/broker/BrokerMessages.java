@@ -191,12 +191,12 @@ public class BrokerMessages {
      * The ids of the queue's messages on the node that match a filter in any dialect the system takes,
      * read a page at a time without their bodies.
      */
-    public Set<Long> ids(UUID clusterId, UUID nodeId, String queue, MessageFilter filter) {
+    public Set<String> ids(UUID clusterId, UUID nodeId, String queue, MessageFilter filter) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
             NodeId node = BrokerGateway.idOf(nodeId);
             ResourceId id = queueId(c, queue);
-            Set<Long> found = new LinkedHashSet<>();
+            Set<String> found = new LinkedHashSet<>();
             long offset = 0;
             while (true) {
                 var page = c.messages()
@@ -208,7 +208,7 @@ public class BrokerMessages {
                                         PAGE_CAP,
                                         Optional.of(filter),
                                         0));
-                page.messages().forEach(m -> found.add(Long.parseLong(m.ref().position())));
+                page.messages().forEach(m -> found.add(m.ref().position()));
                 if (page.messages().size() < PAGE_CAP) {
                     return found;
                 }
@@ -377,13 +377,13 @@ public class BrokerMessages {
     }
 
     /** Acts on the messages with these ids on the node. */
-    public BulkOutcome byIds(UUID clusterId, UUID nodeId, String queue, List<Long> ids, MessageAction action) {
+    public BulkOutcome byIds(UUID clusterId, UUID nodeId, String queue, List<String> ids, MessageAction action) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
             ResourceId id = queueId(c, queue);
             NodeId node = BrokerGateway.idOf(nodeId);
             List<MessageRef> refs = ids.stream()
-                    .map(m -> new MessageRef(id, Shard.node(node), String.valueOf(m)))
+                    .map(m -> new MessageRef(id, Shard.node(node), m))
                     .toList();
             return c.messages()
                     .bulk(id, Scope.node(node), new Selection.ById(Set.copyOf(refs)), action)

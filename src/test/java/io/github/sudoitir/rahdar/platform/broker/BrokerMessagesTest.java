@@ -202,7 +202,7 @@ class BrokerMessagesTest extends ArtemisIntegrationTest {
     void countsAndActsByFilterAndById() {
         assertThat(messages.count(clusterId, nodeId, queue, "orderId = 'A-1'")).isEqualTo(1);
 
-        long id = firstPage().getFirst().messageId();
+        String id = firstPage().getFirst().messageId();
         messages.byIds(clusterId, nodeId, queue, List.of(id), new Delete());
         assertThat(messages.byFilter(clusterId, nodeId, queue, "big IS NOT NULL", Optional.empty(), new Delete())
                         .done())

@@ -495,7 +495,7 @@ public class CaptureConsumer {
                     spec.nodeName(),
                     spec.sourceAddress(),
                     spec.sourceAddress(),
-                    message.messageId(),
+                    Long.parseLong(message.messageId()),
                     message.type(),
                     message.durable(),
                     message.priority(),

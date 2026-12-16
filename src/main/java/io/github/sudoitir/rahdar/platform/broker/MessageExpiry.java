@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface MessageExpiry extends SystemExtension {
 
     /** Expires the messages with these ids in the queue on the node; reports what it did not act on. */
-    BulkResult byIds(UUID clusterId, UUID nodeId, String queue, List<Long> ids);
+    BulkResult byIds(UUID clusterId, UUID nodeId, String queue, List<String> ids);
 
     /** Expires the messages that match a filter in the system's own dialect, or every message for a blank one. */
     long byFilter(UUID clusterId, UUID nodeId, String queue, String filter);

@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** One decoded message: the header set plus five typed property maps and the body. */
 public record BrowsedMessage(
-        long messageId,
+        String messageId,
         int type,
         boolean durable,
         int priority,
@@ -39,7 +39,7 @@ public record BrowsedMessage(
 
     /** A message whose payload was not passed to a schema registry. */
     public BrowsedMessage(
-            long messageId,
+            String messageId,
             int type,
             boolean durable,
             int priority,
@@ -87,6 +87,11 @@ public record BrowsedMessage(
                 null,
                 null,
                 Set.of());
+    }
+
+    /** The position as a number, for a log whose positions are offsets. */
+    public long offset() {
+        return Long.parseLong(messageId);
     }
 
     public int propertyCount() {

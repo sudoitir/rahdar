@@ -60,7 +60,7 @@ class ArtemisTransferStagingTest {
         when(messages.listIds(client, mbean)).thenReturn(List.of(1L, 2L));
 
         assertThat(transferStaging.stagedCount(CLUSTER, NODE, queue)).isEqualTo(5);
-        assertThat(transferStaging.stagedIds(CLUSTER, NODE, queue)).containsExactly(1L, 2L);
+        assertThat(transferStaging.stagedIds(CLUSTER, NODE, queue)).containsExactly("1", "2");
     }
 
     @Test
@@ -74,7 +74,7 @@ class ArtemisTransferStagingTest {
 
         assertThat(transferStaging.moveStaged(CLUSTER, NODE, queue, 10, "orders"))
                 .isEqualTo(7);
-        assertThat(transferStaging.moveStagedIds(CLUSTER, NODE, queue, List.of(3L), "orders"))
+        assertThat(transferStaging.moveStagedIds(CLUSTER, NODE, queue, List.of("3"), "orders"))
                 .isSameAs(result);
     }
 
@@ -94,7 +94,7 @@ class ArtemisTransferStagingTest {
                 .isEqualTo(4);
         assertThat(transferStaging.countSelected(CLUSTER, NODE, SOURCE, "color = 'red'", t0))
                 .isEqualTo(9);
-        assertThat(transferStaging.moveIds(CLUSTER, NODE, SOURCE, List.of(1L, 2L), "staging"))
+        assertThat(transferStaging.moveIds(CLUSTER, NODE, SOURCE, List.of("1", "2"), "staging"))
                 .isSameAs(result);
     }
 

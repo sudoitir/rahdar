@@ -29,7 +29,7 @@ public final class TransferViews {
     /** Which messages: {@code ids} for {@code IDS}, {@code filter} for {@code FILTER}, neither for {@code ALL}. */
     public record TransferSelection(
             @Schema(requiredMode = REQUIRED) @NotNull SelectionKind kind,
-            @Schema(nullable = true) List<Long> ids,
+            @Schema(nullable = true) List<String> ids,
             @Schema(nullable = true) String filter) {}
 
     /**

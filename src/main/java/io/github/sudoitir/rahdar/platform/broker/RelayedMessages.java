@@ -39,20 +39,28 @@ public final class RelayedMessages {
     public record Provenance(UUID runId, UUID cluster, String node, String queue, boolean staged) {}
 
     /** The received message's id on the queue it was read from. */
-    public static long sourceId(Message m) {
-        return Long.parseLong(m.ref().position());
+    public static String sourceId(Message m) {
+        return m.ref().position();
+    }
+
+    /** The origin id as a number where it is one, so an Artemis id keeps its type on the target, else as text. */
+    private static PropertyValue originProperty(String id) {
+        try {
+            return PropertyValue.of(Long.parseLong(id));
+        } catch (NumberFormatException e) {
+            return PropertyValue.of(id);
+        }
     }
 
     public static OutboundMessage of(Message source, Provenance p) {
-        long sourceId = sourceId(source);
-        long original =
-                p.staged() ? source.headers().originId().map(Long::parseLong).orElse(sourceId) : sourceId;
+        String sourceId = sourceId(source);
+        String original = p.staged() ? source.headers().originId().orElse(sourceId) : sourceId;
         Map<String, PropertyValue> provenance = new LinkedHashMap<>();
         provenance.put(RUN, PropertyValue.of(p.runId().toString()));
         provenance.put(ORIG_CLUSTER, PropertyValue.of(p.cluster().toString()));
         provenance.put(ORIG_NODE, PropertyValue.of(p.node()));
         provenance.put(ORIG_QUEUE, PropertyValue.of(p.queue()));
-        provenance.put(ORIG_MESSAGE_ID, PropertyValue.of(original));
+        provenance.put(ORIG_MESSAGE_ID, originProperty(original));
         return OutboundMessage.copyOf(source)
                 .withHeaders(source.headers().toBuilder()
                         .deduplicationId("rahdar:" + p.runId() + ":" + sourceId)

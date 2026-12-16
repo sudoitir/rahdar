@@ -111,7 +111,7 @@ class LogQueryTest {
     private static LogRecord record(long offset, String body) {
         return new LogRecord(
                 new BrowsedMessage(
-                        offset,
+                        String.valueOf(offset),
                         3,
                         true,
                         4,

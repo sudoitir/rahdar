@@ -108,7 +108,7 @@ class LogTailTest {
 
     private static LogPage.LogRecord record(long offset) {
         BrowsedMessage message = new BrowsedMessage(
-                offset,
+                String.valueOf(offset),
                 0,
                 false,
                 0,

@@ -508,7 +508,7 @@ public class BrokerQueryExecutor {
                     target.nodeName(),
                     target.subscription(),
                     target.destination(),
-                    message.messageId(),
+                    Long.parseLong(message.messageId()),
                     message.type(),
                     message.durable(),
                     message.priority(),

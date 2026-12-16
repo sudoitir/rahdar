@@ -125,8 +125,7 @@ public class MessageController {
                     : messages.detailLog(clusterId, target.id(), requirePartition(partition), Long.parseLong(position));
         }
         requireBrowsable(clusterId, kind, path);
-        return messages.detail(
-                clusterId, subscription(clusterId, kind, path), MessageActionRequest.number(position), node, filter);
+        return messages.detail(clusterId, subscription(clusterId, kind, path), position.trim(), node, filter);
     }
 
     @ApiResponse(

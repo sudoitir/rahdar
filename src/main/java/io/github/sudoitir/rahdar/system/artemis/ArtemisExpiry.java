@@ -32,9 +32,9 @@ public class ArtemisExpiry implements MessageExpiry {
     }
 
     @Override
-    public BulkResult byIds(UUID clusterId, UUID nodeId, String queue, List<Long> ids) {
+    public BulkResult byIds(UUID clusterId, UUID nodeId, String queue, List<String> ids) {
         ArtemisNode client = nodes.on(clusterId, nodeId);
-        return ops.expireByIds(client, mbean(client, clusterId, nodeId, queue), ids);
+        return ops.expireByIds(client, mbean(client, clusterId, nodeId, queue), ArtemisMessageIds.numbers(ids));
     }
 
     @Override

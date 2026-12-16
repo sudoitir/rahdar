@@ -244,7 +244,8 @@ abstract class TransferTestSupport extends PostgresIntegrationTest {
     }
 
     static TransferSelection ids(List<Long> ids) {
-        return new TransferSelection(SelectionKind.IDS, ids, null);
+        return new TransferSelection(
+                SelectionKind.IDS, ids.stream().map(String::valueOf).toList(), null);
     }
 
     TransferRunView preview(

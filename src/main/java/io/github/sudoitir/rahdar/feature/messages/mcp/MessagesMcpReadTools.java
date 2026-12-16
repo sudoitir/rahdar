@@ -60,8 +60,8 @@ public class MessagesMcpReadTools {
         UUID id = McpArgs.uuid("clusterId", clusterId);
         McpArgs.required("subscription", subscription);
         boolean body = position != null && !position.isBlank();
-        // A topic's position is partition:offset; a queue's is the numeric id a header row returned.
-        long detailId = body && !position.contains(":") ? numeric(position) : 0;
+        // A topic's position is partition:offset; a queue's is the opaque id a header row returned.
+        String detailId = body && !position.contains(":") ? position.trim() : null;
         int capped = props.clamp(limit);
         return McpErrors.guard(() -> {
             McpResources.Target target = resources.require(
@@ -116,14 +116,6 @@ public class MessagesMcpReadTools {
             return messages.detailLog(clusterId, topic, Integer.parseInt(parts[0]), Long.parseLong(parts[1]));
         } catch (NumberFormatException _) {
             throw McpErrors.invalidParams("position on a topic is partition:offset, as a row returned it.");
-        }
-    }
-
-    private static long numeric(String position) {
-        try {
-            return Long.parseLong(position.trim());
-        } catch (NumberFormatException _) {
-            throw McpErrors.invalidParams("position must be the numeric id a header row returned.");
         }
     }
 
