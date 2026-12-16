@@ -93,13 +93,12 @@ class ActiveMqScrape implements ClusterScrape {
         for (Answer answer : answers) {
             String name = answer.node().getName();
             if (answer.description() == null) {
-                loads.remove(clusterId, answer.node().getId());
                 record(answer.node(), answer.failure());
                 readings.add(ActiveMqHealth.Reading.silent(name, wordsOf(answer.failure())));
                 continue;
             }
             recorder.applyTierA(answer.node().getId(), answer.description(), cycle, pairKey);
-            loads.record(clusterId, answer.node().getId(), answer.description().attributes());
+            loads.record(answer.node().getId(), answer.description().attributes());
             readings.add(
                     answer.description().membership().serving() == Serving.ACTIVE
                             ? ActiveMqHealth.Reading.serving(name)
@@ -209,7 +208,6 @@ class ActiveMqScrape implements ClusterScrape {
     /** Drops what the scrape remembers of a cluster. */
     void forget(UUID clusterId) {
         written.remove(clusterId);
-        loads.forget(clusterId);
     }
 
     /**

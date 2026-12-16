@@ -58,7 +58,7 @@ class ActiveMqScrapeTest {
     private final BrokerGateway gateway = mock(BrokerGateway.class);
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
     private final NodeStateRecorder recorder = mock(NodeStateRecorder.class);
-    private final NodeLoads loads = new NodeLoads();
+    private final NodeLoads loads = mock(NodeLoads.class);
     private final ScrapeCycle cycles = mock(ScrapeCycle.class);
     private final ActiveMqHealthStore store = mock(ActiveMqHealthStore.class);
     private final StreamSignals signals = mock(StreamSignals.class);
@@ -123,7 +123,8 @@ class ActiveMqScrapeTest {
         verify(store).write(health.capture(), any());
         assertThat(health.getValue().level()).isEqualTo(Level.OK);
         assertThat(health.getValue().liveEndpointNames()).containsExactly("a");
-        assertThat(loads.latest(CLUSTER)).containsOnlyKeys(A, B);
+        verify(loads).record(eq(A), any());
+        verify(loads).record(eq(B), any());
     }
 
     @Test
@@ -154,7 +155,8 @@ class ActiveMqScrapeTest {
         verify(recorder).applyTierA(eq(A), any(NodeDescription.class), eq(6L), eq(PAIR_KEY));
         verify(recorder, never()).applyTierA(eq(B), any(NodeDescription.class), eq(6L), any());
         verify(recorder).recordNodeError(eq(B), any(), any());
-        assertThat(loads.latest(CLUSTER)).containsOnlyKeys(A);
+        verify(loads).record(eq(A), any());
+        verify(loads, never()).record(eq(B), any());
         ArgumentCaptor<ClusterHealth> health = ArgumentCaptor.forClass(ClusterHealth.class);
         verify(store).write(health.capture(), any());
         assertThat(health.getValue().level()).isEqualTo(Level.DEGRADED);

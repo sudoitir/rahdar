@@ -68,7 +68,9 @@ class ActiveMqTransferAcceptance implements TransferAcceptance {
 
     @Override
     public AcceptanceFacts read(UUID clusterId, UUID nodeId, TransferSource queue) {
-        Attributes load = loads.latest(clusterId).getOrDefault(nodeId, Attributes.empty());
+        Attributes load = Optional.ofNullable(loads.latest(clusterId).get(nodeId))
+                .map(NodeLoads.NodeLoad::attributes)
+                .orElse(Attributes.empty());
         return new Facts(
                 countOf(clusterId, nodeId, queue),
                 value(load, MetricKeys.NODE_STORE_USED),
