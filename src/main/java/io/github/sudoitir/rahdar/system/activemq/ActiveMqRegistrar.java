@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.TlsBundle;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
+import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory.KnownNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
@@ -126,6 +127,10 @@ class ActiveMqRegistrar implements ClusterRegistrar {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("The check was interrupted.");
         } catch (ExecutionException e) {
+            // A refusal by the endpoint policy inside a node's check is an answer for the client, not a failure.
+            if (e.getCause() instanceof EndpointRefusedException refused) {
+                throw refused;
+            }
             throw new IllegalStateException(e.getCause());
         }
         return found(activeMq, asked);
@@ -466,6 +471,28 @@ class ActiveMqRegistrar implements ClusterRegistrar {
     @Override
     public String defaultName(Connection connection) {
         return validated(connection).nodes().getFirst().name();
+    }
+
+    @Override
+    public Map<String, String> endpoints(Connection connection) {
+        Map<String, String> endpoints = new LinkedHashMap<>();
+        if (connection instanceof ActiveMqConnection activeMq && activeMq.nodes() != null) {
+            for (int i = 0; i < activeMq.nodes().size(); i++) {
+                ActiveMqNode node = activeMq.nodes().get(i);
+                if (node == null) {
+                    continue;
+                }
+                putIfPresent(endpoints, "nodes[" + i + "].jolokiaUrl", node.jolokiaUrl());
+                putIfPresent(endpoints, "nodes[" + i + "].openwireUrl", node.openwireUrl());
+            }
+        }
+        return endpoints;
+    }
+
+    private static void putIfPresent(Map<String, String> endpoints, String field, String url) {
+        if (url != null && !url.isBlank()) {
+            endpoints.put(field, url.strip());
+        }
     }
 
     @Override

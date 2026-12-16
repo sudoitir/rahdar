@@ -26,7 +26,10 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerId
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqCredentials;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ActiveMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
@@ -194,6 +197,39 @@ class SystemRegistrationTest {
     }
 
     @Test
+    void aClassicCheckWithOneRefusedNodeContactsNothingAndAnswersEndpointRefusedNamingTheField() {
+        when(registrar.system()).thenReturn("activemq");
+        when(registrar.endpoints(any()))
+                .thenReturn(Map.of(
+                        "nodes[0].jolokiaUrl", "http://10.0.0.1:8161/api/jolokia",
+                        "nodes[1].jolokiaUrl", "http://169.254.169.254:8161/api/jolokia"));
+        SystemRegistration registration = registration(mock(BrokerSystems.class), mock(TransactionTemplate.class));
+        RegisterClusterRequest request = new RegisterClusterRequest(
+                "activemq",
+                null,
+                null,
+                null,
+                false,
+                new ActiveMqConnection(
+                        "activemq",
+                        List.of(
+                                new ActiveMqNode("a", "tcp://10.0.0.1:61616", "http://10.0.0.1:8161/api/jolokia"),
+                                new ActiveMqNode(
+                                        "b", "tcp://10.0.0.2:61616", "http://169.254.169.254:8161/api/jolokia")),
+                        new ActiveMqCredentials("admin", "pw"),
+                        null,
+                        null));
+
+        assertThatThrownBy(() -> registration.check(request))
+                .isInstanceOfSatisfying(EndpointRefusedException.class, e -> {
+                    assertThat(e.field()).isEqualTo("nodes[1].jolokiaUrl");
+                    assertThat(e.rule()).isEqualTo("link-local");
+                });
+
+        verify(registrar, never()).check(any());
+    }
+
+    @Test
     void aCheckOfALinkLocalAddressIsRefusedAndNothingIsContacted() {
         when(registrar.system()).thenReturn("kafka");
         when(registrar.endpoints(any())).thenReturn(Map.of("bootstrapServers[0]", "169.254.169.254:9092"));
@@ -233,8 +269,13 @@ class SystemRegistrationTest {
     }
 
     private SystemRegistration registration(BrokerSystems systems, TransactionTemplate transactions) {
+        return registration(systems, transactions, registrar);
+    }
+
+    private SystemRegistration registration(
+            BrokerSystems systems, TransactionTemplate transactions, ClusterRegistrar withRegistrar) {
         return new SystemRegistration(
-                List.of(registrar),
+                List.of(withRegistrar),
                 systems,
                 clusters,
                 mock(BrokerNodeRepository.class),

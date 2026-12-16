@@ -29,6 +29,8 @@ import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
+import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
@@ -180,6 +182,26 @@ class ActiveMqRegistrarTest {
         assertThat(checked.view().failure().cause()).isEqualTo("REFUSED");
         assertThat(checked.view().nodes()).extracting(NodeReach::outcome).containsExactly("UNREACHABLE", "UNREACHABLE");
         assertThat(checked.nodes()).isEmpty();
+    }
+
+    @Test
+    void everyDeclaredAddressIsOfferedToTheEndpointPolicyByItsField() {
+        assertThat(registrar.endpoints(pair()))
+                .containsExactly(
+                        Map.entry("nodes[0].jolokiaUrl", "http://a:8161/api/jolokia"),
+                        Map.entry("nodes[0].openwireUrl", "tcp://a:61616"),
+                        Map.entry("nodes[1].jolokiaUrl", "http://b:8161/api/jolokia"),
+                        Map.entry("nodes[1].openwireUrl", "tcp://b:61616"));
+    }
+
+    @Test
+    void aRefusalByThePolicyInsideOneNodesCheckSurfacesAsItself() {
+        when(gateway.verify(any(), any(ClusterSpec.class), any(), any()))
+                .thenThrow(new EndpointRefusedException(
+                        "jolokia endpoint of node b",
+                        new EndpointPolicy.Refusal("link-local", "169.254.169.254", "169.254.169.254", "refused")));
+
+        assertThatThrownBy(() -> registrar.check(pair())).isInstanceOf(EndpointRefusedException.class);
     }
 
     @Test
