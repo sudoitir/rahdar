@@ -83,6 +83,22 @@ public final class KafkaMcpToolDefs {
                     "A page of a Kafka cluster's ACLs, filtered by principal or resource.",
                     Param.note("principal", "Such as User:app."),
                     Param.note("resource", "Such as topic:orders.")),
+            mutate(
+                    "kafka_change_acls",
+                    "Add and remove a Kafka cluster's ACLs. Previews by default and shows who gains and loses access.",
+                    Param.shape(
+                            "add",
+                            "[ { \"principal\": \"User:app\", \"host\": \"*\", \"operation\": \"read\","
+                                    + " \"permission\": \"allow\", \"resourceType\": \"topic\","
+                                    + " \"pattern\": \"literal\", \"name\": \"orders\" } ]",
+                            "ACLs to add."),
+                    Param.shape("remove", "As add.", "ACLs to remove."),
+                    Param.note(
+                            DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag and the access that changes."),
+                    Param.note("etag", ETAG),
+                    Param.note(
+                            CONFIRM,
+                            "A real run needs confirm equal to acls. A change is held for approval where a policy says so.")),
             read(
                     "kafka_list_transactions",
                     "A Kafka cluster's open transactional ids, and with hangingOnly the hanging transactions on its"

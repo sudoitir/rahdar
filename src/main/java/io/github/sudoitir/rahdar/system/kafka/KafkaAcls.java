@@ -37,6 +37,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaAcls {
 
+    /**
+     * What a cluster that lost its authorizer after the ledger last read it says. The ledger hides ACLs on a cluster
+     * with none (capability {@code kafka.authorizer}), so this is only the answer to a call that raced it.
+     */
     static final String NO_AUTHORIZER =
             "The cluster has no authorizer configured, so it enforces no ACLs and none can be added.";
 
@@ -76,13 +80,11 @@ public class KafkaAcls {
         try {
             ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
             return new AclPage(
-                    true,
-                    null,
                     page.items().stream().map(KafkaAcls::acl).toList(),
                     page.continueToken().orElse(null));
         } catch (RuntimeException e) {
             if (noAuthorizer(e)) {
-                return new AclPage(false, NO_AUTHORIZER, List.of(), null);
+                throw new ConflictException(KafkaProblems.ACLS_UNAVAILABLE, NO_AUTHORIZER);
             }
             throw e;
         }

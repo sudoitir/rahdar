@@ -266,10 +266,6 @@ public final class KafkaViews {
             @Schema(requiredMode = REQUIRED) String name) {}
 
     public record AclPage(
-            @Schema(requiredMode = REQUIRED, description = "False where the cluster has no authorizer.")
-            boolean available,
-
-            @Schema(nullable = true) String reason,
             @Schema(requiredMode = REQUIRED) List<Acl> items,
             @Schema(nullable = true) String next) {}
 

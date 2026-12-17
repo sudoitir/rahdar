@@ -52552,13 +52552,6 @@
       "AclPage" : {
         "type" : "object",
         "properties" : {
-          "available" : {
-            "type" : "boolean",
-            "description" : "False where the cluster has no authorizer."
-          },
-          "reason" : {
-            "type" : [ "string", "null" ]
-          },
           "items" : {
             "type" : "array",
             "items" : {
@@ -52569,7 +52562,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "available", "items" ]
+        "required" : [ "items" ]
       },
       "FlowBrokerNodeView" : {
         "type" : "object",

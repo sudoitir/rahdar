@@ -71,7 +71,8 @@ public final class KafkaModule {
                     ClusterFeatureIds.KAFKA_ACLS,
                     "ACLs",
                     "configuration",
-                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA)))
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.authorizer")))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.KAFKA_TRANSACTIONS,
                     "Transactions",
