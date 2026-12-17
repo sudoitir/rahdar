@@ -97,7 +97,10 @@ can be run again.
 | Tool | `kafka_list_groups`, `kafka_describe_group` | consumer groups with state, members and lag, and one group's partitions and members |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | what a reset would move, and the reset itself, run against the preview |
 | Tool | `kafka_topic_config`, `kafka_set_topic_config` | a topic's settings and where each comes from, and changing them |
-| Tool | `kafka_list_acls` | the cluster's ACLs |
+| Tool | `kafka_list_acls`, `kafka_change_acls` | the cluster's ACLs, and adding and removing them after a preview |
+| Tool | `kafka_list_quotas`, `kafka_set_quota` | the cluster's client quotas, and setting or removing limits after a preview that says whose limit changes |
+| Tool | `kafka_list_connectors`, `kafka_describe_connector` | the Connect connectors, failed first, and one connector's tasks, traces, settings (secrets masked) and topics |
+| Tool | `kafka_change_connector`, `kafka_control_connector` | create, update or delete a connector, and pause, resume or restart it, after a preview |
 | Tool | `kafka_list_transactions` | the coordinator's open transactional ids; `hangingOnly` finds what is a problem, the open ones it has missed and the hanging transactions on partitions (`topic` narrows the search) |
 | Tool | `kafka_abort_transaction` | abort a transaction the coordinator has missed, or a hanging transaction by the id the list returns, after its preview |
 | Tool | `setup_review` | the latest configuration review of a cluster |
@@ -136,10 +139,12 @@ boring and explicit. This one is:
   ([ADR-0179](/reference/adr/0179-an-approval-gate-in-the-service-layer-asks-one-provider)).
 - **A Kafka change is previewed first, and held.** `kafka_preview_offset_reset` returns what each partition
   would skip or read again, who still holds the group and an `etag`; `kafka_reset_offsets`,
-  `kafka_set_topic_config` and `kafka_abort_transaction` run only against the `etag` of their preview, are
+  `kafka_set_topic_config`, `kafka_abort_transaction`, `kafka_change_acls`, `kafka_set_quota`,
+  `kafka_change_connector` and `kafka_control_connector` run only against the `etag` of their preview, are
   refused as stale if the state moved, and are held for approval wherever the approval gate is on. A real run also needs
-  `confirm` equal to the group, the topic or the transactional id, and `kafka_set_topic_config` and
-  `kafka_abort_transaction` preview by default (`dryRun`). Like every mutating tool they are hidden when the
+  `confirm` equal to the group, the topic, the transactional id, the connector's name, the entity of a quota as its
+  preview words it (`user app`) or, for ACLs, `acls`, and every one of these but the offset reset previews by default
+  (`dryRun`). A connector's secret settings are accepted in an argument and are never in an answer. Like every mutating tool they are hidden when the
   installation is read-only.
 - **A configuration apply is the same contract at cluster scale.** The dry run
   returns the plan, its hazards and the exact `acknowledge` ids a real run must
