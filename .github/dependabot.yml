@@ -16,6 +16,8 @@ multi-ecosystem-groups:
     schedule:
       interval: weekly
     labels: ["dependencies"]
+    commit-message:
+      prefix: "build(deps)"
 
 updates:
   - package-ecosystem: maven
@@ -26,8 +28,6 @@ updates:
       default-days: 3
       semver-major-days: 14
     open-pull-requests-limit: 10
-    commit-message:
-      prefix: "build(deps)"
     ignore:
       # Maven 3.10's resolver writes maven-metadata-local.xml and _remote.repositories into
       # central-publishing-maven-plugin's staging repository (0.11.0, the newest), and Maven Central
@@ -54,8 +54,6 @@ updates:
       semver-major-days: 14
     open-pull-requests-limit: 10
     versioning-strategy: increase
-    commit-message:
-      prefix: "build(deps)"
     ignore:
       - dependency-name: "react"
         update-types: ["version-update:semver-major"]
@@ -82,8 +80,6 @@ updates:
       # Node moves LTS to LTS on purpose (CI, the poms and this image together); odd majors never ship.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
-    commit-message:
-      prefix: "build(deps)"
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -91,8 +87,6 @@ updates:
     multi-ecosystem-group: "dependencies"
     cooldown:
       default-days: 3
-    commit-message:
-      prefix: "ci(deps)"
 
   # Not the plugin template: it pins the versions Rahdar runs a plugin on, so it moves with
   # Rahdar's own pom and SDK, never on its own.
@@ -103,5 +97,3 @@ updates:
     cooldown:
       default-days: 3
       semver-major-days: 14
-    commit-message:
-      prefix: "docs(deps)"
