@@ -15,7 +15,7 @@ Subagents do not nest.
 
 - When a result falls short: first give the agent a check it can run on itself, then move up a model at a lower
   effort. Effort never goes above `medium`: no `high`, `xhigh` or `max`, and `maxEffortLevel` in settings is `medium`.
-- No agent runs on Opus: every agent file pins Sonnet or Haiku, and a review never uses Opus.
+- Almost every agent runs on Sonnet or Haiku (about 90%): every agent file pins one of them, and a review never uses Opus. Opus is for the advisor, the first `planner` of a change or the most complex work, by an explicit `model` override at dispatch.
 - Never set `CLAUDE_CODE_SUBAGENT_MODEL` or `CLAUDE_CODE_EFFORT_LEVEL`; they override every agent's frontmatter.
 - Hand an agent the whole task ending with "Done means: …" (the one test class or lint the change touches), and
   accept its result only with that evidence. Tell it to read narrowly and to mark what it could not confirm.
