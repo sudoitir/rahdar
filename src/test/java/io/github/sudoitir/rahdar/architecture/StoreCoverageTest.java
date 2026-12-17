@@ -47,6 +47,12 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "discovery_status",
                     "current state: one row per cluster, rewritten in place and removed with its cluster"),
+            Map.entry(
+                    "activemq_connection",
+                    "configuration: one row per ActiveMQ Classic cluster, its declared nodes a few rows, removed with its cluster"),
+            Map.entry(
+                    "activemq_health",
+                    "current state: one row per ActiveMQ Classic cluster, rewritten in place and removed with the cluster"),
             Map.entry("kafka_connection", "configuration: one row per Kafka cluster, removed with its cluster"),
             Map.entry(
                     "kafka_health",
