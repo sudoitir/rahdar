@@ -156,6 +156,17 @@ class EndpointPolicyTest {
     }
 
     @Test
+    void onlyAWholeCompositeIsTakenApart() {
+        assertThat(EndpointPolicy.compositeMembers("failover:(tcp://a:1,tcp://b:2)?randomize=false"))
+                .contains("tcp://a:1,tcp://b:2");
+        assertThat(EndpointPolicy.compositeMembers("(tcp://a:1)")).contains("tcp://a:1");
+        assertThat(EndpointPolicy.compositeMembers("http://h/api/(x)")).isEmpty();
+        assertThat(EndpointPolicy.compositeMembers("tcp://h:1?x=(y)")).isEmpty();
+        assertThat(EndpointPolicy.compositeMembers("failover:(tcp://a:1)tail")).isEmpty();
+        assertThat(EndpointPolicy.compositeMembers("tcp://h:1")).isEmpty();
+    }
+
+    @Test
     void aHostNameWithAnUnderscoreIsStillRead() {
         assertThat(policy(DEFAULT, host -> List.of(InetAddress.getByName("10.0.0.9")))
                         .inspect("tcp://my_broker:61616"))

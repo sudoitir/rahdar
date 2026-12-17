@@ -40,8 +40,8 @@ public class EndpointPolicy {
     public static final String RULE_UNPARSEABLE = "unparseable";
     public static final String RULE_UNRESOLVABLE = "unresolvable";
 
-    /** A composite address, {@code failover:(tcp://a:1,tcp://b:2)?x=y} or {@code (tcp://a:1,tcp://b:2)}. */
-    private static final Pattern COMPOSITE = Pattern.compile("^(?:[A-Za-z][A-Za-z0-9+.-]*:)?\\((.*)\\)(?:\\?.*)?$");
+    /** The scheme before a composite's bracket, such as {@code failover:}. */
+    private static final Pattern COMPOSITE_SCHEME = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:");
 
     /** A host name with a character a URI host forbids (an underscore, as docker names have), and an optional port. */
     private static final Pattern PLAIN_AUTHORITY = Pattern.compile("([A-Za-z0-9_.-]+)(?::\\d+)?");
@@ -201,10 +201,10 @@ public class EndpointPolicy {
         String text = endpoint.trim();
         // Only a whole composite is taken apart: a bracket in a path, a query or user info is part of one URL, whose
         // own host is the one a client dials.
-        Matcher composite = COMPOSITE.matcher(text);
+        Optional<String> members = compositeMembers(text);
         List<String> parts = new ArrayList<>();
-        if (composite.matches()) {
-            parts.addAll(Arrays.asList(composite.group(1).split(",")));
+        if (members.isPresent()) {
+            parts.addAll(Arrays.asList(members.get().split(",")));
         } else {
             parts.add(text);
         }
@@ -213,6 +213,24 @@ public class EndpointPolicy {
             hosts.add(hostOf(part.trim()));
         }
         return hosts;
+    }
+
+    /**
+     * The members of a composite address, {@code failover:(tcp://a:1,tcp://b:2)?x=y} or {@code (tcp://a:1,tcp://b:2)}:
+     * the text runs from the first bracket, which only a scheme may precede, to the last, which only a query may follow.
+     * Anything else is one address. Read without a pattern that could backtrack on what an operator types.
+     */
+    static Optional<String> compositeMembers(String text) {
+        int open = text.indexOf('(');
+        int close = text.lastIndexOf(')');
+        if (open < 0 || close < open) {
+            return Optional.empty();
+        }
+        String scheme = text.substring(0, open);
+        String rest = text.substring(close + 1);
+        boolean schemeOk = scheme.isEmpty() || COMPOSITE_SCHEME.matcher(scheme).matches();
+        boolean restOk = rest.isEmpty() || rest.charAt(0) == '?';
+        return schemeOk && restOk ? Optional.of(text.substring(open + 1, close)) : Optional.empty();
     }
 
     private static String hostOf(String endpoint) {
