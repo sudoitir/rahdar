@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,6 +12,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
@@ -67,6 +70,9 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     ClusterRepository clusters;
+
+    @Autowired
+    ClusterFeatureService features;
 
     @Autowired
     KafkaScrape scrape;
@@ -313,11 +319,18 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aClusterWithNoAuthorizerSaysAclsAreUnavailable() throws Exception {
+    void aClusterWithNoAuthorizerAnswersTheAclsProblemAndTheLedgerListsThemUnavailable() throws Exception {
         mvc.perform(get("/api/v1/clusters/{c}/kafka/acls", cluster))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value(containsString("acls-unavailable")))
+                .andExpect(jsonPath("$.detail").value(containsString("no authorizer")));
+
+        features.assess(cluster, Cause.PERIODIC);
+        mvc.perform(get("/api/v1/clusters/{c}/features", cluster))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.available").value(false))
-                .andExpect(jsonPath("$.reason").value(containsString("no authorizer")));
+                .andExpect(jsonPath("$.entries[?(@.id=='kafka.acls')].state").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.entries[?(@.id=='kafka.acls')].reason")
+                        .value(hasItem(containsString("authorizer"))));
     }
 
     @Test
