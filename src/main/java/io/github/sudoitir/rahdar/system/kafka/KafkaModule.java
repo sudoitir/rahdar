@@ -21,6 +21,14 @@ public final class KafkaModule {
 
     public static final String SCHEMA_WRITE = "schema:write";
 
+    public static final String QUOTA_READ = "quota:read";
+
+    public static final String QUOTA_WRITE = "quota:write";
+
+    public static final String CONNECTOR_READ = "connector:read";
+
+    public static final String CONNECTOR_WRITE = "connector:write";
+
     public static final FeatureDescriptor DESCRIPTOR = FeatureDescriptor.builder()
             .id(SYSTEM)
             .title("Kafka")
@@ -36,6 +44,18 @@ public final class KafkaModule {
                     Permissions.CLUSTER_READ))
             .permission(PermissionDef.cluster(
                     SCHEMA_WRITE, "Register schemas, change compatibility and delete subjects", SCHEMA_READ))
+            .permission(
+                    PermissionDef.cluster(QUOTA_READ, "See a Kafka cluster's client quotas", Permissions.CLUSTER_READ))
+            .permission(
+                    PermissionDef.cluster(QUOTA_WRITE, "Set and remove a Kafka cluster's client quotas", QUOTA_READ))
+            .permission(PermissionDef.cluster(
+                    CONNECTOR_READ,
+                    "See a Kafka cluster's Connect connectors, tasks and plugins",
+                    Permissions.CLUSTER_READ))
+            .permission(PermissionDef.cluster(
+                    CONNECTOR_WRITE,
+                    "Create, change, pause, restart and delete a Kafka cluster's Connect connectors",
+                    CONNECTOR_READ))
             .mcpTools(KafkaMcpToolDefs.ALL)
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.KAFKA_GROUPS,
