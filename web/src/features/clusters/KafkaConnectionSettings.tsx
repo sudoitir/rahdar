@@ -5,6 +5,7 @@ import { useForm } from '@mantine/form';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useUnsavedSection } from '../../kernel/shell/SectionNav.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -27,6 +28,32 @@ const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
 interface Fields extends KafkaFields {
   name: string;
   description: string;
+}
+
+const yesNo = (v: boolean): string => (v ? 'Stored' : 'None');
+
+/** What a stored Kafka connection says, in words; a secret is only ever "Stored". */
+function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): DescriptionItem[] {
+  const f = kafkaFieldsOf(
+    stored,
+    cluster.connection?.kafka?.registrySecretStored ?? false,
+    cluster.connection?.kafka?.connectSecretStored ?? false,
+  );
+  const items: DescriptionItem[] = [
+    { term: 'Name', value: cluster.name },
+    { term: 'Description', value: cluster.description || 'None' },
+    { term: 'Bootstrap servers', value: f.bootstrap.split('\n').join(', ') },
+    { term: 'Security protocol', value: f.securityProtocol },
+  ];
+  if (f.saslMechanism) items.push({ term: 'SASL mechanism', value: f.saslMechanism });
+  if (f.username) items.push({ term: 'User', value: f.username });
+  items.push({ term: 'TLS trust', value: f.tlsBundle || 'The system default' });
+  if (f.clientId) items.push({ term: 'Client id', value: f.clientId });
+  items.push({ term: 'Schema registry', value: f.registryKind === 'confluent' ? f.registryUrl : 'None' });
+  if (f.registryKind === 'confluent') items.push({ term: 'Registry credential', value: yesNo(f.registrySecretStored) });
+  items.push({ term: 'Kafka Connect', value: f.connectUrl || 'None' });
+  if (f.connectUrl) items.push({ term: 'Connect credential', value: yesNo(f.connectSecretStored) });
+  return items;
 }
 
 /**
@@ -120,6 +147,18 @@ export function KafkaConnectionForm({
         setConfirming(false);
       },
     });
+  }
+
+  // A reader is shown the connection as facts, not as disabled inputs: nothing in it is a control that cannot be used.
+  if (readOnly) {
+    return (
+      <div className={classes.settingsForm}>
+        <DescriptionList label="Connection" items={connectionFacts(cluster, stored)} />
+        <Text size="xs" c="dimmed" className={classes.reason}>
+          {gate.reason}
+        </Text>
+      </div>
+    );
   }
 
   return (

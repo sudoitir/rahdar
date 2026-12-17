@@ -271,14 +271,14 @@ describe('the connection section of a Kafka cluster', () => {
     expect(await screen.findByText(/Enter the Connect credential again/)).toBeInTheDocument();
   });
 
-  it('leaves the Connect endpoint and the rest of the form read-only, with the reason, for someone who cannot change the connection', async () => {
+  it('shows the connection as facts, with the reason, for someone who cannot change the connection', async () => {
     kafkaCluster();
     server.use(holding('cluster:read'));
     open();
-    const url = await screen.findByRole('textbox', { name: 'Kafka Connect URL' });
-    await waitFor(() => expect(url).toBeDisabled());
-    expect(screen.getByRole('textbox', { name: /Bootstrap servers/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Check connection' })).toBeDisabled();
+    expect(await screen.findByText('Kafka Connect')).toBeInTheDocument();
+    expect(screen.getByText('Bootstrap servers')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Kafka Connect URL' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check connection' })).not.toBeInTheDocument();
     expect(screen.getByText(/Change the connection/)).toBeInTheDocument();
   });
 });
