@@ -80,7 +80,12 @@ createRoot(document.getElementById('root')!).render(
       <CodeHighlightAdapterProvider adapter={shikiAdapter}>
         {/* Under the header (theme.css), three at most: a fourth waits its turn rather than pushing a
             column of them down the page. */}
-        <Notifications position="bottom-right" limit={3} transitionDuration={theme.other?.motion.slow} />
+        <Notifications
+          position="bottom-right"
+          containerWidth="22rem"
+          limit={3}
+          transitionDuration={theme.other?.motion.slow}
+        />
         <BootNotice />
         <QueryClientProvider client={queryClient}>
           <FeatureProvider features={features}>

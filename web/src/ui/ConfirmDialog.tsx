@@ -40,6 +40,7 @@ export function ConfirmDialog({
   align = 'center',
   scroll = 'body',
   reviewAgain,
+  disarmed = false,
   resultOnly = false,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -50,7 +51,10 @@ export function ConfirmDialog({
   const done = result !== undefined && result !== null;
   // The confirm button that held focus is gone: the outcome takes it, so the keyboard stays in the dialog.
   useEffect(() => {
-    if (done) outcome.current?.focus();
+    if (done) {
+      outcome.current?.focus({ preventScroll: true });
+      outcome.current?.scrollIntoView?.({ block: 'start' });
+    }
   }, [done]);
   const cancelRef = useRef<HTMLButtonElement>(null);
   // Cancel is inert while the caller is busy, such as while the estimate the dialog states is taken, and an
@@ -108,9 +112,15 @@ export function ConfirmDialog({
         <HoldToConfirm
           label={confirmLabel}
           loading={pending}
-          disabled={Boolean(blocked)}
+          disabled={Boolean(blocked) || disarmed}
           disabledHint={
-            blocked ? (reviewAgain ? 'Review again to re-arm.' : 'Resolve the reason above to arm this.') : undefined
+            blocked
+              ? reviewAgain
+                ? 'Review again to re-arm.'
+                : 'Resolve the reason above to arm this.'
+              : disarmed
+                ? ''
+                : undefined
           }
           describedBy={blocked ? reasonId : undefined}
           tone={tone}
@@ -128,7 +138,7 @@ export function ConfirmDialog({
           <Button
             color={color}
             loading={pending}
-            disabled={Boolean(blocked)}
+            disabled={Boolean(blocked) || disarmed}
             aria-describedby={blocked ? reasonId : undefined}
             onClick={onConfirm}
           >
@@ -191,6 +201,11 @@ export type ConfirmDialogProps = Readonly<{
    * to be read afresh.
    */
   reviewAgain?: () => void;
+  /**
+   * The hold cannot be armed, and the dialog says why elsewhere (an outcome banner with its own Review again): no reason line
+   * and no hint, so the message is said once.
+   */
+  disarmed?: boolean;
   /** With a `result`, drop the consequence: the outcome leads the dialog, and what was reviewed is no longer news. */
   resultOnly?: boolean;
   /**

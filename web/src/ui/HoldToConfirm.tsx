@@ -160,7 +160,7 @@ export function HoldToConfirm({
         </span>
       </button>
       <span id={hintId} className={classes.hint}>
-        {disabled && hint === 'idle' && disabledHint ? disabledHint : HINTS[hint]}
+        {disabled && hint === 'idle' && disabledHint !== undefined ? disabledHint : HINTS[hint]}
       </span>
       <VisuallyHidden role="status" aria-live="polite">
         {announce}
