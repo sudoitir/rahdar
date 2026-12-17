@@ -1,7 +1,12 @@
-/* A snippet wraps instead of scrolling sideways: a region that scrolls would need its own tab stop, and a copied
-   snippet keeps its line breaks either way. */
+/* A snippet breaks only at its separators (spaces, dots, slashes, equals signs), never inside a token such as a setting
+   name or a path, and a token longer than the block scrolls inside it: the region is reachable by keyboard because
+   Mantine's code block makes its pre focusable. */
 .snippet :global(.mantine-CodeHighlight-code),
 .snippet :global(.mantine-CodeHighlight-pre) {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.snippet :global(.mantine-CodeHighlight-scrollarea) {
+  max-inline-size: 100%;
 }

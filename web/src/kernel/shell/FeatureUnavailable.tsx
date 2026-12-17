@@ -1,4 +1,4 @@
-import { Anchor, Button } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -43,11 +43,7 @@ export function FeatureUnavailable({
           </>
         }
         action={
-          notApplicable ? (
-            <Anchor component={Link} to={`/clusters/${clusterId}`} size="sm">
-              Go to this cluster
-            </Anchor>
-          ) : (
+          notApplicable ? undefined : (
             <>
               {connectEndpoint ? (
                 <Button component={Link} to={`/clusters/${clusterId}/settings?tab=clusters-connection`} size="xs">
@@ -62,9 +58,6 @@ export function FeatureUnavailable({
               >
                 Open Supported features
               </Button>
-              <Anchor component={Link} to={`/clusters/${clusterId}`} size="sm">
-                Go to this cluster
-              </Anchor>
             </>
           )
         }

@@ -187,7 +187,7 @@ export function ConnectorView() {
       <Stack gap="lg">
         {c.error ? (
           <Notice
-            tone="warning"
+            tone="danger"
             title={stateKey(c.state) === 'FAILED' ? `${name} has failed` : `${name} has a failed task`}
           >
             {errorWords(c.error)}

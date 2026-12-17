@@ -17,7 +17,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { whenWords } from './whenWords.ts';
+import { whenWords } from '../../kernel/time/whenWords.ts';
 import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
 import { ConnectReview } from './ConnectReview.tsx';
 import { connectorColumns } from './connectColumns.tsx';
@@ -150,6 +150,13 @@ export function ConnectView() {
           </Notice>
         </div>
       ) : null}
+      {data?.truncated ? (
+        <div style={{ flexShrink: 0 }}>
+          <Notice tone="warning" title="Not every connector is listed">
+            Showing {data.shown} connectors. Filter by state or name to find the one you need.
+          </Notice>
+        </div>
+      ) : null}
       {unreachable ? null : (
         <DataTable
           label="Connectors"
@@ -170,11 +177,6 @@ export function ConnectView() {
           })}
         />
       )}
-      {data?.truncated ? (
-        <Notice tone="warning" title="Not every connector is listed">
-          Showing {data.shown} connectors. Filter by state or name to find the one you need.
-        </Notice>
-      ) : null}
 
       <ConnectConfigDialog
         clusterId={clusterId}

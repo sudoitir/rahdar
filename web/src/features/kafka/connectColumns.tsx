@@ -20,7 +20,7 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
       ),
       kind: 'identifier',
       priority: 'essential',
-      min: 30,
+      min: 20,
     },
     {
       id: 'state',
@@ -50,7 +50,8 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
       accessor: (c) => simpleClassName(c.plugin),
       cell: (c) => <span title={c.plugin}>{simpleClassName(c.plugin)}</span>,
       kind: 'code',
-      priority: 'low',
+      priority: 'high',
+      min: 26,
     },
     { id: 'worker', header: 'Worker', accessor: (c) => c.worker ?? '', kind: 'code', priority: 'low' },
   ];

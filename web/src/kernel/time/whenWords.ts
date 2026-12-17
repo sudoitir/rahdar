@@ -1,4 +1,4 @@
-import { agoWords } from '../../kernel/updates/releases.ts';
+import { agoWords } from '../updates/releases.ts';
 
 const FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
