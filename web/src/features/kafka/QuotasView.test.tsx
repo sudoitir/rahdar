@@ -10,12 +10,12 @@ import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 
 const APP = {
-  entity: [{ type: 'USER', name: 'app' }],
+  entity: [{ type: 'user', name: 'app' }],
   label: 'user app',
   limits: { producer_byte_rate: 1048576, consumer_byte_rate: 2097152 },
 };
 const DEFAULT_USERS = {
-  entity: [{ type: 'USER', name: null }],
+  entity: [{ type: 'user', name: null }],
   label: 'the default for users',
   limits: { producer_byte_rate: 524288 },
 };
@@ -34,9 +34,10 @@ function serve(list: object, permissions?: string[], handlers: Parameters<typeof
 const PREVIEW = {
   changes: [{ key: 'producer_byte_rate', before: 1048576, after: 524288, error: null }],
   affected: [{ label: 'user app', key: 'producer_byte_rate', before: 1048576, after: 524288, from: 'its own quota' }],
+  errors: [],
   affectedCount: 1,
   affectedNote: null,
-  words: 'User app: producer byte rate goes from 1 MiB/s to 512 KiB/s.',
+  words: ['User app: producer byte rate goes from 1 MiB/s to 512 KiB/s.'],
   lowers: true,
   valid: true,
   etag: 'q1',
@@ -121,7 +122,7 @@ describe('the client quotas', () => {
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
-    expect(within(dialog).getByText(PREVIEW.words)).toBeInTheDocument();
+    expect(within(dialog).getByText(PREVIEW.words[0])).toBeInTheDocument();
     expect(within(dialog).getByText('1 entity affected.')).toBeInTheDocument();
     const apply = within(dialog).getByRole('button', { name: 'Apply the change' });
     await user.click(apply);

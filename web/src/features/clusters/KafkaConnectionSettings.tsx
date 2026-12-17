@@ -44,7 +44,11 @@ export function KafkaConnectionForm({
 
   const form = useForm<Fields>({
     initialValues: {
-      ...kafkaFieldsOf(stored, cluster.connection?.kafka?.registrySecretStored ?? false),
+      ...kafkaFieldsOf(
+        stored,
+        cluster.connection?.kafka?.registrySecretStored ?? false,
+        cluster.connection?.kafka?.connectSecretStored ?? false,
+      ),
       name: cluster.name,
       description: cluster.description ?? '',
     },
@@ -73,7 +77,12 @@ export function KafkaConnectionForm({
       ...result,
       alreadyRegistered: result.alreadyRegistered?.id === cluster.id ? null : result.alreadyRegistered,
     });
-  const credentials = secretRequired(f, stored) || f.password !== '' || f.token !== '' || f.registryCredentials !== '';
+  const credentials =
+    secretRequired(f, stored) ||
+    f.password !== '' ||
+    f.token !== '' ||
+    f.registryCredentials !== '' ||
+    f.connectCredentials !== '';
 
   function reason(): string | null {
     if (passed) return null;
@@ -97,6 +106,7 @@ export function KafkaConnectionForm({
         form.setFieldValue('password', '');
         form.setFieldValue('token', '');
         form.setFieldValue('registryCredentials', '');
+        form.setFieldValue('connectCredentials', '');
         form.resetDirty();
         check.reset();
         setCheckedFor(null);

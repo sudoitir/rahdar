@@ -47,12 +47,12 @@ function initial(quota: Quota | null): Values {
 
 /** The entity the form describes, in the wire form the server reads. */
 function entityOf(v: Values): QuotaPart[] {
-  const user = { type: 'USER', name: v.userDefault ? null : v.userName.trim() };
-  const client = { type: 'CLIENT_ID', name: v.clientDefault ? null : v.clientName.trim() };
+  const user: QuotaPart = { type: 'user', name: v.userDefault ? null : v.userName.trim() };
+  const client: QuotaPart = { type: 'client-id', name: v.clientDefault ? null : v.clientName.trim() };
   if (v.shape === 'user') return [user];
   if (v.shape === 'client-id') return [client];
   if (v.shape === 'user-client-id') return [user, client];
-  return [{ ...user, type: 'IP' }];
+  return [{ ...user, type: 'ip' }];
 }
 
 const NUMBER = /^\d+(\.\d+)?$/;

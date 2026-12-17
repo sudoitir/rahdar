@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
+import type { components } from '../../kernel/api/schema.d.ts';
 
 const root = (clusterId: string) => `/clusters/${clusterId}/kafka/quotas`;
 
@@ -9,46 +10,23 @@ export const quotaKeys = {
   list: (c: string, f: QuotaFilter) => clusterKey(c, 'kafka', 'quotas', f),
 };
 
-/** What one quota is for: a user, a client id, or an address. An empty name is the default. */
-export interface QuotaPart {
-  type: string;
-  name: string | null;
-}
+type Schemas = components['schemas'];
 
-export interface Quota {
-  entity: QuotaPart[];
-  label: string;
-  /** Kafka's own key names, such as `producer_byte_rate`, with their numbers. */
-  limits: Record<string, number>;
-}
-
-export interface QuotaPage {
-  items: Quota[];
-  truncated: boolean;
-}
+/** What one quota is for: a user, a client id, or an address. A null name is the default. */
+export type QuotaPart = Schemas['EntityPart'];
+export type Quota = Schemas['QuotaView'];
+export type QuotaPage = Schemas['QuotaPage'];
+export type QuotaPreview = Schemas['QuotaPreviewView'];
 
 export interface QuotaFilter {
   type?: string;
   name?: string;
 }
 
-export interface QuotaChange {
-  entity: QuotaPart[];
+export type QuotaChange = Omit<Schemas['QuotaChangeRequest'], 'etag' | 'set' | 'remove'> & {
   set: Record<string, number>;
   remove: string[];
-}
-
-export interface QuotaPreview {
-  changes: { key: string; before: number | null; after: number | null; error: string | null }[];
-  affected: { label: string; key: string; before: number | null; after: number | null; from: string }[];
-  /** How many entities feel the change; null when the cluster cannot say, as for a default. */
-  affectedCount: number | null;
-  affectedNote: string | null;
-  words: string;
-  lowers: boolean;
-  valid: boolean;
-  etag: string;
-}
+};
 
 /** The limits Kafka knows, with how each reads. The order is the order of the form. */
 export const QUOTA_KEYS = [

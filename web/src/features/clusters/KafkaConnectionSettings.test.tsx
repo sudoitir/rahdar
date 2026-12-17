@@ -192,4 +192,79 @@ describe('the connection section of a Kafka cluster', () => {
     await user.tab();
     expect(screen.queryByText(/the stored one is never sent to a registry/)).not.toBeInTheDocument();
   });
+
+  it('shows the Connect endpoint and that a credential is stored, and clears it when removed', async () => {
+    server.use(
+      http.get('*/api/v1/clusters/:id', () =>
+        HttpResponse.json({
+          id: CLUSTER,
+          name: 'events',
+          description: null,
+          system: KAFKA_SYSTEM,
+          connection: {
+            seedUrls: [],
+            kafka: {
+              bootstrapServers: ['k1:9092'],
+              securityProtocol: 'PLAINTEXT',
+              secretStored: false,
+              connectUrl: 'https://connect:8083',
+              connectSecretStored: true,
+            },
+          },
+        }),
+      ),
+    );
+    const sent: { body: { connection: Record<string, unknown> } }[] = [];
+    server.use(
+      http.patch('*/api/v1/clusters/:id', async ({ request }) => {
+        sent.push({ body: (await request.json()) as never });
+        return HttpResponse.json(CHECK);
+      }),
+    );
+    const user = open();
+    expect(await screen.findByRole('textbox', { name: 'Kafka Connect URL' })).toHaveValue('https://connect:8083');
+    expect(screen.getByLabelText('Connect credential')).toHaveValue('');
+    expect(screen.getByText(/A credential is stored\. Leave empty to keep it/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove the Connect endpoint' }));
+    expect(screen.queryByLabelText('Connect credential')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Check connection' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body.connection).toMatchObject({ connectUrl: '' });
+    expect(sent[0].body.connection).not.toHaveProperty('connectCredentials');
+  });
+
+  it('asks for the Connect credential again when the endpoint changes, and refuses a URL that is not http', async () => {
+    server.use(
+      http.get('*/api/v1/clusters/:id', () =>
+        HttpResponse.json({
+          id: CLUSTER,
+          name: 'events',
+          description: null,
+          system: KAFKA_SYSTEM,
+          connection: {
+            seedUrls: [],
+            kafka: {
+              bootstrapServers: ['k1:9092'],
+              securityProtocol: 'PLAINTEXT',
+              secretStored: false,
+              connectUrl: 'https://connect:8083',
+              connectSecretStored: true,
+            },
+          },
+        }),
+      ),
+    );
+    const user = open();
+    const url = await screen.findByRole('textbox', { name: 'Kafka Connect URL' });
+    await user.clear(url);
+    await user.type(url, 'ftp://other');
+    await user.click(screen.getByRole('button', { name: 'Check connection' }));
+    expect(await screen.findByText('The Connect URL must be an http or https URL.')).toBeInTheDocument();
+
+    await user.clear(url);
+    await user.type(url, 'https://other:8083');
+    await user.click(screen.getByRole('button', { name: 'Check connection' }));
+    expect(await screen.findByText(/Enter the Connect credential again/)).toBeInTheDocument();
+  });
 });

@@ -60,7 +60,7 @@ const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
   { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential' },
   { id: 'before', header: 'Before', accessor: (a) => limitWords(a.key, a.before), kind: 'code', priority: 'essential' },
   { id: 'after', header: 'After', accessor: (a) => limitWords(a.key, a.after), kind: 'code', priority: 'essential' },
-  { id: 'from', header: 'Comes from', accessor: (a) => a.from, kind: 'text', priority: 'high', wrap: true },
+  { id: 'from', header: 'Comes from', accessor: (a) => a.from ?? '', kind: 'text', priority: 'high', wrap: true },
 ];
 
 function applyBlocked(stale: boolean, invalid: boolean): string | undefined {
@@ -259,13 +259,22 @@ export function QuotasView() {
         confirmLabel="Apply the change"
         blocked={applyBlocked(
           apply.error?.status === 412,
-          reviewed ? !reviewed.valid || reviewed.changes.some((c) => c.error) : false,
+          reviewed ? !reviewed.valid || reviewed.errors.length > 0 || reviewed.changes.some((c) => c.error) : false,
         )}
         pending={apply.isPending}
         onConfirm={run}
         consequence={
           <Stack gap="sm">
-            {reviewed ? <Text size="sm">{reviewed.words}</Text> : null}
+            {reviewed?.words.map((line) => (
+              <Text key={line} size="sm">
+                {line}
+              </Text>
+            ))}
+            {reviewed && reviewed.errors.length > 0 ? (
+              <Notice tone="warning" title="The cluster refuses this change">
+                {reviewed.errors.join(' ')}
+              </Notice>
+            ) : null}
             {reviewed ? <ReachNote preview={reviewed} /> : null}
             <DataTable
               variant="static"

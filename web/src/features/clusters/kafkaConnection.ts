@@ -17,6 +17,12 @@ export interface KafkaFields {
   registryCredentials: string;
   /** Whether a registry credential is already stored. Not sent. */
   registrySecretStored: boolean;
+  connectUrl: string;
+  connectCredentials: string;
+  /** Whether a Kafka Connect credential is already stored. Not sent. */
+  connectSecretStored: boolean;
+  /** Whether the cluster already has a Connect endpoint: emptying the URL then clears it. Not sent. */
+  connectStored: boolean;
 }
 
 export const KAFKA_EMPTY: KafkaFields = {
@@ -32,11 +38,16 @@ export const KAFKA_EMPTY: KafkaFields = {
   registryUrl: '',
   registryCredentials: '',
   registrySecretStored: false,
+  connectUrl: '',
+  connectCredentials: '',
+  connectSecretStored: false,
+  connectStored: false,
 };
 
 export const KAFKA_PAIRS: [string, string][] = [
   ['username', 'password'],
   ['registryKind', 'registryUrl'],
+  ['connectUrl', 'connectCredentials'],
 ];
 
 export const PROTOCOLS: { value: SecurityProtocol; label: string }[] = [
@@ -78,7 +89,7 @@ export function secretRequired(values: KafkaFields, stored: KafkaConnection | nu
 
 /** What is wrong with the values as they stand, by field; the form can be sent only when this is empty. */
 export function kafkaProblems(values: KafkaFields, stored: KafkaConnection | null = null): Record<string, string> {
-  const problems: Record<string, string> = { ...registryProblems(values, stored) };
+  const problems: Record<string, string> = { ...registryProblems(values, stored), ...connectProblems(values, stored) };
   const { problem } = bootstrapOf(values);
   if (problem) problems.bootstrap = problem;
   if (!usesSasl(values.securityProtocol)) return problems;
@@ -136,7 +147,48 @@ export function kafkaConnection(values: KafkaFields): KafkaConnection {
       ? { registryUrl: values.registryUrl.trim() }
       : {}),
     ...(values.registryCredentials.trim() ? { registryCredentials: values.registryCredentials } : {}),
+    ...connectFields(values),
   };
+}
+
+/**
+ * The Connect endpoint as the request carries it: a URL, an empty string that clears a stored one, or nothing. An empty
+ * credential keeps the stored one.
+ */
+function connectFields(values: KafkaFields): Pick<KafkaConnection, 'connectUrl' | 'connectCredentials'> {
+  const url = values.connectUrl.trim();
+  let connectUrl: { connectUrl: string } | undefined;
+  if (url) connectUrl = { connectUrl: url };
+  else if (values.connectStored) connectUrl = { connectUrl: '' };
+  return {
+    ...connectUrl,
+    ...(url && values.connectCredentials.trim() ? { connectCredentials: values.connectCredentials } : {}),
+  };
+}
+
+/** The Connect URL is optional, but an entered one is an http or https URL, and a changed one never reuses a stored credential. */
+function connectProblems(values: KafkaFields, stored: KafkaConnection | null): Record<string, string> {
+  const problems: Record<string, string> = {};
+  const url = values.connectUrl.trim();
+  if (!url) {
+    if (values.connectCredentials.trim())
+      problems.connectUrl = 'Enter the Connect URL for this credential, or clear the credential.';
+    return problems;
+  }
+  if (!/^https?:\/\//i.test(url)) problems.connectUrl = 'The Connect URL must be an http or https URL.';
+  else if (!values.connectCredentials.trim()) {
+    problems.connectCredentials = connectSecretMissing(values, stored, url);
+    if (!problems.connectCredentials) delete problems.connectCredentials;
+  }
+  return problems;
+}
+
+function connectSecretMissing(values: KafkaFields, stored: KafkaConnection | null, url: string): string {
+  const changed = Boolean(stored) && url !== (stored?.connectUrl ?? '');
+  if (changed && values.connectSecretStored) {
+    return 'Enter the Connect credential again: the stored one is never sent to an endpoint the cluster did not already use.';
+  }
+  return '';
 }
 
 /** Kind and URL go together. A changed registry never reuses a stored credential. */
@@ -165,7 +217,11 @@ function registryProblems(values: KafkaFields, stored: KafkaConnection | null): 
 }
 
 /** The form's starting values for a stored connection: never a secret. */
-export function kafkaFieldsOf(stored: KafkaConnection, registrySecretStored = false): KafkaFields {
+export function kafkaFieldsOf(
+  stored: KafkaConnection,
+  registrySecretStored = false,
+  connectSecretStored = false,
+): KafkaFields {
   const username = stored.credentials && 'username' in stored.credentials ? stored.credentials.username : '';
   return {
     bootstrap: stored.bootstrapServers.join('\n'),
@@ -180,6 +236,10 @@ export function kafkaFieldsOf(stored: KafkaConnection, registrySecretStored = fa
     registryUrl: stored.registryUrl ?? '',
     registryCredentials: '',
     registrySecretStored,
+    connectUrl: stored.connectUrl ?? '',
+    connectCredentials: '',
+    connectSecretStored,
+    connectStored: Boolean(stored.connectUrl),
   };
 }
 
@@ -193,6 +253,7 @@ export function storedKafka(detail: {
   clientId?: string | null;
   registryKind?: 'none' | 'confluent';
   registryUrl?: string | null;
+  connectUrl?: string | null;
 }): KafkaConnection {
   return {
     system: 'kafka',
@@ -204,5 +265,6 @@ export function storedKafka(detail: {
     ...(detail.clientId ? { clientId: detail.clientId } : {}),
     ...(detail.registryKind ? { registryKind: detail.registryKind } : {}),
     ...(detail.registryUrl ? { registryUrl: detail.registryUrl } : {}),
+    ...(detail.connectUrl ? { connectUrl: detail.connectUrl } : {}),
   };
 }
