@@ -1,4 +1,5 @@
 import { memo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { breakable } from '../breakable.tsx';
 import { Table } from '@mantine/core';
 
 import type { Column } from './columns.ts';
@@ -17,12 +18,18 @@ function plainText(value: unknown): string | undefined {
   return undefined;
 }
 
+function wrapClass<T>(column: Column<T>): string {
+  if (column.wrap === 'separators') return classes.staticWrapSeparators;
+  return column.wrap ? classes.staticWrapText : classes.staticClip;
+}
+
 function StaticCell<T>({ column, row, first }: Readonly<{ column: Column<T>; row: T; first: boolean }>) {
   const spec = columnSpec(column);
   const value = column.accessor(row);
   const text = cellText(value);
   let content: ReactNode = text;
   if (column.cell) content = column.cell(row);
+  else if (column.wrap === 'separators') content = breakable(text);
   else if (spec.truncate === 'middle' && !column.wrap) content = <MiddleTruncate text={text} />;
   const Cell = first ? Table.Th : Table.Td;
   return (
@@ -34,7 +41,7 @@ function StaticCell<T>({ column, row, first }: Readonly<{ column: Column<T>; row
       className={`${classes.cell} ${classes.staticCell}`}
     >
       <div
-        className={column.wrap ? classes.staticWrapText : classes.staticClip}
+        className={wrapClass(column)}
         style={spec.max === undefined || column.wrap ? undefined : { maxInlineSize: `${spec.max}ch` }}
       >
         {content}

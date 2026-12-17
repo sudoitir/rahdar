@@ -1,24 +1,26 @@
-/* A snippet never breaks inside a token such as a setting name or a class: it keeps its lines and scrolls sideways inside
-   its own block. The block is one the page cannot be widened by (min-inline-size 0 down the chain), and its scroller is
-   reachable by keyboard because Mantine makes the pre focusable. */
-.wrap {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  contain: inline-size;
-}
+/* The snippet: its text and, in a column of its own, the copy button, so nothing sits over the text. The block is as wide as
+   its parent gives it (contain), the text breaks after a separator and scrolls sideways inside the block when a name is
+   longer than the block. */
 .snippet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
   max-inline-size: 100%;
-  overflow: hidden;
-  /* Its width is what its parent gives it, never what its longest line asks for. */
   contain: inline-size;
+  background: var(--as-code-bg);
+  border-radius: var(--mantine-radius-sm);
+  padding: var(--mantine-spacing-xs);
 }
-.snippet :global(.mantine-CodeHighlight-scrollarea) {
-  max-inline-size: 100%;
-}
-.snippet :global(.mantine-CodeHighlight-pre),
-.snippet :global(.mantine-CodeHighlight-code) {
-  white-space: pre;
+
+.text {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
   overflow-wrap: normal;
   word-break: normal;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
 }
