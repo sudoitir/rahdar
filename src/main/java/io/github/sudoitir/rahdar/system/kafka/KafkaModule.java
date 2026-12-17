@@ -29,6 +29,10 @@ public final class KafkaModule {
 
     public static final String CONNECTOR_WRITE = "connector:write";
 
+    /** The first Kafka release whose brokers serve the client-quota APIs (KIP-546); the ledger names it as the remedy. */
+    private static final ClusterFeatureDef.Requirement QUOTA_RELEASE =
+            new ClusterFeatureDef.Requirement.MinVersion(ClusterFeatureIds.KAFKA, "2.6");
+
     public static final FeatureDescriptor DESCRIPTOR = FeatureDescriptor.builder()
             .id(SYSTEM)
             .title("Kafka")
@@ -96,12 +100,14 @@ public final class KafkaModule {
                     "Client quotas",
                     "configuration",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    QUOTA_RELEASE,
                     ClusterFeatureDef.capability("kafka.client-quotas")))
             .clusterFeature(ClusterFeatureDef.write(
                     ClusterFeatureIds.KAFKA_QUOTAS_MANAGE,
                     "Change client quotas",
                     "configuration",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    QUOTA_RELEASE,
                     ClusterFeatureDef.capability("kafka.client-quotas")))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.KAFKA_CONNECTORS,
@@ -111,7 +117,7 @@ public final class KafkaModule {
                     ClusterFeatureDef.capability("kafka.connect")))
             .clusterFeature(ClusterFeatureDef.write(
                     ClusterFeatureIds.KAFKA_CONNECTORS_MANAGE,
-                    "Change connectors",
+                    "Change Kafka Connect connectors",
                     "messaging",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
                     ClusterFeatureDef.capability("kafka.connect")))
