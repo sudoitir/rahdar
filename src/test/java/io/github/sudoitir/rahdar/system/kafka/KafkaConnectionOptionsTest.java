@@ -28,6 +28,16 @@ class KafkaConnectionOptionsTest {
     }
 
     @Test
+    void theConnectUrlIsADialledUrlAndItsCredentialIsNotAnUrl() {
+        ClusterSpec spec = new ClusterSpec(
+                List.of(),
+                List.of(),
+                Map.of(KafkaOptions.CONNECT_URL, "http://connect:8083", KafkaOptions.CONNECT_CREDENTIALS, "u:p"));
+
+        assertThat(options.dialedUrls(spec)).containsExactly(Map.entry("connectUrl", "http://connect:8083"));
+    }
+
+    @Test
     void aClusterWithoutARegistryDialsNoUrl() {
         assertThat(options.dialedUrls(new ClusterSpec(List.of(), List.of(), Map.of())))
                 .isEmpty();

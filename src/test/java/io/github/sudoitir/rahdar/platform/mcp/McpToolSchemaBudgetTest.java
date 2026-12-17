@@ -74,8 +74,12 @@ class McpToolSchemaBudgetTest extends PostgresIntegrationTest {
      * Raised from 139 for topic create, topic delete, partition increase and empty-group delete. Each tool
      * previews by default and a real run carries the etag and the subject's name, which is the same gate the
      * console uses and has no shorter shape.
+     * Raised from 140 for ACLs, client quotas and Connect connectors: seven tools (kafka_change_acls,
+     * kafka_list_quotas, kafka_set_quota, kafka_list_connectors, kafka_describe_connector, kafka_change_connector,
+     * kafka_control_connector). The two changes take an entity or a settings object as JSON, which names a part,
+     * a limit or a setting and has no shorter shape, and every real run carries the etag and the confirm word.
      */
-    private static final int AVERAGE_TOKEN_BUDGET_PER_TOOL = 140;
+    private static final int AVERAGE_TOKEN_BUDGET_PER_TOOL = 141;
 
     /**
      * A tool that needs more than this is describing too much; split it or collapse it.

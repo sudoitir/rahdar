@@ -1,0 +1,116 @@
+package io.github.sudoitir.rahdar.system.kafka.mcp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectors;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorActionResult;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorCreateRequest;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorList;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorPreviewView;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/** The connector tools preview by default, confirm with the connector's name, and echo no secret. */
+class KafkaMcpConnectToolsTest {
+
+    private static final UUID CLUSTER = UUID.randomUUID();
+    private static final String SECRET = "hunter2-correct-horse";
+
+    private final KafkaConnectors connectors = mock(KafkaConnectors.class);
+    private final KafkaConnectorChanges changes = mock(KafkaConnectorChanges.class);
+    private final KafkaMcpConnectTools tools = new KafkaMcpConnectTools(connectors, changes);
+
+    private static ConnectorPreviewView preview() {
+        return new ConnectorPreviewView(
+                "create", "s3-sink", List.of(), List.of(), true, List.of(), List.of(), List.of(), false, "e1");
+    }
+
+    @Test
+    void aChangeWithoutDryRunFalsePreviewsAndAppliesNothing() {
+        when(changes.previewCreate(any(), any())).thenReturn(preview());
+
+        McpSchema.CallToolResult result = tools.kafkaChangeConnector(
+                CLUSTER.toString(),
+                "create",
+                "s3-sink",
+                "{\"password\":\"" + SECRET + "\"}",
+                null,
+                null,
+                null,
+                null,
+                null);
+
+        assertThat(result.isError()).isFalse();
+        assertThat(result.content().toString()).doesNotContain(SECRET);
+        ArgumentCaptor<ConnectorCreateRequest> request = ArgumentCaptor.forClass(ConnectorCreateRequest.class);
+        verify(changes).previewCreate(eq(CLUSTER), request.capture());
+        assertThat(request.getValue().config()).containsEntry("password", SECRET);
+        assertThat(request.getValue().toString()).doesNotContain(SECRET);
+        verify(changes, never()).applyCreate(any(), any());
+    }
+
+    @Test
+    void aRealRunNeedsTheEtagAndTheConnectorsName() {
+        assertThatThrownBy(() -> tools.kafkaChangeConnector(
+                        CLUSTER.toString(), "delete", "s3-sink", null, null, null, null, false, "s3-sink"))
+                .hasMessageContaining("etag");
+        assertThatThrownBy(() -> tools.kafkaChangeConnector(
+                        CLUSTER.toString(), "delete", "s3-sink", null, null, null, "e1", false, "yes"))
+                .hasMessageContaining("s3-sink");
+        assertThatThrownBy(() -> tools.kafkaControlConnector(
+                        CLUSTER.toString(), "s3-sink", "restart", null, null, "e1", false, "nope"))
+                .hasMessageContaining("s3-sink");
+        verify(changes, never()).applyAction(any(), any(), any());
+    }
+
+    @Test
+    void aRealDeleteGoesThroughTheGatedService() {
+        when(changes.applyAction(any(), any(), any())).thenReturn(new ConnectorActionResult("delete", "s3-sink", null));
+
+        McpSchema.CallToolResult result = tools.kafkaChangeConnector(
+                CLUSTER.toString(), "delete", "s3-sink", null, null, null, "e1", false, "s3-sink");
+
+        assertThat(result.isError()).isFalse();
+        verify(changes).applyAction(eq(CLUSTER), eq("s3-sink"), any());
+    }
+
+    @Test
+    void aMalformedSettingsObjectIsAMalformedCallThatDoesNotEchoTheValue() {
+        assertThatThrownBy(() -> tools.kafkaChangeConnector(
+                        CLUSTER.toString(), "update", "s3-sink", null, "{password:" + SECRET, null, null, null, null))
+                .hasMessageContaining("set must be a JSON object")
+                .hasMessageNotContaining(SECRET);
+    }
+
+    @Test
+    void anUnknownActionIsRefused() {
+        assertThatThrownBy(() -> tools.kafkaChangeConnector(
+                        CLUSTER.toString(), "explode", "s3-sink", null, null, null, null, null, null))
+                .hasMessageContaining("create, update or delete");
+        assertThatThrownBy(() -> tools.kafkaControlConnector(
+                        CLUSTER.toString(), "s3-sink", "delete", null, null, null, null, null))
+                .hasMessageContaining("pause, resume or restart");
+    }
+
+    @Test
+    void theReadToolsAnswerThroughTheService() {
+        when(connectors.list(any(), any(), any(), any()))
+                .thenReturn(new ConnectorList(false, "unreachable", null, List.of(), false, 0));
+
+        McpSchema.CallToolResult result = tools.kafkaListConnectors(CLUSTER.toString(), null, null, null);
+
+        assertThat(result.isError()).isFalse();
+        assertThat(result.content().toString()).contains("unreachable");
+    }
+}

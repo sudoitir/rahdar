@@ -6,6 +6,8 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaBrokerConfigChanges.BrokerConfigParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts.HangingAbortParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
@@ -139,6 +141,58 @@ class KafkaGatedOperations {
                                 : null,
                         null)));
         return rows;
+    }
+
+    @Bean
+    GatedOperation<ConnectorChangeParams> connectorChange(
+            KafkaConnectorChanges changes, ClusterEnvironmentIndex clusters) {
+        return new KafkaGatedOperation<>(
+                "kafka.connector.change",
+                ConnectorChangeParams.class,
+                ConnectorChangeParams::clusterId,
+                p -> capitalised(p.action()) + " connector " + p.name() + " on " + clusters.labelOf(p.clusterId()),
+                p -> connectorRows(p, clusters),
+                changes::estimate,
+                changes::replay,
+                clusters,
+                Set.of("/secretSet"),
+                p -> KafkaConnectorChanges.CREATE.equals(p.action()) ? Set.of() : Set.of(Trait.DESTRUCTIVE));
+    }
+
+    /** What an approver reads: every setting that is not a secret, and which secrets change, never their values. */
+    private static List<DisplayRow> connectorRows(ConnectorChangeParams p, ClusterEnvironmentIndex clusters) {
+        List<DisplayRow> rows = new ArrayList<>();
+        rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
+        rows.add(DisplayRow.of("Connector", p.name()));
+        rows.add(DisplayRow.of("Action", p.action()));
+        p.set().forEach((key, value) -> rows.add(new DisplayRow(key, p.before().get(key), value)));
+        p.secretSet().keySet().forEach(key -> rows.add(new DisplayRow(key, null, "a secret, not shown")));
+        p.remove().forEach(key -> rows.add(new DisplayRow(key, p.before().get(key), null)));
+        return rows;
+    }
+
+    @Bean
+    GatedOperation<ConnectorControlParams> connectorControl(
+            KafkaConnectorChanges changes, ClusterEnvironmentIndex clusters) {
+        return new KafkaGatedOperation<>(
+                "kafka.connector.control",
+                ConnectorControlParams.class,
+                ConnectorControlParams::clusterId,
+                p -> capitalised(p.action()) + " connector " + p.name() + " on " + clusters.labelOf(p.clusterId()),
+                p -> List.of(
+                        DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
+                        DisplayRow.of("Connector", p.name()),
+                        DisplayRow.of("Action", p.action()),
+                        DisplayRow.of("Tasks", p.includeTasks() ? (p.onlyFailed() ? "failed only" : "all") : "none")),
+                changes::estimate,
+                changes::replay,
+                clusters,
+                Set.of(),
+                p -> KafkaConnectorChanges.RESTART.equals(p.action()) ? Set.of(Trait.DESTRUCTIVE) : Set.of());
+    }
+
+    private static String capitalised(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     @Bean

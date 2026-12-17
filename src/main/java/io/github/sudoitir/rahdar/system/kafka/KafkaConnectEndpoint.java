@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import io.github.sudoitir.openbroker.kafka.KafkaOptions;
 import java.net.URI;
 import java.util.Map;
 
@@ -22,14 +23,15 @@ final class KafkaConnectEndpoint {
         }
     }
 
-    /**
-     * The one place the Connect endpoint is handed to the driver. The driver's option constants arrive with the
-     * OpenBroker release that serves Connect, so until then nothing is passed on: wiring them here is the whole
-     * change. The URL belongs in {@code KafkaConnectionOptions#dialedUrls} at the same time, so it is checked
-     * against the endpoint policy on every connect.
-     */
+    /** The one place the Connect endpoint is handed to the driver. A blank URL is no Connect cluster. */
     static void put(Map<String, String> options, String url, String credentials) {
-        // Intentionally empty until the driver takes connect.url and connect.credentials.
+        if (KafkaRegistryConfig.blank(url) == null) {
+            return;
+        }
+        options.put(KafkaOptions.CONNECT_URL, url);
+        if (KafkaRegistryConfig.blank(credentials) != null) {
+            options.put(KafkaOptions.CONNECT_CREDENTIALS, credentials);
+        }
     }
 
     private static boolean isHttp(String url) {

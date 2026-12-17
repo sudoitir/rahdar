@@ -11,6 +11,8 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
@@ -128,6 +130,54 @@ class KafkaGatedOperationsTest {
         assertThat(quota.traits(raises)).isEmpty();
         assertThat(quota.scope(lowers).clusterId()).isEqualTo(CLUSTER);
         verify(quotaChanges).replay(lowers);
+    }
+
+    @Test
+    void anApproverReadsAConnectorChangeWithoutItsSecretsAndOnlyACreateIsNotDestructive() {
+        KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
+        ConnectorChangeParams update = new ConnectorChangeParams(
+                CLUSTER,
+                "update",
+                "s3-sink",
+                Map.of("tasks.max", "4"),
+                Map.of("password", "hunter2"),
+                List.of("flush.size"),
+                Map.of("tasks.max", "1", "flush.size", "100"),
+                "e");
+        ConnectorChangeParams create = new ConnectorChangeParams(
+                CLUSTER, "create", "s3-sink", Map.of("topics", "orders"), Map.of(), List.of(), Map.of(), "e");
+
+        GatedOperation<ConnectorChangeParams> connector = beans.connectorChange(connectorChanges, clusters);
+        connector.replay(update);
+
+        assertThat(connector.summary(update)).isEqualTo("Update connector s3-sink on prod-eu");
+        assertThat(connector.display(update))
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(
+                        tuple("tasks.max", "1", "4"),
+                        tuple("flush.size", "100", null),
+                        tuple("password", null, "a secret, not shown"));
+        assertThat(connector.display(update).toString()).doesNotContain("hunter2");
+        assertThat(connector.redactedPaths()).containsExactly("/secretSet");
+        assertThat(connector.traits(update)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(connector.traits(create)).isEmpty();
+        verify(connectorChanges).replay(update);
+    }
+
+    @Test
+    void anApproverReadsAConnectorControlAndOnlyARestartIsDestructive() {
+        KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
+        ConnectorControlParams restart = new ConnectorControlParams(CLUSTER, "s3-sink", "restart", true, true, "e");
+        ConnectorControlParams pause = new ConnectorControlParams(CLUSTER, "s3-sink", "pause", false, false, "e");
+
+        GatedOperation<ConnectorControlParams> control = beans.connectorControl(connectorChanges, clusters);
+        control.replay(restart);
+
+        assertThat(control.summary(pause)).isEqualTo("Pause connector s3-sink on prod-eu");
+        assertThat(control.display(restart)).extracting(DisplayRow::to).contains("failed only");
+        assertThat(control.traits(restart)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(control.traits(pause)).isEmpty();
+        verify(connectorChanges).replay(restart);
     }
 
     @Test

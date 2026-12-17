@@ -34,6 +34,8 @@ public final class KafkaMcpToolDefs {
 
     private static final String SUBJECT = "subject";
 
+    private static final String NAME = "name";
+
     public static final List<McpToolDef> ALL = List.of(
             read(
                     "kafka_list_groups",
@@ -124,6 +126,46 @@ public final class KafkaMcpToolDefs {
                             CONFIRM,
                             "A real run needs confirm equal to the entity's label as the preview words it, such as"
                                     + " user app. A change is held for approval where a policy says so.")),
+            read(
+                    "kafka_list_connectors",
+                    "A Kafka cluster's Connect connectors, failed ones first, with state and task counts.",
+                    Param.note("state", "A connector state, such as failed, running or paused."),
+                    Param.note("q", "Part of the connector's name."),
+                    Param.note("limit", "At most this many; default 200, most 500.")),
+            read(
+                    "kafka_describe_connector",
+                    "One connector: tasks, failure traces, settings with secrets masked, and its topics.",
+                    Param.note(NAME, "The connector's name, as kafka_list_connectors returns it.")),
+            mutate(
+                    "kafka_change_connector",
+                    "Create, change or delete a Connect connector. Previews by default and says what restarts.",
+                    Param.values("action", List.of("create", "update", "delete"), "What to do."),
+                    Param.note(NAME, "The connector's name."),
+                    Param.shape(
+                            "config",
+                            "{ \"connector.class\": \"...\", \"topics\": \"orders\" }",
+                            "With create: all the settings, secrets included. Secrets are masked in every answer."),
+                    Param.shape(
+                            "set",
+                            "{ \"tasks.max\": \"4\" }",
+                            "With update: settings to set. A secret not named here is kept as it is."),
+                    Param.note("remove", "With update: comma-separated settings to remove."),
+                    Param.note(DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag."),
+                    Param.note("etag", ETAG),
+                    Param.note(
+                            CONFIRM,
+                            "A real run needs confirm equal to the connector's name. The change is held for"
+                                    + " approval where a policy says so.")),
+            mutate(
+                    "kafka_control_connector",
+                    "Pause, resume or restart a Connect connector.",
+                    Param.note(NAME, "The connector's name."),
+                    Param.values("action", List.of("pause", "resume", "restart"), "What to do."),
+                    Param.note("includeTasks", "With restart: restart its tasks too."),
+                    Param.note("onlyFailed", "With restart: only the failed connector or tasks."),
+                    Param.note(DRY_RUN, McpToolDef.DRY_RUN),
+                    Param.note("etag", ETAG),
+                    Param.note(CONFIRM, "A real run needs confirm equal to the connector's name.")),
             read(
                     "kafka_list_transactions",
                     "A Kafka cluster's open transactional ids, and with hangingOnly the hanging transactions on its"

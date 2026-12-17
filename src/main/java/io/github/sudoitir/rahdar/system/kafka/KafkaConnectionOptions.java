@@ -75,13 +75,17 @@ class KafkaConnectionOptions implements ConnectionOptions {
         return new ClusterSpec(nodes, bootstrap, options);
     }
 
-    /** The schema registry is dialled by the driver, so its URL is checked on every connect. */
+    /** The schema registry and Kafka Connect are dialled by the driver, so their URLs are checked on every connect. */
     @Override
     public Map<String, String> dialedUrls(ClusterSpec spec) {
         Map<String, String> urls = new LinkedHashMap<>();
         String registryUrl = spec.options().get(KafkaOptions.REGISTRY_URL);
         if (KafkaRegistryConfig.blank(registryUrl) != null) {
             urls.put("registryUrl", registryUrl);
+        }
+        String connectUrl = spec.options().get(KafkaOptions.CONNECT_URL);
+        if (KafkaRegistryConfig.blank(connectUrl) != null) {
+            urls.put("connectUrl", connectUrl);
         }
         return urls;
     }

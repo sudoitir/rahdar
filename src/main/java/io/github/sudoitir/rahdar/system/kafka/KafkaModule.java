@@ -103,6 +103,18 @@ public final class KafkaModule {
                     "configuration",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
                     ClusterFeatureDef.capability("kafka.client-quotas")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_CONNECTORS,
+                    "Kafka Connect",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.connect")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_CONNECTORS_MANAGE,
+                    "Change connectors",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.connect")))
             .clusterFeature(ClusterFeatureDef.write(
                     ClusterFeatureIds.KAFKA_REASSIGNMENT,
                     "Move replicas",
