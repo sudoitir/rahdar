@@ -3,7 +3,10 @@ import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
+import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -12,7 +15,6 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
-import { permissionGate } from '../../ui/permissionGate.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
@@ -116,7 +118,9 @@ export function QuotasView() {
   const preview = usePreviewQuota(clusterId);
   const apply = useApplyQuota(clusterId);
   const { can, loading } = useCan();
-  const gate = permissionGate(can('quota:write', clusterId), 'Change client quotas', { loading });
+  const manage = useClusterFeature(clusterId, FEATURE.kafkaQuotasManage);
+  // A cluster that cannot alter quotas does not offer the controls; a missing permission leaves them disabled.
+  const gate = featureGate(manage, can('quota:write', clusterId), 'Change client quotas', { loading });
   const [name, setName] = useState(search.name ?? '');
   const [editing, setEditing] = useState<{ quota: Quota | null } | null>(null);
   const [change, setChange] = useState<QuotaChange | null>(null);
@@ -207,11 +211,13 @@ export function QuotasView() {
           </>
         }
         end={
-          <PermissionGate verdict={gate} what="adding a quota">
-            <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
-              New quota
-            </Button>
-          </PermissionGate>
+          gate ? (
+            <PermissionGate verdict={gate} what="adding a quota">
+              <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
+                New quota
+              </Button>
+            </PermissionGate>
+          ) : null
         }
       />
       {quotas.data?.truncated ? (

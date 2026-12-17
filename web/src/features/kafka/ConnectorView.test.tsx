@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { holding } from '../../test/access.ts';
+import { holdButton } from '../../test/hold.ts';
+import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
+import { renderAppAt } from '../../test/render.tsx';
+import { server } from '../../test/setup.ts';
+
+const BASE = '*/api/v1/clusters/k1/kafka/connect/connectors/orders-sink';
+const DETAIL = {
+  name: 'orders-sink',
+  type: 'SINK',
+  plugin: 'io.example.JdbcSink',
+  state: 'FAILED',
+  worker: 'w1:8083',
+  tasksTotal: 2,
+  tasksRunning: 1,
+  tasksFailed: 1,
+  error: 'ConnectException: db is down',
+  trace: 'ConnectException: db is down\n\tat the.long.Trace',
+  traceTruncated: true,
+  tasks: [
+    { id: 0, state: 'RUNNING', worker: 'w1:8083', trace: null },
+    { id: 1, state: 'FAILED', worker: 'w2:8083', trace: 'Task blew up\n\tat task.Trace' },
+  ],
+  config: [
+    { key: 'name', value: 'orders-sink', masked: false, reference: false },
+    { key: 'connector.class', value: 'io.example.JdbcSink', masked: false, reference: false },
+    { key: 'topics', value: 'orders', masked: false, reference: false },
+    { key: 'connection.password', value: null, masked: true, reference: false },
+    { key: 'connection.user', value: '${file:/etc/db:user}', masked: false, reference: true },
+  ],
+  topics: ['orders'],
+  topicsNote: null,
+};
+
+const PREVIEW = {
+  action: 'pause',
+  connector: 'orders-sink',
+  changes: [],
+  errors: [],
+  valid: true,
+  tasks: 2,
+  topics: [],
+  words: "Stops processing on orders-sink's 2 tasks; they keep their resources.",
+  destructive: false,
+  etag: 'n1',
+};
+
+function serve(permissions?: string[], handlers: Parameters<typeof server.use> = [], detail: object = DETAIL) {
+  mockKafkaCluster(permissions);
+  server.use(
+    ...(permissions ? [holding(...permissions)] : []),
+    http.get(BASE, () => HttpResponse.json(detail)),
+    http.get('*/api/v1/clusters/k1/kafka/connect/connectors', () =>
+      HttpResponse.json({ reachable: true, reason: null, lastSeenAt: null, items: [], truncated: false, shown: 0 }),
+    ),
+    ...handlers,
+  );
+}
+
+type Call = { path: string; body: Record<string, unknown> };
+function record(calls: Call[], preview: object = PREVIEW) {
+  return [
+    http.post(`${BASE}\\:preview`, async ({ request }) => {
+      calls.push({ path: 'preview', body: (await request.json()) as never });
+      return HttpResponse.json(preview);
+    }),
+    http.post(`${BASE}\\:apply`, async ({ request }) => {
+      calls.push({ path: 'apply', body: (await request.json()) as never });
+      return HttpResponse.json({});
+    }),
+    http.post(`${BASE}/config\\:preview`, async ({ request }) => {
+      calls.push({ path: 'preview', body: (await request.json()) as never });
+      return HttpResponse.json(preview);
+    }),
+    http.post(`${BASE}/config\\:apply`, async ({ request }) => {
+      calls.push({ path: 'apply', body: (await request.json()) as never });
+      return HttpResponse.json({});
+    }),
+  ];
+}
+
+describe('one connector', () => {
+  it('shows the error in words with the traces, the tasks, and settings with secrets hidden', async () => {
+    serve();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    expect(await screen.findByText('orders-sink has failed')).toBeInTheDocument();
+    expect(screen.getByLabelText('Trace of the connector')).toHaveTextContent('the.long.Trace');
+    expect(screen.getByText(/The trace is cut/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Trace of task 1')).toHaveTextContent('task.Trace');
+    const settings = screen.getByRole('table', { name: 'Settings' });
+    expect(within(settings).getByText('Hidden (set)')).toBeInTheDocument();
+    expect(within(settings).getByText(/\(reference\)/)).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'Tasks' })).getAllByText('Failed').length).toBeGreaterThan(0);
+  });
+
+  it('states a failure to read it', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get(BASE, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Not found', status: 404, detail: 'No connector orders-sink.' },
+          { status: 404 },
+        ),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    expect(await screen.findByText(/No connector orders-sink/)).toBeInTheDocument();
+  });
+
+  it('keeps the actions visible and disabled for a reader', async () => {
+    serve(['connector:read']);
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await screen.findByRole('button', { name: 'Pause' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+  });
+
+  it('reviews a pause, then applies it after a hold with the etag', async () => {
+    const calls: Call[] = [];
+    serve(undefined, record(calls));
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Pause' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Pause connector orders-sink' });
+    expect(await within(dialog).findByText(/Stops processing on orders-sink/)).toBeInTheDocument();
+    const apply = within(dialog).getByRole('button', { name: 'Pause connector orders-sink' });
+    await user.click(apply);
+    expect(calls.map((c) => c.path)).toEqual(['preview']);
+    await holdButton(apply);
+    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['preview', 'apply']));
+    expect(calls[0].body).toMatchObject({ action: 'pause' });
+    expect(calls[1].body).toMatchObject({ action: 'pause', etag: 'n1' });
+  });
+
+  it('restarts only the failed tasks when asked to', async () => {
+    const calls: Call[] = [];
+    serve(
+      undefined,
+      record(calls, {
+        ...PREVIEW,
+        action: 'restart',
+        destructive: true,
+        words: 'Restarts orders-sink and its 1 failed task.',
+      }),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Restart failed tasks' }));
+    await screen.findByRole('dialog', { name: 'Restart the failed tasks of orders-sink' });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ action: 'restart', onlyFailed: true });
+  });
+
+  it('sends only what changed when settings are edited, and never a secret that was not retyped', async () => {
+    const calls: Call[] = [];
+    serve(
+      undefined,
+      record(calls, {
+        ...PREVIEW,
+        action: 'update',
+        changes: [
+          { key: 'topics', before: 'orders', after: 'orders,returns', masked: false, change: 'CHANGED' },
+          { key: 'connection.password', before: null, after: null, masked: true, change: 'UNCHANGED' },
+        ],
+        words: 'Restarts the tasks with the new settings.',
+        destructive: true,
+      }),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Edit settings' }));
+    const form = await screen.findByRole('dialog', { name: 'Edit the settings of orders-sink' });
+    const topics = within(form).getByLabelText('Value of topics');
+    await user.clear(topics);
+    await user.type(topics, 'orders,returns');
+    expect(within(form).getByLabelText('Value of connection.password')).toHaveValue('');
+    await user.click(within(form).getByRole('button', { name: 'Review change' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Change the settings of orders-sink' });
+    expect(await within(dialog).findByText('Hidden (unchanged)')).toBeInTheDocument();
+    await holdButton(within(dialog).getByRole('button', { name: 'Change the settings of orders-sink' }));
+    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['preview', 'apply']));
+    expect(calls[0].body).toEqual({ set: { topics: 'orders,returns' }, remove: [] });
+    expect(calls[1].body).toMatchObject({ etag: 'n1' });
+  });
+
+  it('holds a delete as a destructive action and leaves for the list when it ran', async () => {
+    const calls: Call[] = [];
+    serve(
+      undefined,
+      record(calls, {
+        ...PREVIEW,
+        action: 'delete',
+        destructive: true,
+        words: 'Stops orders-sink and removes its settings.',
+      }),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete connector orders-sink' });
+    await within(dialog).findByText(/removes its settings/);
+    await holdButton(within(dialog).getByRole('button', { name: 'Delete connector orders-sink' }));
+    expect(await screen.findByText('No connectors')).toBeInTheDocument();
+  });
+
+  it('asks for a new review when the connector changed since the review', async () => {
+    serve(undefined, [
+      http.post(`${BASE}\\:preview`, () => HttpResponse.json(PREVIEW)),
+      http.post(`${BASE}\\:apply`, () =>
+        HttpResponse.json({ type: 'about:blank', title: 'Stale', status: 412 }, { status: 412 }),
+      ),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Pause' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Pause connector orders-sink' });
+    await within(dialog).findByText(/Stops processing/);
+    await holdButton(within(dialog).getByRole('button', { name: 'Pause connector orders-sink' }));
+    expect(
+      await within(dialog).findByText(/changed since this review\. Close it and review again/),
+    ).toBeInTheDocument();
+  });
+});

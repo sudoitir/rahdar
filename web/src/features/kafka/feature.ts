@@ -1,4 +1,12 @@
-import { IconGauge, IconLock, IconSchema, IconStack2, IconUsersGroup, IconArrowsTransferUp } from '@tabler/icons-react';
+import {
+  IconGauge,
+  IconPlugConnected,
+  IconLock,
+  IconSchema,
+  IconStack2,
+  IconUsersGroup,
+  IconArrowsTransferUp,
+} from '@tabler/icons-react';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
@@ -10,6 +18,7 @@ import { TopicConfiguration, TopicPartitions } from './rowActions.tsx';
 import { DeleteTopic, IncreasePartitions } from './TopicLifecycleActions.tsx';
 import {
   validateAclSearch,
+  validateConnectSearch,
   validateGroupsSearch,
   validateQuotasSearch,
   validateReplicationSearch,
@@ -71,6 +80,19 @@ const quotasRoute = createRoute({
   validateSearch: validateQuotasSearch,
 });
 
+const connectRoute = createRoute({
+  getParentRoute: () => clusterRoute,
+  path: 'kafka/connect',
+  component: view(FEATURE.kafkaConnectors, () => import('./ConnectView.tsx'), 'ConnectView'),
+  validateSearch: validateConnectSearch,
+});
+
+const connectorRoute = createRoute({
+  getParentRoute: () => clusterRoute,
+  path: 'kafka/connect/$connector',
+  component: view(FEATURE.kafkaConnectors, () => import('./ConnectorView.tsx'), 'ConnectorView'),
+});
+
 const transactionsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/transactions',
@@ -106,6 +128,8 @@ export const kafkaFeature = defineFeature({
       partitionsRoute,
       aclsRoute,
       quotasRoute,
+      connectRoute,
+      connectorRoute,
       transactionsRoute,
       brokerConfigRoute,
       replicationRoute,
@@ -122,6 +146,15 @@ export const kafkaFeature = defineFeature({
       path: 'kafka/groups',
       feature: FEATURE.kafkaGroups,
       permission: 'subscription:read',
+    },
+    {
+      group: 'messaging',
+      order: 35,
+      label: 'Connectors',
+      icon: IconPlugConnected,
+      path: 'kafka/connect',
+      feature: FEATURE.kafkaConnectors,
+      permission: 'connector:read',
     },
     {
       group: 'activity',

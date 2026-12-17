@@ -11,7 +11,7 @@ import { QUOTA_KEYS, type Quota } from './quotasApi.ts';
 const appliesTo = (q: Quota): string => q.entity.map((p) => p.type.toLowerCase().replace('_', '-')).join(' and ');
 
 /** The quota table's columns: who it is for, then one column per limit Kafka knows, then the change control. */
-export function quotaColumns(gate: GateVerdict, onChange: (quota: Quota) => void): Column<Quota>[] {
+export function quotaColumns(gate: GateVerdict | null, onChange: (quota: Quota) => void): Column<Quota>[] {
   const limits: Column<Quota>[] = QUOTA_KEYS.map((k, i) => ({
     id: k.key,
     header: k.label,
@@ -42,25 +42,29 @@ export function quotaColumns(gate: GateVerdict, onChange: (quota: Quota) => void
       priority: 'high',
     },
     ...limits,
-    {
-      id: 'change',
-      header: 'Change',
-      accessor: () => '',
-      cell: (q) => (
-        <PermissionGate verdict={gate} what={`changing the quota of ${q.label}`}>
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            disabled={gate.kind === 'blocked'}
-            aria-label={`Change the quota of ${q.label}`}
-            onClick={() => onChange(q)}
-          >
-            Change
-          </Button>
-        </PermissionGate>
-      ),
-      kind: 'status',
-      priority: 'essential',
-    },
+    ...(gate ? [changeColumn(gate, onChange)] : []),
   ];
+}
+
+function changeColumn(gate: GateVerdict, onChange: (quota: Quota) => void): Column<Quota> {
+  return {
+    id: 'change',
+    header: 'Change',
+    accessor: () => '',
+    cell: (q) => (
+      <PermissionGate verdict={gate} what={`changing the quota of ${q.label}`}>
+        <Button
+          size="compact-xs"
+          variant="subtle"
+          disabled={gate.kind === 'blocked'}
+          aria-label={`Change the quota of ${q.label}`}
+          onClick={() => onChange(q)}
+        >
+          Change
+        </Button>
+      </PermissionGate>
+    ),
+    kind: 'status',
+    priority: 'essential',
+  };
 }

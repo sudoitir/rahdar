@@ -1,0 +1,31 @@
+import type { ConnectorRow } from './connectApi.ts';
+
+const STATE_WORD: Record<string, string> = {
+  RUNNING: 'Running',
+  PAUSED: 'Paused',
+  FAILED: 'Failed',
+  UNASSIGNED: 'Unassigned',
+  STOPPED: 'Stopped',
+  RESTARTING: 'Restarting',
+  UNKNOWN: 'Unknown',
+};
+
+export const stateWord = (state: string): string => STATE_WORD[state] ?? state;
+
+/** A failed state is a fault; one that is not running yet or is unknown is worth noticing; the rest stay quiet. */
+export function stateTone(state: string): 'neutral' | 'info' | 'warning' | 'danger' {
+  if (state === 'FAILED') return 'danger';
+  if (state === 'RUNNING') return 'neutral';
+  if (state === 'PAUSED' || state === 'STOPPED') return 'info';
+  return 'warning';
+}
+
+/** "2 of 3 running", with the failed ones named so a bare ratio never hides them. */
+export function tasksWords(c: Pick<ConnectorRow, 'tasksTotal' | 'tasksRunning' | 'tasksFailed'>): string {
+  if (c.tasksTotal === 0) return 'No tasks';
+  const failed = c.tasksFailed > 0 ? `, ${c.tasksFailed} failed` : '';
+  return `${c.tasksRunning} of ${c.tasksTotal} running${failed}`;
+}
+
+/** The first line of a worker's error, which is a stack trace's headline. */
+export const firstLine = (text: string | null): string => (text ? (text.split('\n')[0] ?? text) : '');

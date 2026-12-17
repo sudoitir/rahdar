@@ -1,0 +1,218 @@
+import { useState } from 'react';
+import { Button, Group, Stack, Text } from '@mantine/core';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
+import { DescriptionList } from '../../ui/DescriptionList.tsx';
+import { EmptyState } from '../../ui/EmptyState.tsx';
+import { ErrorState } from '../../ui/ErrorState.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
+import { LoadingState } from '../../ui/LoadingState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
+import { Page } from '../../ui/Page.tsx';
+import { PageHeader } from '../../ui/PageHeader.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { Section } from '../../ui/Section.tsx';
+import { DataTable, type Column } from '../../ui/table/index.ts';
+import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
+import { ConnectReview } from './ConnectReview.tsx';
+import { StateBadge, TASK_COLUMNS } from './connectColumns.tsx';
+import { tasksWords } from './connectWords.ts';
+import { useConnector, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
+
+const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
+  { id: 'key', header: 'Setting', accessor: (s) => s.key, kind: 'identifier', priority: 'essential' },
+  {
+    id: 'value',
+    header: 'Value',
+    accessor: (s) => {
+      if (s.masked) return 'Hidden (set)';
+      return s.reference ? `${s.value ?? ''} (reference)` : (s.value ?? '');
+    },
+    kind: 'code',
+    priority: 'essential',
+  },
+];
+
+/** The whole trace, in a block that scrolls once it is long and takes a tab stop so a keyboard can scroll it. */
+function Trace({ label, text, truncated }: Readonly<{ label: string; text: string; truncated?: boolean }>) {
+  return (
+    <Stack gap="xxs">
+      <Text size="sm" fw="strong">
+        {label}
+      </Text>
+      <Text
+        component="pre"
+        size="xs"
+        ff="monospace"
+        tabIndex={0}
+        aria-label={label}
+        style={{ whiteSpace: 'pre-wrap', maxBlockSize: '16rem', overflow: 'auto', margin: 0 }}
+      >
+        {text}
+      </Text>
+      {truncated ? (
+        <Text size="xs" c="dimmed">
+          The trace is cut: the worker reported more than is kept here.
+        </Text>
+      ) : null}
+    </Stack>
+  );
+}
+
+/**
+ * One connector: its state, the error in words with the trace, its tasks, its settings with secrets hidden, and the
+ * topics it reads or writes. Every action (edit settings, pause, resume, restart, delete) is reviewed first and
+ * applied by holding; the ones the connector's state makes pointless are not offered.
+ */
+export function ConnectorView() {
+  const { clusterId, connector: name } = useParams({ strict: false }) as { clusterId: string; connector: string };
+  const navigate = useNavigate();
+  const detail = useConnector(clusterId, name);
+  const { can, loading } = useCan();
+  const manage = useClusterFeature(clusterId, FEATURE.kafkaConnectorsManage);
+  const gate = featureGate(manage, can('connector:write', clusterId), 'Change connectors', { loading });
+  const [editing, setEditing] = useState(false);
+  const [op, setOp] = useState<ConnectorOp | null>(null);
+  const current = detail.data;
+  const control = (action: 'pause' | 'resume' | 'restart' | 'delete', extra: { onlyFailed?: boolean } = {}) =>
+    setOp({ kind: 'control', name, action, includeTasks: true, ...extra });
+
+  const actions =
+    current && gate ? (
+      <PermissionGate verdict={gate} what={`changing ${name}`}>
+        <Group gap="xs">
+          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setEditing(true)}>
+            Edit settings
+          </Button>
+          {current.state === 'PAUSED' ? (
+            <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('resume')}>
+              Resume
+            </Button>
+          ) : (
+            <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('pause')}>
+              Pause
+            </Button>
+          )}
+          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('restart')}>
+            Restart
+          </Button>
+          {current.tasksFailed > 0 ? (
+            <Button
+              size="xs"
+              variant="default"
+              disabled={gate.kind === 'blocked'}
+              onClick={() => control('restart', { onlyFailed: true })}
+            >
+              Restart failed tasks
+            </Button>
+          ) : null}
+          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('delete')}>
+            Delete
+          </Button>
+        </Group>
+      </PermissionGate>
+    ) : null;
+
+  let body;
+  if (detail.isPending) body = <LoadingState label="Loading the connector" blockSize="12rem" />;
+  else if (detail.isError) body = <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
+  else {
+    const c = detail.data;
+    body = (
+      <Stack gap="lg">
+        {c.error ? (
+          <Notice tone="warning" title={`${name} has failed`}>
+            {c.error.split('\n')[0]}
+          </Notice>
+        ) : null}
+        <DescriptionList
+          label="Connector"
+          items={[
+            { term: 'State', value: <StateBadge state={c.state} /> },
+            { term: 'Type', value: c.type.toLowerCase() },
+            { term: 'Class', value: c.plugin },
+            { term: 'Worker', value: c.worker ?? 'Not assigned' },
+            { term: 'Tasks', value: tasksWords(c) },
+            {
+              term: 'Topics',
+              value: c.topics.length > 0 ? c.topics.join(', ') : 'None reported',
+              hint: c.topicsNote ?? undefined,
+            },
+          ]}
+        />
+        {c.trace ? <Trace label="Trace of the connector" text={c.trace} truncated={c.traceTruncated} /> : null}
+        <Section title="Tasks">
+          <DataTable
+            variant="static"
+            label="Tasks"
+            storageKey="kafka.connect.tasks"
+            columns={TASK_COLUMNS}
+            data={c.tasks}
+            rowKey={(t) => String(t.id)}
+            height={{ maxRows: 12 }}
+            empty={<EmptyState kind="empty" title="No tasks" description="The connector has no tasks assigned yet." />}
+          />
+          {c.tasks
+            .filter((t) => t.trace)
+            .map((t) => (
+              <Trace key={t.id} label={`Trace of task ${t.id}`} text={t.trace ?? ''} />
+            ))}
+        </Section>
+        <Section
+          title="Settings"
+          description="Secrets are never shown. A reference to a secret store is shown as written."
+        >
+          <DataTable
+            variant="static"
+            label="Settings"
+            storageKey="kafka.connect.settings"
+            columns={SETTING_COLUMNS}
+            data={c.config}
+            rowKey={(s) => s.key}
+            height={{ maxRows: 16 }}
+            empty={null}
+          />
+        </Section>
+      </Stack>
+    );
+  }
+
+  return (
+    <Page fill>
+      <PageHeader
+        title={name}
+        meta={
+          <Link to={`/clusters/${clusterId}/kafka/connect`} className={linkClasses.link}>
+            All connectors
+          </Link>
+        }
+        actions={actions}
+      />
+      {body}
+      <ConnectConfigDialog
+        clusterId={clusterId}
+        connector={current ?? null}
+        opened={editing && current !== undefined}
+        onClose={() => setEditing(false)}
+        onReview={(next) => {
+          setEditing(false);
+          setOp(next);
+        }}
+      />
+      <ConnectReview
+        clusterId={clusterId}
+        op={op}
+        onClose={() => setOp(null)}
+        onApplied={(done) => {
+          if (done.kind === 'control' && done.action === 'delete') {
+            void navigate({ to: `/clusters/${clusterId}/kafka/connect` });
+          }
+        }}
+      />
+    </Page>
+  );
+}

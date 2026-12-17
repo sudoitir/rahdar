@@ -41,6 +41,19 @@ export function validateQuotasSearch(raw: Record<string, unknown>): QuotasSearch
   return out;
 }
 
+export interface ConnectSearch {
+  state?: string;
+  q?: string;
+}
+
+/** The connectors address's filter: a state and a name to match. */
+export function validateConnectSearch(raw: Record<string, unknown>): ConnectSearch {
+  const out: ConnectSearch = {};
+  if (typeof raw.state === 'string' && raw.state) out.state = raw.state.toUpperCase();
+  if (typeof raw.q === 'string' && raw.q) out.q = raw.q;
+  return out;
+}
+
 export interface ReplicationSearch {
   topic?: string;
 }

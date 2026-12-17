@@ -1,0 +1,66 @@
+import { Link } from '@tanstack/react-router';
+
+import linkClasses from '../../ui/InlineLink.module.css';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import type { Column } from '../../ui/table/index.ts';
+import type { ConnectorRow, ConnectorTask } from './connectApi.ts';
+import { firstLine, stateTone, stateWord, tasksWords } from './connectWords.ts';
+
+export const StateBadge = ({ state }: Readonly<{ state: string }>) => (
+  <StatusBadge tone={stateTone(state)}>{stateWord(state)}</StatusBadge>
+);
+
+/** The connector list's columns: failed ones first as the server orders them, each with its state and error in words. */
+export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
+  return [
+    {
+      id: 'name',
+      header: 'Connector',
+      accessor: (c) => c.name,
+      cell: (c) => (
+        <Link to={`/clusters/${clusterId}/kafka/connect/${encodeURIComponent(c.name)}`} className={linkClasses.link}>
+          {c.name}
+        </Link>
+      ),
+      kind: 'identifier',
+      priority: 'essential',
+    },
+    {
+      id: 'state',
+      header: 'State',
+      accessor: (c) => stateWord(c.state),
+      cell: (c) => <StateBadge state={c.state} />,
+      kind: 'status',
+      badge: true,
+      priority: 'essential',
+    },
+    { id: 'tasks', header: 'Tasks', accessor: tasksWords, kind: 'text', priority: 'essential' },
+    {
+      id: 'error',
+      header: 'Error',
+      accessor: (c) => firstLine(c.error),
+      kind: 'text',
+      priority: 'high',
+      description: 'What the worker reported, first line. Open the connector for the whole trace.',
+    },
+    { id: 'type', header: 'Type', accessor: (c) => c.type.toLowerCase(), kind: 'status', priority: 'high' },
+    { id: 'plugin', header: 'Class', accessor: (c) => c.plugin, kind: 'code', priority: 'low' },
+    { id: 'worker', header: 'Worker', accessor: (c) => c.worker ?? '', kind: 'code', priority: 'low' },
+  ];
+}
+
+/** The task table of one connector. */
+export const TASK_COLUMNS: Column<ConnectorTask>[] = [
+  { id: 'id', header: 'Task', accessor: (t) => t.id, kind: 'number', priority: 'essential' },
+  {
+    id: 'state',
+    header: 'State',
+    accessor: (t) => stateWord(t.state),
+    cell: (t) => <StateBadge state={t.state} />,
+    kind: 'status',
+    badge: true,
+    priority: 'essential',
+  },
+  { id: 'worker', header: 'Worker', accessor: (t) => t.worker ?? '', kind: 'code', priority: 'high' },
+  { id: 'error', header: 'Error', accessor: (t) => firstLine(t.trace), kind: 'text', priority: 'essential' },
+];

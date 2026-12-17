@@ -1,0 +1,174 @@
+import { useMemo, useState } from 'react';
+import { Button, Select, TextInput } from '@mantine/core';
+import { useDebouncedCallback } from '@mantine/hooks';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+
+import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
+import { EmptyState } from '../../ui/EmptyState.tsx';
+import { ErrorState } from '../../ui/ErrorState.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
+import { Notice } from '../../ui/Notice.tsx';
+import { Page } from '../../ui/Page.tsx';
+import { PageHeader } from '../../ui/PageHeader.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { Toolbar } from '../../ui/Toolbar.tsx';
+import { DataTable } from '../../ui/table/index.ts';
+import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
+import { ConnectReview } from './ConnectReview.tsx';
+import { connectorColumns } from './connectColumns.tsx';
+import { stateWord } from './connectWords.ts';
+import { CONNECTOR_STATES, useConnectors, type ConnectorOp } from './connectApi.ts';
+import type { ConnectSearch } from './search.ts';
+
+/** When the Connect cluster last answered, or that it never has: never a blank. */
+function lastSeenWords(lastSeenAt: string | null | undefined): string {
+  if (!lastSeenAt) return 'Rahdar has not had an answer from it yet.';
+  const when = new Date(lastSeenAt);
+  if (Number.isNaN(when.getTime())) return 'Rahdar has not had an answer from it yet.';
+  return `It last answered on ${when.toLocaleString()}.`;
+}
+
+function connectorsEmpty(filtered: boolean, onClear: () => void) {
+  if (filtered) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title="No connector matches this filter"
+        description="Connectors may still exist; none of them match the filter."
+        onClearFilters={onClear}
+      />
+    );
+  }
+  return (
+    <EmptyState
+      kind="empty"
+      title="No connectors"
+      description="A connector moves data between Kafka topics and another system, with tasks that do the work. The Connect cluster has none yet."
+    />
+  );
+}
+
+/**
+ * The connectors of a Kafka Connect cluster, failed ones first, each with its state and what went wrong in words. A
+ * Connect cluster that does not answer is said to be unreachable, with the reason and when it last answered, rather
+ * than shown as having no connectors.
+ */
+export function ConnectView() {
+  const { clusterId } = useParams({ strict: false }) as { clusterId: string };
+  const search = useSearch({ strict: false }) as ConnectSearch;
+  const navigate = useNavigate();
+  const connectors = useConnectors(clusterId, search);
+  const { can, loading } = useCan();
+  const manage = useClusterFeature(clusterId, FEATURE.kafkaConnectorsManage);
+  const gate = featureGate(manage, can('connector:write', clusterId), 'Change connectors', { loading });
+  const [q, setQ] = useState(search.q ?? '');
+  const [creating, setCreating] = useState(false);
+  const [op, setOp] = useState<ConnectorOp | null>(null);
+
+  const write = (patch: ConnectSearch) =>
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
+  const writeQ = useDebouncedCallback((v: string) => write({ q: v || undefined }), 250);
+
+  const columns = useMemo(() => connectorColumns(clusterId), [clusterId]);
+  const data = connectors.data;
+  const filtered = Boolean(search.state || search.q);
+  const unreachable = data !== undefined && !data.reachable;
+
+  return (
+    <Page fill>
+      <PageHeader
+        title="Connectors"
+        description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
+      />
+      {unreachable ? (
+        <Notice
+          tone="warning"
+          title="The Connect cluster is not reachable"
+          action={
+            <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
+              Connection settings
+            </Link>
+          }
+        >
+          {data.reason ?? 'The Connect cluster did not answer.'} {lastSeenWords(data.lastSeenAt)} The connectors are not
+          listed because they could not be read, not because there are none.
+        </Notice>
+      ) : null}
+      <Toolbar
+        label="Connector filters"
+        start={
+          <>
+            <Select
+              label="State"
+              size="xs"
+              w="11rem"
+              clearable
+              data={CONNECTOR_STATES.map((s) => ({ value: s, label: stateWord(s) }))}
+              value={search.state ?? null}
+              onChange={(value) => write({ state: value ?? undefined })}
+            />
+            <TextInput
+              label="Name"
+              size="xs"
+              w="13rem"
+              value={q}
+              onChange={(e) => {
+                setQ(e.currentTarget.value);
+                writeQ(e.currentTarget.value);
+              }}
+            />
+          </>
+        }
+        end={
+          gate ? (
+            <PermissionGate verdict={gate} what="creating a connector">
+              <Button size="xs" disabled={gate.kind === 'blocked' || unreachable} onClick={() => setCreating(true)}>
+                New connector
+              </Button>
+            </PermissionGate>
+          ) : null
+        }
+      />
+      {data?.truncated ? (
+        <Notice tone="warning" title="Not every connector is listed">
+          Showing {data.shown} connectors. Filter by state or name to find the one you need.
+        </Notice>
+      ) : null}
+      {unreachable ? null : (
+        <DataTable
+          label="Connectors"
+          storageKey="kafka.connect"
+          height="fill"
+          columns={columns}
+          data={data?.items ?? []}
+          rowKey={(c) => c.name}
+          loading={connectors.isPending}
+          error={
+            connectors.isError ? (
+              <ErrorState error={connectors.error} onRetry={() => void connectors.refetch()} />
+            ) : undefined
+          }
+          empty={connectorsEmpty(filtered, () => {
+            setQ('');
+            write({ state: undefined, q: undefined });
+          })}
+        />
+      )}
+
+      <ConnectConfigDialog
+        clusterId={clusterId}
+        connector={null}
+        opened={creating}
+        onClose={() => setCreating(false)}
+        onReview={(next) => {
+          setCreating(false);
+          setOp(next);
+        }}
+      />
+      <ConnectReview clusterId={clusterId} op={op} onClose={() => setOp(null)} />
+    </Page>
+  );
+}
