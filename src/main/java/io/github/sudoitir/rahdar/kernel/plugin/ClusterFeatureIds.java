@@ -9,11 +9,13 @@ public final class ClusterFeatureIds {
     public static final String ARTEMIS = "artemis";
     public static final String KAFKA = "kafka";
     public static final String RABBITMQ = "rabbitmq";
+    public static final String ACTIVEMQ = "activemq";
 
     // A whole system: for what only that system's modules contribute, such as a form or a panel
     public static final String SYSTEM_ARTEMIS = "system.artemis";
     public static final String SYSTEM_KAFKA = "system.kafka";
     public static final String SYSTEM_RABBITMQ = "system.rabbitmq";
+    public static final String SYSTEM_ACTIVEMQ = "system.activemq";
     public static final String SQL_INDEX = "sql.index";
 
     // Views

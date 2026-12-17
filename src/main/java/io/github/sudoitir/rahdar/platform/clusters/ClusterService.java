@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlSource;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.broker.ProbeSession;
@@ -53,6 +54,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ArtemisConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ActiveMqConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionCountsView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionPreviewView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionDetail;
@@ -151,6 +153,7 @@ public class ClusterService {
     private final ClusterViewMapper viewMapper;
     private final OperationGate gate;
     private final SystemRegistration systemRegistration;
+    private final EndpointPolicy endpointPolicy;
     private final List<ClusterHealthEvaluator> healthEvaluators;
 
     /**
@@ -226,6 +229,18 @@ public class ClusterService {
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).CLUSTER_WRITE)")
     public ConnectionCheck checkConnection(RegisterClusterRequest request) {
+        return withFeatures(reachConnection(request));
+    }
+
+    /** The check with what the cluster would be able to do once registered; nothing is stored. */
+    private ConnectionCheck withFeatures(ConnectionCheck check) {
+        if (check.failure() != null || check.nodes().isEmpty()) {
+            return check;
+        }
+        return check.withFeatures(featureService.preview(check.system(), check.access(), check.nodes()));
+    }
+
+    private ConnectionCheck reachConnection(RegisterClusterRequest request) {
         systemRegistration.requireSupported(request);
         if (systemRegistration.handles(request.system())) {
             return systemRegistration.check(request);
@@ -301,6 +316,7 @@ public class ClusterService {
     }
 
     private ConnectionInputs inputsOf(RegisterClusterRequest request) {
+        requireSeedsAllowed(request.seedUrls());
         String pattern = request.managementUrlPattern() != null
                         && !request.managementUrlPattern().isBlank()
                 ? request.managementUrlPattern()
@@ -721,7 +737,8 @@ public class ClusterService {
                         .map(BrokerCredentialEntity::getUsername)
                         .orElse(null),
                 detail instanceof KafkaConnectionDetail kafka ? kafka : null,
-                detail instanceof RabbitMqConnectionDetail rabbitmq ? rabbitmq : null);
+                detail instanceof RabbitMqConnectionDetail rabbitmq ? rabbitmq : null,
+                detail instanceof ActiveMqConnectionDetail activemq ? activemq : null);
     }
 
     /**
@@ -873,6 +890,13 @@ public class ClusterService {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         requireCluster(clusterId);
         BrokerNodeEntity node = requireNode(clusterId, nodeId);
+        // Typed by an operator: refused before anything is contacted or saved, an unresolvable name included.
+        if (request.hasJolokiaUrl()) {
+            endpointPolicy.require("jolokiaUrl", request.jolokiaUrl());
+        }
+        if (request.hasCoreUrl()) {
+            endpointPolicy.require("coreUrl", request.coreUrl());
+        }
         if (request.hasJolokiaUrl() && nodes.existsManagementUrlElsewhere(clusterId, request.jolokiaUrl(), nodeId)) {
             throw new ConflictException(
                     ClustersProblems.DUPLICATE_NODE_URL,
@@ -988,6 +1012,10 @@ public class ClusterService {
      * pattern is checked with the accounts the cluster already uses.
      */
     public ConnectionCheck checkUpdate(UUID clusterId, UpdateClusterRequest request) {
+        return withFeatures(reachUpdate(clusterId, request));
+    }
+
+    private ConnectionCheck reachUpdate(UUID clusterId, UpdateClusterRequest request) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         ClusterEntity cluster = requireCluster(clusterId);
         systemRegistration.requireSameSystem(cluster.getSystem(), request);
@@ -995,6 +1023,7 @@ public class ClusterService {
             return systemRegistration.checkUpdate(clusterId, request);
         }
         Edited edited = merge(clusterId, cluster, request);
+        requireSeedsAllowed(edited.seedUrls());
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
                 UPDATE_CONNECTION,
@@ -1238,6 +1267,13 @@ public class ClusterService {
                 core,
                 managementSupplied,
                 newHosts || managementRenamed || managementSupplied);
+    }
+
+    /** Refuses a seed address the endpoint policy refuses, before anything is contacted. */
+    private void requireSeedsAllowed(List<String> seedUrls) {
+        for (int i = 0; i < seedUrls.size(); i++) {
+            endpointPolicy.require("seedUrls[" + i + "]", seedUrls.get(i));
+        }
     }
 
     /** The seeds after the request: its own, or the ones the stored nodes were found from. */

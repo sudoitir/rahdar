@@ -79,7 +79,7 @@ public final class BrowsedMessages {
             }
         });
         return new BrowsedMessage(
-                Long.parseLong(m.ref().position()),
+                m.ref().position(),
                 JmsExtension.messageType(m).orElse(JmsExtension.GENERIC),
                 h.durable().orElse(false),
                 h.priority().orElse(DEFAULT_PRIORITY),

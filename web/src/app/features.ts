@@ -17,6 +17,7 @@ import { pluginsFeature } from '../features/plugins/feature.ts';
 import { messagesFeature } from '../features/messages/feature.ts';
 import { metricsFeature } from '../features/metrics/feature.ts';
 import { rabbitmqFeature } from '../features/rabbitmq/feature.ts';
+import { activemqFeature } from '../features/activemq/feature.ts';
 import { resourcesFeature } from '../features/resources/feature.ts';
 import { routingFeature } from '../features/routing/feature.ts';
 import { rrFeature } from '../features/rr/feature.ts';
@@ -50,6 +51,7 @@ export const FEATURES: RahdarFeature[] = [
   setupreviewFeature,
   kafkaFeature,
   rabbitmqFeature,
+  activemqFeature,
   brokerconfigFeature,
   settingsFeature,
   lifecycleFeature,

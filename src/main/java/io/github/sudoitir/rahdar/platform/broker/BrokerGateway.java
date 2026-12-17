@@ -10,6 +10,7 @@ import io.github.sudoitir.openbroker.ConnectionReport;
 import io.github.sudoitir.openbroker.CredentialSource;
 import io.github.sudoitir.openbroker.Credentials;
 import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.Endpoint;
 import io.github.sudoitir.openbroker.ErrorInfo;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
@@ -33,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
@@ -66,6 +68,7 @@ public class BrokerGateway implements DisposableBean {
     private final OpenBrokerConnectOptions connectOptions;
     private final OpenBrokerProperties brokerProperties;
     private final BrokerTelemetry telemetry;
+    private final EndpointPolicy endpointPolicy;
     private final Map<UUID, Held> clusters = new ConcurrentHashMap<>();
 
     /** A cluster's connection, and the watch on its transport's links, closed with it. */
@@ -78,7 +81,8 @@ public class BrokerGateway implements DisposableBean {
             SslBundleTls tls,
             OpenBrokerConnectOptions connectOptions,
             OpenBrokerProperties brokerProperties,
-            BrokerTelemetry telemetry) {
+            BrokerTelemetry telemetry,
+            EndpointPolicy endpointPolicy) {
         this.drivers = drivers;
         this.directory = directory;
         this.connections = connections;
@@ -86,6 +90,7 @@ public class BrokerGateway implements DisposableBean {
         this.connectOptions = connectOptions;
         this.brokerProperties = brokerProperties;
         this.telemetry = telemetry;
+        this.endpointPolicy = endpointPolicy;
     }
 
     /** The cluster's connection, following its registered nodes. */
@@ -97,6 +102,9 @@ public class BrokerGateway implements DisposableBean {
             // node list made the guard disagree on every call, so each one reconfigured the connection with no
             // options and the driver fell back to its defaults — plaintext for a SASL cluster.
             ClusterSpec spec = how.spec(id, specFor(id).nodes());
+            if (existing == null || !existing.spec().equals(spec)) {
+                requireAllowedForConnection(spec);
+            }
             if (existing == null) {
                 ClusterConnection connection = drivers.connect(request(id, system, how, spec));
                 AutoCloseable watch = connection
@@ -120,7 +128,8 @@ public class BrokerGateway implements DisposableBean {
         ConnectionOptions how = optionsFor(system);
         return new ProbeSession(
                 spec -> drivers.connect(request(clusterId, system, how, spec)),
-                spec -> how.spec(clusterId, spec.nodes()));
+                spec -> how.spec(clusterId, spec.nodes()),
+                this::requireManagementAllowed);
     }
 
     /**
@@ -132,11 +141,17 @@ public class BrokerGateway implements DisposableBean {
         CredentialSource credentials = plane -> with.hasCredentials()
                 ? Credentials.usernamePassword(with.username(), with.password())
                 : new Credentials.None();
-        return new ProbeSession(spec -> drivers.connect(new ConnectRequest(
-                seedSystem(),
-                spec,
-                credentials,
-                options(with.clusterId(), seedSystem(), tls(with.hasTls(), with.tlsBundle(), with.verifyHostname())))));
+        return new ProbeSession(
+                spec -> drivers.connect(new ConnectRequest(
+                        seedSystem(),
+                        spec,
+                        credentials,
+                        options(
+                                with.clusterId(),
+                                seedSystem(),
+                                tls(with.hasTls(), with.tlsBundle(), with.verifyHostname())))),
+                UnaryOperator.identity(),
+                this::requireManagementAllowed);
     }
 
     /**
@@ -148,6 +163,7 @@ public class BrokerGateway implements DisposableBean {
                 ? Credentials.usernamePassword(with.username(), with.password())
                 : new Credentials.None();
         TlsProvider dataTls = tls(with.hasTls(), with.tlsBundle(), with.verifyHostname());
+        requireAllowed(ClusterSpec.ofNodes(nodes));
         return drivers.connect(new ConnectRequest(
                 seedSystem(),
                 ClusterSpec.ofNodes(nodes),
@@ -166,7 +182,39 @@ public class BrokerGateway implements DisposableBean {
             Optional<ConnectionOptions.TlsBundle> bundle) {
         TlsProvider clusterTls =
                 bundle.map(b -> tls(true, b.name(), b.verifyHostname())).orElseGet(TlsProvider::none);
+        requireAllowed(spec);
         return drivers.verify(new ConnectRequest(system, spec, credentials, options(null, system, clusterTls)));
+    }
+
+    /** Refuses a management address the endpoint policy refuses. */
+    private void requireManagementAllowed(String managementUrl) {
+        endpointPolicy.requireAtConnect("managementUrl", managementUrl);
+    }
+
+    /** Refuses a spec that names an address the endpoint policy refuses, before anything is contacted. */
+    private void requireAllowed(ClusterSpec spec) {
+        for (NodeSpec node : spec.nodes()) {
+            for (Endpoint endpoint : node.endpoints()) {
+                endpointPolicy.requireAtConnect(
+                        endpoint.protocol() + " endpoint of node " + node.id(), endpoint.address());
+            }
+        }
+        for (Endpoint endpoint : spec.clusterEndpoints()) {
+            endpointPolicy.requireAtConnect(endpoint.protocol() + " cluster endpoint", endpoint.address());
+        }
+    }
+
+    /**
+     * The same check for the connection of a registered cluster: a refusal is a node that cannot be reached, with
+     * the policy as its cause, so the scrapes and the health views report it the way they report any unreachable node.
+     */
+    private void requireAllowedForConnection(ClusterSpec spec) {
+        try {
+            requireAllowed(spec);
+        } catch (EndpointRefusedException e) {
+            throw new BrokerConnectionException(
+                    BrokerConnectionException.Kind.UNREACHABLE, "Refused by the endpoint policy: " + e.getMessage(), e);
+        }
     }
 
     /** A registered node, through its cluster's connection. */

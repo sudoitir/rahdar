@@ -8,7 +8,7 @@ export const ORDER = '48213';
 export const meta = {
   title: NAME + ': one console for Kafka, RabbitMQ and Artemis',
   description:
-    'Follow one message across Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis, and see what an open-source operations console does at every stop.',
+    'Follow one message across Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis, and see what an open-source operations console does at every stop.',
 };
 
 export const header = {
@@ -25,13 +25,18 @@ export const hero = {
   eyebrow: 'Open source, Apache-2.0',
   lines: ['One message.', 'Three brokers.', 'Follow it.'],
   lead:
-    NAME + ' is an operations console for Apache Kafka®, RabbitMQ and Apache ActiveMQ® Artemis. Every cluster in one estate. Every number says how sure it is. Nothing destructive runs before you have seen what it will do, and an AI assistant waits at the same approval gate as you.',
+    NAME + ' is an operations console for Apache Kafka®, RabbitMQ, Apache ActiveMQ® Classic and Apache ActiveMQ® Artemis. Every cluster in one estate. Every number says how sure it is. Nothing destructive runs before you have seen what it will do, and an AI assistant waits at the same approval gate as you.',
   follow: 'Follow order ' + ORDER,
   install: 'Install it',
   screens: 'See the real screens',
   caption: 'Made-up names. Real behaviour.',
   captionFull: 'The clusters, names and numbers in this story are made up. The behaviour is not.',
-  support: ['Apache Kafka® 2.8+', 'RabbitMQ 3.13+', 'Apache ActiveMQ® Artemis 2.33.0+'],
+  support: [
+    'Apache Kafka® 2.8+',
+    'RabbitMQ 3.13+',
+    'Apache ActiveMQ® Classic 5.18+',
+    'Apache ActiveMQ® Artemis 2.33.0+',
+  ],
   waypoints: ['Kafka', 'RabbitMQ', 'Artemis'],
   sr: 'Order ' + ORDER + ' waits at checkout. The road ahead has three stops: Kafka, RabbitMQ and Artemis.',
 };

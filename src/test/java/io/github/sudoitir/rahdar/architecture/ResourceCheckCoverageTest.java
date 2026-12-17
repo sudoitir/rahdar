@@ -143,6 +143,12 @@ class ResourceCheckCoverageTest {
                     "system.artemis.ArtemisTransferStaging",
                     "broker primitive behind TransferStaging; the transfer services check before they call it"),
             Map.entry(
+                    "system.activemq.ActiveMqTransferAcceptance",
+                    "broker primitive behind TransferAcceptance; the transfer services check before they call it"),
+            Map.entry(
+                    "system.activemq.ActiveMqTransferStaging",
+                    "broker primitive behind TransferStaging; the transfer services check before they call it"),
+            Map.entry(
                     "platform.scrape.QueueSnapshotUpsert",
                     "the scrape's own bookkeeping, driven by the broker and no caller"),
             Map.entry(

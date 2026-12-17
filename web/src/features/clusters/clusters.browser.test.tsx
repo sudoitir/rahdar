@@ -84,6 +84,7 @@ const probed: ConnectionCheck = {
     },
   ],
   contributions: {},
+  features: [],
 };
 
 describe.each([contentWidth(1280), 640])('the connection check table in a %i px box', (width) => {

@@ -24,7 +24,7 @@ import type { MetricRange } from './time/ranges.ts';
 export type SubscriptionSelection = { kind: 'ids'; ids: string[] } | { kind: 'filter'; q: string; total: number };
 
 /** Messages picked by id, every message matching the messages screen's selector, or the whole subscription. */
-export type MessageSelection = { kind: 'ids'; ids: number[] } | { kind: 'filter'; filter: string } | { kind: 'all' };
+export type MessageSelection = { kind: 'ids'; ids: string[] } | { kind: 'filter'; filter: string } | { kind: 'all' };
 
 /**
  * The kernel-owned slots and what each hands its contributions (ADR-0070). A slot lets a screen

@@ -34,7 +34,7 @@ class MessagePredicateTest {
 
     private static BrowsedMessage message(String body) {
         return new BrowsedMessage(
-                42,
+                "42",
                 3,
                 true,
                 4,
@@ -81,8 +81,8 @@ class MessagePredicateTest {
 
         assertThat(compiled.test(message("x"))).isTrue();
         assertThat(compiled.test(new BrowsedMessage(
-                        1, 0, false, 0, 0, 0, 0, null, null, null, null, null, null, null, null, false, null, Map.of(),
-                        Map.of(), Map.of(), Map.of(), Map.of())))
+                        "1", 0, false, 0, 0, 0, 0, null, null, null, null, null, null, null, null, false, null,
+                        Map.of(), Map.of(), Map.of(), Map.of(), Map.of())))
                 .isFalse();
     }
 

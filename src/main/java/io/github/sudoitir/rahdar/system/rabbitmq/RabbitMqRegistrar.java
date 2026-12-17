@@ -316,7 +316,8 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 failure == null ? null : causeOf(failure),
                 message,
                 node.version().map(text -> new NodeVersion(text, support(text))).orElse(null),
-                null);
+                null,
+                running ? node.membership().serving().name() : null);
     }
 
     /** The alarms and network partitions a running node reports, in the driver's words; empty when it has none. */
@@ -646,6 +647,21 @@ class RabbitMqRegistrar implements ClusterRegistrar {
     public String defaultName(Connection connection) {
         return ManagementUrls.host(
                 ManagementUrls.parse(validated(connection).managementUrls()).getFirst());
+    }
+
+    @Override
+    public Map<String, String> endpoints(Connection connection) {
+        RabbitMqConnection rabbit = (RabbitMqConnection) connection;
+        Map<String, String> endpoints = new LinkedHashMap<>();
+        List<String> management = rabbit.managementUrls() == null ? List.of() : rabbit.managementUrls();
+        for (int i = 0; i < management.size(); i++) {
+            endpoints.put("managementUrls[" + i + "]", management.get(i));
+        }
+        List<String> amqp = rabbit.amqpEndpoints() == null ? List.of() : rabbit.amqpEndpoints();
+        for (int i = 0; i < amqp.size(); i++) {
+            endpoints.put("amqpEndpoints[" + i + "]", amqp.get(i));
+        }
+        return endpoints;
     }
 
     @Override

@@ -1,6 +1,6 @@
 # ADR-0019: Frontend API types are generated from the backend's OpenAPI document
 
-- **Status**: accepted
+- **Status**: accepted (amended by [ADR-0264](0264-swagger-ui-is-off-unless-an-operator-turns-it-on.md))
 - **Date**: 2026-09-03
 - **Deciders**: Mahdi Amirabdollahi
 

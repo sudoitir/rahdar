@@ -15,6 +15,8 @@ import java.util.function.Supplier;
  *     floor (a positive duration, an int of at least 1)
  * @param max the largest accepted value; {@code null} for none. For a {@link Kind#DURATION}
  *     the literal {@link #FOREVER} both lifts the ceiling and allows {@code forever} as a value
+ * @param check further validation of a value that passed its kind's own, throwing {@link IllegalArgumentException}
+ *     to refuse it; {@code null} for none
  */
 @PluginApi
 public record SettingDef(
@@ -26,10 +28,25 @@ public record SettingDef(
         Supplier<String> defaultValue,
         Consumer<SettingsService> apply,
         String min,
-        String max) {
+        String max,
+        Consumer<String> check) {
 
     /** The duration value, and the {@link #max}, meaning "no limit" (ADR-0134). */
     public static final String FOREVER = "forever";
+
+    /** A setting with bounds and no further validation. */
+    public SettingDef(
+            String key,
+            String group,
+            String label,
+            String hint,
+            Kind kind,
+            Supplier<String> defaultValue,
+            Consumer<SettingsService> apply,
+            String min,
+            String max) {
+        this(key, group, label, hint, kind, defaultValue, apply, min, max, null);
+    }
 
     /** A setting bounded only by its kind's floor. */
     public SettingDef(
@@ -40,7 +57,7 @@ public record SettingDef(
             Kind kind,
             Supplier<String> defaultValue,
             Consumer<SettingsService> apply) {
-        this(key, group, label, hint, kind, defaultValue, apply, null, null);
+        this(key, group, label, hint, kind, defaultValue, apply, null, null, null);
     }
 
     /**
@@ -57,6 +74,8 @@ public record SettingDef(
         /** A six-field Spring cron expression. Rejected if it would fire more than once a minute. */
         CRON,
         /** {@code true} or {@code false}, rendered as a switch. */
-        BOOLEAN
+        BOOLEAN,
+        /** A comma-separated list of entries, possibly empty; {@link #check} validates what an entry may be. */
+        LIST
     }
 }

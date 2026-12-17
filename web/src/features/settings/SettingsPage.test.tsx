@@ -226,6 +226,47 @@ describe('the Settings page', () => {
     expect(screen.getByRole('button', { name: 'Reset to default: Tier B interval, 30s' })).toBeInTheDocument();
   });
 
+  it('lists the endpoint policy of the brokers as three text rows from the catalogue, and edits one', async () => {
+    const policy = (label: string, hint: string, value: string) =>
+      setting({
+        label,
+        hint,
+        kind: 'TEXT',
+        value,
+        defaultValue: '',
+        group: 'Endpoints',
+        category: 'broker',
+        categoryTitle: 'Brokers',
+      });
+    const recorded = serve({
+      values: {
+        ...settings(),
+        'broker.endpoints.deny-cidrs': policy('Denied ranges', 'Address ranges Rahdar never connects to.', ''),
+        'broker.endpoints.allow-cidrs': policy(
+          'Allowed ranges',
+          'Ranges that override the default refusal.',
+          '169.254.10.0/24',
+        ),
+        'broker.endpoints.deny-hosts': policy(
+          'Denied host patterns',
+          'Host names Rahdar never connects to.',
+          '*.internal',
+        ),
+      },
+    });
+    const user = userEvent.setup();
+    renderAppAt('/settings-under-test?tab=broker', features);
+
+    expect(await screen.findByLabelText('Denied ranges')).toHaveValue('');
+    expect(screen.getByLabelText('Allowed ranges')).toHaveValue('169.254.10.0/24');
+    expect(screen.getByLabelText('Denied host patterns')).toHaveValue('*.internal');
+
+    await user.type(screen.getByLabelText('Denied ranges'), '10.9.0.0/16');
+    await findFooter();
+    // Edited, not applied: a change is sent only when the operator applies the draft.
+    expect(recorded.applies).toHaveLength(0);
+  });
+
   it('opens the tab the address names, and keeps a chosen tab in the address', async () => {
     serve();
     const { router } = renderAppAt('/settings-under-test?tab=credentials', features);

@@ -29,7 +29,7 @@ public final class TransferViews {
     /** Which messages: {@code ids} for {@code IDS}, {@code filter} for {@code FILTER}, neither for {@code ALL}. */
     public record TransferSelection(
             @Schema(requiredMode = REQUIRED) @NotNull SelectionKind kind,
-            @Schema(nullable = true) List<Long> ids,
+            @Schema(nullable = true) List<String> ids,
             @Schema(nullable = true) String filter) {}
 
     /**
@@ -146,7 +146,14 @@ public final class TransferViews {
             @Schema(nullable = true) Long auditEventId,
             @Schema(nullable = true) Long targetAuditEventId,
             @Schema(nullable = true) String lastError,
-            @Schema(nullable = true) String errorSnippet)
+            @Schema(nullable = true) String errorSnippet,
+
+            @Schema(
+                    nullable = true,
+                    description = "Set when the run could not count the selected messages left on the source: why,"
+                            + " and what to do. notTransferred then counts only what the run knows, and is not the"
+                            + " whole remainder.")
+            String notTransferredUnknown)
             implements TransferRun {}
 
     /** The {@code transfer} stream topic's payload: one per batch and one per state change, on both clusters. */

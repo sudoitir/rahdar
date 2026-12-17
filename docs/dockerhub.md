@@ -1,12 +1,14 @@
 # Rahdar
 
-**One open-source console for your Apache ActiveMQ® Artemis, Apache Kafka® and RabbitMQ clusters.**
+**One open-source console for your Apache ActiveMQ® Classic, Apache ActiveMQ® Artemis, Apache Kafka® and RabbitMQ clusters.**
 
 One instance, every cluster you run, in one estate: health judged on one scale and every
 backlog in one table, Artemis queues, Kafka consumer groups and RabbitMQ queues side by side. Kafka lag is
 shown as the estimate it is, with its per-partition breakdown. Nothing destructive runs
 before its preview, and where the approval gate is on, a second person approves it.
 
+- **Apache ActiveMQ Classic** 5.18 and later (6.x tested): a single broker or a shared-store pair, destinations, messages,
+  dead letters, store and memory alerts, and moving a backlog to Artemis.
 - **Apache Artemis** 2.33.0 and later: live/backup topology with HA roles polled from every
   node, cross-node queues and addresses, message flow, safe message operations,
   request-reply tracing and SQL over your messages.
@@ -80,7 +82,7 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 ## Run it
 
-Rahdar and its Postgres. Your Artemis, Kafka and RabbitMQ clusters already exist and are registered
+Rahdar and its Postgres. Your ActiveMQ Classic, Artemis, Kafka and RabbitMQ clusters already exist and are registered
 through the UI — nothing here starts a broker.
 
 ```bash

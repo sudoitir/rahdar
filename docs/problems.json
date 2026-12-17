@@ -319,6 +319,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "Rahdar does not connect to this address: it is link-local or unspecified, in a denied range, its host is denied, it cannot be read, or its host does not resolve. The problem names the field and the rule (link-local, unspecified, denied-range, denied-host, unparseable or unresolvable). An administrator can change the ranges and host patterns in the installation settings.",
+    "module" : "platform.broker",
+    "slug" : "endpoint-refused",
+    "statuses" : [ 422 ],
+    "title" : "Broker address refused by the endpoint policy"
+  }, {
     "description" : "An evaluation of this cluster is already running. Its result appears when it finishes.",
     "module" : "feature.brokerconfig",
     "slug" : "evaluation-in-progress",
@@ -1116,6 +1122,12 @@
     "slug" : "truncate-refused",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "Two or more nodes of a group that shares one store report that they serve clients, which is a split brain. Rahdar does not register such a cluster: stop all but one of them and check again.",
+    "module" : "platform.clusters",
+    "slug" : "two-serving-nodes",
+    "statuses" : [ 409 ],
+    "title" : "More than one node serves"
   }, {
     "description" : "The request carried no credentials, or a session or token that is not valid. Sign in again, or send a valid API token.",
     "module" : "kernel.core",

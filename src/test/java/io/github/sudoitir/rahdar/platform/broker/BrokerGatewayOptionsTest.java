@@ -131,7 +131,8 @@ class BrokerGatewayOptionsTest {
                 context.getBean(SslBundleTls.class),
                 connectOptions,
                 context.getBean(OpenBrokerProperties.class),
-                new BrokerTelemetry(context.getBean(BrokerLinks.class), connectOptions));
+                new BrokerTelemetry(context.getBean(BrokerLinks.class), connectOptions),
+                new EndpointPolicy(() -> new EndpointPolicy.Rules(List.of(), List.of(), List.of()), host -> List.of()));
     }
 
     private static NodeDirectory directory(List<KnownNode> nodes) {

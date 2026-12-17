@@ -25,6 +25,12 @@ public final class ClustersProblems {
             "The connection check against the brokers failed. The detail says why and what to do next.",
             CONFLICT);
 
+    public static final ProblemType TWO_SERVING_NODES = ProblemType.define(
+            "two-serving-nodes",
+            "More than one node serves",
+            "Two or more nodes of a group that shares one store report that they serve clients, which is a split brain. Rahdar does not register such a cluster: stop all but one of them and check again.",
+            CONFLICT);
+
     public static final ProblemType ADOPTION_UNAVAILABLE = ProblemType.define(
             "adoption-unavailable",
             "Conflict",

@@ -28,6 +28,15 @@ public class SystemExtensions {
                 .findFirst();
     }
 
+    /** The implementation of this extension that a system provides, or empty when it has none. */
+    public <T extends SystemExtension> Optional<T> forSystem(String system, Class<T> type) {
+        return extensions.stream()
+                .filter(type::isInstance)
+                .filter(e -> e.system().equals(system))
+                .map(type::cast)
+                .findFirst();
+    }
+
     /**
      * The cluster's system's implementation of this extension.
      *

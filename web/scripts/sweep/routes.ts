@@ -27,6 +27,7 @@ import {
 import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
+import { ACTIVEMQ_ROUTES } from './registration.ts';
 import { TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
 
@@ -45,6 +46,8 @@ export interface Scene {
   /** The capture's file name and its `--states` value: lower-case words joined by hyphens. */
   id: string;
   act: (page: Page) => Promise<void>;
+  /** The action leaves a request hanging on purpose, to capture a loading state, so the page is not expected to go idle. */
+  loading?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
   /** Who acts, when not the route's account. */
@@ -245,6 +248,7 @@ export const ROUTES: RouteSpec[] = [
   { area: 'onboarding', id: 'register', path: '/clusters/new?system=artemis', scenes: REGISTER_SCENES },
   ...REGISTRATION_ROUTES,
   ...REGISTER_RABBITMQ_ROUTES,
+  ...ACTIVEMQ_ROUTES,
   {
     area: 'onboarding',
     id: 'register-again',

@@ -9,6 +9,9 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -98,6 +101,15 @@ public class ClusterFeatureService {
         }
         List<Entry> entries = FeatureLedger.evaluate(definitions(), facts.quiet(clusterId));
         return new Ledger(store.revisionOf(entries), null, false, true, entries);
+    }
+
+    /**
+     * What a cluster would be able to do once registered, from what a check of its connection found: the verdicts of
+     * the feature ledger over those facts. Nothing is stored and no broker is asked.
+     */
+    public List<FeatureEntryView> preview(String system, List<AccessFinding> assessments, List<NodeReach> nodes) {
+        return ClusterFeatureViews.entries(
+                FeatureLedger.evaluate(definitions(), facts.preview(system, assessments, nodes)));
     }
 
     /**

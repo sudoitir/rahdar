@@ -155,13 +155,44 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
     void theLedgerRecordsEachCopiedIdOnce() {
         UUID runId = preview(TransferMode.COPY, "orders").getId();
 
-        ledger.recordCopied(runId, List.of(1L, 2L, 3L));
-        ledger.recordCopied(runId, List.of(3L, 4L));
+        ledger.recordCopied(runId, List.of("1", "2", "3"));
+        ledger.recordCopied(runId, List.of("3", "4"));
 
         assertThat(ledger.count(runId)).isEqualTo(4);
-        assertThat(ledger.known(runId, List.of(2L, 4L, 9L))).isEqualTo(Set.of(2L, 4L));
+        assertThat(ledger.known(runId, List.of("2", "4", "9"))).isEqualTo(Set.of("2", "4"));
         ledger.forget(runId);
         assertThat(ledger.count(runId)).isZero();
+    }
+
+    @Test
+    void theLedgerKeepsIdsThatAreNotNumbersAndReadsRowsWrittenBeforeTheTextColumn() {
+        UUID runId = preview(TransferMode.COPY, "orders").getId();
+        String classic = "ID:host-1234-1:1:1:1:7";
+        jdbc.update("INSERT INTO transfer_copied (message_id, run_id) VALUES (7, ?)", runId);
+
+        ledger.recordCopied(runId, List.of(classic, "8"));
+        ledger.recordCopied(runId, List.of(classic, "7"));
+
+        assertThat(ledger.count(runId)).isEqualTo(3);
+        assertThat(ledger.known(runId, List.of(classic, "7", "8", "9"))).isEqualTo(Set.of(classic, "7", "8"));
+        assertThat(ledger.all(runId)).isEqualTo(Set.of(classic, "7", "8"));
+        ledger.remove(runId, List.of(classic, "7"));
+        assertThat(ledger.all(runId)).isEqualTo(Set.of("8"));
+    }
+
+    @Test
+    void aTransferKeyThatTwoDifferentIdsShareStopsTheRunInsteadOfSkippingAMessage() {
+        UUID runId = preview(TransferMode.COPY, "orders").getId();
+        String ours = "ID:host-1234-1:1:1:1:9";
+        jdbc.update(
+                "INSERT INTO transfer_copied (message_id, message_ref, run_id) VALUES (?, 'another-id', ?)",
+                TransferLedger.keyOf(ours),
+                runId);
+
+        assertThatThrownBy(() -> ledger.recordCopied(runId, List.of(ours)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(ours)
+                .hasMessageContaining("another-id");
     }
 
     @Test

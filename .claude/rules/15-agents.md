@@ -13,8 +13,8 @@ Subagents do not nest.
 | Run named checks, report pass or fail | `verifier` | Sonnet | low |
 | Search, read many files, summarise | `explorer` (never the built-in `Explore`) | Haiku | — |
 
-- When a result falls short: first give the agent a check it can run on itself, then raise effort one level (`high`
-  only after a check failed at `medium`), then move up a model at a lower effort. Never `xhigh` or `max`.
+- When a result falls short: first give the agent a check it can run on itself, then move up a model at a lower
+  effort. Effort never goes above `medium`: no `high`, `xhigh` or `max`, and `maxEffortLevel` in settings is `medium`.
 - Never set `CLAUDE_CODE_SUBAGENT_MODEL` or `CLAUDE_CODE_EFFORT_LEVEL`; they override every agent's frontmatter.
 - Hand an agent the whole task ending with "Done means: …" (the one test class or lint the change touches), and
   accept its result only with that evidence. Tell it to read narrowly and to mark what it could not confirm.

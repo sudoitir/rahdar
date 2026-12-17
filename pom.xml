@@ -15,7 +15,7 @@
     <artifactId>rahdar</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <name>Rahdar</name>
-    <description>Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis</description>
+    <description>Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis</description>
     <url>https://github.com/sudoitir/rahdar</url>
 
     <licenses>
@@ -55,9 +55,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- The broker SDK and its Artemis driver (ADR-0203). Never a SNAPSHOT on main: CI refuses one. -->
-        <openbroker.version>0.17.0</openbroker.version>
+        <openbroker.version>0.19.0</openbroker.version>
         <!-- The RabbitMQ driver needs amqp-client 5.37; Spring Boot's dependency management would pin an older one. -->
         <rabbit-amqp-client.version>5.37.0</rabbit-amqp-client.version>
+        <!-- The ActiveMQ Classic driver is built on activemq-client 6.4.0; Spring Boot's dependency management would pin 6.3.3. -->
+        <activemq.version>6.4.0</activemq.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <spotless.version>3.12.0</spotless.version>
         <!-- Publishing the plugin API (ADR-0102); verified against Maven Central 2026-09-23. -->
@@ -83,7 +85,7 @@
         <datasource-micrometer.version>2.3.1</datasource-micrometer.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <!-- springdoc 3.x is the Spring Boot 4 line (ADR-0019). -->
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- Installation-wide jobs run once across instances (ADR-0125). -->
         <shedlock.version>7.12.0</shedlock.version>
         <!-- MCP server (ADR-0045). 2.0.1, never 2.0.0: that release's STREAMABLE
@@ -216,7 +218,7 @@
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
                 <artifactId>lz4-java</artifactId>
-                <version>1.15.0</version>
+                <version>1.16.0</version>
             </dependency>
             <!-- The OTLP exporter's okhttp 5.5.0 calls Okio.socket, which apicurio-registry-protobuf-schema-utilities'
                  nearer okio-jvm 3.10.2 lacks. 3.18.1 is the version that exporter declares. Drop once that utility
@@ -412,6 +414,11 @@
         </dependency>
         <dependency>
             <groupId>io.github.sudoitir</groupId>
+            <artifactId>openbroker-activemq</artifactId>
+            <version>${openbroker.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.sudoitir</groupId>
             <artifactId>openbroker-spring-boot-starter</artifactId>
             <version>${openbroker.version}</version>
         </dependency>
@@ -462,7 +469,7 @@
             <version>${jsqlparser.version}</version>
         </dependency>
 
-        <!-- OpenAPI 3 document at /v3/api-docs (+ Swagger UI). The frontend's
+        <!-- OpenAPI 3 document at /v3/api-docs (+ Swagger UI, off unless RAHDAR_SWAGGER_UI_ENABLED, ADR-0264). The frontend's
              web/src/kernel/api/schema.d.ts is generated from a committed snapshot of
              this document (ADR-0019, primary path taken in Phase 3). The 3.x
              line is built against Spring Boot 4.1.0. -->

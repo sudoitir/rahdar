@@ -21,8 +21,18 @@ import java.util.UUID;
  */
 public interface AlertCondition {
 
-    record Evaluation(Set<String> universe, Map<String, Double> active) {
-        public static final Evaluation EMPTY = new Evaluation(Set.of(), Map.of());
+    /**
+     * @param universe the subjects the rule considers this tick
+     * @param active the subset meeting the condition, with the value to report
+     * @param unknown subjects whose condition cannot be told this tick, each with the reason: their tracked state is
+     *     kept as it is, neither fired nor resolved
+     */
+    record Evaluation(Set<String> universe, Map<String, Double> active, Map<String, String> unknown) {
+        public static final Evaluation EMPTY = new Evaluation(Set.of(), Map.of(), Map.of());
+
+        public Evaluation(Set<String> universe, Map<String, Double> active) {
+            this(universe, active, Map.of());
+        }
     }
 
     /**

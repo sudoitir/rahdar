@@ -121,7 +121,7 @@ class MessageServiceLogFilterTest {
 
     private static BrowsedMessage message(long offset, String body) {
         return new BrowsedMessage(
-                offset,
+                String.valueOf(offset),
                 0,
                 false,
                 0,

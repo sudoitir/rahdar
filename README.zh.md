@@ -4,7 +4,7 @@
 
 # Rahdar
 
-**面向 Apache Kafka®、RabbitMQ 与 Apache ActiveMQ® Artemis 的开源运维控制台。**
+**面向 Apache Kafka®、RabbitMQ、Apache ActiveMQ® Classic 与 Apache ActiveMQ® Artemis 的开源运维控制台。**
 
 你运行的每一个集群都在同一个资产视图中，延迟如实标为估算值，破坏性操作先预览，审批闸门对人和助手一视同仁。
 
@@ -84,6 +84,7 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 | --- | --- | --- |
 | Apache Kafka® | 2.8 及以上，KRaft 与 ZooKeeper 模式 | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | 3.13 及以上（已测试 4.x） | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
+| Apache ActiveMQ® Classic | 5.18 及以上（已测试 6.x） | [ActiveMQ Classic](https://rahdar.dev/zh/guide/activemq) |
 | Apache ActiveMQ® Artemis | 2.33.0 及以上 | [指南](https://rahdar.dev/zh/guide/) |
 
 详情，以及超出这些范围时会发生什么：[支持的 Broker 版本](https://rahdar.dev/guide/supported-versions)。
@@ -149,7 +150,7 @@ Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Br
 - **状态只问 Broker，不看配置。** Artemis 的 HA 角色从每个节点轮询得到，Kafka 集群的健康状况则由它的 Broker 和仲裁形成。
 - **能力限制坦诚相告。** 某项功能不可用时会明确说明，并给出启用它所需的确切 `broker.xml` 配置。绝不让功能悄无声息地消失。
 
-Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · [OpenBroker](https://github.com/sudoitir/openbroker) SDK 及其 Artemis、Kafka 与 RabbitMQ 驱动 · SSE · 单一容器镜像。详见[架构说明](https://rahdar.dev/reference/architecture)和[全部架构决策记录](https://rahdar.dev/reference/adr/)。
+Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · [OpenBroker](https://github.com/sudoitir/openbroker) SDK 及其 ActiveMQ Classic、Artemis、Kafka 与 RabbitMQ 驱动 · SSE · 单一容器镜像。详见[架构说明](https://rahdar.dev/reference/architecture)和[全部架构决策记录](https://rahdar.dev/reference/adr/)。
 
 ## 参与贡献
 

@@ -12,16 +12,16 @@ Rahdar 管理三种 broker 系统。每种系统有各自的版本范围，集�
 
 只有系统本身能做到的功能才会提供。做不到的地方，该系统不显示对应页面，或者在页面上说明原因。
 
-| 功能 | Kafka | RabbitMQ | Artemis |
-| --- | --- | --- | --- |
-| 浏览消息 | topic | 仅 Stream | 队列 |
-| SQL Console | topic | 仅 Stream | 队列，可选消息索引 |
-| 消息捕获 | 否 | 否 | 是 |
-| 消息转移 | 否 | 否 | 是 |
-| Broker 配置 | 否 | 否 | 是 |
-| 配置审查 | 否 | 否 | 是 |
-| 重置 offset | 是 | 否 | 否 |
-| 事务 | 是 | 否 | 否 |
+| 功能 | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
+| --- | --- | --- | --- | --- |
+| 浏览消息 | topic | 仅 Stream | 队列 | 队列（窗口） |
+| SQL Console | topic | 仅 Stream | 队列，可选消息索引 | 否 |
+| 消息捕获 | 否 | 否 | 是 | 否 |
+| 消息转移 | 否 | 否 | 是 | 是，从 Classic 转出 |
+| Broker 配置 | 否 | 否 | 是 | 否 |
+| 配置审查 | 否 | 否 | 是 | 否 |
+| 重置 offset | 是 | 否 | 否 | 否 |
+| 事务 | 是 | 否 | 否 | 否 |
 
 RabbitMQ 的经典队列和仲裁队列无法浏览或查询：RabbitMQ 只能把其中的消息交给消费者。
 
@@ -79,7 +79,14 @@ Kafka broker 只会按其协议所及的程度报告版本，所以 Rahdar 往�
 
 从 2.50 起，Artemis 成为独立的 Apache 项目：它的镜像从 `apache/activemq-artemis`（止于 2.44.0）改为 `apache/artemis`。Rahdar 把这两条线视为同一种 broker，并按版本号比较。
 
-**不支持 ActiveMQ Classic。** Rahdar 只管理 Artemis；Classic 的管理模型不同，Rahdar 中没有任何部分与它通信。
+## Apache ActiveMQ Classic {#apache-activemq-classic}
+
+| | Classic 版本 | CI 测试的镜像 |
+| --- | --- | --- |
+| 最低 | **5.18** | `apache/activemq:5.18.7` |
+| 最新测试 | **6.4.0** | `apache/activemq:6.4.0` |
+
+单个 broker 或共享存储的一对 broker 通过 Jolokia 代理和 OpenWire 管理。见 [ActiveMQ Classic](/zh/guide/activemq)。
 
 ## 版本范围是如何确定的 {#how-the-range-was-established}
 

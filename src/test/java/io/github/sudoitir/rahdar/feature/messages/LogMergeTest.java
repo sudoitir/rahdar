@@ -172,7 +172,7 @@ class LogMergeTest {
     private static LogRecord record(long offset, long timestamp) {
         return new LogRecord(
                 new BrowsedMessage(
-                        offset,
+                        String.valueOf(offset),
                         0,
                         true,
                         0,

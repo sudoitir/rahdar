@@ -104,7 +104,7 @@ public class LogFilterScan {
                     continue;
                 }
                 for (LogPage.LogRecord record : page.records()) {
-                    long offset = record.message().messageId();
+                    long offset = record.message().offset();
                     if (offset >= at[1]) {
                         at[0] = at[1];
                         break;

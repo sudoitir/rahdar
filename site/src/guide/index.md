@@ -1,7 +1,7 @@
 ---
 title: What Rahdar is
 seoTitle: "Open-source console for Kafka, RabbitMQ and Artemis | Rahdar"
-description: "Cluster-wide management and observability for Apache Kafka, RabbitMQ and ActiveMQ Artemis: what it does, what it deliberately does not, how it treats brokers."
+description: "Cluster-wide management and observability for Kafka, RabbitMQ, ActiveMQ Classic and Artemis: what it does, what it deliberately does not, how it treats brokers."
 ---
 
 # What Rahdar is
@@ -10,7 +10,7 @@ Most broker consoles manage **one broker at a time** and know one system. That i
 have spans nodes, clusters or systems, which it always does, because the interesting questions are "which node is
 live", "where is the depth", and "where did that message go".
 
-Rahdar is one instance across many clusters of **Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis**: one estate,
+Rahdar is one instance across many clusters of **Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis**: one estate,
 one vocabulary, one set of totals that each say how exact they are, and screens that appear only where a system
 can do the thing.
 

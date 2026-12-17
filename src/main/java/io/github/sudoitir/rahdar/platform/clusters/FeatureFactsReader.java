@@ -12,6 +12,8 @@ import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -69,6 +71,32 @@ class FeatureFactsReader {
         // The kinds are stored with the cluster, so they are known without asking the broker.
         List<KindView> kindViews = storedKinds(clusterId);
         return facts(clusterId, kinds.systemId(clusterId), !kindViews.isEmpty(), kindViews, Map.of());
+    }
+
+    /**
+     * What a check of a connection found, as facts, for a cluster that is not stored: the system, what the account may
+     * do and each node's release. The resource kinds are read from a connection the check does not keep, so they are
+     * not known and what needs them shows as unknown until the cluster is registered.
+     */
+    Facts preview(String systemId, List<AccessFinding> access, List<NodeReach> reached) {
+        Map<String, CapabilityFact> capabilities = new HashMap<>();
+        access.forEach(f -> capabilities.put(f.capability(), fact(f)));
+        List<NodeFact> nodes = reached.stream()
+                .map(n -> new NodeFact(
+                        UUID.nameUUIDFromBytes(("preview:" + n.id()).getBytes(StandardCharsets.UTF_8)),
+                        n.id(),
+                        n.version() == null ? null : n.version().text(),
+                        "OK".equals(n.outcome()) && !"STANDBY".equals(n.serving())))
+                .toList();
+        return new Facts(
+                systemId,
+                kinds.systemNameOf(systemId),
+                false,
+                Set.of(),
+                Set.of(),
+                kinds.extensionsOfSystem(systemId),
+                capabilities,
+                nodes);
     }
 
     /** The kinds stored with the cluster; none when they cannot be read, which leaves what needs them unknown. */

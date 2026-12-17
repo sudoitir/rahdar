@@ -178,6 +178,20 @@ class KafkaRegistrar implements ClusterRegistrar {
     }
 
     @Override
+    public Map<String, String> endpoints(Connection connection) {
+        KafkaConnection kafka = (KafkaConnection) connection;
+        Map<String, String> endpoints = new LinkedHashMap<>();
+        List<String> servers = kafka.bootstrapServers() == null ? List.of() : kafka.bootstrapServers();
+        for (int i = 0; i < servers.size(); i++) {
+            endpoints.put("bootstrapServers[" + i + "]", servers.get(i));
+        }
+        if (kafka.registryUrl() != null && !kafka.registryUrl().isBlank()) {
+            endpoints.put("registryUrl", kafka.registryUrl());
+        }
+        return endpoints;
+    }
+
+    @Override
     public Map<String, Object> auditParams(Connection connection) {
         KafkaConnection kafka = (KafkaConnection) connection;
         Map<String, Object> params = new LinkedHashMap<>();
@@ -458,7 +472,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                         .raw(CLUSTER_VERSION)
                         .map(String::valueOf)
                         .or(node::version)),
-                null);
+                null,
+                ok ? node.membership().serving().name() : null);
     }
 
     private static String detail(boolean ok, BrokerException failure) {

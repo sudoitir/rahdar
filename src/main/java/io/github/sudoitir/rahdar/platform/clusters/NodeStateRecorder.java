@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ConditionTypes;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity.HaObservation;
@@ -14,8 +15,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  * runs <em>after</em> the network I/O, never around it (ADR-0015 — "network I/O
  * never inside a DB transaction").
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class NodeStateRecorder {
@@ -31,6 +35,7 @@ public class NodeStateRecorder {
     private final BrokerNodeRepository nodes;
     private final BrokerNodeMapper nodeMapper;
     private final ClusterIdentityClaims identityClaims;
+    private final EndpointPolicy endpointPolicy;
 
     /**
      * Apply a tier-A HA read to one node, tagged with the cycle it was observed in. A NodeID that differs
@@ -38,6 +43,22 @@ public class NodeStateRecorder {
      */
     @Transactional
     public void applyTierA(UUID nodeId, NodeDescription ha, long cycle) {
+        apply(nodeId, ha, cycle, ha.nativeId().isEmpty() ? null : ha.nativeId());
+    }
+
+    /**
+     * As above for a system whose nodes form a pair that no node id names (ActiveMQ Classic's shared-store group):
+     * every node of the pair is stored under {@code pairKey}, so the evaluator groups the pair as one logical node and
+     * two live nodes in it are a split brain, as in an Artemis pair.
+     *
+     * @param pairKey the key the pair's nodes share, or null to keep the node's stored id
+     */
+    @Transactional
+    public void applyTierA(UUID nodeId, NodeDescription ha, long cycle, String pairKey) {
+        apply(nodeId, ha, cycle, pairKey);
+    }
+
+    private void apply(UUID nodeId, NodeDescription ha, long cycle, String pairKey) {
         nodes.findById(nodeId).ifPresent(node -> {
             String nodeIdBefore = node.getNativeNodeId();
             // A node that reports serving rather than started (a Kafka broker) is started while it serves.
@@ -59,7 +80,7 @@ public class NodeStateRecorder {
                             haDesignation,
                             ha.membership().inSync().orElse(null),
                             ha.version().orElse(null),
-                            ha.nativeId().isEmpty() ? null : ha.nativeId()),
+                            pairKey),
                     cycle,
                     Instant.now());
             if (!Objects.equals(nodeIdBefore, node.getNativeNodeId())) {
@@ -74,6 +95,19 @@ public class NodeStateRecorder {
      */
     @Transactional
     public void adopt(UUID clusterId, String name, String nativeNodeId, List<Endpoint> endpoints) {
+        for (Endpoint endpoint : endpoints) {
+            Optional<EndpointPolicy.Refusal> refusal = endpointPolicy.inspect(endpoint.address(), false);
+            if (refusal.isPresent()) {
+                // The cluster advertises an address Rahdar will not connect to: the node is not adopted.
+                log.warn(
+                        "Not adopting node {} of cluster {}: {} (rule {})",
+                        name,
+                        clusterId,
+                        refusal.get().reason(),
+                        refusal.get().rule());
+                return;
+            }
+        }
         boolean known = nodes.findByClusterIdOrderByNameAsc(clusterId).stream()
                 .anyMatch(n -> name.equals(n.getName()) || nativeNodeId.equals(n.getNativeNodeId()));
         if (!known) {

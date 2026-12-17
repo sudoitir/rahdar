@@ -1,5 +1,9 @@
 {
   "modules" : [ {
+    "id" : "activemq",
+    "kind" : "PLATFORM",
+    "required" : true
+  }, {
     "id" : "alerting",
     "kind" : "FEATURE",
     "required" : false

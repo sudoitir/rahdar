@@ -31,7 +31,8 @@ public interface ConnectionOptions extends SystemExtension {
     enum Entry {
         JOLOKIA_SEEDS("jolokia-seeds"),
         BOOTSTRAP("bootstrap"),
-        MANAGEMENT_API("management-api");
+        MANAGEMENT_API("management-api"),
+        DECLARED_NODES("declared-nodes");
 
         private final String wire;
 
