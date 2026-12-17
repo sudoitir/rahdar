@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { changesWords } from './featureEffects.ts';
 import { Button, Collapse, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -57,7 +58,7 @@ function FeatureRow({
       >
         <span className={classes.label}>
           {entry.label}
-          {entry.access === 'WRITE' ? <span className={classes.changes}> · changes the broker</span> : null}
+          {entry.access === 'WRITE' ? <span className={classes.changes}> · {changesWords(entry.id)}</span> : null}
         </span>
         <span className={classes.status} data-tone={word.tone}>
           {word.text}

@@ -19,14 +19,14 @@ import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
-import { ConnectReview } from './ConnectReview.tsx';
+import { ConnectReview, verbOf } from './ConnectReview.tsx';
 import { TASK_COLUMNS } from './connectColumns.tsx';
 import { StateBadge } from './StateBadge.tsx';
-import { errorWords, stateKey, tasksWords } from './connectWords.ts';
-import { useConnector, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
+import { errorWords, stateKey, stateWord, tasksWords } from './connectWords.ts';
+import { useConnector, type ConnectorOp, type ConnectorSetting, type ConnectorTask } from './connectApi.ts';
 
 const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
-  { id: 'key', header: 'Setting', accessor: (s) => s.key, kind: 'status', priority: 'essential', wrap: true },
+  { id: 'key', header: 'Setting', accessor: (s) => s.key, kind: 'status', priority: 'essential', wrap: 'separators' },
   {
     id: 'value',
     header: 'Value',
@@ -36,7 +36,7 @@ const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
     },
     kind: 'text',
     priority: 'essential',
-    wrap: true,
+    wrap: 'separators',
   },
 ];
 
@@ -105,6 +105,8 @@ export function ConnectorView() {
   const gate = featureGate(manage, can('connector:write', clusterId), 'Change Kafka Connect connectors', { loading });
   const [editing, setEditing] = useState(false);
   const [op, setOp] = useState<ConnectorOp | null>(null);
+  // What the last action left the connector as, when that is not what was asked: on the page, where the tasks are.
+  const [outcome, setOutcome] = useState<{ title: string; notes: string[]; tasks: ConnectorTask[] } | null>(null);
   // The id of a change held for approval: the actions wait for it rather than invite a second submit.
   const [waiting, setWaiting] = useState<string | null>(null);
   const current = detail.data;
@@ -259,6 +261,23 @@ export function ConnectorView() {
         }
         actions={actions}
       />
+      {outcome ? (
+        <Notice tone="warning" title={outcome.title}>
+          <Stack gap="xxs">
+            {outcome.notes.map((n) => (
+              <Text key={n} size="sm">
+                {n}
+              </Text>
+            ))}
+            {outcome.tasks.map((t) => (
+              <Text key={t.id} size="sm">
+                Task {t.id}: {stateWord(t.state)}
+                {t.trace ? ` (${errorWords(t.trace)})` : ''}
+              </Text>
+            ))}
+          </Stack>
+        </Notice>
+      ) : null}
       {waiting ? (
         <Notice tone="info" title="Waiting for approval" action={<HeldRequestLink id={waiting} />}>
           A change to this connector waits for a second person, so its actions are off until it is decided.
@@ -280,7 +299,15 @@ export function ConnectorView() {
         op={op}
         onClose={() => setOp(null)}
         onHeld={(id) => setWaiting(id)}
-        onApplied={(done) => {
+        onApplied={(done, result) => {
+          if (result.outcome === 'partial') {
+            const tasks = result.result?.tasks ?? [];
+            setOutcome({
+              title: `${verbOf(done).past} ${name}, but it is not as asked`,
+              notes: result.notes,
+              tasks,
+            });
+          } else setOutcome(null);
           if (done.kind === 'control' && done.action === 'delete') {
             void navigate({ to: `/clusters/${clusterId}/kafka/connect` });
           }

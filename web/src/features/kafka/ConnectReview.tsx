@@ -3,6 +3,8 @@ import { Stack, Text } from '@mantine/core';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { stateKey } from './connectWords.ts';
+import { ChangeFailure } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -12,13 +14,14 @@ import {
   opTitle,
   useApplyConnector,
   usePreviewConnector,
+  type ConnectorActionResult,
   type ConnectorOp,
   type ConnectorPreview,
   type SettingChange,
 } from './connectApi.ts';
 
 /** The verb of what was asked, so a toast says "Restarted orders-sink", not "Applied". */
-function verbOf(op: ConnectorOp): ActionVerb {
+export function verbOf(op: ConnectorOp): ActionVerb {
   if (op.kind === 'create') return { verb: 'Create', past: 'Created', progressive: 'Creating' };
   if (op.kind === 'config') return { verb: 'Change', past: 'Changed', progressive: 'Changing' };
   if (op.action === 'delete') return { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' };
@@ -55,26 +58,44 @@ function shown(c: SettingChange, side: 'before' | 'after'): string {
   return value;
 }
 
-const CHANGE_COLUMNS: Column<SettingChange>[] = [
-  // The key is sized to its content and the values wrap, so a long class name or URL is read whole.
-  { id: 'key', header: 'Setting', accessor: (c) => c.key, kind: 'status', priority: 'essential', wrap: true },
-  {
-    id: 'before',
-    header: 'Before',
-    accessor: (c) => shown(c, 'before'),
-    kind: 'text',
-    priority: 'essential',
-    wrap: true,
-  },
-  { id: 'after', header: 'After', accessor: (c) => shown(c, 'after'), kind: 'text', priority: 'essential', wrap: true },
-  {
-    id: 'change',
-    header: 'Change',
-    accessor: (c) => CHANGE_WORDS[c.change],
-    kind: 'status',
-    priority: 'essential',
-  },
-];
+const KEY_COLUMN: Column<SettingChange> = {
+  id: 'key',
+  header: 'Setting',
+  accessor: (c) => c.key,
+  kind: 'status',
+  priority: 'essential',
+  wrap: 'separators',
+};
+
+const valueColumn = (id: string, header: string, side: 'before' | 'after'): Column<SettingChange> => ({
+  id,
+  header,
+  accessor: (c) => shown(c, side),
+  kind: 'text',
+  priority: 'essential',
+  wrap: 'separators',
+});
+
+/**
+ * What the review table shows for the kind of change: a delete lists what is removed (one value), a create what is set
+ * (one value), a change the settings before and after.
+ */
+function changeColumns(op: ConnectorOp | null): Column<SettingChange>[] {
+  if (op?.kind === 'control' && op.action === 'delete') return [KEY_COLUMN, valueColumn('before', 'Value', 'before')];
+  if (op?.kind === 'create') return [KEY_COLUMN, valueColumn('after', 'Value', 'after')];
+  return [
+    KEY_COLUMN,
+    valueColumn('before', 'Before', 'before'),
+    valueColumn('after', 'After', 'after'),
+    {
+      id: 'change',
+      header: 'Change',
+      accessor: (c) => CHANGE_WORDS[c.change],
+      kind: 'status',
+      priority: 'essential',
+    },
+  ];
+}
 
 const ERROR_COLUMNS: Column<ConnectorPreview['errors'][number]>[] = [
   { id: 'key', header: 'Setting', accessor: (e) => e.key, kind: 'status', priority: 'essential', wrap: true },
@@ -89,7 +110,13 @@ const ERROR_COLUMNS: Column<ConnectorPreview['errors'][number]>[] = [
   },
 ];
 
-function blockedReason(stale: boolean, preview: ConnectorPreview | undefined, checking: boolean): string | undefined {
+function blockedReason(
+  stale: boolean,
+  failed: boolean,
+  preview: ConnectorPreview | undefined,
+  checking: boolean,
+): string | undefined {
+  if (failed) return 'The change did not run, so it is disarmed until it is reviewed again.';
   if (stale) return 'The connector changed after you reviewed this, so nothing was applied.';
   if (checking) return 'Reading what this would do.';
   if (preview && (!preview.valid || preview.errors.length > 0)) {
@@ -114,8 +141,8 @@ export function ConnectReview({
   /** What is asked; null while no review is open. */
   op: ConnectorOp | null;
   onClose: () => void;
-  /** Called once the change ran, after the dialog's own notice. */
-  onApplied?: (op: ConnectorOp) => void;
+  /** Called once the change ran, after the dialog's own notice, with what the connector came to. */
+  onApplied?: (op: ConnectorOp, outcome: ConnectorActionResult) => void;
   /** Called with the request's id when the change was held for approval instead of run. */
   onHeld?: (id: string, op: ConnectorOp) => void;
 }>) {
@@ -133,6 +160,7 @@ export function ConnectReview({
   }, [op, review, resetPreview, resetApply]);
 
   const reviewed = preview.data;
+  const failure = apply.error && apply.error.status !== 412 && !heldOf(apply.error) ? apply.error : null;
   const close = () => {
     resetPreview();
     resetApply();
@@ -145,28 +173,32 @@ export function ConnectReview({
       {
         onSuccess: (outcome) => {
           if (outcome.outcome === 'partial') {
-            // The call went through but the connector does not read as the action leaves it: said, with what is wrong.
+            // The call went through but the connector does not read as the action leaves it: the page says how, per task.
+            const tasks = outcome.result?.tasks ?? [];
+            const back = tasks.filter((t) => stateKey(t.state) === 'RUNNING').length;
             notify.partial({
               action: verbOf(op),
-              subject: subjectOf(op),
-              reached: 'part of it',
+              subject: tasks.length > 0 ? `${back} of ${tasks.length} tasks of ${subjectOf(op)}` : subjectOf(op),
               next: outcome.notes.join(' '),
             });
           } else notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
           close();
-          onApplied?.(op);
+          onApplied?.(op, outcome);
         },
         onError: (error) => {
           if (error.status === 412) return;
           const heldRequest = heldOf(error);
           if (heldRequest) onHeld?.(heldRequest.id, op);
-          notify.settle(error, {
-            action: verbOf(op),
-            subject: subjectOf(op),
-            cause: error.message,
-            next: 'Check the audit log for what ran, then try again.',
-            onHeld: close,
-          });
+          // A failure is told in the dialog, beside what was asked; only a held change leaves with a toast.
+          if (heldRequest) {
+            notify.settle(error, {
+              action: verbOf(op),
+              subject: subjectOf(op),
+              cause: error.message,
+              next: 'Check the audit log for what ran, then try again.',
+              onHeld: close,
+            });
+          }
         },
       },
     );
@@ -180,15 +212,16 @@ export function ConnectReview({
       title={op ? opTitle(op) : ''}
       size="lg"
       hold
-      tone={reviewed?.destructive || (op?.kind === 'control' && op.action === 'pause') ? 'danger' : 'default'}
+      // Only what removes or stops the connector is a danger; a restart or a settings edit is a remedy.
+      tone={op?.kind === 'control' && (op.action === 'delete' || op.action === 'pause') ? 'danger' : 'default'}
       confirmLabel={op ? opTitle(op) : 'Apply'}
       blocked={
         preview.isError
           ? 'The review failed, so nothing can be applied. Close this and try again.'
-          : blockedReason(apply.error?.status === 412, reviewed, preview.isPending)
+          : blockedReason(apply.error?.status === 412, failure !== null, reviewed, preview.isPending)
       }
       reviewAgain={
-        apply.error?.status === 412 && op
+        (apply.error?.status === 412 || failure) && op
           ? () => {
               resetApply();
               review(op);
@@ -199,6 +232,7 @@ export function ConnectReview({
       onConfirm={run}
       consequence={
         <Stack gap="sm">
+          {failure ? <ChangeFailure error={failure} sentTo="Kafka Connect" /> : null}
           {preview.isPending ? <Text size="sm">Reading what this would do…</Text> : null}
           {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}
           {op?.kind === 'control' && op.action === 'pause' ? (
@@ -239,7 +273,7 @@ export function ConnectReview({
               stickyHeader={false}
               label="Settings to change"
               storageKey="kafka.connect.review"
-              columns={CHANGE_COLUMNS}
+              columns={changeColumns(op)}
               data={reviewed.changes}
               rowKey={(c) => c.key}
               height={{ maxRows: 10 }}

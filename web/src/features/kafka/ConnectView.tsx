@@ -10,6 +10,7 @@ import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Page } from '../../ui/Page.tsx';
@@ -150,6 +151,10 @@ export function ConnectView() {
           </Notice>
         </div>
       ) : null}
+      {connectors.isPending ? (
+        // The notice above the grid and the grid arrive in one pass, with the rows, so nothing already drawn moves.
+        <LoadingState label="Loading connectors" blockSize="12rem" />
+      ) : null}
       {data?.truncated ? (
         <div style={{ flexShrink: 0 }}>
           <Notice tone="warning" title="Not every connector is listed">
@@ -157,7 +162,7 @@ export function ConnectView() {
           </Notice>
         </div>
       ) : null}
-      {unreachable ? null : (
+      {unreachable || connectors.isPending ? null : (
         <DataTable
           label="Connectors"
           storageKey="kafka.connect"

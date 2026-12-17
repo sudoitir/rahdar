@@ -4,8 +4,17 @@ import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
-import { capital, columnUnit, inUnit, isByteRate, isDefault, limitWords } from './quotaWords.ts';
+import { capital, columnUnit, inUnit, isByteRate, isDefault } from './quotaWords.ts';
 import { QUOTA_KEYS, type Quota } from './quotasApi.ts';
+
+/** The unit a limit that is not a byte rate is counted in, as its header carries it. */
+const PLAIN_UNIT: Record<string, string> = {
+  request_percentage: '%',
+  controller_mutation_rate: 'per s',
+  connection_creation_rate: 'per s',
+};
+
+const plainCell = (value: number | undefined): string => (value === undefined ? 'Not set' : String(value));
 
 /** A byte rate in its column's unit, or that it is not set. */
 const columnCell = (bytes: number | undefined, unit: string): string =>
@@ -27,8 +36,10 @@ export function quotaColumns(
     return {
       id: k.key,
       header: k.label,
-      short: unit ? `${k.short} (${unit})` : k.short,
-      accessor: (q: Quota) => (unit ? columnCell(q.limits[k.key], unit) : limitWords(k.key, q.limits[k.key])),
+      short: `${k.short} (${unit ?? PLAIN_UNIT[k.key] ?? ''})`.replace(' ()', ''),
+      accessor: (q: Quota) => (unit ? columnCell(q.limits[k.key], unit) : plainCell(q.limits[k.key])),
+      // Wide enough for its own header with the unit: "Producer (KiB/s)" is never cut, at 200% zoom too.
+      min: 18,
       description: `In ${k.unit}.`,
       kind: 'code' as const,
       priority: i < 2 ? ('essential' as const) : ('low' as const),
@@ -76,9 +87,7 @@ function changeColumn(
     accessor: (q) => (waiting[q.label] ? 'Held' : 'Change'),
     cell: (q) =>
       waiting[q.label] ? (
-        <StatusBadge tone="info" aria-label={`${capital(q.label)} is waiting for approval`}>
-          Held
-        </StatusBadge>
+        <StatusBadge tone="info">Held</StatusBadge>
       ) : (
         <PermissionGate verdict={gate} what={`changing the quota of ${capital(q.label)}`}>
           <Button
@@ -94,5 +103,6 @@ function changeColumn(
       ),
     kind: 'status',
     priority: 'essential',
+    min: 9,
   };
 }

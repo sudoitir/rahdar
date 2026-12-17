@@ -174,6 +174,7 @@ describe('one connector', () => {
           connector: 'orders-sink',
           outcome: 'partial',
           notes: ['Task 0 is still failed.'],
+          result: { name: 'orders-sink', tasks: [{ id: 0, state: 'failed', worker: 'w:8083', trace: 'boom' }] },
         }),
       ),
       ...record([]),
@@ -187,6 +188,9 @@ describe('one connector', () => {
     await waitFor(() => expect(partial).toHaveBeenCalled());
     expect(partial.mock.calls[0][0]).toMatchObject({ action: { past: 'Restarted' }, next: 'Task 0 is still failed.' });
     expect(succeeded).not.toHaveBeenCalled();
+    // The page says it too, per task, so the toast does not stand alone.
+    expect(await screen.findByText('Restarted orders-sink, but it is not as asked')).toBeInTheDocument();
+    expect(screen.getByText(/Task 0: Failed/)).toBeInTheDocument();
   });
 
   it('sends only what changed when settings are edited, and never a secret that was not retyped', async () => {

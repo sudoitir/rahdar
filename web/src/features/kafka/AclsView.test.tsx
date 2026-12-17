@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { notify } from '../../ui/notify.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -192,8 +193,39 @@ describe('the ACLs', () => {
     await user.click(screen.getByRole('button', { name: 'Review changes' }));
     const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
-    expect(await within(dialog).findByText('Only some of the changes were applied')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Applied 0 of 1 ACL changes')).toBeInTheDocument();
     expect(within(dialog).getByText('Not authorized.')).toBeInTheDocument();
     expect(within(dialog).getByText('Failed')).toBeInTheDocument();
+  });
+
+  it('tells a refused apply in the dialog, disarms the hold and offers Review again, with no toast over it', async () => {
+    const settle = vi.spyOn(notify, 'settle');
+    serve({ items: [ACL], next: null }, [
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
+        HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'a1' }),
+      ),
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:apply', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Refused',
+            status: 502,
+            detail: 'Cluster authorization failed.',
+            brokerErrorKind: 'authorization',
+          },
+          { status: 502 },
+        ),
+      ),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/acls');
+    await user.click(await screen.findByRole('button', { name: /^Remove Allow User:app READ/ }));
+    await user.click(screen.getByRole('button', { name: 'Review changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
+    expect(await within(dialog).findByText('The Kafka cluster did not apply the change')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cluster authorization failed\./)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Review again' })).toBeInTheDocument();
+    expect(settle).not.toHaveBeenCalled();
   });
 });

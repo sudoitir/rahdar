@@ -30,6 +30,7 @@ export type ConnectorList = Schemas['ConnectorList'];
 export type ConnectorTask = Schemas['TaskView'];
 export type ConnectorSetting = Schemas['ConnectConfigEntry'];
 export type ConnectorDetail = Schemas['ConnectorDetail'];
+export type ConnectorActionResult = Schemas['ConnectorActionResult'];
 export type ConnectPlugin = Schemas['ConnectPluginView'];
 export type SettingChange = Schemas['ConnectorChangeRow'];
 export type ConnectorPreview = Schemas['ConnectorPreviewView'];

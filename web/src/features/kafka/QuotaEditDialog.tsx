@@ -228,6 +228,7 @@ export function QuotaEditDialog({
                   description={limitHint(k, quota)}
                   inputMode="decimal"
                   autoComplete="off"
+                  inputWrapperOrder={['label', 'input', 'description', 'error']}
                   data-autofocus={quota && i === 0 ? true : undefined}
                   style={{ flex: 1 }}
                   {...form.getInputProps(`limits.${k.key}`)}

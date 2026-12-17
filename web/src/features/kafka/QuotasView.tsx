@@ -10,6 +10,7 @@ import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { ChangeFailure } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
@@ -22,9 +23,10 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { QuotaEditDialog } from './QuotaEditDialog.tsx';
 import { quotaColumns } from './quotaColumns.tsx';
-import { capital, isDefault, limitWords } from './quotaWords.ts';
+import { capital, columnUnit, inUnit, isByteRate, isDefault, limitWords } from './quotaWords.ts';
 import {
   keyLabel,
+  QUOTA_KEYS,
   useApplyQuota,
   usePreviewQuota,
   useQuotas,
@@ -42,10 +44,28 @@ const TYPES = [
   { value: 'ip', label: 'Addresses' },
 ];
 
-const CHANGE_COLUMNS: Column<QuotaPreview['changes'][number]>[] = [
+/** A limit in the unit its grid column reads in, so the review and the grid say 10240 KiB/s the same way. */
+const inColumn = (unitOf: (key: string) => string | null, key: string, value: number | null | undefined): string => {
+  const unit = unitOf(key);
+  return unit && typeof value === 'number' ? `${inUnit(value, unit)} ${unit}` : limitWords(key, value);
+};
+
+const changeColumns = (unitOf: (key: string) => string | null): Column<QuotaPreview['changes'][number]>[] => [
   { id: 'key', header: 'Limit', accessor: (c) => keyLabel(c.key), kind: 'identifier', priority: 'essential' },
-  { id: 'before', header: 'Before', accessor: (c) => limitWords(c.key, c.before), kind: 'code', priority: 'essential' },
-  { id: 'after', header: 'After', accessor: (c) => limitWords(c.key, c.after), kind: 'code', priority: 'essential' },
+  {
+    id: 'before',
+    header: 'Before',
+    accessor: (c) => inColumn(unitOf, c.key, c.before),
+    kind: 'code',
+    priority: 'essential',
+  },
+  {
+    id: 'after',
+    header: 'After',
+    accessor: (c) => inColumn(unitOf, c.key, c.after),
+    kind: 'code',
+    priority: 'essential',
+  },
   {
     id: 'check',
     header: 'Check',
@@ -57,7 +77,7 @@ const CHANGE_COLUMNS: Column<QuotaPreview['changes'][number]>[] = [
   },
 ];
 
-const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
+const affectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPreview['affected'][number]>[] => [
   {
     id: 'label',
     header: 'Entity',
@@ -67,12 +87,23 @@ const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
     wrap: true,
   },
   { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential', wrap: true },
-  { id: 'before', header: 'Before', accessor: (a) => limitWords(a.key, a.before), kind: 'code', priority: 'essential' },
-  { id: 'after', header: 'After', accessor: (a) => limitWords(a.key, a.after), kind: 'code', priority: 'essential' },
+  {
+    id: 'before',
+    header: 'Before',
+    accessor: (a) => inColumn(unitOf, a.key, a.before),
+    kind: 'code',
+    priority: 'essential',
+  },
+  {
+    id: 'after',
+    header: 'After',
+    accessor: (a) => inColumn(unitOf, a.key, a.after),
+    kind: 'code',
+    priority: 'essential',
+  },
   {
     id: 'from',
     header: 'Comes from',
-    short: 'From',
     accessor: (a) => a.from ?? '',
     kind: 'text',
     priority: 'essential',
@@ -80,7 +111,8 @@ const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
   },
 ];
 
-function applyBlocked(stale: boolean, invalid: boolean): string | undefined {
+function applyBlocked(stale: boolean, invalid: boolean, failed: boolean): string | undefined {
+  if (failed) return 'The change did not run, so it is disarmed until it is reviewed again.';
   if (stale) return 'The quotas changed after you reviewed this, so nothing was applied.';
   if (invalid) return 'The cluster rejects at least one limit. Fix it, then review again.';
   return undefined;
@@ -153,6 +185,14 @@ export function QuotasView() {
   const needle = (search.name ?? '').trim().toLowerCase();
   const rows = (quotas.data?.items ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
   const filtered = Boolean(search.type || search.name);
+  const unitOf = useMemo(() => {
+    const units = new Map<string, string | null>(
+      QUOTA_KEYS.map((k) => [k.key, isByteRate(k.key) ? columnUnit(rows.map((q) => q.limits[k.key])) : null]),
+    );
+    return (key: string) => units.get(key) ?? null;
+  }, [rows]);
+  const reviewChangeColumns = useMemo(() => changeColumns(unitOf), [unitOf]);
+  const reviewAffectedColumns = useMemo(() => affectedColumns(unitOf), [unitOf]);
   const columns = useMemo(
     () => quotaColumns(gate, (quota) => setEditing({ quota }), waiting, rows),
     [gate, waiting, rows],
@@ -180,6 +220,7 @@ export function QuotasView() {
     setEditing(null);
     preview.reset();
   };
+  const failure = apply.error && apply.error.status !== 412 && !heldOf(apply.error) ? apply.error : null;
   const run = () => {
     if (!reviewed || !change) return;
     apply.mutate(
@@ -193,13 +234,16 @@ export function QuotasView() {
           if (error.status === 412) return;
           const heldRequest = heldOf(error);
           if (heldRequest && editing?.quota) setWaiting((w) => ({ ...w, [editing.quota!.label]: heldRequest.id }));
-          notify.settle(error, {
-            action: APPLY,
-            subject: `the quota of ${subject}`,
-            cause: error.message,
-            next: 'Check the audit log for what ran, then try again.',
-            onHeld: closeAll,
-          });
+          // A failure is told in the dialog, beside what was asked; only a held change leaves with a toast.
+          if (heldRequest) {
+            notify.settle(error, {
+              action: APPLY,
+              subject: `the quota of ${subject}`,
+              cause: error.message,
+              next: 'Check the audit log for what ran, then try again.',
+              onHeld: closeAll,
+            });
+          }
         },
       },
     );
@@ -296,9 +340,10 @@ export function QuotasView() {
         blocked={applyBlocked(
           apply.error?.status === 412,
           reviewed ? !reviewed.valid || reviewed.errors.length > 0 || reviewed.changes.some((c) => c.error) : false,
+          failure !== null,
         )}
         reviewAgain={
-          apply.error?.status === 412 && change
+          (apply.error?.status === 412 || failure) && change
             ? () => {
                 apply.reset();
                 review(change);
@@ -309,6 +354,7 @@ export function QuotasView() {
         onConfirm={run}
         consequence={
           <Stack gap="sm">
+            {failure ? <ChangeFailure error={failure} sentTo="The Kafka cluster" /> : null}
             {reviewed?.words.map((line) => (
               <Text key={line} size="sm">
                 {line}
@@ -326,7 +372,7 @@ export function QuotasView() {
               stickyHeader={false}
               label="Limits to change"
               storageKey="kafka.quotas.review"
-              columns={CHANGE_COLUMNS}
+              columns={reviewChangeColumns}
               data={reviewed?.changes ?? []}
               rowKey={(c) => c.key}
               height={{ maxRows: 8 }}
@@ -339,7 +385,7 @@ export function QuotasView() {
                 stickyHeader={false}
                 label="Entities affected"
                 storageKey="kafka.quotas.affected"
-                columns={AFFECTED_COLUMNS}
+                columns={reviewAffectedColumns}
                 data={reviewed.affected}
                 rowKey={(a) => `${a.label}/${a.key}`}
                 height={{ maxRows: 8 }}
