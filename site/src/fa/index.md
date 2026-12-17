@@ -10,7 +10,7 @@ head:
 hero:
   name: Rahdar
   text: یک پیام. سه بروکر. دنبالش کنید.
-  tagline: Rahdar کنسول عملیات برای Apache Kafka®، RabbitMQ و Apache ActiveMQ® Artemis است. همهٔ کلاسترها در یک estate. هر عددی می‌گوید چقدر مطمئن است. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود.
+  tagline: Rahdar کنسول عملیات برای Apache Kafka®، RabbitMQ ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis است. همهٔ کلاسترها در یک estate. هر عددی می‌گوید چقدر مطمئن است. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود.
   actions:
     - theme: brand
       text: شروع سریع
@@ -37,10 +37,11 @@ features:
     link: /fa/guide/
 ---
 
-## سه سیستم، با زبان خودشان
+## چهار سیستم، با زبان خودشان
 
 - **Apache Kafka®** نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper. گروه‌ها و lag به تفکیک partition، reset کردن offset با پیش‌نمایش، پیکربندی topic با منبع هر مقدار، ACLها، تراکنش‌ها، بروکرها به تفکیک rack. [راهنمای Kafka](/fa/guide/kafka) و [نسخه‌های پشتیبانی‌شدهٔ بروکر](/fa/guide/supported-versions) را ببینید.
 - **RabbitMQ** نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده). نودها با alarmها و partitionهایشان، virtual hostها، bindingها، policyها همراه با صف‌هایی که با آن‌ها می‌خوانند، shovel و federation، صف‌های classic، quorum و stream. [راهنمای RabbitMQ](/fa/guide/rabbitmq) را ببینید.
+- **Apache ActiveMQ® Classic** نسخهٔ ۵٫۱۸ و بالاتر (۶.x آزمایش شده). یک بروکر یا جفت shared-store، destinationها، پیام‌ها، dead letterها، هشدار فضای store و حافظه، و انتقال backlog به Artemis. [راهنمای ActiveMQ Classic](/fa/guide/activemq) را ببینید.
 - **Apache ActiveMQ® Artemis** نسخهٔ ۲٫۳۳٫۰ و بالاتر. جفت‌های live و backup، Flow، کنسول SQL، ردیابی درخواست و پاسخ، پیکربندی بروکر با drift به تفکیک نود، بررسی راه‌اندازی.
 
 Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک SDK متن‌باز بروکر با یک درایور برای هر سیستم، با بروکرها صحبت می‌کند.

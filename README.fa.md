@@ -4,7 +4,7 @@
 
 # Rahdar
 
-**کنسول عملیاتی متن‌باز برای Apache Kafka®، RabbitMQ و Apache ActiveMQ® Artemis.**
+**کنسول عملیاتی متن‌باز برای Apache Kafka®، RabbitMQ ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis.**
 
 هر کلاستری که اجرا می‌کنید در یک estate است، lag به‌عنوان همان تخمینی که هست نشان داده می‌شود، پیش از هر کار مخرب پیش‌نمایش می‌بینید، و دروازهٔ تأییدی که هم انسان‌ها و هم دستیارها را نگه می‌دارد.
 
@@ -100,6 +100,7 @@ Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک
 | --- | --- | --- |
 | Apache Kafka® | نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده) | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
+| Apache ActiveMQ® Classic | نسخهٔ ۵٫۱۸ و بالاتر (۶.x آزمایش شده) | [راهنمای ActiveMQ Classic](https://rahdar.dev/fa/guide/activemq) |
 | Apache ActiveMQ® Artemis | نسخهٔ ۲٫۳۳٫۰ و بالاتر | [راهنما](https://rahdar.dev/fa/guide/) |
 
 <div dir="rtl" align="right">
@@ -172,7 +173,7 @@ Rahdar **هر کلاستری را که اجرا می‌کنید در یک estate
 - **وضعیت از بروکرها می‌آید، نه از پیکربندی.** نقش‌های HA در Artemis از تک‌تک نودها poll می‌شود، و سلامت یک کلاستر Kafka از بروکرها و quorumش ساخته می‌شود.
 - **صداقت دربارهٔ قابلیت‌ها.** اگر قابلیتی در دسترس نباشد، همین را می‌گوید و دقیقاً همان `broker.xml` لازم برای فعال‌کردنش را نشان می‌دهد. هیچ‌چیز بی‌صدا ناپدید نمی‌شود.
 
-Java 25 · Spring Boot 4.2 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
+Java 25 · Spring Boot 4.2 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای ActiveMQ Classic، Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
 
 ## مشارکت
 
