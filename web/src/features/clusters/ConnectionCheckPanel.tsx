@@ -24,7 +24,9 @@ function facts(check: ConnectionCheck): DescriptionItem[] {
   const items: DescriptionItem[] = [
     {
       term: 'Version',
-      value: check.version ? `${systemWords(check.system)} ${check.version.text}` : 'Not read: no node answered',
+      value: check.version
+        ? `${systemWords(check.system)} ${check.version.text}`
+        : `Not read: ${check.failure ? 'the check failed, see the cause above' : 'no node answered'}`,
       hint: check.version && !check.version.exact ? 'A lower bound: the cluster reports no exact version.' : undefined,
     },
   ];
@@ -129,7 +131,13 @@ export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: Connec
         data={check.nodes}
         rowKey={(n) => n.id}
         height={{ maxRows: Math.max(check.nodes.length, 1) }}
-        empty={<EmptyState kind="empty" title="No node was found" description="The check reached no node." />}
+        empty={
+          check.failure ? (
+            <EmptyState kind="empty" title="No node was listed" description="The check stopped at the cause above." />
+          ) : (
+            <EmptyState kind="empty" title="No node was found" description="The check reached no node." />
+          )
+        }
       />
       {endpoints.length > 0 ? (
         <DataTable

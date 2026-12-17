@@ -49,7 +49,7 @@ function RegistrationFlow({ useRegistration }: Readonly<{ useRegistration: UseRe
     Boolean(result?.alreadyRegistered ?? alreadyRegistered(check.error) ?? alreadyRegistered(register.error));
 
   function blockedReason(): string | null {
-    if (!driver.valid) return 'Fill in the fields marked above, then check the connection.';
+    if (!driver.valid) return 'Fill in the empty or invalid fields above, then check the connection.';
     if (check.isPending) return 'Checking the connection…';
     if (registeredAlready) return 'These brokers are registered already, so there is nothing to register.';
     if (passed) return null;

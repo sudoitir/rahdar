@@ -385,7 +385,9 @@ describe('RegisterClusterForm', () => {
       answer(check('kafka', { version: { text: 'at least 3.5', exact: false }, nodes: [node('1')] }));
       renderForm('kafka');
       expect(screen.getByRole('button', { name: 'Register cluster' })).toBeDisabled();
-      expect(screen.getByText('Fill in the fields marked above, then check the connection.')).toBeInTheDocument();
+      expect(
+        screen.getByText('Fill in the empty or invalid fields above, then check the connection.'),
+      ).toBeInTheDocument();
 
       await user.type(field(/Bootstrap servers/), 'k1:9092');
       expect(screen.getByText('Check the connection first.')).toBeInTheDocument();
