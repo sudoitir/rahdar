@@ -518,7 +518,15 @@ public interface ClusterViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description = "Whether a registry credential is stored. The credential itself is never returned.")
-            boolean registrySecretStored)
+            boolean registrySecretStored,
+
+            @Schema(nullable = true, description = "The Kafka Connect REST API's base URL, when one is registered.")
+            String connectUrl,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether a Connect credential is stored. The credential itself is never returned.")
+            boolean connectSecretStored)
             implements SystemConnectionDetail {}
 
     /** One broker endpoint — a {@code broker_node} row, minus anything secret. */

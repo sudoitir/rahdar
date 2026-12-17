@@ -40634,6 +40634,13 @@
           "registryCredentials" : {
             "type" : "string",
             "description" : "user:password. Never returned."
+          },
+          "connectUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "connectCredentials" : {
+            "type" : "string",
+            "description" : "user:password. Never returned."
           }
         },
         "required" : [ "bootstrapServers", "securityProtocol", "system" ]
@@ -41459,9 +41466,17 @@
           "registrySecretStored" : {
             "type" : "boolean",
             "description" : "Whether a registry credential is stored. The credential itself is never returned."
+          },
+          "connectUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The Kafka Connect REST API's base URL, when one is registered."
+          },
+          "connectSecretStored" : {
+            "type" : "boolean",
+            "description" : "Whether a Connect credential is stored. The credential itself is never returned."
           }
         },
-        "required" : [ "bootstrapServers", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]
+        "required" : [ "bootstrapServers", "connectSecretStored", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]
       },
       "KindName" : {
         "type" : "object",
@@ -46088,6 +46103,14 @@
           "registryCredentials" : {
             "type" : [ "string", "null" ],
             "description" : "user:password. Empty or omitted keeps the stored credential unless the registry changed. Never returned."
+          },
+          "connectUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Omitted leaves the stored Connect URL. An empty string clears it."
+          },
+          "connectCredentials" : {
+            "type" : [ "string", "null" ],
+            "description" : "user:password. Empty or omitted keeps the stored credential unless the Connect URL changed. Never returned."
           }
         }
       },

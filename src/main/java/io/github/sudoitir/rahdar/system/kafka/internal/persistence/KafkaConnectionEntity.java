@@ -43,6 +43,14 @@ public class KafkaConnectionEntity {
     @Column(name = "registry_secret")
     private byte[] registrySecret;
 
+    /** The Kafka Connect REST API's base URL, or null when the cluster has none registered. */
+    @Column(name = "connect_url")
+    private String connectUrl;
+
+    /** The vault envelope of the Connect credential. Never copied onto a DTO, an audit map or a log. */
+    @Column(name = "connect_secret")
+    private byte[] connectSecret;
+
     public KafkaConnectionEntity(
             UUID clusterId, String bootstrapServers, String securityProtocol, String saslMechanism, String clientId) {
         this.clusterId = clusterId;
@@ -52,6 +60,16 @@ public class KafkaConnectionEntity {
     public KafkaConnectionEntity withRegistry(String kind, String url, byte[] secret) {
         change(bootstrapServers, securityProtocol, saslMechanism, clientId, kind, url, secret);
         return this;
+    }
+
+    public KafkaConnectionEntity withConnect(String url, byte[] secret) {
+        changeConnect(url, secret);
+        return this;
+    }
+
+    public void changeConnect(String connectUrl, byte[] connectSecret) {
+        this.connectUrl = connectUrl;
+        this.connectSecret = connectSecret;
     }
 
     public void change(

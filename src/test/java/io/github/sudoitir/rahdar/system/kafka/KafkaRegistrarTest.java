@@ -63,9 +63,10 @@ class KafkaRegistrarTest {
     private final KafkaConnectionRepository connections = mock(KafkaConnectionRepository.class);
     private final ConnectionSettingsSource settings = mock(ConnectionSettingsSource.class);
     private final KafkaRegistrySecrets registrySecrets = mock(KafkaRegistrySecrets.class);
+    private final KafkaConnectSecrets connectSecrets = mock(KafkaConnectSecrets.class);
     private boolean accepts;
-    private final KafkaRegistrar registrar =
-            new KafkaRegistrar(gateway, BrokerDrivers.load(), connections, settings, host -> accepts, registrySecrets);
+    private final KafkaRegistrar registrar = new KafkaRegistrar(
+            gateway, BrokerDrivers.load(), connections, settings, host -> accepts, registrySecrets, connectSecrets);
 
     private static KafkaConnection plaintext(String... servers) {
         return new KafkaConnection(
@@ -658,6 +659,161 @@ class KafkaRegistrarTest {
         return id;
     }
 
+    // ---- Kafka Connect endpoint -------------------------------------------------------------------------------
+
+    private static KafkaConnection withConnect(String url, String credentials) {
+        return new KafkaConnection(
+                KafkaModule.SYSTEM,
+                List.of("k1:9092"),
+                KafkaOptions.PLAINTEXT,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                url,
+                credentials);
+    }
+
+    private UUID storedConnect() {
+        UUID id = UUID.randomUUID();
+        when(connections.findById(id))
+                .thenReturn(Optional.of(new KafkaConnectionEntity(id, "k1:9092", KafkaOptions.PLAINTEXT, null, null)
+                        .withConnect("https://connect.example", new byte[] {7})));
+        when(settings.coreSettings(id)).thenReturn(new CoreConnectionSettings(id, null, null, null, false));
+        when(connectSecrets.open(id, new byte[] {7})).thenReturn("ops:stored");
+        return id;
+    }
+
+    @Test
+    void aConnectUrlIsAnEndpointTheEndpointPolicyChecksAtRegistration() {
+        assertThat(registrar.endpoints(withConnect("https://connect.example:8083", null)))
+                .containsEntry("connectUrl", "https://connect.example:8083");
+        assertThat(registrar.endpoints(withConnect(null, null))).doesNotContainKey("connectUrl");
+        assertThat(registrar.endpoints(withConnect(" ", null))).doesNotContainKey("connectUrl");
+    }
+
+    @Test
+    void aConnectUrlMustBeHttpWithoutAnAccount() {
+        assertThat(KafkaRegistrar.validated(withConnect("https://connect.example:8083", null)))
+                .isNotNull();
+        assertThat(KafkaRegistrar.validated(withConnect(null, null))).isNotNull();
+        assertThatThrownBy(() -> KafkaRegistrar.validated(withConnect("ftp://connect.example", null)))
+                .hasMessageContaining("connectUrl must be an http or https URL");
+        assertThatThrownBy(() -> KafkaRegistrar.validated(withConnect("https://admin:hunter2@connect.example", null)))
+                .hasMessageContaining("connectUrl must not contain an account")
+                .hasMessageNotContaining("hunter2");
+    }
+
+    @Test
+    void theConnectCredentialIsSealedAndOnlyItsPresenceIsStored() {
+        UUID id = UUID.randomUUID();
+        when(connectSecrets.seal(id, "ops:secret")).thenReturn(new byte[] {5});
+
+        registrar.store(id, withConnect("https://connect.example", "ops:secret"));
+
+        verify(connections)
+                .save(argThat(row -> "https://connect.example".equals(row.getConnectUrl())
+                        && Arrays.equals(new byte[] {5}, row.getConnectSecret())));
+    }
+
+    @Test
+    void aCredentialWithoutAUrlIsNotStored() {
+        UUID id = UUID.randomUUID();
+
+        registrar.store(id, withConnect(null, "ops:secret"));
+
+        verify(connectSecrets, never()).seal(any(), any());
+        verify(connections).save(argThat(row -> row.getConnectUrl() == null && row.getConnectSecret() == null));
+    }
+
+    @Test
+    void aStoredConnectEndpointIsReportedWithoutItsCredential() {
+        UUID id = storedConnect();
+
+        KafkaConnectionDetail detail = registrar.detail(id);
+
+        assertThat(detail.connectUrl()).isEqualTo("https://connect.example");
+        assertThat(detail.connectSecretStored()).isTrue();
+        assertThat(detail.toString()).doesNotContain("ops:stored");
+    }
+
+    @Test
+    void theConnectCredentialNeverReachesTheAuditParametersOrToString() {
+        KafkaConnection connection = withConnect("https://connect.example", "ops:secret-value");
+
+        assertThat(registrar.auditParams(connection).toString()).doesNotContain("secret-value");
+        assertThat(registrar.auditParams(connection)).containsEntry("connectSecretStored", true);
+        assertThat(connection.toString()).doesNotContain("secret-value");
+        assertThat(new KafkaConnectionUpdate(
+                                KafkaModule.SYSTEM,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                "https://connect.example",
+                                "ops:secret-value")
+                        .toString())
+                .doesNotContain("secret-value");
+    }
+
+    @Test
+    void anEditThatLeavesConnectOutKeepsTheStoredUrlAndCredential() {
+        UUID id = storedConnect();
+
+        KafkaConnection connection = (KafkaConnection) registrar
+                .edited(id, new KafkaConnectionUpdate(KafkaModule.SYSTEM, null, null, null, null, null, "renamed"))
+                .connection();
+
+        assertThat(connection.connectUrl()).isEqualTo("https://connect.example");
+        assertThat(connection.connectCredentials()).isEqualTo("ops:stored");
+    }
+
+    @Test
+    void anEmptyConnectCredentialKeepsTheStoredOne() {
+        UUID id = storedConnect();
+
+        KafkaConnection connection = (KafkaConnection)
+                registrar.edited(id, editConnect("https://connect.example", "")).connection();
+
+        assertThat(connection.connectCredentials()).isEqualTo("ops:stored");
+    }
+
+    @Test
+    void anEmptyConnectUrlClearsTheEndpointAndItsCredential() {
+        UUID id = storedConnect();
+
+        KafkaConnection connection =
+                (KafkaConnection) registrar.edited(id, editConnect("", null)).connection();
+
+        assertThat(connection.connectUrl()).isNull();
+        assertThat(connection.connectCredentials()).isNull();
+    }
+
+    @Test
+    void aNewConnectUrlNeedsTheCredentialAgain() {
+        UUID id = storedConnect();
+
+        assertThatThrownBy(() -> registrar.edited(id, editConnect("https://elsewhere.example", null)))
+                .hasMessageContaining("Enter the Connect credential again");
+        KafkaConnection connection = (KafkaConnection) registrar
+                .edited(id, editConnect("https://elsewhere.example", "ops:new"))
+                .connection();
+        assertThat(connection.connectCredentials()).isEqualTo("ops:new");
+    }
+
+    private static KafkaConnectionUpdate editConnect(String url, String credentials) {
+        return new KafkaConnectionUpdate(
+                KafkaModule.SYSTEM, null, null, null, null, null, null, null, null, null, url, credentials);
+    }
+
     @Test
     void aRequestMayCarryAtMostThirtyTwoBootstrapServers() {
         List<String> many =
@@ -697,7 +853,8 @@ class KafkaRegistrarTest {
                     }
                     return false;
                 },
-                registrySecrets);
+                registrySecrets,
+                connectSecrets);
         String[] servers =
                 IntStream.rangeClosed(1, 10).mapToObj(n -> "k" + n + ":9092").toArray(String[]::new);
 

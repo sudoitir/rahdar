@@ -83,6 +83,7 @@ final class ClusterDisplays {
             rows.add(DisplayRow.of(LABEL_ACCOUNT, k.credentials().username()));
         }
         registryRows(rows, k.registryKind(), k.registryUrl(), k.registryCredentials() != null);
+        connectRows(rows, k.connectUrl(), k.connectCredentials() != null);
     }
 
     private static void rabbitMqRows(List<DisplayRow> rows, RabbitMqConnection r) {
@@ -156,6 +157,19 @@ final class ClusterDisplays {
         addIfSet(rows, "Schema registry URL", k.registryUrl());
         if (k.registryCredentials() != null && !k.registryCredentials().isBlank()) {
             rows.add(DisplayRow.of("Schema registry credential", REDACTED_PASSWORD));
+        }
+        addIfSet(rows, "Kafka Connect URL", k.connectUrl());
+        if (k.connectCredentials() != null && !k.connectCredentials().isBlank()) {
+            rows.add(DisplayRow.of("Kafka Connect credential", REDACTED_PASSWORD));
+        }
+    }
+
+    private static void connectRows(List<DisplayRow> rows, String url, boolean credential) {
+        if (url != null && !url.isBlank()) {
+            rows.add(DisplayRow.of("Kafka Connect URL", url));
+            if (credential) {
+                rows.add(DisplayRow.of("Kafka Connect credential", REDACTED_PASSWORD));
+            }
         }
     }
 

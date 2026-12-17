@@ -41,6 +41,7 @@ class KafkaConnectionOptions implements ConnectionOptions {
     private final KafkaConnectionRepository connections;
     private final ConnectionSettingsSource settings;
     private final KafkaRegistrySecrets registrySecrets;
+    private final KafkaConnectSecrets connectSecrets;
 
     @Override
     public String system() {
@@ -69,6 +70,8 @@ class KafkaConnectionOptions implements ConnectionOptions {
                 connection.getRegistryKind(),
                 connection.getRegistryUrl(),
                 registrySecrets.open(clusterId, connection.getRegistrySecret()));
+        KafkaConnectEndpoint.put(
+                options, connection.getConnectUrl(), connectSecrets.open(clusterId, connection.getConnectSecret()));
         return new ClusterSpec(nodes, bootstrap, options);
     }
 

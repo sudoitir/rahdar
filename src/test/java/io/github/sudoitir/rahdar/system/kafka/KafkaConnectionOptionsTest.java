@@ -16,7 +16,8 @@ class KafkaConnectionOptionsTest {
     private final KafkaConnectionOptions options = new KafkaConnectionOptions(
             mock(KafkaConnectionRepository.class),
             mock(ConnectionSettingsSource.class),
-            mock(KafkaRegistrySecrets.class));
+            mock(KafkaRegistrySecrets.class),
+            mock(KafkaConnectSecrets.class));
 
     @Test
     void theRegistryUrlIsADialledUrl() {
