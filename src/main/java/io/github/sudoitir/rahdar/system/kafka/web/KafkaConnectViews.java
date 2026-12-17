@@ -56,6 +56,7 @@ public final class KafkaConnectViews {
             @Schema(requiredMode = REQUIRED) String worker,
             @Schema(nullable = true) String trace) {}
 
+    @Schema(name = "ConnectConfigEntry")
     public record ConfigEntry(
             @Schema(requiredMode = REQUIRED) String key,
 
@@ -95,6 +96,7 @@ public final class KafkaConnectViews {
             @Schema(requiredMode = REQUIRED, description = "A change's etag comes from its preview.")
             String etag) {}
 
+    @Schema(name = "ConnectPluginView")
     public record PluginView(
             @JsonProperty("class") @Schema(name = "class", requiredMode = REQUIRED)
             String className,

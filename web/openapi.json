@@ -45823,7 +45823,7 @@
         },
         "required" : [ "id", "state", "worker" ]
       },
-      "ConfigEntry" : {
+      "ConnectConfigEntry" : {
         "type" : "object",
         "properties" : {
           "key" : {
@@ -45893,7 +45893,7 @@
           "config" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ConfigEntry"
+              "$ref" : "#/components/schemas/ConnectConfigEntry"
             }
           },
           "topics" : {
@@ -53995,6 +53995,37 @@
         },
         "required" : [ "currentReplicas", "label", "note", "partition", "replicas", "topic" ]
       },
+      "ConfigEntry" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "string", "null" ],
+            "description" : "Never sent for a sensitive setting."
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "TOPIC", "BROKER_DEFAULT", "STATIC", "DEFAULT" ]
+          },
+          "defaultValue" : {
+            "type" : [ "string", "null" ],
+            "description" : "The value the setting falls back to."
+          },
+          "readOnly" : {
+            "type" : "boolean"
+          },
+          "sensitive" : {
+            "type" : "boolean"
+          },
+          "unit" : {
+            "type" : [ "string", "null" ],
+            "description" : "ms, bytes or the like, when the value is a quantity."
+          }
+        },
+        "required" : [ "name", "readOnly", "sensitive", "source" ]
+      },
       "TopicConfig" : {
         "type" : "object",
         "properties" : {
@@ -54284,19 +54315,7 @@
         },
         "required" : [ "deleted", "partitions", "topic" ]
       },
-      "PluginList" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/PluginView"
-            }
-          }
-        },
-        "required" : [ "items" ]
-      },
-      "PluginView" : {
+      "ConnectPluginView" : {
         "type" : "object",
         "properties" : {
           "class" : {
@@ -54311,6 +54330,18 @@
           }
         },
         "required" : [ "class", "type", "version" ]
+      },
+      "PluginList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectPluginView"
+            }
+          }
+        },
+        "required" : [ "items" ]
       },
       "ConnectorList" : {
         "type" : "object",
@@ -56851,6 +56882,79 @@
           }
         },
         "required" : [ "code", "message" ]
+      },
+      "PluginView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "failure" : {
+            "type" : [ "string", "null" ]
+          },
+          "progress" : {
+            "type" : [ "string", "null" ]
+          },
+          "stepStartedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "installedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "activatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "installedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "rollbackAvailable" : {
+            "type" : "boolean"
+          },
+          "stuck" : {
+            "type" : "boolean"
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "dependants" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "signerFingerprint" : {
+            "type" : [ "string", "null" ]
+          },
+          "signerSubject" : {
+            "type" : [ "string", "null" ]
+          },
+          "verified" : {
+            "type" : "boolean"
+          },
+          "license" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PluginLicenseView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "info" : {
+            "$ref" : "#/components/schemas/PluginInfoView"
+          }
+        },
+        "required" : [ "dependants", "id", "info", "installedAt", "rollbackAvailable", "sha256", "status", "stuck", "verified", "version" ]
       },
       "PluginsView" : {
         "type" : "object",
