@@ -328,6 +328,79 @@ class KafkaConnectorChangesTest {
         assertThat(result.notes()).singleElement().asString().contains("Task 1 is still failed");
     }
 
+    private static Connector withFailedTrace(String firstLine) {
+        Trace trace = new Trace(firstLine + "\n\tat org.apache.kafka.connect.Worker.run(Worker.java:1)", false);
+        return new Connector(
+                NAME,
+                ConnectorType.SINK,
+                "x.Sink",
+                ConnectorState.RUNNING,
+                "w1:8083",
+                Optional.of(trace),
+                List.of(
+                        new ConnectorTask(0, ConnectorState.RUNNING, "w1:8083", Optional.empty()),
+                        new ConnectorTask(1, ConnectorState.FAILED, "w2:8083", Optional.of(trace))),
+                Map.of(),
+                List.of(),
+                Optional.empty(),
+                "e");
+    }
+
+    private static final String LEAKY =
+            "ConnectException: Connection refused jdbc:postgresql://h/db?user=x&password=hunter2";
+
+    @Test
+    void aSecretInAFailedTasksTraceReachesNeitherTheNotesTheAuditTheResultNorTheViews() {
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(withFailedTrace(LEAKY));
+        when(catalog.connectors(anyInt())).thenReturn(new Connectors(List.of(withFailedTrace(LEAKY)), 1));
+        when(catalog.connector(NAME)).thenReturn(withFailedTrace(LEAKY));
+
+        var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("restart", true, false, "e1"));
+
+        assertThat(result.notes())
+                .singleElement()
+                .asString()
+                .contains("Task 1 is still failed")
+                .doesNotContain("hunter2");
+        assertThat(result.toString()).doesNotContain("hunter2");
+        ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object> outcome = ArgumentCaptor.forClass(Object.class);
+        verify(audit).finish(any(), eq(true), eq(1L), error.capture(), outcome.capture());
+        assertThat(error.getValue()).doesNotContain("hunter2");
+        assertThat(String.valueOf(outcome.getValue())).doesNotContain("hunter2");
+        assertThat(connectors.list(CLUSTER, null, null, null).toString()).doesNotContain("hunter2");
+        assertThat(connectors.detail(CLUSTER, NAME).toString()).doesNotContain("hunter2");
+    }
+
+    @Test
+    void aVeryLongFirstTraceLineIsCutInTheNotes() {
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(withFailedTrace("x".repeat(5_000)));
+
+        var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("restart", true, false, "e1"));
+
+        assertThat(result.notes())
+                .singleElement()
+                .satisfies(n -> assertThat(n.length()).isLessThan(400));
+    }
+
+    @Test
+    void aSecretInWhatConnectSaysIsNotInTheProblemDetail() {
+        assertThat(KafkaConnectors.translate(failureSaying("The task failed: password=hunter2 refused"))
+                        .getMessage())
+                .doesNotContain("hunter2");
+    }
+
+    private static BrokerException failureSaying(String said) {
+        return new BrokerException(
+                Status.UNAVAILABLE,
+                new ErrorInfo(ErrorReasons.UNEXPECTED_SYSTEM, ErrorReasons.DOMAIN, Map.of()),
+                Dispatch.REJECTED,
+                null,
+                said);
+    }
+
     @Test
     void aPauseThatTookHoldIsApplied() {
         when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));

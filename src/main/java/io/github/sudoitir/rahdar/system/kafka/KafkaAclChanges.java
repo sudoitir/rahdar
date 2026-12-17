@@ -148,7 +148,12 @@ public class KafkaAclChanges {
             detail.put("notAdded", without(p.add(), added));
             detail.put("notRemoved", without(p.remove(), removed));
             detail.put("bindings", bindings);
-            audit.finish(event, true, (long) added.size() + removed.size(), failure.getMessage(), detail);
+            audit.finish(
+                    event,
+                    true,
+                    (long) added.size() + removed.size(),
+                    SecretRedactor.redact(failure.getMessage()),
+                    detail);
             if (added.isEmpty() && removed.isEmpty()) {
                 throw failure;
             }
@@ -163,7 +168,8 @@ public class KafkaAclChanges {
                     event,
                     true,
                     (long) added.size() + removed.size(),
-                    "The ACLs were changed but the cluster could not be asked what it holds: " + e.getMessage(),
+                    "The ACLs were changed but the cluster could not be asked what it holds: "
+                            + SecretRedactor.redact(e.getMessage()),
                     Map.of("added", added, "removed", removed));
             throw e;
         }

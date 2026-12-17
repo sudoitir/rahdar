@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.kafka.connect.ConnectorPreview;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -274,7 +275,7 @@ public class KafkaConnectorChanges {
             audit.finish(event, false, 1, null, outcome(detail));
             return detail;
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            audit.fail(event, SecretRedactor.redact(e.getMessage()));
             throw e;
         }
     }
@@ -301,10 +302,15 @@ public class KafkaConnectorChanges {
             if (!notes.isEmpty()) {
                 out.put("notes", notes);
             }
-            audit.finish(event, !notes.isEmpty(), 1, notes.isEmpty() ? null : String.join(" ", notes), out);
+            audit.finish(
+                    event,
+                    !notes.isEmpty(),
+                    1,
+                    notes.isEmpty() ? null : SecretRedactor.redact(String.join(" ", notes)),
+                    out);
             return detail;
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            audit.fail(event, SecretRedactor.redact(e.getMessage()));
             throw e;
         }
     }
@@ -343,7 +349,10 @@ public class KafkaConnectorChanges {
                 .forEach(t -> notes.add("Task " + t.id() + " is still failed"
                         + (t.trace() == null
                                 ? "."
-                                : ": " + t.trace().lines().findFirst().orElse("") + ".")));
+                                : ": "
+                                        + KafkaConnectors.safe(
+                                                t.trace().lines().findFirst().orElse(""), KafkaConnectors.MAX_LINE)
+                                        + ".")));
         return notes;
     }
 

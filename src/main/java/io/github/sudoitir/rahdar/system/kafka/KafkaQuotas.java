@@ -13,6 +13,7 @@ import io.github.sudoitir.openbroker.kafka.quota.QuotaFilter;
 import io.github.sudoitir.openbroker.kafka.quota.QuotaPreview;
 import io.github.sudoitir.openbroker.messaging.Count;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.AffectedQuota;
@@ -223,7 +224,7 @@ public class KafkaQuotas {
                 asked.add("removing the " + name);
             }
         });
-        String said = cause == null ? "" : cause.strip();
+        String said = cause == null ? "" : SecretRedactor.redact(cause.strip());
         for (Map.Entry<String, Double> n : numbers.entrySet()) {
             said = said.replace(n.getKey() + ": ", "")
                     .replace(

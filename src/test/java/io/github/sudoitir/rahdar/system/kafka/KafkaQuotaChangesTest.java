@@ -307,6 +307,18 @@ class KafkaQuotaChangesTest {
     }
 
     @Test
+    void aSecretInWhatTheBrokerSaidIsNotInTheRefusal() {
+        QuotaPreview refused = preview(APP, Count.exact(1), "e1", true);
+        when(driver.preview(any(), any()))
+                .thenReturn(new QuotaPreview(
+                        refused.preview(), refused.affected(), List.of("denied for password=hunter2"), false, true));
+
+        assertThatThrownBy(() -> changes.apply(CLUSTER, lower("e1")))
+                .isInstanceOf(KafkaProblemException.class)
+                .hasMessageNotContaining("hunter2");
+    }
+
+    @Test
     void removingALimitIsRefusedInWordsToo() {
         QuotaPreview refused = preview(APP, Count.exact(1), "e1", false);
         when(driver.preview(any(), any()))

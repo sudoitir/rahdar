@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.kafka.quota.ClientQuota;
 import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -117,10 +118,10 @@ public class KafkaQuotaChanges {
             // The broker refused the values at apply, though its validation passed at preview.
             KafkaProblemException refused = new KafkaProblemException(
                     KafkaProblems.INVALID_QUOTA, KafkaQuotas.refusal(previewed.change(), e.getMessage()), e);
-            audit.fail(event, refused.getMessage());
+            audit.fail(event, SecretRedactor.redact(refused.getMessage()));
             throw refused;
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            audit.fail(event, SecretRedactor.redact(e.getMessage()));
             throw e;
         }
     }

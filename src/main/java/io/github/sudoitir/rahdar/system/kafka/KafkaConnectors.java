@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.kafka.connect.ConnectorTask;
 import io.github.sudoitir.openbroker.kafka.connect.Connectors;
 import io.github.sudoitir.openbroker.kafka.connect.Trace;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
@@ -77,7 +78,7 @@ public class KafkaConnectors {
             ConnectCatalog catalog = open(clusterId);
             Assessment assessment = catalog.capability();
             if (assessment.status() == Assessment.Status.UNKNOWN) {
-                return unreachable(clusterId, assessment.reason());
+                return unreachable(clusterId, safe(assessment.reason(), MAX_LINE));
             }
             requireAvailable(assessment);
             Connectors found = catalog.connectors(cap);
@@ -96,7 +97,7 @@ public class KafkaConnectors {
         } catch (BrokerException e) {
             RuntimeException problem = translate(e);
             if (problem instanceof KafkaProblemException p && p.type() == KafkaProblems.CONNECT_UNREACHABLE) {
-                return unreachable(clusterId, e.getMessage());
+                return unreachable(clusterId, safe(e.getMessage(), MAX_LINE));
             }
             throw problem;
         }
@@ -176,7 +177,7 @@ public class KafkaConnectors {
             case INVALID_ARGUMENT ->
                 new KafkaProblemException(
                         KafkaProblems.INVALID_CONNECTOR_CONFIG,
-                        "The Connect cluster refused the settings: " + e.getMessage(),
+                        "The Connect cluster refused the settings: " + safe(e.getMessage(), MAX_LINE),
                         e);
             case UNAVAILABLE -> {
                 if (e.dispatch() == Dispatch.IN_DOUBT) {
@@ -203,7 +204,7 @@ public class KafkaConnectors {
 
     /** What Connect itself said, after the plain words, so the technical status is there but not first. */
     private static String said(BrokerException e) {
-        return "Connect said: " + e.getMessage();
+        return "Connect said: " + safe(e.getMessage(), MAX_LINE);
     }
 
     // ---- views --------------------------------------------------------------------------------------------------
@@ -238,7 +239,8 @@ public class KafkaConnectors {
                     .flatMap(t -> t.trace().stream())
                     .findFirst();
         }
-        return trace.map(t -> t.text().lines().findFirst().orElse("")).orElse(null);
+        return trace.map(t -> safe(t.text().lines().findFirst().orElse(""), MAX_LINE))
+                .orElse(null);
     }
 
     static ConnectorDetail detail(Connector c) {
@@ -257,7 +259,7 @@ public class KafkaConnectors {
                 row.tasksRunning(),
                 row.tasksFailed(),
                 row.error(),
-                c.trace().map(Trace::text).orElse(null),
+                c.trace().map(t -> safe(t.text(), Integer.MAX_VALUE)).orElse(null),
                 c.trace().map(Trace::truncated).orElse(false),
                 c.tasks().stream().map(KafkaConnectors::task).toList(),
                 config,
@@ -268,7 +270,10 @@ public class KafkaConnectors {
 
     static TaskView task(ConnectorTask t) {
         return new TaskView(
-                t.id(), lower(t.state()), t.worker(), t.trace().map(Trace::text).orElse(null));
+                t.id(),
+                lower(t.state()),
+                t.worker(),
+                t.trace().map(trace -> safe(trace.text(), Integer.MAX_VALUE)).orElse(null));
     }
 
     static ConnectConfigEntry entry(String key, ConfigValue value) {
@@ -297,8 +302,10 @@ public class KafkaConnectors {
                 }
             }
         }
-        List<String> words = new ArrayList<>(
-                p.effects().stream().map(KafkaConnectors::singular).toList());
+        List<String> words = new ArrayList<>(p.effects().stream()
+                .map(KafkaConnectors::singular)
+                .map(s -> safe(s, MAX_LINE))
+                .toList());
         if (("create".equals(action) || "update".equals(action)) && settings + secrets > 0) {
             words.add(changing(settings, secrets));
         }
@@ -307,7 +314,7 @@ public class KafkaConnectors {
                 name,
                 changes,
                 p.errors().stream()
-                        .map(e -> new ConnectorErrorRow(e.key(), e.message()))
+                        .map(e -> new ConnectorErrorRow(e.key(), safe(e.message(), MAX_LINE)))
                         .toList(),
                 p.valid(),
                 p.tasks().stream().map(KafkaConnectors::task).toList(),
@@ -328,6 +335,19 @@ public class KafkaConnectors {
     }
 
     /** The driver words a count as {@code 1 tasks}; one reads as one. */
+    /** The longest line of a failure this class puts in a sentence. */
+    static final int MAX_LINE = 300;
+
+    /**
+     * Text from Connect or a connector's failure, as it may leave Rahdar. The driver scrubs the secrets it knows of
+     * (the connector's masked settings and the endpoint credential), but a password written in a URL or a message
+     * is not one of those, so the text is masked by its shape too, and cut.
+     */
+    static String safe(String text, int max) {
+        String redacted = SecretRedactor.redact(text);
+        return redacted == null || redacted.length() <= max ? redacted : redacted.substring(0, max) + "...";
+    }
+
     static String singular(String sentence) {
         return sentence.replaceAll("\\b1 (failed )?tasks\\b", "1 $1task");
     }
