@@ -5,6 +5,8 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { RemedyBlock } from '../../ui/RemedyBlock.tsx';
+import { useCan } from '../auth/useCan.ts';
+import { FEATURE } from '../clusterFeatureIds.ts';
 import { supportedFeaturesLink, type FeatureEntry } from './useClusterFeature.ts';
 
 /**
@@ -19,6 +21,11 @@ export function FeatureUnavailable({
   redacted = false,
 }: Readonly<{ clusterId: string; entry: FeatureEntry; redacted?: boolean }>) {
   const notApplicable = entry.state === 'NOT_APPLICABLE';
+  const { can } = useCan();
+  // Kafka Connect is reached through an endpoint registered in the cluster's connection settings: whoever may change them is led there.
+  const connectEndpoint =
+    (entry.id === FEATURE.kafkaConnectors || entry.id === FEATURE.kafkaConnectorsManage) &&
+    can('cluster:write', clusterId);
   return (
     <Page>
       <PageHeader title={entry.label} />
@@ -28,7 +35,11 @@ export function FeatureUnavailable({
         description={
           <>
             <p>{entry.reason}</p>
-            {notApplicable ? null : <RemedyBlock remedy={entry.remedy} redacted={redacted} />}
+            {notApplicable ? null : connectEndpoint && !entry.remedy ? (
+              <p>The endpoint of a Connect worker is registered in this cluster's connection settings.</p>
+            ) : (
+              <RemedyBlock remedy={entry.remedy} redacted={redacted} />
+            )}
           </>
         }
         action={
@@ -38,7 +49,17 @@ export function FeatureUnavailable({
             </Anchor>
           ) : (
             <>
-              <Button component={Link} to={supportedFeaturesLink(clusterId, entry.id)} size="xs">
+              {connectEndpoint ? (
+                <Button component={Link} to={`/clusters/${clusterId}/settings?tab=clusters-connection`} size="xs">
+                  Register or change the Connect endpoint
+                </Button>
+              ) : null}
+              <Button
+                component={Link}
+                to={supportedFeaturesLink(clusterId, entry.id)}
+                size="xs"
+                variant={connectEndpoint ? 'default' : 'filled'}
+              >
                 Open Supported features
               </Button>
               <Anchor component={Link} to={`/clusters/${clusterId}`} size="sm">

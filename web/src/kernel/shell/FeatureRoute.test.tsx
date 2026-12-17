@@ -57,6 +57,24 @@ describe('a view the cluster cannot do', () => {
     );
   });
 
+  it('leads whoever may change the connection to the Connect endpoint when Connect is not available', async () => {
+    kafka({
+      'kafka.connectors': {
+        label: 'Kafka Connect',
+        state: 'UNAVAILABLE',
+        reason: 'No Kafka Connect endpoint is registered for this cluster.',
+        remedy: null,
+      },
+    });
+    renderAppAt('/clusters/k1/kafka/connect');
+
+    expect(await screen.findByText('No Kafka Connect endpoint is registered for this cluster.')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Register or change the Connect endpoint' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('tab=clusters-connection'),
+    );
+  });
+
   it('is not listed in the sidebar', async () => {
     kafka(SCHEMAS);
     renderAppAt('/clusters/k1/kafka/schemas');

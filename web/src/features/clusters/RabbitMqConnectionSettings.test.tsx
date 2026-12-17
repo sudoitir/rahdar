@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { Notifications, notifications } from '@mantine/notifications';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { holding } from '../../test/access.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -69,6 +70,8 @@ function open() {
   );
   return user;
 }
+
+beforeEach(() => server.use(holding('*')));
 
 afterEach(() => act(() => notifications.clean()));
 
@@ -137,5 +140,13 @@ describe('ConnectionSection of a RabbitMQ cluster', () => {
       eventVhost: '/',
       watchIntervalSeconds: 10,
     });
+  });
+
+  it('leaves the connection read-only, with the reason, for someone who cannot change it', async () => {
+    rabbitCluster();
+    server.use(holding('cluster:read'));
+    open();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check connection' })).toBeDisabled());
+    expect(screen.getByText(/Change the connection/)).toBeInTheDocument();
   });
 });
