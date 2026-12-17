@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -267,6 +267,7 @@ export function AclsView() {
   const [adding, setAdding] = useState(false);
   const [reviewed, setReviewed] = useState<AclPreview | null>(null);
   const [waiting, setWaiting] = useState<string | null>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
 
   const write = (patch: AclSearch) =>
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
@@ -297,6 +298,8 @@ export function AclsView() {
 
   const review = () => previewAcls.mutate(change, { onSuccess: setReviewed });
   const close = () => {
+    // The button that opened the review was busy (so disabled) while it was read, and focus left it: it is given back.
+    window.setTimeout(() => reviewButton.current?.focus(), 0);
     setReviewed(null);
     previewAcls.reset();
     applyAcls.reset();
@@ -387,7 +390,13 @@ export function AclsView() {
             >
               Discard
             </Button>
-            <Button size="xs" disabled={pending === 0} loading={previewAcls.isPending} onClick={review}>
+            <Button
+              ref={reviewButton}
+              size="xs"
+              disabled={pending === 0}
+              loading={previewAcls.isPending}
+              onClick={review}
+            >
               Review changes
             </Button>
           </>

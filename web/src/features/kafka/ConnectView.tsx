@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, Select, TextInput } from '@mantine/core';
+import { Group, Button, Select, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -97,13 +97,13 @@ export function ConnectView() {
         description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
         actions={
           createGate ? (
-            <Box miw="max-content">
+            <Group justify="flex-end" wrap="nowrap" miw="11rem">
               <PermissionGate verdict={createGate} what="creating a connector">
                 <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreating(true)}>
                   New connector
                 </Button>
               </PermissionGate>
-            </Box>
+            </Group>
           ) : null
         }
       />

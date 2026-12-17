@@ -7,7 +7,6 @@ import { useUnsavedSection } from '../../kernel/shell/SectionNav.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
-import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import {
@@ -92,6 +91,7 @@ export function KafkaConnectionForm({
     f.connectCredentials !== '';
 
   function reason(): string | null {
+    if (gate.kind === 'blocked') return gate.reason;
     if (passed) return null;
     if (check.isPending) return 'Checking the connection…';
     if (result && checkedThis) return 'The check did not pass. Fix what it reports above, then check again.';
@@ -124,11 +124,6 @@ export function KafkaConnectionForm({
 
   return (
     <form className={classes.settingsForm} noValidate onSubmit={runCheck}>
-      {readOnly ? (
-        <Notice tone="info" title="Read-only">
-          {gate.reason}
-        </Notice>
-      ) : null}
       <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0}>
         <div className={classes.formGroup}>
           <TextInput label="Name" {...form.getInputProps('name')} size="sm" />

@@ -174,8 +174,14 @@ export function ConnectorView() {
 
   let body;
   if (detail.isPending) body = <LoadingState label="Loading the connector" blockSize="12rem" />;
-  else if (detail.isError) body = <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
-  else {
+  else if (detail.isError) {
+    // In a box of its own height, so the failure does not stretch over the page.
+    body = (
+      <div>
+        <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+      </div>
+    );
+  } else {
     const c = detail.data;
     body = (
       <Stack gap="lg">

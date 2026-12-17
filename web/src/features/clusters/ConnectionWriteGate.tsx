@@ -15,14 +15,15 @@ export function ConnectionWriteGate({ clusterId, children }: Readonly<{ clusterI
   const readOnly = gate.kind === 'blocked';
   return (
     <>
+      <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0}>
+        {children}
+      </Box>
       {gate.kind === 'blocked' ? (
+        // Below the form, where it appears without moving what was already drawn.
         <Notice tone="info" title="Read-only">
           {gate.reason}
         </Notice>
       ) : null}
-      <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0}>
-        {children}
-      </Box>
     </>
   );
 }

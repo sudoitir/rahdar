@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -194,13 +194,13 @@ export function QuotasView() {
         description="How much each user, client id or address may produce, consume or request. Change a limit, review who it reaches, then apply it."
         actions={
           gate ? (
-            <Box miw="max-content">
+            <Group justify="flex-end" wrap="nowrap" miw="11rem">
               <PermissionGate verdict={gate} what="adding a quota">
                 <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
                   New quota
                 </Button>
               </PermissionGate>
-            </Box>
+            </Group>
           ) : null
         }
       />
