@@ -34,15 +34,18 @@ import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.mcp.KafkaMcpAccessTools;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaPreviewView;
+import io.modelcontextprotocol.spec.McpSchema;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 
 /** A quota preview writes nothing, a release re-checks its etag, and a default's reach is never guessed. */
 class KafkaQuotaChangesTest {
@@ -135,6 +138,46 @@ class KafkaQuotaChangesTest {
 
         assertThatThrownBy(() -> quotas.preview(CLUSTER, lower(null))).isInstanceOf(SecurityException.class);
 
+        verifyNoInteractions(driver);
+    }
+
+    @Test
+    void aReaderCannotApplyAQuotaChange() {
+        doThrow(new AccessDeniedException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+
+        assertThatThrownBy(() -> changes.apply(CLUSTER, lower("e1"))).isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(driver);
+        verify(audit, never()).begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void aReleaseAfterTheGrantIsGoneIsRefusedAndNothingIsCalled() {
+        doThrow(new AccessDeniedException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+
+        assertThatThrownBy(() -> changes.replay(held("approved"))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> changes.estimate(held("approved"))).isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(driver);
+    }
+
+    @Test
+    void theMcpToolRefusesARealRunForAReader() {
+        doThrow(new AccessDeniedException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+        KafkaMcpAccessTools tools =
+                new KafkaMcpAccessTools(mock(KafkaAcls.class), mock(KafkaAclChanges.class), quotas, changes);
+
+        McpSchema.CallToolResult result = tools.kafkaSetQuota(
+                CLUSTER.toString(),
+                "[{\"type\":\"user\",\"name\":\"app\"}]",
+                "{\"producer_byte_rate\":1}",
+                null,
+                "e1",
+                false,
+                "user app");
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content().toString()).contains("lacks the permission");
         verifyNoInteractions(driver);
     }
 

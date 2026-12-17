@@ -63,7 +63,6 @@ public class KafkaQuotas {
     record Change(QuotaEntity entity, Map<String, Optional<Double>> limits) {}
 
     public QuotaPreviewView preview(UUID clusterId, QuotaChangeRequest request) {
-        access.requireCluster(clusterId, KafkaModule.QUOTA_WRITE);
         return previewOf(clusterId, request).view();
     }
 
@@ -71,7 +70,13 @@ public class KafkaQuotas {
     record Previewed(
             QuotaPreviewView view, QuotaEntity entity, Change change, QuotaPreview driver, Map<String, Double> now) {}
 
+    /**
+     * The preview every change goes through: its apply, its estimate for the gate and its release after approval.
+     * It needs the write permission each time, so a reader cannot apply, and a grant withdrawn while a change was
+     * held refuses its release.
+     */
     Previewed previewOf(UUID clusterId, QuotaChangeRequest request) {
+        access.requireCluster(clusterId, KafkaModule.QUOTA_WRITE);
         Change change = change(request);
         QuotaPreview driver = call(clusterId, quotas -> quotas.preview(change.entity(), change.limits()));
         Map<String, Double> now = call(clusterId, quotas -> quotas.list(QuotaFilter.all())).stream()
