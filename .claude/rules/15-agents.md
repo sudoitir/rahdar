@@ -6,15 +6,16 @@ Subagents do not nest.
 
 | Role | Agent | Model | Effort |
 | --- | --- | --- | --- |
-| The session: edits and judgment | — | Opus | medium |
-| Plan or design the hardest part | `planner` | Opus | medium |
-| Review a diff or plan | `reviewer` | Opus | medium |
+| The session: edits and judgment | — | Sonnet | medium |
+| Plan or design the hardest part | `planner` | Sonnet | medium |
+| Review a diff or plan | `reviewer` | Sonnet | medium |
 | Implement a settled task | `implementer` | Sonnet | medium |
 | Run named checks, report pass or fail | `verifier` | Sonnet | low |
 | Search, read many files, summarise | `explorer` (never the built-in `Explore`) | Haiku | — |
 
 - When a result falls short: first give the agent a check it can run on itself, then move up a model at a lower
   effort. Effort never goes above `medium`: no `high`, `xhigh` or `max`, and `maxEffortLevel` in settings is `medium`.
+- No agent runs on Opus: every agent file pins Sonnet or Haiku, and a review never uses Opus.
 - Never set `CLAUDE_CODE_SUBAGENT_MODEL` or `CLAUDE_CODE_EFFORT_LEVEL`; they override every agent's frontmatter.
 - Hand an agent the whole task ending with "Done means: …" (the one test class or lint the change touches), and
   accept its result only with that evidence. Tell it to read narrowly and to mark what it could not confirm.

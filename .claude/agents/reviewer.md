@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reviews a diff, plan or design with judgment — correctness, missed edge cases, rule violations, over-engineering. Use after implementation and before a PR, or to challenge a plan. Read-only.
-model: opus
+model: sonnet
 effort: medium
 disallowedTools: Edit, Write, NotebookEdit
 ---
