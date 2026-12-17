@@ -16,9 +16,9 @@ import { notify } from '../../ui/notify.ts';
 const BASE = '*/api/v1/clusters/k1/kafka/connect/connectors/orders-sink';
 const DETAIL = {
   name: 'orders-sink',
-  type: 'SINK',
+  type: 'sink',
   plugin: 'io.example.JdbcSink',
-  state: 'FAILED',
+  state: 'failed',
   worker: 'w1:8083',
   tasksTotal: 2,
   tasksRunning: 1,
@@ -27,8 +27,8 @@ const DETAIL = {
   trace: 'ConnectException: db is down\n\tat the.long.Trace',
   traceTruncated: true,
   tasks: [
-    { id: 0, state: 'RUNNING', worker: 'w1:8083', trace: null },
-    { id: 1, state: 'FAILED', worker: 'w2:8083', trace: 'Task blew up\n\tat task.Trace' },
+    { id: 0, state: 'running', worker: 'w1:8083', trace: null },
+    { id: 1, state: 'failed', worker: 'w2:8083', trace: 'Task blew up\n\tat task.Trace' },
   ],
   config: [
     { key: 'name', value: 'orders-sink', masked: false, reference: false },
@@ -47,9 +47,9 @@ const PREVIEW = {
   changes: [],
   errors: [],
   valid: true,
-  tasks: 2,
+  tasks: [],
   topics: [],
-  words: "Stops processing on orders-sink's 2 tasks; they keep their resources.",
+  words: ["Stops processing on orders-sink's 2 tasks; they keep their resources."],
   destructive: false,
   etag: 'n1',
 };
@@ -149,7 +149,7 @@ describe('one connector', () => {
         ...PREVIEW,
         action: 'restart',
         destructive: true,
-        words: 'Restarts orders-sink and its 1 failed task.',
+        words: ['Restarts orders-sink and its 1 failed task.'],
       }),
     );
     const user = userEvent.setup();
@@ -168,10 +168,10 @@ describe('one connector', () => {
         ...PREVIEW,
         action: 'update',
         changes: [
-          { key: 'topics', before: 'orders', after: 'orders,returns', masked: false, change: 'CHANGED' },
-          { key: 'connection.password', before: null, after: null, masked: true, change: 'UNCHANGED' },
+          { key: 'topics', before: 'orders', after: 'orders,returns', masked: false, change: 'changed' },
+          { key: 'connection.password', before: null, after: null, masked: true, change: 'unchanged' },
         ],
-        words: 'Restarts the tasks with the new settings.',
+        words: ['Restarts the tasks with the new settings.'],
         destructive: true,
       }),
     );
@@ -201,7 +201,7 @@ describe('one connector', () => {
         ...PREVIEW,
         action: 'delete',
         destructive: true,
-        words: 'Stops orders-sink and removes its settings.',
+        words: ['Stops orders-sink and removes its settings.'],
       }),
     );
     const user = userEvent.setup();

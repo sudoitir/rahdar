@@ -10,10 +10,14 @@ const STATE_WORD: Record<string, string> = {
   UNKNOWN: 'Unknown',
 };
 
-export const stateWord = (state: string): string => STATE_WORD[state] ?? state;
+/** The worker's state in the case the words are keyed by: the API sends it in lower case. */
+export const stateKey = (state: string): string => state.toUpperCase();
+
+export const stateWord = (state: string): string => STATE_WORD[stateKey(state)] ?? state;
 
 /** A failed state is a fault; one that is not running yet or is unknown is worth noticing; the rest stay quiet. */
-export function stateTone(state: string): 'neutral' | 'info' | 'warning' | 'danger' {
+export function stateTone(raw: string): 'neutral' | 'info' | 'warning' | 'danger' {
+  const state = stateKey(raw);
   if (state === 'FAILED') return 'danger';
   if (state === 'RUNNING') return 'neutral';
   if (state === 'PAUSED' || state === 'STOPPED') return 'info';
@@ -28,4 +32,4 @@ export function tasksWords(c: Pick<ConnectorRow, 'tasksTotal' | 'tasksRunning' |
 }
 
 /** The first line of a worker's error, which is a stack trace's headline. */
-export const firstLine = (text: string | null): string => (text ? (text.split('\n')[0] ?? text) : '');
+export const firstLine = (text: string | null | undefined): string => (text ? (text.split('\n')[0] ?? text) : '');

@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
+import type { components } from '../../kernel/api/schema.d.ts';
+
+type Schemas = components['schemas'];
 
 const root = (clusterId: string) => `/clusters/${clusterId}/kafka/connect`;
 const seg = encodeURIComponent;
@@ -22,85 +25,18 @@ export const CONNECTOR_STATES = [
   'UNKNOWN',
 ] as const;
 
-export interface ConnectorRow {
-  name: string;
-  type: string;
-  plugin: string;
-  state: string;
-  worker: string | null;
-  tasksTotal: number;
-  tasksRunning: number;
-  tasksFailed: number;
-  /** What failed, in the worker's words; null when nothing did. */
-  error: string | null;
-}
-
-export interface ConnectorList {
-  /** False when the Connect cluster did not answer: the rows are then absent, not empty. */
-  reachable: boolean;
-  reason: string | null;
-  lastSeenAt: string | null;
-  items: ConnectorRow[];
-  truncated: boolean;
-  shown: number;
-}
-
-export interface ConnectorTask {
-  id: number;
-  state: string;
-  worker: string | null;
-  trace: string | null;
-}
-
-export interface ConnectorSetting {
-  key: string;
-  /** Null for a masked value: the value is never sent. */
-  value: string | null;
-  masked: boolean;
-  reference: boolean;
-}
-
-export interface ConnectorDetail extends ConnectorRow {
-  trace: string | null;
-  traceTruncated: boolean;
-  tasks: ConnectorTask[];
-  config: ConnectorSetting[];
-  topics: string[];
-  topicsNote: string | null;
-}
-
-export interface ConnectPlugin {
-  class: string;
-  type: string;
-  version: string | null;
-}
+export type ConnectorRow = Schemas['ConnectorRow'];
+export type ConnectorList = Schemas['ConnectorList'];
+export type ConnectorTask = Schemas['TaskView'];
+export type ConnectorSetting = Schemas['ConnectConfigEntry'];
+export type ConnectorDetail = Schemas['ConnectorDetail'];
+export type ConnectPlugin = Schemas['ConnectPluginView'];
+export type SettingChange = Schemas['ConnectorChangeRow'];
+export type ConnectorPreview = Schemas['ConnectorPreviewView'];
 
 export interface ConnectorFilter {
   state?: string;
   q?: string;
-}
-
-export interface SettingChange {
-  key: string;
-  before: string | null;
-  after: string | null;
-  /** A secret: `before` and `after` read set, changed or unchanged, never the value. */
-  masked: boolean;
-  change: 'ADDED' | 'REMOVED' | 'CHANGED' | 'UNCHANGED';
-}
-
-export interface ConnectorPreview {
-  action: string;
-  connector: string;
-  changes: SettingChange[];
-  errors: { key: string; message: string }[];
-  valid: boolean;
-  /** The tasks the action touches; their shape is the server's, so it is not read here. */
-  tasks?: unknown;
-  topics: string[];
-  words: string;
-  destructive: boolean;
-  etag: string;
 }
 
 /** What an operator asks of a connector. Every one is previewed, then applied with the preview's etag. */
@@ -147,10 +83,13 @@ export function useConnector(clusterId: string, name: string): UseQueryResult<Co
   });
 }
 
-export function useConnectPlugins(clusterId: string, enabled: boolean): UseQueryResult<ConnectPlugin[], ApiError> {
+export function useConnectPlugins(
+  clusterId: string,
+  enabled: boolean,
+): UseQueryResult<Schemas['PluginList'], ApiError> {
   return useQuery({
     queryKey: connectKeys.plugins(clusterId),
-    queryFn: () => request<ConnectPlugin[]>(`${root(clusterId)}/plugins`),
+    queryFn: () => request<Schemas['PluginList']>(`${root(clusterId)}/plugins`),
     enabled,
   });
 }

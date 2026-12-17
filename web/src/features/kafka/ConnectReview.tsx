@@ -19,18 +19,18 @@ import {
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 
 const MASKED_WORDS: Record<SettingChange['change'], string> = {
-  ADDED: 'set',
-  CHANGED: 'changed',
-  REMOVED: 'removed',
-  UNCHANGED: 'unchanged',
+  added: 'set',
+  changed: 'changed',
+  removed: 'removed',
+  unchanged: 'unchanged',
 };
 
 /** A value for the review: a secret reads set, changed or unchanged and is never a value. */
 function shown(c: SettingChange, side: 'before' | 'after'): string {
   if (c.masked) {
     // A secret's value never travels: the kind of change is all there is to say.
-    if (side === 'before') return c.change === 'ADDED' ? 'Not set' : 'Hidden (set)';
-    return c.change === 'REMOVED' ? 'Removed' : `Hidden (${MASKED_WORDS[c.change]})`;
+    if (side === 'before') return c.change === 'added' ? 'Not set' : 'Hidden (set)';
+    return c.change === 'removed' ? 'Removed' : `Hidden (${MASKED_WORDS[c.change]})`;
   }
   const value = side === 'before' ? c.before : c.after;
   return value ?? 'Not set';
@@ -152,7 +152,11 @@ export function ConnectReview({
         <Stack gap="sm">
           {preview.isPending ? <Text size="sm">Reading what this would do…</Text> : null}
           {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}
-          {reviewed ? <Text size="sm">{reviewed.words}</Text> : null}
+          {reviewed?.words.map((line) => (
+            <Text key={line} size="sm">
+              {line}
+            </Text>
+          ))}
           {reviewed && reviewed.topics.length > 0 ? (
             <Text size="sm">Topics it touches: {reviewed.topics.join(', ')}.</Text>
           ) : null}

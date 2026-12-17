@@ -11,7 +11,7 @@ import { server } from '../../test/setup.ts';
 
 const FAILED = {
   name: 'orders-sink',
-  type: 'SINK',
+  type: 'sink',
   plugin: 'io.example.JdbcSink',
   state: 'FAILED',
   worker: 'w1:8083',
@@ -129,7 +129,7 @@ describe('the connectors', () => {
     const calls: { path: string; body: Record<string, unknown> }[] = [];
     serve(list(), undefined, [
       http.get(`${BASE}/plugins`, () =>
-        HttpResponse.json([{ class: 'io.example.JdbcSink', type: 'SINK', version: '1.0' }]),
+        HttpResponse.json({ items: [{ class: 'io.example.JdbcSink', type: 'sink', version: '1.0' }] }),
       ),
       http.post(`${BASE}/connectors\\:preview`, async ({ request }) => {
         calls.push({ path: 'preview', body: (await request.json()) as never });
@@ -137,14 +137,14 @@ describe('the connectors', () => {
           action: 'create',
           connector: 'new-sink',
           changes: [
-            { key: 'connection.password', before: null, after: null, masked: true, change: 'ADDED' },
-            { key: 'topics', before: null, after: 'orders', masked: false, change: 'ADDED' },
+            { key: 'connection.password', before: null, after: null, masked: true, change: 'added' },
+            { key: 'topics', before: null, after: 'orders', masked: false, change: 'added' },
           ],
           errors: [],
           valid: true,
-          tasks: null,
+          tasks: [],
           topics: ['orders'],
-          words: 'Creates sink connector new-sink (class io.example.JdbcSink) and starts its tasks.',
+          words: ['Creates sink connector new-sink (class io.example.JdbcSink) and starts its tasks.'],
           destructive: false,
           etag: 'c1',
         });

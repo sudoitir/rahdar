@@ -20,7 +20,7 @@ import { DataTable, type Column } from '../../ui/table/index.ts';
 import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
 import { ConnectReview } from './ConnectReview.tsx';
 import { StateBadge, TASK_COLUMNS } from './connectColumns.tsx';
-import { tasksWords } from './connectWords.ts';
+import { stateKey, tasksWords } from './connectWords.ts';
 import { useConnector, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
 
 const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
@@ -88,7 +88,7 @@ export function ConnectorView() {
           <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setEditing(true)}>
             Edit settings
           </Button>
-          {current.state === 'PAUSED' ? (
+          {stateKey(current.state) === 'PAUSED' ? (
             <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('resume')}>
               Resume
             </Button>
