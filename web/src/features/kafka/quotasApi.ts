@@ -30,11 +30,21 @@ export type QuotaChange = Omit<Schemas['QuotaChangeRequest'], 'etag' | 'set' | '
 
 /** The limits Kafka knows, with how each reads. The order is the order of the form. */
 export const QUOTA_KEYS = [
-  { key: 'producer_byte_rate', label: 'Producer byte rate', unit: 'bytes per second' },
-  { key: 'consumer_byte_rate', label: 'Consumer byte rate', unit: 'bytes per second' },
-  { key: 'request_percentage', label: 'Request percentage', unit: 'percent of one request thread' },
-  { key: 'controller_mutation_rate', label: 'Controller mutation rate', unit: 'mutations per second' },
-  { key: 'connection_creation_rate', label: 'Connection creation rate', unit: 'connections per second' },
+  { key: 'producer_byte_rate', label: 'Producer byte rate', short: 'Producer', unit: 'bytes per second' },
+  { key: 'consumer_byte_rate', label: 'Consumer byte rate', short: 'Consumer', unit: 'bytes per second' },
+  { key: 'request_percentage', label: 'Request percentage', short: 'Requests', unit: 'percent of one request thread' },
+  {
+    key: 'controller_mutation_rate',
+    label: 'Controller mutation rate',
+    short: 'Mutations',
+    unit: 'mutations per second',
+  },
+  {
+    key: 'connection_creation_rate',
+    label: 'Connection creation rate',
+    short: 'Connections',
+    unit: 'connections per second',
+  },
 ] as const;
 
 export const keyLabel = (key: string): string => QUOTA_KEYS.find((k) => k.key === key)?.label ?? key;

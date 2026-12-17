@@ -49,6 +49,8 @@ export interface Scene {
   act: (page: Page) => Promise<void>;
   /** The action leaves a request hanging on purpose, to capture a loading state, so the page is not expected to go idle. */
   loading?: boolean;
+  /** The action sends a request nothing answers, to capture a busy control: its failure to arrive is not a finding. */
+  unanswered?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
   /** Who acts, when not the route's account. */

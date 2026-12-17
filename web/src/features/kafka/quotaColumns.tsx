@@ -21,6 +21,7 @@ export function quotaColumns(
   const limits: Column<Quota>[] = QUOTA_KEYS.map((k, i) => ({
     id: k.key,
     header: k.label,
+    short: k.short,
     accessor: (q) => limitWords(k.key, q.limits[k.key]),
     description: `In ${k.unit}.`,
     kind: 'code',

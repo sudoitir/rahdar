@@ -55,4 +55,5 @@ export function limitsWords(quota: Quota): string {
 }
 
 /** A label that starts a cell or a sentence: "user app" reads "User app", as the review's own sentences do. */
-export const capital = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1);
+export const capital = (label: string): string =>
+  label.startsWith('ip ') ? `IP ${label.slice(3)}` : label.charAt(0).toUpperCase() + label.slice(1);

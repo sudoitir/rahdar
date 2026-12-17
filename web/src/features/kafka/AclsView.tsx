@@ -213,7 +213,12 @@ function AddAclDialog({
       consequence={
         <Stack gap="sm">
           <Text size="sm">Nothing is changed yet: the ACL joins the changes you review before applying.</Text>
-          <TextInput label="Principal" placeholder="User:app" data-autofocus {...form.getInputProps('principal')} />
+          <TextInput
+            label="Principal"
+            placeholder="e.g. User:app"
+            data-autofocus
+            {...form.getInputProps('principal')}
+          />
           <TextInput label="Host" {...form.getInputProps('host')} />
           <Select
             label="Permission"
@@ -351,7 +356,7 @@ export function AclsView() {
               size="xs"
               w="13rem"
               value={principal}
-              placeholder="User:app"
+              placeholder="e.g. User:app"
               onChange={(e) => {
                 setPrincipal(e.currentTarget.value);
                 writePrincipal(e.currentTarget.value);

@@ -11,6 +11,7 @@
  * broker with no quota API) is the API's own answer put in place of the live one, and the id says so.
  */
 import { expect, type Page } from '@playwright/test';
+import { createServer, type AddressInfo } from 'node:net';
 
 import type { RouteSpec, Scene } from './routes.ts';
 import { dialogOf, held, holdConfirm, NO_MATCH, press, settle, stubCall } from './kafka.ts';
@@ -114,11 +115,31 @@ async function rowsVisible(page: Page) {
   }
 }
 
-/** A request left unanswered on purpose: the control that sent it is busy. */
+let silent: Promise<number> | undefined;
+
+/** A local port that accepts a connection and never answers it. */
+function silentPort(): Promise<number> {
+  silent ??= new Promise((resolve) => {
+    const server = createServer(() => undefined);
+    server.unref();
+    server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port));
+  });
+  return silent;
+}
+
+/**
+ * A request that is never answered, so the control that sent it stays busy. It goes to a port that accepts and says
+ * nothing, not held in the page: Playwright lets a held request go on to the real server when the page closes, and the
+ * change would be made.
+ */
 async function hang(page: Page, path: RegExp) {
+  const port = await silentPort();
   await page.route(
     (url) => path.test(url.pathname),
-    (route) => (route.request().method() === 'POST' ? undefined : route.fallback()),
+    (route) =>
+      route.request().method() === 'POST'
+        ? route.continue({ url: `http://127.0.0.1:${port}/unanswered` })
+        : route.fallback(),
   );
 }
 
@@ -132,7 +153,7 @@ const quotaButton = (page: Page, label: string) =>
 
 /** Opens a quota's edit dialog, sets one limit and asks for the review. */
 async function reviewQuota(page: Page, quota: string, limit: string, value: string) {
-  await quotaButton(page, quota).click();
+  await quotaButton(page, quota).dispatchEvent('click'); // the pinned header covers the first row at 200% zoom
   const dialog = dialogOf(page);
   const field = dialog.getByRole('textbox', { name: new RegExp(`^${limit}`) });
   await field.fill(value);
@@ -147,14 +168,14 @@ const QUOTA_SCENES: Scene[] = [
   {
     id: 'edit-dialog',
     act: async (page) => {
-      await quotaButton(page, 'user app').click();
+      await quotaButton(page, 'user app').dispatchEvent('click'); // the pinned header covers the first row at 200% zoom
       await dialogOf(page).waitFor();
     },
   },
   {
     id: 'edit-invalid',
     act: async (page) => {
-      await quotaButton(page, 'user app').click();
+      await quotaButton(page, 'user app').dispatchEvent('click'); // the pinned header covers the first row at 200% zoom
       await dialogOf(page)
         .getByRole('textbox', { name: /^Producer byte rate/ })
         .fill('fast');
@@ -194,6 +215,7 @@ const QUOTA_SCENES: Scene[] = [
   {
     id: 'apply-busy',
     loading: true,
+    unanswered: true,
     act: async (page) => {
       await hang(page, /\/kafka\/quotas:apply$/);
       await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
@@ -352,6 +374,7 @@ const CONNECTOR_SCENES: Scene[] = [
   {
     id: 'pause-busy',
     loading: true,
+    unanswered: true,
     act: async (page) => {
       await hang(page, /\/connect\/connectors\/[^/]+:apply$/);
       await control('Pause', 'Pause connector qa-orders-sink')(page);
@@ -505,6 +528,7 @@ const ACL_SCENES: Scene[] = [
   {
     id: 'apply-busy',
     loading: true,
+    unanswered: true,
     act: async (page) => {
       await hang(page, /\/kafka\/acls:apply$/);
       await removeBilling(page);
