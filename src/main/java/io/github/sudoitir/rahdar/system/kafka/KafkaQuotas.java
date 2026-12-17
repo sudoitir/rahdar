@@ -194,9 +194,10 @@ public class KafkaQuotas {
             limits.put(key, Optional.of(value));
         });
         for (String key : request.remove() == null ? List.<String>of() : request.remove()) {
-            if (limits.put(key, Optional.empty()) != null) {
+            if (limits.containsKey(key)) {
                 throw new IllegalArgumentException("A limit is set or removed, not both: " + key + ".");
             }
+            limits.put(key, Optional.empty());
         }
         if (limits.isEmpty()) {
             throw new IllegalArgumentException("A quota change sets or removes at least one limit.");
