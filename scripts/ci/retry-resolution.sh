@@ -9,7 +9,8 @@
 set -u
 
 attempts=3
-pattern='could not be resolved|Could not transfer artifact|Could not resolve dependencies|Could not resolve artifact|Connection reset|Connection timed out|Read timed out|Remote host terminated|Premature end of Content-Length|status: 5[0-9][0-9]|Received fatal alert'
+# Only Maven's own resolution errors count: a test that fails on a reset connection must still fail.
+pattern='Could not transfer artifact|could not be resolved|Non-resolvable (import|parent) POM|Could not resolve (dependencies|artifact)|HTTP Status: (429|5[0-9][0-9])'
 log=$(mktemp "${TMPDIR:-/tmp}/retry-resolution.XXXXXX")
 trap 'rm -f "$log"' EXIT
 
@@ -18,7 +19,7 @@ while :; do
   "$@" 2>&1 | tee "$log"
   code=${PIPESTATUS[0]}
   [ "$code" -eq 0 ] && exit 0
-  if [ "$n" -ge "$attempts" ] || ! grep -Eq "$pattern" "$log"; then
+  if [ "$n" -ge "$attempts" ] || ! grep -E '^\[ERROR\]' "$log" | grep -Eq "$pattern"; then
     exit "$code"
   fi
   echo "::warning::attempt $n of $attempts failed on a download; trying again in $((n * 20)) seconds"
