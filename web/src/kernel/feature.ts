@@ -48,6 +48,7 @@ export const FEATURE_IDS = [
   'identity-local',
   'identity-oidc',
   'rabbitmq',
+  'activemq',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];

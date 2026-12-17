@@ -845,8 +845,8 @@ The system SHALL offer node load rules that fire when a node's memory, store or 
 
 #### Scenario: No limit reported
 
-- **WHEN** a node reports no store limit
-- **THEN** the rule does not fire and says the measure is unavailable
+- **WHEN** a node reports no store limit, or stops answering
+- **THEN** the rule neither fires nor resolves for that node, and its evaluation records the measure as unavailable with the reason
 
 ### Requirement: Split-brain and Node down cover every system with a pair
 
