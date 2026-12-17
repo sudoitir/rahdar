@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 103-activemq-classic-in-rahdar. Update Purpose after archive.
+Decides which broker addresses Rahdar may connect to, so that an address typed at registration or advertised by a broker cannot make Rahdar reach cloud metadata or another address the installation forbids, and states where the check runs.
 
 ## Requirements
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 103-activemq-classic-in-rahdar. Update Purpose after archive.
+Manages Apache ActiveMQ Classic, a single broker or a shared-store pair declared node by node, through the broker SDK: who serves is asked of every node, the shared screens work on it, and what Classic cannot do is listed under Supported features.
 
 ## Requirements
 
