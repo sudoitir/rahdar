@@ -1,0 +1,291 @@
+import { useMemo, useState } from 'react';
+import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useDebouncedCallback } from '@mantine/hooks';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+
+import { useCan } from '../../kernel/auth/useCan.ts';
+import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { EmptyState } from '../../ui/EmptyState.tsx';
+import { ErrorState } from '../../ui/ErrorState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
+import { Page } from '../../ui/Page.tsx';
+import { PageHeader } from '../../ui/PageHeader.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { permissionGate } from '../../ui/permissionGate.ts';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { Toolbar } from '../../ui/Toolbar.tsx';
+import { DataTable, type Column } from '../../ui/table/index.ts';
+import { QuotaEditDialog } from './QuotaEditDialog.tsx';
+import { quotaColumns } from './quotaColumns.tsx';
+import { isDefault, limitWords } from './quotaWords.ts';
+import {
+  keyLabel,
+  useApplyQuota,
+  usePreviewQuota,
+  useQuotas,
+  type Quota,
+  type QuotaChange,
+  type QuotaPreview,
+} from './quotasApi.ts';
+import type { QuotasSearch } from './search.ts';
+
+const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
+
+const TYPES = [
+  { value: 'user', label: 'Users' },
+  { value: 'client-id', label: 'Client ids' },
+  { value: 'ip', label: 'Addresses' },
+];
+
+const CHANGE_COLUMNS: Column<QuotaPreview['changes'][number]>[] = [
+  { id: 'key', header: 'Limit', accessor: (c) => keyLabel(c.key), kind: 'identifier', priority: 'essential' },
+  { id: 'before', header: 'Before', accessor: (c) => limitWords(c.key, c.before), kind: 'code', priority: 'essential' },
+  { id: 'after', header: 'After', accessor: (c) => limitWords(c.key, c.after), kind: 'code', priority: 'essential' },
+  {
+    id: 'check',
+    header: 'Check',
+    accessor: (c) => c.error ?? 'Accepted',
+    cell: (c) => (c.error ? <StatusBadge tone="danger">{c.error}</StatusBadge> : 'Accepted'),
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
+];
+
+const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
+  { id: 'label', header: 'Entity', accessor: (a) => a.label, kind: 'identifier', priority: 'essential' },
+  { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential' },
+  { id: 'before', header: 'Before', accessor: (a) => limitWords(a.key, a.before), kind: 'code', priority: 'essential' },
+  { id: 'after', header: 'After', accessor: (a) => limitWords(a.key, a.after), kind: 'code', priority: 'essential' },
+  { id: 'from', header: 'Comes from', accessor: (a) => a.from, kind: 'text', priority: 'high', wrap: true },
+];
+
+function applyBlocked(stale: boolean, invalid: boolean): string | undefined {
+  if (stale) return 'The quotas changed since this review. Close it and review the change again.';
+  if (invalid) return 'The cluster rejects at least one limit. Fix it, then review again.';
+  return undefined;
+}
+
+/** How many entities feel the change, or why that is not known: an absent number would read as none. */
+function ReachNote({ preview }: Readonly<{ preview: QuotaPreview }>) {
+  if (preview.affectedCount === null) {
+    return (
+      <Notice tone="info" title="How many are affected is not known">
+        {preview.affectedNote ?? 'The cluster cannot list the entities this reaches.'}
+      </Notice>
+    );
+  }
+  const noun = preview.affectedCount === 1 ? 'entity' : 'entities';
+  return (
+    <Text size="sm" role="status">
+      {preview.affectedCount} {noun} affected.
+    </Text>
+  );
+}
+
+function quotaEmpty(filtered: boolean, onClear: () => void) {
+  if (filtered) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title="No quota matches this filter"
+        description="Quotas may still exist; none of them match the filter."
+        onClearFilters={onClear}
+      />
+    );
+  }
+  return (
+    <EmptyState
+      kind="empty"
+      title="No client quotas"
+      description="A quota limits how fast a user, a client id or an address may produce, consume or open connections. With none, the cluster does not throttle them."
+    />
+  );
+}
+
+/**
+ * The client quotas of a Kafka cluster. A change is read back as a review first (each limit before and after, the entities
+ * it reaches, and a note where the cluster cannot count them), then applied by holding, against the state the review read.
+ */
+export function QuotasView() {
+  const { clusterId } = useParams({ strict: false }) as { clusterId: string };
+  const search = useSearch({ strict: false }) as QuotasSearch;
+  const navigate = useNavigate();
+  const quotas = useQuotas(clusterId, search);
+  const preview = usePreviewQuota(clusterId);
+  const apply = useApplyQuota(clusterId);
+  const { can, loading } = useCan();
+  const gate = permissionGate(can('quota:write', clusterId), 'Change client quotas', { loading });
+  const [name, setName] = useState(search.name ?? '');
+  const [editing, setEditing] = useState<{ quota: Quota | null } | null>(null);
+  const [change, setChange] = useState<QuotaChange | null>(null);
+  const [reviewed, setReviewed] = useState<QuotaPreview | null>(null);
+
+  const write = (patch: QuotasSearch) =>
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
+  const writeName = useDebouncedCallback((v: string) => write({ name: v || undefined }), 250);
+
+  const rows = quotas.data?.items ?? [];
+  const filtered = Boolean(search.type || search.name);
+  const columns = useMemo(() => quotaColumns(gate, (quota) => setEditing({ quota })), [gate]);
+
+  const reach = reviewed && change ? { lowers: reviewed.lowers, removes: change.remove.length > 0 } : null;
+  const subject = editing?.quota?.label ?? 'the new quota';
+  const touchesDefault = change ? isDefault(change.entity) : false;
+  const destructive = Boolean(reach && (reach.lowers || reach.removes || touchesDefault));
+
+  const review = (next: QuotaChange) =>
+    preview.mutate(next, {
+      onSuccess: (p) => {
+        setChange(next);
+        setReviewed(p);
+      },
+    });
+  const closeReview = () => {
+    setReviewed(null);
+    apply.reset();
+  };
+  const closeAll = () => {
+    closeReview();
+    setChange(null);
+    setEditing(null);
+    preview.reset();
+  };
+  const run = () => {
+    if (!reviewed || !change) return;
+    apply.mutate(
+      { ...change, etag: reviewed.etag },
+      {
+        onSuccess: () => {
+          notify.succeeded({ action: APPLY, subject: `the quota of ${subject}` });
+          closeAll();
+        },
+        onError: (error) => {
+          if (error.status === 412) return;
+          notify.settle(error, {
+            action: APPLY,
+            subject: `the quota of ${subject}`,
+            cause: error.message,
+            next: 'Check the audit log for what ran, then try again.',
+            onHeld: closeAll,
+          });
+        },
+      },
+    );
+  };
+
+  return (
+    <Page fill>
+      <PageHeader
+        title="Client quotas"
+        description="How much each user, client id or address may produce, consume or request. Change a limit, review who it reaches, then apply it."
+      />
+      <Toolbar
+        label="Quota filters"
+        start={
+          <>
+            <Select
+              label="Applies to"
+              size="xs"
+              w="11rem"
+              clearable
+              data={TYPES}
+              value={search.type ?? null}
+              onChange={(value) => write({ type: value ?? undefined })}
+            />
+            <TextInput
+              label="Name"
+              size="xs"
+              w="13rem"
+              value={name}
+              onChange={(e) => {
+                setName(e.currentTarget.value);
+                writeName(e.currentTarget.value);
+              }}
+            />
+          </>
+        }
+        end={
+          <PermissionGate verdict={gate} what="adding a quota">
+            <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
+              New quota
+            </Button>
+          </PermissionGate>
+        }
+      />
+      {quotas.data?.truncated ? (
+        <Notice tone="warning" title="Not every quota is listed">
+          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
+        </Notice>
+      ) : null}
+      <DataTable
+        label="Client quotas"
+        storageKey="kafka.quotas"
+        height="fill"
+        columns={columns}
+        data={rows}
+        rowKey={(q) => q.label}
+        loading={quotas.isPending}
+        error={quotas.isError ? <ErrorState error={quotas.error} onRetry={() => void quotas.refetch()} /> : undefined}
+        empty={quotaEmpty(filtered, () => {
+          setName('');
+          write({ type: undefined, name: undefined });
+        })}
+      />
+
+      <QuotaEditDialog
+        quota={editing?.quota ?? null}
+        opened={editing !== null && reviewed === null}
+        pending={preview.isPending}
+        error={preview.error}
+        onClose={closeAll}
+        onReview={review}
+      />
+
+      <ConfirmDialog
+        opened={reviewed !== null}
+        onClose={closeAll}
+        title={`Apply the quota change to ${subject}`}
+        size="lg"
+        hold
+        tone={destructive ? 'danger' : 'default'}
+        confirmLabel="Apply the change"
+        blocked={applyBlocked(
+          apply.error?.status === 412,
+          reviewed ? !reviewed.valid || reviewed.changes.some((c) => c.error) : false,
+        )}
+        pending={apply.isPending}
+        onConfirm={run}
+        consequence={
+          <Stack gap="sm">
+            {reviewed ? <Text size="sm">{reviewed.words}</Text> : null}
+            {reviewed ? <ReachNote preview={reviewed} /> : null}
+            <DataTable
+              variant="static"
+              label="Limits to change"
+              storageKey="kafka.quotas.review"
+              columns={CHANGE_COLUMNS}
+              data={reviewed?.changes ?? []}
+              rowKey={(c) => c.key}
+              height={{ maxRows: 8 }}
+              empty={null}
+            />
+            {reviewed && reviewed.affected.length > 0 ? (
+              <DataTable
+                variant="static"
+                label="Entities affected"
+                storageKey="kafka.quotas.affected"
+                columns={AFFECTED_COLUMNS}
+                data={reviewed.affected}
+                rowKey={(a) => `${a.label}/${a.key}`}
+                height={{ maxRows: 8 }}
+                empty={null}
+              />
+            ) : null}
+          </Stack>
+        }
+      />
+    </Page>
+  );
+}

@@ -1,0 +1,217 @@
+import { useEffect } from 'react';
+import { Checkbox, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useForm } from '@mantine/form';
+
+import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { ErrorState } from '../../ui/ErrorState.tsx';
+import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { entityWords, limitWords } from './quotaWords.ts';
+import { QUOTA_KEYS, type Quota, type QuotaChange, type QuotaPart } from './quotasApi.ts';
+import type { ApiError } from '../../kernel/api/request.ts';
+
+type Shape = 'user' | 'client-id' | 'user-client-id' | 'ip';
+
+const SHAPES: { value: Shape; label: string }[] = [
+  { value: 'user', label: 'A user' },
+  { value: 'client-id', label: 'A client id' },
+  { value: 'user-client-id', label: 'A user and a client id' },
+  { value: 'ip', label: 'An address' },
+];
+
+interface Values {
+  /** The entity is the existing quota's and cannot change here. */
+  fixed: boolean;
+  shape: Shape;
+  userName: string;
+  userDefault: boolean;
+  clientName: string;
+  clientDefault: boolean;
+  limits: Record<string, string>;
+}
+
+const blankLimits = (): Record<string, string> => Object.fromEntries(QUOTA_KEYS.map((k) => [k.key, '']));
+
+function initial(quota: Quota | null): Values {
+  const limits = blankLimits();
+  for (const [key, value] of Object.entries(quota?.limits ?? {})) limits[key] = String(value);
+  return {
+    fixed: quota !== null,
+    shape: 'user',
+    userName: '',
+    userDefault: false,
+    clientName: '',
+    clientDefault: false,
+    limits,
+  };
+}
+
+/** The entity the form describes, in the wire form the server reads. */
+function entityOf(v: Values): QuotaPart[] {
+  const user = { type: 'USER', name: v.userDefault ? null : v.userName.trim() };
+  const client = { type: 'CLIENT_ID', name: v.clientDefault ? null : v.clientName.trim() };
+  if (v.shape === 'user') return [user];
+  if (v.shape === 'client-id') return [client];
+  if (v.shape === 'user-client-id') return [user, client];
+  return [{ ...user, type: 'IP' }];
+}
+
+const NUMBER = /^\d+(\.\d+)?$/;
+
+/** The change the limits describe against the quota they started from: a value sets, an emptied one removes. */
+function changeOf(values: Values, quota: Quota | null): QuotaChange {
+  const set: Record<string, number> = {};
+  const remove: string[] = [];
+  for (const [key, text] of Object.entries(values.limits)) {
+    const t = text.trim();
+    if (t) set[key] = Number(t);
+    else if (quota && key in quota.limits) remove.push(key);
+  }
+  return { entity: quota?.entity ?? entityOf(values), set, remove };
+}
+
+/** Server messages by limit, for the field they name. */
+function serverErrors(error: ApiError | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of error?.fieldErrors ?? []) {
+    const key = e.field.replace(/^(set|limits)\./, '');
+    if (QUOTA_KEYS.some((k) => k.key === key)) out[`limits.${key}`] = e.message;
+  }
+  return out;
+}
+
+/**
+ * The form for one quota: for a new quota the entity it applies to, for an existing one the entity as a fact, and in
+ * both the limits. An emptied limit that was set is removed. Nothing is sent from here: the values go to the review.
+ */
+export function QuotaEditDialog({
+  quota,
+  opened,
+  pending,
+  error,
+  onClose,
+  onReview,
+}: Readonly<{
+  /** The quota being changed; null for a new one. */
+  quota: Quota | null;
+  opened: boolean;
+  pending: boolean;
+  /** The refusal of the last review, shown beside the fields it names. */
+  error: ApiError | null;
+  onClose: () => void;
+  onReview: (change: QuotaChange) => void;
+}>) {
+  const form = useForm<Values>({
+    initialValues: initial(quota),
+    validateInputOnBlur: true,
+    validate: {
+      userName: (v, all) =>
+        all.fixed || all.userDefault || all.shape === 'client-id' || v.trim()
+          ? null
+          : 'Enter the name, or choose the default.',
+      clientName: (v, all) =>
+        all.fixed || all.clientDefault || !['client-id', 'user-client-id'].includes(all.shape) || v.trim()
+          ? null
+          : 'Enter the client id, or choose the default.',
+      limits: Object.fromEntries(
+        QUOTA_KEYS.map((k) => [
+          k.key,
+          (v: string) =>
+            !v.trim() || NUMBER.test(v.trim()) ? null : `${k.label} is a number of ${k.unit}, such as 1048576.`,
+        ]),
+      ),
+    },
+  });
+  useEffect(() => {
+    if (opened) {
+      form.setValues(initial(quota));
+      form.resetDirty();
+      form.clearErrors();
+    }
+    // The form is rebuilt only when the dialog opens for another quota.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, quota]);
+  useEffect(() => {
+    const mine = serverErrors(error);
+    if (Object.keys(mine).length > 0) form.setErrors(mine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
+  const v = form.values;
+  const submit = form.onSubmit((values) => {
+    const change = changeOf(values, quota);
+    if (Object.keys(change.set).length === 0 && change.remove.length === 0) {
+      form.setFieldError('limits.producer_byte_rate', 'Set at least one limit, or close this.');
+      return;
+    }
+    onReview(change);
+  }, focusFirstInvalid(form.getInputNode));
+  const showsClient = v.shape === 'client-id' || v.shape === 'user-client-id';
+  const showsUser = v.shape !== 'client-id';
+  const nameLabel = v.shape === 'ip' ? 'Address' : 'User name';
+
+  return (
+    <ConfirmDialog
+      opened={opened}
+      onClose={onClose}
+      title={quota ? `Change the quota of ${quota.label}` : 'New quota'}
+      confirmLabel="Review change"
+      pending={pending}
+      size="lg"
+      onConfirm={() => submit()}
+      consequence={
+        <Stack gap="sm">
+          <Text size="sm">Nothing is changed yet: you review what the change does before it is applied.</Text>
+          {quota ? (
+            <Text size="sm">Applies to {entityWords(quota.entity)}.</Text>
+          ) : (
+            <>
+              <Select
+                label="Applies to"
+                data={SHAPES}
+                allowDeselect={false}
+                value={v.shape}
+                onChange={(value) => form.setFieldValue('shape', (value ?? 'user') as Shape)}
+              />
+              {showsUser ? (
+                <>
+                  <TextInput
+                    label={nameLabel}
+                    disabled={v.userDefault}
+                    data-autofocus
+                    {...form.getInputProps('userName')}
+                  />
+                  <Checkbox
+                    label="The default: every one without a quota of its own"
+                    {...form.getInputProps('userDefault', { type: 'checkbox' })}
+                  />
+                </>
+              ) : null}
+              {showsClient ? (
+                <>
+                  <TextInput label="Client id" disabled={v.clientDefault} {...form.getInputProps('clientName')} />
+                  <Checkbox
+                    label="The default client id"
+                    {...form.getInputProps('clientDefault', { type: 'checkbox' })}
+                  />
+                </>
+              ) : null}
+            </>
+          )}
+          {QUOTA_KEYS.map((k) => (
+            <TextInput
+              key={k.key}
+              label={k.label}
+              description={`In ${k.unit}.${quota && k.key in quota.limits ? ` Now ${limitWords(k.key, quota.limits[k.key])}. Empty it to remove the limit.` : ' Empty means no limit.'}`}
+              inputMode="decimal"
+              autoComplete="off"
+              {...form.getInputProps(`limits.${k.key}`)}
+            />
+          ))}
+          {error && Object.keys(serverErrors(error)).length === 0 ? (
+            <ErrorState variant="inline" error={error} />
+          ) : null}
+        </Stack>
+      }
+    />
+  );
+}

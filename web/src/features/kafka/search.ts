@@ -28,6 +28,19 @@ export function validateAclSearch(raw: Record<string, unknown>): AclSearch {
   return out;
 }
 
+export interface QuotasSearch {
+  type?: string;
+  name?: string;
+}
+
+/** The quotas address's filter: the kind of entity and a name to match. */
+export function validateQuotasSearch(raw: Record<string, unknown>): QuotasSearch {
+  const out: QuotasSearch = {};
+  if (raw.type === 'user' || raw.type === 'client-id' || raw.type === 'ip') out.type = raw.type;
+  if (typeof raw.name === 'string' && raw.name) out.name = raw.name;
+  return out;
+}
+
 export interface ReplicationSearch {
   topic?: string;
 }

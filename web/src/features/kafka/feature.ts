@@ -1,4 +1,4 @@
-import { IconLock, IconSchema, IconStack2, IconUsersGroup, IconArrowsTransferUp } from '@tabler/icons-react';
+import { IconGauge, IconLock, IconSchema, IconStack2, IconUsersGroup, IconArrowsTransferUp } from '@tabler/icons-react';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { createRoute } from '@tanstack/react-router';
 
@@ -8,7 +8,13 @@ import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { CreateTopicForm } from './CreateTopicForm.tsx';
 import { TopicConfiguration, TopicPartitions } from './rowActions.tsx';
 import { DeleteTopic, IncreasePartitions } from './TopicLifecycleActions.tsx';
-import { validateAclSearch, validateGroupsSearch, validateReplicationSearch, validateSchemasSearch } from './search.ts';
+import {
+  validateAclSearch,
+  validateGroupsSearch,
+  validateQuotasSearch,
+  validateReplicationSearch,
+  validateSchemasSearch,
+} from './search.ts';
 
 const view = <K extends string>(feature: string, load: () => Promise<Record<K, () => React.ReactNode>>, name: K) =>
   lazyFeatureView('kafka', load, name, feature);
@@ -58,6 +64,13 @@ const aclsRoute = createRoute({
   validateSearch: validateAclSearch,
 });
 
+const quotasRoute = createRoute({
+  getParentRoute: () => clusterRoute,
+  path: 'kafka/quotas',
+  component: view(FEATURE.kafkaQuotas, () => import('./QuotasView.tsx'), 'QuotasView'),
+  validateSearch: validateQuotasSearch,
+});
+
 const transactionsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/transactions',
@@ -92,6 +105,7 @@ export const kafkaFeature = defineFeature({
       topicConfigRoute,
       partitionsRoute,
       aclsRoute,
+      quotasRoute,
       transactionsRoute,
       brokerConfigRoute,
       replicationRoute,
@@ -135,6 +149,15 @@ export const kafkaFeature = defineFeature({
       path: 'kafka/acls',
       feature: FEATURE.kafkaAcls,
       permission: 'access-rule:read',
+    },
+    {
+      group: 'configuration',
+      order: 45,
+      label: 'Client quotas',
+      icon: IconGauge,
+      path: 'kafka/quotas',
+      feature: FEATURE.kafkaQuotas,
+      permission: 'quota:read',
     },
     {
       group: 'configuration',
