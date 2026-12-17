@@ -40,6 +40,7 @@ export function ConfirmDialog({
   align = 'center',
   scroll = 'body',
   reviewAgain,
+  resultOnly = false,
   onConfirm,
 }: ConfirmDialogProps) {
   const theme = useMantineTheme();
@@ -108,6 +109,9 @@ export function ConfirmDialog({
           label={confirmLabel}
           loading={pending}
           disabled={Boolean(blocked)}
+          disabledHint={
+            blocked ? (reviewAgain ? 'Review again to re-arm.' : 'Resolve the reason above to arm this.') : undefined
+          }
           describedBy={blocked ? reasonId : undefined}
           tone={tone}
           onConfirm={onConfirm}
@@ -146,16 +150,18 @@ export function ConfirmDialog({
       closeOnClickOutside={!pending}
     >
       <Stack gap="md" aria-busy={pending}>
-        <Text
-          component="div"
-          size="sm"
-          className={scroll === 'dialog' ? `${classes.consequence} ${classes.whole}` : classes.consequence}
-          tabIndex={0}
-          role="region"
-          aria-label="What this will do"
-        >
-          {consequence}
-        </Text>
+        {done && resultOnly ? null : (
+          <Text
+            component="div"
+            size="sm"
+            className={scroll === 'dialog' ? `${classes.consequence} ${classes.whole}` : classes.consequence}
+            tabIndex={0}
+            role="region"
+            aria-label="What this will do"
+          >
+            {consequence}
+          </Text>
+        )}
         {controls}
       </Stack>
     </Modal>
@@ -185,6 +191,8 @@ export type ConfirmDialogProps = Readonly<{
    * to be read afresh.
    */
   reviewAgain?: () => void;
+  /** With a `result`, drop the consequence: the outcome leads the dialog, and what was reviewed is no longer news. */
+  resultOnly?: boolean;
   /**
    * The button that dismisses without acting; defaults to "Cancel". Name what is kept, such as "Keep
    * request", when the action itself is a cancel, so the two buttons never both read "Cancel".

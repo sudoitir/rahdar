@@ -198,4 +198,13 @@ describe('ConfirmDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Review again' }));
     expect(again).toHaveBeenCalledOnce();
   });
+
+  it('does not invite a hold it cannot arm: a blocked hold says to review again', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Host hold blocked="The ACLs changed." reviewAgain={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    const confirm = await screen.findByRole('button', { name: 'Delete queue' });
+    expect(confirm).toHaveAccessibleDescription(/Review again to re-arm\./);
+    expect(screen.queryByText('Press and hold to confirm.')).not.toBeInTheDocument();
+  });
 });

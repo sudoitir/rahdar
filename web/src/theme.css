@@ -409,11 +409,8 @@
   transform: scale(0.97);
 }
 
-/* Toasts sit under the header, not over its controls. AppShell sets the offset on the root; the sign-in
-   page has no header and none. */
-.mantine-Notifications-root[data-position^='top'] {
-  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
-}
+/* Toasts sit at the bottom-right, clear of the header, the breadcrumb and the page's own actions, which a top toast
+   covered at 200% zoom. */
 
 /* Mantine moves a toast on a curve that overshoots and writes it inline, which only `!important` outranks.
    The console's ease arrives without a bounce; max-height keeps its linear collapse. */
