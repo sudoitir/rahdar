@@ -26,6 +26,8 @@
   margin: 0;
   padding: 0;
   border: 0;
+  /* Scrolled to below the sticky title bar, so the outcome's headline is not under it. */
+  scroll-margin-block-start: 5rem;
 }
 
 .outcome:focus-visible {
