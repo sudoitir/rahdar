@@ -62,12 +62,17 @@ public class EndpointPolicy {
 
     @Autowired
     public EndpointPolicy(SettingsService settings) {
+        this(settings, host -> Arrays.asList(InetAddress.getAllByName(host)));
+    }
+
+    /** The installation's lists, with another way to resolve a name. */
+    public EndpointPolicy(SettingsService settings, Resolver resolver) {
         this(
                 () -> new Rules(
                         list(settings.value(DENY_CIDRS)),
                         list(settings.value(ALLOW_CIDRS)),
                         list(settings.value(DENY_HOSTS))),
-                host -> Arrays.asList(InetAddress.getAllByName(host)));
+                resolver);
     }
 
     public EndpointPolicy(Supplier<Rules> rules, Resolver resolver) {

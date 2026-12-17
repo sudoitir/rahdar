@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.platform.scrape.ScrapeScheduler;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -25,6 +26,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * dead database.
  */
 @SpringBootTest
+@Import(ExampleHostsConfig.class)
 public abstract class PostgresIntegrationTest {
 
     /**
