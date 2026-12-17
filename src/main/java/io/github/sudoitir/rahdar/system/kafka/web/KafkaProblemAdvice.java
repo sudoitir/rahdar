@@ -12,6 +12,9 @@ public class KafkaProblemAdvice {
 
     @ExceptionHandler(KafkaProblemException.class)
     public ProblemDetail onProblem(KafkaProblemException e) {
-        return Problems.of(e.type(), e.getMessage());
+        ProblemDetail problem = Problems.of(e.type(), e.getMessage());
+        problem.setProperty("system", e.refusedBy().system());
+        problem.setProperty("refusedBy", e.refusedBy().words());
+        return problem;
     }
 }

@@ -523,7 +523,7 @@ class KafkaConnectorChangesTest {
 
     @Test
     void aRebalanceAnInDoubtWriteAndADownConnectAreDifferentProblems() {
-        assertThat(((ConflictException) KafkaConnectors.translate(
+        assertThat(((KafkaProblemException) KafkaConnectors.translate(
                                 failure(Status.UNAVAILABLE, Dispatch.REJECTED, Map.of("connect.rebalancing", "true"))))
                         .type())
                 .isEqualTo(KafkaProblems.CONNECT_REBALANCING);
@@ -549,8 +549,20 @@ class KafkaConnectorChangesTest {
                 .isEqualTo(KafkaProblems.CONNECTOR_NOT_FOUND);
         assertThat(KafkaConnectors.translate(failure(Status.ALREADY_EXISTS, Dispatch.REJECTED, Map.of())))
                 .hasMessageContaining("said")
-                .extracting(e -> ((ConflictException) e).type())
+                .extracting(e -> ((KafkaProblemException) e).type())
                 .isEqualTo(KafkaProblems.CONNECTOR_EXISTS);
+    }
+
+    @Test
+    void aFailureNamesTheSystemThatRefusedIt() {
+        assertThat(((KafkaProblemException) KafkaConnectors.translate(
+                                failure(Status.INVALID_ARGUMENT, Dispatch.REJECTED, Map.of())))
+                        .refusedBy())
+                .isEqualTo(KafkaProblemException.Refuser.CONNECT);
+        assertThat(new KafkaProblemException(KafkaProblems.INVALID_QUOTA, "not valid").refusedBy())
+                .isEqualTo(KafkaProblemException.Refuser.BROKER);
+        assertThat(KafkaProblemException.Refuser.CONNECT.system()).isEqualTo("kafka-connect");
+        assertThat(KafkaProblemException.Refuser.CONNECT.words()).isEqualTo("the Kafka Connect worker");
     }
 
     private static BrokerException failure(Status status, Dispatch dispatch, Map<String, String> metadata) {

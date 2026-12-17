@@ -168,7 +168,7 @@ public class KafkaConnectors {
     static RuntimeException translate(BrokerException e) {
         return switch (e.status()) {
             case NOT_FOUND -> new KafkaProblemException(KafkaProblems.CONNECTOR_NOT_FOUND, e.getMessage(), e);
-            case ALREADY_EXISTS -> new ConflictException(KafkaProblems.CONNECTOR_EXISTS, e.getMessage(), e);
+            case ALREADY_EXISTS -> new KafkaProblemException(KafkaProblems.CONNECTOR_EXISTS, e.getMessage(), e);
             case INVALID_ARGUMENT ->
                 new KafkaProblemException(KafkaProblems.INVALID_CONNECTOR_CONFIG, e.getMessage(), e);
             case UNAVAILABLE -> {
@@ -176,7 +176,7 @@ public class KafkaConnectors {
                     yield new KafkaProblemException(KafkaProblems.CONNECTOR_IN_DOUBT, e.getMessage(), e);
                 }
                 if ("true".equals(e.info().metadata().get(REBALANCING))) {
-                    yield new ConflictException(KafkaProblems.CONNECT_REBALANCING, e.getMessage(), e);
+                    yield new KafkaProblemException(KafkaProblems.CONNECT_REBALANCING, e.getMessage(), e);
                 }
                 yield new KafkaProblemException(KafkaProblems.CONNECT_UNREACHABLE, e.getMessage(), e);
             }
