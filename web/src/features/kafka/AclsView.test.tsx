@@ -28,24 +28,16 @@ function serve(list: object, handlers: Parameters<typeof server.use> = []) {
 
 describe('the ACLs', () => {
   it('lists them with their permission in words', async () => {
-    serve({ available: true, items: [ACL, { ...ACL, principal: 'User:bad', permission: 'deny' }], next: null });
+    serve({ items: [ACL, { ...ACL, principal: 'User:bad', permission: 'deny' }], next: null });
     renderAppAt('/clusters/k1/kafka/acls');
     const grid = await screen.findByRole('grid', { name: 'ACLs' });
     expect(await within(grid).findByText('User:app')).toBeInTheDocument();
     expect(within(grid).getByText('Deny')).toBeInTheDocument();
   });
 
-  it('says there is no authoriser, with the reason, instead of an empty list', async () => {
-    serve({ available: false, reason: 'The cluster runs without an authorizer.', items: [], next: null });
-    renderAppAt('/clusters/k1/kafka/acls');
-    expect(await screen.findByText('This cluster has no authoriser to read')).toBeInTheDocument();
-    expect(screen.getAllByText('The cluster runs without an authorizer.').length).toBeGreaterThan(0);
-    expect(await screen.findByText('ACLs are not available')).toBeInTheDocument();
-  });
-
   it('reviews the access a removal would take away, and applies it after a hold with the etag', async () => {
     const calls: { path: string; body: Record<string, unknown> }[] = [];
-    serve({ available: true, items: [ACL], next: null }, [
+    serve({ items: [ACL], next: null }, [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', async ({ request }) => {
         calls.push({ path: 'preview', body: (await request.json()) as never });
         return HttpResponse.json({
@@ -77,7 +69,7 @@ describe('the ACLs', () => {
   });
 
   it('adds an ACL to the changes after checking the principal beside its field', async () => {
-    serve({ available: true, items: [], next: null });
+    serve({ items: [], next: null });
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/acls');
     await user.click(await screen.findByRole('button', { name: 'Add an ACL' }));
@@ -93,5 +85,54 @@ describe('the ACLs', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add to the changes' }));
     expect(await screen.findByText('1 ACL to add')).toBeInTheDocument();
     expect(screen.getByText(/Allow User:app READ on topic orders/)).toBeInTheDocument();
+  });
+
+  it('holds an add-only change too, and applies it with the etag after the hold', async () => {
+    const calls: Record<string, unknown>[] = [];
+    serve({ items: [], next: null }, [
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
+        HttpResponse.json({ access: [], added: 1, removed: 0, losses: [], notes: [], etag: 'e1' }),
+      ),
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:apply', async ({ request }) => {
+        calls.push((await request.json()) as never);
+        return HttpResponse.json({});
+      }),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/acls');
+    await user.click(await screen.findByRole('button', { name: 'Add an ACL' }));
+    const add = await screen.findByRole('dialog', { name: 'Add an ACL' });
+    await user.type(within(add).getByRole('textbox', { name: 'Principal' }), 'User:app');
+    await user.type(within(add).getByRole('textbox', { name: 'Resource name' }), 'orders');
+    await user.click(within(add).getByRole('button', { name: 'Add to the changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Review changes' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
+    const apply = within(dialog).getByRole('button', { name: 'Apply 1 change' });
+    await user.click(apply);
+    expect(calls).toHaveLength(0);
+    await holdButton(apply);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ etag: 'e1' });
+  });
+
+  it('asks for the changes to be reviewed again when the ACLs changed since the review', async () => {
+    serve({ items: [ACL], next: null }, [
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
+        HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'old' }),
+      ),
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:apply', () =>
+        HttpResponse.json({ type: 'about:blank', title: 'Stale', status: 412 }, { status: 412 }),
+      ),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/acls');
+    await user.click(await screen.findByRole('button', { name: /^Remove Allow User:app READ/ }));
+    await user.click(screen.getByRole('button', { name: 'Review changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
+    expect(
+      await within(dialog).findByText(/changed since this review\. Close it and review the changes again/),
+    ).toBeInTheDocument();
   });
 });

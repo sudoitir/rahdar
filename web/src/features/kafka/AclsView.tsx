@@ -139,21 +139,8 @@ function addsTitle(count: number): string {
   return `${count} ${noun} to add`;
 }
 
-/** The empty table: no authoriser, nothing matching the filter, or genuinely no ACLs. */
-function aclEmpty(
-  first: { available: boolean; reason?: string | null } | undefined,
-  filtered: boolean,
-  onClear: () => void,
-) {
-  if (first && !first.available) {
-    return (
-      <EmptyState
-        kind="empty"
-        title="ACLs are not available"
-        description={first.reason ?? 'The cluster has no authoriser.'}
-      />
-    );
-  }
+/** The empty table: nothing matching the filter, or genuinely no ACLs. */
+function aclEmpty(filtered: boolean, onClear: () => void) {
   if (filtered) {
     return (
       <EmptyState
@@ -232,7 +219,7 @@ function AddAclDialog({
 }
 
 /**
- * The ACLs of a Kafka cluster. A cluster with no authoriser says so, with its reason, instead of an empty list.
+ * The ACLs of a Kafka cluster. A cluster with no authoriser does not offer the page: the ledger hides the entry.
  * Additions and removals are collected, reviewed for the access each principal would gain and lose (a DENY
  * overrides an ALLOW and is noted), and applied against the state the review read.
  */
@@ -257,10 +244,10 @@ export function AclsView() {
   const writePrincipal = useDebouncedCallback((v: string) => write({ principal: v || undefined }), 250);
   const writeResource = useDebouncedCallback((v: string) => write({ resource: v || undefined }), 250);
 
-  const first = acls.data?.pages[0];
   const rows = acls.data?.pages.flatMap((p) => p.items) ?? [];
   const removing = useMemo(() => new Set(removes.map(key)), [removes]);
   const pending = adds.length + removes.length;
+  const destructive = (reviewed?.losses.length ?? 0) > 0 || removes.length > 0;
   const change: AclChange = { add: adds, remove: removes };
   const filtered = Boolean(search.principal || search.resource);
 
@@ -305,7 +292,6 @@ export function AclsView() {
       },
     );
   };
-  const destructive = (reviewed?.losses.length ?? 0) > 0 || removes.length > 0;
 
   return (
     <Page fill>
@@ -313,11 +299,6 @@ export function AclsView() {
         title="ACLs"
         description="Who may do what to which topic, group or the cluster. Collect additions and removals, then review the access they change."
       />
-      {first && !first.available ? (
-        <Notice tone="warning" title="This cluster has no authoriser to read">
-          {first.reason ?? 'ACLs cannot be listed on this cluster.'}
-        </Notice>
-      ) : null}
       <Toolbar
         label="ACL filters"
         start={
@@ -401,7 +382,7 @@ export function AclsView() {
         rowKey={key}
         loading={acls.isPending}
         error={acls.isError ? <ErrorState error={acls.error} onRetry={() => void acls.refetch()} /> : undefined}
-        empty={aclEmpty(first, filtered, () => {
+        empty={aclEmpty(filtered, () => {
           setPrincipal('');
           setResource('');
           write({ principal: undefined, resource: undefined });
@@ -423,6 +404,7 @@ export function AclsView() {
         opened={reviewed !== null}
         onClose={close}
         title={`Apply ${pending} ACL change${pending === 1 ? '' : 's'}`}
+        hold
         tone={destructive ? 'danger' : 'default'}
         confirmLabel={`Apply ${pending} change${pending === 1 ? '' : 's'}`}
         blocked={
