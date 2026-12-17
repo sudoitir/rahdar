@@ -149,11 +149,6 @@ export function ConnectView() {
           </Notice>
         </div>
       ) : null}
-      {data?.truncated ? (
-        <Notice tone="warning" title="Not every connector is listed">
-          Showing {data.shown} connectors. Filter by state or name to find the one you need.
-        </Notice>
-      ) : null}
       {unreachable ? null : (
         <DataTable
           label="Connectors"
@@ -174,6 +169,11 @@ export function ConnectView() {
           })}
         />
       )}
+      {data?.truncated ? (
+        <Notice tone="warning" title="Not every connector is listed">
+          Showing {data.shown} connectors. Filter by state or name to find the one you need.
+        </Notice>
+      ) : null}
 
       <ConnectConfigDialog
         clusterId={clusterId}

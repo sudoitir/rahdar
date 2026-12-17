@@ -224,11 +224,6 @@ export function QuotasView() {
           </>
         }
       />
-      {quotas.data?.truncated ? (
-        <Notice tone="warning" title="Not every quota is listed">
-          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
-        </Notice>
-      ) : null}
       <DataTable
         label="Client quotas"
         storageKey="kafka.quotas"
@@ -243,6 +238,12 @@ export function QuotasView() {
           write({ type: undefined, name: undefined });
         })}
       />
+
+      {quotas.data?.truncated ? (
+        <Notice tone="warning" title="Not every quota is listed">
+          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
+        </Notice>
+      ) : null}
 
       <QuotaEditDialog
         quota={editing?.quota ?? null}
