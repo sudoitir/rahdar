@@ -10,7 +10,7 @@ import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { ChangeFailure, StaleBanner } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner, isStale } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
@@ -218,12 +218,12 @@ export function QuotasView() {
     setEditing(null);
     preview.reset();
   };
-  const stale = apply.error?.status === 412;
+  const stale = isStale(apply.error);
   const again = (next: QuotaChange) => {
     apply.reset();
     review(next);
   };
-  const failure = apply.error && apply.error.status !== 412 && !heldOf(apply.error) ? apply.error : null;
+  const failure = apply.error && !isStale(apply.error) && !heldOf(apply.error) ? apply.error : null;
   const run = () => {
     if (!reviewed || !change) return;
     apply.mutate(
@@ -234,7 +234,7 @@ export function QuotasView() {
           closeAll();
         },
         onError: (error) => {
-          if (error.status === 412) return;
+          if (isStale(error)) return;
           const heldRequest = heldOf(error);
           if (heldRequest && editing?.quota) setWaiting((w) => ({ ...w, [editing.quota!.label]: heldRequest.id }));
           // A failure is told in the dialog, beside what was asked; only a held change leaves with a toast.

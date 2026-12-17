@@ -4,7 +4,7 @@ import { Stack, Text } from '@mantine/core';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { stateKey } from './connectWords.ts';
-import { ChangeFailure, StaleBanner } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner, isStale } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -153,8 +153,8 @@ export function ConnectReview({
   }, [op, review, resetPreview, resetApply]);
 
   const reviewed = preview.data;
-  const failure = apply.error && apply.error.status !== 412 && !heldOf(apply.error) ? apply.error : null;
-  const stale = apply.error?.status === 412;
+  const failure = apply.error && !isStale(apply.error) && !heldOf(apply.error) ? apply.error : null;
+  const stale = isStale(apply.error);
   const again = () => {
     resetApply();
     if (op) review(op);
@@ -170,11 +170,11 @@ export function ConnectReview({
       { op, etag: reviewed.etag },
       {
         onSuccess: (outcome) => {
-          if (outcome.outcome === 'partial') {
+          if (outcome.outcome !== 'applied') {
             // The call went through but the connector does not read as the action leaves it: the page says how, per task.
             const tasks = outcome.result?.tasks ?? [];
             const back = tasks.filter((t) => stateKey(t.state) === 'RUNNING').length;
-            if (back === 0 && tasks.length > 0) {
+            if (outcome.outcome === 'failed' || (back === 0 && tasks.length > 0)) {
               // Nothing came back: that is a failure, not a part.
               notify.failed({
                 action: verbOf(op),
@@ -194,7 +194,7 @@ export function ConnectReview({
           onApplied?.(op, outcome);
         },
         onError: (error) => {
-          if (error.status === 412) return;
+          if (isStale(error)) return;
           const heldRequest = heldOf(error);
           if (heldRequest) onHeld?.(heldRequest.id, op);
           // A failure is told in the dialog, beside what was asked; only a held change leaves with a toast.

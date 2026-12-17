@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 
 import { ApiError } from '../../kernel/api/request.ts';
 import { renderWithProviders } from '../../test/render.tsx';
-import { ChangeFailure, StaleBanner, refusedBy } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner, isStale, refusedBy } from './ChangeFailure.tsx';
 
 const error = (status: number, body: Record<string, unknown>) => new ApiError(status, body);
 
@@ -74,5 +74,12 @@ describe('who refused a change', () => {
     expect(screen.getByText('Nothing was applied.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review again' }));
     expect(again).toHaveBeenCalledOnce();
+  });
+
+  it('takes the cluster own stale answer as a stale review, like a failed precondition', () => {
+    expect(isStale(error(412, { type: 'about:blank' }))).toBe(true);
+    expect(isStale(error(409, { type: 'https://x/problems/kafka-stale' }))).toBe(true);
+    expect(isStale(error(409, { type: 'https://x/problems/invalid-quota' }))).toBe(false);
+    expect(isStale(null)).toBe(false);
   });
 });

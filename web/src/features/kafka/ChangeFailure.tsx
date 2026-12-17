@@ -60,6 +60,11 @@ function OutcomeBanner({
   );
 }
 
+/** Whether an apply was refused because what was reviewed has moved on: a failed precondition, or the cluster's own stale answer. */
+export function isStale(error: ApiError | null | undefined): boolean {
+  return error?.status === 412 || error?.type?.split('/').pop() === 'kafka-stale';
+}
+
 /** What a failed apply says in its dialog: who did not apply it, the cause in the system's own words, and that nothing ran. */
 export function ChangeFailure({
   error,

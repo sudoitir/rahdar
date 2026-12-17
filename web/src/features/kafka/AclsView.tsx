@@ -10,7 +10,7 @@ import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { ChangeFailure, StaleBanner } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner, isStale } from './ChangeFailure.tsx';
 import { CauseText, causeOf } from './causeWords.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
@@ -360,9 +360,8 @@ export function AclsView() {
     [removing, heldKeys, gate],
   );
 
-  const failure =
-    applyAcls.error && applyAcls.error.status !== 412 && !heldOf(applyAcls.error) ? applyAcls.error : null;
-  const stale = applyAcls.error?.status === 412;
+  const failure = applyAcls.error && !isStale(applyAcls.error) && !heldOf(applyAcls.error) ? applyAcls.error : null;
+  const stale = isStale(applyAcls.error);
 
   const review = () => previewAcls.mutate(change, { onSuccess: setReviewed });
   const close = () => {
@@ -417,7 +416,7 @@ export function AclsView() {
           close();
         },
         onError: (error) => {
-          if (error.status === 412) return;
+          if (isStale(error)) return;
           const heldRequest = heldOf(error);
           if (heldRequest) {
             // The change waits elsewhere: the draft is cleared so it cannot be submitted a second time.
