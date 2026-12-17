@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -69,6 +70,17 @@ class KafkaConnectionOptions implements ConnectionOptions {
                 connection.getRegistryUrl(),
                 registrySecrets.open(clusterId, connection.getRegistrySecret()));
         return new ClusterSpec(nodes, bootstrap, options);
+    }
+
+    /** The schema registry is dialled by the driver, so its URL is checked on every connect. */
+    @Override
+    public Map<String, String> dialedUrls(ClusterSpec spec) {
+        Map<String, String> urls = new LinkedHashMap<>();
+        String registryUrl = spec.options().get(KafkaOptions.REGISTRY_URL);
+        if (KafkaRegistryConfig.blank(registryUrl) != null) {
+            urls.put("registryUrl", registryUrl);
+        }
+        return urls;
     }
 
     @Override
