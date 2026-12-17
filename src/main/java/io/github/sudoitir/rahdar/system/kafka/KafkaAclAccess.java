@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -57,6 +58,47 @@ final class KafkaAclAccess {
                 .anyMatch(a -> "allow".equals(a.permission())
                         && applies(a, principal, type, name)
                         && covers(a.operation(), operation));
+    }
+
+    /**
+     * Why a removal does or does not change what a principal may do to one resource, in words: an allow that other
+     * rules still grant (READ still grants DESCRIBE), and a deny whose removal gives access. Empty when the removed
+     * rule never decided anything for this principal and resource.
+     */
+    static List<String> explainRemoval(Acl removed, List<Acl> after, String principal, String type, String name) {
+        if (!applies(removed, principal, type, name)) {
+            return List.of();
+        }
+        List<String> notes = new ArrayList<>();
+        boolean allow = "allow".equals(removed.permission());
+        for (String operation : OPERATIONS) {
+            boolean decided = allow
+                    ? covers(removed.operation(), operation)
+                    : "all".equals(removed.operation()) || removed.operation().equals(operation);
+            boolean nowAllowed =
+                    !denied(after, principal, type, name, operation) && allows(after, principal, type, name, operation);
+            if (!decided) {
+                continue;
+            }
+            String op = operation.toUpperCase(Locale.ROOT);
+            if (allow && nowAllowed) {
+                after.stream()
+                        .filter(a -> "allow".equals(a.permission())
+                                && applies(a, principal, type, name)
+                                && covers(a.operation(), operation))
+                        .findFirst()
+                        .ifPresent(a -> notes.add(principal + " keeps " + op + " on " + type + " " + name + ": "
+                                + describe(a) + " still grants it."));
+            } else if (!allow && nowAllowed) {
+                notes.add("Removing this deny rule gives " + principal + " " + op + " on " + type + " " + name + ".");
+            }
+        }
+        return notes;
+    }
+
+    private static String describe(Acl a) {
+        return a.permission() + " " + a.operation().toUpperCase(Locale.ROOT) + " for " + a.principal() + " on "
+                + a.resourceType() + " " + a.name() + (a.pattern().equals("prefixed") ? "*" : "");
     }
 
     private static boolean covers(String granted, String operation) {

@@ -34,6 +34,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.TaskView;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -220,6 +221,7 @@ public class KafkaConnectors {
 
     static ConnectorDetail detail(Connector c) {
         ConnectorRow row = row(c);
+        Topics topics = topicsOf(c);
         List<ConnectConfigEntry> config = c.config().entrySet().stream()
                 .map(e -> entry(e.getKey(), e.getValue()))
                 .toList();
@@ -237,8 +239,8 @@ public class KafkaConnectors {
                 c.trace().map(Trace::truncated).orElse(false),
                 c.tasks().stream().map(KafkaConnectors::task).toList(),
                 config,
-                c.topics(),
-                c.topicsNote().orElse(null),
+                topics.names(),
+                topics.note(),
                 c.etag());
     }
 
@@ -278,9 +280,6 @@ public class KafkaConnectors {
         if (("create".equals(action) || "update".equals(action)) && settings + secrets > 0) {
             words.add(changing(settings, secrets));
         }
-        if (!p.topics().isEmpty() && "create".equals(action)) {
-            words.add("Reads topics " + String.join(", ", p.topics()) + ".");
-        }
         return new ConnectorPreviewView(
                 action,
                 name,
@@ -307,8 +306,36 @@ public class KafkaConnectors {
     }
 
     /** The driver words a count as {@code 1 tasks}; one reads as one. */
-    private static String singular(String sentence) {
-        return sentence.replaceAll("\\b1 tasks\\b", "1 task");
+    static String singular(String sentence) {
+        return sentence.replaceAll("\\b1 (failed )?tasks\\b", "1 $1task");
+    }
+
+    /** The topics a connector reports, or the ones its settings name, said to come from the settings. */
+    private record Topics(List<String> names, String note) {}
+
+    private static Topics topicsOf(Connector c) {
+        String note = c.topicsNote().orElse(null);
+        if (!c.topics().isEmpty()) {
+            return new Topics(c.topics(), note);
+        }
+        String named = plain(c, "topics");
+        if (named != null) {
+            List<String> names = Arrays.stream(named.split(","))
+                    .map(String::trim)
+                    .filter(t -> !t.isEmpty())
+                    .toList();
+            return new Topics(names, "Not reported yet; the topics are from the settings.");
+        }
+        String pattern = plain(c, "topics.regex");
+        if (pattern != null) {
+            return new Topics(
+                    List.of(pattern), "Not reported yet; this is the pattern in the settings (topics.regex).");
+        }
+        return new Topics(c.topics(), note);
+    }
+
+    private static String plain(Connector c, String key) {
+        return c.config().get(key) instanceof ConfigValue.Plain p && !p.value().isBlank() ? p.value() : null;
     }
 
     private static String shown(Optional<ConfigValue> value) {

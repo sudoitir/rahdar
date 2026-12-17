@@ -234,6 +234,9 @@ public class KafkaAcls {
             for (String principal : principals(change, work.before(), work.after())) {
                 if (work.seen().add(principal + "|" + type + "|" + name)) {
                     accessOf(principal, type, name, work);
+                    if (work.before().contains(change) && !work.after().contains(change)) {
+                        work.notes().addAll(KafkaAclAccess.explainRemoval(change, work.after(), principal, type, name));
+                    }
                 }
             }
         }

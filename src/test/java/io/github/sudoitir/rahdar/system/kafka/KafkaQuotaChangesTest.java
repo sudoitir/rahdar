@@ -119,6 +119,50 @@ class KafkaQuotaChangesTest {
     }
 
     @Test
+    void removingALimitSaysWhatTheEntityFallsBackToNotThatItIsUnthrottled() {
+        QuotaEntity defaultUsers = QuotaEntity.of(Part.defaultOf(QuotaEntityType.USER));
+        Preview preview = preview(APP, Count.exact(1), "e1", false).preview();
+        when(driver.preview(any(), any()))
+                .thenReturn(new QuotaPreview(
+                        preview,
+                        List.of(new EffectiveQuotaChange(
+                                APP,
+                                LIMIT,
+                                Optional.of(2_097_152.0),
+                                Optional.of(10_485_760.0),
+                                Optional.of(defaultUsers))),
+                        List.of(),
+                        true,
+                        false));
+
+        QuotaPreviewView view =
+                quotas.preview(CLUSTER, new QuotaChangeRequest(APP_PARTS, Map.of(), List.of(LIMIT), null));
+
+        assertThat(view.words())
+                .anyMatch(w ->
+                        w.contains("falls back to default user") && w.contains("10 MiB/s") && w.contains("2 MiB/s"))
+                .noneMatch(w -> w.contains("unthrottled"));
+    }
+
+    @Test
+    void removingTheOnlyLimitSaysTheEntityIsUnthrottledByIt() {
+        QuotaPreview refused = preview(APP, Count.exact(1), "e1", false);
+        when(driver.preview(any(), any()))
+                .thenReturn(new QuotaPreview(
+                        refused.preview(),
+                        List.of(new EffectiveQuotaChange(
+                                APP, LIMIT, Optional.of(2_097_152.0), Optional.empty(), Optional.empty())),
+                        List.of(),
+                        true,
+                        true));
+
+        QuotaPreviewView view =
+                quotas.preview(CLUSTER, new QuotaChangeRequest(APP_PARTS, Map.of(), List.of(LIMIT), null));
+
+        assertThat(view.words()).anyMatch(w -> w.contains("unthrottled"));
+    }
+
+    @Test
     void aDefaultQuotaPreviewGivesNoCountAndSaysWhy() {
         when(driver.preview(any(), any()))
                 .thenReturn(preview(ALL_USERS, Count.unavailable("A default's reach cannot be listed."), "e1", false));

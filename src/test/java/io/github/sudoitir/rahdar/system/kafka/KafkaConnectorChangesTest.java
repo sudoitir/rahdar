@@ -377,6 +377,65 @@ class KafkaConnectorChangesTest {
     }
 
     @Test
+    void aConnectorThatReportsNoTopicsShowsTheOnesItsSettingsNameAndSaysSo() {
+        Connector failing = new Connector(
+                NAME,
+                ConnectorType.SINK,
+                "x.Sink",
+                ConnectorState.FAILED,
+                "w1:8083",
+                Optional.empty(),
+                List.of(),
+                Map.of("topics", new ConfigValue.Plain("payments, refunds")),
+                List.of(),
+                Optional.empty(),
+                "e");
+        Connector byPattern = new Connector(
+                NAME,
+                ConnectorType.SINK,
+                "x.Sink",
+                ConnectorState.FAILED,
+                "w1:8083",
+                Optional.empty(),
+                List.of(),
+                Map.of("topics.regex", new ConfigValue.Plain("pay.*")),
+                List.of(),
+                Optional.empty(),
+                "e");
+
+        ConnectorDetail named = KafkaConnectors.detail(failing);
+        ConnectorDetail pattern = KafkaConnectors.detail(byPattern);
+
+        assertThat(named.topics()).containsExactly("payments", "refunds");
+        assertThat(named.topicsNote()).contains("from the settings");
+        assertThat(pattern.topics()).containsExactly("pay.*");
+        assertThat(pattern.topicsNote()).contains("topics.regex");
+        assertThat(KafkaConnectors.detail(connector(ConnectorState.RUNNING)).topicsNote())
+                .isNull();
+    }
+
+    @Test
+    void theDriversCountsReadAsOneNotOneTasks() {
+        assertThat(KafkaConnectors.singular("Restarts X and its 1 failed tasks (only failed)."))
+                .isEqualTo("Restarts X and its 1 failed task (only failed).");
+        assertThat(KafkaConnectors.singular("Stops the connector and its 1 tasks."))
+                .isEqualTo("Stops the connector and its 1 task.");
+        assertThat(KafkaConnectors.singular("Restarts 11 tasks and 21 failed tasks."))
+                .isEqualTo("Restarts 11 tasks and 21 failed tasks.");
+    }
+
+    @Test
+    void aCreateReviewNamesTheTopicsOnceInTheTopicsAndNotAgainInTheWords() {
+        when(catalog.previewCreate(eq(NAME), any()))
+                .thenReturn(preview("e1", true, List.of(plain("topics", null, "orders", Kind.ADDED))));
+
+        ConnectorPreviewView view = changes.previewCreate(CLUSTER, new ConnectorCreateRequest(NAME, Map.of(), null));
+
+        assertThat(view.topics()).containsExactly("orders");
+        assertThat(view.words()).noneMatch(w -> w.startsWith("Reads topics"));
+    }
+
+    @Test
     void aDetailShowsASecretAsMaskedWithNoValue() {
         when(catalog.connector(NAME)).thenReturn(connector(ConnectorState.RUNNING));
 

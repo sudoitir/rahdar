@@ -131,7 +131,7 @@ public class KafkaQuotas {
         for (QuotaChangeRow row : rows) {
             String name = KafkaQuotaWords.name(row.key());
             if (row.after() == null) {
-                words.add("Removing " + name + " leaves " + entity.label() + " unthrottled by it.");
+                words.add(removal(entity, row, name, affected));
             } else if (row.before() == null) {
                 words.add(label + ": " + name + " is set to " + KafkaQuotaWords.value(row.key(), row.after()) + ".");
             } else {
@@ -147,6 +147,23 @@ public class KafkaQuotas {
                         + KafkaQuotaWords.value(item.key(), item.before().orElse(null)) + " to "
                         + KafkaQuotaWords.value(item.key(), item.after().orElse(null)) + "."));
         return words;
+    }
+
+    /**
+     * What removing a limit leaves, from the limit the entity ends up with: another rule's (a default, or a broader
+     * entity), or none. It is not "unthrottled" while a default still holds it.
+     */
+    private static String removal(
+            QuotaEntity entity, QuotaChangeRow row, String name, List<EffectiveQuotaChange> affected) {
+        return affected.stream()
+                .filter(item -> item.entity().equals(entity) && item.key().equals(row.key()))
+                .findFirst()
+                .filter(item -> item.after().isPresent())
+                .map(item -> "Removing " + name + ": " + entity.label() + " falls back to "
+                        + item.source().map(QuotaEntity::label).orElse("another rule") + ", "
+                        + KafkaQuotaWords.value(row.key(), item.after().get()) + " (was "
+                        + KafkaQuotaWords.value(row.key(), item.before().orElse(null)) + ").")
+                .orElse("Removing " + name + " leaves " + entity.label() + " unthrottled by it.");
     }
 
     private static String capitalised(String text) {
