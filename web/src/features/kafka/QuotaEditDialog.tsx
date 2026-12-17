@@ -185,7 +185,7 @@ export function QuotaEditDialog({
         <Stack gap="sm">
           <Text size="sm">Nothing is changed yet: you review what the change does before it is applied.</Text>
           {quota ? (
-            <Text size="sm">Applies to {entityWords(quota.entity)}.</Text>
+            <Text size="sm">Applies to {capital(entityWords(quota.entity))}.</Text>
           ) : (
             <>
               <Select
@@ -221,7 +221,7 @@ export function QuotaEditDialog({
             </>
           )}
           {QUOTA_KEYS.map((k, i) => (
-            <Stack key={k.key} gap={4}>
+            <Stack key={k.key} gap="xxs">
               <Group align="flex-start" wrap="nowrap" gap="sm">
                 <TextInput
                   label={k.label}

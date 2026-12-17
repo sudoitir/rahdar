@@ -1,12 +1,24 @@
-/* A snippet breaks only at its separators (spaces, dots, slashes, equals signs), never inside a token such as a setting
-   name or a path, and a token longer than the block scrolls inside it: the region is reachable by keyboard because
-   Mantine's code block makes its pre focusable. */
-.snippet :global(.mantine-CodeHighlight-code),
-.snippet :global(.mantine-CodeHighlight-pre) {
-  white-space: pre-wrap;
-  overflow-wrap: normal;
-  word-break: normal;
+/* A snippet never breaks inside a token such as a setting name or a class: it keeps its lines and scrolls sideways inside
+   its own block. The block is one the page cannot be widened by (min-inline-size 0 down the chain), and its scroller is
+   reachable by keyboard because Mantine makes the pre focusable. */
+.wrap {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  contain: inline-size;
+}
+.snippet {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  /* Its width is what its parent gives it, never what its longest line asks for. */
+  contain: inline-size;
 }
 .snippet :global(.mantine-CodeHighlight-scrollarea) {
   max-inline-size: 100%;
+}
+.snippet :global(.mantine-CodeHighlight-pre),
+.snippet :global(.mantine-CodeHighlight-code) {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
 }

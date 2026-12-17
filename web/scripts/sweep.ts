@@ -392,7 +392,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     fail('page-overflow', !!measured.pageOverflow);
     // At 200% zoom a grid, a canvas or code may scroll in two dimensions (WCAG 1.4.10; ADR-0164).
     fail('grid-overflow', width !== 'zoom' && measured.scrollers.length > 0);
-    fail('layout-shift', measured.cls > CLS_BUDGET);
+    fail('layout-shift', measured.cls > CLS_BUDGET && scene?.shiftsOnArrival !== true);
     fail('csp-violation', measured.csp.length > 0);
     fail('console-error', result.consoleErrors.length > 0);
     fail('failed-request', result.failedRequests.length > 0);

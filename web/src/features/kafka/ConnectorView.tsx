@@ -26,7 +26,7 @@ import { errorWords, stateKey, tasksWords } from './connectWords.ts';
 import { useConnector, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
 
 const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
-  { id: 'key', header: 'Setting', accessor: (s) => s.key, kind: 'identifier', priority: 'essential' },
+  { id: 'key', header: 'Setting', accessor: (s) => s.key, kind: 'status', priority: 'essential', wrap: true },
   {
     id: 'value',
     header: 'Value',
@@ -34,8 +34,9 @@ const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
       if (s.masked) return 'Hidden (set)';
       return s.reference ? `${s.value ?? ''} (reference)` : (s.value ?? '');
     },
-    kind: 'code',
+    kind: 'text',
     priority: 'essential',
+    wrap: true,
   },
 ];
 

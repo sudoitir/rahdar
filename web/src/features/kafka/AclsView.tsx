@@ -162,9 +162,9 @@ function aclColumns(
       accessor: (acl) => (removing.has(key(acl)) ? 'Undo' : 'Remove'),
       cell: (acl) =>
         held.has(key(acl)) ? (
-          <Text size="xs" aria-label={`${words(acl)} is waiting for approval`}>
+          <StatusBadge tone="info" aria-label={`${words(acl)} is waiting for approval`}>
             Held
-          </Text>
+          </StatusBadge>
         ) : removing.has(key(acl)) ? (
           <Button
             size="compact-xs"
@@ -353,6 +353,10 @@ export function AclsView() {
   const close = () => {
     // The button that opened the review was busy (so disabled) while it was read, and focus left it: it is given back.
     window.setTimeout(() => reviewButton.current?.focus(), 0);
+    if (partial) {
+      setAdds([]);
+      setRemoves([]);
+    }
     setReviewed(null);
     setPartial(null);
     previewAcls.reset();
@@ -364,9 +368,8 @@ export function AclsView() {
       { ...change, etag: reviewed.etag },
       {
         onSuccess: (outcome) => {
-          setAdds([]);
-          setRemoves([]);
           if (outcome.outcome === 'partial') {
+            // The drafts stay until the result is read, so the dialog keeps naming the change it was asked to apply.
             const done = outcome.bindings.filter((b) => b.outcome === 'applied').length;
             setPartial(outcome);
             notify.partial({
@@ -378,6 +381,8 @@ export function AclsView() {
             return;
           }
           notify.succeeded({ action: APPLY, subject: 'the ACL changes' });
+          setAdds([]);
+          setRemoves([]);
           close();
         },
         onError: (error) => {

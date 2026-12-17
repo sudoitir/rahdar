@@ -69,7 +69,15 @@ const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
   { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential', wrap: true },
   { id: 'before', header: 'Before', accessor: (a) => limitWords(a.key, a.before), kind: 'code', priority: 'essential' },
   { id: 'after', header: 'After', accessor: (a) => limitWords(a.key, a.after), kind: 'code', priority: 'essential' },
-  { id: 'from', header: 'Comes from', accessor: (a) => a.from ?? '', kind: 'text', priority: 'essential', wrap: true },
+  {
+    id: 'from',
+    header: 'Comes from',
+    short: 'From',
+    accessor: (a) => a.from ?? '',
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
 ];
 
 function applyBlocked(stale: boolean, invalid: boolean): string | undefined {

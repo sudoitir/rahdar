@@ -1,4 +1,4 @@
-import { Button, Text } from '@mantine/core';
+import { Button } from '@mantine/core';
 
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
@@ -76,9 +76,9 @@ function changeColumn(
     accessor: (q) => (waiting[q.label] ? 'Held' : 'Change'),
     cell: (q) =>
       waiting[q.label] ? (
-        <Text size="xs" aria-label={`${capital(q.label)} is waiting for approval`}>
+        <StatusBadge tone="info" aria-label={`${capital(q.label)} is waiting for approval`}>
           Held
-        </Text>
+        </StatusBadge>
       ) : (
         <PermissionGate verdict={gate} what={`changing the quota of ${capital(q.label)}`}>
           <Button

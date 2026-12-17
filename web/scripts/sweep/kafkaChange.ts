@@ -149,7 +149,7 @@ const STALE = { type: 'about:blank', title: 'Stale', status: 412, detail: 'The q
 
 /** The Change button of one quota, by its exact label ("user app" is also the start of another quota's). */
 const quotaButton = (page: Page, label: string) =>
-  page.getByRole('button', { name: `Change the quota of ${label}`, exact: true });
+  page.getByRole('button', { name: `Change the quota of ${label[0].toUpperCase()}${label.slice(1)}`, exact: true });
 
 /** Opens a quota's edit dialog, sets one limit and asks for the review. */
 async function reviewQuota(page: Page, quota: string, limit: string, value: string) {
@@ -183,21 +183,21 @@ const QUOTA_SCENES: Scene[] = [
       await page.waitForTimeout(400);
     },
   },
-  { id: 'review-lowering', act: (page) => reviewQuota(page, 'user app', 'Producer byte rate', '524288') },
+  { id: 'review-lowering', act: (page) => reviewQuota(page, 'user app', 'Producer byte rate', '0.5') },
   { id: 'review-removal', act: (page) => reviewQuota(page, 'user app', 'Producer byte rate', '') },
   {
     id: 'review-default-no-count',
-    act: (page) => reviewQuota(page, 'default user', 'Producer byte rate', '1000000'),
+    act: (page) => reviewQuota(page, 'default user', 'Producer byte rate', '1'),
   },
   {
     id: 'review-raising',
-    act: (page) => reviewQuota(page, 'user app', 'Consumer byte rate', '4194304'),
+    act: (page) => reviewQuota(page, 'user app', 'Consumer byte rate', '4'),
   },
   {
     id: 'stale-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 412, STALE);
-      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await holdConfirm(page, 'Apply the change');
     },
     expectedStatus: [412],
@@ -205,9 +205,9 @@ const QUOTA_SCENES: Scene[] = [
   {
     id: 'held-stub',
     act: async (page) => {
-      const h = held('Change the quota of user app');
+      const h = held('Change the quota of User app');
       await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, h.status, h.json, h.headers);
-      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await holdConfirm(page, 'Apply the change');
       await page.waitForTimeout(500);
     },
@@ -218,7 +218,7 @@ const QUOTA_SCENES: Scene[] = [
     unanswered: true,
     act: async (page) => {
       await hang(page, /\/kafka\/quotas:apply$/);
-      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await holdConfirm(page, 'Apply the change');
     },
   },
@@ -230,7 +230,7 @@ const QUOTA_SCENES: Scene[] = [
         label: 'user app',
         limits: { producer_byte_rate: 524288, consumer_byte_rate: 2097152 },
       });
-      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await holdConfirm(page, 'Apply the change');
       await page.waitForTimeout(500);
     },
@@ -239,7 +239,7 @@ const QUOTA_SCENES: Scene[] = [
     id: 'apply-failed-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 500, FAILED);
-      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await holdConfirm(page, 'Apply the change');
       await page.waitForTimeout(500);
     },
@@ -248,7 +248,7 @@ const QUOTA_SCENES: Scene[] = [
   {
     id: 'hold-focus',
     act: async (page) => {
-      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await page.keyboard.press('Shift+Tab');
       await expect(dialogOf(page).getByRole('button', { name: 'Apply the change' })).toBeFocused();
     },
@@ -297,6 +297,7 @@ const CONNECT_SCENES: Scene[] = [
   },
   {
     id: 'truncated-stub',
+    shiftsOnArrival: true,
     act: (page) => patchGet(page, /\/kafka\/connect\/connectors$/, (body) => ({ ...body, truncated: true })),
   },
   { id: 'new-connector-dialog', act: (page) => press(page, 'New connector') },
@@ -384,7 +385,26 @@ const CONNECTOR_SCENES: Scene[] = [
   {
     id: 'restart-succeeded-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {});
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
+        action: 'restart',
+        connector: 'qa-orders-sink',
+        outcome: 'applied',
+        notes: [],
+      });
+      await control('Restart', 'Restart connector qa-orders-sink')(page);
+      await holdConfirm(page, 'Restart connector qa-orders-sink');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'restart-partial-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
+        action: 'restart',
+        connector: 'qa-orders-sink',
+        outcome: 'partial',
+        notes: ['Task 0 is still failed: the sink cannot reach its database.'],
+      });
       await control('Restart', 'Restart connector qa-orders-sink')(page);
       await holdConfirm(page, 'Restart connector qa-orders-sink');
       await page.waitForTimeout(500);
@@ -540,7 +560,43 @@ const ACL_SCENES: Scene[] = [
   {
     id: 'apply-succeeded-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 200, { added: 0, removed: 1 });
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 200, {
+        added: 0,
+        removed: 1,
+        outcome: 'applied',
+        bindings: [],
+      });
+      await removeBilling(page);
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await holdConfirm(page, 'Apply 1 change');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'apply-partial-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 200, {
+        added: 0,
+        removed: 0,
+        outcome: 'partial',
+        bindings: [
+          {
+            acl: {
+              principal: 'User:billing',
+              host: '*',
+              operation: 'read',
+              permission: 'allow',
+              resourceType: 'topic',
+              name: 'invoices',
+              pattern: 'literal',
+            },
+            action: 'remove',
+            outcome: 'failed',
+            cause: 'Not authorized to alter ACLs on this cluster.',
+          },
+        ],
+      });
       await removeBilling(page);
       await press(page, 'Review changes');
       await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
