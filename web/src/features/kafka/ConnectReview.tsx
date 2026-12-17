@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { StaleNotice } from './StaleNotice.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
@@ -34,7 +35,8 @@ function shown(c: SettingChange, side: 'before' | 'after'): string {
     return c.change === 'removed' ? 'Removed' : `Hidden (${MASKED_WORDS[c.change]})`;
   }
   const value = side === 'before' ? c.before : c.after;
-  return value ?? 'Not set';
+  if (value === null || value === undefined) return side === 'after' && c.change === 'removed' ? 'Removed' : 'Not set';
+  return value;
 }
 
 const CHANGE_COLUMNS: Column<SettingChange>[] = [
@@ -82,6 +84,7 @@ export function ConnectReview({
   op,
   onClose,
   onApplied,
+  onHeld,
 }: Readonly<{
   clusterId: string;
   /** What is asked; null while no review is open. */
@@ -89,6 +92,8 @@ export function ConnectReview({
   onClose: () => void;
   /** Called once the change ran, after the dialog's own notice. */
   onApplied?: (op: ConnectorOp) => void;
+  /** Called with the request's id when the change was held for approval instead of run. */
+  onHeld?: (id: string, op: ConnectorOp) => void;
 }>) {
   const preview = usePreviewConnector(clusterId);
   const apply = useApplyConnector(clusterId);
@@ -121,6 +126,8 @@ export function ConnectReview({
         },
         onError: (error) => {
           if (error.status === 412) return;
+          const heldRequest = heldOf(error);
+          if (heldRequest) onHeld?.(heldRequest.id, op);
           notify.settle(error, {
             action: APPLY,
             subject: opTitle(op).toLowerCase(),
@@ -140,7 +147,7 @@ export function ConnectReview({
       title={op ? opTitle(op) : ''}
       size="lg"
       hold
-      tone={reviewed?.destructive ? 'danger' : 'default'}
+      tone={reviewed?.destructive || (op?.kind === 'control' && op.action === 'pause') ? 'danger' : 'default'}
       confirmLabel={op ? opTitle(op) : 'Apply'}
       blocked={
         preview.isError
@@ -162,6 +169,13 @@ export function ConnectReview({
           ) : null}
           {preview.isPending ? <Text size="sm">Reading what this would do…</Text> : null}
           {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}
+          {op?.kind === 'control' && op.action === 'pause' ? (
+            <Text size="sm">
+              While it is paused nothing is read or written for{' '}
+              {reviewed && reviewed.topics.length > 0 ? reviewed.topics.join(', ') : 'its topics'}: the lag of a sink
+              grows until you resume it.
+            </Text>
+          ) : null}
           {reviewed?.words.map((line) => (
             <Text key={line} size="sm">
               {line}

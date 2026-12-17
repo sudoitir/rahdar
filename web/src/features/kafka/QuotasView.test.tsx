@@ -61,7 +61,7 @@ describe('the client quotas', () => {
     serve({ items: [APP, DEFAULT_USERS], truncated: false });
     renderAppAt('/clusters/k1/kafka/quotas');
     const grid = await screen.findByRole('grid', { name: 'Client quotas' });
-    expect(await within(grid).findByText('user app')).toBeInTheDocument();
+    expect(await within(grid).findByText('User app')).toBeInTheDocument();
     expect(within(grid).getByText('1 MiB/s')).toBeInTheDocument();
     expect(within(grid).getByText('Default')).toBeInTheDocument();
   });
@@ -229,6 +229,9 @@ describe('the client quotas', () => {
     await holdButton(within(dialog).getByRole('button', { name: 'Apply the change' }));
     await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // The row says it waits and links to the request; there is no second Change to submit.
+    expect(await screen.findByText('Waiting for approval')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change the quota of user app' })).not.toBeInTheDocument();
   });
 
   it('offers no way to change quotas on a cluster that cannot alter them', async () => {

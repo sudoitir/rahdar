@@ -177,14 +177,25 @@ export function ConnectConfigDialog({
               </Group>
             ) : (
               <Group key={row.id} align="flex-start" wrap="nowrap">
-                <TextInput
-                  label="Setting"
-                  readOnly={row.existing}
-                  autoComplete="off"
-                  spellCheck={false}
-                  style={{ flex: 1 }}
-                  {...form.getInputProps(`rows.${i}.key`)}
-                />
+                {row.existing ? (
+                  // A setting the connector has keeps its name: it is a fact about it, not a field to edit.
+                  <Stack gap={0} style={{ flex: 1 }}>
+                    <Text size="sm" fw="strong">
+                      Setting
+                    </Text>
+                    <Text size="sm" ff="monospace" mt="xs">
+                      {row.key}
+                    </Text>
+                  </Stack>
+                ) : (
+                  <TextInput
+                    label="Setting"
+                    autoComplete="off"
+                    spellCheck={false}
+                    style={{ flex: 1 }}
+                    {...form.getInputProps(`rows.${i}.key`)}
+                  />
+                )}
                 {isSecret(row) ? (
                   <PasswordInput
                     label={`Value of ${row.key || 'the setting'}`}

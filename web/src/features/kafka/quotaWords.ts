@@ -53,3 +53,6 @@ export function limitsWords(quota: Quota): string {
   const other = Object.keys(quota.limits).filter((k) => !known.includes(k as never));
   return [...known, ...other].map((k) => `${keyLabel(k)} ${limitWords(k, quota.limits[k])}`).join('; ');
 }
+
+/** A label that starts a cell or a sentence: "user app" reads "User app", as the review's own sentences do. */
+export const capital = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1);

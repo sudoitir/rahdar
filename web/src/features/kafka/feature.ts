@@ -150,7 +150,7 @@ export const kafkaFeature = defineFeature({
     {
       group: 'messaging',
       order: 35,
-      label: 'Connectors',
+      label: 'Kafka Connect',
       icon: IconPlugConnected,
       path: 'kafka/connect',
       feature: FEATURE.kafkaConnectors,

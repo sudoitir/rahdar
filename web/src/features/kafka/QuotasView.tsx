@@ -12,6 +12,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { StaleNotice } from './StaleNotice.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -21,7 +22,7 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { QuotaEditDialog } from './QuotaEditDialog.tsx';
 import { quotaColumns } from './quotaColumns.tsx';
-import { isDefault, limitWords } from './quotaWords.ts';
+import { capital, isDefault, limitWords } from './quotaWords.ts';
 import {
   keyLabel,
   useApplyQuota,
@@ -57,7 +58,7 @@ const CHANGE_COLUMNS: Column<QuotaPreview['changes'][number]>[] = [
 ];
 
 const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
-  { id: 'label', header: 'Entity', accessor: (a) => a.label, kind: 'identifier', priority: 'essential' },
+  { id: 'label', header: 'Entity', accessor: (a) => capital(a.label), kind: 'identifier', priority: 'essential' },
   { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential' },
   { id: 'before', header: 'Before', accessor: (a) => limitWords(a.key, a.before), kind: 'code', priority: 'essential' },
   { id: 'after', header: 'After', accessor: (a) => limitWords(a.key, a.after), kind: 'code', priority: 'essential' },
@@ -127,6 +128,8 @@ export function QuotasView() {
   const [editing, setEditing] = useState<{ quota: Quota | null } | null>(null);
   const [change, setChange] = useState<QuotaChange | null>(null);
   const [reviewed, setReviewed] = useState<QuotaPreview | null>(null);
+  // Quotas whose change waits for a second person, by label, with the request: no second submit meanwhile.
+  const [waiting, setWaiting] = useState<Record<string, string>>({});
 
   const write = (patch: QuotasSearch) =>
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
@@ -135,7 +138,7 @@ export function QuotasView() {
   const needle = (search.name ?? '').trim().toLowerCase();
   const rows = (quotas.data?.items ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
   const filtered = Boolean(search.type || search.name);
-  const columns = useMemo(() => quotaColumns(gate, (quota) => setEditing({ quota })), [gate]);
+  const columns = useMemo(() => quotaColumns(gate, (quota) => setEditing({ quota }), waiting), [gate, waiting]);
 
   const reach = reviewed && change ? { lowers: reviewed.lowers, removes: change.remove.length > 0 } : null;
   const subject = editing?.quota?.label ?? 'the new quota';
@@ -170,6 +173,8 @@ export function QuotasView() {
         },
         onError: (error) => {
           if (error.status === 412) return;
+          const heldRequest = heldOf(error);
+          if (heldRequest && editing?.quota) setWaiting((w) => ({ ...w, [editing.quota!.label]: heldRequest.id }));
           notify.settle(error, {
             action: APPLY,
             subject: `the quota of ${subject}`,

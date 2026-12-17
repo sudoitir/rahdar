@@ -45,3 +45,12 @@ export function shownState(c: Pick<ConnectorRow, 'state' | 'tasksFailed'>): {
   if (stateKey(c.state) === 'RUNNING' && c.tasksFailed > 0) return { word: 'Task failed', tone: 'danger' };
   return { word: stateWord(c.state), tone: stateTone(c.state) };
 }
+
+/** What a worker's failure says: its first line without the exception's package, which is noise beside the message. */
+export function errorWords(text: string | null | undefined): string {
+  const line = firstLine(text);
+  return line.replace(/^(?:[\w$]+\.)+[\w$]*(?:Exception|Error)(?::\s*)?/, '') || line;
+}
+
+/** The last part of a class name: org.apache.kafka.connect.file.FileStreamSinkConnector is FileStreamSinkConnector. */
+export const simpleClassName = (name: string): string => name.slice(name.lastIndexOf('.') + 1);

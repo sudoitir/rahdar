@@ -13,6 +13,8 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { StaleNotice } from './StaleNotice.tsx';
+import { heldOf } from '../../ui/held.ts';
+import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -97,7 +99,13 @@ function aclColumns(
       badge: true,
       priority: 'essential',
     },
-    { id: 'operation', header: 'Operation', accessor: (acl) => acl.operation, kind: 'status', priority: 'essential' },
+    {
+      id: 'operation',
+      header: 'Operation',
+      accessor: (acl) => acl.operation.toUpperCase(),
+      kind: 'status',
+      priority: 'essential',
+    },
     {
       id: 'type',
       header: 'Resource',
@@ -213,7 +221,12 @@ function AddAclDialog({
             allowDeselect={false}
             {...form.getInputProps('permission')}
           />
-          <Select label="Operation" data={OPERATIONS} allowDeselect={false} {...form.getInputProps('operation')} />
+          <Select
+            label="Operation"
+            data={OPERATIONS.map((o) => ({ value: o, label: o.toUpperCase() }))}
+            allowDeselect={false}
+            {...form.getInputProps('operation')}
+          />
           <Select
             label="Resource type"
             data={RESOURCE_TYPES}
@@ -253,6 +266,7 @@ export function AclsView() {
   const [removes, setRemoves] = useState<Acl[]>([]);
   const [adding, setAdding] = useState(false);
   const [reviewed, setReviewed] = useState<AclPreview | null>(null);
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   const write = (patch: AclSearch) =>
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
@@ -300,6 +314,13 @@ export function AclsView() {
         },
         onError: (error) => {
           if (error.status === 412) return;
+          const heldRequest = heldOf(error);
+          if (heldRequest) {
+            // The change waits elsewhere: the draft is cleared so it cannot be submitted a second time.
+            setWaiting(heldRequest.id);
+            setAdds([]);
+            setRemoves([]);
+          }
           notify.settle(error, {
             action: APPLY,
             subject: 'the ACL changes',
@@ -372,6 +393,11 @@ export function AclsView() {
           </>
         }
       />
+      {waiting ? (
+        <Notice tone="info" title="Waiting for approval" action={<HeldRequestLink id={waiting} />}>
+          Your ACL change waits for a second person. Nothing is applied until it is approved.
+        </Notice>
+      ) : null}
       {adds.length > 0 ? (
         <Notice tone="info" title={addsTitle(adds.length)}>
           <Stack gap="xxs">

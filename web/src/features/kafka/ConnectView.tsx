@@ -17,6 +17,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { whenWords } from './whenWords.ts';
 import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
 import { ConnectReview } from './ConnectReview.tsx';
 import { connectorColumns } from './connectColumns.tsx';
@@ -26,10 +27,8 @@ import type { ConnectSearch } from './search.ts';
 
 /** When the Connect cluster last answered, or that it never has: never a blank. */
 function lastSeenWords(lastSeenAt: string | null | undefined): string {
-  if (!lastSeenAt) return 'Rahdar has not had an answer from it yet.';
-  const when = new Date(lastSeenAt);
-  if (Number.isNaN(when.getTime())) return 'Rahdar has not had an answer from it yet.';
-  return `It last answered on ${when.toLocaleString()}.`;
+  const when = whenWords(lastSeenAt);
+  return when ? `It last answered on ${when}.` : 'Rahdar has not had an answer from it yet.';
 }
 
 /** A reason as a sentence: the worker's own words may stop without a full stop, and the next sentence follows. */
@@ -70,7 +69,7 @@ export function ConnectView() {
   const connectors = useConnectors(clusterId, search);
   const { can, loading } = useCan();
   const manage = useClusterFeature(clusterId, FEATURE.kafkaConnectorsManage);
-  const gate = featureGate(manage, can('connector:write', clusterId), 'Change connectors', { loading });
+  const gate = featureGate(manage, can('connector:write', clusterId), 'Change Kafka Connect connectors', { loading });
   const [q, setQ] = useState(search.q ?? '');
   const [creating, setCreating] = useState(false);
   const [op, setOp] = useState<ConnectorOp | null>(null);
@@ -94,7 +93,7 @@ export function ConnectView() {
   return (
     <Page fill>
       <PageHeader
-        title="Connectors"
+        title="Kafka Connect"
         description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
         actions={
           createGate ? (

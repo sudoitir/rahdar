@@ -93,6 +93,10 @@ describe('one connector', () => {
     serve();
     renderAppAt('/clusters/k1/kafka/connect/orders-sink');
     expect(await screen.findByText('orders-sink has failed')).toBeInTheDocument();
+    // The traces sit behind a disclosure until asked for.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Show trace of the connector' }));
+    await user.click(screen.getByRole('button', { name: 'Show trace of task 1' }));
     expect(screen.getByLabelText('Trace of the connector')).toHaveTextContent('the.long.Trace');
     expect(screen.getByText(/The trace is cut/)).toBeInTheDocument();
     expect(screen.getByLabelText('Trace of task 1')).toHaveTextContent('task.Trace');

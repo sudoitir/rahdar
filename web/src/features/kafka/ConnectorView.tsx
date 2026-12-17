@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Collapse, Group, Stack, Text } from '@mantine/core';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 
 import { featureGate } from '../../kernel/auth/featureGate.ts';
@@ -11,6 +11,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -20,7 +21,7 @@ import { DataTable, type Column } from '../../ui/table/index.ts';
 import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
 import { ConnectReview } from './ConnectReview.tsx';
 import { StateBadge, TASK_COLUMNS } from './connectColumns.tsx';
-import { stateKey, tasksWords } from './connectWords.ts';
+import { errorWords, stateKey, tasksWords } from './connectWords.ts';
 import { useConnector, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
 
 const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
@@ -48,29 +49,42 @@ function topicsOf(c: { topics: string[]; config: { key: string; value?: string |
   return { text: 'None reported' };
 }
 
-/** The whole trace, in a block that scrolls once it is long and takes a tab stop so a keyboard can scroll it. */
+/**
+ * A trace, behind a disclosure: the error is already in words above, and the trace is for the one who digs. Opened, it is a
+ * block that scrolls once it is long and takes a tab stop so a keyboard can scroll it.
+ */
 function Trace({ label, text, truncated }: Readonly<{ label: string; text: string; truncated?: boolean }>) {
+  const [open, setOpen] = useState(false);
   return (
     <Stack gap="xxs">
-      <Text size="sm" fw="strong">
-        {label}
-      </Text>
-      <Text
-        component="pre"
-        size="xs"
-        ff="monospace"
-        tabIndex={0}
-        aria-label={label}
-        mah="16rem"
-        style={{ whiteSpace: 'pre-wrap', overflow: 'auto', margin: 0 }}
+      <Button
+        size="compact-sm"
+        variant="subtle"
+        style={{ alignSelf: 'flex-start' }}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
       >
-        {text}
-      </Text>
-      {truncated ? (
-        <Text size="xs" c="dimmed">
-          The trace is cut: the worker reported more than is kept here.
+        {open ? 'Hide' : 'Show'} {label.charAt(0).toLowerCase()}
+        {label.slice(1)}
+      </Button>
+      <Collapse expanded={open}>
+        <Text
+          component="pre"
+          size="xs"
+          ff="monospace"
+          tabIndex={0}
+          aria-label={label}
+          mah="16rem"
+          style={{ whiteSpace: 'pre-wrap', overflow: 'auto', margin: 0 }}
+        >
+          {text}
         </Text>
-      ) : null}
+        {truncated ? (
+          <Text size="xs" c="dimmed">
+            The trace is cut: the worker reported more than is kept here.
+          </Text>
+        ) : null}
+      </Collapse>
     </Stack>
   );
 }
@@ -86,9 +100,11 @@ export function ConnectorView() {
   const detail = useConnector(clusterId, name);
   const { can, loading } = useCan();
   const manage = useClusterFeature(clusterId, FEATURE.kafkaConnectorsManage);
-  const gate = featureGate(manage, can('connector:write', clusterId), 'Change connectors', { loading });
+  const gate = featureGate(manage, can('connector:write', clusterId), 'Change Kafka Connect connectors', { loading });
   const [editing, setEditing] = useState(false);
   const [op, setOp] = useState<ConnectorOp | null>(null);
+  // The id of a change held for approval: the actions wait for it rather than invite a second submit.
+  const [waiting, setWaiting] = useState<string | null>(null);
   const current = detail.data;
   const control = (action: 'pause' | 'resume' | 'restart' | 'delete', extra: { onlyFailed?: boolean } = {}) =>
     setOp({ kind: 'control', name, action, includeTasks: true, ...extra });
@@ -97,26 +113,46 @@ export function ConnectorView() {
     current && gate ? (
       <PermissionGate verdict={gate} what={`changing ${name}`}>
         <Group gap="xs">
-          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setEditing(true)}>
+          <Button
+            size="xs"
+            variant="default"
+            disabled={gate.kind === 'blocked' || waiting !== null}
+            onClick={() => setEditing(true)}
+          >
             Edit settings
           </Button>
           {stateKey(current.state) === 'PAUSED' ? (
-            <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('resume')}>
+            <Button
+              size="xs"
+              variant="default"
+              disabled={gate.kind === 'blocked' || waiting !== null}
+              onClick={() => control('resume')}
+            >
               Resume
             </Button>
           ) : (
-            <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('pause')}>
+            <Button
+              size="xs"
+              variant="default"
+              disabled={gate.kind === 'blocked' || waiting !== null}
+              onClick={() => control('pause')}
+            >
               Pause
             </Button>
           )}
-          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('restart')}>
+          <Button
+            size="xs"
+            variant="default"
+            disabled={gate.kind === 'blocked' || waiting !== null}
+            onClick={() => control('restart')}
+          >
             Restart
           </Button>
           {current.tasksFailed > 0 ? (
             <Button
               size="xs"
               variant="filled"
-              disabled={gate.kind === 'blocked'}
+              disabled={gate.kind === 'blocked' || waiting !== null}
               onClick={() => control('restart', { onlyFailed: true })}
             >
               Restart failed tasks
@@ -126,7 +162,7 @@ export function ConnectorView() {
             size="xs"
             variant="default"
             ms="lg"
-            disabled={gate.kind === 'blocked'}
+            disabled={gate.kind === 'blocked' || waiting !== null}
             onClick={() => control('delete')}
           >
             Delete
@@ -147,7 +183,7 @@ export function ConnectorView() {
             tone="warning"
             title={stateKey(c.state) === 'FAILED' ? `${name} has failed` : `${name} has a failed task`}
           >
-            {c.error.split('\n')[0]}
+            {errorWords(c.error)}
           </Notice>
         ) : null}
         <DescriptionList
@@ -215,6 +251,11 @@ export function ConnectorView() {
         }
         actions={actions}
       />
+      {waiting ? (
+        <Notice tone="info" title="Waiting for approval" action={<HeldRequestLink id={waiting} />}>
+          A change to this connector waits for a second person, so its actions are off until it is decided.
+        </Notice>
+      ) : null}
       {body}
       <ConnectConfigDialog
         clusterId={clusterId}
@@ -230,6 +271,7 @@ export function ConnectorView() {
         clusterId={clusterId}
         op={op}
         onClose={() => setOp(null)}
+        onHeld={(id) => setWaiting(id)}
         onApplied={(done) => {
           if (done.kind === 'control' && done.action === 'delete') {
             void navigate({ to: `/clusters/${clusterId}/kafka/connect` });

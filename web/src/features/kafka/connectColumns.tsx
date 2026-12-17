@@ -4,7 +4,7 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { ConnectorRow, ConnectorTask } from './connectApi.ts';
-import { firstLine, shownState, stateWord, tasksWords } from './connectWords.ts';
+import { errorWords, shownState, simpleClassName, stateWord, tasksWords } from './connectWords.ts';
 
 export const StateBadge = ({ state, tasksFailed = 0 }: Readonly<{ state: string; tasksFailed?: number }>) => {
   const { word, tone } = shownState({ state, tasksFailed });
@@ -25,6 +25,7 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
       ),
       kind: 'identifier',
       priority: 'essential',
+      min: 30,
     },
     {
       id: 'state',
@@ -42,13 +43,20 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
     {
       id: 'error',
       header: 'Error',
-      accessor: (c) => firstLine(c.error),
+      accessor: (c) => errorWords(c.error),
       kind: 'text',
       priority: 'high',
-      description: 'What the worker reported, first line. Open the connector for the whole trace.',
+      description: 'What the worker reported, without the exception class. Open the connector for the trace.',
     },
     { id: 'type', header: 'Type', accessor: (c) => c.type.toLowerCase(), kind: 'status', priority: 'high' },
-    { id: 'plugin', header: 'Class', accessor: (c) => c.plugin, kind: 'code', priority: 'low' },
+    {
+      id: 'plugin',
+      header: 'Class',
+      accessor: (c) => simpleClassName(c.plugin),
+      cell: (c) => <span title={c.plugin}>{simpleClassName(c.plugin)}</span>,
+      kind: 'code',
+      priority: 'low',
+    },
     { id: 'worker', header: 'Worker', accessor: (c) => c.worker ?? '', kind: 'code', priority: 'low' },
   ];
 }
@@ -66,5 +74,5 @@ export const TASK_COLUMNS: Column<ConnectorTask>[] = [
     priority: 'essential',
   },
   { id: 'worker', header: 'Worker', accessor: (t) => t.worker ?? '', kind: 'code', priority: 'high' },
-  { id: 'error', header: 'Error', accessor: (t) => firstLine(t.trace), kind: 'text', priority: 'essential' },
+  { id: 'error', header: 'Error', accessor: (t) => errorWords(t.trace), kind: 'text', priority: 'essential' },
 ];

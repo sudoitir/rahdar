@@ -1,26 +1,41 @@
-import { Button } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
+
+import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
-import { isDefault, limitWords } from './quotaWords.ts';
+import { capital, isDefault, limitWords } from './quotaWords.ts';
 import { QUOTA_KEYS, type Quota } from './quotasApi.ts';
 
 /** What a quota applies to: a user, a client id, both, or an address. */
 const appliesTo = (q: Quota): string => q.entity.map((p) => p.type.toLowerCase().replace('_', '-')).join(' and ');
 
 /** The quota table's columns: who it is for, then one column per limit Kafka knows, then the change control. */
-export function quotaColumns(gate: GateVerdict | null, onChange: (quota: Quota) => void): Column<Quota>[] {
+export function quotaColumns(
+  gate: GateVerdict | null,
+  onChange: (quota: Quota) => void,
+  waiting: Readonly<Record<string, string>> = {},
+): Column<Quota>[] {
   const limits: Column<Quota>[] = QUOTA_KEYS.map((k, i) => ({
     id: k.key,
     header: k.label,
     accessor: (q) => limitWords(k.key, q.limits[k.key]),
+    description: `In ${k.unit}.`,
     kind: 'code',
     priority: i < 2 ? 'essential' : 'low',
   }));
   return [
-    { id: 'entity', header: 'Applies to', accessor: (q) => q.label, kind: 'identifier', priority: 'essential' },
+    // Wide enough for "user app, client-id reporting": a name in a list is never cut.
+    {
+      id: 'entity',
+      header: 'Applies to',
+      accessor: (q) => capital(q.label),
+      kind: 'identifier',
+      priority: 'essential',
+      min: 32,
+    },
     {
       id: 'kind',
       header: 'Kind',
@@ -38,28 +53,38 @@ export function quotaColumns(gate: GateVerdict | null, onChange: (quota: Quota) 
       priority: 'high',
     },
     ...limits,
-    ...(gate ? [changeColumn(gate, onChange)] : []),
+    ...(gate ? [changeColumn(gate, onChange, waiting)] : []),
   ];
 }
 
-function changeColumn(gate: GateVerdict, onChange: (quota: Quota) => void): Column<Quota> {
+function changeColumn(
+  gate: GateVerdict,
+  onChange: (quota: Quota) => void,
+  waiting: Readonly<Record<string, string>>,
+): Column<Quota> {
   return {
     id: 'change',
     header: 'Change',
-    accessor: () => '',
-    cell: (q) => (
-      <PermissionGate verdict={gate} what={`changing the quota of ${q.label}`}>
-        <Button
-          size="compact-xs"
-          variant="subtle"
-          disabled={gate.kind === 'blocked'}
-          aria-label={`Change the quota of ${q.label}`}
-          onClick={() => onChange(q)}
-        >
-          Change
-        </Button>
-      </PermissionGate>
-    ),
+    accessor: (q) => (waiting[q.label] ? 'Waiting for approval  View request' : 'Change'),
+    cell: (q) =>
+      waiting[q.label] ? (
+        <Group gap="xs" wrap="nowrap">
+          <Text size="xs">Waiting for approval</Text>
+          <HeldRequestLink id={waiting[q.label]} />
+        </Group>
+      ) : (
+        <PermissionGate verdict={gate} what={`changing the quota of ${q.label}`}>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            disabled={gate.kind === 'blocked'}
+            aria-label={`Change the quota of ${q.label}`}
+            onClick={() => onChange(q)}
+          >
+            Change
+          </Button>
+        </PermissionGate>
+      ),
     kind: 'status',
     priority: 'essential',
   };
