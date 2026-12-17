@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { Notifications, notifications } from '@mantine/notifications';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { holding } from '../../test/access.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -68,6 +69,8 @@ function open() {
   );
   return user;
 }
+
+beforeEach(() => server.use(holding('*')));
 
 afterEach(() => act(() => notifications.clean()));
 
@@ -266,5 +269,16 @@ describe('the connection section of a Kafka cluster', () => {
     await user.type(url, 'https://other:8083');
     await user.click(screen.getByRole('button', { name: 'Check connection' }));
     expect(await screen.findByText(/Enter the Connect credential again/)).toBeInTheDocument();
+  });
+
+  it('leaves the Connect endpoint and the rest of the form read-only, with the reason, for someone who cannot change the connection', async () => {
+    kafkaCluster();
+    server.use(holding('cluster:read'));
+    open();
+    const url = await screen.findByRole('textbox', { name: 'Kafka Connect URL' });
+    await waitFor(() => expect(url).toBeDisabled());
+    expect(screen.getByRole('textbox', { name: /Bootstrap servers/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Check connection' })).toBeDisabled();
+    expect(screen.getByText(/Change the connection/)).toBeInTheDocument();
   });
 });

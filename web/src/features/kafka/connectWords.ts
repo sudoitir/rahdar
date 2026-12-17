@@ -20,7 +20,7 @@ export function stateTone(raw: string): 'neutral' | 'info' | 'warning' | 'danger
   const state = stateKey(raw);
   if (state === 'FAILED') return 'danger';
   if (state === 'RUNNING') return 'neutral';
-  if (state === 'PAUSED' || state === 'STOPPED') return 'info';
+  if (state === 'PAUSED' || state === 'STOPPED') return 'neutral';
   return 'warning';
 }
 

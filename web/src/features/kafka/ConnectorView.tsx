@@ -115,14 +115,20 @@ export function ConnectorView() {
           {current.tasksFailed > 0 ? (
             <Button
               size="xs"
-              variant="default"
+              variant="filled"
               disabled={gate.kind === 'blocked'}
               onClick={() => control('restart', { onlyFailed: true })}
             >
               Restart failed tasks
             </Button>
           ) : null}
-          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => control('delete')}>
+          <Button
+            size="xs"
+            variant="default"
+            ms="lg"
+            disabled={gate.kind === 'blocked'}
+            onClick={() => control('delete')}
+          >
             Delete
           </Button>
         </Group>

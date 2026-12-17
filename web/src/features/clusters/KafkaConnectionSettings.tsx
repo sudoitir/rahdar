@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Button, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Button, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { useUnsavedSection } from '../../kernel/shell/SectionNav.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import {
   useCheckConnectionEdit,
   useUpdateConnection,
@@ -37,6 +40,10 @@ export function KafkaConnectionForm({
   cluster,
   stored,
 }: Readonly<{ cluster: ClusterDetail; stored: KafkaConnection }>) {
+  const { can, loading } = useCan();
+  // Changing a connection needs the right to; a reader sees the settings and cannot edit them.
+  const gate = permissionGate(can('cluster:write', cluster.id), 'Change the connection', { loading });
+  const readOnly = gate.kind === 'blocked';
   const check = useCheckConnectionEdit(cluster.id);
   const update = useUpdateConnection(cluster.id);
   const [checkedFor, setCheckedFor] = useState<string | null>(null);
@@ -117,11 +124,18 @@ export function KafkaConnectionForm({
 
   return (
     <form className={classes.settingsForm} noValidate onSubmit={runCheck}>
-      <div className={classes.formGroup}>
-        <TextInput label="Name" {...form.getInputProps('name')} size="sm" />
-        <TextInput label="Description" {...form.getInputProps('description')} size="sm" />
-        <KafkaConnectionFields form={form} editing />
-      </div>
+      {readOnly ? (
+        <Notice tone="info" title="Read-only">
+          {gate.reason}
+        </Notice>
+      ) : null}
+      <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0}>
+        <div className={classes.formGroup}>
+          <TextInput label="Name" {...form.getInputProps('name')} size="sm" />
+          <TextInput label="Description" {...form.getInputProps('description')} size="sm" />
+          <KafkaConnectionFields form={form} editing />
+        </div>
+      </Box>
 
       <div aria-live="polite" className={classes.form}>
         {check.isError ? <ErrorState variant="inline" error={check.error} /> : null}
@@ -135,12 +149,12 @@ export function KafkaConnectionForm({
             {blocked}
           </Text>
         ) : null}
-        <Button type="submit" size="sm" variant="default" loading={check.isPending}>
+        <Button type="submit" size="sm" variant="default" disabled={readOnly} loading={check.isPending}>
           Check connection
         </Button>
         <Button
           size="sm"
-          disabled={!passed}
+          disabled={!passed || readOnly}
           loading={update.isPending && !confirming}
           onClick={() => (credentials ? setConfirming(true) : save())}
         >

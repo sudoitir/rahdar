@@ -32,11 +32,7 @@ export function quotaColumns(gate: GateVerdict | null, onChange: (quota: Quota) 
       id: 'default',
       header: 'Reach',
       accessor: (q) => (isDefault(q.entity) ? 'Default' : 'One entity'),
-      cell: (q) => (
-        <StatusBadge tone={isDefault(q.entity) ? 'info' : 'neutral'}>
-          {isDefault(q.entity) ? 'Default' : 'One entity'}
-        </StatusBadge>
-      ),
+      cell: (q) => <StatusBadge tone="neutral">{isDefault(q.entity) ? 'Default' : 'One entity'}</StatusBadge>,
       kind: 'status',
       badge: true,
       priority: 'high',
