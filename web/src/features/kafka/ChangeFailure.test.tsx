@@ -42,6 +42,24 @@ describe('who refused a change', () => {
       />,
     );
     expect(screen.getByText('Kafka Connect did not apply the change')).toBeInTheDocument();
-    expect(screen.getByText(/connect:8083 answered 409\. Nothing was changed/)).toBeInTheDocument();
+    expect(screen.getByText(/connect:8083 answered 409\./)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing was changed/)).toBeInTheDocument();
+  });
+
+  it('says a Java exception in words, with its short class name second and no package', () => {
+    renderWithProviders(
+      <ChangeFailure
+        error={error(502, {
+          type: 'about:blank',
+          system: 'kafka-broker',
+          detail:
+            'org.apache.kafka.common.errors.SecurityDisabledException: No Authorizer is configured on the broker.',
+        })}
+        sentTo="The Kafka cluster"
+      />,
+    );
+    expect(screen.getByText(/The cluster has no authorizer\./)).toBeInTheDocument();
+    expect(screen.getByText('SecurityDisabledException')).toBeInTheDocument();
+    expect(screen.queryByText(/org\.apache/)).not.toBeInTheDocument();
   });
 });

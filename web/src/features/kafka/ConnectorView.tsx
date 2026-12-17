@@ -23,7 +23,7 @@ import { ConnectReview, verbOf } from './ConnectReview.tsx';
 import { TASK_COLUMNS } from './connectColumns.tsx';
 import { StateBadge } from './StateBadge.tsx';
 import { errorWords, stateKey, stateWord, tasksWords } from './connectWords.ts';
-import { useConnector, type ConnectorOp, type ConnectorSetting, type ConnectorTask } from './connectApi.ts';
+import { useConnector, type ConnectorDetail, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
 
 const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
   { id: 'key', header: 'Setting', accessor: (s) => s.key, kind: 'status', priority: 'essential', wrap: 'separators' },
@@ -39,6 +39,27 @@ const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
     wrap: 'separators',
   },
 ];
+
+/**
+ * What the connector, as the page now has it, still lacks of what the last action asked: a failed task after a restart or
+ * resume, a connector not paused after a pause. Null when it is as asked, so the notice goes away on its own.
+ */
+function unsettledAfter(op: ConnectorOp, c: ConnectorDetail): { title: string; lines: string[] } | null {
+  if (op.kind !== 'control') return null;
+  if (op.action === 'pause') {
+    return stateKey(c.state) === 'PAUSED'
+      ? null
+      : { title: `Paused ${c.name}, but it is ${stateWord(c.state).toLowerCase()}`, lines: [] };
+  }
+  if (op.action !== 'restart' && op.action !== 'resume') return null;
+  const failed = c.tasks.filter((t) => stateKey(t.state) === 'FAILED');
+  if (failed.length === 0 && stateKey(c.state) !== 'FAILED') return null;
+  const running = c.tasks.filter((t) => stateKey(t.state) === 'RUNNING').length;
+  return {
+    title: `${verbOf(op).past} ${running} of ${c.tasks.length} tasks`,
+    lines: failed.map((t) => `Task ${t.id}: ${t.trace ? errorWords(t.trace) : 'Failed'}`),
+  };
+}
 
 /** The topics the connector reports; when it reports none, the ones its settings name, said to be from there. */
 function topicsOf(c: { topics: string[]; config: { key: string; value?: string | null }[] }): {
@@ -105,11 +126,13 @@ export function ConnectorView() {
   const gate = featureGate(manage, can('connector:write', clusterId), 'Change Kafka Connect connectors', { loading });
   const [editing, setEditing] = useState(false);
   const [op, setOp] = useState<ConnectorOp | null>(null);
-  // What the last action left the connector as, when that is not what was asked: on the page, where the tasks are.
-  const [outcome, setOutcome] = useState<{ title: string; notes: string[]; tasks: ConnectorTask[] } | null>(null);
+  // The action that last ran: whether it left the connector as asked is read from the connector as the page now has it
+  // (the apply refetches it), never from the apply's own answer, so the notice cannot disagree with the page.
+  const [lastOp, setLastOp] = useState<ConnectorOp | null>(null);
   // The id of a change held for approval: the actions wait for it rather than invite a second submit.
   const [waiting, setWaiting] = useState<string | null>(null);
   const current = detail.data;
+  const unsettled = lastOp && current ? unsettledAfter(lastOp, current) : null;
   const control = (action: 'pause' | 'resume' | 'restart' | 'delete', extra: { onlyFailed?: boolean } = {}) =>
     setOp({ kind: 'control', name, action, includeTasks: true, ...extra });
 
@@ -261,18 +284,12 @@ export function ConnectorView() {
         }
         actions={actions}
       />
-      {outcome ? (
-        <Notice tone="warning" title={outcome.title}>
+      {unsettled && lastOp ? (
+        <Notice tone="warning" title={unsettled.title}>
           <Stack gap="xxs">
-            {outcome.notes.map((n) => (
-              <Text key={n} size="sm">
-                {n}
-              </Text>
-            ))}
-            {outcome.tasks.map((t) => (
-              <Text key={t.id} size="sm">
-                Task {t.id}: {stateWord(t.state)}
-                {t.trace ? ` (${errorWords(t.trace)})` : ''}
+            {unsettled.lines.map((line) => (
+              <Text key={line} size="sm">
+                {line}
               </Text>
             ))}
           </Stack>
@@ -299,15 +316,8 @@ export function ConnectorView() {
         op={op}
         onClose={() => setOp(null)}
         onHeld={(id) => setWaiting(id)}
-        onApplied={(done, result) => {
-          if (result.outcome === 'partial') {
-            const tasks = result.result?.tasks ?? [];
-            setOutcome({
-              title: `${verbOf(done).past} ${name}, but it is not as asked`,
-              notes: result.notes,
-              tasks,
-            });
-          } else setOutcome(null);
+        onApplied={(done) => {
+          setLastOp(done);
           if (done.kind === 'control' && done.action === 'delete') {
             void navigate({ to: `/clusters/${clusterId}/kafka/connect` });
           }

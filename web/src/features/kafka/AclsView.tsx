@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { ChangeFailure } from './ChangeFailure.tsx';
+import { CauseText, causeOf } from './causeWords.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
@@ -52,7 +53,18 @@ const RESULT_COLUMNS: Column<BindingResult>[] = [
   },
   { id: 'what', header: 'ACL', accessor: (b) => words(b.acl), kind: 'text', priority: 'essential', wrap: true },
   { id: 'outcome', header: 'Result', accessor: (b) => OUTCOME_WORDS[b.outcome], kind: 'status', priority: 'essential' },
-  { id: 'cause', header: 'Why', accessor: (b) => b.cause ?? '', kind: 'text', priority: 'essential', wrap: true },
+  {
+    id: 'cause',
+    header: 'Why',
+    accessor: (b) => (b.outcome === 'failed' ? `Kafka refused: ${causeOf(b.cause ?? '').plain}` : ''),
+    cell: (b) => {
+      if (b.outcome === 'not-attempted') return 'Not run: an earlier change was refused.';
+      return b.outcome === 'failed' ? <CauseText raw={b.cause ?? 'No reason given.'} prefix="Kafka refused:" /> : '';
+    },
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
 ];
 
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
@@ -562,6 +574,7 @@ export function AclsView() {
         reviewAgain={aclBlocked ? () => reviewLeft(null) : undefined}
         pending={applyAcls.isPending}
         onConfirm={run}
+        resultOnly
         result={
           partial ? (
             <Stack gap="sm">

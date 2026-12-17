@@ -186,11 +186,14 @@ describe('one connector', () => {
     await within(dialog).findByText(/Stops processing on orders-sink/);
     await holdButton(within(dialog).getByRole('button', { name: 'Restart connector orders-sink' }));
     await waitFor(() => expect(partial).toHaveBeenCalled());
-    expect(partial.mock.calls[0][0]).toMatchObject({ action: { past: 'Restarted' }, next: 'Task 0 is still failed.' });
+    expect(partial.mock.calls[0][0]).toMatchObject({
+      action: { past: 'Restarted' },
+      next: 'The connector page lists what is still failed.',
+    });
     expect(succeeded).not.toHaveBeenCalled();
-    // The page says it too, per task, so the toast does not stand alone.
-    expect(await screen.findByText('Restarted orders-sink, but it is not as asked')).toBeInTheDocument();
-    expect(screen.getByText(/Task 0: Failed/)).toBeInTheDocument();
+    // The page says what is still failed, read from the connector as the page has it, one line a task.
+    expect(await screen.findByText('Restarted 1 of 2 tasks')).toBeInTheDocument();
+    expect(screen.getByText(/^Task 1:/)).toBeInTheDocument();
   });
 
   it('sends only what changed when settings are edited, and never a secret that was not retyped', async () => {

@@ -194,7 +194,7 @@ describe('the ACLs', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
     expect(await within(dialog).findByText('Applied 0 of 1 ACL changes')).toBeInTheDocument();
-    expect(within(dialog).getByText('Not authorized.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Kafka refused: Not authorized\./)).toBeInTheDocument();
     expect(within(dialog).getByText('Failed')).toBeInTheDocument();
   });
 

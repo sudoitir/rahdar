@@ -179,7 +179,7 @@ export function ConnectReview({
             notify.partial({
               action: verbOf(op),
               subject: tasks.length > 0 ? `${back} of ${tasks.length} tasks of ${subjectOf(op)}` : subjectOf(op),
-              next: outcome.notes.join(' '),
+              next: 'The connector page lists what is still failed.',
             });
           } else notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
           close();

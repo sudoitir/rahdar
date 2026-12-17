@@ -23,10 +23,9 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { QuotaEditDialog } from './QuotaEditDialog.tsx';
 import { quotaColumns } from './quotaColumns.tsx';
-import { capital, columnUnit, inUnit, isByteRate, isDefault, limitWords } from './quotaWords.ts';
+import { capital, isDefault, limitWords } from './quotaWords.ts';
 import {
   keyLabel,
-  QUOTA_KEYS,
   useApplyQuota,
   usePreviewQuota,
   useQuotas,
@@ -44,25 +43,19 @@ const TYPES = [
   { value: 'ip', label: 'Addresses' },
 ];
 
-/** A limit in the unit its grid column reads in, so the review and the grid say 10240 KiB/s the same way. */
-const inColumn = (unitOf: (key: string) => string | null, key: string, value: number | null | undefined): string => {
-  const unit = unitOf(key);
-  return unit && typeof value === 'number' ? `${inUnit(value, unit)} ${unit}` : limitWords(key, value);
-};
-
-const changeColumns = (unitOf: (key: string) => string | null): Column<QuotaPreview['changes'][number]>[] => [
+const CHANGE_COLUMNS: Column<QuotaPreview['changes'][number]>[] = [
   { id: 'key', header: 'Limit', accessor: (c) => keyLabel(c.key), kind: 'identifier', priority: 'essential' },
   {
     id: 'before',
     header: 'Before',
-    accessor: (c) => inColumn(unitOf, c.key, c.before),
+    accessor: (c) => limitWords(c.key, c.before),
     kind: 'code',
     priority: 'essential',
   },
   {
     id: 'after',
     header: 'After',
-    accessor: (c) => inColumn(unitOf, c.key, c.after),
+    accessor: (c) => limitWords(c.key, c.after),
     kind: 'code',
     priority: 'essential',
   },
@@ -77,7 +70,7 @@ const changeColumns = (unitOf: (key: string) => string | null): Column<QuotaPrev
   },
 ];
 
-const baseAffectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPreview['affected'][number]>[] => [
+const baseAffectedColumns = (): Column<QuotaPreview['affected'][number]>[] => [
   {
     id: 'label',
     header: 'Entity',
@@ -89,14 +82,14 @@ const baseAffectedColumns = (unitOf: (key: string) => string | null): Column<Quo
   {
     id: 'before',
     header: 'Before',
-    accessor: (a) => inColumn(unitOf, a.key, a.before),
+    accessor: (a) => limitWords(a.key, a.before),
     kind: 'code',
     priority: 'essential',
   },
   {
     id: 'after',
     header: 'After',
-    accessor: (a) => inColumn(unitOf, a.key, a.after),
+    accessor: (a) => limitWords(a.key, a.after),
     kind: 'code',
     priority: 'essential',
   },
@@ -112,11 +105,8 @@ const baseAffectedColumns = (unitOf: (key: string) => string | null): Column<Quo
 ];
 
 /** The affected entities, with the limit named only when the change touches more than one: with one, the line above says it. */
-function affectedColumns(
-  unitOf: (key: string) => string | null,
-  showLimit: boolean,
-): Column<QuotaPreview['affected'][number]>[] {
-  const columns = baseAffectedColumns(unitOf);
+function affectedColumns(showLimit: boolean): Column<QuotaPreview['affected'][number]>[] {
+  const columns = baseAffectedColumns();
   if (showLimit) {
     columns.splice(1, 0, {
       id: 'key',
@@ -204,15 +194,8 @@ export function QuotasView() {
   const needle = (search.name ?? '').trim().toLowerCase();
   const rows = (quotas.data?.items ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
   const filtered = Boolean(search.type || search.name);
-  const unitOf = useMemo(() => {
-    const units = new Map<string, string | null>(
-      QUOTA_KEYS.map((k) => [k.key, isByteRate(k.key) ? columnUnit(rows.map((q) => q.limits[k.key])) : null]),
-    );
-    return (key: string) => units.get(key) ?? null;
-  }, [rows]);
-  const reviewChangeColumns = useMemo(() => changeColumns(unitOf), [unitOf]);
   const manyLimits = new Set(reviewed?.affected.map((a) => a.key)).size > 1;
-  const reviewAffectedColumns = useMemo(() => affectedColumns(unitOf, manyLimits), [unitOf, manyLimits]);
+  const reviewAffectedColumns = useMemo(() => affectedColumns(manyLimits), [manyLimits]);
   const columns = useMemo(
     () => quotaColumns(gate, (quota) => setEditing({ quota }), waiting, rows),
     [gate, waiting, rows],
@@ -392,7 +375,7 @@ export function QuotasView() {
               stickyHeader={false}
               label="Limits to change"
               storageKey="kafka.quotas.review"
-              columns={reviewChangeColumns}
+              columns={CHANGE_COLUMNS}
               data={reviewed?.changes ?? []}
               rowKey={(c) => c.key}
               height={{ maxRows: 8 }}

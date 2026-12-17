@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { CauseText } from './causeWords.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import type { ApiError } from '../../kernel/api/request.ts';
 
@@ -40,8 +41,10 @@ export function ChangeFailure({
   return (
     <div ref={ref}>
       <Notice tone="danger" title={`${who} did not apply the change`}>
-        {error.message}
-        {nothingRan ? ' Nothing was changed. Review again before trying it.' : ''}
+        <div>
+          <CauseText raw={error.message} />
+        </div>
+        {nothingRan ? <div>Nothing was changed. Review again before trying it.</div> : null}
       </Notice>
     </div>
   );

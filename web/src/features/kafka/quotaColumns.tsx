@@ -36,7 +36,8 @@ export function quotaColumns(
     return {
       id: k.key,
       header: k.label,
-      short: `${k.short} (${unit ?? PLAIN_UNIT[k.key] ?? ''})`.replace(' ()', ''),
+      // An empty grid names the unit its rates will read in, so the header does not change when rows arrive.
+      short: `${k.short} (${isByteRate(k.key) ? (unit ?? 'MiB/s') : PLAIN_UNIT[k.key]})`,
       accessor: (q: Quota) => (unit ? columnCell(q.limits[k.key], unit) : plainCell(q.limits[k.key])),
       // Wide enough for its own header with the unit: "Producer (KiB/s)" is never cut, at 200% zoom too.
       min: 18,
@@ -103,6 +104,7 @@ function changeColumn(
       ),
     kind: 'status',
     priority: 'essential',
-    min: 9,
+    // "Change" and, on a row the reader may not change, its "Why?" beside it.
+    min: gate.kind === 'blocked' ? 18 : 9,
   };
 }
