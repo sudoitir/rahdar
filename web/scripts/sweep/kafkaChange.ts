@@ -1,0 +1,445 @@
+/**
+ * Client quotas, Kafka Connect and the Connect endpoint of a Kafka cluster, for the screenshot sweep (change 122).
+ *
+ * They run against the Kafka cluster "events" that `scripts/qa-seed.sh` registers with the stack's Connect worker
+ * (compose.qa-connect.yaml): quotas for user app, client id loader, both, the default for users and one address; four
+ * connectors, qa-orders-sink (a secret), qa-audit-source, qa-hostname-paused and qa-payments-sink-failing (its task
+ * fails at once). `:kafka` is that cluster's id.
+ *
+ * A change is never applied for real: a scene that reaches the hold answers the apply itself (-stub), so one capture
+ * never changes what the next one reads. A state a live stack cannot hold (a Connect worker that does not answer, a
+ * broker with no quota API) is the API's own answer put in place of the live one, and the id says so.
+ */
+import type { Page } from '@playwright/test';
+
+import type { RouteSpec, Scene } from './routes.ts';
+import { dialogOf, held, holdConfirm, NO_MATCH, press, settle, stubCall } from './kafka.ts';
+
+const kafka = (rest: string) => `/clusters/:kafka/${rest}`;
+const clusterIdOf = (page: Page) => new URL(page.url()).pathname.split('/')[2];
+
+/** Fetches the real answer to GETs of a path and changes it, then reloads so the page asks again. */
+async function patchGet(page: Page, path: RegExp, patch: (body: Record<string, unknown>) => unknown) {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && path.test(url.pathname),
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      return route.fulfill({ response, json: patch((await response.json()) as Record<string, unknown>) });
+    },
+  );
+  await page.reload();
+  await settle(page);
+}
+
+/** The cluster's ledger with these features not available, each with its reason and the way to turn it on. */
+async function withUnavailable(
+  page: Page,
+  features: { id: string; label: string; reason: string; remedy: string | null }[],
+) {
+  await patchGet(page, new RegExp(`^/api/v1/clusters/${clusterIdOf(page)}$`), (body) => {
+    const ledger = body.features as { entries: Record<string, unknown>[] };
+    const ids = new Set(features.map((f) => f.id));
+    return {
+      ...body,
+      features: {
+        ...ledger,
+        entries: [
+          ...ledger.entries.filter((e) => !ids.has(e.id as string)),
+          ...features.map((f) => ({
+            id: f.id,
+            label: f.label,
+            group: 'configuration',
+            access: 'READ',
+            state: 'UNAVAILABLE',
+            reason: f.reason,
+            remedy: f.remedy,
+            nodes: [],
+          })),
+        ],
+      },
+    };
+  });
+}
+
+const QUOTAS_OFF = [
+  {
+    id: 'kafka.quotas',
+    label: 'Client quotas',
+    reason: 'This broker does not serve the client quota APIs (DescribeClientQuotas, AlterClientQuotas).',
+    remedy: 'Upgrade the brokers to Apache Kafka 2.6 or later.',
+  },
+  {
+    id: 'kafka.quotas.manage',
+    label: 'Change client quotas',
+    reason: 'This broker does not serve the client quota APIs (DescribeClientQuotas, AlterClientQuotas).',
+    remedy: 'Upgrade the brokers to Apache Kafka 2.6 or later.',
+  },
+];
+const CONNECT_OFF = [
+  {
+    id: 'kafka.connectors',
+    label: 'Kafka Connect connectors',
+    reason: 'No Kafka Connect endpoint is registered for this cluster.',
+    remedy: 'Add the URL of a Connect worker in the cluster connection settings.',
+  },
+  {
+    id: 'kafka.connectors.manage',
+    label: 'Change Kafka Connect connectors',
+    reason: 'No Kafka Connect endpoint is registered for this cluster.',
+    remedy: 'Add the URL of a Connect worker in the cluster connection settings.',
+  },
+];
+const AUTHORIZER_OFF = [
+  {
+    id: 'kafka.acls',
+    label: 'Access rules (ACLs)',
+    reason: 'The cluster runs without an authorizer.',
+    remedy:
+      'Set authorizer.class.name on the brokers, for example org.apache.kafka.metadata.authorizer.StandardAuthorizer.',
+  },
+];
+
+const STALE = { type: 'about:blank', title: 'Stale', status: 412, detail: 'The quotas changed since this review.' };
+
+/** The Change button of one quota, by its exact label ("user app" is also the start of another quota's). */
+const quotaButton = (page: Page, label: string) =>
+  page.getByRole('button', { name: `Change the quota of ${label}`, exact: true });
+
+/** Opens a quota's edit dialog, sets one limit and asks for the review. */
+async function reviewQuota(page: Page, quota: string, limit: string, value: string) {
+  await quotaButton(page, quota).click();
+  const dialog = dialogOf(page);
+  const field = dialog.getByRole('textbox', { name: new RegExp(`^${limit}`) });
+  await field.fill(value);
+  await press(page, 'Review change');
+  await dialogOf(page).getByRole('button', { name: 'Apply the change' }).waitFor();
+  await page.waitForTimeout(800);
+}
+
+const QUOTA_SCENES: Scene[] = [
+  { id: 'new-quota-dialog', act: (page) => press(page, 'New quota') },
+  {
+    id: 'edit-dialog',
+    act: async (page) => {
+      await quotaButton(page, 'user app').click();
+      await dialogOf(page).waitFor();
+    },
+  },
+  {
+    id: 'edit-invalid',
+    act: async (page) => {
+      await quotaButton(page, 'user app').click();
+      await dialogOf(page)
+        .getByRole('textbox', { name: /^Producer byte rate/ })
+        .fill('fast');
+      await press(page, 'Review change');
+      await page.waitForTimeout(400);
+    },
+  },
+  { id: 'review-lowering', act: (page) => reviewQuota(page, 'user app', 'Producer byte rate', '524288') },
+  { id: 'review-removal', act: (page) => reviewQuota(page, 'user app', 'Producer byte rate', '') },
+  {
+    id: 'review-default-no-count',
+    act: (page) => reviewQuota(page, 'default user', 'Producer byte rate', '1000000'),
+  },
+  {
+    id: 'review-raising',
+    act: (page) => reviewQuota(page, 'user app', 'Consumer byte rate', '4194304'),
+  },
+  {
+    id: 'stale-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 412, STALE);
+      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await holdConfirm(page, 'Apply the change');
+    },
+    expectedStatus: [412],
+  },
+  {
+    id: 'held-stub',
+    act: async (page) => {
+      const h = held('Change the quota of user app');
+      await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, h.status, h.json, h.headers);
+      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await holdConfirm(page, 'Apply the change');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'unavailable-stub',
+    act: (page) => withUnavailable(page, QUOTAS_OFF),
+  },
+];
+
+const CONNECT_SCENES: Scene[] = [
+  {
+    id: 'unreachable-stub',
+    act: (page) =>
+      patchGet(page, /\/kafka\/connect\/connectors$/, (body) => ({
+        ...body,
+        reachable: false,
+        reason: 'Connection refused: connect:8083.',
+        lastSeenAt: new Date(Date.now() - 3_600_000).toISOString(),
+        items: [],
+        shown: 0,
+      })),
+  },
+  {
+    id: 'never-reached-stub',
+    act: (page) =>
+      patchGet(page, /\/kafka\/connect\/connectors$/, (body) => ({
+        ...body,
+        reachable: false,
+        reason: null,
+        lastSeenAt: null,
+        items: [],
+        shown: 0,
+      })),
+  },
+  {
+    id: 'truncated-stub',
+    act: (page) => patchGet(page, /\/kafka\/connect\/connectors$/, (body) => ({ ...body, truncated: true })),
+  },
+  { id: 'new-connector-dialog', act: (page) => press(page, 'New connector') },
+  {
+    id: 'create-review',
+    act: async (page) => {
+      await press(page, 'New connector');
+      const dialog = dialogOf(page);
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('qa-new-sink');
+      await dialog.getByLabel('Connector class').click();
+      await page
+        .getByRole('option', { name: /FileStreamSinkConnector/ })
+        .first()
+        .click();
+      await dialog.getByRole('button', { name: 'Add a setting' }).click();
+      await dialog.getByRole('textbox', { name: 'Setting', exact: true }).last().fill('topics');
+      await dialog.getByLabel('Value of topics').fill('orders');
+      await dialog.getByRole('button', { name: 'Add a setting' }).click();
+      await dialog.getByRole('textbox', { name: 'Setting', exact: true }).last().fill('connection.password');
+      await dialog.getByLabel('Value of connection.password').fill('hunter2');
+      await press(page, 'Review change');
+      await dialogOf(page).getByRole('button', { name: 'Create connector qa-new-sink' }).waitFor();
+      await page.waitForTimeout(800);
+    },
+  },
+  {
+    id: 'unavailable-stub',
+    act: (page) => withUnavailable(page, CONNECT_OFF),
+  },
+];
+
+/** Opens the review of a control action on a connector's page. */
+const control =
+  (button: string, review: string): Scene['act'] =>
+  async (page) => {
+    await press(page, button);
+    await dialogOf(page).getByRole('button', { name: review }).waitFor();
+    await page.waitForTimeout(800);
+  };
+
+const CONNECTOR_SCENES: Scene[] = [
+  {
+    id: 'edit-dialog',
+    act: async (page) => {
+      await press(page, 'Edit settings');
+      await dialogOf(page).waitFor();
+    },
+  },
+  {
+    id: 'edit-review',
+    act: async (page) => {
+      await press(page, 'Edit settings');
+      await dialogOf(page).getByLabel('Value of file').fill('/tmp/qa-renamed.out');
+      await press(page, 'Review change');
+      await dialogOf(page)
+        .getByRole('button', { name: /^Change the settings of/ })
+        .waitFor();
+      await page.waitForTimeout(800);
+    },
+  },
+  { id: 'pause-review', act: control('Pause', 'Pause connector qa-orders-sink') },
+  { id: 'restart-review', act: control('Restart', 'Restart connector qa-orders-sink') },
+  { id: 'delete-review', act: control('Delete', 'Delete connector qa-orders-sink') },
+  {
+    id: 'pause-held-stub',
+    act: async (page) => {
+      const h = held('Pause connector qa-orders-sink');
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, h.status, h.json, h.headers);
+      await control('Pause', 'Pause connector qa-orders-sink')(page);
+      await holdConfirm(page, 'Pause connector qa-orders-sink');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'pause-stale-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 412, STALE);
+      await control('Pause', 'Pause connector qa-orders-sink')(page);
+      await holdConfirm(page, 'Pause connector qa-orders-sink');
+    },
+    expectedStatus: [412],
+  },
+  {
+    id: 'unavailable-stub',
+    act: (page) => withUnavailable(page, CONNECT_OFF),
+  },
+];
+
+const FAILING_SCENES: Scene[] = [
+  {
+    id: 'restart-failed-review',
+    act: control('Restart failed tasks', 'Restart the failed tasks of qa-payments-sink-failing'),
+  },
+  { id: 'delete-review', act: control('Delete', 'Delete connector qa-payments-sink-failing') },
+];
+
+const PAUSED_SCENES: Scene[] = [{ id: 'resume-review', act: control('Resume', 'Resume connector qa-hostname-paused') }];
+
+const ACL_SCENES: Scene[] = [
+  {
+    // An add-only change is held too.
+    id: 'add-only-hold',
+    act: async (page) => {
+      await press(page, 'Add an ACL');
+      const dialog = dialogOf(page);
+      await dialog.getByRole('textbox', { name: 'Principal' }).fill('User:qa-sweep');
+      await dialog.getByRole('textbox', { name: 'Resource name' }).fill('orders');
+      await press(page, 'Add to the changes');
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await page.waitForTimeout(800);
+    },
+  },
+  {
+    id: 'stale-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 412, STALE);
+      await page
+        .getByRole('button', { name: /^Remove Allow User:billing-service/ })
+        .first()
+        .click();
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await holdConfirm(page, 'Apply 1 change');
+    },
+    expectedStatus: [412],
+  },
+  {
+    id: 'held-stub',
+    act: async (page) => {
+      const h = held('Change ACLs');
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, h.status, h.json, h.headers);
+      await page
+        .getByRole('button', { name: /^Remove Allow User:billing-service/ })
+        .first()
+        .click();
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await holdConfirm(page, 'Apply 1 change');
+      await page.waitForTimeout(500);
+    },
+  },
+  { id: 'no-authorizer-stub', act: (page) => withUnavailable(page, AUTHORIZER_OFF) },
+];
+
+const FEATURES_SCENES: Scene[] = [
+  {
+    // What a cluster without a quota API, a Connect endpoint or an authorizer lists, with the reason and the remedy.
+    id: 'unavailable-stub',
+    act: (page) => withUnavailable(page, [...QUOTAS_OFF, ...CONNECT_OFF, ...AUTHORIZER_OFF]),
+  },
+];
+
+const SETTINGS_SCENES: Scene[] = [
+  {
+    id: 'connect-fields',
+    act: async (page) => {
+      await page.getByRole('textbox', { name: 'Kafka Connect URL' }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: 'connect-url-invalid',
+    act: async (page) => {
+      const url = page.getByRole('textbox', { name: 'Kafka Connect URL' });
+      await url.fill('ftp://connect');
+      await press(page, 'Check connection');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'connect-removed',
+    act: async (page) => {
+      await press(page, 'Remove the Connect endpoint');
+      await page.waitForTimeout(300);
+    },
+  },
+];
+
+export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
+  {
+    area: 'kafka-change',
+    id: 'acls-change',
+    path: kafka('kafka/acls'),
+    scenes: ACL_SCENES,
+    forbidden: true,
+  },
+  {
+    area: 'kafka-change',
+    id: 'quotas',
+    path: kafka('kafka/quotas'),
+    data: [{ path: kafka('kafka/quotas'), empty: { items: [], truncated: false } }],
+    filter: '?name=' + NO_MATCH,
+    forbidden: true,
+    scenes: QUOTA_SCENES,
+  },
+  {
+    area: 'kafka-change',
+    id: 'connect',
+    path: kafka('kafka/connect'),
+    data: [
+      {
+        path: kafka('kafka/connect/connectors'),
+        empty: { reachable: true, reason: null, lastSeenAt: null, items: [], truncated: false, shown: 0 },
+      },
+    ],
+    filter: '?q=' + NO_MATCH,
+    forbidden: true,
+    scenes: CONNECT_SCENES,
+  },
+  {
+    area: 'kafka-change',
+    id: 'connector-sink',
+    path: kafka('kafka/connect/qa-orders-sink'),
+    forbidden: true,
+    scenes: CONNECTOR_SCENES,
+  },
+  {
+    area: 'kafka-change',
+    id: 'connector-failing',
+    path: kafka('kafka/connect/qa-payments-sink-failing'),
+    scenes: FAILING_SCENES,
+  },
+  {
+    area: 'kafka-change',
+    id: 'connector-paused',
+    path: kafka('kafka/connect/qa-hostname-paused'),
+    scenes: PAUSED_SCENES,
+  },
+  {
+    area: 'kafka-change',
+    id: 'supported-features',
+    path: kafka('settings?tab=supported-features'),
+    scenes: FEATURES_SCENES,
+  },
+  {
+    area: 'kafka-change',
+    id: 'connection-connect',
+    path: kafka('settings?tab=clusters-connection'),
+    forbidden: true,
+    scenes: SETTINGS_SCENES,
+  },
+];

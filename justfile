@@ -135,6 +135,8 @@ qa-up name port demo="": mounts
     files+=(-f deploy/compose/dev/compose.isolated.yaml)
     # A schema registry beside the stack's Kafka, so the registry screens have something to show.
     files+=(-f deploy/compose/dev/compose.qa-registry.yaml)
+    # A Kafka Connect worker too, for the connector screens.
+    files+=(-f deploy/compose/dev/compose.qa-connect.yaml)
     [ -z "{{demo}}" ] || files+=(-f deploy/compose/dev/compose.isolated-demo.yaml)
     # QA_JAR runs a jar built on the host in the released runtime image, instead of building the image.
     # QA_NO_BUILD reuses the image an earlier run built (compose still builds it when there is none).

@@ -37,6 +37,10 @@ kafka_register() {
   if grep -qx apicurio <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
     registry=', "registryKind": "confluent", "registryUrl": "http://apicurio:8080/apis/ccompat/v7"'
   fi
+  # A Connect worker when the stack has one (compose.qa-connect.yaml): the Connectors screens need its endpoint.
+  if grep -qx connect <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
+    registry="$registry, \"connectUrl\": \"http://connect:8083\""
+  fi
   kafka_cluster=$(register_cluster events "{
     \"system\": \"kafka\",
     \"name\": \"events\",
@@ -44,6 +48,10 @@ kafka_register() {
     \"connection\": {\"system\": \"kafka\", \"bootstrapServers\": $servers, \"securityProtocol\": \"PLAINTEXT\"$registry}
   }") || return 1
   echo "registered: $kafka_cluster"
+}
+
+kafka_quota() { # kafka-configs.sh arguments after the bootstrap server
+  kafka kafka-configs.sh --bootstrap-server "$KAFKA_BOOTSTRAP" --alter "$@" >/dev/null 2>&1 || echo "  quota not set: $*" >&2
 }
 
 kafka_produce() { # topic records throughput
@@ -95,6 +103,14 @@ kafka_seed_data() {
     --operation Write --topic orders >/dev/null 2>&1 || true
   kafka kafka-acls.sh --bootstrap-server "$KAFKA_BOOTSTRAP" --add --deny-principal User:contractor \
     --operation Write --topic payments >/dev/null 2>&1 || true
+
+  # Client quotas: one user, one client id, a user with a client id, the default for users, and an address.
+  kafka_quota --entity-type users --entity-name app --add-config 'producer_byte_rate=1048576,consumer_byte_rate=2097152'
+  kafka_quota --entity-type clients --entity-name loader --add-config 'producer_byte_rate=524288,request_percentage=25'
+  kafka_quota --entity-type users --entity-name app --entity-type clients --entity-name reporting \
+    --add-config 'consumer_byte_rate=262144'
+  kafka_quota --entity-type users --entity-default --add-config 'producer_byte_rate=10485760'
+  kafka_quota --entity-type ips --entity-name 10.1.2.3 --add-config 'connection_creation_rate=20'
 
   say "producing Kafka records, keyed state and tombstones"
   kafka_produce orders 3000 600
@@ -210,5 +226,68 @@ kafka_seed_schemas() {
   if [ -n "$etag" ]; then
     api PUT "$base/bindings" -d "{\"topic\":\"orders\",\"side\":\"value\",\"serde\":\"avro\",\"etag\":\"$etag\"}" >/dev/null \
       || echo "  no binding for orders" >&2
+  fi
+}
+
+
+# Connectors, for the Connect screens: a running sink with a secret, a running source, a paused source and a sink whose
+# task fails at once. Created through Rahdar's own API, a preview first and then the apply with its etag, as the screen
+# does. A stack with no Connect worker seeds nothing and says so.
+kafka_seed_connect() {
+  local cluster base
+  cluster=$(find_id /clusters name events)
+  base="/clusters/$cluster/kafka/connect/connectors"
+  if [ -z "$cluster" ] || ! grep -qx connect <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
+    echo "  the stack has no Connect worker: no connectors to seed" >&2
+    return 0
+  fi
+  say "creating connectors"
+  # Connect takes a while to answer after its container is up.
+  local _
+  for _ in $(seq 1 30); do
+    api GET "$base" | grep -q '"reachable":true' && break
+    sleep 4
+  done
+
+  # connector NAME CLASS KEY=VALUE…
+  connector() {
+    local name=$1 class=$2 etag body
+    shift 2
+    body=$(python3 - "$name" "$class" "$@" <<'PY'
+import json, sys
+name, cls, *pairs = sys.argv[1:]
+config = {"connector.class": cls}
+for pair in pairs:
+    key, _, value = pair.partition("=")
+    config[key] = value
+print(json.dumps({"name": name, "config": config}))
+PY
+)
+    etag=$(printf '%s' "$body" | api POST "$base:preview" -d @- | python3 -c 'import json,sys; print(json.load(sys.stdin)["etag"])' 2>/dev/null)
+    if [ -z "$etag" ]; then
+      echo "  connector $name: no preview, nothing created" >&2
+      return 0
+    fi
+    if printf '%s' "$body" | python3 -c 'import json,sys; b=json.load(sys.stdin); b["etag"]=sys.argv[1]; print(json.dumps(b))' "$etag" \
+      | api POST "$base:apply" -d @- -o /dev/null -w '%{http_code}' | grep -q '^2'; then
+      echo "  connector $name"
+    else
+      echo "  connector $name: the apply was refused" >&2
+    fi
+  }
+
+  local file=org.apache.kafka.connect.file
+  connector qa-orders-sink "$file.FileStreamSinkConnector" topics=orders file=/tmp/orders.out tasks.max=1 \
+    connection.password=qa-secret-value
+  connector qa-audit-source "$file.FileStreamSourceConnector" topic=audit-log file=/etc/hostname tasks.max=1
+  connector qa-hostname-paused "$file.FileStreamSourceConnector" topic=inventory file=/etc/hostname tasks.max=1
+  connector qa-payments-sink-failing "$file.FileStreamSinkConnector" topics=payments file=/proc/qa/no/such/dir/out tasks.max=1
+
+  # One connector paused, so the list shows a state that is neither running nor failed.
+  local etag
+  etag=$(api POST "$base/qa-hostname-paused:preview" -d '{"action":"pause","includeTasks":true}' \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["etag"])' 2>/dev/null) || etag=''
+  if [ -n "$etag" ]; then
+    api POST "$base/qa-hostname-paused:apply" -d "{\"action\":\"pause\",\"includeTasks\":true,\"etag\":\"$etag\"}" -o /dev/null || true
   fi
 }

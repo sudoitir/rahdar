@@ -279,6 +279,7 @@ if [ -n "${COMPOSE:-}" ]; then
   fi
   kafka_seed_long
   kafka_seed_schemas
+  kafka_seed_connect
   # The read-only account reads the Kafka cluster too: its forbidden captures are a refusal inside the cluster, not a
   # cluster that does not exist for it.
   api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name events)\"}" -o /dev/null || true
