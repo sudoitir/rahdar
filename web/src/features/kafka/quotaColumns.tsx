@@ -1,13 +1,15 @@
-import { Button, Group, Text } from '@mantine/core';
-
-import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
+import { Button, Text } from '@mantine/core';
 
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
-import { capital, isDefault, limitWords } from './quotaWords.ts';
+import { capital, columnUnit, inUnit, isByteRate, isDefault, limitWords } from './quotaWords.ts';
 import { QUOTA_KEYS, type Quota } from './quotasApi.ts';
+
+/** A byte rate in its column's unit, or that it is not set. */
+const columnCell = (bytes: number | undefined, unit: string): string =>
+  bytes === undefined ? 'Not set' : inUnit(bytes, unit);
 
 /** What a quota applies to: a user, a client id, both, or an address. */
 const appliesTo = (q: Quota): string => q.entity.map((p) => p.type.toLowerCase().replace('_', '-')).join(' and ');
@@ -17,16 +19,21 @@ export function quotaColumns(
   gate: GateVerdict | null,
   onChange: (quota: Quota) => void,
   waiting: Readonly<Record<string, string>> = {},
+  rows: readonly Quota[] = [],
 ): Column<Quota>[] {
-  const limits: Column<Quota>[] = QUOTA_KEYS.map((k, i) => ({
-    id: k.key,
-    header: k.label,
-    short: k.short,
-    accessor: (q) => limitWords(k.key, q.limits[k.key]),
-    description: `In ${k.unit}.`,
-    kind: 'code',
-    priority: i < 2 ? 'essential' : 'low',
-  }));
+  const limits: Column<Quota>[] = QUOTA_KEYS.map((k, i) => {
+    // One unit for the whole column, so its numbers compare by eye.
+    const unit = isByteRate(k.key) ? columnUnit(rows.map((q) => q.limits[k.key])) : null;
+    return {
+      id: k.key,
+      header: k.label,
+      short: unit ? `${k.short} (${unit})` : k.short,
+      accessor: (q: Quota) => (unit ? columnCell(q.limits[k.key], unit) : limitWords(k.key, q.limits[k.key])),
+      description: `In ${k.unit}.`,
+      kind: 'code' as const,
+      priority: i < 2 ? ('essential' as const) : ('low' as const),
+    };
+  });
   return [
     // Wide enough for "user app, client-id reporting": a name in a list is never cut.
     {
@@ -66,20 +73,19 @@ function changeColumn(
   return {
     id: 'change',
     header: 'Change',
-    accessor: (q) => (waiting[q.label] ? 'Waiting for approval  View request' : 'Change'),
+    accessor: (q) => (waiting[q.label] ? 'Held' : 'Change'),
     cell: (q) =>
       waiting[q.label] ? (
-        <Group gap="xs" wrap="nowrap">
-          <Text size="xs">Waiting for approval</Text>
-          <HeldRequestLink id={waiting[q.label]} />
-        </Group>
+        <Text size="xs" aria-label={`${capital(q.label)} is waiting for approval`}>
+          Held
+        </Text>
       ) : (
-        <PermissionGate verdict={gate} what={`changing the quota of ${q.label}`}>
+        <PermissionGate verdict={gate} what={`changing the quota of ${capital(q.label)}`}>
           <Button
             size="compact-xs"
             variant="subtle"
             disabled={gate.kind === 'blocked'}
-            aria-label={`Change the quota of ${q.label}`}
+            aria-label={`Change the quota of ${capital(q.label)}`}
             onClick={() => onChange(q)}
           >
             Change

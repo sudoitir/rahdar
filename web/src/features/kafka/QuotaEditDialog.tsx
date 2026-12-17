@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { Checkbox, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Checkbox, Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
-import { entityWords, limitWords } from './quotaWords.ts';
+import { BYTE_UNITS, capital, entityWords, inUnit, isByteRate, limitWords, toBytes, unitFor } from './quotaWords.ts';
 import { QUOTA_KEYS, type Quota, type QuotaChange, type QuotaPart } from './quotasApi.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
 
@@ -26,14 +26,23 @@ interface Values {
   userDefault: boolean;
   clientName: string;
   clientDefault: boolean;
+  /** The amount typed for each limit, in the unit chosen for it. */
   limits: Record<string, string>;
+  /** The unit of each byte rate; the other limits have their one unit in their label. */
+  units: Record<string, string>;
 }
 
 const blankLimits = (): Record<string, string> => Object.fromEntries(QUOTA_KEYS.map((k) => [k.key, '']));
 
 function initial(quota: Quota | null): Values {
   const limits = blankLimits();
-  for (const [key, value] of Object.entries(quota?.limits ?? {})) limits[key] = String(value);
+  const units: Record<string, string> = Object.fromEntries(QUOTA_KEYS.map((k) => [k.key, 'MiB/s']));
+  for (const [key, value] of Object.entries(quota?.limits ?? {})) {
+    if (isByteRate(key)) {
+      units[key] = unitFor(value);
+      limits[key] = inUnit(value, units[key]);
+    } else limits[key] = String(value);
+  }
   return {
     fixed: quota !== null,
     shape: 'user',
@@ -42,6 +51,7 @@ function initial(quota: Quota | null): Values {
     clientName: '',
     clientDefault: false,
     limits,
+    units,
   };
 }
 
@@ -55,15 +65,10 @@ function entityOf(v: Values): QuotaPart[] {
   return [{ ...user, type: 'ip' }];
 }
 
-/** What a limit field says under it: its unit, what it is now, and what the number typed so far reads as. */
-function limitHint(k: (typeof QUOTA_KEYS)[number], quota: Quota | null, typed: string): string {
-  const now =
-    quota && k.key in quota.limits
-      ? ` Now ${limitWords(k.key, quota.limits[k.key])}. Empty it to remove the limit.`
-      : ' Empty means no limit.';
-  const text = typed.trim();
-  const reads = text && NUMBER.test(text) ? ` = ${limitWords(k.key, Number(text))}` : '';
-  return `In ${k.unit}.${now}${reads}`;
+/** What a limit field says under it: what it is now. */
+function limitHint(k: (typeof QUOTA_KEYS)[number], quota: Quota | null): string {
+  const now = quota && k.key in quota.limits ? `Now ${limitWords(k.key, quota.limits[k.key])}. ` : '';
+  return `${now}In ${isByteRate(k.key) ? 'the unit chosen beside it' : k.unit}.`;
 }
 
 const NUMBER = /^\d+(\.\d+)?$/;
@@ -76,8 +81,9 @@ function changeOf(values: Values, quota: Quota | null): QuotaChange {
     const t = text.trim();
     const had = quota?.limits[key];
     if (t) {
+      const amount = isByteRate(key) ? toBytes(Number(t), values.units[key] ?? 'B/s') : Number(t);
       // Only a limit that differs is a change; an untouched one would make the review and the audit show a no-op.
-      if (had === undefined || Number(t) !== had) set[key] = Number(t);
+      if (had === undefined || amount !== had) set[key] = amount;
     } else if (had !== undefined) remove.push(key);
   }
   return { entity: quota?.entity ?? entityOf(values), set, remove };
@@ -130,7 +136,9 @@ export function QuotaEditDialog({
         QUOTA_KEYS.map((k) => [
           k.key,
           (v: string) =>
-            !v.trim() || NUMBER.test(v.trim()) ? null : `${k.label} is a number of ${k.unit}, such as 1048576.`,
+            !v.trim() || NUMBER.test(v.trim())
+              ? null
+              : `${k.label} is a number${isByteRate(k.key) ? ', in the unit beside it' : ` of ${k.unit}`}, such as 2.5.`,
         ]),
       ),
     },
@@ -168,7 +176,7 @@ export function QuotaEditDialog({
       scroll="dialog"
       opened={opened}
       onClose={onClose}
-      title={quota ? `Change the quota of ${quota.label}` : 'New quota'}
+      title={quota ? `Change the quota of ${capital(quota.label)}` : 'New quota'}
       confirmLabel="Review change"
       pending={pending}
       size="lg"
@@ -212,15 +220,35 @@ export function QuotaEditDialog({
               ) : null}
             </>
           )}
-          {QUOTA_KEYS.map((k) => (
-            <TextInput
-              key={k.key}
-              label={k.label}
-              description={limitHint(k, quota, form.values.limits[k.key])}
-              inputMode="decimal"
-              autoComplete="off"
-              {...form.getInputProps(`limits.${k.key}`)}
-            />
+          {QUOTA_KEYS.map((k, i) => (
+            <Stack key={k.key} gap={4}>
+              <Group align="flex-start" wrap="nowrap" gap="sm">
+                <TextInput
+                  label={k.label}
+                  description={limitHint(k, quota)}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  data-autofocus={quota && i === 0 ? true : undefined}
+                  style={{ flex: 1 }}
+                  {...form.getInputProps(`limits.${k.key}`)}
+                />
+                {isByteRate(k.key) ? (
+                  <Select
+                    label="Unit"
+                    aria-label={`Unit of ${k.label}`}
+                    data={BYTE_UNITS.map((u) => u.unit)}
+                    allowDeselect={false}
+                    w="8rem"
+                    {...form.getInputProps(`units.${k.key}`)}
+                  />
+                ) : null}
+              </Group>
+              {quota && k.key in quota.limits ? (
+                <Text size="xs" c="dimmed">
+                  Empty the field to remove this limit.
+                </Text>
+              ) : null}
+            </Stack>
           ))}
           {error && Object.keys(serverErrors(error)).length === 0 ? (
             <ErrorState variant="inline" error={error} />

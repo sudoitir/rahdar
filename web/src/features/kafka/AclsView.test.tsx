@@ -148,4 +148,27 @@ describe('the ACLs', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Review changes' })).toHaveFocus());
   });
+
+  it('marks a rule whose removal is held and offers no second removal', async () => {
+    serve({ items: [ACL], next: null }, [
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
+        HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'a1' }),
+      ),
+      http.post('*/api/v1/clusters/k1/kafka/acls\\:apply', () =>
+        HttpResponse.json(
+          { heldOperation: { summary: 'Change ACLs', expiresAt: '', link: '' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/acls');
+    await user.click(await screen.findByRole('button', { name: /^Remove Allow User:app READ/ }));
+    await user.click(screen.getByRole('button', { name: 'Review changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
+    expect(await screen.findByText('Held')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove Allow User:app READ/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/User:app \(held\)/)).toBeInTheDocument();
+  });
 });

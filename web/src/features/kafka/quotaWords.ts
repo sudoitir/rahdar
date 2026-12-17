@@ -57,3 +57,39 @@ export function limitsWords(quota: Quota): string {
 /** A label that starts a cell or a sentence: "user app" reads "User app", as the review's own sentences do. */
 export const capital = (label: string): string =>
   label.startsWith('ip ') ? `IP ${label.slice(3)}` : label.charAt(0).toUpperCase() + label.slice(1);
+
+/** The units a byte rate is typed and shown in. */
+export const BYTE_UNITS = [
+  { unit: 'B/s', factor: 1 },
+  { unit: 'KiB/s', factor: 1024 },
+  { unit: 'MiB/s', factor: 1024 ** 2 },
+  { unit: 'GiB/s', factor: 1024 ** 3 },
+] as const;
+
+export const isByteRate = (key: string): boolean => key.endsWith('_byte_rate');
+
+/** The largest unit a rate reads in as a whole number or with at most two decimals: 1048576 is 1 MiB/s, 1000000 is 976.56 KiB/s. */
+export function unitFor(bytes: number): (typeof BYTE_UNITS)[number]['unit'] {
+  let chosen: (typeof BYTE_UNITS)[number]['unit'] = 'B/s';
+  for (const u of BYTE_UNITS) if (bytes >= u.factor) chosen = u.unit;
+  return chosen;
+}
+
+const factorOf = (unit: string): number => BYTE_UNITS.find((u) => u.unit === unit)?.factor ?? 1;
+
+/** A byte rate in a unit, as a number as it is typed: no trailing zeros, at most two decimals. */
+export function inUnit(bytes: number, unit: string): string {
+  return String(Number((bytes / factorOf(unit)).toFixed(2)));
+}
+
+/** What an amount typed in a unit is, in bytes a second. */
+export const toBytes = (amount: number, unit: string): number => Math.round(amount * factorOf(unit));
+
+/**
+ * The one unit a column of byte rates is shown in: the one the smallest rate in it reads in, so no cell reads below one.
+ * Null when the column holds none.
+ */
+export function columnUnit(values: (number | undefined)[]): (typeof BYTE_UNITS)[number]['unit'] | null {
+  const present = values.filter((v): v is number => v !== undefined && v > 0);
+  return present.length === 0 ? null : unitFor(Math.min(...present));
+}

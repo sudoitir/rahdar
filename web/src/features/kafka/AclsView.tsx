@@ -65,8 +65,16 @@ function permissionWord(acl: Acl): 'Deny' | 'Allow' {
   return acl.permission === 'deny' ? 'Deny' : 'Allow';
 }
 
+/** The principal, with what is pending for the rule beside it in words. */
+function principalWords(acl: Acl, removing: ReadonlySet<string>, held: ReadonlySet<string>): string {
+  if (removing.has(key(acl))) return `${acl.principal} (removing)`;
+  if (held.has(key(acl))) return `${acl.principal} (held)`;
+  return acl.principal;
+}
+
 function aclColumns(
   removing: ReadonlySet<string>,
+  held: ReadonlySet<string>,
   gate: GateVerdict,
   onKeep: (acl: Acl) => void,
   onRemove: (acl: Acl) => void,
@@ -75,14 +83,17 @@ function aclColumns(
     {
       id: 'principal',
       header: 'Principal',
-      accessor: (acl) => (removing.has(key(acl)) ? `${acl.principal} (removing)` : acl.principal),
+      accessor: (acl) => principalWords(acl, removing, held),
       cell: (acl) =>
         removing.has(key(acl)) ? (
-          <Text span size="sm" td="line-through">
-            {acl.principal} (removing)
-          </Text>
+          <>
+            <Text span size="sm" td="line-through">
+              {acl.principal}
+            </Text>{' '}
+            (removing)
+          </>
         ) : (
-          acl.principal
+          principalWords(acl, removing, held)
         ),
       kind: 'identifier',
       priority: 'essential',
@@ -91,9 +102,7 @@ function aclColumns(
       id: 'permission',
       header: 'Permission',
       accessor: permissionWord,
-      cell: (acl) => (
-        <StatusBadge tone={acl.permission === 'deny' ? 'warning' : 'neutral'}>{permissionWord(acl)}</StatusBadge>
-      ),
+      cell: (acl) => <StatusBadge tone="neutral">{permissionWord(acl)}</StatusBadge>,
       kind: 'status',
       badge: true,
       priority: 'essential',
@@ -121,7 +130,11 @@ function aclColumns(
       // What the cell shows, so the column is wide enough for "Undo".
       accessor: (acl) => (removing.has(key(acl)) ? 'Undo' : 'Remove'),
       cell: (acl) =>
-        removing.has(key(acl)) ? (
+        held.has(key(acl)) ? (
+          <Text size="xs" aria-label={`${words(acl)} is waiting for approval`}>
+            Held
+          </Text>
+        ) : removing.has(key(acl)) ? (
           <Button
             size="compact-xs"
             variant="subtle"
@@ -213,16 +226,28 @@ function AddAclDialog({
       consequence={
         <Stack gap="sm">
           <Text size="sm">Nothing is changed yet: the ACL joins the changes you review before applying.</Text>
-          <TextInput
-            label="Principal"
-            placeholder="e.g. User:app"
+          <Select
+            label="Resource type"
+            data={RESOURCE_TYPES}
+            allowDeselect={false}
             data-autofocus
-            {...form.getInputProps('principal')}
+            {...form.getInputProps('resourceType')}
           />
+          <TextInput label="Resource name" {...form.getInputProps('name')} />
+          <Select
+            label="Name match"
+            data={['literal', 'prefixed']}
+            allowDeselect={false}
+            {...form.getInputProps('pattern')}
+          />
+          <TextInput label="Principal" placeholder="e.g. User:app" {...form.getInputProps('principal')} />
           <TextInput label="Host" {...form.getInputProps('host')} />
           <Select
             label="Permission"
-            data={['allow', 'deny']}
+            data={[
+              { value: 'allow', label: 'Allow' },
+              { value: 'deny', label: 'Deny' },
+            ]}
             allowDeselect={false}
             {...form.getInputProps('permission')}
           />
@@ -232,19 +257,6 @@ function AddAclDialog({
             allowDeselect={false}
             {...form.getInputProps('operation')}
           />
-          <Select
-            label="Resource type"
-            data={RESOURCE_TYPES}
-            allowDeselect={false}
-            {...form.getInputProps('resourceType')}
-          />
-          <Select
-            label="Name match"
-            data={['literal', 'prefixed']}
-            allowDeselect={false}
-            {...form.getInputProps('pattern')}
-          />
-          <TextInput label="Resource name" {...form.getInputProps('name')} />
         </Stack>
       }
     />
@@ -272,6 +284,8 @@ export function AclsView() {
   const [adding, setAdding] = useState(false);
   const [reviewed, setReviewed] = useState<AclPreview | null>(null);
   const [waiting, setWaiting] = useState<string | null>(null);
+  // The rules whose removal waits for approval: marked in the list, and not offered a second time.
+  const [heldKeys, setHeldKeys] = useState<ReadonlySet<string>>(new Set());
   const reviewButton = useRef<HTMLButtonElement>(null);
 
   const write = (patch: AclSearch) =>
@@ -294,11 +308,12 @@ export function AclsView() {
     () =>
       aclColumns(
         removing,
+        heldKeys,
         gate,
         (acl) => setRemoves(withoutAcl(acl)),
         (acl) => setRemoves((rows) => [...rows, acl]),
       ),
-    [removing, gate],
+    [removing, heldKeys, gate],
   );
 
   const review = () => previewAcls.mutate(change, { onSuccess: setReviewed });
@@ -326,6 +341,7 @@ export function AclsView() {
           if (heldRequest) {
             // The change waits elsewhere: the draft is cleared so it cannot be submitted a second time.
             setWaiting(heldRequest.id);
+            setHeldKeys(new Set(removes.map(key)));
             setAdds([]);
             setRemoves([]);
           }

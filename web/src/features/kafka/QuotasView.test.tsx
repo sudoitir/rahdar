@@ -48,8 +48,8 @@ const PREVIEW = {
 };
 
 async function openChange(user: ReturnType<typeof userEvent.setup>, limit: string) {
-  await user.click(await screen.findByRole('button', { name: 'Change the quota of user app' }));
-  const edit = await screen.findByRole('dialog', { name: 'Change the quota of user app' });
+  await user.click(await screen.findByRole('button', { name: 'Change the quota of User app' }));
+  const edit = await screen.findByRole('dialog', { name: 'Change the quota of User app' });
   const field = within(edit).getByRole('textbox', { name: /^Producer byte rate/ });
   await user.clear(field);
   if (limit) await user.type(field, limit);
@@ -62,7 +62,8 @@ describe('the client quotas', () => {
     renderAppAt('/clusters/k1/kafka/quotas');
     const grid = await screen.findByRole('grid', { name: 'Client quotas' });
     expect(await within(grid).findByText('User app')).toBeInTheDocument();
-    expect(within(grid).getByText('1 MiB/s')).toBeInTheDocument();
+    // One unit per column, so the numbers compare: the header carries it.
+    expect(within(grid).getByText('Producer (KiB/s)')).toBeInTheDocument();
     expect(within(grid).getByText('Default')).toBeInTheDocument();
   });
 
@@ -103,7 +104,7 @@ describe('the client quotas', () => {
   it('keeps the controls visible and disabled for a reader, with the reason', async () => {
     serve({ items: [APP], truncated: false }, ['quota:read']);
     renderAppAt('/clusters/k1/kafka/quotas');
-    const change = await screen.findByRole('button', { name: 'Change the quota of user app' });
+    const change = await screen.findByRole('button', { name: 'Change the quota of User app' });
     expect(change).toBeDisabled();
     expect(screen.getByRole('button', { name: 'New quota' })).toBeDisabled();
   });
@@ -122,10 +123,10 @@ describe('the client quotas', () => {
     ]);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/quotas');
-    const edit = await openChange(user, '524288');
+    const edit = await openChange(user, '0.5');
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to User app' });
     expect(within(dialog).getByText(PREVIEW.words[0])).toBeInTheDocument();
     expect(within(dialog).getByText('1 entity affected.')).toBeInTheDocument();
     const apply = within(dialog).getByRole('button', { name: 'Apply the change' });
@@ -155,8 +156,8 @@ describe('the client quotas', () => {
     ]);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/quotas');
-    await user.click(await screen.findByRole('button', { name: 'Change the quota of the default for users' }));
-    const edit = await screen.findByRole('dialog', { name: /Change the quota of the default for users/ });
+    await user.click(await screen.findByRole('button', { name: 'Change the quota of The default for users' }));
+    const edit = await screen.findByRole('dialog', { name: /Change the quota of The default for users/ });
     const field = within(edit).getByRole('textbox', { name: /^Producer byte rate/ });
     await user.clear(field);
     await user.type(field, '1000');
@@ -181,7 +182,7 @@ describe('the client quotas', () => {
     renderAppAt('/clusters/k1/kafka/quotas');
     const edit = await openChange(user, '');
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
-    await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
+    await screen.findByRole('dialog', { name: 'Apply the quota change to User app' });
     expect(bodies[0]).toMatchObject({ remove: ['producer_byte_rate'] });
   });
 
@@ -191,7 +192,7 @@ describe('the client quotas', () => {
     renderAppAt('/clusters/k1/kafka/quotas');
     const edit = await openChange(user, 'fast');
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
-    expect(await within(edit).findByText(/is a number of bytes per second/)).toBeInTheDocument();
+    expect(await within(edit).findByText(/is a number, in the unit beside it/)).toBeInTheDocument();
   });
 
   it('asks for the change to be reviewed again when the quotas changed since the review', async () => {
@@ -203,9 +204,9 @@ describe('the client quotas', () => {
     ]);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/quotas');
-    const edit = await openChange(user, '524288');
+    const edit = await openChange(user, '0.5');
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to User app' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply the change' }));
     expect(await within(dialog).findByRole('button', { name: 'Review again' })).toBeInTheDocument();
   });
@@ -216,22 +217,22 @@ describe('the client quotas', () => {
       http.post(`${URL_BASE}\\:preview`, () => HttpResponse.json(PREVIEW)),
       http.post(`${URL_BASE}\\:apply`, () =>
         HttpResponse.json(
-          { heldOperation: { summary: 'Change the quota of user app', expiresAt: '', link: '' } },
+          { heldOperation: { summary: 'Change the quota of User app', expiresAt: '', link: '' } },
           { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
         ),
       ),
     ]);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/quotas');
-    const edit = await openChange(user, '524288');
+    const edit = await openChange(user, '0.5');
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to User app' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply the change' }));
     await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // The row says it waits and links to the request; there is no second Change to submit.
     expect(await screen.findByText('Waiting for approval')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Change the quota of user app' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change the quota of User app' })).not.toBeInTheDocument();
   });
 
   it('offers no way to change quotas on a cluster that cannot alter them', async () => {
@@ -264,11 +265,21 @@ describe('the client quotas', () => {
     expect(screen.queryByRole('button', { name: /^Change the quota of/ })).not.toBeInTheDocument();
   });
 
-  it('shows what the number typed reads as, in the same units as the table', async () => {
-    serve({ items: [APP], truncated: false });
+  it('takes a limit in the unit chosen beside it and sends bytes', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    serve({ items: [APP], truncated: false }, undefined, [
+      http.post(`${URL_BASE}\\:preview`, async ({ request }) => {
+        bodies.push((await request.json()) as never);
+        return HttpResponse.json(PREVIEW);
+      }),
+    ]);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/quotas');
-    const edit = await openChange(user, '1000000');
-    expect(within(edit).getByText(/= 976\.56 KiB\/s/)).toBeInTheDocument();
+    const edit = await openChange(user, '64');
+    await user.click(within(edit).getByRole('combobox', { name: 'Unit of Producer byte rate' }));
+    await user.click(await screen.findByRole('option', { name: 'KiB/s' }));
+    await user.click(within(edit).getByRole('button', { name: 'Review change' }));
+    await screen.findByRole('dialog', { name: 'Apply the quota change to User app' });
+    expect(bodies[0]).toMatchObject({ set: { producer_byte_rate: 65536 } });
   });
 });

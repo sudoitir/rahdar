@@ -12,6 +12,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
+import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -144,10 +145,13 @@ export function QuotasView() {
   const needle = (search.name ?? '').trim().toLowerCase();
   const rows = (quotas.data?.items ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
   const filtered = Boolean(search.type || search.name);
-  const columns = useMemo(() => quotaColumns(gate, (quota) => setEditing({ quota }), waiting), [gate, waiting]);
+  const columns = useMemo(
+    () => quotaColumns(gate, (quota) => setEditing({ quota }), waiting, rows),
+    [gate, waiting, rows],
+  );
 
   const reach = reviewed && change ? { lowers: reviewed.lowers, removes: change.remove.length > 0 } : null;
-  const subject = editing?.quota?.label ?? 'the new quota';
+  const subject = editing?.quota ? capital(editing.quota.label) : 'the new quota';
   const touchesDefault = change ? isDefault(change.entity) : false;
   const destructive = Boolean(reach && (reach.lowers || reach.removes || touchesDefault));
 
@@ -210,6 +214,11 @@ export function QuotasView() {
           ) : null
         }
       />
+      {Object.entries(waiting).map(([label, id]) => (
+        <Notice key={label} tone="info" title="Waiting for approval" action={<HeldRequestLink id={id} />}>
+          The change to {capital(label)} waits for a second person. Nothing is applied until it is approved.
+        </Notice>
+      ))}
       <Toolbar
         label="Quota filters"
         start={
