@@ -37,6 +37,17 @@ const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
   },
 ];
 
+/** The topics the connector reports; when it reports none, the ones its settings name, said to be from there. */
+function topicsOf(c: { topics: string[]; config: { key: string; value?: string | null }[] }): {
+  text: string;
+  hint?: string;
+} {
+  if (c.topics.length > 0) return { text: c.topics.join(', ') };
+  const named = c.config.find((s) => s.key === 'topics' || s.key === 'topics.regex')?.value;
+  if (named) return { text: named, hint: 'From the connector settings; the worker reports none yet.' };
+  return { text: 'None reported' };
+}
+
 /** The whole trace, in a block that scrolls once it is long and takes a tab stop so a keyboard can scroll it. */
 function Trace({ label, text, truncated }: Readonly<{ label: string; text: string; truncated?: boolean }>) {
   return (
@@ -143,8 +154,8 @@ export function ConnectorView() {
             { term: 'Tasks', value: tasksWords(c) },
             {
               term: 'Topics',
-              value: c.topics.length > 0 ? c.topics.join(', ') : 'None reported',
-              hint: c.topicsNote ?? undefined,
+              value: topicsOf(c).text,
+              hint: topicsOf(c).hint ?? c.topicsNote ?? undefined,
             },
           ]}
         />

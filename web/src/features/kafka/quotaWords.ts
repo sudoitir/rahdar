@@ -7,11 +7,12 @@ function byteRate(value: number): string {
   const units = ['B/s', 'KiB/s', 'MiB/s', 'GiB/s'];
   let n = value;
   let i = 0;
-  while (n >= KIBI && i < units.length - 1 && n % KIBI === 0) {
+  while (n >= KIBI && i < units.length - 1) {
     n /= KIBI;
     i += 1;
   }
-  return `${Number.isInteger(n) ? n : n.toFixed(2)} ${units[i]}`;
+  // The same figure in every place a rate is shown: whole when it is, two decimals when it is not.
+  return `${Number.isInteger(n) ? n : Number(n.toFixed(2))} ${units[i]}`;
 }
 
 /** One limit in words, with its unit: "1 MiB/s", "50 %", "Not set". */

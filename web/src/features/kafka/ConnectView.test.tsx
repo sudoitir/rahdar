@@ -178,4 +178,12 @@ describe('the connectors', () => {
     });
     expect(calls[1].body).toMatchObject({ etag: 'c1' });
   });
+
+  it('keeps New connector visible and disabled with the reason when the Connect cluster does not answer', async () => {
+    serve(list({ reachable: false, reason: 'Connection refused.', items: [], shown: 0 }));
+    renderAppAt('/clusters/k1/kafka/connect');
+    await screen.findByText('The Connect cluster is not reachable');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New connector' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: /Why creating a connector is unavailable/ })).toBeInTheDocument();
+  });
 });

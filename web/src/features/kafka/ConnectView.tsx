@@ -11,6 +11,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
@@ -82,6 +83,13 @@ export function ConnectView() {
   const data = connectors.data;
   const filtered = Boolean(search.state || search.q);
   const unreachable = data !== undefined && !data.reachable;
+  const createGate: GateVerdict | null =
+    gate && unreachable
+      ? {
+          kind: 'blocked',
+          reason: 'The Connect cluster is not reachable, so a connector cannot be created now. Its reason is above.',
+        }
+      : gate;
 
   return (
     <Page fill>
@@ -89,9 +97,9 @@ export function ConnectView() {
         title="Connectors"
         description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
         actions={
-          gate ? (
-            <PermissionGate verdict={gate} what="creating a connector">
-              <Button size="xs" disabled={gate.kind === 'blocked' || unreachable} onClick={() => setCreating(true)}>
+          createGate ? (
+            <PermissionGate verdict={createGate} what="creating a connector">
+              <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreating(true)}>
                 New connector
               </Button>
             </PermissionGate>
@@ -141,6 +149,11 @@ export function ConnectView() {
           </Notice>
         </div>
       ) : null}
+      {data?.truncated ? (
+        <Notice tone="warning" title="Not every connector is listed">
+          Showing {data.shown} connectors. Filter by state or name to find the one you need.
+        </Notice>
+      ) : null}
       {unreachable ? null : (
         <DataTable
           label="Connectors"
@@ -161,11 +174,6 @@ export function ConnectView() {
           })}
         />
       )}
-      {data?.truncated ? (
-        <Notice tone="warning" title="Not every connector is listed">
-          Showing {data.shown} connectors. Filter by state or name to find the one you need.
-        </Notice>
-      ) : null}
 
       <ConnectConfigDialog
         clusterId={clusterId}

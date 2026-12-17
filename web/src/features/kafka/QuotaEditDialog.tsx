@@ -55,6 +55,17 @@ function entityOf(v: Values): QuotaPart[] {
   return [{ ...user, type: 'ip' }];
 }
 
+/** What a limit field says under it: its unit, what it is now, and what the number typed so far reads as. */
+function limitHint(k: (typeof QUOTA_KEYS)[number], quota: Quota | null, typed: string): string {
+  const now =
+    quota && k.key in quota.limits
+      ? ` Now ${limitWords(k.key, quota.limits[k.key])}. Empty it to remove the limit.`
+      : ' Empty means no limit.';
+  const text = typed.trim();
+  const reads = text && NUMBER.test(text) ? ` = ${limitWords(k.key, Number(text))}` : '';
+  return `In ${k.unit}.${now}${reads}`;
+}
+
 const NUMBER = /^\d+(\.\d+)?$/;
 
 /** The change the limits describe against the quota they started from: a value sets, an emptied one removes. */
@@ -184,7 +195,7 @@ export function QuotaEditDialog({
                     {...form.getInputProps('userName')}
                   />
                   <Checkbox
-                    label="The default: every one without a quota of its own"
+                    label="The default: everyone without a quota of its own"
                     {...form.getInputProps('userDefault', { type: 'checkbox' })}
                   />
                 </>
@@ -204,7 +215,7 @@ export function QuotaEditDialog({
             <TextInput
               key={k.key}
               label={k.label}
-              description={`In ${k.unit}.${quota && k.key in quota.limits ? ` Now ${limitWords(k.key, quota.limits[k.key])}. Empty it to remove the limit.` : ' Empty means no limit.'}`}
+              description={limitHint(k, quota, form.values.limits[k.key])}
               inputMode="decimal"
               autoComplete="off"
               {...form.getInputProps(`limits.${k.key}`)}

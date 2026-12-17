@@ -260,4 +260,12 @@ describe('the client quotas', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'New quota' })).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: /^Change the quota of/ })).not.toBeInTheDocument();
   });
+
+  it('shows what the number typed reads as, in the same units as the table', async () => {
+    serve({ items: [APP], truncated: false });
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/quotas');
+    const edit = await openChange(user, '1000000');
+    expect(within(edit).getByText(/= 976\.56 KiB\/s/)).toBeInTheDocument();
+  });
 });

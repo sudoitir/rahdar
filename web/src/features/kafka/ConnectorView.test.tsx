@@ -278,4 +278,10 @@ describe('one connector', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
+
+  it('names the topics from the settings when the worker reports none', async () => {
+    serve(undefined, [], { ...DETAIL, topics: [] });
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    expect(await screen.findByText(/From the connector settings/)).toBeInTheDocument();
+  });
 });
