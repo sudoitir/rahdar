@@ -15,7 +15,14 @@ type Remedy = components['schemas']['FeatureRemedyView'];
 function Snippet({ code }: Readonly<{ code: string }>) {
   return (
     <div className={classes.snippet}>
-      <pre className={classes.text} tabIndex={0} aria-label="Snippet, scrollable">
+      <pre
+        className={classes.text}
+        role="textbox"
+        aria-readonly="true"
+        aria-multiline="true"
+        tabIndex={0}
+        aria-label="Snippet"
+      >
         <code>{breakable(code)}</code>
       </pre>
       <CopyButton value={code}>
