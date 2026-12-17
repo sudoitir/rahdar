@@ -105,7 +105,7 @@ export function usePreviewConnector(clusterId: string) {
 
 export function useApplyConnector(clusterId: string) {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { op: ConnectorOp; etag: string }>({
+  return useMutation<Schemas['ConnectorActionResult'], ApiError, { op: ConnectorOp; etag: string }>({
     mutationFn: ({ op, etag }) => {
       const { path, body } = target(clusterId, op);
       return request(`${path}:apply`, { method: 'POST', body: JSON.stringify({ ...body, etag }) });

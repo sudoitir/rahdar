@@ -21,7 +21,38 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { AclSearch } from './search.ts';
-import { useAcls, useApplyAcls, usePreviewAcls, type Acl, type AclChange, type AclPreview } from './api.ts';
+import {
+  useAcls,
+  useApplyAcls,
+  usePreviewAcls,
+  type Acl,
+  type AclBindingResult,
+  type AclChange,
+  type AclPreview,
+  type AclResult,
+} from './api.ts';
+
+type BindingResult = AclBindingResult;
+
+const OUTCOME_WORDS: Record<BindingResult['outcome'], string> = {
+  applied: 'Done',
+  failed: 'Failed',
+  'not-attempted': 'Not attempted',
+};
+
+/** What each binding of a partly applied change came to, so what to redo is read, not guessed. */
+const RESULT_COLUMNS: Column<BindingResult>[] = [
+  {
+    id: 'change',
+    header: 'Change',
+    accessor: (b) => (b.action === 'add' ? 'Add' : 'Remove'),
+    kind: 'status',
+    priority: 'essential',
+  },
+  { id: 'what', header: 'ACL', accessor: (b) => words(b.acl), kind: 'text', priority: 'essential', wrap: true },
+  { id: 'outcome', header: 'Result', accessor: (b) => OUTCOME_WORDS[b.outcome], kind: 'status', priority: 'essential' },
+  { id: 'cause', header: 'Why', accessor: (b) => b.cause ?? '', kind: 'text', priority: 'essential', wrap: true },
+];
 
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 
@@ -284,6 +315,8 @@ export function AclsView() {
   const [adding, setAdding] = useState(false);
   const [reviewed, setReviewed] = useState<AclPreview | null>(null);
   const [waiting, setWaiting] = useState<string | null>(null);
+  // The result of an apply that reached only some of the bindings: kept in the dialog until it is read.
+  const [partial, setPartial] = useState<AclResult | null>(null);
   // The rules whose removal waits for approval: marked in the list, and not offered a second time.
   const [heldKeys, setHeldKeys] = useState<ReadonlySet<string>>(new Set());
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -321,6 +354,7 @@ export function AclsView() {
     // The button that opened the review was busy (so disabled) while it was read, and focus left it: it is given back.
     window.setTimeout(() => reviewButton.current?.focus(), 0);
     setReviewed(null);
+    setPartial(null);
     previewAcls.reset();
     applyAcls.reset();
   };
@@ -329,10 +363,21 @@ export function AclsView() {
     applyAcls.mutate(
       { ...change, etag: reviewed.etag },
       {
-        onSuccess: () => {
-          notify.succeeded({ action: APPLY, subject: 'the ACL changes' });
+        onSuccess: (outcome) => {
           setAdds([]);
           setRemoves([]);
+          if (outcome.outcome === 'partial') {
+            const done = outcome.bindings.filter((b) => b.outcome === 'applied').length;
+            setPartial(outcome);
+            notify.partial({
+              action: APPLY,
+              subject: 'the ACL changes',
+              reached: `${done} of ${outcome.bindings.length} changes`,
+              next: 'The dialog lists what failed. Review the ACLs again before trying them.',
+            });
+            return;
+          }
+          notify.succeeded({ action: APPLY, subject: 'the ACL changes' });
           close();
         },
         onError: (error) => {
@@ -499,6 +544,27 @@ export function AclsView() {
         }
         pending={applyAcls.isPending}
         onConfirm={run}
+        result={
+          partial ? (
+            <Stack gap="sm">
+              <Notice tone="warning" title="Only some of the changes were applied">
+                {partial.added} added and {partial.removed} removed. The rest did not run: the cluster refused them or
+                they were not attempted.
+              </Notice>
+              <DataTable
+                variant="static"
+                columnsMenu={false}
+                stickyHeader={false}
+                label="Result of each ACL change"
+                columns={RESULT_COLUMNS}
+                data={partial.bindings}
+                rowKey={(b) => `${b.action}/${key(b.acl)}`}
+                height={{ maxRows: 10 }}
+                empty={null}
+              />
+            </Stack>
+          ) : undefined
+        }
         consequence={
           <Stack gap="sm">
             {reviewed ? <Text size="sm">{aclCounts(reviewed)}</Text> : null}

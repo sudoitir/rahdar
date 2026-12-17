@@ -143,8 +143,16 @@ export function ConnectReview({
     apply.mutate(
       { op, etag: reviewed.etag },
       {
-        onSuccess: () => {
-          notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
+        onSuccess: (outcome) => {
+          if (outcome.outcome === 'partial') {
+            // The call went through but the connector does not read as the action leaves it: said, with what is wrong.
+            notify.partial({
+              action: verbOf(op),
+              subject: subjectOf(op),
+              reached: 'part of it',
+              next: outcome.notes.join(' '),
+            });
+          } else notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
           close();
           onApplied?.(op);
         },

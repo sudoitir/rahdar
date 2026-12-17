@@ -164,6 +164,31 @@ describe('one connector', () => {
     expect(calls[0].body).toMatchObject({ action: 'restart', onlyFailed: true });
   });
 
+  it('says so when a restart leaves a task failed, instead of reporting it done', async () => {
+    const partial = vi.spyOn(notify, 'partial');
+    const succeeded = vi.spyOn(notify, 'succeeded');
+    serve(undefined, [
+      http.post(`${BASE}\\:apply`, () =>
+        HttpResponse.json({
+          action: 'restart',
+          connector: 'orders-sink',
+          outcome: 'partial',
+          notes: ['Task 0 is still failed.'],
+        }),
+      ),
+      ...record([]),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Restart' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restart connector orders-sink' });
+    await within(dialog).findByText(/Stops processing on orders-sink/);
+    await holdButton(within(dialog).getByRole('button', { name: 'Restart connector orders-sink' }));
+    await waitFor(() => expect(partial).toHaveBeenCalled());
+    expect(partial.mock.calls[0][0]).toMatchObject({ action: { past: 'Restarted' }, next: 'Task 0 is still failed.' });
+    expect(succeeded).not.toHaveBeenCalled();
+  });
+
   it('sends only what changed when settings are edited, and never a secret that was not retyped', async () => {
     const calls: Call[] = [];
     serve(
