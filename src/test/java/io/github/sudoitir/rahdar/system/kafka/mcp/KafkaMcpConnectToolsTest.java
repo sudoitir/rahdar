@@ -80,7 +80,8 @@ class KafkaMcpConnectToolsTest {
 
     @Test
     void aRealDeleteGoesThroughTheGatedService() {
-        when(changes.applyAction(any(), any(), any())).thenReturn(new ConnectorActionResult("delete", "s3-sink", null));
+        when(changes.applyAction(any(), any(), any()))
+                .thenReturn(new ConnectorActionResult("delete", "s3-sink", null, "applied", List.of()));
 
         McpSchema.CallToolResult result = tools.kafkaChangeConnector(
                 CLUSTER.toString(), "delete", "s3-sink", null, null, null, "e1", false, "s3-sink");

@@ -172,7 +172,7 @@ class KafkaQuotaChangesTest {
                 new QuotaChangeRequest(List.of(new EntityPart("user", null)), Map.of(LIMIT, 1.0), List.of(), null));
 
         assertThat(view.affectedCount()).isNull();
-        assertThat(view.affectedNote()).contains("cannot be listed");
+        assertThat(view.affectedNote()).contains("everyone without a quota of its own");
         assertThat(view.words()).noneMatch(w -> w.contains("cannot be listed"));
     }
 

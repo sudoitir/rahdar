@@ -59,7 +59,7 @@ class KafkaMcpAccessToolsTest {
 
     @Test
     void aRealRunWithBothGoesThroughTheGatedService() {
-        when(changes.apply(any(), any())).thenReturn(new AclResult(1, 0));
+        when(changes.apply(any(), any())).thenReturn(new AclResult(1, 0, "applied", List.of()));
 
         McpSchema.CallToolResult result = tools.kafkaChangeAcls(CLUSTER.toString(), ACL, null, "etag", false, "acls");
 

@@ -45951,9 +45951,21 @@
               "type" : "null"
             } ],
             "description" : "The connector as it now reads; null after a delete."
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "Partial when the connector does not read as the action leaves it.",
+            "enum" : [ "applied", "partial" ]
+          },
+          "notes" : {
+            "type" : "array",
+            "description" : "What is not as the action leaves it, in words.",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "action", "connector" ]
+        "required" : [ "action", "connector", "notes", "outcome" ]
       },
       "ConnectorConfigRequest" : {
         "type" : "object",
@@ -46098,6 +46110,27 @@
         },
         "required" : [ "after", "before", "principal", "resource", "resourceType" ]
       },
+      "AclBindingResult" : {
+        "type" : "object",
+        "properties" : {
+          "acl" : {
+            "$ref" : "#/components/schemas/Acl"
+          },
+          "action" : {
+            "type" : "string",
+            "enum" : [ "add", "remove" ]
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "applied", "failed", "not-attempted" ]
+          },
+          "cause" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it failed, in the broker's words; never a secret."
+          }
+        },
+        "required" : [ "acl", "action", "outcome" ]
+      },
       "AclResult" : {
         "type" : "object",
         "properties" : {
@@ -46108,9 +46141,19 @@
           "removed" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "applied", "partial" ]
+          },
+          "bindings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AclBindingResult"
+            }
           }
         },
-        "required" : [ "added", "removed" ]
+        "required" : [ "added", "bindings", "outcome", "removed" ]
       },
       "CreateDestinationRequest" : {
         "type" : "object",

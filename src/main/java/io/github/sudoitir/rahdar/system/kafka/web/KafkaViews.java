@@ -297,9 +297,36 @@ public final class KafkaViews {
             @Schema(requiredMode = REQUIRED) int removed,
             @Schema(requiredMode = REQUIRED) String etag) {}
 
+    /**
+     * What an apply did to each ACL it was asked to add or remove, in the order it ran them. A change that stops
+     * part way is `partial`: what was applied stays applied and the rest says why it was not.
+     */
     public record AclResult(
             @Schema(requiredMode = REQUIRED) int added,
-            @Schema(requiredMode = REQUIRED) int removed) {}
+            @Schema(requiredMode = REQUIRED) int removed,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"applied", "partial"})
+            String outcome,
+
+            @Schema(requiredMode = REQUIRED) List<AclBindingResult> bindings) {}
+
+    public record AclBindingResult(
+            @Schema(requiredMode = REQUIRED) Acl acl,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"add", "remove"})
+            String action,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"applied", "failed", "not-attempted"})
+            String outcome,
+
+            @Schema(nullable = true, description = "Why it failed, in the broker's words; never a secret.")
+            String cause) {}
 
     // ---- transactions -------------------------------------------------------------------------------------------
 

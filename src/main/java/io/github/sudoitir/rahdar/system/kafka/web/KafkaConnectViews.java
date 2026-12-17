@@ -163,7 +163,16 @@ public final class KafkaConnectViews {
             @Schema(requiredMode = REQUIRED) String connector,
 
             @Schema(nullable = true, description = "The connector as it now reads; null after a delete.")
-            ConnectorDetail result) {}
+            ConnectorDetail result,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"applied", "partial"},
+                    description = "Partial when the connector does not read as the action leaves it.")
+            String outcome,
+
+            @Schema(requiredMode = REQUIRED, description = "What is not as the action leaves it, in words.")
+            List<String> notes) {}
 
     public record ConnectorChangeRow(
             @Schema(requiredMode = REQUIRED) String key,

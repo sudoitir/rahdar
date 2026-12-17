@@ -7735,6 +7735,13 @@ export interface components {
             connector: string;
             /** @description The connector as it now reads; null after a delete. */
             result?: components["schemas"]["ConnectorDetail"] | null;
+            /**
+             * @description Partial when the connector does not read as the action leaves it.
+             * @enum {string}
+             */
+            outcome: "applied" | "partial";
+            /** @description What is not as the action leaves it, in words. */
+            notes: string[];
         };
         ConnectorConfigRequest: {
             /** @description Settings to set, secrets included. A secret not named here is kept. */
@@ -7788,11 +7795,23 @@ export interface components {
             before: string[];
             after: string[];
         };
+        AclBindingResult: {
+            acl: components["schemas"]["Acl"];
+            /** @enum {string} */
+            action: "add" | "remove";
+            /** @enum {string} */
+            outcome: "applied" | "failed" | "not-attempted";
+            /** @description Why it failed, in the broker's words; never a secret. */
+            cause?: string | null;
+        };
         AclResult: {
             /** Format: int32 */
             added: number;
             /** Format: int32 */
             removed: number;
+            /** @enum {string} */
+            outcome: "applied" | "partial";
+            bindings: components["schemas"]["AclBindingResult"][];
         };
         CreateDestinationRequest: {
             /** @description The destination's kind, such as artemis.address. */

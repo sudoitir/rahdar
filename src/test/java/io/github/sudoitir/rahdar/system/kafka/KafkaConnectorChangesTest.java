@@ -291,6 +291,42 @@ class KafkaConnectorChangesTest {
     }
 
     @Test
+    void aRestartThatLeavesATaskFailedIsReportedPartialWithTheTaskAndAuditedAsFailed() {
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.FAILED));
+
+        var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("restart", true, false, "e1"));
+
+        assertThat(result.outcome()).isEqualTo("partial");
+        assertThat(result.notes()).anyMatch(n -> n.contains("Task 0 is still failed"));
+        assertThat(result.result().state()).isEqualTo("failed");
+        verify(audit).finish(any(), eq(true), eq(1L), any(), any());
+    }
+
+    @Test
+    void aPauseThatTookHoldIsApplied() {
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.PAUSED));
+
+        var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("pause", null, null, "e1"));
+
+        assertThat(result.outcome()).isEqualTo("applied");
+        assertThat(result.notes()).isEmpty();
+        verify(audit).finish(any(), eq(false), eq(1L), any(), any());
+    }
+
+    @Test
+    void aPauseThatLeavesTheConnectorRunningIsPartial() {
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.RUNNING));
+
+        var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("pause", null, null, "e1"));
+
+        assertThat(result.outcome()).isEqualTo("partial");
+        assertThat(result.notes()).anyMatch(n -> n.contains("running, not paused"));
+    }
+
+    @Test
     void aDeleteIsPreviewedAndAppliedWithTheEtag() {
         when(catalog.previewDelete(NAME)).thenReturn(preview("e1", true, List.of()));
 

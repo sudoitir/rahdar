@@ -43,6 +43,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaConnectorChanges {
 
+    static final String APPLIED = "applied";
+    static final String PARTIAL = "partial";
     static final String CREATE = "create";
     static final String UPDATE = "update";
     static final String DELETE = "delete";
@@ -175,7 +177,7 @@ public class KafkaConnectorChanges {
                     List.of(),
                     shownBefore(previewed.driver()),
                     request.etag()));
-            return new ConnectorActionResult(action, name, null);
+            return new ConnectorActionResult(action, name, null, APPLIED, List.of());
         }
         ConnectorDetail detail = controlled(new ConnectorControlParams(
                 clusterId,
@@ -184,7 +186,8 @@ public class KafkaConnectorChanges {
                 Boolean.TRUE.equals(request.includeTasks()),
                 Boolean.TRUE.equals(request.onlyFailed()),
                 request.etag()));
-        return new ConnectorActionResult(action, name, detail);
+        List<String> notes = unsettled(action, detail);
+        return new ConnectorActionResult(action, name, detail, notes.isEmpty() ? APPLIED : PARTIAL, notes);
     }
 
     // ---- the gated operations -----------------------------------------------------------------------------------
@@ -292,12 +295,41 @@ public class KafkaConnectorChanges {
             ConnectorControl control = control(p.action(), p.includeTasks(), p.onlyFailed());
             ConnectorDetail detail = KafkaConnectors.detail(
                     connectors.call(p.clusterId(), c -> c.control(p.name(), control, Precondition.ifMatch(p.etag()))));
-            audit.finish(event, false, 1, null, outcome(detail));
+            List<String> notes = unsettled(p.action(), detail);
+            Map<String, Object> out = outcome(detail);
+            if (!notes.isEmpty()) {
+                out.put("notes", notes);
+            }
+            audit.finish(event, !notes.isEmpty(), 1, notes.isEmpty() ? null : String.join(" ", notes), out);
             return detail;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
         }
+    }
+
+    /**
+     * What does not read as the action leaves it: a restart or resume that leaves the connector or a task failed, a
+     * pause that leaves the connector running. A task that is still starting is not a failure, so it is not listed.
+     */
+    static List<String> unsettled(String action, ConnectorDetail detail) {
+        List<String> notes = new ArrayList<>();
+        if (PAUSE.equals(action)) {
+            if (!"paused".equals(detail.state())) {
+                notes.add("The connector is " + detail.state() + ", not paused.");
+            }
+            return notes;
+        }
+        if ("failed".equals(detail.state())) {
+            notes.add("The connector is still failed.");
+        }
+        detail.tasks().stream()
+                .filter(t -> "failed".equals(t.state()))
+                .forEach(t -> notes.add("Task " + t.id() + " is still failed"
+                        + (t.trace() == null
+                                ? "."
+                                : ": " + t.trace().lines().findFirst().orElse("") + ".")));
+        return notes;
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------

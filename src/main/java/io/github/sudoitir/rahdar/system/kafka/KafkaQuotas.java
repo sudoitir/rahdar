@@ -41,6 +41,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaQuotas {
 
+    /** What a default covers, in words; the cluster cannot list who that is, so no count is given. */
+    static final String DEFAULT_NOTE =
+            "A default also covers everyone without a quota of its own, and the cluster cannot list them.";
+
     /** The most quotas one list returns; past it the answer says it is cut. */
     static final int MAX_LISTED = 1000;
 
@@ -110,7 +114,7 @@ public class KafkaQuotas {
         switch (count) {
             case Count.Exact(long value) -> affectedCount = value;
             case Count.Estimate(long value) -> affectedCount = value;
-            case Count.Unavailable(String reason) -> note = reason;
+            case Count.Unavailable _ -> note = DEFAULT_NOTE;
         }
         return new QuotaPreviewView(
                 rows,
