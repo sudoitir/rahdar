@@ -46,6 +46,8 @@ export interface Scene {
   /** The capture's file name and its `--states` value: lower-case words joined by hyphens. */
   id: string;
   act: (page: Page) => Promise<void>;
+  /** The action leaves a request hanging on purpose, to capture a loading state, so the page is not expected to go idle. */
+  loading?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
   /** Who acts, when not the route's account. */

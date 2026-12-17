@@ -220,6 +220,7 @@ const REGISTER_CLASSIC_SCENES: Scene[] = [
   },
   {
     id: 'check-loading-stub',
+    loading: true,
     act: async (page) => {
       await hangCheck(page);
       await fillPair(page);

@@ -341,7 +341,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     }
     if (scene) {
       await scene.act(page);
-      result.settled = (await idle(page, SETTLE_MS)) && result.settled;
+      if (!scene.loading) result.settled = (await idle(page, SETTLE_MS)) && result.settled;
       await page.evaluate('document.fonts.ready.then(() => true)');
       // Pressing a control scrolls the window to it, and a full-page capture of a scrolled window draws the
       // sticky header in the middle of the page.
