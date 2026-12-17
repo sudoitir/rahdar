@@ -44,19 +44,29 @@ const SETTING_COLUMNS: Column<ConnectorSetting>[] = [
  * What the connector, as the page now has it, still lacks of what the last action asked: a failed task after a restart or
  * resume, a connector not paused after a pause. Null when it is as asked, so the notice goes away on its own.
  */
-function unsettledAfter(op: ConnectorOp, c: ConnectorDetail): { title: string; lines: string[] } | null {
+function unsettledAfter(
+  op: ConnectorOp,
+  c: ConnectorDetail,
+): { tone: 'warning' | 'danger'; title: string; lines: string[] } | null {
   if (op.kind !== 'control') return null;
   if (op.action === 'pause') {
     return stateKey(c.state) === 'PAUSED'
       ? null
-      : { title: `Paused ${c.name}, but it is ${stateWord(c.state).toLowerCase()}`, lines: [] };
+      : { tone: 'danger', title: `Could not pause ${c.name}: it is ${stateWord(c.state).toLowerCase()}`, lines: [] };
   }
   if (op.action !== 'restart' && op.action !== 'resume') return null;
   const failed = c.tasks.filter((t) => stateKey(t.state) === 'FAILED');
   if (failed.length === 0 && stateKey(c.state) !== 'FAILED') return null;
   const running = c.tasks.filter((t) => stateKey(t.state) === 'RUNNING').length;
+  const noun = c.tasks.length === 1 ? 'task' : 'tasks';
+  // Nothing back is a failure, not a part of a success.
+  const title =
+    running === 0
+      ? `Could not ${verbOf(op).verb.toLowerCase()} ${c.name}: ${failed.length === 1 ? 'its task is' : 'its tasks are'} still failed`
+      : `${verbOf(op).past} ${running} of ${c.tasks.length} ${noun}`;
   return {
-    title: `${verbOf(op).past} ${running} of ${c.tasks.length} tasks`,
+    tone: running === 0 ? 'danger' : 'warning',
+    title,
     lines: failed.map((t) => `Task ${t.id}: ${t.trace ? errorWords(t.trace) : 'Failed'}`),
   };
 }
@@ -285,7 +295,7 @@ export function ConnectorView() {
         actions={actions}
       />
       {unsettled && lastOp ? (
-        <Notice tone="warning" title={unsettled.title}>
+        <Notice tone={unsettled.tone} title={unsettled.title}>
           <Stack gap="xxs">
             {unsettled.lines.map((line) => (
               <Text key={line} size="sm">

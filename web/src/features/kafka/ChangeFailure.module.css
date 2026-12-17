@@ -1,0 +1,5 @@
+/* The banner is focused to be read, not to be used: no ring, and room above it when it is scrolled to. */
+.banner {
+  outline: none;
+  scroll-margin-block-start: var(--mantine-spacing-md);
+}

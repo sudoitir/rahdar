@@ -84,12 +84,3 @@ export function inUnit(bytes: number, unit: string): string {
 
 /** What an amount typed in a unit is, in bytes a second. */
 export const toBytes = (amount: number, unit: string): number => Math.round(amount * factorOf(unit));
-
-/**
- * The one unit a column of byte rates is shown in: the one the smallest rate in it reads in, so no cell reads below one.
- * Null when the column holds none.
- */
-export function columnUnit(values: (number | undefined)[]): (typeof BYTE_UNITS)[number]['unit'] | null {
-  const present = values.filter((v): v is number => v !== undefined && v > 0);
-  return present.length === 0 ? null : unitFor(Math.min(...present));
-}

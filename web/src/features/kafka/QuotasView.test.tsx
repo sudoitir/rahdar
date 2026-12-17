@@ -63,7 +63,7 @@ describe('the client quotas', () => {
     const grid = await screen.findByRole('grid', { name: 'Client quotas' });
     expect(await within(grid).findByText('User app')).toBeInTheDocument();
     // One unit per column, so the numbers compare: the header carries it.
-    expect(within(grid).getByText('Producer (KiB/s)')).toBeInTheDocument();
+    expect(within(grid).getByText('Producer')).toBeInTheDocument();
     expect(within(grid).getByText('Default')).toBeInTheDocument();
   });
 

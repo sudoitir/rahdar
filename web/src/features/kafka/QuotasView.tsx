@@ -10,7 +10,7 @@ import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { ChangeFailure } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
@@ -120,9 +120,7 @@ function affectedColumns(showLimit: boolean): Column<QuotaPreview['affected'][nu
   return columns;
 }
 
-function applyBlocked(stale: boolean, invalid: boolean, failed: boolean): string | undefined {
-  if (failed) return 'The change did not run, so it is disarmed until it is reviewed again.';
-  if (stale) return 'The quotas changed after you reviewed this, so nothing was applied.';
+function applyBlocked(invalid: boolean): string | undefined {
   if (invalid) return 'The cluster rejects at least one limit. Fix it, then review again.';
   return undefined;
 }
@@ -196,10 +194,7 @@ export function QuotasView() {
   const filtered = Boolean(search.type || search.name);
   const manyLimits = new Set(reviewed?.affected.map((a) => a.key)).size > 1;
   const reviewAffectedColumns = useMemo(() => affectedColumns(manyLimits), [manyLimits]);
-  const columns = useMemo(
-    () => quotaColumns(gate, (quota) => setEditing({ quota }), waiting, rows),
-    [gate, waiting, rows],
-  );
+  const columns = useMemo(() => quotaColumns(gate, (quota) => setEditing({ quota }), waiting), [gate, waiting]);
 
   const reach = reviewed && change ? { lowers: reviewed.lowers, removes: change.remove.length > 0 } : null;
   const subject = editing?.quota ? capital(editing.quota.label) : 'the new quota';
@@ -222,6 +217,11 @@ export function QuotasView() {
     setChange(null);
     setEditing(null);
     preview.reset();
+  };
+  const stale = apply.error?.status === 412;
+  const again = (next: QuotaChange) => {
+    apply.reset();
+    review(next);
   };
   const failure = apply.error && apply.error.status !== 412 && !heldOf(apply.error) ? apply.error : null;
   const run = () => {
@@ -341,23 +341,17 @@ export function QuotasView() {
         tone={destructive ? 'danger' : 'default'}
         confirmLabel="Apply the change"
         blocked={applyBlocked(
-          apply.error?.status === 412,
           reviewed ? !reviewed.valid || reviewed.errors.length > 0 || reviewed.changes.some((c) => c.error) : false,
-          failure !== null,
         )}
-        reviewAgain={
-          (apply.error?.status === 412 || failure) && change
-            ? () => {
-                apply.reset();
-                review(change);
-              }
-            : undefined
-        }
+        disarmed={stale || failure !== null}
         pending={apply.isPending}
         onConfirm={run}
         consequence={
           <Stack gap="sm">
-            {failure ? <ChangeFailure error={failure} sentTo="The Kafka cluster" /> : null}
+            {stale && change ? <StaleBanner what="quotas" onReviewAgain={() => again(change)} /> : null}
+            {failure && change ? (
+              <ChangeFailure error={failure} sentTo="The Kafka cluster" onReviewAgain={() => again(change)} />
+            ) : null}
             {reviewed?.words.map((line) => (
               <Text key={line} size="sm">
                 {line}

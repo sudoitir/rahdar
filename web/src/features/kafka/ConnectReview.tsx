@@ -4,7 +4,7 @@ import { Stack, Text } from '@mantine/core';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { stateKey } from './connectWords.ts';
-import { ChangeFailure } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -110,14 +110,7 @@ const ERROR_COLUMNS: Column<ConnectorPreview['errors'][number]>[] = [
   },
 ];
 
-function blockedReason(
-  stale: boolean,
-  failed: boolean,
-  preview: ConnectorPreview | undefined,
-  checking: boolean,
-): string | undefined {
-  if (failed) return 'The change did not run, so it is disarmed until it is reviewed again.';
-  if (stale) return 'The connector changed after you reviewed this, so nothing was applied.';
+function blockedReason(preview: ConnectorPreview | undefined, checking: boolean): string | undefined {
   if (checking) return 'Reading what this would do.';
   if (preview && (!preview.valid || preview.errors.length > 0)) {
     return 'The Connect cluster rejects at least one setting. Close this, fix it, then review again.';
@@ -161,6 +154,11 @@ export function ConnectReview({
 
   const reviewed = preview.data;
   const failure = apply.error && apply.error.status !== 412 && !heldOf(apply.error) ? apply.error : null;
+  const stale = apply.error?.status === 412;
+  const again = () => {
+    resetApply();
+    if (op) review(op);
+  };
   const close = () => {
     resetPreview();
     resetApply();
@@ -176,11 +174,21 @@ export function ConnectReview({
             // The call went through but the connector does not read as the action leaves it: the page says how, per task.
             const tasks = outcome.result?.tasks ?? [];
             const back = tasks.filter((t) => stateKey(t.state) === 'RUNNING').length;
-            notify.partial({
-              action: verbOf(op),
-              subject: tasks.length > 0 ? `${back} of ${tasks.length} tasks of ${subjectOf(op)}` : subjectOf(op),
-              next: 'The connector page lists what is still failed.',
-            });
+            if (back === 0 && tasks.length > 0) {
+              // Nothing came back: that is a failure, not a part.
+              notify.failed({
+                action: verbOf(op),
+                subject: subjectOf(op),
+                cause: 'No task is running.',
+                next: 'The connector page says what failed.',
+              });
+            } else {
+              notify.partial({
+                action: verbOf(op),
+                subject: subjectOf(op),
+                next: 'The connector page lists what is still failed.',
+              });
+            }
           } else notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
           close();
           onApplied?.(op, outcome);
@@ -218,21 +226,15 @@ export function ConnectReview({
       blocked={
         preview.isError
           ? 'The review failed, so nothing can be applied. Close this and try again.'
-          : blockedReason(apply.error?.status === 412, failure !== null, reviewed, preview.isPending)
+          : blockedReason(reviewed, preview.isPending)
       }
-      reviewAgain={
-        (apply.error?.status === 412 || failure) && op
-          ? () => {
-              resetApply();
-              review(op);
-            }
-          : undefined
-      }
+      disarmed={stale || failure !== null}
       pending={apply.isPending}
       onConfirm={run}
       consequence={
         <Stack gap="sm">
-          {failure ? <ChangeFailure error={failure} sentTo="Kafka Connect" /> : null}
+          {stale ? <StaleBanner what="connector" onReviewAgain={again} /> : null}
+          {failure ? <ChangeFailure error={failure} sentTo="Kafka Connect" onReviewAgain={again} /> : null}
           {preview.isPending ? <Text size="sm">Reading what this would do…</Text> : null}
           {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}
           {op?.kind === 'control' && op.action === 'pause' ? (

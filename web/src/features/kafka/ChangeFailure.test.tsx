@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 
 import { ApiError } from '../../kernel/api/request.ts';
 import { renderWithProviders } from '../../test/render.tsx';
-import { ChangeFailure, refusedBy } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner, refusedBy } from './ChangeFailure.tsx';
 
 const error = (status: number, body: Record<string, unknown>) => new ApiError(status, body);
 
@@ -39,6 +40,7 @@ describe('who refused a change', () => {
       <ChangeFailure
         error={error(409, { type: 'https://x/problems/connect-rebalancing', detail: 'connect:8083 answered 409.' })}
         sentTo="The Kafka cluster"
+        onReviewAgain={() => {}}
       />,
     );
     expect(screen.getByText('Kafka Connect did not apply the change')).toBeInTheDocument();
@@ -56,10 +58,21 @@ describe('who refused a change', () => {
             'org.apache.kafka.common.errors.SecurityDisabledException: No Authorizer is configured on the broker.',
         })}
         sentTo="The Kafka cluster"
+        onReviewAgain={() => {}}
       />,
     );
     expect(screen.getByText(/The cluster has no authorizer\./)).toBeInTheDocument();
     expect(screen.getByText('SecurityDisabledException')).toBeInTheDocument();
     expect(screen.queryByText(/org\.apache/)).not.toBeInTheDocument();
+  });
+
+  it('leads a stale review with its headline and a Review again that works', async () => {
+    const again = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<StaleBanner what="quotas" onReviewAgain={again} />);
+    expect(screen.getByText('The quotas changed after you reviewed this')).toBeInTheDocument();
+    expect(screen.getByText('Nothing was applied.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review again' }));
+    expect(again).toHaveBeenCalledOnce();
   });
 });

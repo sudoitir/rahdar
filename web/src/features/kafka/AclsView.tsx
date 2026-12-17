@@ -10,7 +10,7 @@ import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { ChangeFailure } from './ChangeFailure.tsx';
+import { ChangeFailure, StaleBanner } from './ChangeFailure.tsx';
 import { CauseText, causeOf } from './causeWords.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
@@ -362,9 +362,7 @@ export function AclsView() {
 
   const failure =
     applyAcls.error && applyAcls.error.status !== 412 && !heldOf(applyAcls.error) ? applyAcls.error : null;
-  let aclBlocked: string | undefined;
-  if (applyAcls.error?.status === 412) aclBlocked = 'The ACLs changed after you reviewed this, so nothing was applied.';
-  else if (failure) aclBlocked = 'The change did not run, so it is disarmed until it is reviewed again.';
+  const stale = applyAcls.error?.status === 412;
 
   const review = () => previewAcls.mutate(change, { onSuccess: setReviewed });
   const close = () => {
@@ -570,8 +568,7 @@ export function AclsView() {
         hold
         tone={destructive ? 'danger' : 'default'}
         confirmLabel={`Apply ${pending} change${pending === 1 ? '' : 's'}`}
-        blocked={aclBlocked}
-        reviewAgain={aclBlocked ? () => reviewLeft(null) : undefined}
+        disarmed={stale || failure !== null}
         pending={applyAcls.isPending}
         onConfirm={run}
         resultOnly
@@ -604,7 +601,10 @@ export function AclsView() {
         }
         consequence={
           <Stack gap="sm">
-            {failure ? <ChangeFailure error={failure} sentTo="The Kafka cluster" /> : null}
+            {stale ? <StaleBanner what="ACLs" onReviewAgain={() => reviewLeft(null)} /> : null}
+            {failure ? (
+              <ChangeFailure error={failure} sentTo="The Kafka cluster" onReviewAgain={() => reviewLeft(null)} />
+            ) : null}
             {reviewed ? <Text size="sm">{aclCounts(reviewed)}</Text> : null}
             {reviewed && reviewed.losses.length > 0 ? (
               <Notice tone="warning" title="Access that would be lost">

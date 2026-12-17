@@ -4,7 +4,7 @@ import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
-import { capital, columnUnit, inUnit, isByteRate, isDefault } from './quotaWords.ts';
+import { capital, isByteRate, isDefault, limitWords } from './quotaWords.ts';
 import { QUOTA_KEYS, type Quota } from './quotasApi.ts';
 
 /** The unit a limit that is not a byte rate is counted in, as its header carries it. */
@@ -16,10 +16,6 @@ const PLAIN_UNIT: Record<string, string> = {
 
 const plainCell = (value: number | undefined): string => (value === undefined ? 'Not set' : String(value));
 
-/** A byte rate in its column's unit, or that it is not set. */
-const columnCell = (bytes: number | undefined, unit: string): string =>
-  bytes === undefined ? 'Not set' : inUnit(bytes, unit);
-
 /** What a quota applies to: a user, a client id, both, or an address. */
 const appliesTo = (q: Quota): string => q.entity.map((p) => p.type.toLowerCase().replace('_', '-')).join(' and ');
 
@@ -28,18 +24,14 @@ export function quotaColumns(
   gate: GateVerdict | null,
   onChange: (quota: Quota) => void,
   waiting: Readonly<Record<string, string>> = {},
-  rows: readonly Quota[] = [],
 ): Column<Quota>[] {
   const limits: Column<Quota>[] = QUOTA_KEYS.map((k, i) => {
-    // One unit for the whole column, so its numbers compare by eye.
-    const unit = isByteRate(k.key) ? columnUnit(rows.map((q) => q.limits[k.key])) : null;
     return {
       id: k.key,
       header: k.label,
-      // An empty grid names the unit its rates will read in, so the header does not change when rows arrive.
-      short: `${k.short} (${isByteRate(k.key) ? (unit ?? 'MiB/s') : PLAIN_UNIT[k.key]})`,
-      accessor: (q: Quota) => (unit ? columnCell(q.limits[k.key], unit) : plainCell(q.limits[k.key])),
-      // Wide enough for its own header with the unit: "Producer (KiB/s)" is never cut, at 200% zoom too.
+      // A rate carries its unit in each cell, in the words the review and the dialogs use; a count's unit is in its header.
+      short: isByteRate(k.key) ? k.short : `${k.short} (${PLAIN_UNIT[k.key]})`,
+      accessor: (q: Quota) => (isByteRate(k.key) ? limitWords(k.key, q.limits[k.key]) : plainCell(q.limits[k.key])),
       min: 18,
       description: `In ${k.unit}.`,
       kind: 'code' as const,

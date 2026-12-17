@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Button, Stack } from '@mantine/core';
 
 import { CauseText } from './causeWords.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import type { ApiError } from '../../kernel/api/request.ts';
+import classes from './ChangeFailure.module.css';
 
 /** Who answered a refusal: the system the problem names, else the one the request was sent to. */
 export type Refuser = 'Kafka Connect' | 'The Kafka cluster' | 'Rahdar';
@@ -26,26 +28,60 @@ export function refusedBy(error: ApiError, sentTo: Refuser): Refuser {
   return sentTo;
 }
 
+/**
+ * An outcome's headline in a dialog, with the way on beside it: it takes the focus and the view when it appears, so it is read
+ * first at every width, whatever the dialog was scrolled to.
+ */
+function OutcomeBanner({
+  tone,
+  title,
+  onReviewAgain,
+  children,
+}: Readonly<{ tone: 'danger' | 'warning'; title: string; onReviewAgain?: () => void; children: ReactNode }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const banner = ref.current;
+    banner?.scrollIntoView?.({ block: 'start' });
+    banner?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div ref={ref} tabIndex={-1} className={classes.banner}>
+      <Notice tone={tone} title={title}>
+        <Stack gap="xs" align="flex-start">
+          <div>{children}</div>
+          {onReviewAgain ? (
+            <Button variant="default" size="xs" onClick={onReviewAgain}>
+              Review again
+            </Button>
+          ) : null}
+        </Stack>
+      </Notice>
+    </div>
+  );
+}
+
 /** What a failed apply says in its dialog: who did not apply it, the cause in the system's own words, and that nothing ran. */
 export function ChangeFailure({
   error,
   sentTo,
-  nothingRan = true,
-}: Readonly<{ error: ApiError; sentTo: Refuser; nothingRan?: boolean }>) {
-  const who = refusedBy(error, sentTo);
-  const ref = useRef<HTMLDivElement>(null);
-  // The dialog scrolls to its hold: a refusal that arrives above it is brought into view.
-  useEffect(() => {
-    ref.current?.scrollIntoView?.({ block: 'center' });
-  }, [error]);
+  onReviewAgain,
+}: Readonly<{ error: ApiError; sentTo: Refuser; onReviewAgain: () => void }>) {
   return (
-    <div ref={ref}>
-      <Notice tone="danger" title={`${who} did not apply the change`}>
-        <div>
-          <CauseText raw={error.message} />
-        </div>
-        {nothingRan ? <div>Nothing was changed. Review again before trying it.</div> : null}
-      </Notice>
-    </div>
+    <OutcomeBanner
+      tone="danger"
+      title={`${refusedBy(error, sentTo)} did not apply the change`}
+      onReviewAgain={onReviewAgain}
+    >
+      <CauseText raw={error.message} /> Nothing was changed.
+    </OutcomeBanner>
+  );
+}
+
+/** What a stale review says in its dialog: what changed under it, that nothing was applied, and the way on. */
+export function StaleBanner({ what, onReviewAgain }: Readonly<{ what: string; onReviewAgain: () => void }>) {
+  return (
+    <OutcomeBanner tone="warning" title={`The ${what} changed after you reviewed this`} onReviewAgain={onReviewAgain}>
+      Nothing was applied.
+    </OutcomeBanner>
   );
 }

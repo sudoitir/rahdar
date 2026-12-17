@@ -174,7 +174,13 @@ describe('one connector', () => {
           connector: 'orders-sink',
           outcome: 'partial',
           notes: ['Task 0 is still failed.'],
-          result: { name: 'orders-sink', tasks: [{ id: 0, state: 'failed', worker: 'w:8083', trace: 'boom' }] },
+          result: {
+            name: 'orders-sink',
+            tasks: [
+              { id: 0, state: 'running', worker: 'w:8083', trace: null },
+              { id: 1, state: 'failed', worker: 'w:8083', trace: 'boom' },
+            ],
+          },
         }),
       ),
       ...record([]),
@@ -319,5 +325,30 @@ describe('one connector', () => {
     serve(undefined, [], { ...DETAIL, topics: [] });
     renderAppAt('/clusters/k1/kafka/connect/orders-sink');
     expect(await screen.findByText(/From the connector settings/)).toBeInTheDocument();
+  });
+
+  it('calls a restart that brings no task back a failure, not a part', async () => {
+    const failed = vi.spyOn(notify, 'failed');
+    const partial = vi.spyOn(notify, 'partial');
+    serve(undefined, [
+      http.post(`${BASE}\\:apply`, () =>
+        HttpResponse.json({
+          action: 'restart',
+          connector: 'orders-sink',
+          outcome: 'partial',
+          notes: ['Task 0 is still failed.'],
+          result: { name: 'orders-sink', tasks: [{ id: 0, state: 'failed', worker: 'w:8083', trace: 'boom' }] },
+        }),
+      ),
+      ...record([]),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Restart' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Restart connector orders-sink' });
+    await within(dialog).findByText(/Stops processing on orders-sink/);
+    await holdButton(within(dialog).getByRole('button', { name: 'Restart connector orders-sink' }));
+    await waitFor(() => expect(failed).toHaveBeenCalled());
+    expect(partial).not.toHaveBeenCalled();
   });
 });
