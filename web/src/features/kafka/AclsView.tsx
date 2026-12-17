@@ -463,13 +463,21 @@ function noAccessChange(review: AclPreview): string {
 }
 
 const REVIEW_COLUMNS: Column<AclPreview['access'][number]>[] = [
-  { id: 'principal', header: 'Principal', accessor: (e) => e.principal, kind: 'identifier', priority: 'essential' },
+  {
+    id: 'principal',
+    header: 'Principal',
+    accessor: (e) => e.principal,
+    kind: 'identifier',
+    priority: 'essential',
+    wrap: true,
+  },
   {
     id: 'resource',
     header: 'Resource',
     accessor: (e) => `${e.resourceType} ${e.resource}`,
     kind: 'identifier',
     priority: 'essential',
+    wrap: true,
   },
   {
     id: 'before',

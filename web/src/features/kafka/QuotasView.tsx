@@ -186,6 +186,15 @@ export function QuotasView() {
       <PageHeader
         title="Client quotas"
         description="How much each user, client id or address may produce, consume or request. Change a limit, review who it reaches, then apply it."
+        actions={
+          gate ? (
+            <PermissionGate verdict={gate} what="adding a quota">
+              <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
+                New quota
+              </Button>
+            </PermissionGate>
+          ) : null
+        }
       />
       <Toolbar
         label="Quota filters"
@@ -213,21 +222,7 @@ export function QuotasView() {
             />
           </>
         }
-        end={
-          gate ? (
-            <PermissionGate verdict={gate} what="adding a quota">
-              <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
-                New quota
-              </Button>
-            </PermissionGate>
-          ) : null
-        }
       />
-      {quotas.data?.truncated ? (
-        <Notice tone="warning" title="Not every quota is listed">
-          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
-        </Notice>
-      ) : null}
       <DataTable
         label="Client quotas"
         storageKey="kafka.quotas"
@@ -242,6 +237,12 @@ export function QuotasView() {
           write({ type: undefined, name: undefined });
         })}
       />
+
+      {quotas.data?.truncated ? (
+        <Notice tone="warning" title="Not every quota is listed">
+          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
+        </Notice>
+      ) : null}
 
       <QuotaEditDialog
         quota={editing?.quota ?? null}

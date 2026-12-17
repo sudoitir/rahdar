@@ -35,7 +35,7 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
       badge: true,
       priority: 'essential',
     },
-    { id: 'tasks', header: 'Tasks', accessor: tasksWords, kind: 'text', priority: 'essential', min: 24 },
+    { id: 'tasks', header: 'Tasks', accessor: tasksWords, kind: 'status', priority: 'essential', min: 26, max: 26 },
     {
       id: 'error',
       header: 'Error',

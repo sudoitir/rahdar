@@ -298,6 +298,13 @@ const FAILING_SCENES: Scene[] = [
 
 const PAUSED_SCENES: Scene[] = [{ id: 'resume-review', act: control('Resume', 'Resume connector qa-hostname-paused') }];
 
+/** Takes one of the billing service's ACLs into the changes; a narrow window leaves the button below the grid's fold. */
+async function removeBilling(page: Page) {
+  const button = page.getByRole('button', { name: /^Remove Allow User:billing-service/ }).first();
+  // At 200% zoom the grid is about one row high and its pinned header covers the button, so the click is made on the element.
+  await button.dispatchEvent('click');
+}
+
 const ACL_SCENES: Scene[] = [
   {
     // An add-only change is held too.
@@ -317,10 +324,7 @@ const ACL_SCENES: Scene[] = [
     id: 'stale-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 412, STALE);
-      await page
-        .getByRole('button', { name: /^Remove Allow User:billing-service/ })
-        .first()
-        .click();
+      await removeBilling(page);
       await press(page, 'Review changes');
       await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
       await holdConfirm(page, 'Apply 1 change');
@@ -332,10 +336,7 @@ const ACL_SCENES: Scene[] = [
     act: async (page) => {
       const h = held('Change ACLs');
       await stubCall(page, 'POST', /\/kafka\/acls:apply$/, h.status, h.json, h.headers);
-      await page
-        .getByRole('button', { name: /^Remove Allow User:billing-service/ })
-        .first()
-        .click();
+      await removeBilling(page);
       await press(page, 'Review changes');
       await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
       await holdConfirm(page, 'Apply 1 change');

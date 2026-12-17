@@ -82,6 +82,15 @@ export function ConnectView() {
       <PageHeader
         title="Connectors"
         description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
+        actions={
+          gate ? (
+            <PermissionGate verdict={gate} what="creating a connector">
+              <Button size="xs" disabled={gate.kind === 'blocked' || unreachable} onClick={() => setCreating(true)}>
+                New connector
+              </Button>
+            </PermissionGate>
+          ) : null
+        }
       />
       <Toolbar
         label="Connector filters"
@@ -109,15 +118,6 @@ export function ConnectView() {
             />
           </>
         }
-        end={
-          gate ? (
-            <PermissionGate verdict={gate} what="creating a connector">
-              <Button size="xs" disabled={gate.kind === 'blocked' || unreachable} onClick={() => setCreating(true)}>
-                New connector
-              </Button>
-            </PermissionGate>
-          ) : null
-        }
       />
       {unreachable ? (
         <Notice
@@ -131,11 +131,6 @@ export function ConnectView() {
         >
           {data.reason ?? 'The Connect cluster did not answer.'} {lastSeenWords(data.lastSeenAt)} The connectors are not
           listed because they could not be read, not because there are none.
-        </Notice>
-      ) : null}
-      {data?.truncated ? (
-        <Notice tone="warning" title="Not every connector is listed">
-          Showing {data.shown} connectors. Filter by state or name to find the one you need.
         </Notice>
       ) : null}
       {unreachable ? null : (
@@ -158,6 +153,11 @@ export function ConnectView() {
           })}
         />
       )}
+      {data?.truncated ? (
+        <Notice tone="warning" title="Not every connector is listed">
+          Showing {data.shown} connectors. Filter by state or name to find the one you need.
+        </Notice>
+      ) : null}
 
       <ConnectConfigDialog
         clusterId={clusterId}
