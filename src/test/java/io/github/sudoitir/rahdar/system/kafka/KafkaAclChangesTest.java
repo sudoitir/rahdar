@@ -17,6 +17,7 @@ import io.github.sudoitir.openbroker.operation.OperationResult;
 import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -134,6 +135,34 @@ class KafkaAclChangesTest {
                 .isInstanceOf(KafkaAclChanges.AclPartialException.class)
                 .hasMessageContaining("add User:b read on topic t2: failed (denied)")
                 .hasMessageContaining("remove User:old read on topic t3: not-attempted");
+    }
+
+    @Test
+    void aSecretInAnAclOrInWhatTheBrokerSaidNeverReachesTheAuditRow() {
+        AuditRowWriter writer = mock(AuditRowWriter.class);
+        KafkaAclChanges viaRealAudit = realAudit(writer);
+        when(operations.execute(any(), any(), any()))
+                .thenReturn(Partial.complete(mock(OperationResult.class), List.of()))
+                .thenThrow(new IllegalStateException("The broker said password=hunter2"));
+        Acl odd = new Acl("User:a", "*", "read", "allow", "topic", "literal", "orders-password=hunter2");
+
+        viaRealAudit.apply(CLUSTER, new AclChangeRequest(List.of(A, odd), List.of(), "etag"));
+
+        ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(writer).finish(eq(RealAudit.ID), eq(true), eq(1L), error.capture(), detail.capture());
+        assertThat(error.getValue()).doesNotContain("hunter2");
+        assertThat(detail.getValue()).doesNotContain("hunter2").contains("bindings");
+    }
+
+    private KafkaAclChanges realAudit(AuditRowWriter writer) {
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.operations()).thenReturn(operations);
+        OperationGate gate = mock(OperationGate.class);
+        when(gate.run(any(), any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(1)).get());
+        return new KafkaAclChanges(acls, gateway, gate, RealAudit.over(writer), mock(ActorResolver.class));
     }
 
     @Test

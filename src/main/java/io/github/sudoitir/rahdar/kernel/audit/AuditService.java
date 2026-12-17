@@ -4,10 +4,13 @@ import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -151,7 +154,7 @@ public class AuditService {
     }
 
     public void fail(AuditEvent event, String error) {
-        writer.fail(event.getId(), error);
+        writer.fail(event.getId(), SecretRedactor.redact(error));
     }
 
     /**
@@ -159,12 +162,12 @@ public class AuditService {
      * have happened (ADR-0211). Recorded as {@code IN_DOUBT}, never as a success or a failure.
      */
     public void inDoubt(AuditEvent event, String reason) {
-        writer.inDoubt(event.getId(), reason);
+        writer.inDoubt(event.getId(), SecretRedactor.redact(reason));
     }
 
     /** An action that failed after affecting some of its targets; the count is recorded with the error. */
     public void failPartial(AuditEvent event, long affectedCount, String error) {
-        writer.failPartial(event.getId(), affectedCount, error);
+        writer.failPartial(event.getId(), affectedCount, SecretRedactor.redact(error));
     }
 
     /**
@@ -181,8 +184,34 @@ public class AuditService {
                 event.getId(),
                 anyFailed,
                 affectedCount,
-                error,
-                detail == null ? null : mapper.writeValueAsString(detail));
+                SecretRedactor.redact(error),
+                detail == null ? null : mapper.writeValueAsString(masked(mapper.convertValue(detail, Object.class))));
+    }
+
+    /**
+     * The detail with every text in it masked by its shape, before it is written: a message with a quoted
+     * {@code "password":"..."} inside it would escape the quotes once written, and the masking would not see it.
+     * A text under a key that names a credential is masked whole.
+     */
+    private static Object masked(Object value) {
+        return switch (value) {
+            case String text -> SecretRedactor.redact(text);
+            case Map<?, ?> map -> {
+                Map<String, Object> out = new LinkedHashMap<>();
+                map.forEach((key, item) -> out.put(
+                        String.valueOf(key),
+                        item instanceof String && SecretRedactor.isCredentialKey(String.valueOf(key))
+                                ? SecretRedactor.MASK
+                                : masked(item)));
+                yield out;
+            }
+            case Iterable<?> items -> {
+                List<Object> out = new ArrayList<>();
+                items.forEach(item -> out.add(masked(item)));
+                yield out;
+            }
+            case null, default -> value;
+        };
     }
 
     private void failIfCallerRollsBack(Long id) {

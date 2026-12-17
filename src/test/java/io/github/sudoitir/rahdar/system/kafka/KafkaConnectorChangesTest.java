@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -41,6 +42,7 @@ import io.github.sudoitir.openbroker.operation.PreconditionEnforcement;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -383,6 +385,29 @@ class KafkaConnectorChangesTest {
         assertThat(result.notes())
                 .singleElement()
                 .satisfies(n -> assertThat(n.length()).isLessThan(400));
+    }
+
+    @Test
+    void aSecretInAFailedCreateOrUpdateNeverReachesTheAuditRow() {
+        AuditRowWriter writer = mock(AuditRowWriter.class);
+        KafkaConnectorChanges viaRealAudit =
+                new KafkaConnectorChanges(connectors, access, gate, RealAudit.over(writer), mock(ActorResolver.class));
+        when(catalog.previewCreate(eq(NAME), any()))
+                .thenReturn(preview("e1", true, List.of(plain("topics", null, "orders", Kind.ADDED))));
+        when(catalog.create(eq(NAME), any(), any())).thenThrow(new IllegalStateException("denied: password=hunter2"));
+        when(catalog.previewUpdate(eq(NAME), any())).thenReturn(updatePreview("e1"));
+        when(catalog.update(eq(NAME), any(), any())).thenThrow(new IllegalStateException("denied: token=hunter2"));
+
+        assertThatThrownBy(() -> viaRealAudit.applyCreate(
+                        CLUSTER, new ConnectorCreateRequest(NAME, Map.of("topics", "orders"), "e1")))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> viaRealAudit.applyUpdate(
+                        CLUSTER, NAME, new ConnectorConfigRequest(Map.of("tasks.max", "4"), List.of(), "e1")))
+                .isInstanceOf(IllegalStateException.class);
+
+        ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
+        verify(writer, times(2)).fail(eq(RealAudit.ID), error.capture());
+        assertThat(error.getAllValues()).allSatisfy(e -> assertThat(e).doesNotContain("hunter2"));
     }
 
     @Test

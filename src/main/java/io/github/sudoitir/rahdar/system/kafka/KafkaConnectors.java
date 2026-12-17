@@ -144,7 +144,7 @@ public class KafkaConnectors {
     /** An endpoint that is not this cluster's, or refuses the credential, is not available; it is not down. */
     private static void requireAvailable(Assessment assessment) {
         if (assessment.status() == Assessment.Status.UNAVAILABLE) {
-            throw new ConflictException(ClustersProblems.FEATURE_UNAVAILABLE, assessment.reason());
+            throw new ConflictException(ClustersProblems.FEATURE_UNAVAILABLE, safe(assessment.reason(), MAX_LINE));
         }
     }
 
@@ -155,7 +155,7 @@ public class KafkaConnectors {
             Assessment assessment = catalog.capability();
             requireAvailable(assessment);
             if (assessment.status() == Assessment.Status.UNKNOWN) {
-                throw new KafkaProblemException(KafkaProblems.CONNECT_UNREACHABLE, assessment.reason());
+                throw new KafkaProblemException(KafkaProblems.CONNECT_UNREACHABLE, safe(assessment.reason(), MAX_LINE));
             }
             T answer = call.apply(catalog);
             lastSeen.put(clusterId, clock.instant());

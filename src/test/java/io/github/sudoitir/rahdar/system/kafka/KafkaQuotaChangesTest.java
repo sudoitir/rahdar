@@ -34,6 +34,7 @@ import io.github.sudoitir.openbroker.operation.PreconditionEnforcement;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -50,6 +51,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
 
 /** A quota preview writes nothing, a release re-checks its etag, and a default's reach is never guessed. */
@@ -316,6 +318,21 @@ class KafkaQuotaChangesTest {
         assertThatThrownBy(() -> changes.apply(CLUSTER, lower("e1")))
                 .isInstanceOf(KafkaProblemException.class)
                 .hasMessageNotContaining("hunter2");
+    }
+
+    @Test
+    void aSecretInWhatTheBrokerSaidAtApplyNeverReachesTheAuditRow() {
+        AuditRowWriter writer = mock(AuditRowWriter.class);
+        KafkaQuotaChanges viaRealAudit = new KafkaQuotaChanges(
+                quotas, mock(OperationGate.class), RealAudit.over(writer), mock(ActorResolver.class));
+        when(driver.preview(any(), any())).thenReturn(preview(APP, Count.exact(1), "approved", true));
+        when(driver.apply(any(), any(), any())).thenThrow(new IllegalStateException("denied: password=hunter2"));
+
+        assertThatThrownBy(() -> viaRealAudit.replay(held("approved"))).isInstanceOf(IllegalStateException.class);
+
+        ArgumentCaptor<String> error = ArgumentCaptor.forClass(String.class);
+        verify(writer).fail(eq(RealAudit.ID), error.capture());
+        assertThat(error.getValue()).doesNotContain("hunter2");
     }
 
     @Test
