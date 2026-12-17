@@ -35,15 +35,16 @@ export function partKind(part: QuotaPart): string {
   return TYPE_WORD[type] ?? type;
 }
 
+/** A part with no name is the default of its kind, whether the server sends null or leaves the name out. */
+const isUnnamed = (p: QuotaPart): boolean => p.name === null || p.name === undefined;
+
 /** What a quota applies to as one short phrase: "user app", "the default for users", "user app, client id loader". */
 export function entityWords(entity: QuotaPart[]): string {
-  return entity
-    .map((p) => (p.name === null ? `the default for ${partKind(p)}s` : `${partKind(p)} ${p.name}`))
-    .join(', ');
+  return entity.map((p) => (isUnnamed(p) ? `the default for ${partKind(p)}s` : `${partKind(p)} ${p.name}`)).join(', ');
 }
 
 /** Whether the quota is a default, which reaches entities it cannot list. */
-export const isDefault = (entity: QuotaPart[]): boolean => entity.some((p) => p.name === null);
+export const isDefault = (entity: QuotaPart[]): boolean => entity.some(isUnnamed);
 
 /** The limits a quota sets, in the order of the form, each as "Producer byte rate 1 MiB/s". */
 export function limitsWords(quota: Quota): string {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,10 @@ import { holding } from '../../test/access.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { ledger } from '../../test/features.ts';
+import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { notify } from '../../ui/notify.ts';
 
 const APP = {
   entity: [{ type: 'user', name: 'app' }],
@@ -131,7 +135,7 @@ describe('the client quotas', () => {
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['preview', 'apply']));
     expect(calls[0].body).toEqual({
       entity: APP.entity,
-      set: { producer_byte_rate: 524288, consumer_byte_rate: 2097152 },
+      set: { producer_byte_rate: 524288 },
       remove: [],
     });
     expect(calls[1].body).toMatchObject({ etag: 'q1' });
@@ -206,5 +210,56 @@ describe('the client quotas', () => {
     expect(
       await within(dialog).findByText(/changed since this review\. Close it and review the change again/),
     ).toBeInTheDocument();
+  });
+
+  it('says a quota change was sent for approval when the cluster holds it', async () => {
+    const held = vi.spyOn(notify, 'held');
+    serve({ items: [APP], truncated: false }, undefined, [
+      http.post(`${URL_BASE}\\:preview`, () => HttpResponse.json(PREVIEW)),
+      http.post(`${URL_BASE}\\:apply`, () =>
+        HttpResponse.json(
+          { heldOperation: { summary: 'Change the quota of user app', expiresAt: '', link: '' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/quotas');
+    const edit = await openChange(user, '524288');
+    await user.click(within(edit).getByRole('button', { name: 'Review change' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
+    await holdButton(within(dialog).getByRole('button', { name: 'Apply the change' }));
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('offers no way to change quotas on a cluster that cannot alter them', async () => {
+    serve({ items: [APP], truncated: false });
+    server.use(
+      http.get('*/api/v1/clusters/k1', () =>
+        HttpResponse.json({
+          id: 'k1',
+          name: 'events',
+          description: null,
+          system: KAFKA_SYSTEM,
+          kinds: KAFKA_KINDS,
+          views: [],
+          topology: { clusterId: 'k1', nodes: [] },
+          features: ledger({ [FEATURE.kafkaQuotasManage]: 'UNAVAILABLE' }, {}, 'kafka'),
+          health: {
+            clusterId: 'k1',
+            level: 'OK',
+            liveEndpointNames: [],
+            splitBrain: 'NONE',
+            replicationBehind: false,
+            notes: [],
+          },
+        }),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/quotas');
+    await screen.findByRole('grid', { name: 'Client quotas' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'New quota' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /^Change the quota of/ })).not.toBeInTheDocument();
   });
 });

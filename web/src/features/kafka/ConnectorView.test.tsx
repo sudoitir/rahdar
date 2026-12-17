@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,10 @@ import { holdButton } from '../../test/hold.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { ledger } from '../../test/features.ts';
+import { KAFKA_KINDS, KAFKA_SYSTEM } from '../../test/wire.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { notify } from '../../ui/notify.ts';
 
 const BASE = '*/api/v1/clusters/k1/kafka/connect/connectors/orders-sink';
 const DETAIL = {
@@ -225,5 +229,55 @@ describe('one connector', () => {
     expect(
       await within(dialog).findByText(/changed since this review\. Close it and review again/),
     ).toBeInTheDocument();
+  });
+
+  it('says a connector change was sent for approval when the cluster holds it', async () => {
+    const held = vi.spyOn(notify, 'held');
+    serve(undefined, [
+      http.post(`${BASE}\\:preview`, () => HttpResponse.json(PREVIEW)),
+      http.post(`${BASE}\\:apply`, () =>
+        HttpResponse.json(
+          { heldOperation: { summary: 'Pause connector orders-sink', expiresAt: '', link: '' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await user.click(await screen.findByRole('button', { name: 'Pause' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Pause connector orders-sink' });
+    await within(dialog).findByText(/Stops processing/);
+    await holdButton(within(dialog).getByRole('button', { name: 'Pause connector orders-sink' }));
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+  });
+
+  it('offers no actions on a cluster that cannot change connectors', async () => {
+    serve();
+    server.use(
+      http.get('*/api/v1/clusters/k1', () =>
+        HttpResponse.json({
+          id: 'k1',
+          name: 'events',
+          description: null,
+          system: KAFKA_SYSTEM,
+          kinds: KAFKA_KINDS,
+          views: [],
+          topology: { clusterId: 'k1', nodes: [] },
+          features: ledger({ [FEATURE.kafkaConnectorsManage]: 'UNAVAILABLE' }, {}, 'kafka'),
+          health: {
+            clusterId: 'k1',
+            level: 'OK',
+            liveEndpointNames: [],
+            splitBrain: 'NONE',
+            replicationBehind: false,
+            notes: [],
+          },
+        }),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/connect/orders-sink');
+    await screen.findByText('orders-sink has failed');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 });

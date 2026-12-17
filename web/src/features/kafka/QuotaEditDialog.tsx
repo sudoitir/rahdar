@@ -63,8 +63,11 @@ function changeOf(values: Values, quota: Quota | null): QuotaChange {
   const remove: string[] = [];
   for (const [key, text] of Object.entries(values.limits)) {
     const t = text.trim();
-    if (t) set[key] = Number(t);
-    else if (quota && key in quota.limits) remove.push(key);
+    const had = quota?.limits[key];
+    if (t) {
+      // Only a limit that differs is a change; an untouched one would make the review and the audit show a no-op.
+      if (had === undefined || Number(t) !== had) set[key] = Number(t);
+    } else if (had !== undefined) remove.push(key);
   }
   return { entity: quota?.entity ?? entityOf(values), set, remove };
 }
@@ -140,7 +143,7 @@ export function QuotaEditDialog({
   const submit = form.onSubmit((values) => {
     const change = changeOf(values, quota);
     if (Object.keys(change.set).length === 0 && change.remove.length === 0) {
-      form.setFieldError('limits.producer_byte_rate', 'Set at least one limit, or close this.');
+      form.setFieldError('limits.producer_byte_rate', 'Nothing has changed yet. Change a limit, or close this.');
       return;
     }
     onReview(change);
