@@ -1,6 +1,14 @@
-/* The whole dialog scrolls inside the window, so a review table keeps its natural height in a short or zoomed window and
-   the hold below it is reached by scrolling, never by a box of its own too small to read. */
+/* The consequence scrolls. The hold stays in view when the window is short or zoomed. */
 .consequence {
+  overflow: auto;
+  max-block-size: calc(100dvh - 16rem);
+}
+
+/* A review that holds tables: the whole dialog scrolls inside the window instead, so its tables keep their natural height
+   at 200% zoom and the hold below them is reached by scrolling. */
+.whole {
+  overflow: visible;
+  max-block-size: none;
   min-inline-size: 0;
 }
 

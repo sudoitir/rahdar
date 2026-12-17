@@ -142,6 +142,7 @@ export function ConnectReview({
 
   return (
     <ConfirmDialog
+      scroll="dialog"
       opened={op !== null}
       onClose={close}
       title={op ? opTitle(op) : ''}

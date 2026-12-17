@@ -269,6 +269,7 @@ export function QuotasView() {
       />
 
       <ConfirmDialog
+        scroll="dialog"
         opened={reviewed !== null}
         onClose={closeAll}
         title={`Apply the quota change to ${subject}`}

@@ -38,6 +38,7 @@ export function ConfirmDialog({
   result,
   size = 'md',
   align = 'center',
+  scroll = 'body',
   onConfirm,
 }: ConfirmDialogProps) {
   const theme = useMantineTheme();
@@ -134,7 +135,7 @@ export function ConfirmDialog({
         <Text
           component="div"
           size="sm"
-          className={classes.consequence}
+          className={scroll === 'dialog' ? `${classes.consequence} ${classes.whole}` : classes.consequence}
           tabIndex={0}
           role="region"
           aria-label="What this will do"
@@ -160,6 +161,11 @@ export type ConfirmDialogProps = Readonly<{
   size?: 'md' | 'lg';
   /** `top` keeps the top edge where it opened, for a consequence that grows as it is read; the default centres it. */
   align?: 'center' | 'top';
+  /**
+   * What scrolls when the consequence is long: `body` (the default) the consequence in a box above the hold, which keeps the hold
+   * in view; `dialog` the whole dialog in the window, for a review of tables that must keep their natural height.
+   */
+  scroll?: 'body' | 'dialog';
   /**
    * The button that dismisses without acting; defaults to "Cancel". Name what is kept, such as "Keep
    * request", when the action itself is a cancel, so the two buttons never both read "Cancel".

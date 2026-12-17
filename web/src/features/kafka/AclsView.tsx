@@ -205,6 +205,7 @@ function AddAclDialog({
   }, focusFirstInvalid(form.getInputNode));
   return (
     <ConfirmDialog
+      scroll="dialog"
       opened={opened}
       onClose={onClose}
       title="Add an ACL"
@@ -460,6 +461,7 @@ export function AclsView() {
       />
 
       <ConfirmDialog
+        scroll="dialog"
         opened={reviewed !== null}
         onClose={close}
         title={`Apply ${pending} ACL change${pending === 1 ? '' : 's'}`}

@@ -165,6 +165,7 @@ export function QuotaEditDialog({
 
   return (
     <ConfirmDialog
+      scroll="dialog"
       opened={opened}
       onClose={onClose}
       title={quota ? `Change the quota of ${quota.label}` : 'New quota'}

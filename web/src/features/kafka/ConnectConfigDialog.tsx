@@ -133,6 +133,7 @@ export function ConnectConfigDialog({
 
   return (
     <ConfirmDialog
+      scroll="dialog"
       opened={opened}
       onClose={onClose}
       title={creating ? 'New connector' : `Edit the settings of ${connector.name}`}
