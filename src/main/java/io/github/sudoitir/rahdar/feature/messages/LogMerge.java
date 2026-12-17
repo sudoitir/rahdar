@@ -412,7 +412,7 @@ public final class LogMerge {
 
     private static boolean same(Tagged tagged, int partition, LogPage.LogRecord record) {
         return tagged.partition() == partition
-                && tagged.record().message().messageId() == record.message().messageId();
+                && tagged.record().message().messageId().equals(record.message().messageId());
     }
 
     private static IllegalArgumentException badAt() {
