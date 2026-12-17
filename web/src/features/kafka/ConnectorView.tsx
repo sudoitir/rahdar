@@ -50,7 +50,8 @@ function Trace({ label, text, truncated }: Readonly<{ label: string; text: strin
         ff="monospace"
         tabIndex={0}
         aria-label={label}
-        style={{ whiteSpace: 'pre-wrap', maxBlockSize: '16rem', overflow: 'auto', margin: 0 }}
+        mah="16rem"
+        style={{ whiteSpace: 'pre-wrap', overflow: 'auto', margin: 0 }}
       >
         {text}
       </Text>
