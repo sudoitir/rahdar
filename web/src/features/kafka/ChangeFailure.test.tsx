@@ -20,6 +20,15 @@ describe('who refused a change', () => {
     );
   });
 
+  it('takes the system the server names over a guess from the type', () => {
+    expect(refusedBy(error(409, { type: 'about:blank', system: 'kafka-connect' }), 'The Kafka cluster')).toBe(
+      'Kafka Connect',
+    );
+    expect(refusedBy(error(409, { type: 'about:blank', system: 'kafka-broker' }), 'Kafka Connect')).toBe(
+      'The Kafka cluster',
+    );
+  });
+
   it('names Rahdar for its own refusals and the system asked when the type says nothing', () => {
     expect(refusedBy(error(403, { type: 'about:blank' }), 'Kafka Connect')).toBe('Rahdar');
     expect(refusedBy(error(500, { type: 'about:blank' }), 'Kafka Connect')).toBe('Kafka Connect');

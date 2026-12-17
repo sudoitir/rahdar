@@ -12,6 +12,10 @@ const BROKER_SLUGS = /^(invalid-quota|quotas-unavailable|acls-unavailable|invali
  * the system the change was sent to, so a failure is never put on the wrong one.
  */
 export function refusedBy(error: ApiError, sentTo: Refuser): Refuser {
+  // The server names it when it knows: `system` is "kafka-connect" or "kafka-broker".
+  const system = error.problem.system;
+  if (system === 'kafka-connect') return 'Kafka Connect';
+  if (system === 'kafka-broker') return 'The Kafka cluster';
   const slug = error.type.split('/').pop() ?? '';
   if (/^connect/.test(slug)) return 'Kafka Connect';
   if (error.brokerErrorKind || BROKER_SLUGS.test(slug)) return 'The Kafka cluster';

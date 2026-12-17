@@ -151,18 +151,24 @@ const REFUSED_BY_BROKER = {
   status: 502,
   detail: 'org.apache.kafka.common.errors.ClusterAuthorizationException: Cluster authorization failed.',
   brokerErrorKind: 'authorization',
+  system: 'kafka-broker',
+  refusedBy: 'the Kafka broker',
 };
 const REFUSED_BY_QUOTAS = {
   type: `${PROBLEMS}/invalid-quota`,
   title: 'The quota change is not valid',
   status: 409,
   detail: 'producer_byte_rate: the broker refused 524288 bytes per second for user app: the entity is being deleted.',
+  system: 'kafka-broker',
+  refusedBy: 'the Kafka broker',
 };
 const REFUSED_BY_CONNECT = {
   type: `${PROBLEMS}/connect-rebalancing`,
   title: 'Kafka Connect is rebalancing',
   status: 409,
   detail: 'connect:8083 answered 409: Cannot complete request momentarily due to stale configuration.',
+  system: 'kafka-connect',
+  refusedBy: 'the Kafka Connect worker',
 };
 
 const STALE = { type: 'about:blank', title: 'Stale', status: 412, detail: 'The quotas changed since this review.' };
