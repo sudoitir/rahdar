@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerNotifications;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSessions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.support.ModuleIntegrationTest;
@@ -20,6 +21,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  */
 @ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES)
 class DiagnosticsModuleTest extends ModuleIntegrationTest {
+
+    /** Cluster registration, pulled in through a dependency, checks every broker address against the endpoint policy. */
+    @MockitoBean
+    EndpointPolicy endpointPolicy;
 
     @MockitoBean
     BrokerConnections brokerConnections;

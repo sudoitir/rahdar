@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSessions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
@@ -45,6 +46,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class BulkModuleTest extends ModuleIntegrationTest {
 
     /** Queue configuration, in a direct dependency, finds the cluster's system extension through the broker module. */
+    /** Cluster registration, pulled in through a dependency, checks every broker address against the endpoint policy. */
+    @MockitoBean
+    EndpointPolicy endpointPolicy;
+
     @MockitoBean
     SystemExtensions systemExtensions;
 

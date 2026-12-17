@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.support;
 
-import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -8,7 +7,6 @@ import java.util.Arrays;
 import java.util.List;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 
 /**
  * Tests register clusters at example host names (a:8161, kafka-1:9092) that resolve nowhere. The endpoint policy
@@ -22,9 +20,8 @@ public class ExampleHostsConfig {
     static final InetAddress EXAMPLE_HOST = exampleHost();
 
     @Bean
-    @Primary
-    EndpointPolicy exampleHostsEndpointPolicy(SettingsService settings) {
-        return new EndpointPolicy(settings, ExampleHostsConfig::resolve);
+    EndpointPolicy.Resolver exampleHostsResolver() {
+        return ExampleHostsConfig::resolve;
     }
 
     private static List<InetAddress> resolve(String host) {

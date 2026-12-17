@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -60,9 +61,18 @@ public class EndpointPolicy {
     private final Supplier<Rules> rules;
     private final Resolver resolver;
 
-    @Autowired
     public EndpointPolicy(SettingsService settings) {
-        this(settings, host -> Arrays.asList(InetAddress.getAllByName(host)));
+        this(settings, EndpointPolicy::resolveWithDns);
+    }
+
+    /** The installation's lists, resolving names through DNS unless the context provides a {@link Resolver}. */
+    @Autowired
+    public EndpointPolicy(SettingsService settings, ObjectProvider<Resolver> resolver) {
+        this(settings, resolver.getIfAvailable(() -> EndpointPolicy::resolveWithDns));
+    }
+
+    private static List<InetAddress> resolveWithDns(String host) throws UnknownHostException {
+        return Arrays.asList(InetAddress.getAllByName(host));
     }
 
     /** The installation's lists, with another way to resolve a name. */
