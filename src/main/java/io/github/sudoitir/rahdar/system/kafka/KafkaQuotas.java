@@ -117,7 +117,7 @@ public class KafkaQuotas {
                 affected,
                 affectedCount,
                 note,
-                words(change.entity(), rows, driver.affected(), note),
+                words(change.entity(), rows, driver.affected()),
                 driver.lowers(),
                 driver.valid(),
                 driver.errors(),
@@ -125,7 +125,7 @@ public class KafkaQuotas {
     }
 
     private static List<String> words(
-            QuotaEntity entity, List<QuotaChangeRow> rows, List<EffectiveQuotaChange> affected, String note) {
+            QuotaEntity entity, List<QuotaChangeRow> rows, List<EffectiveQuotaChange> affected) {
         List<String> words = new ArrayList<>();
         String label = capitalised(entity.label());
         for (QuotaChangeRow row : rows) {
@@ -146,19 +146,7 @@ public class KafkaQuotas {
                         + KafkaQuotaWords.name(item.key()) + " goes from "
                         + KafkaQuotaWords.value(item.key(), item.before().orElse(null)) + " to "
                         + KafkaQuotaWords.value(item.key(), item.after().orElse(null)) + "."));
-        if (note != null) {
-            words.add("The default for " + defaultOf(entity)
-                    + " also covers every one without its own quota; the cluster cannot list them.");
-        }
         return words;
-    }
-
-    private static String defaultOf(QuotaEntity entity) {
-        return entity.parts().stream()
-                .filter(Part::isDefault)
-                .map(part -> part.type().kafkaName() + "s")
-                .findFirst()
-                .orElse("clients");
     }
 
     private static String capitalised(String text) {

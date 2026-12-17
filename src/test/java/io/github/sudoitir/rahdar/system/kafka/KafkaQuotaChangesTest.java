@@ -114,7 +114,7 @@ class KafkaQuotaChangesTest {
             assertThat(row.before()).isEqualTo(2_097_152.0);
             assertThat(row.after()).isEqualTo(524_288.0);
         });
-        assertThat(view.words()).anyMatch(w -> w.contains("producer byte rate goes from 2 MB/s to 512 KB/s"));
+        assertThat(view.words()).anyMatch(w -> w.contains("producer byte rate goes from 2 MiB/s to 512 KiB/s"));
         verify(driver, never()).apply(any(), any(), any());
     }
 
@@ -129,7 +129,7 @@ class KafkaQuotaChangesTest {
 
         assertThat(view.affectedCount()).isNull();
         assertThat(view.affectedNote()).contains("cannot be listed");
-        assertThat(view.words()).anyMatch(w -> w.contains("also covers every one without its own quota"));
+        assertThat(view.words()).noneMatch(w -> w.contains("cannot be listed"));
     }
 
     @Test

@@ -13,7 +13,7 @@ final class KafkaQuotaWords {
             "controller_mutation_rate", "controller mutation rate",
             "connection_creation_rate", "connection creation rate");
 
-    private static final String[] BYTE_UNITS = {"B/s", "KB/s", "MB/s", "GB/s", "TB/s"};
+    private static final String[] BYTE_UNITS = {"B/s", "KiB/s", "MiB/s", "GiB/s", "TiB/s"};
 
     private KafkaQuotaWords() {}
 

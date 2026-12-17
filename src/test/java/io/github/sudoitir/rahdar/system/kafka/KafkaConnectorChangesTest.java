@@ -179,7 +179,8 @@ class KafkaConnectorChangesTest {
         assertThat(view.changes())
                 .extracting(c -> c.key() + ":" + c.masked() + ":" + c.before() + ":" + c.after())
                 .contains("tasks.max:false:1:4", "password:true:null:null");
-        assertThat(view.words()).anyMatch(w -> w.contains("1 setting changes, 1 secret changes"));
+        assertThat(view.words()).contains("Changes 1 setting and 1 secret.");
+        assertThat(view.words()).anyMatch(w -> w.contains("1 task ") && !w.contains("1 tasks"));
         assertThat(applied.toString()).doesNotContain(SECRET);
         assertThat(request.toString()).doesNotContain(SECRET);
         ArgumentCaptor<Map<String, Object>> begun = ArgumentCaptor.captor();

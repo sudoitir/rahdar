@@ -122,10 +122,10 @@ class KafkaGatedOperationsTest {
         assertThat(quota.summary(lowers)).isEqualTo("Change client quota of user app, client-id loader on prod-eu");
         assertThat(quota.display(lowers))
                 .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
-                .contains(tuple("producer byte rate", "1 MB/s", "512 KB/s"));
+                .contains(tuple("producer byte rate", "1 MiB/s", "512 KiB/s"));
         assertThat(quota.display(raises))
                 .extracting(DisplayRow::label, DisplayRow::to)
-                .contains(tuple("producer byte rate", "2 MB/s"), tuple("consumer byte rate", null));
+                .contains(tuple("producer byte rate", "2 MiB/s"), tuple("consumer byte rate", null));
         assertThat(quota.traits(lowers)).containsExactly(Trait.DESTRUCTIVE);
         assertThat(quota.traits(raises)).isEmpty();
         assertThat(quota.scope(lowers).clusterId()).isEqualTo(CLUSTER);

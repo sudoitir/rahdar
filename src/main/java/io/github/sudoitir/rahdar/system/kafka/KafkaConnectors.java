@@ -21,7 +21,8 @@ import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConfigEntry;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectConfigEntry;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectPluginView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorChangeRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorDetail;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorErrorRow;
@@ -29,7 +30,6 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorLis
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorPreviewView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.PluginList;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.PluginView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.TaskView;
 import java.time.Clock;
 import java.time.Instant;
@@ -110,7 +110,7 @@ public class KafkaConnectors {
     public PluginList plugins(UUID clusterId) {
         access.requireCluster(clusterId, KafkaModule.CONNECTOR_READ);
         return new PluginList(call(clusterId, ConnectCatalog::plugins).stream()
-                .map(p -> new PluginView(p.className(), p.type().name().toLowerCase(Locale.ROOT), p.version()))
+                .map(p -> new ConnectPluginView(p.className(), p.type().name().toLowerCase(Locale.ROOT), p.version()))
                 .toList());
     }
 
@@ -220,7 +220,7 @@ public class KafkaConnectors {
 
     static ConnectorDetail detail(Connector c) {
         ConnectorRow row = row(c);
-        List<ConfigEntry> config = c.config().entrySet().stream()
+        List<ConnectConfigEntry> config = c.config().entrySet().stream()
                 .map(e -> entry(e.getKey(), e.getValue()))
                 .toList();
         return new ConnectorDetail(
@@ -247,11 +247,11 @@ public class KafkaConnectors {
                 t.id(), lower(t.state()), t.worker(), t.trace().map(Trace::text).orElse(null));
     }
 
-    static ConfigEntry entry(String key, ConfigValue value) {
+    static ConnectConfigEntry entry(String key, ConfigValue value) {
         return switch (value) {
-            case ConfigValue.Plain plain -> new ConfigEntry(key, plain.value(), false, false);
-            case ConfigValue.Masked _ -> new ConfigEntry(key, null, true, false);
-            case ConfigValue.Reference ref -> new ConfigEntry(key, ref.text(), false, true);
+            case ConfigValue.Plain plain -> new ConnectConfigEntry(key, plain.value(), false, false);
+            case ConfigValue.Masked _ -> new ConnectConfigEntry(key, null, true, false);
+            case ConfigValue.Reference ref -> new ConnectConfigEntry(key, ref.text(), false, true);
         };
     }
 
@@ -273,9 +273,10 @@ public class KafkaConnectors {
                 }
             }
         }
-        List<String> words = new ArrayList<>(p.effects());
+        List<String> words = new ArrayList<>(
+                p.effects().stream().map(KafkaConnectors::singular).toList());
         if (("create".equals(action) || "update".equals(action)) && settings + secrets > 0) {
-            words.add(plural(settings, "setting") + ", " + plural(secrets, "secret") + ".");
+            words.add(changing(settings, secrets));
         }
         if (!p.topics().isEmpty() && "create".equals(action)) {
             words.add("Reads topics " + String.join(", ", p.topics()) + ".");
@@ -295,9 +296,19 @@ public class KafkaConnectors {
                 p.preview().etag());
     }
 
-    /** {@code 1 setting changes}, {@code 2 settings change}. */
-    private static String plural(long count, String noun) {
-        return count + " " + noun + (count == 1 ? " changes" : "s change");
+    /** {@code Changes 2 settings and 1 secret.}, {@code Changes 1 setting.} */
+    private static String changing(long settings, long secrets) {
+        String text = "Changes " + count(settings, "setting");
+        return secrets == 0 ? text + "." : text + " and " + count(secrets, "secret") + ".";
+    }
+
+    private static String count(long n, String noun) {
+        return n + " " + noun + (n == 1 ? "" : "s");
+    }
+
+    /** The driver words a count as {@code 1 tasks}; one reads as one. */
+    private static String singular(String sentence) {
+        return sentence.replaceAll("\\b1 tasks\\b", "1 task");
     }
 
     private static String shown(Optional<ConfigValue> value) {

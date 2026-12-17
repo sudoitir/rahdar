@@ -56,8 +56,7 @@ public final class KafkaConnectViews {
             @Schema(requiredMode = REQUIRED) String worker,
             @Schema(nullable = true) String trace) {}
 
-    @Schema(name = "ConnectConfigEntry")
-    public record ConfigEntry(
+    public record ConnectConfigEntry(
             @Schema(requiredMode = REQUIRED) String key,
 
             @Schema(nullable = true, description = "Null for a masked value.")
@@ -87,7 +86,7 @@ public final class KafkaConnectViews {
             @Schema(nullable = true) String trace,
             @Schema(requiredMode = REQUIRED) boolean traceTruncated,
             @Schema(requiredMode = REQUIRED) List<TaskView> tasks,
-            @Schema(requiredMode = REQUIRED) List<ConfigEntry> config,
+            @Schema(requiredMode = REQUIRED) List<ConnectConfigEntry> config,
             @Schema(requiredMode = REQUIRED) List<String> topics,
 
             @Schema(nullable = true, description = "Why topics may be incomplete.")
@@ -96,8 +95,7 @@ public final class KafkaConnectViews {
             @Schema(requiredMode = REQUIRED, description = "A change's etag comes from its preview.")
             String etag) {}
 
-    @Schema(name = "ConnectPluginView")
-    public record PluginView(
+    public record ConnectPluginView(
             @JsonProperty("class") @Schema(name = "class", requiredMode = REQUIRED)
             String className,
 
@@ -109,7 +107,7 @@ public final class KafkaConnectViews {
             @Schema(requiredMode = REQUIRED) String version) {}
 
     public record PluginList(
-            @Schema(requiredMode = REQUIRED) List<PluginView> items) {}
+            @Schema(requiredMode = REQUIRED) List<ConnectPluginView> items) {}
 
     public record ConnectorCreateRequest(
             @Schema(requiredMode = REQUIRED) String name,

@@ -76,10 +76,10 @@ the ACLs moved on is refused as stale and nothing is called.
 ## Client quotas
 
 **Configuration → Client quotas** lists the limits that throttle clients: per user, per client id, per user and
-client id together, per IP address, or the default of each. A limit is shown with its unit (a byte rate as `1 MB/s`).
+client id together, per IP address, or the default of each. A limit is shown with its unit (a byte rate as `1 MiB/s`).
 Set or remove limits, then **Review changes**: the broker validates the change without applying it, and the review
-says in words whose effective limit changes ("User app, client-id loader: producer byte rate goes from 1 MB/s to
-512 KB/s") and which rule each entity now takes its limit from. A **default** also covers every client without a
+says in words whose effective limit changes ("User app, client-id loader: producer byte rate goes from 1 MiB/s to
+512 KiB/s") and which rule each entity now takes its limit from. A **default** also covers every client without a
 quota of its own, and the cluster cannot list those, so the review says so and gives no count rather than a guess.
 Lowering or removing a limit, or changing a default, is a destructive confirmation. The apply runs against the review
 (a change released after the quotas moved on is refused as stale), is held where the approval gate is on, and the
@@ -102,7 +102,7 @@ the topics it reads or writes.
 
 Create a connector, change its settings, pause, resume, restart (all, or only the failed) or delete it. Every change
 is previewed first, from Connect's own validation of the settings, and the review says what it does ("Restarts the
-connector's 3 tasks with the new settings; 2 settings change, 1 secret changes"). Secrets are masked everywhere:
+connector's 3 tasks with the new settings. Changes 2 settings and 1 secret."). Secrets are masked everywhere:
 Connect returns them in clear, so Rahdar masks them on every read and shows a secret only as set, changed or
 unchanged, in the review, the approval request, the audit event and MCP answers. An update that does not name a secret
 keeps it. Updating, deleting and restarting read as destructive confirmations. Reading needs `connector:read` and
