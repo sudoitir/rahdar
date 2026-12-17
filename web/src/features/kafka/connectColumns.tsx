@@ -34,6 +34,9 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
       kind: 'status',
       badge: true,
       priority: 'essential',
+      // A fixed width: a "Task failed" badge is wider than the header, and a column re-solved when rows arrive shifts the grid.
+      min: 14,
+      max: 14,
     },
     { id: 'tasks', header: 'Tasks', accessor: tasksWords, kind: 'status', priority: 'essential', min: 26, max: 26 },
     {

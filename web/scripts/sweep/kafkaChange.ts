@@ -343,6 +343,16 @@ const ACL_SCENES: Scene[] = [
       await page.waitForTimeout(500);
     },
   },
+  {
+    // A removal takes access away: the review names who loses what, and the hold is the danger one.
+    id: 'review-removal',
+    act: async (page) => {
+      await removeBilling(page);
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await page.waitForTimeout(800);
+    },
+  },
   { id: 'no-authorizer-stub', act: (page) => withUnavailable(page, AUTHORIZER_OFF) },
 ];
 
@@ -382,9 +392,11 @@ const SETTINGS_SCENES: Scene[] = [
 
 export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
   {
-    area: 'kafka-change',
+    area: 'kafka-acls',
     id: 'acls-change',
     path: kafka('kafka/acls'),
+    data: [{ path: kafka('kafka/acls'), empty: { items: [], next: null } }],
+    filter: '?principal=' + NO_MATCH,
     scenes: ACL_SCENES,
     forbidden: true,
   },
@@ -398,7 +410,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     scenes: QUOTA_SCENES,
   },
   {
-    area: 'kafka-change',
+    area: 'kafka-connect',
     id: 'connect',
     path: kafka('kafka/connect'),
     data: [
@@ -412,20 +424,20 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     scenes: CONNECT_SCENES,
   },
   {
-    area: 'kafka-change',
+    area: 'kafka-connect',
     id: 'connector-sink',
     path: kafka('kafka/connect/qa-orders-sink'),
     forbidden: true,
     scenes: CONNECTOR_SCENES,
   },
   {
-    area: 'kafka-change',
+    area: 'kafka-connect',
     id: 'connector-failing',
     path: kafka('kafka/connect/qa-payments-sink-failing'),
     scenes: FAILING_SCENES,
   },
   {
-    area: 'kafka-change',
+    area: 'kafka-connect',
     id: 'connector-paused',
     path: kafka('kafka/connect/qa-hostname-paused'),
     scenes: PAUSED_SCENES,
@@ -437,7 +449,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     scenes: FEATURES_SCENES,
   },
   {
-    area: 'kafka-change',
+    area: 'kafka-connect',
     id: 'connection-connect',
     path: kafka('settings?tab=clusters-connection'),
     forbidden: true,

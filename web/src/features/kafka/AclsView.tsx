@@ -418,6 +418,7 @@ export function AclsView() {
         onConfirm={run}
         consequence={
           <Stack gap="sm">
+            {reviewed ? <Text size="sm">{aclCounts(reviewed)}</Text> : null}
             {reviewed && reviewed.losses.length > 0 ? (
               <Notice tone="warning" title="Access that would be lost">
                 <Stack gap="xxs">
@@ -446,7 +447,7 @@ export function AclsView() {
                 empty={null}
               />
             ) : (
-              <Text size="sm">{reviewed ? noAccessChange(reviewed) : null}</Text>
+              <Text size="sm">The review lists no change in effective access.</Text>
             )}
           </Stack>
         }
@@ -455,11 +456,11 @@ export function AclsView() {
   );
 }
 
-/** What a review with no effective-access rows says: the count of ACLs it adds and removes. */
-function noAccessChange(review: AclPreview): string {
+/** What a review changes, as counts: the one line every ACL review starts with. */
+function aclCounts(review: AclPreview): string {
   const adds = review.added === 1 ? '1 ACL' : `${review.added} ACLs`;
   const removes = review.removed === 1 ? '1 ACL' : `${review.removed} ACLs`;
-  return `Adds ${adds} and removes ${removes}. The review lists no change in effective access.`;
+  return `Adds ${adds} and removes ${removes}.`;
 }
 
 const REVIEW_COLUMNS: Column<AclPreview['access'][number]>[] = [

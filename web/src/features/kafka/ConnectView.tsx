@@ -31,6 +31,12 @@ function lastSeenWords(lastSeenAt: string | null | undefined): string {
   return `It last answered on ${when.toLocaleString()}.`;
 }
 
+/** A reason as a sentence: the worker's own words may stop without a full stop, and the next sentence follows. */
+function sentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 function connectorsEmpty(filtered: boolean, onClear: () => void) {
   if (filtered) {
     return (
@@ -120,18 +126,20 @@ export function ConnectView() {
         }
       />
       {unreachable ? (
-        <Notice
-          tone="warning"
-          title="The Connect cluster is not reachable"
-          action={
-            <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
-              Connection settings
-            </Link>
-          }
-        >
-          {data.reason ?? 'The Connect cluster did not answer.'} {lastSeenWords(data.lastSeenAt)} The connectors are not
-          listed because they could not be read, not because there are none.
-        </Notice>
+        <div>
+          <Notice
+            tone="warning"
+            title="The Connect cluster is not reachable"
+            action={
+              <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
+                Connection settings
+              </Link>
+            }
+          >
+            {sentence(data.reason ?? 'The Connect cluster did not answer.')} {lastSeenWords(data.lastSeenAt)} The
+            connectors are not listed because they could not be read, not because there are none.
+          </Notice>
+        </div>
       ) : null}
       {unreachable ? null : (
         <DataTable
