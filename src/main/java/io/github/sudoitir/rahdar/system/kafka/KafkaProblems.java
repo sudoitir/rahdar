@@ -1,6 +1,10 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
@@ -48,6 +52,54 @@ public final class KafkaProblems {
             "The schema registry is unavailable",
             "The cluster has no schema registry that Rahdar can reach, or it does not support this. The system property names the system; check the registry's address and credentials.",
             CONFLICT);
+
+    public static final ProblemType INVALID_QUOTA = ProblemType.define(
+            "invalid-quota",
+            "The quota change is not valid",
+            "The broker refused the client-quota change, so nothing was applied. The detail names the limit and why.",
+            UNPROCESSABLE_ENTITY);
+
+    public static final ProblemType QUOTAS_UNAVAILABLE = ProblemType.define(
+            "quotas-unavailable",
+            "Client quotas are unavailable",
+            "The cluster does not serve the client-quota APIs, or the account may not use them. The detail gives the reason.",
+            CONFLICT);
+
+    public static final ProblemType CONNECT_UNREACHABLE = ProblemType.define(
+            "connect-unreachable",
+            "Kafka Connect is unreachable",
+            "The cluster has no Kafka Connect endpoint registered, or it did not answer in time. Check the endpoint and its credential in the cluster's connection settings.",
+            SERVICE_UNAVAILABLE);
+
+    public static final ProblemType CONNECTOR_NOT_FOUND = ProblemType.define(
+            "connector-not-found",
+            "The connector does not exist",
+            "Kafka Connect has no connector of that name. It may have been deleted since the page was read.",
+            NOT_FOUND);
+
+    public static final ProblemType CONNECTOR_EXISTS = ProblemType.define(
+            "connector-exists",
+            "The connector already exists",
+            "Kafka Connect already has a connector of that name, so it was not created. Change the existing one instead.",
+            CONFLICT);
+
+    public static final ProblemType CONNECT_REBALANCING = ProblemType.define(
+            "connect-rebalancing",
+            "Kafka Connect is rebalancing",
+            "The Connect cluster is rebalancing, so it refused the request. Nothing was changed; retry in a moment.",
+            CONFLICT);
+
+    public static final ProblemType INVALID_CONNECTOR_CONFIG = ProblemType.define(
+            "invalid-connector-config",
+            "The connector settings are not valid",
+            "The connector plugin refused the settings, so nothing was applied. The detail names the setting and why.",
+            UNPROCESSABLE_ENTITY);
+
+    public static final ProblemType CONNECTOR_IN_DOUBT = ProblemType.define(
+            "connector-in-doubt",
+            "The connector change is in doubt",
+            "The request to Kafka Connect timed out or failed after it was sent, so the change may or may not have happened. Read the connector again to see what is there before repeating it.",
+            BAD_GATEWAY);
 
     private KafkaProblems() {}
 }

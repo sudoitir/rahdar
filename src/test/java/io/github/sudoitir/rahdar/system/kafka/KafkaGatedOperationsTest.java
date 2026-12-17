@@ -8,8 +8,10 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.NamedPartition;
@@ -21,6 +23,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.DeleteParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.GroupDeleteParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsParams;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +91,43 @@ class KafkaGatedOperationsTest {
         assertThat(acls.display(addOnly)).extracting(DisplayRow::to).contains("none");
         assertThat(acls.scope(change).clusterId()).isEqualTo(CLUSTER);
         verify(aclChanges).replay(change);
+    }
+
+    @Test
+    void anApproverReadsAQuotaChangeAndOnlyALowerOrDefaultOneIsDestructive() {
+        KafkaQuotaChanges quotaChanges = mock(KafkaQuotaChanges.class);
+        List<EntityPart> app = List.of(new EntityPart("user", "app"), new EntityPart("client-id", "loader"));
+        QuotaChangeParams lowers = new QuotaChangeParams(
+                CLUSTER,
+                app,
+                Map.of("producer_byte_rate", 524_288.0),
+                List.of(),
+                Map.of("producer_byte_rate", 1_048_576.0),
+                "e",
+                true);
+        QuotaChangeParams raises = new QuotaChangeParams(
+                CLUSTER,
+                app,
+                Map.of("producer_byte_rate", 2_097_152.0),
+                List.of("consumer_byte_rate"),
+                Map.of(),
+                "e",
+                false);
+
+        GatedOperation<QuotaChangeParams> quota = beans.quotaChange(quotaChanges, clusters);
+        quota.replay(lowers);
+
+        assertThat(quota.summary(lowers)).isEqualTo("Change client quota of user app, client-id loader on prod-eu");
+        assertThat(quota.display(lowers))
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(tuple("producer byte rate", "1 MB/s", "512 KB/s"));
+        assertThat(quota.display(raises))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .contains(tuple("producer byte rate", "2 MB/s"), tuple("consumer byte rate", null));
+        assertThat(quota.traits(lowers)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(quota.traits(raises)).isEmpty();
+        assertThat(quota.scope(lowers).clusterId()).isEqualTo(CLUSTER);
+        verify(quotaChanges).replay(lowers);
     }
 
     @Test

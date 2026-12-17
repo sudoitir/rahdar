@@ -91,6 +91,18 @@ public final class KafkaModule {
                     "configuration",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
                     ClusterFeatureDef.capability("kafka.schema-registry")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_QUOTAS,
+                    "Client quotas",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.client-quotas")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_QUOTAS_MANAGE,
+                    "Change client quotas",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.client-quotas")))
             .clusterFeature(ClusterFeatureDef.write(
                     ClusterFeatureIds.KAFKA_REASSIGNMENT,
                     "Move replicas",

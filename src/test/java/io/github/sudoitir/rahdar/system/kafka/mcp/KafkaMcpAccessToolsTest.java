@@ -10,6 +10,9 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAcls;
+import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges;
+import io.github.sudoitir.rahdar.system.kafka.KafkaQuotas;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaPreviewView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclResult;
@@ -28,7 +31,8 @@ class KafkaMcpAccessToolsTest {
 
     private final KafkaAcls acls = mock(KafkaAcls.class);
     private final KafkaAclChanges changes = mock(KafkaAclChanges.class);
-    private final KafkaMcpAccessTools tools = new KafkaMcpAccessTools(acls, changes);
+    private final KafkaMcpAccessTools tools =
+            new KafkaMcpAccessTools(acls, changes, mock(KafkaQuotas.class), mock(KafkaQuotaChanges.class));
 
     @Test
     void aCallWithoutDryRunFalsePreviewsAndWritesNothing() {
@@ -61,6 +65,33 @@ class KafkaMcpAccessToolsTest {
 
         assertThat(result.isError()).isFalse();
         verify(changes).apply(any(), any());
+    }
+
+    @Test
+    void aQuotaCallPreviewsByDefaultAndARealRunNeedsTheEtagAndTheEntityLabel() {
+        KafkaQuotas quotas = mock(KafkaQuotas.class);
+        KafkaQuotaChanges quotaChanges = mock(KafkaQuotaChanges.class);
+        KafkaMcpAccessTools quotaTools = new KafkaMcpAccessTools(acls, changes, quotas, quotaChanges);
+        when(quotas.preview(any(), any()))
+                .thenReturn(
+                        new QuotaPreviewView(List.of(), List.of(), 1L, null, List.of(), false, true, List.of(), "e"));
+        String entity = "[{\"type\":\"user\",\"name\":\"app\"}]";
+
+        assertThat(quotaTools
+                        .kafkaSetQuota(
+                                CLUSTER.toString(), entity, "{\"producer_byte_rate\":1048576}", null, null, null, null)
+                        .isError())
+                .isFalse();
+        verify(quotas).preview(any(), any());
+        verify(quotaChanges, never()).apply(any(), any());
+
+        assertThatThrownBy(() -> quotaTools.kafkaSetQuota(
+                        CLUSTER.toString(), entity, "{\"producer_byte_rate\":1}", null, "e", false, "app"))
+                .hasMessageContaining("user app");
+        assertThatThrownBy(() -> quotaTools.kafkaSetQuota(
+                        CLUSTER.toString(), entity, "{\"producer_byte_rate\":\"fast\"}", null, null, null, null))
+                .hasMessageContaining("is a number");
+        verify(quotaChanges, never()).apply(any(), any());
     }
 
     @Test

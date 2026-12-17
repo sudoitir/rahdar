@@ -100,6 +100,31 @@ public final class KafkaMcpToolDefs {
                             CONFIRM,
                             "A real run needs confirm equal to acls. A change is held for approval where a policy says so.")),
             read(
+                    "kafka_list_quotas",
+                    "A Kafka cluster's client quotas: who is limited, by user, client id or IP, and to what.",
+                    Param.values("type", List.of("user", "client-id", "ip"), "Omit for every type."),
+                    Param.note("name", "A user, client id or IP name; needs type.")),
+            mutate(
+                    "kafka_set_quota",
+                    "Set or remove client quota limits. Previews by default and says who is throttled differently.",
+                    Param.shape(
+                            "entity",
+                            "[ { \"type\": \"user\", \"name\": \"app\" }, { \"type\": \"client-id\" } ]",
+                            "One or two parts: user, client-id or ip. A part without a name is the default of its type;"
+                                    + " an ip part stands alone."),
+                    Param.shape(
+                            "set",
+                            "{ \"producer_byte_rate\": 1048576 }",
+                            "Limits to set, by Kafka's name: producer_byte_rate, consumer_byte_rate,"
+                                    + " request_percentage, controller_mutation_rate, connection_creation_rate."),
+                    Param.note("remove", "Comma-separated limits to remove."),
+                    Param.note(DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag and who is affected."),
+                    Param.note("etag", ETAG),
+                    Param.note(
+                            CONFIRM,
+                            "A real run needs confirm equal to the entity's label as the preview words it, such as"
+                                    + " user app. A change is held for approval where a policy says so.")),
+            read(
                     "kafka_list_transactions",
                     "A Kafka cluster's open transactional ids, and with hangingOnly the hanging transactions on its"
                             + " partitions.",

@@ -2,11 +2,13 @@ package io.github.sudoitir.rahdar.system.kafka;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaBrokerConfigChanges.BrokerConfigParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts.HangingAbortParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.DeleteParams;
@@ -14,6 +16,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.GroupDeletePar
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTransactionAborts.AbortParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
@@ -99,6 +102,43 @@ class KafkaGatedOperations {
 
     private static String broker(BrokerConfigParams p) {
         return KafkaBrokerConfigs.DEFAULT.equals(p.broker()) ? "the cluster default" : "broker " + p.broker();
+    }
+
+    @Bean
+    GatedOperation<QuotaChangeParams> quotaChange(KafkaQuotaChanges changes, ClusterEnvironmentIndex clusters) {
+        return new KafkaGatedOperation<>(
+                "kafka.client-quota.change",
+                QuotaChangeParams.class,
+                QuotaChangeParams::clusterId,
+                p -> "Change client quota of " + KafkaQuotas.entity(p.entity()).label() + " on "
+                        + clusters.labelOf(p.clusterId()),
+                p -> quotaRows(p, clusters),
+                changes::estimate,
+                changes::replay,
+                clusters,
+                Set.of(),
+                p -> p.destructive() ? Set.of(Trait.DESTRUCTIVE) : Set.of());
+    }
+
+    private static List<DisplayRow> quotaRows(QuotaChangeParams p, ClusterEnvironmentIndex clusters) {
+        List<DisplayRow> rows = new ArrayList<>();
+        rows.add(DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())));
+        rows.add(DisplayRow.of("Entity", KafkaQuotas.entity(p.entity()).label()));
+        p.set()
+                .forEach((key, value) -> rows.add(new DisplayRow(
+                        KafkaQuotaWords.name(key),
+                        p.before().containsKey(key)
+                                ? KafkaQuotaWords.value(key, p.before().get(key))
+                                : null,
+                        KafkaQuotaWords.value(key, value))));
+        p.remove()
+                .forEach(key -> rows.add(new DisplayRow(
+                        KafkaQuotaWords.name(key),
+                        p.before().containsKey(key)
+                                ? KafkaQuotaWords.value(key, p.before().get(key))
+                                : null,
+                        null)));
+        return rows;
     }
 
     @Bean
