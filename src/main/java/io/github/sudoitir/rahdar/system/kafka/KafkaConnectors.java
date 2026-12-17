@@ -70,7 +70,7 @@ public class KafkaConnectors {
     private final Map<UUID, Instant> lastSeen = new ConcurrentHashMap<>();
 
     public ConnectorList list(UUID clusterId, String state, String q, Integer limit) {
-        access.requireCluster(clusterId, KafkaModule.CONNECTOR_READ);
+        access.requireClusterOrForbid(clusterId, KafkaModule.CONNECTOR_READ);
         int cap = limit == null ? DEFAULT_LIMIT : Math.clamp(limit, 1, MAX_LIMIT);
         try {
             ConnectCatalog catalog = open(clusterId);
@@ -102,13 +102,13 @@ public class KafkaConnectors {
     }
 
     public ConnectorDetail detail(UUID clusterId, String name) {
-        access.requireCluster(clusterId, KafkaModule.CONNECTOR_READ);
+        access.requireClusterOrForbid(clusterId, KafkaModule.CONNECTOR_READ);
         Connector connector = call(clusterId, catalog -> catalog.connector(name));
         return detail(connector);
     }
 
     public PluginList plugins(UUID clusterId) {
-        access.requireCluster(clusterId, KafkaModule.CONNECTOR_READ);
+        access.requireClusterOrForbid(clusterId, KafkaModule.CONNECTOR_READ);
         return new PluginList(call(clusterId, ConnectCatalog::plugins).stream()
                 .map(p -> new ConnectPluginView(p.className(), p.type().name().toLowerCase(Locale.ROOT), p.version()))
                 .toList());

@@ -247,7 +247,7 @@ class KafkaConnectorChangesTest {
     void aRoleThatMayOnlyReadIsRefusedPreviewsBeforeAnyRequest() {
         doThrow(new SecurityException("connector:write"))
                 .when(access)
-                .requireCluster(CLUSTER, KafkaModule.CONNECTOR_WRITE);
+                .requireClusterOrForbid(CLUSTER, KafkaModule.CONNECTOR_WRITE);
 
         assertThatThrownBy(() -> changes.previewCreate(CLUSTER, new ConnectorCreateRequest(NAME, Map.of(), null)))
                 .isInstanceOf(SecurityException.class);
@@ -385,7 +385,7 @@ class KafkaConnectorChangesTest {
         assertThat(detail.config())
                 .extracting(e -> e.key() + ":" + e.masked() + ":" + e.value())
                 .containsExactly("password:true:null", "topics:false:orders");
-        verify(access).requireCluster(CLUSTER, KafkaModule.CONNECTOR_READ);
+        verify(access).requireClusterOrForbid(CLUSTER, KafkaModule.CONNECTOR_READ);
     }
 
     @Test

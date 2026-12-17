@@ -63,7 +63,7 @@ public class KafkaAcls {
     private final ClusterAccessGuard access;
 
     public AclPage list(UUID clusterId, String principal, String resource, String cursor, Integer limit) {
-        access.requireCluster(clusterId, ResourcePermissions.ACCESS_RULE_READ);
+        access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_READ);
         Map<String, String> selector = new LinkedHashMap<>();
         if (principal != null && !principal.isBlank()) {
             selector.put(PRINCIPAL, principal);
@@ -142,7 +142,7 @@ public class KafkaAcls {
     }
 
     public AclPreview preview(UUID clusterId, AclChangeRequest request) {
-        access.requireCluster(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
+        access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
         List<Acl> add = normalised(request.add());
         List<Acl> remove = normalised(request.remove());
         Held held = held(clusterId, concat(add, remove));

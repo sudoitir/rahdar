@@ -303,7 +303,7 @@ public class KafkaConnectorChanges {
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     private void requireWrite(UUID clusterId) {
-        access.requireCluster(clusterId, KafkaModule.CONNECTOR_WRITE);
+        access.requireClusterOrForbid(clusterId, KafkaModule.CONNECTOR_WRITE);
     }
 
     private static void require(String given, Previewed previewed) {

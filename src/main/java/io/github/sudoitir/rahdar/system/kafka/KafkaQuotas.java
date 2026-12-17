@@ -51,7 +51,7 @@ public class KafkaQuotas {
     private final ClusterAccessGuard access;
 
     public QuotaPage list(UUID clusterId, String type, String name) {
-        access.requireCluster(clusterId, KafkaModule.QUOTA_READ);
+        access.requireClusterOrForbid(clusterId, KafkaModule.QUOTA_READ);
         QuotaFilter filter = filter(type, name);
         List<ClientQuota> all = call(clusterId, quotas -> quotas.list(filter));
         List<QuotaView> items =
@@ -76,7 +76,7 @@ public class KafkaQuotas {
      * held refuses its release.
      */
     Previewed previewOf(UUID clusterId, QuotaChangeRequest request) {
-        access.requireCluster(clusterId, KafkaModule.QUOTA_WRITE);
+        access.requireClusterOrForbid(clusterId, KafkaModule.QUOTA_WRITE);
         Change change = change(request);
         QuotaPreview driver = call(clusterId, quotas -> quotas.preview(change.entity(), change.limits()));
         Map<String, Double> now = call(clusterId, quotas -> quotas.list(QuotaFilter.all())).stream()

@@ -134,7 +134,9 @@ class KafkaQuotaChangesTest {
 
     @Test
     void aRoleThatMayOnlyReadIsRefusedTheBeforeAnyBrokerCall() {
-        doThrow(new SecurityException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+        doThrow(new SecurityException("quota:write"))
+                .when(access)
+                .requireClusterOrForbid(CLUSTER, KafkaModule.QUOTA_WRITE);
 
         assertThatThrownBy(() -> quotas.preview(CLUSTER, lower(null))).isInstanceOf(SecurityException.class);
 
@@ -143,7 +145,9 @@ class KafkaQuotaChangesTest {
 
     @Test
     void aReaderCannotApplyAQuotaChange() {
-        doThrow(new AccessDeniedException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+        doThrow(new AccessDeniedException("quota:write"))
+                .when(access)
+                .requireClusterOrForbid(CLUSTER, KafkaModule.QUOTA_WRITE);
 
         assertThatThrownBy(() -> changes.apply(CLUSTER, lower("e1"))).isInstanceOf(AccessDeniedException.class);
 
@@ -153,7 +157,9 @@ class KafkaQuotaChangesTest {
 
     @Test
     void aReleaseAfterTheGrantIsGoneIsRefusedAndNothingIsCalled() {
-        doThrow(new AccessDeniedException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+        doThrow(new AccessDeniedException("quota:write"))
+                .when(access)
+                .requireClusterOrForbid(CLUSTER, KafkaModule.QUOTA_WRITE);
 
         assertThatThrownBy(() -> changes.replay(held("approved"))).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> changes.estimate(held("approved"))).isInstanceOf(AccessDeniedException.class);
@@ -163,7 +169,9 @@ class KafkaQuotaChangesTest {
 
     @Test
     void theMcpToolRefusesARealRunForAReader() {
-        doThrow(new AccessDeniedException("quota:write")).when(access).requireCluster(CLUSTER, KafkaModule.QUOTA_WRITE);
+        doThrow(new AccessDeniedException("quota:write"))
+                .when(access)
+                .requireClusterOrForbid(CLUSTER, KafkaModule.QUOTA_WRITE);
         KafkaMcpAccessTools tools =
                 new KafkaMcpAccessTools(mock(KafkaAcls.class), mock(KafkaAclChanges.class), quotas, changes);
 
@@ -188,7 +196,7 @@ class KafkaQuotaChangesTest {
             assertThat(item.limits()).containsEntry(LIMIT, 2_097_152.0);
         });
 
-        verify(access).requireCluster(CLUSTER, KafkaModule.QUOTA_READ);
+        verify(access).requireClusterOrForbid(CLUSTER, KafkaModule.QUOTA_READ);
     }
 
     @Test
