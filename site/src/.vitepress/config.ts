@@ -493,7 +493,7 @@ export default defineConfig({
     zh: {
       label: '简体中文',
       lang: 'zh-Hans',
-      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ 与 Apache ActiveMQ Artemis 集群：多个集群汇总在同一个全局视图里，标明是估算的 lag，破坏性操作先预览，并支持审批关卡。',
+      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ、Apache ActiveMQ Classic 与 Apache ActiveMQ Artemis 集群：多个集群汇总在同一个全局视图里，标明是估算的 lag，破坏性操作先预览，并支持审批关卡。',
       themeConfig: {
         nav: [
           { text: '指南', link: '/zh/guide/quickstart' },
@@ -542,7 +542,7 @@ export default defineConfig({
       lang: 'fa',
       dir: 'rtl',
       description:
-        'یک کنسول متن‌باز برای کلاسترهای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis شما: یک estate برای همهٔ سیستم‌ها، lag صادقانه، پیش‌نمایش پیش از هر کار مخرب، و دروازهٔ تأیید.',
+        'یک کنسول متن‌باز برای کلاسترهای Apache Kafka، RabbitMQ، Apache ActiveMQ Classic و Apache ActiveMQ Artemis شما: یک estate برای همهٔ سیستم‌ها، lag صادقانه، پیش‌نمایش پیش از هر کار مخرب، و دروازهٔ تأیید.',
       themeConfig: {
         nav: [
           { text: 'راهنما', link: '/fa/guide/quickstart' },
