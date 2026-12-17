@@ -42,6 +42,7 @@ function checkOf(over: Record<string, unknown> = {}) {
     ],
     failure: null,
     contributions: {},
+    features: [],
     endpoints: [{ plane: 'AMQP', address: 'amqp://rabbitmq:5672', outcome: 'OK' }],
     ...over,
   };

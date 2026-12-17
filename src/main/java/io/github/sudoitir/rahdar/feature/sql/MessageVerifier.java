@@ -85,7 +85,7 @@ public class MessageVerifier {
             List<BrowsedMessage> read = messages.browse(
                             clusterId, nodeId, queueName, 1, BrokerMessages.PAGE_CAP, selector)
                     .messages();
-            boolean found = read.stream().anyMatch(m -> m.messageId() == messageId);
+            boolean found = read.stream().anyMatch(m -> m.messageId().equals(String.valueOf(messageId)));
             if (found) {
                 return new Verdict(Presence.PRESENT, "Read from " + node.get().getName() + " just now.");
             }

@@ -308,25 +308,25 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 clusterId, "a", "PRIMARY", UUID.randomUUID().toString());
         seeded.attachSeedUrl("http://a:8161/console/jolokia");
         UUID nodeId = nodes.save(seeded).getId();
-        NodeOverrideParams params = new NodeOverrideParams(clusterId, nodeId, null, "tcp://a-core:61616");
+        NodeOverrideParams params = new NodeOverrideParams(clusterId, nodeId, null, "tcp://10.0.0.7:61616");
         holds();
-        NodeOverrideRequest override = new NodeOverrideRequest(null, "tcp://a-core:61616");
+        NodeOverrideRequest override = new NodeOverrideRequest(null, "tcp://10.0.0.7:61616");
 
         assertThatThrownBy(() -> clusterService.overrideNodeUrl(clusterId, nodeId, override))
                 .isInstanceOf(OperationHeldException.class);
 
-        assertThat(nodes.findById(nodeId).orElseThrow().getDataUrl()).isNotEqualTo("tcp://a-core:61616");
+        assertThat(nodes.findById(nodeId).orElseThrow().getDataUrl()).isNotEqualTo("tcp://10.0.0.7:61616");
         assertThat(gated().params()).isEqualTo(params);
         assertThat(clusterNodeOverrideOperation.traits(params)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
         assertThat(clusterNodeOverrideOperation.display(params))
-                .contains(new DisplayRow("Data URL", seeded.getDataUrl(), "tcp://a-core:61616"));
+                .contains(new DisplayRow("Data URL", seeded.getDataUrl(), "tcp://10.0.0.7:61616"));
         String before = clusterNodeOverrideOperation.estimate(params).etag();
         Mockito.reset(gate);
 
         allows();
         clusterNodeOverrideOperation.replay(params);
 
-        assertThat(nodes.findById(nodeId).orElseThrow().getDataUrl()).isEqualTo("tcp://a-core:61616");
+        assertThat(nodes.findById(nodeId).orElseThrow().getDataUrl()).isEqualTo("tcp://10.0.0.7:61616");
         assertThat(clusterNodeOverrideOperation.estimate(params).etag())
                 .as("a node pointed elsewhere since the request is a different target")
                 .isNotEqualTo(before);

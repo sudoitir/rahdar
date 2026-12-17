@@ -4,7 +4,7 @@
 
 # Rahdar
 
-**Open-source operations console for Apache Kafka®, RabbitMQ and Apache ActiveMQ® Artemis.**
+**Open-source operations console for Apache Kafka®, RabbitMQ, Apache ActiveMQ® Classic and Apache ActiveMQ® Artemis.**
 
 Every cluster you run in one estate, lag shown as the estimate it is, a preview before
 anything destructive, and an approval gate that holds people and assistants alike.
@@ -98,6 +98,7 @@ disabled, with the reason.
 | --- | --- | --- |
 | Apache Kafka® | 2.8 and later, KRaft and ZooKeeper mode | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | 3.13 and later (4.x tested) | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
+| Apache ActiveMQ® Classic | 5.18 and later (6.x tested) | [ActiveMQ Classic](https://rahdar.dev/guide/activemq) |
 | Apache ActiveMQ® Artemis | 2.33.0 and later | [Guide](https://rahdar.dev/guide/) |
 
 Details and what happens outside those ranges: [supported broker versions](https://rahdar.dev/guide/supported-versions).
@@ -264,7 +265,7 @@ Four rules hold everywhere in the product:
 
 Java 25 · Spring Boot 4.2 · PostgreSQL with Liquibase · React 19 + Vite + Mantine 9 ·
 TanStack Router/Query/Table · React Flow · the [OpenBroker](https://github.com/sudoitir/openbroker)
-SDK and its Artemis, Kafka and RabbitMQ drivers · SSE · one container image. Read the
+SDK and its ActiveMQ Classic, Artemis, Kafka and RabbitMQ drivers · SSE · one container image. Read the
 [architecture](https://rahdar.dev/reference/architecture) and
 [every recorded decision](https://rahdar.dev/reference/adr/).
 

@@ -84,7 +84,7 @@ class RrSamplerTest {
 
     private static BrowsedMessage message(long id, String correlationId) {
         return new BrowsedMessage(
-                id,
+                String.valueOf(id),
                 0,
                 true,
                 4,

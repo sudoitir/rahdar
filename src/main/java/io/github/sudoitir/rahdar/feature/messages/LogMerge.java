@@ -239,7 +239,7 @@ public final class LogMerge {
         List<Long> shown = new ArrayList<>();
         long maxId = -1;
         for (LogPage.LogRecord record : fetched.records()) {
-            long id = record.message().messageId();
+            long id = record.message().offset();
             maxId = Math.max(maxId, id);
             if (page.stream().anyMatch(tagged -> same(tagged, partition, record))) {
                 shown.add(id);
@@ -407,12 +407,12 @@ public final class LogMerge {
             return byPartition;
         }
         return Long.compare(
-                left.record().message().messageId(), right.record().message().messageId());
+                left.record().message().offset(), right.record().message().offset());
     }
 
     private static boolean same(Tagged tagged, int partition, LogPage.LogRecord record) {
         return tagged.partition() == partition
-                && tagged.record().message().messageId() == record.message().messageId();
+                && tagged.record().message().messageId().equals(record.message().messageId());
     }
 
     private static IllegalArgumentException badAt() {

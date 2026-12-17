@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerNotifications;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSessions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -21,6 +22,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES)
 class MetricsModuleTest extends ModuleIntegrationTest {
     /** The scrape cycle, in a direct dependency, persists each node's split-brain verdict through the clusters module. */
+    /** Cluster registration, pulled in through a dependency, checks every broker address against the endpoint policy. */
+    @MockitoBean
+    EndpointPolicy endpointPolicy;
+
     @MockitoBean
     NodeStateRecorder nodeStateRecorder;
 

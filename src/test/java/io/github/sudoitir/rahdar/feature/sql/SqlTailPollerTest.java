@@ -473,7 +473,7 @@ class SqlTailPollerTest {
 
     private static BrowsedMessage message(int i) {
         return new BrowsedMessage(
-                i,
+                String.valueOf(i),
                 3,
                 true,
                 4,

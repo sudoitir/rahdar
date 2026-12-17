@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -306,22 +307,22 @@ class TransferRunner {
     private final class InDoubt implements RelayLink.Hooks {
         private final UUID runId;
         /** The last attempt's ids that were not in doubt before it. */
-        private Set<Long> attempted = Set.of();
+        private Set<String> attempted = Set.of();
 
         InDoubt(UUID runId) {
             this.runId = runId;
         }
 
         @Override
-        public void beforeTargetCommit(List<Long> sourceIds) {
-            Set<Long> fresh = new HashSet<>(sourceIds);
+        public void beforeTargetCommit(List<String> sourceIds) {
+            Set<String> fresh = new HashSet<>(sourceIds);
             fresh.removeAll(ledger.known(runId, sourceIds));
             ledger.recordCopied(runId, sourceIds);
             attempted = fresh;
         }
 
         @Override
-        public void afterTargetCommit(List<Long> sourceIds) {
+        public void afterTargetCommit(List<String> sourceIds) {
             faults.afterTargetCommit(runId);
         }
 
@@ -338,12 +339,12 @@ class TransferRunner {
     private boolean refill(Segment s, ClusterNode source, int want, String stagingQueue) {
         TransferStaging broker = nodes.staging(source);
         if (s.selection.kind() == SelectionKind.IDS) {
-            List<Long> ids = s.selection.ids();
+            List<String> ids = s.selection.ids();
             int from = s.run.getIdCursor();
             if (from >= ids.size()) {
                 return true;
             }
-            List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + want));
+            List<String> chunk = ids.subList(from, Math.min(ids.size(), from + want));
             BulkResult result =
                     broker.moveIds(source.getClusterId(), source.getId(), s.sourceQueue(), chunk, stagingQueue);
             int taken = chunk.size() - result.notDone().size();
@@ -374,13 +375,7 @@ class TransferRunner {
     private End finishStaged(Segment s, ClusterNode source, String stagingQueue) {
         s.run.expired(Math.max(0, s.run.getStaged() - s.run.getDelivered() - s.run.getReturned()));
         if (s.selection.kind() != SelectionKind.IDS) {
-            s.run.notTransferred(nodes.staging(source)
-                    .countSelected(
-                            source.getClusterId(),
-                            source.getId(),
-                            s.sourceQueue(),
-                            s.selection.filter(),
-                            s.run.getT0()));
+            recordRemainder(s, source);
         }
         if (!nodes.staging(source).destroyIfEmpty(source.getClusterId(), source.getId(), stagingQueue)) {
             return End.stopped("Staging queue %s received messages again after it emptied; resume to relay them."
@@ -422,25 +417,21 @@ class TransferRunner {
             publish(s);
             if (done) {
                 if (!byIds) {
-                    s.run.notTransferred(nodes.staging(source)
-                            .countSelected(
-                                    source.getClusterId(),
-                                    source.getId(),
-                                    s.sourceQueue(),
-                                    s.selection.filter(),
-                                    s.run.getT0()));
+                    recordRemainder(s, source);
                 }
                 return completed(s);
             }
-            pace(started, moved);
+            if (!nodes.staging(source).movesWholeSelection()) {
+                pace(started, moved);
+            }
         }
     }
 
     /** Moves the next {@code batch} selected ids straight to the target queue; how many moved. */
     private long moveIdChunk(Segment s, ClusterNode source, int batch) {
-        List<Long> ids = s.selection.ids();
+        List<String> ids = s.selection.ids();
         int from = s.run.getIdCursor();
-        List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + batch));
+        List<String> chunk = ids.subList(from, Math.min(ids.size(), from + batch));
         BulkResult result = nodes.staging(source)
                 .moveIds(source.getClusterId(), source.getId(), s.sourceQueue(), chunk, s.run.getTargetQueue());
         int taken = chunk.size() - result.notDone().size();
@@ -459,7 +450,7 @@ class TransferRunner {
     // ---- copy ------------------------------------------------------------------
 
     private End copy(Segment s) throws IOException {
-        Set<Long> ids = s.selection.kind() == SelectionKind.IDS ? Set.copyOf(s.selection.ids()) : null;
+        Set<String> ids = s.selection.kind() == SelectionKind.IDS ? Set.copyOf(s.selection.ids()) : null;
         // The selection's end is when the run started: a filter or the whole queue is read as it was then.
         RelayLink.Route route = new RelayLink.Route(
                 s.run.getSourceQueue(),
@@ -470,17 +461,17 @@ class TransferRunner {
                 provenance(s, false));
         RelayLink.Hooks hooks = new RelayLink.Hooks() {
             @Override
-            public boolean selected(long sourceId) {
+            public boolean selected(String sourceId) {
                 return ids == null || ids.contains(sourceId);
             }
 
             @Override
-            public Set<Long> alreadyRelayed(List<Long> sourceIds) {
+            public Set<String> alreadyRelayed(List<String> sourceIds) {
                 return ledger.known(s.id(), sourceIds);
             }
 
             @Override
-            public void afterTargetCommit(List<Long> sourceIds) {
+            public void afterTargetCommit(List<String> sourceIds) {
                 faults.afterTargetCommit(s.id());
                 ledger.recordCopied(s.id(), sourceIds);
             }
@@ -495,7 +486,7 @@ class TransferRunner {
     }
 
     /** Relays batches until the source has nothing more for the run; an end when the run must stop first. */
-    private End relayAll(Segment s, RelayLink.Route route, RelayLink.Hooks hooks, Set<Long> ids) throws IOException {
+    private End relayAll(Segment s, RelayLink.Route route, RelayLink.Hooks hooks, Set<String> ids) throws IOException {
         Link link = new Link();
         try {
             while (true) {
@@ -527,7 +518,7 @@ class TransferRunner {
     }
 
     /** Records how many of the selection a copy left uncopied: still in delivery, scheduled or gone. */
-    private void countNotCopied(Segment s, Set<Long> ids) {
+    private void countNotCopied(Segment s, Set<String> ids) {
         long copied = ledger.count(s.id());
         if (ids != null) {
             s.run.notTransferred(ids.size() - copied);
@@ -537,16 +528,21 @@ class TransferRunner {
         } else {
             // ponytail: countMessages looks at no more than management-browse-page-size messages, so on
             // a deep queue this under-counts; only reached when the preview could not size the selection.
-            long matching = nodes.staging(s.source)
-                    .countSelected(
-                            s.source.getClusterId(),
-                            s.source.getId(),
-                            s.sourceQueue(),
-                            s.selection.filter(),
-                            s.run.getT0());
-            s.run.notTransferred(Math.max(0, matching - copied));
+            TransferStaging staging = nodes.staging(s.source);
+            OptionalLong matching = staging.remainingSelected(
+                    s.source.getClusterId(), s.source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0());
+            if (matching.isPresent()) {
+                s.run.notTransferred(Math.max(0, matching.getAsLong() - copied));
+            } else {
+                s.run.notTransferredUnknown(COPY_REMAINDER_UNKNOWN);
+            }
         }
     }
+
+    /** Why a copy cannot say how much of its selection it left: the source copies but cannot count the selection. */
+    static final String COPY_REMAINDER_UNKNOWN =
+            "The source broker could not count the messages that match the selection,"
+                    + " so how many of them were not copied is not known. The source queue is unchanged by a copy.";
 
     // ---- return to source ----------------------------------------------------------
 
@@ -561,9 +557,9 @@ class TransferRunner {
         ClusterNode node =
                 nodes.serving(s.run.getSourceClusterId(), s.run.getSourceNativeNodeId(), s.run.getSourceNodeName());
         TransferStaging broker = nodes.staging(node);
-        Set<Long> unsettled = settle(s, node, ledger.all(s.id()));
+        Set<String> unsettled = settle(s, node, ledger.all(s.id()));
         if (!unsettled.isEmpty()) {
-            List<Long> safe = broker.stagedIds(node.getClusterId(), node.getId(), stagingQueue).stream()
+            List<String> safe = broker.stagedIds(node.getClusterId(), node.getId(), stagingQueue).stream()
                     .filter(id -> !unsettled.contains(id))
                     .toList();
             BulkResult result =
@@ -604,11 +600,11 @@ class TransferRunner {
      * Relay the in-doubt staged messages to the target once more, so each ends on exactly one
      * broker. Returns the ids still unsettled: all of them when the target cannot be reached.
      */
-    private Set<Long> settle(Segment s, ClusterNode source, Set<Long> inDoubt) throws IOException {
+    private Set<String> settle(Segment s, ClusterNode source, Set<String> inDoubt) throws IOException {
         if (inDoubt.isEmpty()) {
             return inDoubt;
         }
-        Set<Long> left = new HashSet<>(inDoubt);
+        Set<String> left = new HashSet<>(inDoubt);
         RelayLink.Route route = new RelayLink.Route(
                 RahdarNames.stagingQueue(s.id()),
                 true,
@@ -618,7 +614,7 @@ class TransferRunner {
                 provenance(s, true));
         RelayLink.Hooks only = new RelayLink.Hooks() {
             @Override
-            public boolean selected(long sourceId) {
+            public boolean selected(String sourceId) {
                 return left.contains(sourceId);
             }
         };
@@ -643,7 +639,7 @@ class TransferRunner {
                     left.size(),
                     e.getMessage());
         }
-        Set<Long> settled = new HashSet<>(inDoubt);
+        Set<String> settled = new HashSet<>(inDoubt);
         settled.removeAll(left);
         ledger.remove(s.id(), settled);
         return left;
@@ -828,9 +824,26 @@ class TransferRunner {
                 s.id(), s.run.getSourceClusterId(), s.run.getSourceNodeName(), s.run.getSourceQueue(), staged);
     }
 
+    /**
+     * What the source still holds of a selection by filter or of the whole queue, once the run has taken all it could:
+     * a count, or, when the system cannot count it, the reason the run does not know, which ends it as partial.
+     */
+    private void recordRemainder(Segment s, ClusterNode source) {
+        TransferStaging staging = nodes.staging(source);
+        OptionalLong left = staging.remainingSelected(
+                source.getClusterId(), source.getId(), s.sourceQueue(), s.selection.filter(), s.run.getT0());
+        if (left.isPresent()) {
+            s.run.notTransferred(left.getAsLong());
+            s.run.notTransferredUnknown(null);
+        } else {
+            s.run.notTransferredUnknown(staging.unknownRemainderReason());
+        }
+    }
+
     private static End completed(Segment s) {
-        return End.of(
-                s.run.getNotTransferred() + s.run.getExpired() > 0 ? TransferState.PARTIAL : TransferState.SUCCEEDED);
+        boolean partial =
+                s.run.getNotTransferred() + s.run.getExpired() > 0 || s.run.getNotTransferredUnknown() != null;
+        return End.of(partial ? TransferState.PARTIAL : TransferState.SUCCEEDED);
     }
 
     /** The relay between the two endpoints serving now; reopened when either side fails over. */
@@ -955,17 +968,24 @@ class TransferRunner {
     private void finishAudit(TransferRunEntity run, End end) {
         boolean ok = end.state() == TransferState.SUCCEEDED || end.state() == TransferState.RETURNED;
         long affected = end.state() == TransferState.RETURNED ? run.getReturned() : run.getDelivered();
+        boolean remainderUnknown = run.getNotTransferredUnknown() != null;
+        String notTransferred = remainderUnknown
+                ? "an unknown number not transferred (" + run.getNotTransferredUnknown() + ")"
+                : run.getNotTransferred() + " not transferred";
         String summary = ok
                 ? null
                 : Objects.requireNonNullElse(
                         end.error(),
-                        "%s: %d delivered, %d not transferred, %d expired."
-                                .formatted(end.state(), run.getDelivered(), run.getNotTransferred(), run.getExpired()));
+                        "%s: %d delivered, %s, %d expired."
+                                .formatted(end.state(), run.getDelivered(), notTransferred, run.getExpired()));
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("runId", run.getId().toString());
         detail.put("state", end.state().name());
         detail.put("delivered", run.getDelivered());
-        detail.put("notTransferred", run.getNotTransferred());
+        detail.put("notTransferred", remainderUnknown ? null : run.getNotTransferred());
+        if (run.getNotTransferredUnknown() != null) {
+            detail.put("notTransferredUnknown", run.getNotTransferredUnknown());
+        }
         detail.put("expired", run.getExpired());
         detail.put("returned", run.getReturned());
         for (Long id : new Long[] {run.getAuditEventId(), run.getTargetAuditEventId()}) {

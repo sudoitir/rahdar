@@ -103,7 +103,7 @@ class SqlGovernanceTest {
     @Test
     void aResidualIsEvaluatedAgainstTheMaskedCopyWithTypesKept() {
         BrowsedMessage raw = new BrowsedMessage(
-                7,
+                "7",
                 3,
                 true,
                 4,
@@ -141,7 +141,7 @@ class SqlGovernanceTest {
         assertThat(evaluated.stringProperties()).containsEntry("contact", "[redacted email]");
         assertThat(evaluated.intProperties()).containsEntry("count", 3L);
         assertThat(evaluated.booleanProperties()).containsEntry("vip", true);
-        assertThat(evaluated.messageId()).isEqualTo(7);
+        assertThat(evaluated.messageId()).isEqualTo("7");
     }
 
     // ---- rows ----------------------------------------------------------
@@ -327,7 +327,7 @@ class SqlGovernanceTest {
     @Test
     void evaluationKeepsLongDoubleAndTextTypesAndSkipsNulls() {
         BrowsedMessage raw = new BrowsedMessage(
-                1,
+                "1",
                 3,
                 true,
                 4,

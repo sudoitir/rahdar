@@ -24,6 +24,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { messageColumns } from './columns.ts';
 import { ExportMenu } from './ExportMenu.tsx';
 import { fromRow } from './exportPage.ts';
+import { BrowseWindowNotice } from './BrowseWindowNotice.tsx';
 import { FollowStatus } from './FollowStatus.tsx';
 import { useLogTail } from './useLogTail.ts';
 import {
@@ -70,7 +71,7 @@ function countLabel(page: { count?: number | null; countUnavailable?: string | n
 }
 
 /** Picked rows win; otherwise the selector in force, otherwise the whole subscription. */
-function selectionOf(pickedIds: number[], filter: string | undefined): MessageSelection {
+function selectionOf(pickedIds: string[], filter: string | undefined): MessageSelection {
   if (pickedIds.length > 0) return { kind: 'ids', ids: pickedIds };
   return filter ? { kind: 'filter', filter } : { kind: 'all' };
 }
@@ -317,6 +318,7 @@ function browsePosition(
   log: MessagePageView['log'],
   page: number,
   lastPage: number | null,
+  pending: boolean,
 ) {
   // A stream is read by offset; no consumer group stands anywhere on it.
   if (singleLog) return null;
@@ -343,9 +345,11 @@ function browsePosition(
       </Text>
     );
   }
-  const pages = lastPage == null ? `page ${page} · total unavailable` : `page ${page} of ${lastPage}`;
+  // Until the first page answers nothing is known, so nothing is claimed; the box keeps the width of the settled text.
+  let pages = `page ${page}`;
+  if (!pending) pages = lastPage == null ? `page ${page} · total unavailable` : `page ${page} of ${lastPage}`;
   return (
-    <Text size="xs" c="dimmed">
+    <Text size="xs" c="dimmed" miw="6rem" ta="end">
       {pages}
     </Text>
   );
@@ -846,7 +850,9 @@ export function MessagesView() {
   const lastPage = lastPageOf(total);
 
   // Picked rows win; otherwise the selector in force, otherwise the whole subscription.
-  const pickedIds = [...selected].map(Number).filter((n) => Number.isFinite(n));
+  // A message id is opaque (a Classic id holds colons), so it is never parsed. A merged log row is named by
+  // `partition:offset` and is picked as a record, not by id.
+  const pickedIds = partitioned ? [] : [...selected];
   // A log's filter is Rahdar's own dialect, which no selection slot can carry to a broker.
   const selection = selectionOf(pickedIds, partitioned ? undefined : search.filter);
   // A selector's match count is the preview's to establish; the page's total is the whole subscription.
@@ -918,10 +924,26 @@ export function MessagesView() {
                   />
                   <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
                 </Group>
-                {browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)}
+                {browsePosition(
+                  partitioned,
+                  singleLog,
+                  browse.partition,
+                  messages.data?.log,
+                  page,
+                  lastPage,
+                  messages.isPending,
+                )}
               </Stack>
             ) : (
-              browsePosition(partitioned, singleLog, browse.partition, messages.data?.log, page, lastPage)
+              browsePosition(
+                partitioned,
+                singleLog,
+                browse.partition,
+                messages.data?.log,
+                page,
+                lastPage,
+                messages.isPending,
+              )
             )}
             <SelectionSlots
               clusterId={clusterId}
@@ -948,7 +970,10 @@ export function MessagesView() {
       {following ? (
         <FollowStatus tail={tail} onFollowPartition={followPartition} estimatedEnd={stream} />
       ) : (
-        <>{mergedOrderNotice(allPartitions)}</>
+        <>
+          {mergedOrderNotice(allPartitions)}
+          {messages.data?.bound ? <BrowseWindowNotice bound={messages.data.bound} /> : null}
+        </>
       )}
 
       <DataTable

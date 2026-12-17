@@ -57,24 +57,16 @@ public final class MessageRequests {
             return filter != null && !filter.isBlank();
         }
 
-        /** The positions as the numbers this system's brokers issue; any other is a 400. */
-        public List<Long> ids() {
+        /** The positions as given: a message id is opaque text, as its system issues it. */
+        public List<String> ids() {
             return positions == null
                     ? List.of()
-                    : positions.stream().map(MessageActionRequest::number).toList();
+                    : positions.stream().map(String::trim).toList();
         }
 
         /** The name of the subscription to move into, which the broker calls take. */
         public String targetQueue() {
             return ResourceIds.nameOf(target);
-        }
-
-        static long number(String position) {
-            try {
-                return Long.parseLong(position.trim());
-            } catch (NumberFormatException _) {
-                throw new IllegalArgumentException("'" + position + "' is not a message position.");
-            }
         }
     }
 }

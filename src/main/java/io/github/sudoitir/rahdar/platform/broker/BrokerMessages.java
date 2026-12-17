@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -108,10 +109,12 @@ public class BrokerMessages {
                             Scope.node(node),
                             new BrowseRequest(at, size, filter(c, filter), MAX_BODY_BYTES));
             Within<BrowsedMessage> kept = within(result.messages(), BrowsedMessages::of);
+            BrowseBound bound = BrowseBound.of(result);
             return switch (result.total().count()) {
-                case Count.Exact(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated());
-                case Count.Estimate(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated());
-                case Count.Unavailable(var u) -> new BrowsePage(kept.items(), null, u, kept.truncated());
+                case Count.Exact(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated()).withBound(bound);
+                case Count.Estimate(var e) -> new BrowsePage(kept.items(), e, null, kept.truncated()).withBound(bound);
+                case Count.Unavailable(var u) ->
+                    new BrowsePage(kept.items(), null, u, kept.truncated()).withBound(bound);
             };
         });
     }
@@ -191,29 +194,36 @@ public class BrokerMessages {
      * The ids of the queue's messages on the node that match a filter in any dialect the system takes,
      * read a page at a time without their bodies.
      */
-    public Set<Long> ids(UUID clusterId, UUID nodeId, String queue, MessageFilter filter) {
+    public Set<String> ids(UUID clusterId, UUID nodeId, String queue, MessageFilter filter) {
+        return ids(clusterId, nodeId, queue, Optional.of(filter), Integer.MAX_VALUE);
+    }
+
+    /**
+     * The ids of the first {@code max} messages of the queue on the node, or of those that match a filter when one is
+     * given, read a page at a time without their bodies.
+     */
+    public Set<String> ids(UUID clusterId, UUID nodeId, String queue, Optional<MessageFilter> filter, int max) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
             NodeId node = BrokerGateway.idOf(nodeId);
             ResourceId id = queueId(c, queue);
-            Set<Long> found = new LinkedHashSet<>();
+            Set<String> found = new LinkedHashSet<>();
             long offset = 0;
-            while (true) {
+            while (found.size() < max) {
+                int size = (int) Math.min(PAGE_CAP, (long) max - found.size());
                 var page = c.messages()
                         .browse(
                                 id,
                                 Scope.node(node),
                                 new BrowseRequest(
-                                        new Position.AtOffsets(Map.of(Shard.node(node), offset)),
-                                        PAGE_CAP,
-                                        Optional.of(filter),
-                                        0));
-                page.messages().forEach(m -> found.add(Long.parseLong(m.ref().position())));
-                if (page.messages().size() < PAGE_CAP) {
-                    return found;
+                                        new Position.AtOffsets(Map.of(Shard.node(node), offset)), size, filter, 0));
+                page.messages().forEach(m -> found.add(m.ref().position()));
+                if (page.messages().size() < size) {
+                    break;
                 }
-                offset += PAGE_CAP;
+                offset += size;
             }
+            return found;
         });
     }
 
@@ -366,6 +376,21 @@ public class BrokerMessages {
         });
     }
 
+    /**
+     * How many messages the queue holds on the node, or match a filter, when the broker counted them exactly; empty when
+     * it could only estimate or could not count (a selector past the window a browse reaches). Every other failure
+     * propagates.
+     */
+    public OptionalLong countIfExact(UUID clusterId, UUID nodeId, String queue, String filter) {
+        return translated(() -> {
+            ClusterConnection c = gateway.cluster(clusterId);
+            Total total = c.messages()
+                    .count(queueId(c, queue), Scope.node(BrokerGateway.idOf(nodeId)), filter(c, filter))
+                    .orThrow();
+            return total.count() instanceof Count.Exact(var e) ? OptionalLong.of(e) : OptionalLong.empty();
+        });
+    }
+
     /** The queue's messages on the node, counted by a header or property's values. */
     public Map<String, Long> countBy(UUID clusterId, UUID nodeId, String queue, MessageField field) {
         return translated(() -> {
@@ -377,13 +402,13 @@ public class BrokerMessages {
     }
 
     /** Acts on the messages with these ids on the node. */
-    public BulkOutcome byIds(UUID clusterId, UUID nodeId, String queue, List<Long> ids, MessageAction action) {
+    public BulkOutcome byIds(UUID clusterId, UUID nodeId, String queue, List<String> ids, MessageAction action) {
         return translated(() -> {
             ClusterConnection c = gateway.cluster(clusterId);
             ResourceId id = queueId(c, queue);
             NodeId node = BrokerGateway.idOf(nodeId);
             List<MessageRef> refs = ids.stream()
-                    .map(m -> new MessageRef(id, Shard.node(node), String.valueOf(m)))
+                    .map(m -> new MessageRef(id, Shard.node(node), m))
                     .toList();
             return c.messages()
                     .bulk(id, Scope.node(node), new Selection.ById(Set.copyOf(refs)), action)

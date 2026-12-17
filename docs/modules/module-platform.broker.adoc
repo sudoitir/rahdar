@@ -32,6 +32,7 @@ _Others_
 * `i.g.s.r.p.b.BrokerTimeouts`
 * `i.g.s.r.p.b.ClockOffsetRegistry`
 * `i.g.s.r.p.b.DataPlaneCheck`
+* `i.g.s.r.p.b.EndpointPolicy`
 * `i.g.s.r.p.b.MonotonicClockWatch`
 * `i.g.s.r.p.b.NodeCallHealth`
 * `i.g.s.r.p.b.NodeCallLimiter`
@@ -39,7 +40,8 @@ _Others_
 * `i.g.s.r.p.b.SystemExtensions`
 * `i.g.s.r.p.b.WholeClusterOperations`
 |Bean references
-|* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
+|* `i.g.s.r.k.s.SettingsService` (in Settings)
+* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
 * `i.g.s.r.k.j.JobStatuses` (in Scheduled jobs)
 |Events listened to
 |* `org.springframework.boot.context.event.ApplicationReadyEvent` 

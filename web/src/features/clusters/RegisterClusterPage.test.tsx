@@ -57,6 +57,15 @@ describe('RegisterClusterPage', () => {
     expect(screen.getByRole('radio', { name: /RabbitMQ/ })).toBeChecked();
   });
 
+  it('shows the node list for ActiveMQ Classic, with no bootstrap or Artemis field', async () => {
+    renderAppAt('/clusters/new?system=activemq');
+
+    expect(await screen.findByRole('textbox', { name: 'Node 1 OpenWire URL' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Bootstrap servers/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Broker management URL/)).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Apache ActiveMQ Classic/ })).toBeChecked();
+  });
+
   it('changes the form and the address when another system is chosen, by keyboard', async () => {
     const user = userEvent.setup();
     const { router } = renderAppAt('/clusters/new?system=artemis');

@@ -172,6 +172,21 @@ public class ClusterKinds {
         return out;
     }
 
+    /** The extensions a system declares, as {@link #extensionsOf} says them for a cluster; for a cluster not stored. */
+    public Set<String> extensionsOfSystem(String systemId) {
+        Set<String> out = new java.util.HashSet<>();
+        if (extensions.forSystem(systemId, DeadLetterDestinations.class).isPresent()
+                || extensions.forSystem(systemId, DeadLetterTopics.class).isPresent()) {
+            out.add("dead-letters");
+        }
+        return out;
+    }
+
+    /** The name of the installed system with this id, for messages to people. */
+    public String systemNameOf(String systemId) {
+        return systems.nameOf(systemId);
+    }
+
     /** The id of the system the cluster runs. */
     public String systemId(UUID clusterId) {
         return systems.idOf(clusterId);

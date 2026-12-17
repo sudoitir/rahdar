@@ -24,8 +24,21 @@ import java.util.UUID;
  */
 public interface ClusterRegistrar extends SystemExtension {
 
-    /** One broker or controller the check found, as it is stored. */
-    record DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints) {}
+    /** The failure cause of a check that found more than one serving node in a group that shares one store. */
+    String TWO_SERVING = "two-serving";
+
+    /**
+     * One broker or controller the check found, as it is stored. {@code serving} is ACTIVE, STANDBY or UNKNOWN, and
+     * {@code pair} names the group of nodes that share one store with this node (such as an ActiveMQ Classic group),
+     * so that more than one serving node in a pair is refused. Both are null where a system has no such group.
+     */
+    record DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints, String serving, String pair) {
+
+        /** A node that is not part of a group sharing one store, or whose serving state was not read. */
+        public DiscoveredNode(String nativeId, String name, List<Endpoint> endpoints) {
+            this(nativeId, name, endpoints, null, null);
+        }
+    }
 
     /**
      * What a check found. {@code view} is what the client sees; {@code nodes} are the nodes reached, to store.
@@ -64,6 +77,14 @@ public interface ClusterRegistrar extends SystemExtension {
 
     /** A name for a cluster registered without one, such as its first bootstrap server's host. */
     String defaultName(Connection connection);
+
+    /**
+     * The addresses the connection makes Rahdar connect to, by the request field each came from (such as
+     * {@code nodes[0].jolokiaUrl}), for the endpoint policy. A system whose connection holds addresses overrides it.
+     */
+    default Map<String, String> endpoints(Connection connection) {
+        return Map.of();
+    }
 
     /** What an audit entry records of the connection: where it points and how, never a secret. */
     Map<String, Object> auditParams(Connection connection);

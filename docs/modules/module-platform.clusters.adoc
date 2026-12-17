@@ -33,6 +33,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterSecrets`
 * `i.g.s.r.p.c.ClusterViewMapper` (via `i.g.s.r.p.c.ClusterViewMapperImpl`)
 * `i.g.s.r.p.c.HaStateEvaluator`
+* `i.g.s.r.p.c.NodeLoads`
 * `i.g.s.r.p.c.NodeStateRecorder`
 * `i.g.s.r.p.c.RahdarInfo`
 * `i.g.s.r.p.c.ResourceTargets`
@@ -60,6 +61,7 @@ _Others_
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.k.s.ScopedGrants` (in Security)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)
 * `i.g.s.r.k.p.RahdarVersion` (in Plugin contract)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 |Events listened to

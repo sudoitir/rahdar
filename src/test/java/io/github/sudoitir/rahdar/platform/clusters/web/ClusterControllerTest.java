@@ -185,7 +185,7 @@ class ClusterControllerTest extends PostgresIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value(Matchers.endsWith("/problems/unsupported-system")))
                 .andExpect(jsonPath("$.detail")
-                        .value(Matchers.containsString("Supported systems: artemis, kafka, rabbitmq.")));
+                        .value(Matchers.containsString("Supported systems: activemq, artemis, kafka, rabbitmq.")));
     }
 
     @Test

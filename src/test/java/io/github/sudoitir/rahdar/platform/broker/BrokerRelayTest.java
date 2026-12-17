@@ -108,7 +108,7 @@ class BrokerRelayTest extends ArtemisIntegrationTest {
         // First pass: the target commits, then Rahdar "dies" before the source acknowledges.
         Hooks dieBetweenCommits = new Hooks() {
             @Override
-            public void afterTargetCommit(List<Long> sourceIds) {
+            public void afterTargetCommit(List<String> sourceIds) {
                 throw new IllegalStateException("stopped between the commits");
             }
         };
@@ -148,7 +148,7 @@ class BrokerRelayTest extends ArtemisIntegrationTest {
         // First pass: the batch is sent, then Rahdar "dies" before the target commits it.
         Hooks dieBeforeTargetCommit = new Hooks() {
             @Override
-            public void beforeTargetCommit(List<Long> sourceIds) {
+            public void beforeTargetCommit(List<String> sourceIds) {
                 throw new IllegalStateException("stopped in the middle of the batch");
             }
         };

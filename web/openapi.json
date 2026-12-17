@@ -2,7 +2,7 @@
   "openapi" : "3.1.0",
   "info" : {
     "title" : "Rahdar API",
-    "description" : "Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis",
+    "description" : "Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis",
     "version" : "0.0.0"
   },
   "servers" : [ {
@@ -40466,6 +40466,67 @@
         },
         "required" : [ "bytes", "rows" ]
       },
+      "ActiveMqConnection" : {
+        "type" : "object",
+        "properties" : {
+          "system" : {
+            "type" : "string",
+            "enum" : [ "activemq" ],
+            "minLength" : 1
+          },
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveMqNode"
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          },
+          "credentials" : {
+            "$ref" : "#/components/schemas/ActiveMqCredentials"
+          },
+          "tlsBundle" : {
+            "type" : "string"
+          },
+          "watchIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        },
+        "required" : [ "nodes", "system" ]
+      },
+      "ActiveMqCredentials" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ActiveMqNode" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "openwireUrl" : {
+            "type" : "string",
+            "description" : "tcp://host:port or ssl://host:port",
+            "minLength" : 1
+          },
+          "jolokiaUrl" : {
+            "type" : "string",
+            "description" : "http(s)://host:port/api/jolokia; every node is asked who is live.",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
+      },
       "ArtemisConnection" : {
         "type" : "object",
         "properties" : {
@@ -40503,7 +40564,8 @@
           "mapping" : {
             "artemis" : "#/components/schemas/ArtemisConnection",
             "kafka" : "#/components/schemas/KafkaConnection",
-            "rabbitmq" : "#/components/schemas/RabbitMqConnection"
+            "rabbitmq" : "#/components/schemas/RabbitMqConnection",
+            "activemq" : "#/components/schemas/ActiveMqConnection"
           }
         },
         "oneOf" : [ {
@@ -40512,6 +40574,8 @@
           "$ref" : "#/components/schemas/KafkaConnection"
         }, {
           "$ref" : "#/components/schemas/RabbitMqConnection"
+        }, {
+          "$ref" : "#/components/schemas/ActiveMqConnection"
         } ]
       },
       "Credentials" : {
@@ -40873,9 +40937,16 @@
             "items" : {
               "$ref" : "#/components/schemas/EndpointReach"
             }
+          },
+          "features" : {
+            "type" : "array",
+            "description" : "What the cluster would be able to do once registered: each feature's verdict, as the cluster's feature ledger would hold it. Nothing is stored by a check. Empty when the check failed.",
+            "items" : {
+              "$ref" : "#/components/schemas/FeatureEntryView"
+            }
           }
         },
-        "required" : [ "access", "contributions", "nodes", "supported", "system" ]
+        "required" : [ "access", "contributions", "features", "nodes", "supported", "system" ]
       },
       "EndpointReach" : {
         "type" : "object",
@@ -40907,7 +40978,7 @@
         "properties" : {
           "cause" : {
             "type" : "string",
-            "description" : "DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection."
+            "description" : "DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION, two-serving for a group of nodes with a shared store in which more than one node serves, or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection."
           },
           "message" : {
             "type" : "string"
@@ -40917,6 +40988,97 @@
           }
         },
         "required" : [ "cause", "message", "next" ]
+      },
+      "FeatureEntryView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Dotted id, such as kafka.schemas."
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "group" : {
+            "type" : "string",
+            "description" : "The navigation group the feature belongs to."
+          },
+          "access" : {
+            "type" : "string",
+            "enum" : [ "READ", "WRITE" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Why; empty when the feature is available and has no note."
+          },
+          "remedy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FeatureRemedyView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "What to do to turn it on, when something can be done."
+          },
+          "nodes" : {
+            "type" : "array",
+            "description" : "Each node's release, where the feature needs one.",
+            "items" : {
+              "$ref" : "#/components/schemas/FeatureNodeView"
+            }
+          }
+        },
+        "required" : [ "access", "group", "id", "label", "nodes", "reason", "state" ]
+      },
+      "FeatureNodeView" : {
+        "type" : "object",
+        "properties" : {
+          "nodeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : [ "string", "null" ]
+          },
+          "supported" : {
+            "type" : "boolean"
+          },
+          "unknown" : {
+            "type" : "boolean",
+            "description" : "The node has not reported a release Rahdar can read."
+          }
+        },
+        "required" : [ "name", "nodeId", "supported", "unknown" ]
+      },
+      "FeatureRemedyView" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : [ "string", "null" ],
+            "description" : "A configuration fragment or command to copy."
+          },
+          "mediaType" : {
+            "type" : [ "string", "null" ],
+            "description" : "Such as application/xml or text/plain."
+          },
+          "targetVersion" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "kind", "text" ]
       },
       "NodeReach" : {
         "type" : "object",
@@ -40961,6 +41123,10 @@
               "type" : "null"
             } ],
             "description" : "Artemis only: the node's pair role and how each account fared."
+          },
+          "serving" : {
+            "type" : [ "string", "null" ],
+            "description" : "ACTIVE, STANDBY or UNKNOWN: whether the node serves clients, as the node reports it. Null where the check did not read it."
           }
         },
         "required" : [ "functions", "id", "outcome" ]
@@ -41028,6 +41194,48 @@
         },
         "required" : [ "exact", "text" ]
       },
+      "ActiveMqConnectionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveMqNodeDetail"
+            }
+          },
+          "username" : {
+            "type" : [ "string", "null" ],
+            "description" : "The account's user name; null when none is stored."
+          },
+          "secretStored" : {
+            "type" : "boolean",
+            "description" : "Whether a password is stored."
+          },
+          "tlsBundle" : {
+            "type" : [ "string", "null" ]
+          },
+          "watchIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "nodes", "secretStored", "watchIntervalSeconds" ]
+      },
+      "ActiveMqNodeDetail" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "openwireUrl" : {
+            "type" : "string"
+          },
+          "jolokiaUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
+      },
       "ClusterConnectionDetail" : {
         "type" : "object",
         "properties" : {
@@ -41066,6 +41274,14 @@
               "type" : "null"
             } ],
             "description" : "A RabbitMQ cluster's connection; null for other systems."
+          },
+          "activemq" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ActiveMqConnectionDetail"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "An ActiveMQ Classic cluster's connection; null for other systems."
           }
         },
         "required" : [ "seedUrls" ]
@@ -41165,97 +41381,6 @@
           }
         },
         "required" : [ "account", "nodeNames" ]
-      },
-      "FeatureEntryView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "description" : "Dotted id, such as kafka.schemas."
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "group" : {
-            "type" : "string",
-            "description" : "The navigation group the feature belongs to."
-          },
-          "access" : {
-            "type" : "string",
-            "enum" : [ "READ", "WRITE" ]
-          },
-          "state" : {
-            "type" : "string",
-            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
-          },
-          "reason" : {
-            "type" : "string",
-            "description" : "Why; empty when the feature is available and has no note."
-          },
-          "remedy" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/FeatureRemedyView"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "What to do to turn it on, when something can be done."
-          },
-          "nodes" : {
-            "type" : "array",
-            "description" : "Each node's release, where the feature needs one.",
-            "items" : {
-              "$ref" : "#/components/schemas/FeatureNodeView"
-            }
-          }
-        },
-        "required" : [ "access", "group", "id", "label", "nodes", "reason", "state" ]
-      },
-      "FeatureNodeView" : {
-        "type" : "object",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : [ "string", "null" ]
-          },
-          "supported" : {
-            "type" : "boolean"
-          },
-          "unknown" : {
-            "type" : "boolean",
-            "description" : "The node has not reported a release Rahdar can read."
-          }
-        },
-        "required" : [ "name", "nodeId", "supported", "unknown" ]
-      },
-      "FeatureRemedyView" : {
-        "type" : "object",
-        "properties" : {
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
-          },
-          "text" : {
-            "type" : "string"
-          },
-          "snippet" : {
-            "type" : [ "string", "null" ],
-            "description" : "A configuration fragment or command to copy."
-          },
-          "mediaType" : {
-            "type" : [ "string", "null" ],
-            "description" : "Such as application/xml or text/plain."
-          },
-          "targetVersion" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "kind", "text" ]
       },
       "HealthView" : {
         "type" : "object",
@@ -41958,6 +42083,10 @@
           },
           "errorSnippet" : {
             "type" : [ "string", "null" ]
+          },
+          "notTransferredUnknown" : {
+            "type" : [ "string", "null" ],
+            "description" : "Set when the run could not count the selected messages left on the source: why, and what to do. notTransferred then counts only what the run knows, and is not the whole remainder."
           }
         },
         "required" : [ "bytes", "cap", "createdAt", "delivered", "engine", "expired", "expiresAt", "findings", "held", "id", "mode", "notTransferred", "notes", "overCap", "overrideCap", "planHash", "resumable", "returnable", "returned", "sameNode", "selection", "source", "staged", "state", "t0", "target", "username" ]
@@ -41972,8 +42101,7 @@
           "ids" : {
             "type" : [ "array", "null" ],
             "items" : {
-              "type" : "integer",
-              "format" : "int64"
+              "type" : "string"
             }
           },
           "filter" : {
@@ -45839,6 +45967,34 @@
           }
         }
       },
+      "ActiveMqConnectionUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "system" : {
+            "type" : "string",
+            "enum" : [ "activemq" ]
+          },
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveMqNode"
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          },
+          "credentials" : {
+            "$ref" : "#/components/schemas/ActiveMqCredentials"
+          },
+          "tlsBundle" : {
+            "type" : "string"
+          },
+          "watchIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }
+      },
       "ArtemisConnectionUpdate" : {
         "type" : "object",
         "properties" : {
@@ -45878,7 +46034,8 @@
           "mapping" : {
             "artemis" : "#/components/schemas/ArtemisConnectionUpdate",
             "kafka" : "#/components/schemas/KafkaConnectionUpdate",
-            "rabbitmq" : "#/components/schemas/RabbitMqConnectionUpdate"
+            "rabbitmq" : "#/components/schemas/RabbitMqConnectionUpdate",
+            "activemq" : "#/components/schemas/ActiveMqConnectionUpdate"
           }
         },
         "oneOf" : [ {
@@ -45887,6 +46044,8 @@
           "$ref" : "#/components/schemas/KafkaConnectionUpdate"
         }, {
           "$ref" : "#/components/schemas/RabbitMqConnectionUpdate"
+        }, {
+          "$ref" : "#/components/schemas/ActiveMqConnectionUpdate"
         } ]
       },
       "KafkaConnectionUpdate" : {
@@ -46669,7 +46828,7 @@
           },
           "connection" : {
             "type" : "string",
-            "enum" : [ "jolokia-seeds", "bootstrap", "management-api" ]
+            "enum" : [ "jolokia-seeds", "bootstrap", "management-api", "declared-nodes" ]
           }
         }
       },
@@ -50705,6 +50864,40 @@
           }
         }
       },
+      "BrowseBoundView" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "What ended the page and how far it reached."
+          },
+          "remedy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BrowseRemedyView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The broker change that widens the limit; null when there is none."
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "BrowseRemedyView" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : [ "string", "null" ]
+          },
+          "mediaType" : {
+            "type" : [ "string", "null" ],
+            "description" : "Such as application/xml; the language the snippet is shown in."
+          }
+        },
+        "required" : [ "text" ]
+      },
       "HeaderView" : {
         "type" : "object",
         "properties" : {
@@ -50834,6 +51027,14 @@
               "type" : "null"
             } ],
             "description" : "What a filtered log page read to find its matches. Null when no filter was given."
+          },
+          "bound" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BrowseBoundView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Set when the broker bounded the page: it shows a window of the queue's first messages and more remain past it. Null when the broker put no limit on the page."
           }
         },
         "required" : [ "data", "filterDialect", "hasNext", "page", "pageSize", "truncated" ]

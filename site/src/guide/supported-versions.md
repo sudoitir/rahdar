@@ -1,7 +1,7 @@
 ---
 title: Supported versions and features
 seoTitle: "Supported Kafka, RabbitMQ and Artemis versions | Rahdar"
-description: "Which Apache Artemis, Apache Kafka and RabbitMQ releases Rahdar supports, which features each system has, and what happens outside that range."
+description: "Which Apache ActiveMQ Classic, Apache Artemis, Apache Kafka and RabbitMQ releases Rahdar supports, which features each system has, and what happens outside that range."
 ---
 
 # Supported versions and features
@@ -14,16 +14,16 @@ system it runs.
 A feature is offered only where the system can do it. Where it cannot, the screen is not shown for that system,
 or says why.
 
-| Feature | Kafka | RabbitMQ | Artemis |
-| --- | --- | --- | --- |
-| Browse messages | Topics | Streams only | Queues |
-| SQL Console | Topics | Streams only | Queues, with an optional message index |
-| Message capture | No | No | Yes |
-| Message transfer | No | No | Yes |
-| Broker configuration | No | No | Yes |
-| Setup review | No | No | Yes |
-| Offset reset | Yes | No | No |
-| Transactions | Yes | No | No |
+| Feature | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
+| --- | --- | --- | --- | --- |
+| Browse messages | Topics | Streams only | Queues | Queues, as a window |
+| SQL Console | Topics | Streams only | Queues, with an optional message index | No |
+| Message capture | No | No | Yes | No |
+| Message transfer | No | No | Yes | Yes, out of Classic |
+| Broker configuration | No | No | Yes | No |
+| Setup review | No | No | Yes | No |
+| Offset reset | Yes | No | No | No |
+| Transactions | Yes | No | No | No |
 
 Classic and quorum queues on RabbitMQ cannot be browsed or queried: RabbitMQ can only hand their messages to a
 consumer.
@@ -89,8 +89,15 @@ on every pull request, not against each release in between.
 Artemis became its own Apache project with 2.50: its images moved from `apache/activemq-artemis` (which ends
 at 2.44.0) to `apache/artemis`. Rahdar treats both lines as one broker and compares versions by number.
 
-**ActiveMQ Classic is not supported.** Rahdar manages Artemis only; Classic has a different management
-model, and nothing in Rahdar talks to it.
+## Apache ActiveMQ Classic
+
+| | Classic release | Image CI tests |
+| --- | --- | --- |
+| Minimum | **5.18** | `apache/activemq:5.18.7` |
+| Latest tested | **6.4.0** | `apache/activemq:6.4.0` |
+
+A broker or a shared-store pair is managed through its Jolokia agent and OpenWire. See
+[ActiveMQ Classic](/guide/activemq).
 
 ## How the range was established
 

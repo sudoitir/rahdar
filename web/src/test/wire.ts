@@ -254,6 +254,7 @@ export const LOADED_SYSTEMS = [
   { id: 'artemis', name: 'Apache ActiveMQ Artemis', supportedVersions: '[2.30.0,2.60.0]', connection: 'jolokia-seeds' },
   { id: 'kafka', name: 'Apache Kafka', supportedVersions: '[2.8.0,)', connection: 'bootstrap' },
   { id: 'rabbitmq', name: 'RabbitMQ', supportedVersions: '[3.13.0,)', connection: 'management-api' },
+  { id: 'activemq', name: 'Apache ActiveMQ Classic', supportedVersions: '[5.17.0,)', connection: 'jolokia-seeds' },
 ];
 
 /** The system an Artemis cluster reports, which decides which system-only views it is offered. */

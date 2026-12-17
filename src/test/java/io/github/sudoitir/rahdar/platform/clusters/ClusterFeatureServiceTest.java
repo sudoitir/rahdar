@@ -22,6 +22,9 @@ import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Facts;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -60,6 +63,25 @@ class ClusterFeatureServiceTest {
         when(ownership.owns(cluster)).thenReturn(true);
         service = new ClusterFeatureService(
                 registry, store, facts, ownership, mock(CapabilityAssessments.class), hub, clock);
+    }
+
+    @Test
+    void previewEvaluatesTheLedgerOverWhatACheckFoundAndStoresNothing() {
+        List<AccessFinding> access =
+                List.of(new AccessFinding("kafka.schema-registry", "UNAVAILABLE", "No registry.", null, null));
+        List<NodeReach> nodes =
+                List.of(new NodeReach("1", "h:9092", List.of("BROKER"), "OK", null, null, null, null, "ACTIVE"));
+        when(facts.preview("kafka", access, nodes)).thenReturn(factsWith(FeatureState.UNAVAILABLE));
+
+        List<FeatureEntryView> preview = service.preview("kafka", access, nodes);
+
+        assertThat(preview).singleElement().satisfies(entry -> {
+            assertThat(entry.id()).isEqualTo("kafka.schemas");
+            assertThat(entry.state()).isEqualTo(FeatureState.UNAVAILABLE);
+            assertThat(entry.reason()).isEqualTo("r");
+        });
+        verify(store, never()).save(any(), any(), any());
+        verify(facts, never()).live(any());
     }
 
     private static Facts factsWith(FeatureState registry) {

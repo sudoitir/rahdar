@@ -142,6 +142,10 @@ public class TransferRunEntity {
     @Column(name = "not_transferred", nullable = false)
     private long notTransferred;
 
+    /** Why the run does not know how many selected messages remain on the source; null when it does. */
+    @Column(name = "not_transferred_unknown")
+    private String notTransferredUnknown;
+
     @Column(name = "expired", nullable = false)
     private long expired;
 
@@ -328,6 +332,11 @@ public class TransferRunEntity {
 
     public void notTransferred(long messages) {
         this.notTransferred += messages;
+    }
+
+    /** The run could not count what its selection left on the source: it says why instead of a number. */
+    public void notTransferredUnknown(String reason) {
+        this.notTransferredUnknown = reason;
     }
 
     public void expired(long messages) {

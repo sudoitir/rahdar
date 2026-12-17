@@ -59,6 +59,11 @@ describe('TransferRunView states in words', () => {
       'Partial: 1 selected message could not be taken, because it was being delivered',
     ],
     [
+      'partial with an unknown remainder',
+      { state: 'PARTIAL', notTransferred: 0, notTransferredUnknown: 'Raise maxPageSize in the destination policy.' },
+      'how many is not known. Raise maxPageSize in the destination policy.',
+    ],
+    [
       'stopped with staging',
       { state: 'STOPPED', held: 5 },
       'Stopped. 5 messages held in staging on node-a. Resume it, or return the held messages to the source.',
@@ -84,6 +89,19 @@ describe('TransferRunView states in words', () => {
   ])('says a run that is %s', async (_name, over, sentence) => {
     show(over);
     expect(await state()).toHaveTextContent(sentence);
+  });
+
+  it('shows an unknown remainder as Unknown with its reason, never as zero', async () => {
+    show({
+      state: 'PARTIAL',
+      notTransferred: 0,
+      notTransferredUnknown: 'Raise maxPageSize in the destination policy.',
+    });
+
+    const pipeline = await screen.findByRole('group', { name: 'Transfer pipeline' });
+    expect(pipeline).toHaveTextContent('Not transferred');
+    expect(pipeline).toHaveTextContent('Unknown');
+    expect(pipeline).toHaveTextContent('Raise maxPageSize in the destination policy.');
   });
 
   it('is one page with a single h1 and its sections below it', async () => {

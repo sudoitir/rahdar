@@ -199,7 +199,7 @@ jobs:
           if [ -n "$KAFKA_IMAGE" ]; then images="$images -Dkafka.image=$KAFKA_IMAGE"; fi
           if [ -n "$RABBITMQ_IMAGE" ]; then images="$images -Drabbitmq.image=$RABBITMQ_IMAGE"; fi
           # shellcheck disable=SC2086 # the image flags are meant to split
-          ./mvnw -B verify -Dtest="$(paste -sd, "$RUNNER_TEMP/shard.txt")" -Dsurefire.failIfNoSpecifiedTests=false $images
+          scripts/ci/retry-resolution.sh ./mvnw -B verify -Dtest="$(paste -sd, "$RUNNER_TEMP/shard.txt")" -Dsurefire.failIfNoSpecifiedTests=false $images
       - name: Fail on unformatted sources or a stale snapshot (OpenAPI, manifest, docs/problems.json)
         run: git diff --exit-code
       # This shard's coverage; the `coverage` job merges them all (ADR-0128).
@@ -340,7 +340,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Build Rahdar (runnable jar with its UI; API jar into the local repository)
-        run: ./mvnw -B -Pfrontend -DskipTests install
+        run: scripts/ci/retry-resolution.sh ./mvnw -B -Pfrontend -DskipTests install
 
       - name: Pack the plugin SDK from this build
         working-directory: web
@@ -749,7 +749,7 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >-
-          ./mvnw -B -DskipTests -Dspotless.apply.skip test-compile sonar:sonar
+          scripts/ci/retry-resolution.sh ./mvnw -B -DskipTests -Dspotless.apply.skip test-compile sonar:sonar
           -Dsonar.qualitygate.wait=true
 
   # The one required status check. A job skipped by its path filter counts as passed; a failed
@@ -785,7 +785,7 @@ jobs:
           # contributing notes and a trademark section that mean nothing to
           # someone reading a tag list.
           readme-filepath: docs/dockerhub.md
-          short-description: Cluster-wide management and observability for Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis
+          short-description: Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis
           # Docker Hub does not resolve repo-relative paths, so without this the
           # screenshots render broken even when the push succeeds.
           enable-url-completion: true

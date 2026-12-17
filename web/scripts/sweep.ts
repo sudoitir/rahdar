@@ -15,6 +15,7 @@
  *             and its scenes: states reached by acting on the page (a check run, a dialog opened). A scene is
  *             captured when `--states` is absent, or names it or `scenes`.
  *   flags     --label NAME  --only AREA,…  --states STATE,…  --widths 1920,1440,1280,1024,zoom  --workers N
+ *             --list  prints the routes and scenes the other flags select, and captures nothing
  *
  * Checks on every capture: axe (WCAG 2.2 AA), sideways overflow of the page and of each grid or table,
  * layout shift from navigation start, policy violations, console errors, failed requests, requests to
@@ -72,6 +73,7 @@ const { values: flags } = parseArgs({
     states: { type: 'string' },
     widths: { type: 'string' },
     workers: { type: 'string', default: '2' },
+    list: { type: 'boolean', default: false },
   },
 });
 const list = (value: string | undefined) => (value ? value.split(',').map((v) => v.trim()) : undefined);
@@ -96,6 +98,15 @@ for (const wanted of askedStates ?? []) {
   }
 }
 for (const wanted of wantedWidths) if (!(wanted in VIEWPORTS)) throw new Error(`unknown width: ${wanted}`);
+
+// --list names what a run would capture, one route per line with its scenes, and takes none.
+if (flags.list) {
+  for (const route of ROUTES.filter((r) => !only || only.includes(r.area))) {
+    const scenes = (route.scenes ?? []).map((scene) => scene.id);
+    console.log(`${route.area}/${route.id}  ${route.path}${scenes.length ? `  scenes: ${scenes.join(', ')}` : ''}`);
+  }
+  process.exit(0);
+}
 
 type Auth = 'admin' | 'reader' | 'requester' | 'one' | 'none';
 interface Job {
@@ -330,7 +341,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     }
     if (scene) {
       await scene.act(page);
-      result.settled = (await idle(page, SETTLE_MS)) && result.settled;
+      if (!scene.loading) result.settled = (await idle(page, SETTLE_MS)) && result.settled;
       await page.evaluate('document.fonts.ready.then(() => true)');
       // Pressing a control scrolls the window to it, and a full-page capture of a scrolled window draws the
       // sticky header in the middle of the page.

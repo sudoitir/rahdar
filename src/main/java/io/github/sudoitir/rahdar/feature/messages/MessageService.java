@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.messaging.MessageAction.Move;
 import io.github.sudoitir.openbroker.messaging.MessageAction.Retry;
 import io.github.sudoitir.openbroker.messaging.MessageField;
 import io.github.sudoitir.openbroker.messaging.MessageFilter;
+import io.github.sudoitir.openbroker.messaging.MessageRef;
 import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.model.PartitionId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
@@ -21,6 +22,8 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageRet
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.BrowseBoundView;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.BrowseRemedyView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.HeaderView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.LogView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageDetailView;
@@ -54,6 +57,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
+import io.github.sudoitir.rahdar.platform.broker.BrowseBound;
 import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessages;
@@ -183,7 +187,7 @@ public class MessageService {
          * An operation by ids that stopped part-way: {@code count} were acted on, and
          * {@code notDone} holds every id that was not — refused, or never sent after {@code error}.
          */
-        record Partial(long count, List<Long> notDone, String error, UUID node) implements Outcome {}
+        record Partial(long count, List<String> notDone, String error, UUID node) implements Outcome {}
 
         /**
          * A send whose confirmation never came back: the message may or may not be on the broker, so it
@@ -215,21 +219,29 @@ public class MessageService {
         // ponytail: with no broker count, a full page is taken to have a successor; the last page can be a false yes
         boolean hasNext = total != null ? (long) page * size < total : rows.size() == size;
         return new MessagePageView(
-                rows,
-                page,
-                size,
-                total,
-                hasNext,
-                result.totalUnavailable(),
-                resolved.node().getId(),
-                null,
-                result.truncated(),
-                result.truncated()
-                        ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
-                                + " MB budget: ask for a smaller page to see every message."
-                        : null,
-                DIALECT_SELECTOR,
-                null);
+                        rows,
+                        page,
+                        size,
+                        total,
+                        hasNext,
+                        result.totalUnavailable(),
+                        resolved.node().getId(),
+                        null,
+                        result.truncated(),
+                        result.truncated()
+                                ? "The page was cut short at its " + (BrokerMessages.PAGE_BYTE_BUDGET >> 20)
+                                        + " MB budget: ask for a smaller page to see every message."
+                                : null,
+                        DIALECT_SELECTOR,
+                        null)
+                .withBound(result.bound() == null ? null : browseBound(result.bound()));
+    }
+
+    private static BrowseBoundView browseBound(BrowseBound bound) {
+        BrowseBound.Remedy remedy = bound.remedy();
+        return new BrowseBoundView(
+                bound.reason(),
+                remedy == null ? null : new BrowseRemedyView(remedy.text(), remedy.snippet(), remedy.mediaType()));
     }
 
     // ---- browse a partition of a log --------------------------------------
@@ -660,7 +672,7 @@ public class MessageService {
                         messages.browseLog(clusterId, log, partition, new Position.AtTime(from.time()), 1, null);
                 yield first.records().isEmpty()
                         ? bounds.end()
-                        : first.records().getFirst().message().messageId();
+                        : first.records().getFirst().message().offset();
             }
         };
     }
@@ -831,7 +843,7 @@ public class MessageService {
                 target.clusterId(), target.log(), target.partition(), target.bounds(), start, filter, readSize);
         Long end = placed.end();
         List<LogPage.LogRecord> records = read.page().records().stream()
-                .filter(record -> end == null || record.message().messageId() < end)
+                .filter(record -> end == null || record.message().offset() < end)
                 .toList();
         Long next = read.page().next();
         if (end != null && next != null && next >= end) {
@@ -862,7 +874,7 @@ public class MessageService {
             return next;
         }
         if (!records.isEmpty()) {
-            return records.getLast().message().messageId() + 1;
+            return records.getLast().message().offset() + 1;
         }
         return placed.offset();
     }
@@ -892,7 +904,7 @@ public class MessageService {
                 target.clusterId(), target.log(), target.partition(), target.bounds(), start, filter, take);
         List<LogPage.LogRecord> got = read.page().records().stream()
                 .filter(record -> {
-                    long id = record.message().messageId();
+                    long id = record.message().offset();
                     return id >= from && id <= to;
                 })
                 .toList();
@@ -901,7 +913,7 @@ public class MessageService {
         if (next != null && next > from) {
             consumed = next;
         } else if (!got.isEmpty()) {
-            consumed = got.getLast().message().messageId() + 1;
+            consumed = got.getLast().message().offset() + 1;
         } else {
             consumed = to + 1;
         }
@@ -912,11 +924,11 @@ public class MessageService {
     /** Records in offset order, with one record per offset. */
     private static List<LogPage.LogRecord> byOffset(List<LogPage.LogRecord> records) {
         List<LogPage.LogRecord> sorted = new ArrayList<>(records);
-        sorted.sort(Comparator.comparingLong(record -> record.message().messageId()));
+        sorted.sort(Comparator.comparingLong(record -> record.message().offset()));
         List<LogPage.LogRecord> unique = new ArrayList<>(sorted.size());
         Long previous = null;
         for (LogPage.LogRecord record : sorted) {
-            long id = record.message().messageId();
+            long id = record.message().offset();
             if (previous != null && previous.longValue() == id) {
                 continue;
             }
@@ -1041,7 +1053,7 @@ public class MessageService {
                 1,
                 null);
         LogPage.LogRecord record = page.records().stream()
-                .filter(r -> r.message().messageId() == offset)
+                .filter(r -> r.message().offset() == offset)
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("record", offset));
         GovernContext context = contentPolicy.context(clusterId, log.name(), log.name());
@@ -1051,7 +1063,7 @@ public class MessageService {
     }
 
     /** An action request that moves into the queue of this name, for a caller that holds names rather than ids. */
-    public MessageActionRequest actionRequest(UUID clusterId, List<Long> ids, String filter, String targetQueue) {
+    public MessageActionRequest actionRequest(UUID clusterId, List<String> ids, String filter, String targetQueue) {
         return new MessageActionRequest(
                 ids.stream().map(String::valueOf).toList(),
                 filter,
@@ -1060,12 +1072,12 @@ public class MessageService {
                         : messages.queueId(clusterId, targetQueue).format());
     }
 
-    public MessageDetailView detail(UUID clusterId, String queueName, long messageId, UUID nodeId, String filter) {
+    public MessageDetailView detail(UUID clusterId, String queueName, String messageId, UUID nodeId, String filter) {
         clusterAccess.requireResource(clusterId, ResourceRef.subscription(queueName), MessagePermissions.MESSAGE_READ);
         ResolvedQueue resolved = resolve(clusterId, queueName, nodeId);
         BrowsePage result = messages.browse(clusterId, resolved.node().getId(), queueName, 1, BROKER_PAGE_CAP, filter);
         BrowsedMessage message = result.messages().stream()
-                .filter(m -> m.messageId() == messageId)
+                .filter(m -> m.messageId().equals(messageId))
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("message", messageId));
         GovernContext context = contentPolicy.context(clusterId, resolved.address(), queueName);
@@ -1688,8 +1700,8 @@ public class MessageService {
      * The chosen ids that came from the addresses the caller was checked against: a message chosen by id
      * that arrived from another address since the check is left out, as a retry of everything leaves it.
      */
-    private List<Long> fromCheckedOrigins(QueueAction call, List<Long> chosen) {
-        Set<Long> allowed = new HashSet<>();
+    private List<String> fromCheckedOrigins(QueueAction call, List<String> chosen) {
+        Set<String> allowed = new HashSet<>();
         for (String origin : call.scope().addresses()) {
             allowed.addAll(
                     messages.ids(call.clusterId(), call.resolved().node().getId(), call.queue(), originFilter(origin)));
@@ -1704,7 +1716,7 @@ public class MessageService {
     private BulkResult performByIds(QueueAction call) {
         MessageActionRequest req = call.req();
         UUID node = call.resolved().node().getId();
-        List<Long> ids = call.action() == MessageAction.RETRY && call.scope().restricted()
+        List<String> ids = call.action() == MessageAction.RETRY && call.scope().restricted()
                 ? fromCheckedOrigins(call, req.ids())
                 : req.ids();
         if (call.action() == MessageAction.EXPIRE) {
@@ -1718,9 +1730,8 @@ public class MessageService {
                     case EXPIRE -> throw new IllegalStateException("unreachable");
                 };
         BulkOutcome outcome = messages.byIds(call.clusterId(), node, call.queue(), ids, act);
-        List<Long> notDone = outcome.notDone().stream()
-                .map(ref -> Long.parseLong(ref.position()))
-                .toList();
+        List<String> notDone =
+                outcome.notDone().stream().map(MessageRef::position).toList();
         return new BulkResult(
                 outcome.done(), notDone, outcome.notDoneReason().isEmpty() ? null : outcome.notDoneReason());
     }

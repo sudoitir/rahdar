@@ -5832,6 +5832,29 @@ export interface components {
             /** Format: int64 */
             bytes: number;
         };
+        ActiveMqConnection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            system: "activemq";
+            nodes: components["schemas"]["ActiveMqNode"][];
+            credentials?: components["schemas"]["ActiveMqCredentials"];
+            tlsBundle?: string;
+            /** Format: int32 */
+            watchIntervalSeconds?: number;
+        };
+        ActiveMqCredentials: {
+            username?: string;
+            password?: string;
+        };
+        ActiveMqNode: {
+            name: string;
+            /** @description tcp://host:port or ssl://host:port */
+            openwireUrl: string;
+            /** @description http(s)://host:port/api/jolokia; every node is asked who is live. */
+            jolokiaUrl: string;
+        };
         ArtemisConnection: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -5844,7 +5867,7 @@ export interface components {
             tlsBundle?: string;
             managementUrlPattern?: string;
         };
-        Connection: components["schemas"]["ArtemisConnection"] | components["schemas"]["KafkaConnection"] | components["schemas"]["RabbitMqConnection"];
+        Connection: components["schemas"]["ArtemisConnection"] | components["schemas"]["KafkaConnection"] | components["schemas"]["RabbitMqConnection"] | components["schemas"]["ActiveMqConnection"];
         Credentials: {
             username: string;
             password: string;
@@ -5973,6 +5996,8 @@ export interface components {
             };
             /** @description Every endpoint the check tried, one row each, so one that is down is named even when another answered. Null where a system reports only its nodes. */
             endpoints?: components["schemas"]["EndpointReach"][] | null;
+            /** @description What the cluster would be able to do once registered: each feature's verdict, as the cluster's feature ledger would hold it. Nothing is stored by a check. Empty when the check failed. */
+            features: components["schemas"]["FeatureEntryView"][];
         };
         EndpointReach: {
             /** @description MANAGEMENT or DATA. */
@@ -5986,10 +6011,46 @@ export interface components {
             message?: string | null;
         };
         Failure: {
-            /** @description DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection. */
+            /** @description DNS, REFUSED, TIMEOUT, TLS, AUTHENTICATION, AUTHORIZATION, UNSUPPORTED_VERSION, two-serving for a group of nodes with a shared store in which more than one node serves, or, for a Kafka cluster whose bootstrap server answered but whose brokers advertise addresses Rahdar cannot reach, ADVERTISED_UNREACHABLE. For a RabbitMQ cluster, WRONG_ENDPOINT when a management address answers but is not a RabbitMQ management API, and DATA_UNREACHABLE when AMQP endpoints were given and none accepts a connection. */
             cause: string;
             message: string;
             next: string;
+        };
+        FeatureEntryView: {
+            /** @description Dotted id, such as kafka.schemas. */
+            id: string;
+            label: string;
+            /** @description The navigation group the feature belongs to. */
+            group: string;
+            /** @enum {string} */
+            access: "READ" | "WRITE";
+            /** @enum {string} */
+            state: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+            /** @description Why; empty when the feature is available and has no note. */
+            reason: string;
+            /** @description What to do to turn it on, when something can be done. */
+            remedy?: components["schemas"]["FeatureRemedyView"] | null;
+            /** @description Each node's release, where the feature needs one. */
+            nodes: components["schemas"]["FeatureNodeView"][];
+        };
+        FeatureNodeView: {
+            /** Format: uuid */
+            nodeId: string;
+            name: string;
+            version?: string | null;
+            supported: boolean;
+            /** @description The node has not reported a release Rahdar can read. */
+            unknown: boolean;
+        };
+        FeatureRemedyView: {
+            /** @enum {string} */
+            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
+            text: string;
+            /** @description A configuration fragment or command to copy. */
+            snippet?: string | null;
+            /** @description Such as application/xml or text/plain. */
+            mediaType?: string | null;
+            targetVersion?: string | null;
         };
         NodeReach: {
             id: string;
@@ -6006,6 +6067,8 @@ export interface components {
             version?: components["schemas"]["NodeVersion"] | null;
             /** @description Artemis only: the node's pair role and how each account fared. */
             artemis?: components["schemas"]["ArtemisNodeDetail"] | null;
+            /** @description ACTIVE, STANDBY or UNKNOWN: whether the node serves clients, as the node reports it. Null where the check did not read it. */
+            serving?: string | null;
         };
         NodeVersion: {
             text: string;
@@ -6034,6 +6097,21 @@ export interface components {
             mode?: string | null;
             exact: boolean;
         };
+        ActiveMqConnectionDetail: {
+            nodes: components["schemas"]["ActiveMqNodeDetail"][];
+            /** @description The account's user name; null when none is stored. */
+            username?: string | null;
+            /** @description Whether a password is stored. */
+            secretStored: boolean;
+            tlsBundle?: string | null;
+            /** Format: int32 */
+            watchIntervalSeconds: number;
+        };
+        ActiveMqNodeDetail: {
+            name: string;
+            openwireUrl: string;
+            jolokiaUrl: string;
+        };
         ClusterConnectionDetail: {
             managementUrlPattern?: string | null;
             /** @description The management URLs the operator gave as seeds, from the nodes that hold one */
@@ -6046,6 +6124,8 @@ export interface components {
             kafka?: components["schemas"]["KafkaConnectionDetail"] | null;
             /** @description A RabbitMQ cluster's connection; null for other systems. */
             rabbitmq?: components["schemas"]["RabbitMqConnectionDetail"] | null;
+            /** @description An ActiveMQ Classic cluster's connection; null for other systems. */
+            activemq?: components["schemas"]["ActiveMqConnectionDetail"] | null;
         };
         ClusterDetail: {
             /** Format: uuid */
@@ -6085,42 +6165,6 @@ export interface components {
             /** @enum {string} */
             account: "MANAGEMENT" | "CORE";
             nodeNames: string[];
-        };
-        FeatureEntryView: {
-            /** @description Dotted id, such as kafka.schemas. */
-            id: string;
-            label: string;
-            /** @description The navigation group the feature belongs to. */
-            group: string;
-            /** @enum {string} */
-            access: "READ" | "WRITE";
-            /** @enum {string} */
-            state: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
-            /** @description Why; empty when the feature is available and has no note. */
-            reason: string;
-            /** @description What to do to turn it on, when something can be done. */
-            remedy?: components["schemas"]["FeatureRemedyView"] | null;
-            /** @description Each node's release, where the feature needs one. */
-            nodes: components["schemas"]["FeatureNodeView"][];
-        };
-        FeatureNodeView: {
-            /** Format: uuid */
-            nodeId: string;
-            name: string;
-            version?: string | null;
-            supported: boolean;
-            /** @description The node has not reported a release Rahdar can read. */
-            unknown: boolean;
-        };
-        FeatureRemedyView: {
-            /** @enum {string} */
-            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
-            text: string;
-            /** @description A configuration fragment or command to copy. */
-            snippet?: string | null;
-            /** @description Such as application/xml or text/plain. */
-            mediaType?: string | null;
-            targetVersion?: string | null;
         };
         HealthView: {
             /** Format: uuid */
@@ -6415,11 +6459,13 @@ export interface components {
             targetAuditEventId?: number | null;
             lastError?: string | null;
             errorSnippet?: string | null;
+            /** @description Set when the run could not count the selected messages left on the source: why, and what to do. notTransferred then counts only what the run knows, and is not the whole remainder. */
+            notTransferredUnknown?: string | null;
         };
         TransferSelection: {
             /** @enum {string} */
             kind: "IDS" | "FILTER" | "ALL";
-            ids?: number[] | null;
+            ids?: string[] | null;
             filter?: string | null;
         };
         TransferExecuteRequest: {
@@ -8023,6 +8069,18 @@ export interface components {
             username?: string;
             password?: string;
         };
+        ActiveMqConnectionUpdate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            system: "activemq";
+            nodes?: components["schemas"]["ActiveMqNode"][];
+            credentials?: components["schemas"]["ActiveMqCredentials"];
+            tlsBundle?: string;
+            /** Format: int32 */
+            watchIntervalSeconds?: number;
+        };
         ArtemisConnectionUpdate: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -8036,7 +8094,7 @@ export interface components {
             /** @description Null clears the Core account, so Core uses the management account. Leave the field out to keep it. */
             core?: components["schemas"]["AccountUpdate"] | null;
         };
-        ConnectionUpdate: components["schemas"]["ArtemisConnectionUpdate"] | components["schemas"]["KafkaConnectionUpdate"] | components["schemas"]["RabbitMqConnectionUpdate"];
+        ConnectionUpdate: components["schemas"]["ArtemisConnectionUpdate"] | components["schemas"]["KafkaConnectionUpdate"] | components["schemas"]["RabbitMqConnectionUpdate"] | components["schemas"]["ActiveMqConnectionUpdate"];
         KafkaConnectionUpdate: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -8368,7 +8426,7 @@ export interface components {
             name?: string;
             supportedVersions?: string;
             /** @enum {string} */
-            connection?: "jolokia-seeds" | "bootstrap" | "management-api";
+            connection?: "jolokia-seeds" | "bootstrap" | "management-api" | "declared-nodes";
         };
         JobStatusView: {
             id: string;
@@ -10123,6 +10181,18 @@ export interface components {
             placements?: components["schemas"]["PlacementView"][];
             nodes?: components["schemas"]["NodeConfiguration"][];
         };
+        BrowseBoundView: {
+            /** @description What ended the page and how far it reached. */
+            reason: string;
+            /** @description The broker change that widens the limit; null when there is none. */
+            remedy?: components["schemas"]["BrowseRemedyView"] | null;
+        };
+        BrowseRemedyView: {
+            text: string;
+            snippet?: string | null;
+            /** @description Such as application/xml; the language the snippet is shown in. */
+            mediaType?: string | null;
+        };
         HeaderView: {
             name: string;
             /** @description The value, or its marker when a content rule masks it. */
@@ -10195,6 +10265,8 @@ export interface components {
             filterDialect: "selector" | "rahdar";
             /** @description What a filtered log page read to find its matches. Null when no filter was given. */
             scan?: components["schemas"]["ScanView"] | null;
+            /** @description Set when the broker bounded the page: it shows a window of the queue's first messages and more remain past it. Null when the broker put no limit on the page. */
+            bound?: components["schemas"]["BrowseBoundView"] | null;
         };
         MessageSummaryView: {
             /** @description The message's position on its node, opaque. */

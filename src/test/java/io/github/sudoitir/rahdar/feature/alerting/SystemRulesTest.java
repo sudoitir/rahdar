@@ -85,4 +85,70 @@ class SystemRulesTest {
     void aKafkaOrRabbitMqClusterIsSeededWithItsHealthOnly(String system) {
         assertThat(seeded(system)).containsExactly("CLUSTER_DEGRADED");
     }
+
+    @Test
+    void anActiveMqClassicClusterIsSeededWithItsPairAndLoadRules() {
+        AlertRuleRepository rules = mock(AlertRuleRepository.class);
+        ClusterKinds kinds = mock(ClusterKinds.class);
+        UUID clusterId = UUID.randomUUID();
+        when(kinds.systemId(clusterId)).thenReturn("activemq");
+
+        new BuiltinAlertRules(rules, kinds).onClusterRegistered(new ClusterRegistered(clusterId));
+
+        ArgumentCaptor<AlertRuleEntity> saved = ArgumentCaptor.forClass(AlertRuleEntity.class);
+        verify(rules, atLeastOnce()).save(saved.capture());
+        assertThat(saved.getAllValues())
+                .extracting(AlertRuleEntity::getName)
+                .containsExactlyInAnyOrder(
+                        "Split-brain", "Node down", "Store near limit", "Memory near limit", "Temp store near limit");
+        AlertRuleEntity split = ruleNamed(saved, "Split-brain");
+        assertThat(split.getSeverity()).isEqualTo("CRITICAL");
+        assertThat(split.getForSeconds()).isZero();
+        assertThat(ruleNamed(saved, "Node down").getStateCondition()).isEqualTo("NODE_DOWN");
+        for (String name : List.of("Store near limit", "Memory near limit", "Temp store near limit")) {
+            AlertRuleEntity rule = ruleNamed(saved, name);
+            assertThat(rule.isThreshold()).isTrue();
+            assertThat(rule.getSeverity()).isEqualTo("WARNING");
+            assertThat(rule.getComparator()).isEqualTo("GT");
+            assertThat(rule.getThreshold()).isEqualTo(0.8);
+            assertThat(rule.getForSeconds()).isEqualTo(300);
+        }
+        assertThat(ruleNamed(saved, "Store near limit").getMetric()).isEqualTo("openbroker.node.store");
+        assertThat(ruleNamed(saved, "Memory near limit").getMetric()).isEqualTo("openbroker.node.memory");
+        assertThat(ruleNamed(saved, "Temp store near limit").getMetric()).isEqualTo("activemq.node.temp_store");
+    }
+
+    private static AlertRuleEntity ruleNamed(ArgumentCaptor<AlertRuleEntity> saved, String name) {
+        return saved.getAllValues().stream()
+                .filter(r -> name.equals(r.getName()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void anActiveMqClassicClusterKeepsSplitBrainAndNodeDownButNotArtemisOnlyRules() {
+        assertThatCode(() -> SystemRules.requireOn("activemq", state("SPLIT_BRAIN")))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> SystemRules.requireOn("activemq", state("NODE_DOWN")))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> SystemRules.requireOn("activemq", state("CLOCK_SKEW")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("ActiveMQ Classic")
+                .hasMessageContaining("CLOCK_SKEW");
+        assertThatThrownBy(() -> SystemRules.requireOn("activemq", state("REPLICATION_BEHIND")))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"artemis", "kafka", "rabbitmq"})
+    void theNodeLoadMetricsWatchOnlyWhatTheClassicScrapeRecords(String system) {
+        AlertRuleEntity store = AlertRuleEntity.threshold(
+                null, "r", new Condition("openbroker.node.store", "GT", 0.8), 0, "WARNING", null);
+
+        assertThatThrownBy(() -> SystemRules.requireOn(system, store))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("openbroker.node.store")
+                .hasMessageContaining("ActiveMQ Classic");
+        assertThatCode(() -> SystemRules.requireOn("activemq", store)).doesNotThrowAnyException();
+    }
 }

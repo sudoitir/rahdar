@@ -43,12 +43,12 @@ public final class RelayLink implements AutoCloseable {
     public interface Hooks {
 
         /** Whether this source message is part of the selection. */
-        default boolean selected(long sourceId) {
+        default boolean selected(String sourceId) {
             return true;
         }
 
         /** The ids among {@code sourceIds} already relayed by an earlier attempt, to skip. */
-        default Set<Long> alreadyRelayed(List<Long> sourceIds) {
+        default Set<String> alreadyRelayed(List<String> sourceIds) {
             return Set.of();
         }
 
@@ -56,13 +56,13 @@ public final class RelayLink implements AutoCloseable {
          * These source messages are about to be committed on the target. Once the commit is sent,
          * Rahdar may not learn whether it succeeded, so a caller that must know records them here.
          */
-        default void beforeTargetCommit(List<Long> sourceIds) {}
+        default void beforeTargetCommit(List<String> sourceIds) {}
 
         /**
          * The target has committed these source messages and the source has not yet acknowledged
          * them. Throwing leaves them unacknowledged on the source.
          */
-        default void afterTargetCommit(List<Long> sourceIds) {}
+        default void afterTargetCommit(List<String> sourceIds) {}
     }
 
     public enum Outcome {
@@ -80,7 +80,7 @@ public final class RelayLink implements AutoCloseable {
      * @param bytes body bytes of the delivered messages
      * @param sourceIds the source ids of the delivered and duplicate messages
      */
-    public record Batch(Outcome outcome, int delivered, int duplicates, long bytes, List<Long> sourceIds) {}
+    public record Batch(Outcome outcome, int delivered, int duplicates, long bytes, List<String> sourceIds) {}
 
     /**
      * What to relay: from {@code sourceQueue} (a staging queue when {@code staged}, else the source
@@ -122,8 +122,8 @@ public final class RelayLink implements AutoCloseable {
             if (received.isEmpty()) {
                 return new Batch(Outcome.EMPTY, 0, 0, 0, List.of());
             }
-            List<Long> ids = received.stream().map(RelayedMessages::sourceId).toList();
-            Set<Long> skip = hooks.alreadyRelayed(ids);
+            List<String> ids = received.stream().map(RelayedMessages::sourceId).toList();
+            Set<String> skip = hooks.alreadyRelayed(ids);
             List<Message> fresh = new ArrayList<>();
             for (Message m : received) {
                 if (skip.contains(RelayedMessages.sourceId(m))) {
@@ -149,7 +149,7 @@ public final class RelayLink implements AutoCloseable {
     /** The whole batch in one target transaction. */
     private Batch together(List<Message> messages, Hooks hooks) {
         long bytes = 0;
-        List<Long> ids = messages.stream().map(RelayedMessages::sourceId).toList();
+        List<String> ids = messages.stream().map(RelayedMessages::sourceId).toList();
         try {
             for (Message m : messages) {
                 bytes += m.body().size();
@@ -185,7 +185,7 @@ public final class RelayLink implements AutoCloseable {
         boolean full = false;
         List<Message> arrived = new ArrayList<>();
         for (Message m : messages) {
-            long id = RelayedMessages.sourceId(m);
+            String id = RelayedMessages.sourceId(m);
             try {
                 target.send(RelayedMessages.of(m, route.provenance()));
                 hooks.beforeTargetCommit(List.of(id));
@@ -206,7 +206,7 @@ public final class RelayLink implements AutoCloseable {
             arrived.add(m);
             single--;
         }
-        List<Long> ids = arrived.stream().map(RelayedMessages::sourceId).toList();
+        List<String> ids = arrived.stream().map(RelayedMessages::sourceId).toList();
         if (!ids.isEmpty()) {
             hooks.afterTargetCommit(ids);
         }

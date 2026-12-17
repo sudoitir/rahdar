@@ -57,7 +57,7 @@ describe('TransferDialog what it transfers', () => {
     ['an unknown number of messages', { total: null }, 'From every message of orders on node-a.'],
     [
       'the picked messages',
-      { selection: { kind: 'ids', ids: [1, 2, 3] }, total: 3 },
+      { selection: { kind: 'ids', ids: ['1', '2', '3'] }, total: 3 },
       'From the 3 selected messages of orders on node-a.',
     ],
     [

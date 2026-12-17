@@ -1,6 +1,6 @@
 # ADR-0201: The product is Rahdar and the broker SDK is OpenBroker
 
-- **Status**: accepted
+- **Status**: superseded by [ADR-0263](0263-the-product-names-activemq-as-a-managed-broker.md)
 - **Date**: 2026-10-14
 - **Deciders**: Mahdi Amirabdollahi
 

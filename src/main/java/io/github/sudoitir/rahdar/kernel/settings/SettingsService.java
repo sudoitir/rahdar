@@ -609,6 +609,21 @@ public class SettingsService {
             case INT -> validateInt(spec, value);
             case CRON -> validateCron(spec.key(), value.trim());
             case BOOLEAN -> validateBoolean(spec.key(), value.trim());
+            case LIST -> validateList(spec, value);
+        }
+    }
+
+    private static void validateList(SettingDef spec, String value) {
+        if (!value.isBlank()) {
+            for (String entry : value.split(",", -1)) {
+                if (entry.isBlank()) {
+                    throw new IllegalArgumentException(
+                            spec.key() + " must be a comma-separated list with no empty entry");
+                }
+            }
+        }
+        if (spec.check() != null) {
+            spec.check().accept(value);
         }
     }
 

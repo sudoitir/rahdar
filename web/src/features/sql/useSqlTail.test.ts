@@ -6,12 +6,12 @@ import { EventSourceStub, server } from '../../test/setup.ts';
 import type { SqlRowView } from './api.ts';
 import { useSqlTail } from './useSqlTail.ts';
 
-const row = (messageId: number): SqlRowView => ({
+const row = (id: number): SqlRowView => ({
   nodeId: 'n1',
   nodeName: 'primary',
   subscription: 'artemis.queue/ORDER.IN',
   destination: 'artemis.address/ORDER.IN',
-  messageId,
+  messageId: id,
   messageType: 4,
   durable: true,
   priority: 4,
@@ -131,7 +131,7 @@ describe('useSqlTail: batching', () => {
 
     act(() => hook.result.current.resume());
     expect(hook.result.current.rows).toHaveLength(2_000);
-    expect(hook.result.current.rows[0].messageId).toBe(2_500);
+    expect(hook.result.current.rows[0].messageId).toBe(2500);
     expect(hook.result.current.buffered).toBe(0);
   });
 });

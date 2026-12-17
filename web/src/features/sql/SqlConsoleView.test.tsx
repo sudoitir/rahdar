@@ -240,7 +240,7 @@ describe('SqlConsoleView', () => {
       nodeName,
       subscription: 'artemis.queue/ORDER.IN',
       destination: 'artemis.address/ORDER.IN',
-      messageId,
+      messageId: String(messageId),
       messageType: 3,
       durable: true,
       priority: 4,
@@ -429,7 +429,7 @@ describe('SqlConsoleView', () => {
       nodeName: 'primary',
       subscription: 'artemis.queue/ORDER.IN',
       destination: 'artemis.address/ORDER.IN',
-      messageId: 42,
+      messageId: '42',
       messageType: 3,
       durable: true,
       priority: 4,
@@ -504,7 +504,7 @@ const messageRow = (messageId: number, body = `order ${messageId}`, over: Record
   nodeName: 'primary',
   subscription: 'artemis.queue/ORDER.IN',
   destination: 'artemis.address/ORDER.IN',
-  messageId,
+  messageId: String(messageId),
   messageType: 3,
   durable: true,
   priority: 4,
@@ -919,7 +919,7 @@ describe('SqlConsoleView result columns and export', () => {
     expect(csv).toContain('"order, ""4471"""');
     const json = JSON.parse(await files[1].blob.text());
     expect(json).toHaveLength(1);
-    expect(json[0]).toMatchObject({ subscription: 'ORDER.IN', messageId: 11, body: 'order, "4471"' });
+    expect(json[0]).toMatchObject({ subscription: 'ORDER.IN', messageId: '11', body: 'order, "4471"' });
     vi.restoreAllMocks();
   });
 });

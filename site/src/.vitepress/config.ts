@@ -77,7 +77,7 @@ function titleOf(relativePath: string): string | undefined {
 /** The guide, grouped by what a reader is doing. Every language has every page (`scripts/check-locales.ts`). */
 const GUIDE = [
   ['start', ['index', 'quickstart', 'supported-versions']],
-  ['systems', ['kafka', 'rabbitmq', 'artemis']],
+  ['systems', ['kafka', 'rabbitmq', 'artemis', 'activemq']],
   [
     'use',
     [
@@ -123,7 +123,7 @@ function guideSidebar(locale: Locale, groups: Record<Group, string>, ref: Parame
 }
 
 const systemsNav = (locale: Locale): DefaultTheme.NavItemWithLink[] =>
-  (['kafka', 'rabbitmq', 'artemis'] as const).map((p) => guideLink(locale, p) as DefaultTheme.NavItemWithLink);
+  (['kafka', 'rabbitmq', 'artemis', 'activemq'] as const).map((p) => guideLink(locale, p) as DefaultTheme.NavItemWithLink);
 
 const enSidebar = guideSidebar(
   'root',
@@ -364,7 +364,7 @@ export default defineConfig({
   lang: 'en',
   title: NAME,
   description:
-    'One open-source console for your Apache Kafka, RabbitMQ and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
+    'One open-source console for your Apache Kafka, RabbitMQ, Apache ActiveMQ Classic and Apache ActiveMQ Artemis clusters: one estate across systems, honest lag, previews before anything destructive, and an approval gate.',
   cleanUrls: true,
   transformPageData(page) {
     if (isPost(page.relativePath)) {
@@ -493,7 +493,7 @@ export default defineConfig({
     zh: {
       label: '简体中文',
       lang: 'zh-Hans',
-      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ 与 Apache ActiveMQ Artemis 集群：多个集群汇总在同一个全局视图里，标明是估算的 lag，破坏性操作先预览，并支持审批关卡。',
+      description: '一个开源控制台，管理你的 Apache Kafka、RabbitMQ、Apache ActiveMQ Classic 与 Apache ActiveMQ Artemis 集群：多个集群汇总在同一个全局视图里，标明是估算的 lag，破坏性操作先预览，并支持审批关卡。',
       themeConfig: {
         nav: [
           { text: '指南', link: '/zh/guide/quickstart' },
@@ -542,7 +542,7 @@ export default defineConfig({
       lang: 'fa',
       dir: 'rtl',
       description:
-        'یک کنسول متن‌باز برای کلاسترهای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis شما: یک estate برای همهٔ سیستم‌ها، lag صادقانه، پیش‌نمایش پیش از هر کار مخرب، و دروازهٔ تأیید.',
+        'یک کنسول متن‌باز برای کلاسترهای Apache Kafka، RabbitMQ، Apache ActiveMQ Classic و Apache ActiveMQ Artemis شما: یک estate برای همهٔ سیستم‌ها، lag صادقانه، پیش‌نمایش پیش از هر کار مخرب، و دروازهٔ تأیید.',
       themeConfig: {
         nav: [
           { text: 'راهنما', link: '/fa/guide/quickstart' },

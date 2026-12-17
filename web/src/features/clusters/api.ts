@@ -56,6 +56,9 @@ export type KafkaConnection = Schemas['KafkaConnection'];
 export type RabbitMqConnection = Schemas['RabbitMqConnection'];
 export type RabbitMqConnectionUpdate = Schemas['RabbitMqConnectionUpdate'];
 export type RabbitMqConnectionDetail = Schemas['RabbitMqConnectionDetail'];
+export type ActiveMqConnection = Schemas['ActiveMqConnection'];
+export type ActiveMqConnectionUpdate = Schemas['ActiveMqConnectionUpdate'];
+export type ActiveMqConnectionDetail = Schemas['ActiveMqConnectionDetail'];
 export type EndpointReach = Schemas['EndpointReach'];
 export type ArtemisConnectionUpdate = Schemas['ArtemisConnectionUpdate'];
 

@@ -282,21 +282,17 @@ public class MessagesMcpActionTools {
         });
     }
 
-    private static List<Long> parseIds(String raw) {
+    private static List<String> parseIds(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
-        List<Long> ids = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
         for (String part : raw.split(",")) {
             String trimmed = part.trim();
             if (trimmed.isEmpty()) {
                 continue;
             }
-            try {
-                ids.add(Long.parseLong(trimmed));
-            } catch (NumberFormatException _) {
-                throw McpErrors.invalidParams("positions must be comma-separated numbers; got \"" + trimmed + "\".");
-            }
+            ids.add(trimmed);
         }
         return ids;
     }

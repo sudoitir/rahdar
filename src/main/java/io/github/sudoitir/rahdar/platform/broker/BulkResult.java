@@ -8,7 +8,7 @@ import java.util.List;
  * id after the batch that failed — so a caller never reports "failed" for an operation that already
  * acted on some messages.
  */
-public record BulkResult(long affected, List<Long> notDone, String error) {
+public record BulkResult(long affected, List<String> notDone, String error) {
 
     public BulkResult {
         notDone = List.copyOf(notDone);

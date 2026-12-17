@@ -12,16 +12,16 @@ Rahdar سه سیستم broker را مدیریت می‌کند. هر کدام ب�
 
 یک قابلیت فقط جایی ارائه می‌شود که سیستم بتواند آن را انجام دهد. جایی که نتواند، صفحه‌ی آن برای آن سیستم نشان داده نمی‌شود یا دلیلش را می‌گوید.
 
-| قابلیت | Kafka | RabbitMQ | Artemis |
-| --- | --- | --- | --- |
-| مرور پیام‌ها | topicها | فقط streamها | صف‌ها |
-| SQL Console | topicها | فقط streamها | صف‌ها، با شاخص پیام اختیاری |
-| ضبط پیام (Message capture) | خیر | خیر | بله |
-| انتقال پیام (Message transfer) | خیر | خیر | بله |
-| پیکربندی broker | خیر | خیر | بله |
-| بازبینی راه‌اندازی (Setup review) | خیر | خیر | بله |
-| بازنشانی offset | بله | خیر | خیر |
-| تراکنش‌ها | بله | خیر | خیر |
+| قابلیت | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
+| --- | --- | --- | --- | --- |
+| مرور پیام‌ها | topicها | فقط streamها | صف‌ها | صف‌ها، به صورت پنجره |
+| SQL Console | topicها | فقط streamها | صف‌ها، با شاخص پیام اختیاری | خیر |
+| ضبط پیام (Message capture) | خیر | خیر | بله | خیر |
+| انتقال پیام (Message transfer) | خیر | خیر | بله | بله، از Classic |
+| پیکربندی broker | خیر | خیر | بله | خیر |
+| بازبینی راه‌اندازی (Setup review) | خیر | خیر | بله | خیر |
+| بازنشانی offset | بله | خیر | خیر | خیر |
+| تراکنش‌ها | بله | خیر | خیر | خیر |
 
 صف‌های classic و quorum در RabbitMQ را نمی‌شود مرور کرد یا کوئری زد، چون RabbitMQ پیام‌های آن‌ها را فقط به یک consumer تحویل می‌دهد.
 
@@ -79,7 +79,14 @@ brokerهای Kafka نسخه‌ی خود را فقط تا جایی گزارش م�
 
 Artemis از نسخه‌ی 2.50 به پروژه‌ی مستقل Apache تبدیل شد: ایمیج‌هایش از `apache/activemq-artemis` (که به 2.44.0 ختم می‌شود) به `apache/artemis` رفت. Rahdar هر دو خط را یک broker می‌داند و نسخه‌ها را با عدد مقایسه می‌کند.
 
-**ActiveMQ Classic پشتیبانی نمی‌شود.** Rahdar فقط Artemis را مدیریت می‌کند. مدل مدیریت Classic فرق دارد و هیچ بخشی از Rahdar با آن صحبت نمی‌کند.
+## Apache ActiveMQ Classic {#apache-activemq-classic}
+
+| | نسخه‌ی Classic | ایمیجی که CI آزمون می‌کند |
+| --- | --- | --- |
+| حداقل | **5.18** | `apache/activemq:5.18.7` |
+| آخرین آزمون‌شده | **6.4.0** | `apache/activemq:6.4.0` |
+
+یک broker یا یک جفت با ذخیره‌ساز مشترک از طریق عامل Jolokia و OpenWire مدیریت می‌شود. [ActiveMQ Classic](/fa/guide/activemq) را ببینید.
 
 ## بازه چطور تعیین شد {#how-the-range-was-established}
 

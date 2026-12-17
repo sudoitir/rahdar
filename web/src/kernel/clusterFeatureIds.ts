@@ -7,9 +7,11 @@ export const FEATURE = {
   artemis: 'artemis',
   kafka: 'kafka',
   rabbitmq: 'rabbitmq',
+  activemq: 'activemq',
   systemArtemis: 'system.artemis',
   systemKafka: 'system.kafka',
   systemRabbitmq: 'system.rabbitmq',
+  systemActivemq: 'system.activemq',
   sqlIndex: 'sql.index',
   resourcesDestinations: 'resources.destinations',
   resourcesConsumers: 'resources.consumers',
@@ -62,4 +64,7 @@ export const FEATURE = {
   rabbitmqStreams: 'rabbitmq.streams',
 } as const;
 
-export type BuiltInFeatureId = (typeof FEATURE)[Exclude<keyof typeof FEATURE, 'artemis' | 'kafka' | 'rabbitmq'>];
+export type BuiltInFeatureId = (typeof FEATURE)[Exclude<
+  keyof typeof FEATURE,
+  'artemis' | 'kafka' | 'rabbitmq' | 'activemq'
+>];

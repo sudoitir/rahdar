@@ -220,6 +220,31 @@ describe('MessagesView', () => {
     expect(screen.queryByText(/^0 messages/)).not.toBeInTheDocument();
   });
 
+  it('marks a bounded browse as a window, with the broker limit and the setting that widens it, and keeps the total', async () => {
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages', () =>
+        HttpResponse.json({
+          data: [],
+          count: 5000,
+          page: 1,
+          pageSize: 200,
+          node: 'n1',
+          bound: {
+            reason: 'The broker returns at most 400 messages of a browse.',
+            remedy: { text: 'Raise maxBrowsePageSize on the broker.' },
+          },
+        }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+
+    expect(await screen.findByText('This page is a window of the queue')).toBeInTheDocument();
+    expect(screen.getByText('The broker returns at most 400 messages of a browse.')).toBeInTheDocument();
+    expect(screen.getByText('Raise maxBrowsePageSize on the broker.')).toBeInTheDocument();
+    expect(screen.getByText(/5000 messages/)).toBeInTheDocument();
+  });
+
   it('teaches what a subscription is when it has no messages, and clears the selector when one emptied it', async () => {
     mockCluster([endpoint('n1', 'primary')]);
     const { unmount } = renderWithProviders(<MessagesView />);
@@ -276,6 +301,49 @@ describe('MessagesView', () => {
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Why sending a message is unavailable' }));
     expect(await screen.findByText(/You do not have the "Send messages" permission/)).toBeInTheDocument();
+  });
+
+  it('opens a message whose id is not a number from the address, asking for exactly that id', async () => {
+    const id = 'ID:host-1234-1:1:1:1:7';
+    searchState = { message: id };
+    mockCluster([endpoint('n1', 'primary')]);
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages/:id', ({ params }) => {
+        asked.push(decodeURIComponent(String(params.id)));
+        return HttpResponse.json({
+          position: id,
+          type: 3,
+          durable: true,
+          priority: 4,
+          timestamp: 1789847475826,
+          expiration: 0,
+          size: 5,
+          groupId: null,
+          correlationId: null,
+          bodyPreview: 'order',
+          bodyTruncated: false,
+          propertyCount: 0,
+          redactions: [],
+          userId: null,
+          body: 'order',
+          bodyEncoding: 'TEXT',
+          contentType: null,
+          observedLimitBytes: null,
+          node: 'n1',
+          stringProperties: {},
+          intProperties: {},
+          longProperties: {},
+          doubleProperties: {},
+          booleanProperties: {},
+          withheld: [],
+        });
+      }),
+    );
+    renderWithProviders(<MessagesView />);
+
+    expect(await screen.findByRole('dialog', { name: `Message ${id}` })).toBeInTheDocument();
+    await vi.waitFor(() => expect(asked).toContain(id));
   });
 
   it('renders every message of a populated page and opens the one clicked', async () => {
