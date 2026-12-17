@@ -42,7 +42,7 @@ function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): Descr
   const items: DescriptionItem[] = [
     { term: 'Name', value: cluster.name },
     { term: 'Description', value: cluster.description || 'None' },
-    { term: 'Bootstrap servers', value: f.bootstrap.split('\n').join(', ') },
+    { term: 'Bootstrap servers', value: f.bootstrap.replaceAll('\n', ', ') },
     { term: 'Security protocol', value: f.securityProtocol },
   ];
   if (f.saslMechanism) items.push({ term: 'SASL mechanism', value: f.saslMechanism });
