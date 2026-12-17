@@ -764,6 +764,30 @@ class TransferRunnerTest {
     }
 
     @Test
+    void anUnknownRemainderIsAuditedAsUnknownNeverAsZero() {
+        TransferRunEntity run = run(TransferMode.MOVE, true, SelectionKind.FILTER, null, "a = 1", null, null);
+        run.attachAudit(11L, 12L);
+        AuditEvent source = mock(AuditEvent.class);
+        when(audit.byId(11L)).thenReturn(Optional.of(source));
+        when(audit.byId(12L)).thenReturn(Optional.empty());
+        when(staging.moveSelected(any(), any(), any(), any(), any(), anyInt(), anyString()))
+                .thenReturn(1L);
+        doReturn(OptionalLong.empty()).when(staging).remainingSelected(any(), any(), any(), any(), any());
+        when(staging.unknownRemainderReason()).thenReturn("Classic pages in only part of the queue.");
+
+        execute();
+
+        ArgumentCaptor<String> summary = ArgumentCaptor.forClass(String.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> detail = ArgumentCaptor.forClass(Map.class);
+        verify(audit).finish(eq(source), eq(true), anyLong(), summary.capture(), detail.capture());
+        assertThat(summary.getValue())
+                .contains("an unknown number not transferred")
+                .doesNotContain(" 0 not transferred");
+        assertThat(detail.getValue()).containsEntry("notTransferred", null);
+    }
+
+    @Test
     void aMoveOnOneNodeWhoseSourceBrokerFailsToCountFailsTheRunInsteadOfEndingClean() {
         TransferRunEntity run = moveOnOneNode(SelectionKind.ALL, null);
         when(staging.moveSelected(any(), any(), any(), any(), any(), anyInt(), anyString()))

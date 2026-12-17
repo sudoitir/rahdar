@@ -534,10 +534,15 @@ class TransferRunner {
             if (matching.isPresent()) {
                 s.run.notTransferred(Math.max(0, matching.getAsLong() - copied));
             } else {
-                s.run.notTransferredUnknown(staging.unknownRemainderReason());
+                s.run.notTransferredUnknown(COPY_REMAINDER_UNKNOWN);
             }
         }
     }
+
+    /** Why a copy cannot say how much of its selection it left: the source copies but cannot count the selection. */
+    static final String COPY_REMAINDER_UNKNOWN =
+            "The source broker could not count the messages that match the selection,"
+                    + " so how many of them were not copied is not known. The source queue is unchanged by a copy.";
 
     // ---- return to source ----------------------------------------------------------
 
@@ -963,17 +968,21 @@ class TransferRunner {
     private void finishAudit(TransferRunEntity run, End end) {
         boolean ok = end.state() == TransferState.SUCCEEDED || end.state() == TransferState.RETURNED;
         long affected = end.state() == TransferState.RETURNED ? run.getReturned() : run.getDelivered();
+        boolean remainderUnknown = run.getNotTransferredUnknown() != null;
+        String notTransferred = remainderUnknown
+                ? "an unknown number not transferred (" + run.getNotTransferredUnknown() + ")"
+                : run.getNotTransferred() + " not transferred";
         String summary = ok
                 ? null
                 : Objects.requireNonNullElse(
                         end.error(),
-                        "%s: %d delivered, %d not transferred, %d expired."
-                                .formatted(end.state(), run.getDelivered(), run.getNotTransferred(), run.getExpired()));
+                        "%s: %d delivered, %s, %d expired."
+                                .formatted(end.state(), run.getDelivered(), notTransferred, run.getExpired()));
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("runId", run.getId().toString());
         detail.put("state", end.state().name());
         detail.put("delivered", run.getDelivered());
-        detail.put("notTransferred", run.getNotTransferred());
+        detail.put("notTransferred", remainderUnknown ? null : run.getNotTransferred());
         if (run.getNotTransferredUnknown() != null) {
             detail.put("notTransferredUnknown", run.getNotTransferredUnknown());
         }
