@@ -85,7 +85,7 @@
         <datasource-micrometer.version>2.3.1</datasource-micrometer.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <!-- springdoc 3.x is the Spring Boot 4 line (ADR-0019). -->
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- Installation-wide jobs run once across instances (ADR-0125). -->
         <shedlock.version>7.12.0</shedlock.version>
         <!-- MCP server (ADR-0045). 2.0.1, never 2.0.0: that release's STREAMABLE
@@ -218,7 +218,7 @@
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
                 <artifactId>lz4-java</artifactId>
-                <version>1.15.0</version>
+                <version>1.16.0</version>
             </dependency>
             <!-- The OTLP exporter's okhttp 5.5.0 calls Okio.socket, which apicurio-registry-protobuf-schema-utilities'
                  nearer okio-jvm 3.10.2 lacks. 3.18.1 is the version that exporter declares. Drop once that utility
