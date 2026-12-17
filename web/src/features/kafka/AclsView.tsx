@@ -10,7 +10,7 @@ import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { ChangeFailure, StaleBanner, isStale } from './ChangeFailure.tsx';
+import { ChangeFailure, OutcomeBanner, StaleBanner, isStale } from './ChangeFailure.tsx';
 import { CauseText, causeOf } from './causeWords.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
@@ -574,16 +574,14 @@ export function AclsView() {
         result={
           partial ? (
             <Stack gap="sm">
-              <Notice
+              <OutcomeBanner
                 tone="warning"
                 title={`Applied ${partial.bindings.filter((b) => b.outcome === 'applied').length} of ${partial.bindings.length} ACL changes`}
+                onReviewAgain={() => reviewLeft(partial)}
               >
                 {partial.added} added and {partial.removed} removed. The rest did not run: the cluster refused them or
                 they were not attempted.
-              </Notice>
-              <Button variant="default" size="xs" onClick={() => reviewLeft(partial)}>
-                Review again
-              </Button>
+              </OutcomeBanner>
               <DataTable
                 variant="static"
                 columnsMenu={false}

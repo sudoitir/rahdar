@@ -32,7 +32,7 @@ export function refusedBy(error: ApiError, sentTo: Refuser): Refuser {
  * An outcome's headline in a dialog, with the way on beside it: it takes the focus and the view when it appears, so it is read
  * first at every width, whatever the dialog was scrolled to.
  */
-function OutcomeBanner({
+export function OutcomeBanner({
   tone,
   title,
   onReviewAgain,
@@ -77,7 +77,10 @@ export function ChangeFailure({
       title={`${refusedBy(error, sentTo)} did not apply the change`}
       onReviewAgain={onReviewAgain}
     >
-      <CauseText raw={error.message} /> Nothing was changed.
+      <div>
+        <CauseText raw={error.message} />
+      </div>
+      <div>Nothing was changed.</div>
     </OutcomeBanner>
   );
 }

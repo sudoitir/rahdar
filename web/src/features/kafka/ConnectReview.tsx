@@ -3,7 +3,6 @@ import { Stack, Text } from '@mantine/core';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { stateKey } from './connectWords.ts';
 import { ChangeFailure, StaleBanner, isStale } from './ChangeFailure.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { heldOf } from '../../ui/held.ts';
@@ -170,26 +169,16 @@ export function ConnectReview({
       { op, etag: reviewed.etag },
       {
         onSuccess: (outcome) => {
-          if (outcome.outcome !== 'applied') {
-            // The call went through but the connector does not read as the action leaves it: the page says how, per task.
-            const tasks = outcome.result?.tasks ?? [];
-            const back = tasks.filter((t) => stateKey(t.state) === 'RUNNING').length;
-            if (outcome.outcome === 'failed' || (back === 0 && tasks.length > 0)) {
-              // Nothing came back: that is a failure, not a part.
-              notify.failed({
-                action: verbOf(op),
-                subject: subjectOf(op),
-                cause: 'No task is running.',
-                next: 'The connector page says what failed.',
-              });
-            } else {
-              notify.partial({
-                action: verbOf(op),
-                subject: subjectOf(op),
-                next: 'The connector page lists what is still failed.',
-              });
-            }
-          } else notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
+          if (outcome.outcome === 'applied') notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
+          else if (!onApplied) {
+            // Where no page carries the outcome, a short line does; where one does (the connector's page, per task), none: it would repeat it.
+            notify.failed({
+              action: verbOf(op),
+              subject: subjectOf(op),
+              cause: 'It did not leave the connector as asked.',
+              next: 'Open the connector to see what is still failed.',
+            });
+          }
           close();
           onApplied?.(op, outcome);
         },

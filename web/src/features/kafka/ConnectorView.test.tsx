@@ -191,11 +191,8 @@ describe('one connector', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Restart connector orders-sink' });
     await within(dialog).findByText(/Stops processing on orders-sink/);
     await holdButton(within(dialog).getByRole('button', { name: 'Restart connector orders-sink' }));
-    await waitFor(() => expect(partial).toHaveBeenCalled());
-    expect(partial.mock.calls[0][0]).toMatchObject({
-      action: { past: 'Restarted' },
-      next: 'The connector page lists what is still failed.',
-    });
+    // The page carries the outcome, per task; a toast would repeat it.
+    expect(partial).not.toHaveBeenCalled();
     expect(succeeded).not.toHaveBeenCalled();
     // The page says what is still failed, read from the connector as the page has it, one line a task.
     expect(await screen.findByText('Restarted 1 of 2 tasks')).toBeInTheDocument();
@@ -348,7 +345,9 @@ describe('one connector', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Restart connector orders-sink' });
     await within(dialog).findByText(/Stops processing on orders-sink/);
     await holdButton(within(dialog).getByRole('button', { name: 'Restart connector orders-sink' }));
-    await waitFor(() => expect(failed).toHaveBeenCalled());
+    // The page says what is not running, and no toast repeats it.
+    expect(await screen.findByText('Restarted 1 of 2 tasks')).toBeInTheDocument();
+    expect(failed).not.toHaveBeenCalled();
     expect(partial).not.toHaveBeenCalled();
   });
 });
