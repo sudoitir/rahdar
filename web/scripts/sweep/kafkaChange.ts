@@ -143,7 +143,27 @@ async function hang(page: Page, path: RegExp) {
   );
 }
 
-const FAILED = { type: 'about:blank', title: 'Failed', status: 500, detail: 'The broker refused the change.' };
+const PROBLEMS = 'https://rahdar.dev/problems';
+/** What each system says when it refuses a change, as the API gives it: the type names who refused. */
+const REFUSED_BY_BROKER = {
+  type: 'about:blank',
+  title: 'The cluster refused the change',
+  status: 502,
+  detail: 'org.apache.kafka.common.errors.ClusterAuthorizationException: Cluster authorization failed.',
+  brokerErrorKind: 'authorization',
+};
+const REFUSED_BY_QUOTAS = {
+  type: `${PROBLEMS}/invalid-quota`,
+  title: 'The quota change is not valid',
+  status: 409,
+  detail: 'producer_byte_rate: the broker refused 524288 bytes per second for user app: the entity is being deleted.',
+};
+const REFUSED_BY_CONNECT = {
+  type: `${PROBLEMS}/connect-rebalancing`,
+  title: 'Kafka Connect is rebalancing',
+  status: 409,
+  detail: 'connect:8083 answered 409: Cannot complete request momentarily due to stale configuration.',
+};
 
 const STALE = { type: 'about:blank', title: 'Stale', status: 412, detail: 'The quotas changed since this review.' };
 
@@ -238,12 +258,12 @@ const QUOTA_SCENES: Scene[] = [
   {
     id: 'apply-failed-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 500, FAILED);
+      await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 409, REFUSED_BY_QUOTAS);
       await reviewQuota(page, 'user app', 'Producer byte rate', '0.5');
       await holdConfirm(page, 'Apply the change');
       await page.waitForTimeout(500);
     },
-    expectedStatus: [500],
+    expectedStatus: [409],
   },
   {
     id: 'hold-focus',
@@ -297,7 +317,6 @@ const CONNECT_SCENES: Scene[] = [
   },
   {
     id: 'truncated-stub',
-    shiftsOnArrival: true,
     act: (page) => patchGet(page, /\/kafka\/connect\/connectors$/, (body) => ({ ...body, truncated: true })),
   },
   { id: 'new-connector-dialog', act: (page) => press(page, 'New connector') },
@@ -399,26 +418,44 @@ const CONNECTOR_SCENES: Scene[] = [
   {
     id: 'restart-partial-stub',
     act: async (page) => {
+      // The connector as the page reads it after the action: two tasks, one still failed. The result says the same.
+      const tasks = [
+        { id: 0, state: 'RUNNING', worker: 'connect:8083', trace: null },
+        {
+          id: 1,
+          state: 'FAILED',
+          worker: 'connect:8083',
+          trace: 'org.apache.kafka.connect.errors.ConnectException: Cannot connect to the sink database at db:5432',
+        },
+      ];
+      await patchGet(page, /\/connect\/connectors\/qa-orders-sink$/, (body) => ({
+        ...body,
+        tasksTotal: 2,
+        tasksRunning: 1,
+        tasksFailed: 1,
+        tasks,
+      }));
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
         action: 'restart',
         connector: 'qa-orders-sink',
         outcome: 'partial',
-        notes: ['Task 0 is still failed: the sink cannot reach its database.'],
+        notes: ['Task 1 is still failed: Cannot connect to the sink database at db:5432.'],
+        result: { name: 'qa-orders-sink', tasks },
       });
       await control('Restart', 'Restart connector qa-orders-sink')(page);
       await holdConfirm(page, 'Restart connector qa-orders-sink');
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(600);
     },
   },
   {
     id: 'restart-failed-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 500, FAILED);
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 409, REFUSED_BY_CONNECT);
       await control('Restart', 'Restart connector qa-orders-sink')(page);
       await holdConfirm(page, 'Restart connector qa-orders-sink');
       await page.waitForTimeout(500);
     },
-    expectedStatus: [500],
+    expectedStatus: [409],
   },
   {
     id: 'hold-focus',
@@ -467,21 +504,49 @@ const PAUSED_SCENES: Scene[] = [
   {
     id: 'resume-succeeded-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {});
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
+        action: 'resume',
+        connector: 'qa-hostname-paused',
+        outcome: 'applied',
+        notes: [],
+      });
       await control('Resume', 'Resume connector qa-hostname-paused')(page);
       await holdConfirm(page, 'Resume connector qa-hostname-paused');
       await page.waitForTimeout(500);
     },
   },
   {
+    id: 'resume-partial-stub',
+    act: async (page) => {
+      const tasks = [
+        {
+          id: 0,
+          state: 'FAILED',
+          worker: 'connect:8083',
+          trace: 'org.apache.kafka.connect.errors.ConnectException: Hostname resolution failed for source-db',
+        },
+      ];
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
+        action: 'resume',
+        connector: 'qa-hostname-paused',
+        outcome: 'partial',
+        notes: ['Task 0 is still failed: Hostname resolution failed for source-db.'],
+        result: { name: 'qa-hostname-paused', tasks },
+      });
+      await control('Resume', 'Resume connector qa-hostname-paused')(page);
+      await holdConfirm(page, 'Resume connector qa-hostname-paused');
+      await page.waitForTimeout(600);
+    },
+  },
+  {
     id: 'resume-failed-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 500, FAILED);
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 409, REFUSED_BY_CONNECT);
       await control('Resume', 'Resume connector qa-hostname-paused')(page);
       await holdConfirm(page, 'Resume connector qa-hostname-paused');
       await page.waitForTimeout(500);
     },
-    expectedStatus: [500],
+    expectedStatus: [409],
   },
 ];
 
@@ -576,45 +641,47 @@ const ACL_SCENES: Scene[] = [
   {
     id: 'apply-partial-stub',
     act: async (page) => {
+      // The two rows taken into the review are the two the result names: one removed, one refused.
+      const billing = { principal: 'User:billing-service', host: '*', permission: 'allow', pattern: 'literal' };
       await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 200, {
         added: 0,
-        removed: 0,
+        removed: 1,
         outcome: 'partial',
         bindings: [
           {
-            acl: {
-              principal: 'User:billing',
-              host: '*',
-              operation: 'read',
-              permission: 'allow',
-              resourceType: 'topic',
-              name: 'invoices',
-              pattern: 'literal',
-            },
+            acl: { ...billing, operation: 'describe', resourceType: 'group', name: 'billing' },
+            action: 'remove',
+            outcome: 'applied',
+            cause: null,
+          },
+          {
+            acl: { ...billing, operation: 'describe', resourceType: 'topic', name: 'orders' },
             action: 'remove',
             outcome: 'failed',
-            cause: 'Not authorized to alter ACLs on this cluster.',
+            cause:
+              'org.apache.kafka.common.errors.SecurityDisabledException: No Authorizer is configured on the broker.',
           },
         ],
       });
       await removeBilling(page);
+      await removeBilling(page);
       await press(page, 'Review changes');
-      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
-      await holdConfirm(page, 'Apply 1 change');
+      await dialogOf(page).getByRole('button', { name: 'Apply 2 changes' }).waitFor();
+      await holdConfirm(page, 'Apply 2 changes');
       await page.waitForTimeout(500);
     },
   },
   {
     id: 'apply-failed-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 500, FAILED);
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 502, REFUSED_BY_BROKER);
       await removeBilling(page);
       await press(page, 'Review changes');
       await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
       await holdConfirm(page, 'Apply 1 change');
       await page.waitForTimeout(500);
     },
-    expectedStatus: [500],
+    expectedStatus: [502],
   },
   {
     // Keyboard: the hold button takes the focus ring, and Escape gives focus back to what opened the dialog.

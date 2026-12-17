@@ -51,11 +51,6 @@ export interface Scene {
   loading?: boolean;
   /** The action sends a request nothing answers, to capture a busy control: its failure to arrive is not a finding. */
   unanswered?: boolean;
-  /**
-   * The action reloads the page with a notice that exists only once the list has arrived (a truncated list), so the
-   * notice above the grid moves it once, when the data replaces its placeholder. Reported, not hidden: the scene is named.
-   */
-  shiftsOnArrival?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
   /** Who acts, when not the route's account. */
