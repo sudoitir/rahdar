@@ -1,7 +1,7 @@
 import { pairProblems } from '../../ui/formPairs.ts';
 import type { ArtemisConnection } from './api.ts';
 import { defaultPattern } from './connectionWords.ts';
-import { normaliseSeeds, seedRow, type NormalisedSeed, type SeedRow } from './normaliseSeeds.ts';
+import { normaliseSeeds, type NormalisedSeed, type SeedRow } from './normaliseSeeds.ts';
 import { isValidPattern } from './pattern.ts';
 
 export interface ArtemisFields {
@@ -32,7 +32,7 @@ export const ARTEMIS_PAIRS: [string, string][] = [
   ['coreUsername', 'corePassword'],
 ];
 
-export const newSeedRow = seedRow;
+export { seedRow as newSeedRow } from './normaliseSeeds.ts';
 
 /** What is wrong with the management URLs typed in one box, or null: the first token that cannot be used. */
 function seedProblem(value: string): string | null {

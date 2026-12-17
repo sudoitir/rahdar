@@ -42,7 +42,7 @@ public class TransferLedger {
 
     /** A message id that is a number keeps it as the row's key; any other id is keyed by a hash of it. */
     public static long keyOf(String id) {
-        if (id.matches("[0-9]{1,18}")) {
+        if (id.matches("\\d{1,18}")) {
             return Long.parseLong(id);
         }
         byte[] digest = sha256(id.getBytes(StandardCharsets.UTF_8));
@@ -132,7 +132,7 @@ public class TransferLedger {
     /** The ids that are numbers, as rows written before the text column hold them. */
     private static Long[] numbers(Collection<String> messageIds) {
         return messageIds.stream()
-                .filter(id -> id.matches("[0-9]{1,18}"))
+                .filter(id -> id.matches("\\d{1,18}"))
                 .map(Long::valueOf)
                 .toArray(Long[]::new);
     }

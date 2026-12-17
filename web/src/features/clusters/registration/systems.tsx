@@ -200,7 +200,8 @@ function useActiveMqRegistration(): RegistrationDriver {
     afterCheck: () => null,
     setFieldError: (field, message) => {
       const path = activeMqFieldPath(field);
-      if (!path || !(Number(/\d+/.exec(path)?.[0]) < f.nodes.length)) return false;
+      const index = Number(/\d+/.exec(path ?? '')?.[0]);
+      if (!path || Number.isNaN(index) || index >= f.nodes.length) return false;
       form.setFieldError(path, message);
       return true;
     },

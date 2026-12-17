@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode, SubmitEvent } from 'react';
 
 import type { ConnectionCheck, RegisterClusterRequest } from '../api.ts';
 
@@ -38,7 +38,7 @@ export interface RegistrationDriver {
   signature: string;
   request: (context: CheckContext) => RegisterClusterRequest;
   /** The submit handler: runs `run` when the values are valid, and otherwise shows every message and focuses the first. */
-  onSubmit: (run: () => void) => (event?: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (run: () => void) => (event?: SubmitEvent<HTMLFormElement>) => void;
   /** A check was started: whatever the last one left in the form is stale. */
   onChecking: () => void;
   /** What the system adds under the check, such as what registering can adopt. */

@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -160,7 +161,7 @@ class ActiveMqScrape implements ClusterScrape {
     private SplitBrainStatus splitBrainOf(UUID clusterId) {
         return clusters.nodes(clusterId).stream()
                 .map(ClusterNode::getSplitBrain)
-                .filter(status -> status != null)
+                .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder())
                 .orElse(SplitBrainStatus.NONE);
     }

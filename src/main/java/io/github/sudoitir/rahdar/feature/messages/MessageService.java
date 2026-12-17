@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.messaging.MessageAction.Move;
 import io.github.sudoitir.openbroker.messaging.MessageAction.Retry;
 import io.github.sudoitir.openbroker.messaging.MessageField;
 import io.github.sudoitir.openbroker.messaging.MessageFilter;
+import io.github.sudoitir.openbroker.messaging.MessageRef;
 import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.model.PartitionId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
@@ -1730,7 +1731,7 @@ public class MessageService {
                 };
         BulkOutcome outcome = messages.byIds(call.clusterId(), node, call.queue(), ids, act);
         List<String> notDone =
-                outcome.notDone().stream().map(ref -> ref.position()).toList();
+                outcome.notDone().stream().map(MessageRef::position).toList();
         return new BulkResult(
                 outcome.done(), notDone, outcome.notDoneReason().isEmpty() ? null : outcome.notDoneReason());
     }

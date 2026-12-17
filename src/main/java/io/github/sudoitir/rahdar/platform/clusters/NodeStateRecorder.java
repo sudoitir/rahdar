@@ -43,7 +43,7 @@ public class NodeStateRecorder {
      */
     @Transactional
     public void applyTierA(UUID nodeId, NodeDescription ha, long cycle) {
-        applyTierA(nodeId, ha, cycle, ha.nativeId().isEmpty() ? null : ha.nativeId());
+        apply(nodeId, ha, cycle, ha.nativeId().isEmpty() ? null : ha.nativeId());
     }
 
     /**
@@ -55,6 +55,10 @@ public class NodeStateRecorder {
      */
     @Transactional
     public void applyTierA(UUID nodeId, NodeDescription ha, long cycle, String pairKey) {
+        apply(nodeId, ha, cycle, pairKey);
+    }
+
+    private void apply(UUID nodeId, NodeDescription ha, long cycle, String pairKey) {
         nodes.findById(nodeId).ifPresent(node -> {
             String nodeIdBefore = node.getNativeNodeId();
             // A node that reports serving rather than started (a Kafka broker) is started while it serves.

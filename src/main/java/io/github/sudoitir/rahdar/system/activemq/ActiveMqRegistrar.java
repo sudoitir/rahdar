@@ -12,6 +12,7 @@ import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.NodeSpec;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.openbroker.activemq.ActiveMqOptions;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.Serving;
@@ -294,7 +295,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                         e.getKey().id(),
                         e.getValue().status().name(),
                         e.getValue().reason(),
-                        e.getValue().remedy().map(r -> r.snippet()).orElse(null),
+                        e.getValue().remedy().map(Remedy::snippet).orElse(null),
                         e.getValue()
                                 .remedy()
                                 .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
