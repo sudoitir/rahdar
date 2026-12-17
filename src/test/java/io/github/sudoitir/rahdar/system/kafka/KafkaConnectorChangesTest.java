@@ -49,6 +49,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy.Rules;
 import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
@@ -392,8 +393,29 @@ class KafkaConnectorChangesTest {
                 .thenReturn(Optional.of(new KafkaConnectionEntity(CLUSTER, "k:9092", "PLAINTEXT", null, null)));
 
         assertThatThrownBy(() -> connectors.detail(CLUSTER, NAME))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("No Kafka Connect endpoint")
+                .extracting(e -> ((ConflictException) e).type())
+                .isEqualTo(ClustersProblems.FEATURE_UNAVAILABLE);
+        assertThatThrownBy(() -> connectors.list(CLUSTER, null, null, null)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> connectors.plugins(CLUSTER)).isInstanceOf(ConflictException.class);
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void anEndpointThatBelongsToAnotherClusterIsUnavailableButOneThatDoesNotAnswerIsUnreachable() {
+        when(catalog.capability())
+                .thenReturn(Assessment.unavailable(
+                        "The Connect cluster belongs to another Kafka cluster.", Optional.empty()));
+
+        assertThatThrownBy(() -> connectors.detail(CLUSTER, NAME))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("another Kafka cluster");
+
+        when(catalog.capability()).thenReturn(Assessment.unknown("The Connect cluster did not answer."));
+        assertThatThrownBy(() -> connectors.detail(CLUSTER, NAME))
                 .isInstanceOf(KafkaProblemException.class)
-                .hasMessageContaining("No Kafka Connect endpoint");
+                .hasMessageContaining("did not answer");
     }
 
     @Test

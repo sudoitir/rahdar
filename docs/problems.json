@@ -223,7 +223,7 @@
     "statuses" : [ 409 ],
     "title" : "Kafka Connect is rebalancing"
   }, {
-    "description" : "The cluster has no Kafka Connect endpoint registered, or it did not answer in time. Check the endpoint and its credential in the cluster's connection settings.",
+    "description" : "The Kafka Connect endpoint registered for the cluster did not answer in time. Check that it is running, and the endpoint and its credential in the cluster's connection settings.",
     "module" : "system.kafka",
     "slug" : "connect-unreachable",
     "statuses" : [ 503 ],

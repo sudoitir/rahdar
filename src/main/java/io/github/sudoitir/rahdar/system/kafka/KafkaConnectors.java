@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConfigEntry;
@@ -126,9 +127,10 @@ public class KafkaConnectors {
                 .findById(clusterId)
                 .map(KafkaConnectionEntity::getConnectUrl)
                 .filter(u -> !u.isBlank())
-                .orElseThrow(() -> new KafkaProblemException(
-                        KafkaProblems.CONNECT_UNREACHABLE,
-                        "No Kafka Connect endpoint is registered for this cluster."));
+                .orElseThrow(() -> new ConflictException(
+                        ClustersProblems.FEATURE_UNAVAILABLE,
+                        "No Kafka Connect endpoint is registered for this cluster. Add one in the cluster's"
+                                + " connection settings."));
         endpointPolicy.requireAtConnect("connectUrl", url);
         ClusterConnection connection = gateway.cluster(clusterId);
         return connection
@@ -137,9 +139,10 @@ public class KafkaConnectors {
                         KafkaProblems.CONNECT_UNREACHABLE, "This system has no Kafka Connect."));
     }
 
+    /** An endpoint that is not this cluster's, or refuses the credential, is not available; it is not down. */
     private static void requireAvailable(Assessment assessment) {
         if (assessment.status() == Assessment.Status.UNAVAILABLE) {
-            throw new KafkaProblemException(KafkaProblems.CONNECT_UNREACHABLE, assessment.reason());
+            throw new ConflictException(ClustersProblems.FEATURE_UNAVAILABLE, assessment.reason());
         }
     }
 

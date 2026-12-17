@@ -68,7 +68,7 @@ public final class KafkaProblems {
     public static final ProblemType CONNECT_UNREACHABLE = ProblemType.define(
             "connect-unreachable",
             "Kafka Connect is unreachable",
-            "The cluster has no Kafka Connect endpoint registered, or it did not answer in time. Check the endpoint and its credential in the cluster's connection settings.",
+            "The Kafka Connect endpoint registered for the cluster did not answer in time. Check that it is running, and the endpoint and its credential in the cluster's connection settings.",
             SERVICE_UNAVAILABLE);
 
     public static final ProblemType CONNECTOR_NOT_FOUND = ProblemType.define(
