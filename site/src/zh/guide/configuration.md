@@ -17,6 +17,7 @@ description: "Rahdar 读取的环境变量及哪些必填，密钥提供方与�
 | `RAHDAR_CAPTURE_BROKER_ROLE` | 使用消息捕获时必填 | Rahdar 自身的 Broker 用户所持有的 Broker 角色。捕获队列只对该角色开放，未设置时拒绝消息捕获。请使用专用角色，不要用默认的 `amq` |
 | `RAHDAR_CONFIG_ENCRYPT_KEY` | 否 | 用来解密存放在 `rahdar_config_property` 中的 `{cipher}` 值。它必须是与 `RAHDAR_SECRET_KEY` **不同**的密钥，不要复用 |
 | `RAHDAR_PUBLIC_URL` | 使用通行密钥（passkey）时必填 | 用户打开 Rahdar 所用的地址，例如 `https://rahdar.example.com`（属性 `rahdar.public-url`，旧名 `rahdar.alerting.public-url`）。设置后，告警通知会链接回对应集群的告警页，参见[告警投递](/zh/guide/alert-delivery)。通行密钥也绑定在这个地址上：未设置时，用户仍可使用身份验证器应用，但不能使用通行密钥，账户页会说明这一点。通行密钥属于地址中的主机名，所以更换主机（只改端口或路径不算）会让此前登记的所有通行密钥失效；恢复码和身份验证器应用不受影响。如果设置的值不是 `http` 或 `https` 地址，启动会失败 |
+| `RAHDAR_SWAGGER_UI_ENABLED` | 否 | 设为 `true` 时在 `/swagger-ui.html` 提供 Swagger UI。默认关闭；`/v3/api-docs` 处的 OpenAPI 文档始终提供。 |
 | `RAHDAR_IDENTITY_LOCAL_RECOVER` | 否 | **应急恢复（break-glass）。** 填一个本地用户名。启动时 Rahdar 会解锁该账户，移除它的身份验证器应用、通行密钥、恢复码和受信任设备，吊销它的 API 令牌，要求下次登录时修改密码，结束它的所有会话，并把这次操作写入审计日志，同时在日志中输出一条警告。当唯一的管理员同时丢了设备和恢复码时使用。**重启后请删除这个变量**，否则下次重启会再次恢复该账户；用户名不存在时，日志会记一条错误，不会改动任何内容。管理员用现有密码登录，设置新密码，并重新登记新的验证因素 |
 | `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` | 反向代理 不在私有地址段内时必填 | 一个正则表达式，匹配你的反向代理 地址。只有这些地址可以通过 `X-Forwarded-For` 设置客户端地址，登录限制和审计日志都使用这个地址。默认信任回环地址、`10/8`、`172.16/12`、`192.168/16` 和 `fc00::/7`。千万不要留空：留空等于信任所有客户端 |
 | `JAVA_OPTS` | 否 | 默认为 `-XX:MaxRAMPercentage=50` |

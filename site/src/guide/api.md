@@ -8,7 +8,8 @@ description: How the Rahdar REST API is versioned, how breaking changes and depr
 
 Everything the web UI does goes through the REST API under `/api/v1`. The OpenAPI document is served at
 `/v3/api-docs`, and each release attaches it, so a client can be generated from the version it talks to.
-`info.version` in that document is the Rahdar version that served it.
+`info.version` in that document is the Rahdar version that served it. Swagger UI is off by default; set
+`RAHDAR_SWAGGER_UI_ENABLED=true` to serve it at `/swagger-ui.html`.
 
 ## Versioning
 

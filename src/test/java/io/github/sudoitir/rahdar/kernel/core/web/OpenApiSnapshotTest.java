@@ -43,6 +43,16 @@ class OpenApiSnapshotTest extends PostgresIntegrationTest {
     @Autowired
     WebApplicationContext webContext;
 
+    /** ADR-0264: the interactive console is opt-in, the document it reads is not. */
+    @Test
+    void swaggerUiIsOffByDefaultWhileTheDocumentIsServed() throws Exception {
+        MockMvc mvc = webAppContextSetup(webContext).build();
+
+        mvc.perform(get("/v3/api-docs").accept("application/json")).andExpect(status().isOk());
+        mvc.perform(get("/swagger-ui.html")).andExpect(status().isNotFound());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isNotFound());
+    }
+
     @Test
     void openApiSnapshotIsCurrent() throws Exception {
         MockMvc mvc = webAppContextSetup(webContext).build();

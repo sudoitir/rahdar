@@ -132,6 +132,9 @@ spring:
 
 springdoc:
   paths-to-exclude: /api/v1/p/**,/api/v1/clusters/*/p/**
+  swagger-ui:
+    # Off unless an operator turns it on (ADR-0264). The OpenAPI document at /v3/api-docs is served either way.
+    enabled: ${RAHDAR_SWAGGER_UI_ENABLED:false}
 
 server:
   port: ${RAHDAR_PORT:8080}

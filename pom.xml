@@ -469,7 +469,7 @@
             <version>${jsqlparser.version}</version>
         </dependency>
 
-        <!-- OpenAPI 3 document at /v3/api-docs (+ Swagger UI). The frontend's
+        <!-- OpenAPI 3 document at /v3/api-docs (+ Swagger UI, off unless RAHDAR_SWAGGER_UI_ENABLED, ADR-0264). The frontend's
              web/src/kernel/api/schema.d.ts is generated from a committed snapshot of
              this document (ADR-0019, primary path taken in Phase 3). The 3.x
              line is built against Spring Boot 4.1.0. -->
