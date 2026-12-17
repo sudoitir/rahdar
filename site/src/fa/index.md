@@ -10,7 +10,7 @@ head:
 hero:
   name: Rahdar
   text: یک پیام. سه بروکر. دنبالش کنید.
-  tagline: Rahdar کنسول عملیات برای Apache Kafka®، RabbitMQ ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis است. همهٔ کلاسترها در یک estate. هر عددی می‌گوید چقدر مطمئن است. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود.
+  tagline: Rahdar کنسول عملیات برای Apache Kafka®، RabbitMQ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis است. همهٔ کلاسترها در یک estate. هر عددی می‌گوید چقدر مطمئن است. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود.
   actions:
     - theme: brand
       text: شروع سریع
