@@ -158,7 +158,7 @@ const REFUSED_BY_QUOTAS = {
   type: `${PROBLEMS}/invalid-quota`,
   title: 'The quota change is not valid',
   status: 409,
-  detail: 'producer_byte_rate: the broker refused 524288 bytes per second for user app: the entity is being deleted.',
+  detail: 'The Kafka cluster refused a producer rate of 512 KiB/s for User app: the entity is being deleted.',
   system: 'kafka-broker',
   refusedBy: 'the Kafka broker',
 };
@@ -166,7 +166,7 @@ const REFUSED_BY_CONNECT = {
   type: `${PROBLEMS}/connect-rebalancing`,
   title: 'Kafka Connect is rebalancing',
   status: 409,
-  detail: 'connect:8083 answered 409: Cannot complete request momentarily due to stale configuration.',
+  detail: 'The Connect cluster is rebalancing; try again in a moment.',
   system: 'kafka-connect',
   refusedBy: 'the Kafka Connect worker',
 };
