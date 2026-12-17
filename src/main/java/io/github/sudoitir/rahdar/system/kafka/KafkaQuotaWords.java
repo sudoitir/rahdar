@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Map;
 
@@ -42,8 +43,14 @@ final class KafkaQuotaWords {
     }
 
     private static String number(double value) {
-        return value == Math.rint(value)
-                ? String.valueOf((long) value)
-                : String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "");
+        if (value == Math.rint(value)) {
+            return new BigDecimal(value).toBigInteger().toString();
+        }
+        String text = String.format(Locale.ROOT, "%.2f", value);
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '0') {
+            end--;
+        }
+        return text.charAt(end - 1) == '.' ? text.substring(0, end - 1) : text.substring(0, end);
     }
 }
