@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,6 +67,18 @@ class KafkaAclChangesTest {
         ArgumentCaptor<Object> detail = ArgumentCaptor.forClass(Object.class);
         verify(audit).finish(any(), eq(true), anyLong(), any(), detail.capture());
         assertThat(String.valueOf(detail.getValue())).contains("missing=[").contains("t2");
+    }
+
+    @Test
+    void aReleasedChangeWhoseClusterMovedOnIsRefusedAndNothingIsCalled() {
+        // The approval was held while someone else changed the ACLs: the preview's etag is no longer the held one.
+        when(acls.preview(any(), any())).thenReturn(new AclPreview(List.of(), List.of(), List.of(), 2, 1, "moved-on"));
+        AclChangeParams held = params();
+
+        assertThatThrownBy(() -> changes.replay(held)).isInstanceOf(KafkaStaleException.class);
+
+        verify(operations, never()).execute(any(), any(), any());
+        verify(audit, never()).begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
     }
 
     @Test

@@ -9,16 +9,19 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
+import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.NamedPartition;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ReassignParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings.BindingParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaReviews.SchemaWriteParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.DeleteParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.GroupDeleteParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsParams;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +65,51 @@ class KafkaGatedOperationsTest {
         GroupDeleteParams params = new GroupDeleteParams(CLUSTER, "billing", "etag");
         assertThat(group.summary(params)).isEqualTo("Delete group billing on prod-eu");
         assertThat(group.display(params)).extracting(DisplayRow::label).containsExactly("Cluster", "Group");
+    }
+
+    @Test
+    void anApproverReadsWhichAclsAreAddedAndRemovedBeforeReleasingThem() {
+        KafkaAclChanges aclChanges = mock(KafkaAclChanges.class);
+        Acl added = new Acl("User:app", "*", "read", "allow", "topic", "literal", "orders");
+        Acl removed = new Acl("User:old", "*", "write", "deny", "group", "literal", "billing");
+        AclChangeParams change = new AclChangeParams(CLUSTER, List.of(added), List.of(removed), "etag");
+        AclChangeParams addOnly = new AclChangeParams(CLUSTER, List.of(added), List.of(), "etag");
+
+        GatedOperation<AclChangeParams> acls = beans.aclChange(aclChanges, clusters);
+        acls.replay(change);
+
+        assertThat(acls.summary(change)).isEqualTo("Add 1 and remove 1 ACLs on prod-eu");
+        assertThat(acls.display(change))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .contains(
+                        tuple("Cluster", "prod-eu"),
+                        tuple("Add", "[allow User:app read on topic orders]"),
+                        tuple("Remove", "[deny User:old write on group billing]"));
+        assertThat(acls.display(addOnly)).extracting(DisplayRow::to).contains("none");
+        assertThat(acls.scope(change).clusterId()).isEqualTo(CLUSTER);
+        verify(aclChanges).replay(change);
+    }
+
+    @Test
+    void anApproverReadsATopicSettingChangeWithItsValuesMasked() {
+        KafkaTopicConfigChanges configChanges = mock(KafkaTopicConfigChanges.class);
+        ConfigChangeParams change =
+                new ConfigChangeParams(CLUSTER, "orders", Map.of("retention.ms", "60000"), List.of("segment.ms"), "e");
+        ConfigChangeParams setOnly = new ConfigChangeParams(CLUSTER, "orders", Map.of(), List.of(), "e");
+        when(configChanges.shown(change)).thenReturn("{retention.ms=60000}");
+
+        GatedOperation<ConfigChangeParams> config = beans.topicConfigChange(configChanges, clusters);
+        config.replay(change);
+
+        assertThat(config.summary(change)).isEqualTo("Change settings of topic orders on prod-eu");
+        assertThat(config.display(change))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .contains(
+                        tuple("Topic", "orders"),
+                        tuple("Set", "{retention.ms=60000}"),
+                        tuple("Remove overrides", "[segment.ms]"));
+        assertThat(config.display(setOnly)).extracting(DisplayRow::to).contains("none");
+        verify(configChanges).replay(change);
     }
 
     @Test
