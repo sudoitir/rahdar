@@ -970,7 +970,10 @@ export function MessagesView() {
       {following ? (
         <FollowStatus tail={tail} onFollowPartition={followPartition} estimatedEnd={stream} />
       ) : (
-        <>{mergedOrderNotice(allPartitions)}</>
+        <>
+          {mergedOrderNotice(allPartitions)}
+          {messages.data?.bound ? <BrowseWindowNotice bound={messages.data.bound} /> : null}
+        </>
       )}
 
       <DataTable
@@ -1028,9 +1031,6 @@ export function MessagesView() {
           )
         }
       />
-
-      {/* After the table, so a window notice that arrives with the page never pushes the rows down. */}
-      {!following && messages.data?.bound ? <BrowseWindowNotice bound={messages.data.bound} /> : null}
 
       <MessageDetailPanel
         clusterId={clusterId}
