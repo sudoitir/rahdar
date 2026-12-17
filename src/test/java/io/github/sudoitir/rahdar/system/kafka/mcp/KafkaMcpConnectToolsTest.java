@@ -9,8 +9,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
+import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectors;
+import io.github.sudoitir.rahdar.system.kafka.KafkaProblemException;
+import io.github.sudoitir.rahdar.system.kafka.KafkaProblems;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorActionResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorCreateRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorList;
@@ -91,6 +95,55 @@ class KafkaMcpConnectToolsTest {
                         CLUSTER.toString(), "update", "s3-sink", null, "{password:" + SECRET, null, null, null, null))
                 .hasMessageContaining("set must be a JSON object")
                 .hasMessageNotContaining(SECRET);
+    }
+
+    @Test
+    void aMissingConnectorAndAnInvalidConfigAreProblemsTheAgentCanActOn() {
+        when(connectors.detail(any(), any()))
+                .thenThrow(new KafkaProblemException(KafkaProblems.CONNECTOR_NOT_FOUND, "No connector named gone."));
+        when(changes.applyCreate(any(), any()))
+                .thenThrow(new KafkaProblemException(KafkaProblems.INVALID_CONNECTOR_CONFIG, "topics: required"));
+
+        McpSchema.CallToolResult missing = tools.kafkaDescribeConnector(CLUSTER.toString(), "gone");
+        McpSchema.CallToolResult invalid = tools.kafkaChangeConnector(
+                CLUSTER.toString(), "create", "s3-sink", "{}", null, null, "e1", false, "s3-sink");
+
+        assertThat(missing.isError()).isTrue();
+        assertThat(missing.content().toString())
+                .contains("No connector named gone.")
+                .doesNotContain("bug");
+        assertThat(invalid.isError()).isTrue();
+        assertThat(invalid.content().toString()).contains("topics: required").doesNotContain("bug");
+    }
+
+    @Test
+    void anInDoubtChangeTellsTheAgentItMayHaveHappenedAndToReadItBeforeRetrying() {
+        when(changes.applyAction(any(), any(), any()))
+                .thenThrow(new KafkaProblemException(KafkaProblems.CONNECTOR_IN_DOUBT, "Connect timed out."));
+
+        McpSchema.CallToolResult result = tools.kafkaChangeConnector(
+                CLUSTER.toString(), "delete", "s3-sink", null, null, null, "e1", false, "s3-sink");
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content().toString())
+                .contains("Connect timed out.")
+                .contains("may have been applied")
+                .contains("kafka_describe_connector")
+                .doesNotContain("bug");
+    }
+
+    @Test
+    void anAddressTheEndpointPolicyRefusesIsReportedWithItsReason() {
+        when(connectors.list(any(), any(), any(), any()))
+                .thenThrow(new EndpointRefusedException(
+                        "connectUrl",
+                        new EndpointPolicy.Refusal(
+                                "link-local", "connect.example", "169.254.169.254", "The address is link-local.")));
+
+        McpSchema.CallToolResult result = tools.kafkaListConnectors(CLUSTER.toString(), null, null, null);
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content().toString()).contains("link-local").doesNotContain("bug");
     }
 
     @Test
