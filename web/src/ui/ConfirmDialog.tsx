@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Button, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
 
 import { DialogActions } from './DialogActions.tsx';
 import { HoldToConfirm } from './HoldToConfirm.tsx';
@@ -39,6 +39,7 @@ export function ConfirmDialog({
   size = 'md',
   align = 'center',
   scroll = 'body',
+  reviewAgain,
   onConfirm,
 }: ConfirmDialogProps) {
   const theme = useMantineTheme();
@@ -71,11 +72,24 @@ export function ConfirmDialog({
       {done ? 'Close' : dismissLabel}
     </Button>
   );
-  const reason = blocked ? (
-    <Text id={reasonId} size="sm" className={classes.blocked}>
-      {blocked}
-    </Text>
-  ) : null;
+  let reason: ReactNode = null;
+  if (blocked && reviewAgain) {
+    // What was reviewed has changed: the way on is one press, beside the words, with no warning edge to stray.
+    reason = (
+      <Group id={reasonId} gap="sm" justify="space-between" wrap="nowrap" align="center">
+        <Text size="sm">{blocked}</Text>
+        <Button size="xs" variant="default" onClick={reviewAgain} style={{ flexShrink: 0 }}>
+          Review again
+        </Button>
+      </Group>
+    );
+  } else if (blocked) {
+    reason = (
+      <Text id={reasonId} size="sm" className={classes.blocked}>
+        {blocked}
+      </Text>
+    );
+  }
   let controls: ReactNode;
   if (done) {
     controls = (
@@ -166,6 +180,11 @@ export type ConfirmDialogProps = Readonly<{
    * in view; `dialog` the whole dialog in the window, for a review of tables that must keep their natural height.
    */
   scroll?: 'body' | 'dialog';
+  /**
+   * With `blocked`, a "Review again" button beside the reason, for a review whose state changed: it asks for the review
+   * to be read afresh.
+   */
+  reviewAgain?: () => void;
   /**
    * The button that dismisses without acting; defaults to "Cancel". Name what is kept, such as "Keep
    * request", when the action itself is a cancel, so the two buttons never both read "Cancel".

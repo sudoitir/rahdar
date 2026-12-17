@@ -188,4 +188,14 @@ describe('ConfirmDialog', () => {
     rerender(<Host pending={false} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
   });
+
+  it('offers Review again beside the reason when what was reviewed changed', async () => {
+    const again = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<Host blocked="The ACLs changed after you reviewed this." reviewAgain={again} />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('The ACLs changed after you reviewed this.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review again' }));
+    expect(again).toHaveBeenCalledOnce();
+  });
 });

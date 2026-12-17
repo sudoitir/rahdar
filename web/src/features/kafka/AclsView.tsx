@@ -12,7 +12,6 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
-import { StaleNotice } from './StaleNotice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -469,20 +468,23 @@ export function AclsView() {
         hold
         tone={destructive ? 'danger' : 'default'}
         confirmLabel={`Apply ${pending} change${pending === 1 ? '' : 's'}`}
-        blocked={applyAcls.error?.status === 412 ? 'Review again to apply: the ACLs changed.' : undefined}
+        blocked={
+          applyAcls.error?.status === 412
+            ? 'The ACLs changed after you reviewed this, so nothing was applied.'
+            : undefined
+        }
+        reviewAgain={
+          applyAcls.error?.status === 412
+            ? () => {
+                applyAcls.reset();
+                previewAcls.mutate(change, { onSuccess: setReviewed });
+              }
+            : undefined
+        }
         pending={applyAcls.isPending}
         onConfirm={run}
         consequence={
           <Stack gap="sm">
-            {applyAcls.error?.status === 412 ? (
-              <StaleNotice
-                what="The ACLs"
-                onReviewAgain={() => {
-                  applyAcls.reset();
-                  previewAcls.mutate(change, { onSuccess: setReviewed });
-                }}
-              />
-            ) : null}
             {reviewed ? <Text size="sm">{aclCounts(reviewed)}</Text> : null}
             {reviewed && reviewed.losses.length > 0 ? (
               <Notice tone="warning" title="Access that would be lost">
@@ -503,6 +505,7 @@ export function AclsView() {
             <DataTable
               variant="static"
               columnsMenu={false}
+              stickyHeader={false}
               label="ACLs to change"
               columns={STAGED_COLUMNS}
               data={staged}
@@ -530,6 +533,7 @@ export function AclsView() {
               <DataTable
                 variant="static"
                 columnsMenu={false}
+                stickyHeader={false}
                 label="Effective access before and after"
                 storageKey="kafka.acls.review"
                 columns={REVIEW_COLUMNS}
@@ -586,8 +590,8 @@ const STAGED_COLUMNS: Column<StagedAcl>[] = [
     priority: 'essential',
     wrap: true,
   },
-  { id: 'pattern', header: 'Match', accessor: (s) => s.acl.pattern, kind: 'status', priority: 'high' },
-  { id: 'host', header: 'Host', accessor: (s) => s.acl.host, kind: 'code', priority: 'high' },
+  { id: 'pattern', header: 'Match', accessor: (s) => s.acl.pattern, kind: 'status', priority: 'essential' },
+  { id: 'host', header: 'Host', accessor: (s) => s.acl.host, kind: 'code', priority: 'essential' },
 ];
 
 /** What a review changes, as counts: the one line every ACL review starts with. */

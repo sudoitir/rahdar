@@ -11,7 +11,6 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { StaleNotice } from './StaleNotice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
@@ -69,11 +68,11 @@ const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
   { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential', wrap: true },
   { id: 'before', header: 'Before', accessor: (a) => limitWords(a.key, a.before), kind: 'code', priority: 'essential' },
   { id: 'after', header: 'After', accessor: (a) => limitWords(a.key, a.after), kind: 'code', priority: 'essential' },
-  { id: 'from', header: 'Comes from', accessor: (a) => a.from ?? '', kind: 'text', priority: 'high', wrap: true },
+  { id: 'from', header: 'Comes from', accessor: (a) => a.from ?? '', kind: 'text', priority: 'essential', wrap: true },
 ];
 
 function applyBlocked(stale: boolean, invalid: boolean): string | undefined {
-  if (stale) return 'Review again to apply: the quotas changed.';
+  if (stale) return 'The quotas changed after you reviewed this, so nothing was applied.';
   if (invalid) return 'The cluster rejects at least one limit. Fix it, then review again.';
   return undefined;
 }
@@ -281,19 +280,18 @@ export function QuotasView() {
           apply.error?.status === 412,
           reviewed ? !reviewed.valid || reviewed.errors.length > 0 || reviewed.changes.some((c) => c.error) : false,
         )}
+        reviewAgain={
+          apply.error?.status === 412 && change
+            ? () => {
+                apply.reset();
+                review(change);
+              }
+            : undefined
+        }
         pending={apply.isPending}
         onConfirm={run}
         consequence={
           <Stack gap="sm">
-            {apply.error?.status === 412 && change ? (
-              <StaleNotice
-                what="The quotas"
-                onReviewAgain={() => {
-                  apply.reset();
-                  review(change);
-                }}
-              />
-            ) : null}
             {reviewed?.words.map((line) => (
               <Text key={line} size="sm">
                 {line}
@@ -308,6 +306,7 @@ export function QuotasView() {
             <DataTable
               variant="static"
               columnsMenu={false}
+              stickyHeader={false}
               label="Limits to change"
               storageKey="kafka.quotas.review"
               columns={CHANGE_COLUMNS}
@@ -320,6 +319,7 @@ export function QuotasView() {
               <DataTable
                 variant="static"
                 columnsMenu={false}
+                stickyHeader={false}
                 label="Entities affected"
                 storageKey="kafka.quotas.affected"
                 columns={AFFECTED_COLUMNS}

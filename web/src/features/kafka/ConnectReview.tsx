@@ -4,7 +4,6 @@ import { Stack, Text } from '@mantine/core';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { StaleNotice } from './StaleNotice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -48,7 +47,7 @@ const CHANGE_COLUMNS: Column<SettingChange>[] = [
     header: 'Change',
     accessor: (c) => MASKED_WORDS[c.change],
     kind: 'status',
-    priority: 'high',
+    priority: 'essential',
   },
 ];
 
@@ -66,7 +65,7 @@ const ERROR_COLUMNS: Column<ConnectorPreview['errors'][number]>[] = [
 ];
 
 function blockedReason(stale: boolean, preview: ConnectorPreview | undefined, checking: boolean): string | undefined {
-  if (stale) return 'Review again to apply: the connector changed.';
+  if (stale) return 'The connector changed after you reviewed this, so nothing was applied.';
   if (checking) return 'Reading what this would do.';
   if (preview && (!preview.valid || preview.errors.length > 0)) {
     return 'The Connect cluster rejects at least one setting. Close this, fix it, then review again.';
@@ -155,19 +154,18 @@ export function ConnectReview({
           ? 'The review failed, so nothing can be applied. Close this and try again.'
           : blockedReason(apply.error?.status === 412, reviewed, preview.isPending)
       }
+      reviewAgain={
+        apply.error?.status === 412 && op
+          ? () => {
+              resetApply();
+              review(op);
+            }
+          : undefined
+      }
       pending={apply.isPending}
       onConfirm={run}
       consequence={
         <Stack gap="sm">
-          {apply.error?.status === 412 && op ? (
-            <StaleNotice
-              what="The connector"
-              onReviewAgain={() => {
-                resetApply();
-                review(op);
-              }}
-            />
-          ) : null}
           {preview.isPending ? <Text size="sm">Reading what this would do…</Text> : null}
           {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}
           {op?.kind === 'control' && op.action === 'pause' ? (
@@ -190,6 +188,7 @@ export function ConnectReview({
               <DataTable
                 variant="static"
                 columnsMenu={false}
+                stickyHeader={false}
                 label="Rejected settings"
                 storageKey="kafka.connect.review.errors"
                 columns={ERROR_COLUMNS}
@@ -204,6 +203,7 @@ export function ConnectReview({
             <DataTable
               variant="static"
               columnsMenu={false}
+              stickyHeader={false}
               label="Settings to change"
               storageKey="kafka.connect.review"
               columns={CHANGE_COLUMNS}

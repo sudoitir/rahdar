@@ -91,7 +91,7 @@ export function StaticTable<T>({ model, caption }: Readonly<{ model: TableModel<
       <Table
         layout="fixed"
         tabularNums
-        stickyHeader
+        stickyHeader={model.stickyHeader}
         stickyHeaderOffset={capped ? '0rem' : 'var(--app-shell-header-offset, 0rem)'}
         className={classes.staticTable}
         aria-label={caption ? undefined : model.label}
