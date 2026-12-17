@@ -1,33 +1,33 @@
 version: 2
 
+# One pull request for every dependency update, across every ecosystem (Maven, npm, Docker, GitHub
+# Actions): a single weekly PR, so one CI run and one review, not one per ecosystem.
 # Safe posture:
-#  * Weekly, grouped, so updates land as a few reviewable PRs, not a flood.
-#  * Minor + patch are grouped and auto-raised; every PR still runs full CI
-#    (Spotless check, Liquibase vs Testcontainers Postgres, tests, web build,
-#    image build) — nothing merges without that passing.
-#  * A cooldown lets a fresh release settle before a version update proposes it;
-#    security updates ignore the cooldown and arrive as soon as an advisory does.
-#  * MAJOR bumps of the framework-defining dependencies are ignored here, so
-#    moving Spring Boot, React, Vite, Mantine, or the DB driver across a major
-#    is always a deliberate, human-authored change (and usually an ADR).
-updates:
-  - package-ecosystem: maven
-    directory: "/"
+#  * Weekly. The PR runs full CI (Spotless check, Liquibase vs Testcontainers Postgres, tests, web
+#    build, image build, the site build): nothing merges without that passing.
+#  * A cooldown lets a fresh release settle before a version update proposes it; security updates
+#    ignore the cooldown and arrive as soon as an advisory does.
+#  * MAJOR bumps of the framework-defining dependencies are ignored per ecosystem below, so moving
+#    Spring Boot, React, Vite, Mantine, or the DB driver across a major is always a deliberate,
+#    human-authored change (and usually an ADR). Any other major arrives in the one PR: if it breaks
+#    CI, hold that dependency back with an ignore entry and let the rest merge.
+multi-ecosystem-groups:
+  dependencies:
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 3
-      semver-major-days: 14
-    open-pull-requests-limit: 10
     labels: ["dependencies"]
     commit-message:
       prefix: "build(deps)"
-    groups:
-      # The broker SDK's modules are released together and must move together.
-      openbroker:
-        patterns: ["io.github.sudoitir:openbroker-*"]
-      maven-minor-patch:
-        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 10
+
+updates:
+  - package-ecosystem: maven
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "dependencies"
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
     ignore:
       # Maven 3.10's resolver writes maven-metadata-local.xml and _remote.repositories into
       # central-publishing-maven-plugin's staging repository (0.11.0, the newest), and Maven Central
@@ -47,19 +47,12 @@ updates:
 
   - package-ecosystem: npm
     directory: "/web"
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: "dependencies"
     cooldown:
       default-days: 3
       semver-major-days: 14
-    open-pull-requests-limit: 10
-    labels: ["dependencies"]
     versioning-strategy: increase
-    commit-message:
-      prefix: "build(deps)"
-    groups:
-      npm-minor-patch:
-        update-types: ["minor", "patch"]
     ignore:
       - dependency-name: "react"
         update-types: ["version-update:semver-major"]
@@ -78,43 +71,28 @@ updates:
 
   - package-ecosystem: docker
     directory: "/"
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: "dependencies"
     cooldown:
       default-days: 3
     ignore:
       # Node moves LTS to LTS on purpose (CI, the poms and this image together); odd majors never ship.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
-    labels: ["dependencies"]
-    commit-message:
-      prefix: "build(deps)"
 
   - package-ecosystem: github-actions
     directory: "/"
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: "dependencies"
     cooldown:
       default-days: 3
-    labels: ["dependencies"]
-    commit-message:
-      prefix: "ci(deps)"
-    groups:
-      actions:
-        patterns: ["*"]
 
   # Not the plugin template: it pins the versions Rahdar runs a plugin on, so it moves with
   # Rahdar's own pom and SDK, never on its own.
   - package-ecosystem: npm
     directory: "/site"
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: "dependencies"
     cooldown:
       default-days: 3
       semver-major-days: 14
-    labels: ["dependencies"]
-    commit-message:
-      prefix: "docs(deps)"
-    groups:
-      site-npm:
-        patterns: ["*"]
