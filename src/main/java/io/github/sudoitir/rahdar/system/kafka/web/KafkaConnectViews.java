@@ -167,8 +167,9 @@ public final class KafkaConnectViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"applied", "partial"},
-                    description = "Partial when the connector does not read as the action leaves it.")
+                    allowableValues = {"applied", "partial", "failed"},
+                    description =
+                            "Failed when nothing is as the action leaves it, partial when some tasks are, applied when all are.")
             String outcome,
 
             @Schema(requiredMode = REQUIRED, description = "What is not as the action leaves it, in words.")

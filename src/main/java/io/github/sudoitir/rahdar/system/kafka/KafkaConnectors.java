@@ -167,21 +167,43 @@ public class KafkaConnectors {
     /** The driver's refusals of a Connect call as the problems Rahdar answers. */
     static RuntimeException translate(BrokerException e) {
         return switch (e.status()) {
-            case NOT_FOUND -> new KafkaProblemException(KafkaProblems.CONNECTOR_NOT_FOUND, e.getMessage(), e);
-            case ALREADY_EXISTS -> new KafkaProblemException(KafkaProblems.CONNECTOR_EXISTS, e.getMessage(), e);
+            case NOT_FOUND ->
+                new KafkaProblemException(
+                        KafkaProblems.CONNECTOR_NOT_FOUND, "There is no connector with that name. " + said(e), e);
+            case ALREADY_EXISTS ->
+                new KafkaProblemException(
+                        KafkaProblems.CONNECTOR_EXISTS, "A connector with that name already exists. " + said(e), e);
             case INVALID_ARGUMENT ->
-                new KafkaProblemException(KafkaProblems.INVALID_CONNECTOR_CONFIG, e.getMessage(), e);
+                new KafkaProblemException(
+                        KafkaProblems.INVALID_CONNECTOR_CONFIG,
+                        "The Connect cluster refused the settings: " + e.getMessage(),
+                        e);
             case UNAVAILABLE -> {
                 if (e.dispatch() == Dispatch.IN_DOUBT) {
-                    yield new KafkaProblemException(KafkaProblems.CONNECTOR_IN_DOUBT, e.getMessage(), e);
+                    yield new KafkaProblemException(
+                            KafkaProblems.CONNECTOR_IN_DOUBT,
+                            "The Connect cluster did not confirm the change, so it may or may not have been applied. "
+                                    + said(e),
+                            e);
                 }
                 if ("true".equals(e.info().metadata().get(REBALANCING))) {
-                    yield new KafkaProblemException(KafkaProblems.CONNECT_REBALANCING, e.getMessage(), e);
+                    yield new KafkaProblemException(
+                            KafkaProblems.CONNECT_REBALANCING,
+                            "The Connect cluster is rebalancing; try again in a moment. " + said(e),
+                            e);
                 }
-                yield new KafkaProblemException(KafkaProblems.CONNECT_UNREACHABLE, e.getMessage(), e);
+                yield new KafkaProblemException(
+                        KafkaProblems.CONNECT_UNREACHABLE,
+                        "The Connect cluster could not be reached or did not answer properly. " + said(e),
+                        e);
             }
             default -> KafkaFailures.translate(e);
         };
+    }
+
+    /** What Connect itself said, after the plain words, so the technical status is there but not first. */
+    private static String said(BrokerException e) {
+        return "Connect said: " + e.getMessage();
     }
 
     // ---- views --------------------------------------------------------------------------------------------------

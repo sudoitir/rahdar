@@ -113,6 +113,12 @@ public class KafkaQuotaChanges {
                     q -> q.apply(previewed.entity(), previewed.change().limits(), Precondition.ifMatch(p.etag())));
             audit.finish(event, false, 1, null, Map.of("readBack", Map.of("limits", applied.limits())));
             return KafkaQuotas.view(applied);
+        } catch (IllegalArgumentException e) {
+            // The broker refused the values at apply, though its validation passed at preview.
+            KafkaProblemException refused = new KafkaProblemException(
+                    KafkaProblems.INVALID_QUOTA, KafkaQuotas.refusal(previewed.change(), e.getMessage()), e);
+            audit.fail(event, refused.getMessage());
+            throw refused;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
@@ -123,7 +129,9 @@ public class KafkaQuotaChanges {
         if (!previewed.view().valid()) {
             throw new KafkaProblemException(
                     KafkaProblems.INVALID_QUOTA,
-                    String.join(" ", previewed.view().errors()));
+                    KafkaQuotas.refusal(
+                            previewed.change(),
+                            String.join(" ", previewed.view().errors())));
         }
     }
 

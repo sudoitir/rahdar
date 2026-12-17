@@ -120,15 +120,18 @@ class KafkaMcpConnectToolsTest {
     @Test
     void anInDoubtChangeTellsTheAgentItMayHaveHappenedAndToReadItBeforeRetrying() {
         when(changes.applyAction(any(), any(), any()))
-                .thenThrow(new KafkaProblemException(KafkaProblems.CONNECTOR_IN_DOUBT, "Connect timed out."));
+                .thenThrow(
+                        new KafkaProblemException(
+                                KafkaProblems.CONNECTOR_IN_DOUBT,
+                                "The Connect cluster did not confirm the change, so it may or may not have been applied. Connect said: timed out."));
 
         McpSchema.CallToolResult result = tools.kafkaChangeConnector(
                 CLUSTER.toString(), "delete", "s3-sink", null, null, null, "e1", false, "s3-sink");
 
         assertThat(result.isError()).isTrue();
         assertThat(result.content().toString())
-                .contains("Connect timed out.")
-                .contains("may have been applied")
+                .contains("Connect said: timed out.")
+                .contains("Read the connector again")
                 .contains("kafka_describe_connector")
                 .doesNotContain("bug");
     }

@@ -22,6 +22,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaChangeRow
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaPreviewView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaView;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -203,6 +204,35 @@ public class KafkaQuotas {
             throw new IllegalArgumentException("A quota change sets or removes at least one limit.");
         }
         return new Change(entity(request.entity()), limits);
+    }
+
+    /**
+     * A refusal in plain words, leading with what was asked in the units the tables use ("The Kafka cluster refused a
+     * producer byte rate of 512 KiB/s for user app: the entity is being deleted"), and the cause after it with the
+     * raw key and byte counts put in those words.
+     */
+    static String refusal(Change change, String cause) {
+        List<String> asked = new ArrayList<>();
+        Map<String, Double> numbers = new LinkedHashMap<>();
+        change.limits().forEach((key, value) -> {
+            String name = KafkaQuotaWords.name(key);
+            if (value.isPresent()) {
+                asked.add("a " + name + " of " + KafkaQuotaWords.value(key, value.get()));
+                numbers.put(key, value.get());
+            } else {
+                asked.add("removing the " + name);
+            }
+        });
+        String said = cause == null ? "" : cause.strip();
+        for (Map.Entry<String, Double> n : numbers.entrySet()) {
+            said = said.replace(n.getKey() + ": ", "")
+                    .replace(
+                            new BigDecimal(n.getValue()).toBigInteger() + " bytes per second",
+                            KafkaQuotaWords.value(n.getKey(), n.getValue()))
+                    .replace("the broker refused " + KafkaQuotaWords.value(n.getKey(), n.getValue()) + ": ", "");
+        }
+        return "The Kafka cluster refused " + String.join(" and ", asked) + " for "
+                + change.entity().label() + (said.isEmpty() ? "." : ": " + said);
     }
 
     /** The words a preview uses for the entity, which an MCP caller confirms with. */

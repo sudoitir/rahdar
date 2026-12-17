@@ -12,7 +12,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.ErrorReasons;
+import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.access.Assessment;
 import io.github.sudoitir.openbroker.kafka.quota.ClientQuota;
 import io.github.sudoitir.openbroker.kafka.quota.ClientQuotas;
@@ -262,6 +267,55 @@ class KafkaQuotaChangesTest {
 
         verify(driver).apply(eq(APP), any(), eq(Precondition.ifMatch("approved")));
         verify(audit).finish(any(), eq(false), eq(1L), any(), any());
+    }
+
+    @Test
+    void aRefusalLeadsWithPlainWordsInTheSameUnitsAsTheTables() {
+        QuotaPreview refused = preview(APP, Count.exact(1), "e1", true);
+        when(driver.preview(any(), any()))
+                .thenReturn(new QuotaPreview(
+                        refused.preview(),
+                        refused.affected(),
+                        List.of(
+                                "producer_byte_rate: the broker refused 524288 bytes per second: the entity is being deleted"),
+                        false,
+                        true));
+
+        assertThatThrownBy(() -> changes.apply(CLUSTER, lower("e1")))
+                .isInstanceOf(KafkaProblemException.class)
+                .hasMessage("The Kafka cluster refused a producer byte rate of 512 KiB/s for user app: "
+                        + "the entity is being deleted");
+    }
+
+    @Test
+    void aRefusalAtApplyIsInTheSameWordsAndNeverTheRawCause() {
+        when(driver.preview(any(), any())).thenReturn(preview(APP, Count.exact(1), "approved", true));
+        when(driver.apply(any(), any(), any()))
+                .thenThrow(new IllegalArgumentException(
+                        "The entity is being deleted",
+                        new BrokerException(
+                                Status.INVALID_ARGUMENT,
+                                ErrorInfo.of(ErrorReasons.INVALID_ARGUMENT),
+                                Dispatch.REJECTED,
+                                null,
+                                "The entity is being deleted")));
+
+        assertThatThrownBy(() -> changes.replay(held("approved")))
+                .isInstanceOf(KafkaProblemException.class)
+                .hasMessage("The Kafka cluster refused a producer byte rate of 512 KiB/s for user app: "
+                        + "The entity is being deleted");
+    }
+
+    @Test
+    void removingALimitIsRefusedInWordsToo() {
+        QuotaPreview refused = preview(APP, Count.exact(1), "e1", false);
+        when(driver.preview(any(), any()))
+                .thenReturn(
+                        new QuotaPreview(refused.preview(), refused.affected(), List.of("not allowed"), false, false));
+
+        assertThatThrownBy(
+                        () -> changes.apply(CLUSTER, new QuotaChangeRequest(APP_PARTS, Map.of(), List.of(LIMIT), "e1")))
+                .hasMessage("The Kafka cluster refused removing the producer byte rate for user app: not allowed");
     }
 
     @Test

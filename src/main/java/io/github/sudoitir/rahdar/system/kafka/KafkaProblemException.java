@@ -42,8 +42,8 @@ public class KafkaProblemException extends RuntimeException implements McpReport
             KafkaProblems.INVALID_CONNECTOR_CONFIG,
             KafkaProblems.CONNECTOR_IN_DOUBT);
 
-    private static final String IN_DOUBT_ADVICE = " The change may have been applied. Read the connector again with"
-            + " kafka_describe_connector before repeating it.";
+    private static final String IN_DOUBT_ADVICE =
+            " Read the connector again with kafka_describe_connector before repeating it.";
 
     private final transient ProblemType type;
 

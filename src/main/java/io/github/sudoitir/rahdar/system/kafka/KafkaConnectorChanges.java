@@ -45,6 +45,7 @@ public class KafkaConnectorChanges {
 
     static final String APPLIED = "applied";
     static final String PARTIAL = "partial";
+    static final String FAILED = "failed";
     static final String CREATE = "create";
     static final String UPDATE = "update";
     static final String DELETE = "delete";
@@ -187,7 +188,7 @@ public class KafkaConnectorChanges {
                 Boolean.TRUE.equals(request.onlyFailed()),
                 request.etag()));
         List<String> notes = unsettled(action, detail);
-        return new ConnectorActionResult(action, name, detail, notes.isEmpty() ? APPLIED : PARTIAL, notes);
+        return new ConnectorActionResult(action, name, detail, outcomeOf(action, detail, notes), notes);
     }
 
     // ---- the gated operations -----------------------------------------------------------------------------------
@@ -306,6 +307,20 @@ public class KafkaConnectorChanges {
             audit.fail(event, e.getMessage());
             throw e;
         }
+    }
+
+    /**
+     * Applied when the connector reads as the action leaves it; failed when nothing did (a pause that left it running,
+     * a restart or resume that left the connector, or every task, failed); partial when some tasks came back.
+     */
+    static String outcomeOf(String action, ConnectorDetail detail, List<String> notes) {
+        if (notes.isEmpty()) {
+            return APPLIED;
+        }
+        boolean allTasksFailed =
+                !detail.tasks().isEmpty() && detail.tasks().stream().allMatch(t -> "failed".equals(t.state()));
+        boolean nothing = PAUSE.equals(action) || "failed".equals(detail.state()) || allTasksFailed;
+        return nothing ? FAILED : PARTIAL;
     }
 
     /**

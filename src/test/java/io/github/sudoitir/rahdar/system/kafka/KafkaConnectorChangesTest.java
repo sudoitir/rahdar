@@ -291,16 +291,41 @@ class KafkaConnectorChangesTest {
     }
 
     @Test
-    void aRestartThatLeavesATaskFailedIsReportedPartialWithTheTaskAndAuditedAsFailed() {
+    void aRestartThatBringsNothingBackIsFailedWithTheTaskAndAuditedAsFailed() {
         when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
         when(catalog.control(eq(NAME), any(), any())).thenReturn(connector(ConnectorState.FAILED));
 
         var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("restart", true, false, "e1"));
 
-        assertThat(result.outcome()).isEqualTo("partial");
+        assertThat(result.outcome()).isEqualTo("failed");
         assertThat(result.notes()).anyMatch(n -> n.contains("Task 0 is still failed"));
         assertThat(result.result().state()).isEqualTo("failed");
         verify(audit).finish(any(), eq(true), eq(1L), any(), any());
+    }
+
+    @Test
+    void aRestartThatBringsSomeTasksBackIsPartial() {
+        Connector two = new Connector(
+                NAME,
+                ConnectorType.SINK,
+                "x.Sink",
+                ConnectorState.RUNNING,
+                "w1:8083",
+                Optional.empty(),
+                List.of(
+                        new ConnectorTask(0, ConnectorState.RUNNING, "w1:8083", Optional.empty()),
+                        new ConnectorTask(1, ConnectorState.FAILED, "w2:8083", Optional.empty())),
+                Map.of(),
+                List.of(),
+                Optional.empty(),
+                "e");
+        when(catalog.previewControl(eq(NAME), any())).thenReturn(preview("e1", true, List.of()));
+        when(catalog.control(eq(NAME), any(), any())).thenReturn(two);
+
+        var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("restart", true, false, "e1"));
+
+        assertThat(result.outcome()).isEqualTo("partial");
+        assertThat(result.notes()).singleElement().asString().contains("Task 1 is still failed");
     }
 
     @Test
@@ -322,7 +347,7 @@ class KafkaConnectorChangesTest {
 
         var result = changes.applyAction(CLUSTER, NAME, new ConnectorActionRequest("pause", null, null, "e1"));
 
-        assertThat(result.outcome()).isEqualTo("partial");
+        assertThat(result.outcome()).isEqualTo("failed");
         assertThat(result.notes()).anyMatch(n -> n.contains("running, not paused"));
     }
 
@@ -551,6 +576,25 @@ class KafkaConnectorChangesTest {
                 .hasMessageContaining("said")
                 .extracting(e -> ((KafkaProblemException) e).type())
                 .isEqualTo(KafkaProblems.CONNECTOR_EXISTS);
+    }
+
+    @Test
+    void aConnectFailureLeadsWithPlainWordsAndKeepsWhatConnectSaidAfterIt() {
+        assertThat(KafkaConnectors.translate(
+                        failure(Status.UNAVAILABLE, Dispatch.REJECTED, Map.of("connect.rebalancing", "true"))))
+                .hasMessageStartingWith("The Connect cluster is rebalancing; try again in a moment.")
+                .hasMessageContaining("Connect said: said");
+        assertThat(KafkaConnectors.translate(failure(Status.UNAVAILABLE, Dispatch.IN_DOUBT, Map.of())))
+                .hasMessageStartingWith("The Connect cluster did not confirm the change")
+                .hasMessageContaining("may or may not have been applied");
+        assertThat(KafkaConnectors.translate(failure(Status.UNAVAILABLE, Dispatch.REJECTED, Map.of())))
+                .hasMessageStartingWith("The Connect cluster could not be reached or did not answer properly.");
+        assertThat(KafkaConnectors.translate(failure(Status.INVALID_ARGUMENT, Dispatch.REJECTED, Map.of())))
+                .hasMessageStartingWith("The Connect cluster refused the settings:");
+        assertThat(KafkaConnectors.translate(failure(Status.NOT_FOUND, Dispatch.REJECTED, Map.of())))
+                .hasMessageStartingWith("There is no connector with that name.");
+        assertThat(KafkaConnectors.translate(failure(Status.ALREADY_EXISTS, Dispatch.REJECTED, Map.of())))
+                .hasMessageStartingWith("A connector with that name already exists.");
     }
 
     @Test

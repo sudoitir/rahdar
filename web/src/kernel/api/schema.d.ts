@@ -7736,10 +7736,10 @@ export interface components {
             /** @description The connector as it now reads; null after a delete. */
             result?: components["schemas"]["ConnectorDetail"] | null;
             /**
-             * @description Partial when the connector does not read as the action leaves it.
+             * @description Failed when nothing is as the action leaves it, partial when some tasks are, applied when all are.
              * @enum {string}
              */
-            outcome: "applied" | "partial";
+            outcome: "applied" | "partial" | "failed";
             /** @description What is not as the action leaves it, in words. */
             notes: string[];
         };
