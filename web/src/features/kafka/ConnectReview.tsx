@@ -17,7 +17,17 @@ import {
   type SettingChange,
 } from './connectApi.ts';
 
-const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
+/** The verb of what was asked, so a toast says "Restarted orders-sink", not "Applied". */
+function verbOf(op: ConnectorOp): ActionVerb {
+  if (op.kind === 'create') return { verb: 'Create', past: 'Created', progressive: 'Creating' };
+  if (op.kind === 'config') return { verb: 'Change', past: 'Changed', progressive: 'Changing' };
+  if (op.action === 'delete') return { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' };
+  if (op.action === 'restart') return { verb: 'Restart', past: 'Restarted', progressive: 'Restarting' };
+  if (op.action === 'pause') return { verb: 'Pause', past: 'Paused', progressive: 'Pausing' };
+  return { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
+}
+
+const subjectOf = (op: ConnectorOp): string => (op.kind === 'create' ? `connector ${op.name}` : op.name);
 
 const MASKED_WORDS: Record<SettingChange['change'], string> = {
   added: 'set',
@@ -26,33 +36,48 @@ const MASKED_WORDS: Record<SettingChange['change'], string> = {
   unchanged: 'unchanged',
 };
 
+const CHANGE_WORDS: Record<SettingChange['change'], string> = {
+  added: 'Set',
+  changed: 'Changed',
+  removed: 'Removed',
+  unchanged: 'Unchanged',
+};
+
 /** A value for the review: a secret reads set, changed or unchanged and is never a value. */
 function shown(c: SettingChange, side: 'before' | 'after'): string {
   if (c.masked) {
     // A secret's value never travels: the kind of change is all there is to say.
     if (side === 'before') return c.change === 'added' ? 'Not set' : 'Hidden (set)';
-    return c.change === 'removed' ? 'Removed' : `Hidden (${MASKED_WORDS[c.change]})`;
+    return c.change === 'removed' ? '—' : `Hidden (${MASKED_WORDS[c.change]})`;
   }
   const value = side === 'before' ? c.before : c.after;
-  if (value === null || value === undefined) return side === 'after' && c.change === 'removed' ? 'Removed' : 'Not set';
+  if (value === null || value === undefined) return side === 'after' && c.change === 'removed' ? '—' : 'Not set';
   return value;
 }
 
 const CHANGE_COLUMNS: Column<SettingChange>[] = [
-  { id: 'key', header: 'Setting', accessor: (c) => c.key, kind: 'identifier', priority: 'essential' },
-  { id: 'before', header: 'Before', accessor: (c) => shown(c, 'before'), kind: 'code', priority: 'essential' },
-  { id: 'after', header: 'After', accessor: (c) => shown(c, 'after'), kind: 'code', priority: 'essential' },
+  // The key is sized to its content and the values wrap, so a long class name or URL is read whole.
+  { id: 'key', header: 'Setting', accessor: (c) => c.key, kind: 'status', priority: 'essential', wrap: true },
+  {
+    id: 'before',
+    header: 'Before',
+    accessor: (c) => shown(c, 'before'),
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
+  { id: 'after', header: 'After', accessor: (c) => shown(c, 'after'), kind: 'text', priority: 'essential', wrap: true },
   {
     id: 'change',
     header: 'Change',
-    accessor: (c) => MASKED_WORDS[c.change],
+    accessor: (c) => CHANGE_WORDS[c.change],
     kind: 'status',
     priority: 'essential',
   },
 ];
 
 const ERROR_COLUMNS: Column<ConnectorPreview['errors'][number]>[] = [
-  { id: 'key', header: 'Setting', accessor: (e) => e.key, kind: 'identifier', priority: 'essential' },
+  { id: 'key', header: 'Setting', accessor: (e) => e.key, kind: 'status', priority: 'essential', wrap: true },
   {
     id: 'message',
     header: 'Problem',
@@ -119,7 +144,7 @@ export function ConnectReview({
       { op, etag: reviewed.etag },
       {
         onSuccess: () => {
-          notify.succeeded({ action: APPLY, subject: opTitle(op).toLowerCase() });
+          notify.succeeded({ action: verbOf(op), subject: subjectOf(op) });
           close();
           onApplied?.(op);
         },
@@ -128,8 +153,8 @@ export function ConnectReview({
           const heldRequest = heldOf(error);
           if (heldRequest) onHeld?.(heldRequest.id, op);
           notify.settle(error, {
-            action: APPLY,
-            subject: opTitle(op).toLowerCase(),
+            action: verbOf(op),
+            subject: subjectOf(op),
             cause: error.message,
             next: 'Check the audit log for what ran, then try again.',
             onHeld: close,
