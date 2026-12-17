@@ -131,8 +131,6 @@ describe('the ACLs', () => {
     await user.click(screen.getByRole('button', { name: 'Review changes' }));
     const dialog = await screen.findByRole('dialog', { name: 'Apply 1 ACL change' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply 1 change' }));
-    expect(
-      await within(dialog).findByText(/changed since this review\. Close it and review the changes again/),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Review again' })).toBeInTheDocument();
   });
 });

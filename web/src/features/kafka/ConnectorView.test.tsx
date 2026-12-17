@@ -226,9 +226,7 @@ describe('one connector', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Pause connector orders-sink' });
     await within(dialog).findByText(/Stops processing/);
     await holdButton(within(dialog).getByRole('button', { name: 'Pause connector orders-sink' }));
-    expect(
-      await within(dialog).findByText(/changed since this review\. Close it and review again/),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Review again' })).toBeInTheDocument();
   });
 
   it('says a connector change was sent for approval when the cluster holds it', async () => {

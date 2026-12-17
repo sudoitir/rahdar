@@ -152,6 +152,7 @@ export function ConnectorView() {
         <Section title="Tasks">
           <DataTable
             variant="static"
+            columnsMenu={false}
             label="Tasks"
             storageKey="kafka.connect.tasks"
             columns={TASK_COLUMNS}
@@ -172,6 +173,7 @@ export function ConnectorView() {
         >
           <DataTable
             variant="static"
+            columnsMenu={false}
             label="Settings"
             storageKey="kafka.connect.settings"
             columns={SETTING_COLUMNS}

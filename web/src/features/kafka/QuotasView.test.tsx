@@ -207,9 +207,7 @@ describe('the client quotas', () => {
     await user.click(within(edit).getByRole('button', { name: 'Review change' }));
     const dialog = await screen.findByRole('dialog', { name: 'Apply the quota change to user app' });
     await holdButton(within(dialog).getByRole('button', { name: 'Apply the change' }));
-    expect(
-      await within(dialog).findByText(/changed since this review\. Close it and review the change again/),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Review again' })).toBeInTheDocument();
   });
 
   it('says a quota change was sent for approval when the cluster holds it', async () => {

@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
+import { StaleNotice } from './StaleNotice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -64,7 +65,7 @@ const AFFECTED_COLUMNS: Column<QuotaPreview['affected'][number]>[] = [
 ];
 
 function applyBlocked(stale: boolean, invalid: boolean): string | undefined {
-  if (stale) return 'The quotas changed since this review. Close it and review the change again.';
+  if (stale) return 'Review again to apply: the quotas changed.';
   if (invalid) return 'The cluster rejects at least one limit. Fix it, then review again.';
   return undefined;
 }
@@ -269,6 +270,15 @@ export function QuotasView() {
         onConfirm={run}
         consequence={
           <Stack gap="sm">
+            {apply.error?.status === 412 && change ? (
+              <StaleNotice
+                what="The quotas"
+                onReviewAgain={() => {
+                  apply.reset();
+                  review(change);
+                }}
+              />
+            ) : null}
             {reviewed?.words.map((line) => (
               <Text key={line} size="sm">
                 {line}
@@ -282,6 +292,7 @@ export function QuotasView() {
             {reviewed ? <ReachNote preview={reviewed} /> : null}
             <DataTable
               variant="static"
+              columnsMenu={false}
               label="Limits to change"
               storageKey="kafka.quotas.review"
               columns={CHANGE_COLUMNS}
@@ -293,6 +304,7 @@ export function QuotasView() {
             {reviewed && reviewed.affected.length > 0 ? (
               <DataTable
                 variant="static"
+                columnsMenu={false}
                 label="Entities affected"
                 storageKey="kafka.quotas.affected"
                 columns={AFFECTED_COLUMNS}

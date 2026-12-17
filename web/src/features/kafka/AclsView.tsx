@@ -12,6 +12,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { StaleNotice } from './StaleNotice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -73,7 +74,15 @@ function aclColumns(
     {
       id: 'principal',
       header: 'Principal',
-      accessor: (acl) => acl.principal,
+      accessor: (acl) => (removing.has(key(acl)) ? `${acl.principal} (removing)` : acl.principal),
+      cell: (acl) =>
+        removing.has(key(acl)) ? (
+          <Text span size="sm" td="line-through">
+            {acl.principal} (removing)
+          </Text>
+        ) : (
+          acl.principal
+        ),
       kind: 'identifier',
       priority: 'essential',
     },
@@ -102,12 +111,17 @@ function aclColumns(
     {
       id: 'remove',
       header: 'Change',
-      // What the cell shows, so the column is wide enough for "Keep (removing)".
-      accessor: (acl) => (removing.has(key(acl)) ? 'Keep (removing)' : 'Remove'),
+      // What the cell shows, so the column is wide enough for "Undo".
+      accessor: (acl) => (removing.has(key(acl)) ? 'Undo' : 'Remove'),
       cell: (acl) =>
         removing.has(key(acl)) ? (
-          <Button size="compact-xs" variant="subtle" aria-label={`Keep ${words(acl)}`} onClick={() => onKeep(acl)}>
-            Keep (removing)
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            aria-label={`Undo removing ${words(acl)}`}
+            onClick={() => onKeep(acl)}
+          >
+            Undo
           </Button>
         ) : (
           <PermissionGate verdict={gate} what="removing an ACL">
@@ -249,6 +263,10 @@ export function AclsView() {
   const removing = useMemo(() => new Set(removes.map(key)), [removes]);
   const pending = adds.length + removes.length;
   const destructive = (reviewed?.losses.length ?? 0) > 0 || removes.length > 0;
+  const staged: StagedAcl[] = [
+    ...adds.map((acl) => ({ change: 'Adding' as const, acl })),
+    ...removes.map((acl) => ({ change: 'Removing' as const, acl })),
+  ];
   const change: AclChange = { add: adds, remove: removes };
   const filtered = Boolean(search.principal || search.resource);
 
@@ -409,15 +427,20 @@ export function AclsView() {
         hold
         tone={destructive ? 'danger' : 'default'}
         confirmLabel={`Apply ${pending} change${pending === 1 ? '' : 's'}`}
-        blocked={
-          applyAcls.error?.status === 412
-            ? 'The ACLs changed since this review. Close it and review the changes again.'
-            : undefined
-        }
+        blocked={applyAcls.error?.status === 412 ? 'Review again to apply: the ACLs changed.' : undefined}
         pending={applyAcls.isPending}
         onConfirm={run}
         consequence={
           <Stack gap="sm">
+            {applyAcls.error?.status === 412 ? (
+              <StaleNotice
+                what="The ACLs"
+                onReviewAgain={() => {
+                  applyAcls.reset();
+                  previewAcls.mutate(change, { onSuccess: setReviewed });
+                }}
+              />
+            ) : null}
             {reviewed ? <Text size="sm">{aclCounts(reviewed)}</Text> : null}
             {reviewed && reviewed.losses.length > 0 ? (
               <Notice tone="warning" title="Access that would be lost">
@@ -435,9 +458,36 @@ export function AclsView() {
                 {n}
               </Notice>
             ))}
+            <DataTable
+              variant="static"
+              columnsMenu={false}
+              label="ACLs to change"
+              columns={STAGED_COLUMNS}
+              data={staged}
+              rowKey={(s) => `${s.change}/${key(s.acl)}`}
+              height={{ maxRows: 10 }}
+              empty={null}
+            />
+            {removes
+              .filter((a) => a.permission === 'deny')
+              .map((a) => (
+                <Notice key={key(a)} tone="warning" title="Removing a Deny grants access">
+                  {a.principal} may {a.operation.toUpperCase()} on {a.resourceType} {a.name} once this Deny is gone,
+                  unless another rule denies it.
+                </Notice>
+              ))}
+            {reviewed &&
+            reviewed.access.length > 0 &&
+            reviewed.access.every((e) => e.before.join() === e.after.join()) ? (
+              <Text size="sm">
+                Effective access does not change: another rule still grants what these ACLs did, so the table below
+                shows the same access before and after.
+              </Text>
+            ) : null}
             {reviewed && reviewed.access.length > 0 ? (
               <DataTable
                 variant="static"
+                columnsMenu={false}
                 label="Effective access before and after"
                 storageKey="kafka.acls.review"
                 columns={REVIEW_COLUMNS}
@@ -455,6 +505,48 @@ export function AclsView() {
     </Page>
   );
 }
+
+interface StagedAcl {
+  change: 'Adding' | 'Removing';
+  acl: Acl;
+}
+
+/** Every staged ACL in full, so a review names the rule and not only what it does to access. */
+const STAGED_COLUMNS: Column<StagedAcl>[] = [
+  { id: 'change', header: 'Change', accessor: (s) => s.change, kind: 'status', priority: 'essential' },
+  {
+    id: 'permission',
+    header: 'Permission',
+    accessor: (s) => permissionWord(s.acl),
+    kind: 'status',
+    priority: 'essential',
+  },
+  {
+    id: 'principal',
+    header: 'Principal',
+    accessor: (s) => s.acl.principal,
+    kind: 'identifier',
+    priority: 'essential',
+    wrap: true,
+  },
+  {
+    id: 'operation',
+    header: 'Operation',
+    accessor: (s) => s.acl.operation.toUpperCase(),
+    kind: 'status',
+    priority: 'essential',
+  },
+  {
+    id: 'resource',
+    header: 'Resource',
+    accessor: (s) => `${s.acl.resourceType} ${s.acl.name}`,
+    kind: 'identifier',
+    priority: 'essential',
+    wrap: true,
+  },
+  { id: 'pattern', header: 'Match', accessor: (s) => s.acl.pattern, kind: 'status', priority: 'high' },
+  { id: 'host', header: 'Host', accessor: (s) => s.acl.host, kind: 'code', priority: 'high' },
+];
 
 /** What a review changes, as counts: the one line every ACL review starts with. */
 function aclCounts(review: AclPreview): string {
