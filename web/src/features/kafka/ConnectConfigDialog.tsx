@@ -189,6 +189,7 @@ export function ConnectConfigDialog({
                   <PasswordInput
                     label={`Value of ${row.key || 'the setting'}`}
                     description={row.masked ? 'A secret: unchanged until you enter a new one.' : undefined}
+                    inputWrapperOrder={['label', 'input', 'description', 'error']}
                     autoComplete="new-password"
                     style={{ flex: 1 }}
                     {...form.getInputProps(`rows.${i}.value`)}

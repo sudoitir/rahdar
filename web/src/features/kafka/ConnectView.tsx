@@ -83,26 +83,13 @@ export function ConnectView() {
         title="Connectors"
         description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
       />
-      {unreachable ? (
-        <Notice
-          tone="warning"
-          title="The Connect cluster is not reachable"
-          action={
-            <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
-              Connection settings
-            </Link>
-          }
-        >
-          {data.reason ?? 'The Connect cluster did not answer.'} {lastSeenWords(data.lastSeenAt)} The connectors are not
-          listed because they could not be read, not because there are none.
-        </Notice>
-      ) : null}
       <Toolbar
         label="Connector filters"
         start={
           <>
             <Select
               label="State"
+              placeholder="Any state"
               size="xs"
               w="11rem"
               clearable
@@ -132,6 +119,20 @@ export function ConnectView() {
           ) : null
         }
       />
+      {unreachable ? (
+        <Notice
+          tone="warning"
+          title="The Connect cluster is not reachable"
+          action={
+            <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
+              Connection settings
+            </Link>
+          }
+        >
+          {data.reason ?? 'The Connect cluster did not answer.'} {lastSeenWords(data.lastSeenAt)} The connectors are not
+          listed because they could not be read, not because there are none.
+        </Notice>
+      ) : null}
       {data?.truncated ? (
         <Notice tone="warning" title="Not every connector is listed">
           Showing {data.shown} connectors. Filter by state or name to find the one you need.

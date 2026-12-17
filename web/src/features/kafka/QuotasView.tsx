@@ -114,7 +114,8 @@ export function QuotasView() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const search = useSearch({ strict: false }) as QuotasSearch;
   const navigate = useNavigate();
-  const quotas = useQuotas(clusterId, search);
+  // The kind is asked of the cluster; a name is matched here, because the API takes a name only with an exact kind.
+  const quotas = useQuotas(clusterId, { type: search.type });
   const preview = usePreviewQuota(clusterId);
   const apply = useApplyQuota(clusterId);
   const { can, loading } = useCan();
@@ -130,7 +131,8 @@ export function QuotasView() {
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
   const writeName = useDebouncedCallback((v: string) => write({ name: v || undefined }), 250);
 
-  const rows = quotas.data?.items ?? [];
+  const needle = (search.name ?? '').trim().toLowerCase();
+  const rows = (quotas.data?.items ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
   const filtered = Boolean(search.type || search.name);
   const columns = useMemo(() => quotaColumns(gate, (quota) => setEditing({ quota })), [gate]);
 
@@ -191,6 +193,7 @@ export function QuotasView() {
           <>
             <Select
               label="Applies to"
+              placeholder="Any kind"
               size="xs"
               w="11rem"
               clearable

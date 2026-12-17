@@ -94,6 +94,7 @@ export function ConfirmDialog({
           loading={pending}
           disabled={Boolean(blocked)}
           describedBy={blocked ? reasonId : undefined}
+          tone={tone}
           onConfirm={onConfirm}
         />
         <DialogActions>{cancel}</DialogActions>

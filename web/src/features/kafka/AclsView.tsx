@@ -102,7 +102,8 @@ function aclColumns(
     {
       id: 'remove',
       header: 'Change',
-      accessor: (acl) => (removing.has(key(acl)) ? 'Removing' : ''),
+      // What the cell shows, so the column is wide enough for "Keep (removing)".
+      accessor: (acl) => (removing.has(key(acl)) ? 'Keep (removing)' : 'Remove'),
       cell: (acl) =>
         removing.has(key(acl)) ? (
           <Button size="compact-xs" variant="subtle" aria-label={`Keep ${words(acl)}`} onClick={() => onKeep(acl)}>
@@ -404,6 +405,7 @@ export function AclsView() {
         opened={reviewed !== null}
         onClose={close}
         title={`Apply ${pending} ACL change${pending === 1 ? '' : 's'}`}
+        size="lg"
         hold
         tone={destructive ? 'danger' : 'default'}
         confirmLabel={`Apply ${pending} change${pending === 1 ? '' : 's'}`}
@@ -432,21 +434,32 @@ export function AclsView() {
                 {n}
               </Notice>
             ))}
-            <DataTable
-              variant="static"
-              label="Effective access before and after"
-              storageKey="kafka.acls.review"
-              columns={REVIEW_COLUMNS}
-              data={reviewed?.access ?? []}
-              rowKey={(e) => `${e.principal}/${e.resourceType}/${e.resource}`}
-              height={{ maxRows: 10 }}
-              empty={null}
-            />
+            {reviewed && reviewed.access.length > 0 ? (
+              <DataTable
+                variant="static"
+                label="Effective access before and after"
+                storageKey="kafka.acls.review"
+                columns={REVIEW_COLUMNS}
+                data={reviewed.access}
+                rowKey={(e) => `${e.principal}/${e.resourceType}/${e.resource}`}
+                height={{ maxRows: 10 }}
+                empty={null}
+              />
+            ) : (
+              <Text size="sm">{reviewed ? noAccessChange(reviewed) : null}</Text>
+            )}
           </Stack>
         }
       />
     </Page>
   );
+}
+
+/** What a review with no effective-access rows says: the count of ACLs it adds and removes. */
+function noAccessChange(review: AclPreview): string {
+  const adds = review.added === 1 ? '1 ACL' : `${review.added} ACLs`;
+  const removes = review.removed === 1 ? '1 ACL' : `${review.removed} ACLs`;
+  return `Adds ${adds} and removes ${removes}. The review lists no change in effective access.`;
 }
 
 const REVIEW_COLUMNS: Column<AclPreview['access'][number]>[] = [

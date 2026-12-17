@@ -4,11 +4,12 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { ConnectorRow, ConnectorTask } from './connectApi.ts';
-import { firstLine, stateTone, stateWord, tasksWords } from './connectWords.ts';
+import { firstLine, shownState, stateWord, tasksWords } from './connectWords.ts';
 
-export const StateBadge = ({ state }: Readonly<{ state: string }>) => (
-  <StatusBadge tone={stateTone(state)}>{stateWord(state)}</StatusBadge>
-);
+export const StateBadge = ({ state, tasksFailed = 0 }: Readonly<{ state: string; tasksFailed?: number }>) => {
+  const { word, tone } = shownState({ state, tasksFailed });
+  return <StatusBadge tone={tone}>{word}</StatusBadge>;
+};
 
 /** The connector list's columns: failed ones first as the server orders them, each with its state and error in words. */
 export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
@@ -28,13 +29,13 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
     {
       id: 'state',
       header: 'State',
-      accessor: (c) => stateWord(c.state),
-      cell: (c) => <StateBadge state={c.state} />,
+      accessor: (c) => shownState(c).word,
+      cell: (c) => <StateBadge state={c.state} tasksFailed={c.tasksFailed} />,
       kind: 'status',
       badge: true,
       priority: 'essential',
     },
-    { id: 'tasks', header: 'Tasks', accessor: tasksWords, kind: 'text', priority: 'essential' },
+    { id: 'tasks', header: 'Tasks', accessor: tasksWords, kind: 'text', priority: 'essential', min: 24 },
     {
       id: 'error',
       header: 'Error',

@@ -33,3 +33,15 @@ export function tasksWords(c: Pick<ConnectorRow, 'tasksTotal' | 'tasksRunning' |
 
 /** The first line of a worker's error, which is a stack trace's headline. */
 export const firstLine = (text: string | null | undefined): string => (text ? (text.split('\n')[0] ?? text) : '');
+
+/**
+ * What a connector's state reads as in a list: Connect calls a connector whose task failed running, which tells an
+ * operator the wrong thing, so a running connector with a failed task says so.
+ */
+export function shownState(c: Pick<ConnectorRow, 'state' | 'tasksFailed'>): {
+  word: string;
+  tone: ReturnType<typeof stateTone>;
+} {
+  if (stateKey(c.state) === 'RUNNING' && c.tasksFailed > 0) return { word: 'Task failed', tone: 'danger' };
+  return { word: stateWord(c.state), tone: stateTone(c.state) };
+}

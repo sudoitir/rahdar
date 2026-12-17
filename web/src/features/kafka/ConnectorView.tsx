@@ -125,14 +125,17 @@ export function ConnectorView() {
     body = (
       <Stack gap="lg">
         {c.error ? (
-          <Notice tone="warning" title={`${name} has failed`}>
+          <Notice
+            tone="warning"
+            title={stateKey(c.state) === 'FAILED' ? `${name} has failed` : `${name} has a failed task`}
+          >
             {c.error.split('\n')[0]}
           </Notice>
         ) : null}
         <DescriptionList
           label="Connector"
           items={[
-            { term: 'State', value: <StateBadge state={c.state} /> },
+            { term: 'State', value: <StateBadge state={c.state} tasksFailed={c.tasksFailed} /> },
             { term: 'Type', value: c.type.toLowerCase() },
             { term: 'Class', value: c.plugin },
             { term: 'Worker', value: c.worker ?? 'Not assigned' },
