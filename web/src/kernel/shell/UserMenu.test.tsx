@@ -75,4 +75,14 @@ describe('UserMenu', () => {
 
     expect(item('Administration')).toBeNull();
   });
+
+  it('keeps the design system out of the menu: the palette and its address still reach it', async () => {
+    const user = userEvent.setup();
+    renderAppAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'User menu' }));
+    await screen.findByRole('menuitem', { name: 'Account', hidden: true });
+
+    expect(item('Design system')).toBeNull();
+  });
 });

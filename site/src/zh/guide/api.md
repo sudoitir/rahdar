@@ -6,7 +6,7 @@ description: "Rahdar REST API 如何做版本管理，破坏性变更和弃用�
 
 # REST API {#the-rest-api}
 
-Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI 文档位于 `/v3/api-docs`，每个发布版本也会附带一份，因此可以按你所连接的版本生成客户端。文档中的 `info.version` 就是提供该文档的 Rahdar 版本。
+Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI 文档位于 `/v3/api-docs`，每个发布版本也会附带一份，因此可以按你所连接的版本生成客户端。文档中的 `info.version` 就是提供该文档的 Rahdar 版本。Swagger UI 默认关闭；设置 `RAHDAR_SWAGGER_UI_ENABLED=true` 后可在 `/swagger-ui.html` 访问。
 
 ## 版本管理 {#versioning}
 
