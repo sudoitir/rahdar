@@ -67,8 +67,10 @@ function entityOf(v: Values): QuotaPart[] {
 
 /** What a limit field says under it: what it is now. */
 function limitHint(k: (typeof QUOTA_KEYS)[number], quota: Quota | null): string {
-  const now = quota && k.key in quota.limits ? `Now ${limitWords(k.key, quota.limits[k.key])}. ` : '';
-  return `${now}In ${isByteRate(k.key) ? 'the unit chosen beside it' : k.unit}.`;
+  const set = quota && k.key in quota.limits;
+  const now = set ? `Now ${limitWords(k.key, quota.limits[k.key])}. ` : '';
+  const unit = isByteRate(k.key) ? 'In the unit chosen beside it.' : `In ${k.unit}.`;
+  return `${now}${unit}${set ? ' Empty the field to remove it.' : ''}`;
 }
 
 const NUMBER = /^\d+(\.\d+)?$/;
@@ -244,11 +246,6 @@ export function QuotaEditDialog({
                   />
                 ) : null}
               </Group>
-              {quota && k.key in quota.limits ? (
-                <Text size="xs" c="dimmed">
-                  Empty the field to remove this limit.
-                </Text>
-              ) : null}
             </Stack>
           ))}
           {error && Object.keys(serverErrors(error)).length === 0 ? (

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { Notice } from '../../ui/Notice.tsx';
 import type { ApiError } from '../../kernel/api/request.ts';
 
@@ -30,10 +32,17 @@ export function ChangeFailure({
   nothingRan = true,
 }: Readonly<{ error: ApiError; sentTo: Refuser; nothingRan?: boolean }>) {
   const who = refusedBy(error, sentTo);
+  const ref = useRef<HTMLDivElement>(null);
+  // The dialog scrolls to its hold: a refusal that arrives above it is brought into view.
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
   return (
-    <Notice tone="danger" title={`${who} did not apply the change`}>
-      {error.message}
-      {nothingRan ? ' Nothing was changed. Review again before trying it.' : ''}
-    </Notice>
+    <div ref={ref}>
+      <Notice tone="danger" title={`${who} did not apply the change`}>
+        {error.message}
+        {nothingRan ? ' Nothing was changed. Review again before trying it.' : ''}
+      </Notice>
+    </div>
   );
 }

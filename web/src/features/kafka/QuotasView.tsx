@@ -104,6 +104,7 @@ const affectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPr
   {
     id: 'from',
     header: 'Comes from',
+    min: 12,
     accessor: (a) => a.from ?? '',
     kind: 'text',
     priority: 'essential',
