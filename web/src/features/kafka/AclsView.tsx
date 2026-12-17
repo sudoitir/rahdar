@@ -668,9 +668,10 @@ interface StagedAcl {
 const STAGED_COLUMNS: Column<StagedAcl>[] = [
   { id: 'change', header: 'Change', accessor: (s) => s.change, kind: 'text', priority: 'essential', wrap: true },
   {
-    id: 'permission',
-    header: 'Permission',
-    accessor: (s) => permissionWord(s.acl),
+    id: 'access',
+    header: 'Access',
+    // The verdict and the operation read as one: "Allow DESCRIBE", "Deny WRITE".
+    accessor: (s) => `${permissionWord(s.acl)} ${s.acl.operation.toUpperCase()}`,
     kind: 'text',
     priority: 'essential',
     wrap: true,
@@ -679,14 +680,6 @@ const STAGED_COLUMNS: Column<StagedAcl>[] = [
     id: 'principal',
     header: 'Principal',
     accessor: (s) => s.acl.principal,
-    kind: 'text',
-    priority: 'essential',
-    wrap: true,
-  },
-  {
-    id: 'operation',
-    header: 'Operation',
-    accessor: (s) => s.acl.operation.toUpperCase(),
     kind: 'text',
     priority: 'essential',
     wrap: true,

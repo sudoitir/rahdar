@@ -77,7 +77,7 @@ const changeColumns = (unitOf: (key: string) => string | null): Column<QuotaPrev
   },
 ];
 
-const affectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPreview['affected'][number]>[] => [
+const baseAffectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPreview['affected'][number]>[] => [
   {
     id: 'label',
     header: 'Entity',
@@ -86,7 +86,6 @@ const affectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPr
     priority: 'essential',
     wrap: true,
   },
-  { id: 'key', header: 'Limit', accessor: (a) => keyLabel(a.key), kind: 'text', priority: 'essential', wrap: true },
   {
     id: 'before',
     header: 'Before',
@@ -111,6 +110,25 @@ const affectedColumns = (unitOf: (key: string) => string | null): Column<QuotaPr
     wrap: true,
   },
 ];
+
+/** The affected entities, with the limit named only when the change touches more than one: with one, the line above says it. */
+function affectedColumns(
+  unitOf: (key: string) => string | null,
+  showLimit: boolean,
+): Column<QuotaPreview['affected'][number]>[] {
+  const columns = baseAffectedColumns(unitOf);
+  if (showLimit) {
+    columns.splice(1, 0, {
+      id: 'key',
+      header: 'Limit',
+      accessor: (a) => keyLabel(a.key),
+      kind: 'text',
+      priority: 'essential',
+      wrap: true,
+    });
+  }
+  return columns;
+}
 
 function applyBlocked(stale: boolean, invalid: boolean, failed: boolean): string | undefined {
   if (failed) return 'The change did not run, so it is disarmed until it is reviewed again.';
@@ -193,7 +211,8 @@ export function QuotasView() {
     return (key: string) => units.get(key) ?? null;
   }, [rows]);
   const reviewChangeColumns = useMemo(() => changeColumns(unitOf), [unitOf]);
-  const reviewAffectedColumns = useMemo(() => affectedColumns(unitOf), [unitOf]);
+  const manyLimits = new Set(reviewed?.affected.map((a) => a.key)).size > 1;
+  const reviewAffectedColumns = useMemo(() => affectedColumns(unitOf, manyLimits), [unitOf, manyLimits]);
   const columns = useMemo(
     () => quotaColumns(gate, (quota) => setEditing({ quota }), waiting, rows),
     [gate, waiting, rows],

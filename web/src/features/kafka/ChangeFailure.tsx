@@ -35,7 +35,7 @@ export function ChangeFailure({
   const ref = useRef<HTMLDivElement>(null);
   // The dialog scrolls to its hold: a refusal that arrives above it is brought into view.
   useEffect(() => {
-    ref.current?.scrollIntoView?.({ block: 'nearest' });
+    ref.current?.scrollIntoView?.({ block: 'center' });
   }, [error]);
   return (
     <div ref={ref}>
