@@ -195,4 +195,97 @@ class EndpointPolicyTest {
         assertThatThrownBy(() -> EndpointPolicy.requireHostPatterns("a b"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void aBlankOrMissingEndpointIsNothingToCheck() {
+        assertThat(policy(DEFAULT, LITERAL).inspect(null)).isEmpty();
+        assertThat(policy(DEFAULT, LITERAL).inspect("   ")).isEmpty();
+    }
+
+    @Test
+    void requireLetsAnAllowedEndpointThroughAndAtConnectRefusesAnAddressItCanPlace() {
+        assertThatCode(() -> policy(DEFAULT, LITERAL).require("jolokiaUrl", "http://10.0.0.1:8161/"))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> policy(DEFAULT, LITERAL).requireAtConnect("advertised", "tcp://169.254.169.254:1"))
+                .isInstanceOfSatisfying(EndpointRefusedException.class, e -> {
+                    assertThat(e.field()).isEqualTo("advertised");
+                    assertThat(e.rule()).isEqualTo("link-local");
+                });
+    }
+
+    @Test
+    void aBareCompositeAndItsSpacedMembersAreEachChecked() {
+        assertThat(EndpointPolicy.hostsOf("(tcp://a:1, tcp://b:2)")).containsExactly("a", "b");
+        assertThat(EndpointPolicy.hostsOf("failover:(tcp://a:1,b:2)?randomize=false"))
+                .containsExactly("a", "b");
+        assertThat(EndpointPolicy.hostsOf(" my_broker:61616 ")).containsExactly("my_broker");
+        assertThat(EndpointPolicy.hostsOf("tcp://[2001:db8::1]:61616")).containsExactly("2001:db8::1");
+    }
+
+    @Test
+    void aCompositeWithAMemberThatHasNoHostIsUnparseable() {
+        assertThat(policy(DEFAULT, LITERAL).inspect("failover:(tcp://10.0.0.1:1,tcp://:2)"))
+                .hasValueSatisfying(refusal -> {
+                    assertThat(refusal.rule()).isEqualTo("unparseable");
+                    assertThat(refusal.host()).isNull();
+                    assertThat(refusal.reason()).contains("cannot read");
+                });
+    }
+
+    @Test
+    void anIpv4MappedAddressIsJudgedAsItsIpv4FormAndAnotherMappedFormIsNot() {
+        Rules deny = new Rules(List.of("10.9.0.0/16"), List.of(), List.of());
+        assertThat(policy(deny, LITERAL).inspect("[::ffff:10.9.1.1]:9092"))
+                .hasValueSatisfying(refusal -> assertThat(refusal.rule()).isEqualTo("denied-range"));
+        // ::1 is not mapped, and is neither link-local nor unspecified.
+        assertThat(policy(DEFAULT, LITERAL).inspect("[::1]:9092")).isEmpty();
+    }
+
+    @Test
+    void aDeniedRangeMayBeWrittenInMappedIpv6FormAndABareAddressIsAHostRange() {
+        Rules mapped = new Rules(List.of("::ffff:10.9.0.0/112"), List.of(), List.of());
+        assertThat(policy(mapped, LITERAL).inspect("10.9.4.1:9092")).isPresent();
+        assertThat(policy(mapped, LITERAL).inspect("10.10.4.1:9092")).isEmpty();
+
+        Rules single = new Rules(List.of("10.0.0.5"), List.of(), List.of());
+        assertThat(policy(single, LITERAL).inspect("10.0.0.5:9092")).isPresent();
+        assertThat(policy(single, LITERAL).inspect("10.0.0.6:9092")).isEmpty();
+    }
+
+    @Test
+    void aMalformedRangeInTheSettingsIsRejectedWhenItIsUsed() {
+        Rules broken = new Rules(List.of("10.0.0.0/abc"), List.of(), List.of());
+        assertThatThrownBy(() -> policy(broken, LITERAL).inspect("10.0.0.1:9092"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not an address range");
+        assertThatThrownBy(() -> EndpointPolicy.requireRanges("10.0.0.0/-1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("out of range");
+        assertThatThrownBy(() -> EndpointPolicy.requireRanges("::ffff:10.0.0.0/64"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("out of range");
+        assertThatThrownBy(() -> EndpointPolicy.requireRanges("no such host!/8"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not an address range");
+    }
+
+    @Test
+    void anUnspecifiedAddressIsAllowedByARangeThatCoversItAndAnIpv6LinkLocalByItsOwn() {
+        Rules allow = new Rules(List.of(), List.of("0.0.0.0/32", "fe80::/10"), List.of());
+        assertThat(policy(allow, LITERAL).inspect("ssl://0.0.0.0:61617")).isEmpty();
+        assertThat(policy(allow, LITERAL).inspect("tcp://[fe80::1]:61616")).isEmpty();
+        assertThat(policy(allow, LITERAL).inspect("[::]:9092")).isPresent();
+    }
+
+    @Test
+    void aNameResolvingToSeveralAddressesIsRefusedForTheFirstOneThatIsRefused() {
+        Resolver both = host -> List.of(InetAddress.getByName("10.0.0.5"), InetAddress.getByName("0.0.0.0"));
+
+        assertThat(policy(DEFAULT, both).inspect("tcp://multi.example.org:61616"))
+                .hasValueSatisfying(refusal -> {
+                    assertThat(refusal.rule()).isEqualTo("unspecified");
+                    assertThat(refusal.address()).isEqualTo("0.0.0.0");
+                    assertThat(refusal.reason()).contains("unspecified");
+                });
+    }
 }

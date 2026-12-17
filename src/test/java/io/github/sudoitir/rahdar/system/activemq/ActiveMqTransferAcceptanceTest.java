@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrowsePage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFacts;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceFinding;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.AcceptanceInput;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance.BatchVerdict;
@@ -18,6 +19,7 @@ import io.github.sudoitir.rahdar.platform.clusters.NodeLoads.NodeLoad;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -176,5 +178,105 @@ class ActiveMqTransferAcceptanceTest {
 
         assertThat(facts.persistentSize()).isNull();
         assertThat(facts.persistentSizeIsEstimate()).isFalse();
+    }
+
+    @Test
+    void theAcceptanceAnswersForClassicAndAFacetOfTheFactsIsFixed() {
+        assertThat(acceptance.system()).isEqualTo(ActiveMqModule.SYSTEM);
+        var target = facts(100 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+        assertThat(target.filterCountLimit()).isEqualTo(ActiveMqTransferAcceptance.FILTER_COUNT_LIMIT);
+    }
+
+    @Test
+    void aDepthThatCannotBeReadIsUnknownAndNeverGuessed() {
+        Mockito.when(messages.count(CLUSTER, NODE, "orders", null)).thenThrow(new IllegalStateException("down"));
+
+        var facts = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+
+        assertThat(facts.messageCount()).isNull();
+        assertThat(facts.persistentSize()).isNull();
+        assertThat(facts.persistentSizeIsEstimate()).isFalse();
+    }
+
+    @Test
+    void aSampleThatIsEmptyOrCannotBeBrowsedGivesNoSizeEstimate() {
+        Mockito.when(messages.count(CLUSTER, NODE, "orders", null)).thenReturn(50L);
+        Mockito.when(messages.browse(CLUSTER, NODE, "orders", 1, ActiveMqTransferAcceptance.SAMPLE, null))
+                .thenReturn(new BrowsePage(List.of(), 50L));
+        var empty = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+        assertThat(empty.messageCount()).isEqualTo(50L);
+        assertThat(empty.persistentSize()).isNull();
+
+        Mockito.when(messages.browse(CLUSTER, NODE, "orders", 1, ActiveMqTransferAcceptance.SAMPLE, null))
+                .thenThrow(new IllegalStateException("browse failed"));
+        var failed = (ActiveMqTransferAcceptance.Facts) acceptance.read(CLUSTER, NODE, QUEUE);
+        assertThat(failed.messageCount()).isEqualTo(50L);
+        assertThat(failed.persistentSize()).isNull();
+    }
+
+    @Test
+    void factsOfAnotherKindAreUnknownLoad() {
+        var other = Mockito.mock(AcceptanceFacts.class);
+
+        assertThat(codes(acceptance.evaluate(other, input(MB), "orders", "orders"), FindingKind.UNKNOWN))
+                .containsExactly("load-unknown");
+    }
+
+    @Test
+    void aStoreWithNoLimitIsUnknownAndNoFractionIsMadeOfAZeroLimit() {
+        var noLimit = new ActiveMqTransferAcceptance.Facts(
+                1L, null, Optional.of(5.0), Optional.of(0.0), Optional.empty(), Optional.empty());
+
+        assertThat(ActiveMqTransferAcceptance.Facts.fraction(Optional.of(5.0), Optional.of(0.0)))
+                .isEmpty();
+        assertThat(ActiveMqTransferAcceptance.Facts.fraction(Optional.of(5.0), Optional.of(10.0)))
+                .contains(0.5);
+        assertThat(codes(acceptance.evaluate(noLimit, input(MB), "orders", "orders"), FindingKind.UNKNOWN))
+                .contains("store-unknown", "memory-unknown");
+    }
+
+    @Test
+    void aSelectionThatFitsButPushesTheStorePastTheThresholdWarns() {
+        var target = facts(700 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        List<AcceptanceFinding> findings = acceptance.evaluate(target, input(150 * MB), "orders", "orders");
+
+        assertThat(codes(findings, FindingKind.REFUSE)).isEmpty();
+        assertThat(codes(findings, FindingKind.WARN)).contains("store-tight");
+    }
+
+    @Test
+    void aSelectionOfUnknownSizeLeavesTheStoreRoomUnknown() {
+        var target = facts(100 * MB, 1000 * MB, 100 * MB, 1000 * MB);
+
+        assertThat(codes(acceptance.evaluate(target, input(null), "orders", "orders"), FindingKind.UNKNOWN))
+                .containsExactly("capacity-unknown");
+    }
+
+    @Test
+    void aBatchThatWouldPushTheStorePastTheThresholdMakesTheRunWait() {
+        BatchVerdict verdict =
+                acceptance.batch(facts(700 * MB, 1000 * MB, 100 * MB, 1000 * MB), 150 * MB, 80, "orders", "orders");
+
+        assertThat(verdict.proceed()).isFalse();
+        assertThat(verdict.waitReason()).contains("store").contains("80%");
+    }
+
+    @Test
+    void aBatchWaitsWhileTheMemoryIsAtTheThreshold() {
+        BatchVerdict verdict =
+                acceptance.batch(facts(100 * MB, 1000 * MB, 900 * MB, 1000 * MB), MB, 80, "orders", "orders");
+
+        assertThat(verdict.proceed()).isFalse();
+        assertThat(verdict.refusal()).isNull();
+        assertThat(verdict.waitReason()).contains("memory").contains("90%");
+    }
+
+    @Test
+    void aBatchProceedsOnFactsOfAnotherKind() {
+        var other = Mockito.mock(AcceptanceFacts.class);
+
+        assertThat(acceptance.batch(other, MB, 80, "orders", "orders").proceed())
+                .isTrue();
     }
 }
