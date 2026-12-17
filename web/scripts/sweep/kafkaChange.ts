@@ -524,6 +524,7 @@ const PAUSED_SCENES: Scene[] = [
   {
     id: 'resume-partial-stub',
     act: async (page) => {
+      // Connect after the resume: the connector runs again, its one task failed. The page reads that, and so does the result.
       const tasks = [
         {
           id: 0,
@@ -532,6 +533,20 @@ const PAUSED_SCENES: Scene[] = [
           trace: 'org.apache.kafka.connect.errors.ConnectException: Hostname resolution failed for source-db',
         },
       ];
+      // Models Connect: paused until the resume is sent, then running with the task failed.
+      let resumed = false;
+      await page.route(
+        (url) => /\/connect\/connectors\/qa-hostname-paused$/.test(url.pathname),
+        async (route) => {
+          if (route.request().method() !== 'GET' || !resumed) return route.fallback();
+          const response = await route.fetch();
+          const body = (await response.json()) as Record<string, unknown>;
+          return route.fulfill({
+            response,
+            json: { ...body, state: 'RUNNING', tasksTotal: 1, tasksRunning: 0, tasksFailed: 1, tasks },
+          });
+        },
+      );
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
         action: 'resume',
         connector: 'qa-hostname-paused',
@@ -539,6 +554,14 @@ const PAUSED_SCENES: Scene[] = [
         notes: ['Task 0 is still failed: Hostname resolution failed for source-db.'],
         result: { name: 'qa-hostname-paused', tasks },
       });
+      // Registered after the stub, so it runs first: it notes the resume was sent, then lets the stub answer.
+      await page.route(
+        (url) => /\/connect\/connectors\/[^/]+:apply$/.test(url.pathname),
+        async (route) => {
+          resumed = true;
+          return route.fallback();
+        },
+      );
       await control('Resume', 'Resume connector qa-hostname-paused')(page);
       await holdConfirm(page, 'Resume connector qa-hostname-paused');
       await page.waitForTimeout(600);
