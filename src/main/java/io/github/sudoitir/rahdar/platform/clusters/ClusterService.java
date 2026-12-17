@@ -890,6 +890,13 @@ public class ClusterService {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         requireCluster(clusterId);
         BrokerNodeEntity node = requireNode(clusterId, nodeId);
+        // Typed by an operator: refused before anything is contacted or saved, an unresolvable name included.
+        if (request.hasJolokiaUrl()) {
+            endpointPolicy.require("jolokiaUrl", request.jolokiaUrl());
+        }
+        if (request.hasCoreUrl()) {
+            endpointPolicy.require("coreUrl", request.coreUrl());
+        }
         if (request.hasJolokiaUrl() && nodes.existsManagementUrlElsewhere(clusterId, request.jolokiaUrl(), nodeId)) {
             throw new ConflictException(
                     ClustersProblems.DUPLICATE_NODE_URL,
