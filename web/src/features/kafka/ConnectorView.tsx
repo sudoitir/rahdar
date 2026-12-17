@@ -20,7 +20,8 @@ import { Section } from '../../ui/Section.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { ConnectConfigDialog } from './ConnectConfigDialog.tsx';
 import { ConnectReview } from './ConnectReview.tsx';
-import { StateBadge, TASK_COLUMNS } from './connectColumns.tsx';
+import { TASK_COLUMNS } from './connectColumns.tsx';
+import { StateBadge } from './StateBadge.tsx';
 import { errorWords, stateKey, tasksWords } from './connectWords.ts';
 import { useConnector, type ConnectorOp, type ConnectorSetting } from './connectApi.ts';
 

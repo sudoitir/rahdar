@@ -10,7 +10,7 @@
  * never changes what the next one reads. A state a live stack cannot hold (a Connect worker that does not answer, a
  * broker with no quota API) is the API's own answer put in place of the live one, and the id says so.
  */
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import type { RouteSpec, Scene } from './routes.ts';
 import { dialogOf, held, holdConfirm, NO_MATCH, press, settle, stubCall } from './kafka.ts';
@@ -34,9 +34,18 @@ async function patchGet(page: Page, path: RegExp, patch: (body: Record<string, u
 }
 
 /** The cluster's ledger with these features not available, each with its reason and the way to turn it on. */
+/** A ledger entry's remedy, as the API gives it. */
+interface Remedy {
+  kind: 'VERSION' | 'CONFIGURATION';
+  text: string;
+  snippet?: string;
+  mediaType?: string;
+  targetVersion?: string;
+}
+
 async function withUnavailable(
   page: Page,
-  features: { id: string; label: string; reason: string; remedy: string | null }[],
+  features: { id: string; label: string; reason: string; remedy: Remedy | null }[],
 ) {
   await patchGet(page, new RegExp(`^/api/v1/clusters/${clusterIdOf(page)}$`), (body) => {
     const ledger = body.features as { entries: Record<string, unknown>[] };
@@ -63,43 +72,57 @@ async function withUnavailable(
   });
 }
 
+const QUOTA_REASON = 'Needs Apache Kafka 2.6 or later: the brokers do not serve the client quota APIs.';
+const QUOTA_REMEDY: Remedy = {
+  kind: 'VERSION',
+  text: 'Upgrade the brokers to Apache Kafka 2.6 or later.',
+  targetVersion: '2.6',
+};
 const QUOTAS_OFF = [
-  {
-    id: 'kafka.quotas',
-    label: 'Client quotas',
-    reason: 'This broker does not serve the client quota APIs (DescribeClientQuotas, AlterClientQuotas).',
-    remedy: 'Upgrade the brokers to Apache Kafka 2.6 or later.',
-  },
-  {
-    id: 'kafka.quotas.manage',
-    label: 'Change client quotas',
-    reason: 'This broker does not serve the client quota APIs (DescribeClientQuotas, AlterClientQuotas).',
-    remedy: 'Upgrade the brokers to Apache Kafka 2.6 or later.',
-  },
+  { id: 'kafka.quotas', label: 'Client quotas', reason: QUOTA_REASON, remedy: QUOTA_REMEDY },
+  { id: 'kafka.quotas.manage', label: 'Change client quotas', reason: QUOTA_REASON, remedy: QUOTA_REMEDY },
 ];
+const CONNECT_REASON = 'No Kafka Connect endpoint is registered for this cluster.';
 const CONNECT_OFF = [
-  {
-    id: 'kafka.connectors',
-    label: 'Kafka Connect connectors',
-    reason: 'No Kafka Connect endpoint is registered for this cluster.',
-    remedy: 'Add the URL of a Connect worker in the cluster connection settings.',
-  },
-  {
-    id: 'kafka.connectors.manage',
-    label: 'Change Kafka Connect connectors',
-    reason: 'No Kafka Connect endpoint is registered for this cluster.',
-    remedy: 'Add the URL of a Connect worker in the cluster connection settings.',
-  },
+  { id: 'kafka.connectors', label: 'Kafka Connect', reason: CONNECT_REASON, remedy: null },
+  { id: 'kafka.connectors.manage', label: 'Change Kafka Connect connectors', reason: CONNECT_REASON, remedy: null },
 ];
 const AUTHORIZER_OFF = [
   {
     id: 'kafka.acls',
-    label: 'Access rules (ACLs)',
+    label: 'ACLs',
     reason: 'The cluster runs without an authorizer.',
-    remedy:
-      'Set authorizer.class.name on the brokers, for example org.apache.kafka.metadata.authorizer.StandardAuthorizer.',
+    remedy: {
+      kind: 'CONFIGURATION',
+      text: 'Set authorizer.class.name on every broker and restart them.',
+      snippet: 'authorizer.class.name=org.apache.kafka.metadata.authorizer.StandardAuthorizer',
+      mediaType: 'text/plain',
+    } as Remedy,
   },
 ];
+
+/**
+ * Every row of a review table in the open dialog keeps the height of a row. A table squeezed into a box of its own, as at
+ * 200% zoom, loses its rows while the hold below stays armed, and that is a defect, not a capture.
+ */
+async function rowsVisible(page: Page) {
+  const rows = dialogOf(page).locator('tbody tr');
+  const count = await rows.count();
+  for (let i = 0; i < count; i += 1) {
+    const box = await rows.nth(i).boundingBox();
+    if (!box || box.height < 20) throw new Error(`review row ${i + 1} of ${count} has no room: ${JSON.stringify(box)}`);
+  }
+}
+
+/** A request left unanswered on purpose: the control that sent it is busy. */
+async function hang(page: Page, path: RegExp) {
+  await page.route(
+    (url) => path.test(url.pathname),
+    (route) => (route.request().method() === 'POST' ? undefined : route.fallback()),
+  );
+}
+
+const FAILED = { type: 'about:blank', title: 'Failed', status: 500, detail: 'The broker refused the change.' };
 
 const STALE = { type: 'about:blank', title: 'Stale', status: 412, detail: 'The quotas changed since this review.' };
 
@@ -116,6 +139,7 @@ async function reviewQuota(page: Page, quota: string, limit: string, value: stri
   await press(page, 'Review change');
   await dialogOf(page).getByRole('button', { name: 'Apply the change' }).waitFor();
   await page.waitForTimeout(800);
+  await rowsVisible(page);
 }
 
 const QUOTA_SCENES: Scene[] = [
@@ -165,6 +189,57 @@ const QUOTA_SCENES: Scene[] = [
       await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
       await holdConfirm(page, 'Apply the change');
       await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'apply-busy',
+    loading: true,
+    act: async (page) => {
+      await hang(page, /\/kafka\/quotas:apply$/);
+      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await holdConfirm(page, 'Apply the change');
+    },
+  },
+  {
+    id: 'apply-succeeded-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 200, {
+        entity: [{ type: 'user', name: 'app' }],
+        label: 'user app',
+        limits: { producer_byte_rate: 524288, consumer_byte_rate: 2097152 },
+      });
+      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await holdConfirm(page, 'Apply the change');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'apply-failed-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/quotas:apply$/, 500, FAILED);
+      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await holdConfirm(page, 'Apply the change');
+      await page.waitForTimeout(500);
+    },
+    expectedStatus: [500],
+  },
+  {
+    id: 'hold-focus',
+    act: async (page) => {
+      await reviewQuota(page, 'user app', 'Producer byte rate', '524288');
+      await page.keyboard.press('Shift+Tab');
+      await expect(dialogOf(page).getByRole('button', { name: 'Apply the change' })).toBeFocused();
+    },
+  },
+  {
+    id: 'escape-returns-focus',
+    act: async (page) => {
+      const trigger = quotaButton(page, 'user app');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await dialogOf(page).waitFor();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
     },
   },
   {
@@ -238,6 +313,7 @@ const control =
     await press(page, button);
     await dialogOf(page).getByRole('button', { name: review }).waitFor();
     await page.waitForTimeout(800);
+    await rowsVisible(page);
   };
 
 const CONNECTOR_SCENES: Scene[] = [
@@ -274,6 +350,53 @@ const CONNECTOR_SCENES: Scene[] = [
     },
   },
   {
+    id: 'pause-busy',
+    loading: true,
+    act: async (page) => {
+      await hang(page, /\/connect\/connectors\/[^/]+:apply$/);
+      await control('Pause', 'Pause connector qa-orders-sink')(page);
+      await holdConfirm(page, 'Pause connector qa-orders-sink');
+    },
+  },
+  {
+    id: 'restart-succeeded-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {});
+      await control('Restart', 'Restart connector qa-orders-sink')(page);
+      await holdConfirm(page, 'Restart connector qa-orders-sink');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'restart-failed-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 500, FAILED);
+      await control('Restart', 'Restart connector qa-orders-sink')(page);
+      await holdConfirm(page, 'Restart connector qa-orders-sink');
+      await page.waitForTimeout(500);
+    },
+    expectedStatus: [500],
+  },
+  {
+    id: 'hold-focus',
+    act: async (page) => {
+      await control('Pause', 'Pause connector qa-orders-sink')(page);
+      await page.keyboard.press('Shift+Tab');
+      await expect(dialogOf(page).getByRole('button', { name: 'Pause connector qa-orders-sink' })).toBeFocused();
+    },
+  },
+  {
+    id: 'escape-returns-focus',
+    act: async (page) => {
+      const trigger = page.getByRole('button', { name: 'Pause', exact: true });
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await dialogOf(page).waitFor();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    },
+  },
+  {
     id: 'pause-stale-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 412, STALE);
@@ -296,7 +419,44 @@ const FAILING_SCENES: Scene[] = [
   { id: 'delete-review', act: control('Delete', 'Delete connector qa-payments-sink-failing') },
 ];
 
-const PAUSED_SCENES: Scene[] = [{ id: 'resume-review', act: control('Resume', 'Resume connector qa-hostname-paused') }];
+const PAUSED_SCENES: Scene[] = [
+  { id: 'resume-review', act: control('Resume', 'Resume connector qa-hostname-paused') },
+  {
+    id: 'resume-succeeded-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {});
+      await control('Resume', 'Resume connector qa-hostname-paused')(page);
+      await holdConfirm(page, 'Resume connector qa-hostname-paused');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'resume-failed-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 500, FAILED);
+      await control('Resume', 'Resume connector qa-hostname-paused')(page);
+      await holdConfirm(page, 'Resume connector qa-hostname-paused');
+      await page.waitForTimeout(500);
+    },
+    expectedStatus: [500],
+  },
+];
+
+/** A reader sees the Why? beside each disabled control and reaches it with the keyboard. */
+const READER_SCENES: Scene[] = [
+  {
+    id: 'why-focus-open',
+    act: async (page) => {
+      const why = page.getByRole('button', { name: /^Why .* is unavailable$/ }).first();
+      await why.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(why).toBeFocused();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(400);
+    },
+  },
+];
 
 /** Takes one of the billing service's ACLs into the changes; a narrow window leaves the button below the grid's fold. */
 async function removeBilling(page: Page) {
@@ -318,6 +478,85 @@ const ACL_SCENES: Scene[] = [
       await press(page, 'Review changes');
       await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
       await page.waitForTimeout(800);
+      await rowsVisible(page);
+    },
+  },
+  {
+    // The form with values that pass, and with ones that do not, each message beside its field.
+    id: 'add-form-valid',
+    act: async (page) => {
+      await press(page, 'Add an ACL');
+      const dialog = dialogOf(page);
+      await dialog.getByRole('textbox', { name: 'Principal' }).fill('User:app');
+      await dialog.getByRole('textbox', { name: 'Resource name' }).fill('orders');
+      await dialog.getByRole('textbox', { name: 'Resource name' }).blur();
+    },
+  },
+  {
+    id: 'add-form-invalid',
+    act: async (page) => {
+      await press(page, 'Add an ACL');
+      const dialog = dialogOf(page);
+      await dialog.getByRole('textbox', { name: 'Principal' }).fill('app');
+      await press(page, 'Add to the changes');
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    id: 'apply-busy',
+    loading: true,
+    act: async (page) => {
+      await hang(page, /\/kafka\/acls:apply$/);
+      await removeBilling(page);
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await holdConfirm(page, 'Apply 1 change');
+    },
+  },
+  {
+    id: 'apply-succeeded-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 200, { added: 0, removed: 1 });
+      await removeBilling(page);
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await holdConfirm(page, 'Apply 1 change');
+      await page.waitForTimeout(500);
+    },
+  },
+  {
+    id: 'apply-failed-stub',
+    act: async (page) => {
+      await stubCall(page, 'POST', /\/kafka\/acls:apply$/, 500, FAILED);
+      await removeBilling(page);
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await holdConfirm(page, 'Apply 1 change');
+      await page.waitForTimeout(500);
+    },
+    expectedStatus: [500],
+  },
+  {
+    // Keyboard: the hold button takes the focus ring, and Escape gives focus back to what opened the dialog.
+    id: 'hold-focus',
+    act: async (page) => {
+      await removeBilling(page);
+      await press(page, 'Review changes');
+      await dialogOf(page).getByRole('button', { name: 'Apply 1 change' }).waitFor();
+      await page.keyboard.press('Shift+Tab');
+      await expect(dialogOf(page).getByRole('button', { name: 'Apply 1 change' })).toBeFocused();
+    },
+  },
+  {
+    id: 'escape-returns-focus',
+    act: async (page) => {
+      const trigger = page.getByRole('button', { name: 'Review changes', exact: true });
+      await removeBilling(page);
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await dialogOf(page).waitFor();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
     },
   },
   {
@@ -391,6 +630,17 @@ const SETTINGS_SCENES: Scene[] = [
 ];
 
 export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
+  // The read-only account with the data loaded: its controls visible and disabled, the reason one key away.
+  { area: 'kafka-reader', id: 'quotas-reader', path: kafka('kafka/quotas'), auth: 'reader', scenes: READER_SCENES },
+  { area: 'kafka-reader', id: 'acls-reader', path: kafka('kafka/acls'), auth: 'reader', scenes: READER_SCENES },
+  { area: 'kafka-reader', id: 'connect-reader', path: kafka('kafka/connect'), auth: 'reader', scenes: READER_SCENES },
+  {
+    area: 'kafka-reader',
+    id: 'connector-reader',
+    path: kafka('kafka/connect/qa-orders-sink'),
+    auth: 'reader',
+    scenes: READER_SCENES,
+  },
   {
     area: 'kafka-acls',
     id: 'acls-change',
@@ -399,6 +649,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     filter: '?principal=' + NO_MATCH,
     scenes: ACL_SCENES,
     forbidden: true,
+    strictForbidden: true,
   },
   {
     area: 'kafka-change',
@@ -407,6 +658,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     data: [{ path: kafka('kafka/quotas'), empty: { items: [], truncated: false } }],
     filter: '?name=' + NO_MATCH,
     forbidden: true,
+    strictForbidden: true,
     scenes: QUOTA_SCENES,
   },
   {
@@ -421,6 +673,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     ],
     filter: '?q=' + NO_MATCH,
     forbidden: true,
+    strictForbidden: true,
     scenes: CONNECT_SCENES,
   },
   {
@@ -428,6 +681,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     id: 'connector-sink',
     path: kafka('kafka/connect/qa-orders-sink'),
     forbidden: true,
+    strictForbidden: true,
     scenes: CONNECTOR_SCENES,
   },
   {
@@ -453,6 +707,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
     id: 'connection-connect',
     path: kafka('settings?tab=clusters-connection'),
     forbidden: true,
+    strictForbidden: true,
     scenes: SETTINGS_SCENES,
   },
 ];

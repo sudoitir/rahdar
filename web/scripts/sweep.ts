@@ -363,7 +363,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
       answered.has(r.url) ||
       // A Kafka resource the reader may not read is not found (404), which is the denial. A 403 is the
       // denial of a change to something they can read. Neither is a broken page.
-      (state === 'forbidden' && (r.status === 403 || r.status === 404)) ||
+      (state === 'forbidden' && (r.status === 403 || (r.status === 404 && !route.strictForbidden))) ||
       (r.status !== undefined &&
         [...(route.expectedStatus ?? []), ...(scene?.expectedStatus ?? [])].includes(r.status));
     result.failedRequests = failed.filter((r) => !expected(r));

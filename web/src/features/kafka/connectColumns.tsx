@@ -1,15 +1,10 @@
 import { Link } from '@tanstack/react-router';
 
 import linkClasses from '../../ui/InlineLink.module.css';
-import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { ConnectorRow, ConnectorTask } from './connectApi.ts';
+import { StateBadge } from './StateBadge.tsx';
 import { errorWords, shownState, simpleClassName, stateWord, tasksWords } from './connectWords.ts';
-
-export const StateBadge = ({ state, tasksFailed = 0 }: Readonly<{ state: string; tasksFailed?: number }>) => {
-  const { word, tone } = shownState({ state, tasksFailed });
-  return <StatusBadge tone={tone}>{word}</StatusBadge>;
-};
 
 /** The connector list's columns: failed ones first as the server orders them, each with its state and error in words. */
 export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
