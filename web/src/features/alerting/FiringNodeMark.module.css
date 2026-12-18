@@ -6,7 +6,7 @@
   color: var(--as-alert-dot);
   font-size: var(--mantine-font-size-xs);
   font-weight: var(--as-font-weight-strong);
-  line-height: 1;
+  line-height: var(--mantine-line-height-xs);
 }
 
 .icon {

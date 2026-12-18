@@ -41,7 +41,7 @@
 
 .row[data-variant='tile'] .over {
   grid-area: over;
-  line-height: 1;
+  line-height: var(--mantine-line-height-xs);
 }
 
 .row[data-variant='tile'] .bar {
