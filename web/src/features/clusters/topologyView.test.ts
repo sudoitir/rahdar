@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ARTEMIS_HEALTHY,
+  ARTEMIS_UNKNOWN_NODE,
+  KAFKA_100_RACK_DOWN,
   KAFKA_COMBINED,
   KAFKA_RACKS,
   KAFKA_TROUBLE,
@@ -14,6 +16,7 @@ import {
 import {
   announcement,
   clusterFigure,
+  clusterVersion,
   densityTier,
   groupSummary,
   groupViews,
@@ -23,6 +26,8 @@ import {
   pairLinkWords,
   tileFigure,
   tileOrder,
+  partialRead,
+  unreadRows,
   votersOf,
   type Box,
 } from './topologyView.ts';
@@ -81,7 +86,7 @@ describe('groupViews', () => {
   it('counts a group by state in words, and marks it troubled', () => {
     const rack = groupViews(KAFKA_TROUBLE).find((v) => v.troubled);
     expect(rack).toBeDefined();
-    expect(rack!.words).toMatch(/down|behind|unknown/);
+    expect(rack!.words).toMatch(/down|out of sync|unknown/);
   });
 });
 
@@ -304,17 +309,31 @@ describe('groupSummary', () => {
       groups: [{ id: 'rack:a', kind: 'rack', label: 'Rack a', tone: 'ok', words: null, quorum: null }],
       nodes: nodes.map((n) => node({ groupIds: ['rack:a'], ...n })),
     });
-    return groupSummary(groupViews(g)[0], clusterFigure(g));
+    return groupSummary(groupViews(g)[0], clusterFigure(g), clusterVersion(g));
   };
 
-  it('names the busiest node and the version the answering nodes run', () => {
+  it('names the busiest and the quietest node, and no version the whole cluster runs', () => {
     expect(
       rack([
         { id: '1', name: 'kafka-a1', measures: disk(0.2), facts: version('3.7.0') },
         { id: '2', name: 'kafka-a2', measures: disk(0.6), facts: version('3.7.0') },
         { id: '3', name: 'kafka-a3', measures: disk(null), facts: version('3.6.0'), tone: 'danger', mark: 'down' },
       ]),
-    ).toEqual(['Busiest kafka-a2 · Disk used 60%', 'Version 3.7.0']);
+    ).toEqual(['Busiest kafka-a2 · Disk used 60%', 'Quietest kafka-a1 · Disk used 20%']);
+  });
+
+  it('names the version only where it differs from the version most of the cluster runs', () => {
+    const nodes = [
+      { id: '1', name: 'kafka-a1', measures: disk(0.2), facts: version('3.6.0') },
+      { id: '2', name: 'kafka-a2', measures: disk(0.6), facts: version('3.6.0') },
+    ];
+    const g = graph({
+      system: 'kafka',
+      groups: [{ id: 'rack:a', kind: 'rack', label: 'Rack a', tone: 'ok', words: null, quorum: null }],
+      nodes: nodes.map((n) => node({ groupIds: ['rack:a'], ...n })),
+    });
+    expect(groupSummary(groupViews(g)[0], clusterFigure(g), '3.7.0')[0]).toBe('Version 3.6.0');
+    expect(groupSummary(groupViews(g)[0], clusterFigure(g), '3.6.0')[0]).toBe('Busiest kafka-a2 · Disk used 60%');
   });
 
   it('names a broker by its number as a broker, and the quietest node where no version is reported', () => {
@@ -355,18 +374,54 @@ describe('pairLinkWords', () => {
     words: 'Replication state unknown: a not reached',
   });
 
-  it('shortens a pair link whose words the group header already says in full', () => {
+  it('shows only the glyph of a pair link whose words the group header already says in full', () => {
     expect(pairLinkWords(unread, '0 of 2 nodes serving; replication state unknown: a not reached.')).toEqual({
       words: 'Replication not read',
       broken: false,
+      quiet: true,
     });
+  });
+
+  it('shows only the glyph of a pair link that says what a tile of the pair already says', () => {
+    const inSync = edge({ from: 'a', to: 'b', kind: 'replication', words: 'Replicating, in sync' });
+    expect(pairLinkWords(inSync, null, ['Serving', 'Replicating, in sync']).quiet).toBe(true);
   });
 
   it('keeps the words where the header says something else, or nothing', () => {
     expect(pairLinkWords(unread, 'Two nodes are live in one pair: split brain')).toEqual({
       words: unread.words,
       broken: false,
+      quiet: false,
     });
-    expect(pairLinkWords(unread, null)).toEqual({ words: unread.words, broken: false });
+    expect(pairLinkWords(unread, null)).toEqual({ words: unread.words, broken: false, quiet: false });
+  });
+});
+
+describe('unreadRows', () => {
+  it('names a run of nodes not reached in one group as one row under the group', () => {
+    const rows = unreadRows(KAFKA_100_RACK_DOWN);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ subject: 'Rack az-c', tone: 'danger' });
+    expect(rows[0].words).toMatch(/^20 brokers not reached/);
+  });
+
+  it('names a single node not read with its reason, and none the server already lists', () => {
+    expect(unreadRows(ARTEMIS_UNKNOWN_NODE)).toEqual([
+      expect.objectContaining({
+        subject: 'alpha-backup',
+        tone: 'unknown',
+        words: 'Not read yet: The first read has not finished',
+      }),
+    ]);
+    const listed = {
+      ...ARTEMIS_UNKNOWN_NODE,
+      attention: [{ id: 'x', subject: 'alpha-backup', words: 'w', tone: 'unknown' as const }],
+    };
+    expect(unreadRows(listed)).toEqual([]);
+  });
+
+  it('calls a read partial when fewer nodes answered than are known', () => {
+    expect(partialRead(ARTEMIS_UNKNOWN_NODE)).toBe(true);
+    expect(partialRead(ARTEMIS_HEALTHY)).toBe(false);
   });
 });

@@ -170,7 +170,7 @@ describe('TopologyView', () => {
     expect(within(strip).queryByText('Healthy')).toBeNull();
     expect(within(strip).getByText('at least 3')).toBeInTheDocument();
     expect(screen.getByText('Partial read')).toBeInTheDocument();
-    expect(screen.getByText('broker-3 did not answer, so its copies could not be read')).toBeInTheDocument();
+    expect(screen.getByText(/^broker-3 did not answer, so its copies could not be read/)).toBeInTheDocument();
   });
 
   it('lists what needs attention with where to go, and never says "nothing" of a partial read', async () => {
@@ -189,7 +189,11 @@ describe('TopologyView', () => {
   it('says what could not be read instead of "nothing needs attention" when the list is empty and the read is not whole', async () => {
     serve({ ...KAFKA_TROUBLE, attention: [] });
     renderWithProviders(<TopologyView />);
-    expect(await screen.findByText(/but the read is incomplete, so this list may be missing/)).toBeInTheDocument();
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Needs attention' })).closest('section')!;
+    // The node that did not answer is listed, derived from its tile, and the list says the read is not whole.
+    expect(within(section).getByText('broker-3')).toBeInTheDocument();
+    expect(within(section).getByText(/^Not reached/)).toBeInTheDocument();
+    expect(within(section).getByText(/read is incomplete, so this list may be missing/)).toBeInTheDocument();
     // The reason is said once, in the partial-read notice above the list.
     expect(screen.getAllByText(/broker-3 did not answer, so its copies could not be read/)).toHaveLength(1);
     expect(screen.queryByText('Nothing needs attention.')).toBeNull();
@@ -423,7 +427,16 @@ describe('TopologyView', () => {
       serve(ARTEMIS_HEALTHY);
       renderWithProviders(<TopologyView />);
       const legend = await screen.findByRole('list', { name: 'Legend' });
-      for (const words of ['serving', 'standby', 'split', 'down', 'unmanaged', 'in step', 'broken']) {
+      for (const words of [
+        'serving',
+        'standby',
+        'out of sync',
+        'split brain',
+        'down',
+        'unmanaged',
+        'in step',
+        'broken',
+      ]) {
         expect(within(legend).getByText(words)).toBeInTheDocument();
       }
     });
@@ -453,7 +466,7 @@ describe('TopologyView', () => {
       renderWithProviders(<TopologyView />);
       await screen.findByRole('group', { name: 'Cluster topology' });
       expect(screen.getAllByText('20 of 20 serving')).toHaveLength(3);
-      expect(screen.getAllByText('18 serving, 1 behind, 1 down')).toHaveLength(2);
+      expect(screen.getAllByText('18 serving, 1 out of sync, 1 down')).toHaveLength(2);
       expect(screen.queryByRole('button', { name: /^kafka-a01\s/ })).toBeNull();
       expect(screen.getByRole('button', { name: /^kafka-c01\s/ })).toBeInTheDocument();
     });
@@ -461,9 +474,10 @@ describe('TopologyView', () => {
     it('says the tiles are reduced above 24 nodes and points to the panel and the table', async () => {
       serve(kafkaCluster(1, 30));
       renderWithProviders(<TopologyView />);
-      const notice = await screen.findByText('Reduced tiles');
+      const notice = await screen.findByText('Reduced tiles.');
       expect(notice.closest('output')).toHaveTextContent('The panel and the table carry the figures');
-      expect(screen.getByRole('button', { name: 'Show as table' })).toBeInTheDocument();
+      // The header's Diagram and Table switch is the one way to the table.
+      expect(screen.queryByRole('button', { name: 'Show as table' })).toBeNull();
     });
 
     it('opens every group on Open all and collapses the healthy ones on Collapse healthy', async () => {

@@ -61,7 +61,11 @@ export function groupViews(graph: TopologyGraph): GroupView[] {
   }
   const hasVoters = (g: GraphGroup) => graph.nodes.some((n) => n.groupIds.includes(g.id));
   const make = (group: GraphGroup): GroupView => {
-    const nodes = [...(placed.get(group.id) ?? [])].sort((a, b) => compare(a.id, b.id));
+    // A pair lists its configured primary first: its role is configuration, so a failover moves no tile.
+    const primaryFirst = (n: GraphNode) => (group.kind === 'pair' && n.role === 'Primary' ? 0 : 1);
+    const nodes = [...(placed.get(group.id) ?? [])].sort(
+      (a, b) => primaryFirst(a) - primaryFirst(b) || compare(a.id, b.id),
+    );
     const band = group.kind === 'quorum';
     // A quorum is counted by its voters, which are mostly brokers a rack or the cluster places.
     const counted = band ? graph.nodes.filter((n) => n.groupIds.includes(group.id)) : nodes;
@@ -190,14 +194,43 @@ export function tileFigure(node: GraphNode, figure: ClusterFigure | null = null)
 /** A node as a sentence names it: a Kafka broker by its number reads "broker 2", not "2". */
 const nodeName = (node: GraphNode) => (/^\d+$/.test(node.name) ? 'broker ' + node.name : node.name);
 
+const answered = (n: GraphNode) => stateKindOf(n) !== 'down' && stateKindOf(n) !== 'unknown';
+const versionOf = (n: GraphNode) => n.facts.find((f) => f.key === 'version')?.value ?? null;
+
+/**
+ * The version most of the cluster's answering nodes run, or null when none reports one. A version is a fact of the
+ * cluster, so a group's header names one only where it differs from this.
+ */
+export function clusterVersion(graph: TopologyGraph): string | null {
+  const counts = new Map<string, number>();
+  for (const n of graph.nodes) {
+    const v = answered(n) ? versionOf(n) : null;
+    if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  for (const [v, c] of [...counts].sort((x, y) => compare(x[0], y[0])))
+    if (best === null || c > counts.get(best)!) best = v;
+  return best;
+}
+
+/**
+ * The version a tile marks beside its name: its own, when the cluster's answering nodes run more than one and this one
+ * is not on the version most of them run, so an operator finds the nodes of an upgrade in progress at a glance.
+ */
+export function versionMark(node: GraphNode, majority: string | null): string | null {
+  const v = answered(node) ? versionOf(node) : null;
+  return v && majority && v !== majority ? v : null;
+}
+
 /**
  * What a group's header says under its counts when the group has no words of its own, so the lines it keeps for them are
- * never blank. Two quiet facts, the first that apply in this order: the busiest node by the diagram's figure ("Busiest
- * kafka-a14 · Disk used 68%"); the version the nodes that answered run ("Version 3.7.0", "Versions 4.0.2 and 4.0.5");
- * the quietest node, so a glance shows how even the load is; and who holds which role ("Primary orders · Backup
- * orders-backup"). A collapsed group shows the first. Brokers outside the cluster say how they are named.
+ * never blank, and each fact is said once. The first that apply, in this order: the versions it runs, only where they
+ * differ from the cluster's ("Version 2.43.0", "Versions 4.0.2 and 4.0.5"); the busiest node by the diagram's figure, only
+ * where two or more report it ("Busiest kafka-a14 · Disk used 68%"); how long the one serving node of a pair has served
+ * ("orders serving for 2d 4h"); the quietest node, so a glance shows how even the load is; and who holds which role. A
+ * collapsed group, and a pair, show the first. Brokers outside the cluster say how they are named.
  */
-export function groupSummary(view: GroupView, figure: ClusterFigure | null): string[] {
+export function groupSummary(view: GroupView, figure: ClusterFigure | null, majority: string | null = null): string[] {
   if (view.group.kind === 'external') return ['Brokers this cluster links to, named by host and port'];
   const loaded: { node: GraphNode; measure: Measure; level: number }[] = [];
   for (const node of view.nodes) {
@@ -217,23 +250,30 @@ export function groupSummary(view: GroupView, figure: ClusterFigure | null): str
   const versions = [
     ...new Set(
       view.nodes
-        .filter((n) => stateKindOf(n) !== 'down' && stateKindOf(n) !== 'unknown')
-        .map((n) => n.facts.find((f) => f.key === 'version')?.value)
+        .filter(answered)
+        .map(versionOf)
         .filter((v): v is string => Boolean(v)),
     ),
   ].sort(compare);
+  const ownVersions = versions.length === 1 && versions[0] === majority ? [] : versions;
+  const serving = view.nodes.filter((n) => stateKindOf(n) === 'live');
+  const uptime =
+    view.group.kind === 'pair' && serving.length === 1
+      ? serving[0].measures.find((m) => m.unit === 'seconds' && m.value != null)
+      : undefined;
   const roles = new Map<string, string[]>();
   for (const node of view.nodes) roles.set(node.role, [...(roles.get(node.role) ?? []), nodeName(node)]);
   const candidates = [
-    view.nodes.length > 1 && loaded.length > 0 ? 'Busiest ' + said(loaded[0]) : null,
-    versions.length === 1 ? 'Version ' + versions[0] : null,
-    versions.length > 1 ? 'Versions ' + versions.slice(0, -1).join(', ') + ' and ' + versions.at(-1) : null,
-    loaded.length > 2 ? 'Quietest ' + said(loaded.at(-1)!) : null,
+    ownVersions.length === 1 ? 'Version ' + ownVersions[0] : null,
+    ownVersions.length > 1 ? 'Versions ' + ownVersions.slice(0, -1).join(', ') + ' and ' + ownVersions.at(-1) : null,
+    loaded.length > 1 ? 'Busiest ' + said(loaded[0]) : null,
+    uptime ? nodeName(serving[0]) + ' serving for ' + measureWords(uptime) : null,
+    loaded.length > 1 ? 'Quietest ' + said(loaded.at(-1)!) : null,
     roles.size > 1 && view.nodes.length <= 4
       ? [...roles].map(([role, names]) => role + ' ' + names.join(', ')).join(' · ')
       : null,
   ];
-  return candidates.filter((line): line is string => line !== null).slice(0, 2);
+  return candidates.filter((line): line is string => line !== null).slice(0, view.group.kind === 'pair' ? 1 : 2);
 }
 
 /* ---------------------------------------------------------------- links */
@@ -245,16 +285,22 @@ const PAIR_LINK_SHORT: Record<Tone, string> = {
   unknown: 'Replication not read',
 };
 
-/** The link's words, or their short form where the group's header already says them in full: a fact is said once. */
+/**
+ * How a pair states its link between its tiles: in its own words, or, where the group's header or one of the pair's tiles
+ * already says them, as its glyph alone (`quiet`), with the short form for a screen reader. A fact is said once.
+ */
 export function pairLinkWords(
   edge: GraphEdge,
   groupWords: string | null | undefined,
-): { words: string; broken: boolean } {
+  tileStates: readonly string[] = [],
+): { words: string; broken: boolean; quiet: boolean } {
   const plain = (s: string) => s.trim().replace(/\.$/, '').toLowerCase();
-  if (groupWords && edge.words && plain(groupWords).includes(plain(edge.words))) {
-    return { words: PAIR_LINK_SHORT[edge.tone], broken: edge.broken && edge.tone !== 'danger' };
-  }
-  return { words: edge.words, broken: edge.broken };
+  const words = edge.words ? plain(edge.words) : '';
+  const said =
+    words !== '' &&
+    ((groupWords != null && plain(groupWords).includes(words)) || tileStates.some((s) => plain(s) === words));
+  if (said) return { words: PAIR_LINK_SHORT[edge.tone], broken: edge.broken && edge.tone !== 'danger', quiet: true };
+  return { words: edge.words, broken: edge.broken, quiet: false };
 }
 
 /** A link is listed in words when it is in trouble, or when there are few enough in step to list. */
@@ -372,4 +418,51 @@ export function announcement(
     stateChange(before, after, selectedId),
   ].filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join(' ') : null;
+}
+
+/* ------------------------------------------------------------ attention */
+
+type AttentionRow = TopologyGraph['attention'][number];
+
+/** Whether the read is not whole: the server says so, or fewer nodes answered than are known. */
+export const partialRead = (graph: TopologyGraph): boolean =>
+  !graph.complete || graph.strip.answered < graph.strip.total;
+
+/**
+ * The rows Needs attention adds for the nodes that did not answer or have not been read, which the server's own rows do
+ * not name: one row for a run of them in a group ("20 brokers not reached", under the group's name), one per node
+ * otherwise, with the reason the system gave. Derived here from the nodes, so the list never says "nothing" while a
+ * tile says down; the server's words are not changed.
+ */
+export function unreadRows(graph: TopologyGraph): AttentionRow[] {
+  const named = new Set(graph.attention.map((row) => row.subject));
+  const noun = (n: number) =>
+    graph.system === 'kafka' ? (n === 1 ? 'broker' : 'brokers') : n === 1 ? 'node' : 'nodes';
+  const runs = new Map<string, { group: string; kind: 'down' | 'unknown'; nodes: GraphNode[] }>();
+  for (const node of graph.nodes) {
+    const kind = stateKindOf(node);
+    if (node.kind === 'external' || (kind !== 'down' && kind !== 'unknown') || named.has(node.name)) continue;
+    const group = node.groupIds[0] ?? NO_GROUP.id;
+    const key = group + '|' + kind;
+    const run = runs.get(key) ?? { group, kind, nodes: [] };
+    run.nodes.push(node);
+    runs.set(key, run);
+  }
+  const labels = new Map(graph.groups.map((g) => [g.id, g.label]));
+  return [...runs.values()].map(({ group, kind, nodes }) => {
+    const tone = kind === 'unknown' ? 'unknown' : nodes.some((n) => n.tone === 'danger') ? 'danger' : 'warn';
+    const what = kind === 'down' ? 'not reached' : 'not read yet';
+    if (nodes.length === 1) {
+      const [node] = nodes;
+      const words = (kind === 'down' ? 'Not reached' : 'Not read yet') + (node.reason ? ': ' + node.reason : '');
+      return { id: 'unread:' + node.id, subject: node.name, words, tone, path: null };
+    }
+    return {
+      id: 'unread:' + group + ':' + kind,
+      subject: labels.get(group) ?? NO_GROUP.label,
+      words: nodes.length + ' ' + noun(nodes.length) + ' ' + what + ': the table lists each with its reason',
+      tone,
+      path: null,
+    };
+  });
 }
