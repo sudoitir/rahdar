@@ -15,10 +15,12 @@ import {
   announcement,
   clusterFigure,
   densityTier,
+  groupSummary,
   groupViews,
   initialOpen,
   linksByGroup,
   moveFocus,
+  pairLinkWords,
   tileFigure,
   tileOrder,
   votersOf,
@@ -280,5 +282,91 @@ describe('announcement', () => {
       /^Tiles are now compact: \d+ nodes\.$/,
     );
     expect(announcement(RABBIT_SPLIT, RABBIT_SPLIT, { before: 'full', after: 'full' }, null)).toBeNull();
+  });
+});
+
+describe('groupSummary', () => {
+  const disk = (value: number | null) => [measure({ key: 'disk', label: 'Disk used', unit: 'ratio', value })];
+  const version = (v: string) => [
+    {
+      key: 'version',
+      label: 'Version',
+      kind: 'status' as const,
+      value: v,
+      hint: null,
+      sort: null,
+      priority: 'low' as const,
+    },
+  ];
+  const rack = (nodes: Parameters<typeof node>[0][]) => {
+    const g = graph({
+      system: 'kafka',
+      groups: [{ id: 'rack:a', kind: 'rack', label: 'Rack a', tone: 'ok', words: null, quorum: null }],
+      nodes: nodes.map((n) => node({ groupIds: ['rack:a'], ...n })),
+    });
+    return groupSummary(groupViews(g)[0], clusterFigure(g));
+  };
+
+  it('names the busiest node and the version the answering nodes run', () => {
+    expect(
+      rack([
+        { id: '1', name: 'kafka-a1', measures: disk(0.2), facts: version('3.7.0') },
+        { id: '2', name: 'kafka-a2', measures: disk(0.6), facts: version('3.7.0') },
+        { id: '3', name: 'kafka-a3', measures: disk(null), facts: version('3.6.0'), tone: 'danger', mark: 'down' },
+      ]),
+    ).toEqual(['Busiest kafka-a2 · Disk used 60%', 'Version 3.7.0']);
+  });
+
+  it('names a broker by its number as a broker, and the quietest node where no version is reported', () => {
+    expect(
+      rack([
+        { id: '1', name: '1', measures: disk(0.2) },
+        { id: '2', name: '2', measures: disk(0.6) },
+        { id: '3', name: '3', measures: disk(0.4) },
+      ]),
+    ).toEqual(['Busiest broker 2 · Disk used 60%', 'Quietest broker 1 · Disk used 20%']);
+  });
+
+  it('says every version when they differ', () => {
+    expect(
+      rack([
+        { id: '1', name: 'r1', facts: version('4.0.5') },
+        { id: '2', name: 'r2', facts: version('4.0.2') },
+      ]),
+    ).toEqual(['Versions 4.0.2 and 4.0.5']);
+  });
+
+  it('says who holds which role in a small group with nothing else to say', () => {
+    expect(
+      rack([
+        { id: '1', name: 'orders', role: 'Primary' },
+        { id: '2', name: 'orders-backup', role: 'Backup' },
+      ]),
+    ).toEqual(['Primary orders · Backup orders-backup']);
+  });
+});
+
+describe('pairLinkWords', () => {
+  const unread = edge({
+    from: 'a',
+    to: 'b',
+    kind: 'replication',
+    tone: 'unknown',
+    words: 'Replication state unknown: a not reached',
+  });
+
+  it('shortens a pair link whose words the group header already says in full', () => {
+    expect(pairLinkWords(unread, '0 of 2 nodes serving; replication state unknown: a not reached.')).toEqual({
+      words: 'Replication not read',
+      broken: false,
+    });
+  });
+
+  it('keeps the words where the header says something else, or nothing', () => {
+    expect(pairLinkWords(unread, 'Two nodes are live in one pair: split brain')).toEqual({
+      words: unread.words,
+      broken: false,
+    });
+    expect(pairLinkWords(unread, null)).toEqual({ words: unread.words, broken: false });
   });
 });

@@ -1,6 +1,6 @@
 import { countsOf, countWords, type StateCounts } from '../../ui/graph/state.ts';
-import type { Measure } from '../../ui/graph/measureWords.ts';
-import type { Tone } from '../../ui/graph/state.ts';
+import { measureFraction, measureWords, type Measure } from '../../ui/graph/measureWords.ts';
+import { stateKindOf, type Tone } from '../../ui/graph/state.ts';
 import type { TileTier } from '../../ui/graph/Tile.tsx';
 import type { GraphEdge, GraphGroup, GraphNode, TopologyGraph } from './api.ts';
 import { presenceChange, stateChange, voterWords } from './graphFacts.ts';
@@ -185,7 +185,72 @@ export function tileFigure(node: GraphNode, figure: ClusterFigure | null = null)
   );
 }
 
+/* -------------------------------------------------------------- summary */
+
+/** A node as a sentence names it: a Kafka broker by its number reads "broker 2", not "2". */
+const nodeName = (node: GraphNode) => (/^\d+$/.test(node.name) ? 'broker ' + node.name : node.name);
+
+/**
+ * What a group's header says under its counts when the group has no words of its own, so the lines it keeps for them are
+ * never blank. Two quiet facts, the first that apply in this order: the busiest node by the diagram's figure ("Busiest
+ * kafka-a14 · Disk used 68%"); the version the nodes that answered run ("Version 3.7.0", "Versions 4.0.2 and 4.0.5");
+ * the quietest node, so a glance shows how even the load is; and who holds which role ("Primary orders · Backup
+ * orders-backup"). A collapsed group shows the first. Brokers outside the cluster say how they are named.
+ */
+export function groupSummary(view: GroupView, figure: ClusterFigure | null): string[] {
+  if (view.group.kind === 'external') return ['Brokers this cluster links to, named by host and port'];
+  const loaded: { node: GraphNode; measure: Measure; level: number }[] = [];
+  for (const node of view.nodes) {
+    const measure = tileFigure(node, figure);
+    if (measure?.value == null) continue;
+    loaded.push({ node, measure, level: measureFraction(measure) ?? measure.value });
+  }
+  // Highest first; equal levels by name, so the line does not flicker between equals on a refresh.
+  loaded.sort((a, b) => b.level - a.level || compare(a.node.name, b.node.name));
+  const said = (e: (typeof loaded)[number]) =>
+    nodeName(e.node) + ' · ' + e.measure.label + ' ' + measureWords(e.measure);
+  const versions = [
+    ...new Set(
+      view.nodes
+        .filter((n) => stateKindOf(n) !== 'down' && stateKindOf(n) !== 'unknown')
+        .map((n) => n.facts.find((f) => f.key === 'version')?.value)
+        .filter((v): v is string => Boolean(v)),
+    ),
+  ].sort(compare);
+  const roles = new Map<string, string[]>();
+  for (const node of view.nodes) roles.set(node.role, [...(roles.get(node.role) ?? []), nodeName(node)]);
+  const candidates = [
+    view.nodes.length > 1 && loaded.length > 0 ? 'Busiest ' + said(loaded[0]) : null,
+    versions.length === 1 ? 'Version ' + versions[0] : null,
+    versions.length > 1 ? 'Versions ' + versions.slice(0, -1).join(', ') + ' and ' + versions.at(-1) : null,
+    loaded.length > 2 ? 'Quietest ' + said(loaded.at(-1)!) : null,
+    roles.size > 1 && view.nodes.length <= 4
+      ? [...roles].map(([role, names]) => role + ' ' + names.join(', ')).join(' · ')
+      : null,
+  ];
+  return candidates.filter((line): line is string => line !== null).slice(0, 2);
+}
+
 /* ---------------------------------------------------------------- links */
+
+const PAIR_LINK_SHORT: Record<Tone, string> = {
+  ok: 'Replication in step',
+  warn: 'Replication needs attention',
+  danger: 'Replication broken',
+  unknown: 'Replication not read',
+};
+
+/** The link's words, or their short form where the group's header already says them in full: a fact is said once. */
+export function pairLinkWords(
+  edge: GraphEdge,
+  groupWords: string | null | undefined,
+): { words: string; broken: boolean } {
+  const plain = (s: string) => s.trim().replace(/\.$/, '').toLowerCase();
+  if (groupWords && edge.words && plain(groupWords).includes(plain(edge.words))) {
+    return { words: PAIR_LINK_SHORT[edge.tone], broken: edge.broken && edge.tone !== 'danger' };
+  }
+  return { words: edge.words, broken: edge.broken };
+}
 
 /** A link is listed in words when it is in trouble, or when there are few enough in step to list. */
 export const IN_STEP_LISTED_UP_TO = 12;

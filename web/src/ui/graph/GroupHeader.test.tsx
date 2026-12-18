@@ -80,8 +80,46 @@ describe('GroupHeader', () => {
     expect(screen.getByRole('button', { name: /^Collapse Rack az-c$/ })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('falls back to the tone in words when a troubled group has none of its own', () => {
-    draw(true, vi.fn(), { words: null, tone: 'warn' });
-    expect(screen.getAllByText('Degraded')).toHaveLength(2);
+  it('says the verdict once, and fills the lines kept for words with its quiet facts when it has none', () => {
+    renderWithProviders(
+      <GroupHeader
+        group={{ ...group, words: null, tone: 'warn' }}
+        counts={counts}
+        nodeCount={20}
+        open
+        controls="x"
+        labelId="l"
+        summary={['Busiest kafka-c07 · Disk used 69%', 'Version 3.7.0']}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText('Degraded')).toHaveLength(1);
+    expect(screen.getByText('Busiest kafka-c07 · Disk used 69%')).toBeInTheDocument();
+    expect(screen.getByText('Version 3.7.0')).toBeInTheDocument();
+  });
+
+  it('shows only the first fact when collapsed, and its own words instead of facts when it has them', () => {
+    const { unmount } = renderWithProviders(
+      <GroupHeader
+        group={{ ...group, words: null, tone: 'ok' }}
+        counts={counts}
+        nodeCount={20}
+        open={false}
+        controls="x"
+        labelId="l"
+        summary={['Busiest kafka-c07 · Disk used 69%', 'Version 3.7.0']}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Busiest kafka-c07 · Disk used 69%')).toBeInTheDocument();
+    expect(screen.queryByText('Version 3.7.0')).toBeNull();
+    unmount();
+    draw(true);
+    expect(screen.getByText('1 broker down')).toBeInTheDocument();
+  });
+
+  it('never cuts the kind word, and drops it where the label says it', () => {
+    draw(true, vi.fn(), { kind: 'pair', label: 'orders pair' });
+    expect(screen.queryByText('pair')).toBeNull();
   });
 });

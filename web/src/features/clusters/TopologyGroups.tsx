@@ -24,7 +24,9 @@ import type { GraphEdge, GraphNode, TopologyGraph } from './api.ts';
 import { nodeSentence } from './graphFacts.ts';
 import {
   clusterFigure,
+  groupSummary,
   moveFocus,
+  pairLinkWords,
   OPEN_HEALTHY_UP_TO,
   tileFigure,
   linksByGroup,
@@ -104,6 +106,8 @@ interface Wiring {
   selectedId: string | null;
   tabStop: string | null;
   tile: (node: GraphNode) => ReactNode;
+  /** The quiet facts a group's header states when it has no words of its own. */
+  summary: (view: GroupView) => string[];
 }
 
 function Tiles({ view, wiring }: Readonly<{ view: GroupView; wiring: Wiring }>) {
@@ -171,7 +175,7 @@ function PairBody({ view, links, wiring }: Readonly<{ view: GroupView; links: Gr
         <ul className={styles.pairLink} aria-label="Replication">
           {links.inline.map((e) => (
             <li key={linkKey(e)}>
-              <LinkEntry tone={e.tone} directed={e.directed} count={e.count} words={e.words} broken={e.broken} />
+              <LinkEntry tone={e.tone} directed={e.directed} count={e.count} {...pairLinkWords(e, view.group.words)} />
             </li>
           ))}
         </ul>
@@ -223,6 +227,7 @@ function GroupBox({
         controls={id + '-body'}
         labelId={id + '-label'}
         reserveWords={!view.band}
+        summary={wiring.summary(view)}
         onToggle={onToggle}
       />
       {view.band ? (
@@ -345,6 +350,7 @@ export function TopologyGroups({
     tier,
     selectedId,
     tabStop,
+    summary: (view) => groupSummary(view, shared),
     tile: (node) => (
       <Tile
         key={node.id}

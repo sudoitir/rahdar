@@ -17,8 +17,9 @@ const KIND_WORDS: Record<components['schemas']['TopologyGroup']['kind'], string>
  * What a group says before its tiles, as a title bar. Line 1 is the button that opens and closes it (a chevron, its tone
  * as a glyph, its label) and, at its end, the verdict only when it is not healthy ("Degraded"), then the aggregate by
  * state ("18 serving, 1 behind, 1 down"), and for a collapsed group the number of nodes it holds. Below it are the
- * group's own words, in two lines at most with room for two always reserved, so a group that turns troubled changes
- * its words and its glyph and moves nothing. Brokers outside the cluster say so instead of
+ * group's own words, in two lines at most with room for two always reserved (one when collapsed), so a group that turns
+ * troubled changes its words and its glyph and moves nothing. A group with no words of its own fills those lines with
+ * quiet facts (`summary`: its busiest node, its version), so the room kept for words is never blank. Brokers outside the cluster say so instead of
  * a verdict, and count the ones no link reports a state for as "not linked".
  */
 export function GroupHeader({
@@ -29,6 +30,7 @@ export function GroupHeader({
   controls,
   labelId,
   reserveWords = true,
+  summary = [],
   onToggle,
 }: Readonly<{
   group: components['schemas']['TopologyGroup'];
@@ -41,11 +43,14 @@ export function GroupHeader({
   labelId: string;
   /** Keep room for the group's two lines of words even when it has none; a quorum band, which has none, does not. */
   reserveWords?: boolean;
+  /** What the line kept for the words says when the group has none: quiet facts, one per line, two at most. */
+  summary?: readonly string[];
   onToggle: () => void;
 }>) {
   const external = group.kind === 'external';
-  const words =
-    group.kind === 'quorum' ? null : (group.words ?? (group.tone === 'ok' || external ? null : TONE_WORDS[group.tone]));
+  // The verdict is in the counts' line already, so a troubled group with no words of its own does not repeat it here.
+  const words = group.kind === 'quorum' ? null : (group.words ?? null);
+  const quiet = words ? [] : summary.slice(0, open ? 2 : 1);
   const kind = external || group.label.toLowerCase().includes(KIND_WORDS[group.kind]) ? null : KIND_WORDS[group.kind];
   const nodes = nodeCount + (nodeCount === 1 ? ' node' : ' nodes');
   return (
@@ -84,9 +89,15 @@ export function GroupHeader({
             className={classes.words}
             data-reserved={reserveWords || undefined}
             data-open={open}
+            data-summary={words ? undefined : true}
             title={words ?? undefined}
           >
-            {words}
+            {words ??
+              quiet.map((line) => (
+                <span key={line} className={classes.summary} title={line}>
+                  {line}
+                </span>
+              ))}
           </div>
         ) : null}
       </div>

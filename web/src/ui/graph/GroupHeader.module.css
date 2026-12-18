@@ -82,11 +82,9 @@
   font-weight: var(--as-font-weight-strong);
 }
 
+/* The kind is one short word, never cut: the label gives way to it. */
 .kind {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
@@ -134,9 +132,23 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  color: var(--as-text-dimmed);
+  color: var(--as-text);
   font-size: var(--mantine-font-size-xs);
   line-height: var(--mantine-line-height-xs);
+}
+
+/* With no words of its own the group's quiet facts take the same lines, one fact a line, each cut at its end. */
+.words[data-summary] {
+  display: flex;
+  flex-direction: column;
+  color: var(--as-text-dimmed);
+}
+
+.summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .words[data-reserved] {
