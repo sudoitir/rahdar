@@ -20,6 +20,32 @@ class ClusterFeatureRoutesTest {
     }
 
     @Test
+    void aTopicOrBrokerConfigurationChangeActsThroughTheConfigurationFeature() {
+        for (String path : new String[] {
+            "/topics/orders/config:preview",
+            "/topics/orders/config:apply",
+            "/brokers/1/config:preview",
+            "/brokers/1/config:apply"
+        }) {
+            assertThat(ClusterFeatureRoutes.featureOf("POST", BASE + path))
+                    .as(path)
+                    .contains(ClusterFeatureIds.KAFKA_CONFIG_MANAGE);
+        }
+        assertThat(ClusterFeatureRoutes.featureOf("GET", BASE + "/topics/orders/config"))
+                .isEmpty();
+    }
+
+    @Test
+    void deletingAConsumerGroupActsThroughItsOwnFeatureAndResettingOffsetsDoesNot() {
+        assertThat(ClusterFeatureRoutes.featureOf("POST", BASE + "/groups/billing:delete-preview"))
+                .contains(ClusterFeatureIds.KAFKA_GROUPS_DELETE);
+        assertThat(ClusterFeatureRoutes.featureOf("POST", BASE + "/groups/billing:delete"))
+                .contains(ClusterFeatureIds.KAFKA_GROUPS_DELETE);
+        assertThat(ClusterFeatureRoutes.featureOf("POST", BASE + "/groups/billing/offsets:reset"))
+                .isEmpty();
+    }
+
+    @Test
     void everyConnectorWriteActsThroughTheConnectorFeature() {
         for (String path : new String[] {
             "/connect/connectors:preview",

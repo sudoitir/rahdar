@@ -600,7 +600,9 @@ class KafkaRegistrar implements ClusterRegistrar {
                 assessment
                         .remedy()
                         .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
-                        .orElse(null));
+                        .orElse(null),
+                true,
+                assessment.cause().map(c -> c.name().toLowerCase(Locale.ROOT)).orElse(null));
     }
 
     private static boolean isTrue(NodeDescription node, String attribute) {

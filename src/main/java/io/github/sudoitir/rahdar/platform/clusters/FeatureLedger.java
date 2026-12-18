@@ -35,6 +35,7 @@ public final class FeatureLedger {
     /** What kind of change turns an unavailable feature on. */
     public enum RemedyKind {
         VERSION,
+        MODE,
         CONFIGURATION,
         BROKER_PLUGIN,
         CREDENTIALS,

@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureNodeView;
@@ -26,7 +28,24 @@ final class ClusterFeatureViews {
                 ledger.stale(),
                 ledger.pending(),
                 redacted,
+                modeOf(ledger.entries()),
                 ledger.entries().stream().map(e -> entry(e, redacted)).toList());
+    }
+
+    /**
+     * The cluster's metadata mode, read from the controller quorum's entry: a quorum is KRaft's, and a quorum missing for
+     * its mode is ZooKeeper's. Anything else is not known, and is not guessed.
+     */
+    static String modeOf(List<Entry> entries) {
+        return entries.stream()
+                .filter(e -> ClusterFeatureIds.KAFKA_QUORUM.equals(e.id()))
+                .findFirst()
+                .map(e -> switch (e.state()) {
+                    case AVAILABLE -> "KRaft";
+                    case UNAVAILABLE -> e.remedy() != null && e.remedy().kind() == RemedyKind.MODE ? "ZooKeeper" : null;
+                    default -> null;
+                })
+                .orElse(null);
     }
 
     /** Each feature's state by id, for a list of clusters. */

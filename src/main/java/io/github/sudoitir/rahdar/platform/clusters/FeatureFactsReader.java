@@ -151,13 +151,17 @@ class FeatureFactsReader {
         Remedy remedy = null;
         if (f.remedy() != null) {
             remedy = new Remedy(
-                    remedyKind(f.capability()),
+                    remedyKind(f.capability(), f.cause()),
                     f.remedy().text(),
                     f.remedy().snippet(),
                     f.remedy().mediaType(),
                     null);
         } else if (f.snippet() != null && state != FeatureState.AVAILABLE) {
-            remedy = new Remedy(remedyKind(f.capability()), f.reason(), f.snippet(), mediaType(f.snippet()), null);
+            remedy = new Remedy(
+                    remedyKind(f.capability(), f.cause()), f.reason(), f.snippet(), mediaType(f.snippet()), null);
+        } else if (f.cause() != null && state == FeatureState.UNAVAILABLE) {
+            // A cause with no remedy text still says what kind of gap it is.
+            remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null);
         }
         return new CapabilityFact(state, f.reason(), remedy);
     }
@@ -191,6 +195,27 @@ class FeatureFactsReader {
 
     /** What kind of change closes a gap: the account's rights, a plugin on the broker, or a setting. */
     static RemedyKind remedyKind(String capability) {
+        return remedyKind(capability, null);
+    }
+
+    /** As {@link #remedyKind(String)}, but the driver's own word for the cause wins when it gave one. */
+    static RemedyKind remedyKind(String capability, String cause) {
+        if (cause != null) {
+            switch (cause) {
+                case "version" -> {
+                    return RemedyKind.VERSION;
+                }
+                case "mode" -> {
+                    return RemedyKind.MODE;
+                }
+                case "configuration" -> {
+                    return RemedyKind.CONFIGURATION;
+                }
+                default -> {
+                    // An unknown word falls through to the capability's own kind.
+                }
+            }
+        }
         if (FeatureLedger.MANAGEMENT_WRITE.equals(capability)) {
             return RemedyKind.CREDENTIALS;
         }

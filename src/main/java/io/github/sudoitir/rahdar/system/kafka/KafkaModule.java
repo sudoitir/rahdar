@@ -29,10 +29,6 @@ public final class KafkaModule {
 
     public static final String CONNECTOR_WRITE = "connector:write";
 
-    /** The first Kafka release whose brokers serve the client-quota APIs (KIP-546); the ledger names it as the remedy. */
-    private static final ClusterFeatureDef.Requirement QUOTA_RELEASE =
-            new ClusterFeatureDef.Requirement.MinVersion(ClusterFeatureIds.KAFKA, "2.6");
-
     public static final FeatureDescriptor DESCRIPTOR = FeatureDescriptor.builder()
             .id(SYSTEM)
             .title("Kafka")
@@ -100,15 +96,25 @@ public final class KafkaModule {
                     "Client quotas",
                     "configuration",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
-                    QUOTA_RELEASE,
                     ClusterFeatureDef.capability("kafka.client-quotas")))
             .clusterFeature(ClusterFeatureDef.write(
                     ClusterFeatureIds.KAFKA_QUOTAS_MANAGE,
                     "Change client quotas",
                     "configuration",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
-                    QUOTA_RELEASE,
                     ClusterFeatureDef.capability("kafka.client-quotas")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_CONFIG_MANAGE,
+                    "Change topic and broker configuration",
+                    "configuration",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.broker-config-write")))
+            .clusterFeature(ClusterFeatureDef.write(
+                    ClusterFeatureIds.KAFKA_GROUPS_DELETE,
+                    "Delete consumer groups",
+                    "messaging",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.group-offset-delete")))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.KAFKA_CONNECTORS,
                     "Kafka Connect",
@@ -169,6 +175,12 @@ public final class KafkaModule {
                     "messaging",
                     ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
                     ClusterFeatureDef.capability("kafka.tiered-offsets")))
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.KAFKA_QUORUM,
+                    "Controller quorum",
+                    "observe",
+                    ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                    ClusterFeatureDef.capability("kafka.quorum")))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.SYSTEM_KAFKA,
                     "Kafka",

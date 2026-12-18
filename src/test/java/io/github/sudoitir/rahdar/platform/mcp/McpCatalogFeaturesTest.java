@@ -35,6 +35,7 @@ class McpCatalogFeaturesTest {
                         false,
                         false,
                         false,
+                        null,
                         List.of(
                                 new FeatureEntryView(
                                         "kafka.schemas",

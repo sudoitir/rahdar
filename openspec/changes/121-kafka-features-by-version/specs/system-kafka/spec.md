@@ -7,7 +7,7 @@ The system SHALL take every Kafka feature from the OpenBroker driver's assessmen
 #### Scenario: A Kafka 2.1 cluster
 
 - **WHEN** an operator opens a Kafka 2.1 cluster
-- **THEN** Client quotas, Transactions, preferred election, replica moves, broker configuration changes, offset deletion and member removal are not offered, and Supported features lists each with the Kafka release it needs
+- **THEN** Client quotas, Transactions, preferred election, replica moves, topic and broker configuration changes and consumer group deletion are not offered, and Supported features lists each with the Kafka release it needs
 
 #### Scenario: A mixed cluster
 
@@ -24,9 +24,9 @@ The system SHALL take every Kafka feature from the OpenBroker driver's assessmen
 - **WHEN** a user without `quota:write` opens client quotas on a cluster that serves them
 - **THEN** the control is visible and disabled with its reason
 
-### Requirement: Change broker configuration, delete group offsets and remove group members are features of their own
+### Requirement: Changing configuration and deleting a consumer group are features of their own
 
-The system SHALL declare Change broker configuration, Delete group offsets and Remove group members as write features that rest on the driver's assessment, and SHALL gate the controls, routes and MCP tools that use them.
+The system SHALL declare Change topic and broker configuration and Delete consumer groups as write features that rest on the driver's assessment, and SHALL gate the controls, routes and MCP tools that use them.
 
 #### Scenario: A 2.2 cluster
 
@@ -49,7 +49,7 @@ The system SHALL read again what a cluster's brokers serve while a feature is mi
 #### Scenario: Brokers upgraded in place
 
 - **WHEN** every broker of a 2.3 cluster is upgraded to 2.4
-- **THEN** within one refresh the replica moves, offset deletion and member removal appear, with no registration
+- **THEN** within one refresh the replica moves and consumer group deletion appear, with no registration
 
 #### Scenario: Nothing to light up
 
