@@ -14,11 +14,11 @@ const KIND_WORDS: Record<components['schemas']['TopologyGroup']['kind'], string>
 };
 
 /**
- * What a group says before its tiles. Line 1 is the button that opens and closes it (a chevron, its tone as a glyph, its
- * label), and says whether it is open and how many nodes it holds. Line 2 is the verdict only when it is not healthy
- * ("Degraded"), then the aggregate by state ("18 serving, 1 behind, 1 down"), and for a collapsed group the number of
- * nodes it holds. Line 3 is the group's own words, in two lines at most with room for two always reserved, so a group
- * that turns troubled changes its words and its glyph and moves nothing. Brokers outside the cluster say so instead of
+ * What a group says before its tiles, as a title bar. Line 1 is the button that opens and closes it (a chevron, its tone
+ * as a glyph, its label) and, at its end, the verdict only when it is not healthy ("Degraded"), then the aggregate by
+ * state ("18 serving, 1 behind, 1 down"), and for a collapsed group the number of nodes it holds. Below it are the
+ * group's own words, in two lines at most with room for two always reserved, so a group that turns troubled changes
+ * its words and its glyph and moves nothing. Brokers outside the cluster say so instead of
  * a verdict, and count the ones no link reports a state for as "not linked".
  */
 export function GroupHeader({
@@ -50,39 +50,46 @@ export function GroupHeader({
   const nodes = nodeCount + (nodeCount === 1 ? ' node' : ' nodes');
   return (
     <div className={classes.header} data-tone={group.tone}>
-      <div className={classes.line}>
-        <button
-          type="button"
-          className={classes.toggle}
-          aria-expanded={open}
-          aria-label={open ? 'Collapse ' + group.label : 'Show ' + nodes + ' in ' + group.label}
-          aria-controls={controls}
-          onClick={onToggle}
-        >
-          <IconChevronRight className={classes.chevron} aria-hidden="true" />
-          <ToneGlyph tone={group.tone} />
-          <span id={labelId} className={classes.label} title={group.label}>
-            {group.label}
-          </span>
-        </button>
-        {kind ? <span className={classes.kind}>{kind}</span> : null}
-      </div>
-      <div className={classes.aggregate}>
-        {external ? (
-          <span className={classes.tone}>Outside this cluster</span>
-        ) : group.tone === 'ok' ? null : (
-          <span className={classes.tone} data-tone={group.tone}>
-            {TONE_WORDS[group.tone]}
-          </span>
-        )}
-        <span>{countWords(counts, external ? { unknown: 'not linked' } : {})}</span>
-        {open ? null : <span className={classes.quiet}>· {nodes}</span>}
-      </div>
-      {reserveWords || words ? (
-        <div className={classes.words} data-reserved={reserveWords || undefined} title={words ?? undefined}>
-          {words}
+      <div className={classes.grid}>
+        <div className={classes.line}>
+          <button
+            type="button"
+            className={classes.toggle}
+            aria-expanded={open}
+            aria-label={open ? 'Collapse ' + group.label : 'Show ' + nodes + ' in ' + group.label}
+            aria-controls={controls}
+            onClick={onToggle}
+          >
+            <IconChevronRight className={classes.chevron} aria-hidden="true" />
+            <ToneGlyph tone={group.tone} />
+            <span id={labelId} className={classes.label} title={group.label}>
+              {group.label}
+            </span>
+          </button>
+          {kind ? <span className={classes.kind}>{kind}</span> : null}
         </div>
-      ) : null}
+        <div className={classes.aggregate}>
+          {external ? (
+            <span className={classes.tone}>Outside this cluster</span>
+          ) : group.tone === 'ok' ? null : (
+            <span className={classes.tone} data-tone={group.tone}>
+              {TONE_WORDS[group.tone]}
+            </span>
+          )}
+          <span>{countWords(counts, external ? { unknown: 'not linked' } : {})}</span>
+          {open ? null : <span className={classes.quiet}>· {nodes}</span>}
+        </div>
+        {reserveWords || words ? (
+          <div
+            className={classes.words}
+            data-reserved={reserveWords || undefined}
+            data-open={open}
+            title={words ?? undefined}
+          >
+            {words}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
