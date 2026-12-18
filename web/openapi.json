@@ -27478,6 +27478,108 @@
         }
       }
     },
+    "/api/v1/estate/stream" : {
+      "get" : {
+        "tags" : [ "estate-stream-controller" ],
+        "operationId" : "stream_2",
+        "parameters" : [ {
+          "name" : "topics",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "lastEventId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Last-Event-ID",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/estate/series" : {
       "get" : {
         "tags" : [ "estate-controller" ],
@@ -28672,7 +28774,7 @@
     "/api/v1/clusters/{clusterId}/sql/stream" : {
       "get" : {
         "tags" : [ "sql-stream-controller" ],
-        "operationId" : "stream_2",
+        "operationId" : "stream_3",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -29409,7 +29511,7 @@
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/tail/stream" : {
       "get" : {
         "tags" : [ "log-tail-controller" ],
-        "operationId" : "stream_3",
+        "operationId" : "stream_4",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
