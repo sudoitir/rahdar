@@ -27,7 +27,9 @@ export function LoadBar({
   const over = beyondLimit(measure);
   const side = overWords(measure);
   const unreported = measure.value === null || measure.value === undefined;
-  const words = variant === 'cell' ? measureValueWords(measure) : measureWords(measure);
+  // A tile says a figure it does not report as "Not reported" alone, with the reason on its title.
+  const words =
+    variant === 'cell' || (variant === 'tile' && unreported) ? measureValueWords(measure) : measureWords(measure);
   let overText = null;
   if (over && variant === 'cell') {
     overText = (
@@ -38,8 +40,8 @@ export function LoadBar({
         <VisuallyHidden> ({side})</VisuallyHidden>
       </>
     );
-  } else if (over) {
-    overText = <span className={classes.over}>{variant === 'panel' ? ', ' + side : side}</span>;
+  } else if (over && variant === 'tile') {
+    overText = <span className={classes.over}>{side}</span>;
   }
   return (
     <span
@@ -48,9 +50,10 @@ export function LoadBar({
       data-over={over || undefined}
       data-unreported={unreported || undefined}
     >
-      <span className={classes.label}>{measure.label}</span>{' '}
+      {variant === 'cell' ? null : <span className={classes.label}>{measure.label}</span>}{' '}
       <span className={classes.value} title={measure.reason ?? undefined}>
         {words}
+        {over && variant === 'panel' ? ', ' + side : null}
       </span>
       {overText}{' '}
       {fraction === null ? null : (

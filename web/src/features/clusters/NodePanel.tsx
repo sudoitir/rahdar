@@ -5,20 +5,14 @@ import { Button, Text } from '@mantine/core';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { LinkEntry } from '../../ui/graph/LinkEntry.tsx';
+import { LoadBar } from '../../ui/graph/LoadBar.tsx';
+import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
+import { stateKindOf } from '../../ui/graph/state.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import type { GraphNode, TopologyGraph } from './api.ts';
-import {
-  clusterTarget,
-  edgeSentence,
-  factWords,
-  isOwnFact,
-  otherGroups,
-  placingGroup,
-  toneBadge,
-} from './graphFacts.ts';
-import { MeasureRow } from './Measures.tsx';
-import canvas from './TopologyCanvas.module.css';
+import { clusterTarget, factWords, isOwnFact, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
 import classes from './Topology.module.css';
 
 function items(graph: TopologyGraph, node: GraphNode): DescriptionItem[] {
@@ -41,8 +35,8 @@ export function NodePanelPlaceholder() {
   return (
     <Section title="Node details" variant="card">
       <Text size="sm" c="dimmed">
-        Choose a node, in the graph or in the table, to read its state, every load figure with its limit, its facts and
-        where to go next.
+        Choose a node, in the diagram or in the table, to read its state, every load figure with its limit, its facts
+        and where to go next.
       </Text>
     </Section>
   );
@@ -88,7 +82,8 @@ export function NodePanel({
   onClose: () => void;
 }>) {
   const section = useRef<HTMLElement>(null);
-  // The lines that join this node to others, in full words: the diagram's chips are short.
+  // Every link of this node, in full words: the diagram lists only the ones in trouble.
+  const nameOf = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
   const lines = graph.edges.filter((e) => e.from === node.id || e.to === node.id);
   useEffect(() => {
     if (focusOnOpen) section.current?.focus({ preventScroll: true });
@@ -111,8 +106,8 @@ export function NodePanel({
       title={node.name}
       variant="card"
       description={
-        <span className={canvas.panelState}>
-          <span className={canvas.mark} data-kind={node.mark ?? 'none'} aria-hidden="true" />
+        <span className={classes.panelState}>
+          <StateGlyph kind={stateKindOf(node)} />
           <StatusBadge tone={toneBadge(node.tone)}>{node.state}</StatusBadge>
         </span>
       }
@@ -128,16 +123,26 @@ export function NodePanel({
         <Section title="Load" headingLevel={3}>
           <div className={classes.measures}>
             {node.measures.map((m) => (
-              <MeasureRow key={m.key} measure={m} full />
+              <LoadBar key={m.key} measure={m} />
             ))}
           </div>
         </Section>
       ) : null}
       {lines.length > 0 ? (
-        <Section title="Lines" headingLevel={3}>
+        <Section title="Links" headingLevel={3}>
           <ul className={classes.links}>
             {lines.map((line) => (
-              <li key={line.id}>{edgeSentence(graph, line)}</li>
+              <li key={line.id}>
+                <LinkEntry
+                  tone={line.tone}
+                  directed={line.directed}
+                  count={line.count}
+                  words={line.words}
+                  broken={line.broken}
+                  from={nameOf(line.from)}
+                  to={nameOf(line.to)}
+                />
+              </li>
             ))}
           </ul>
         </Section>

@@ -1,5 +1,6 @@
 import { countsOf, countWords, type StateCounts } from '../../ui/graph/state.ts';
 import type { Measure } from '../../ui/graph/measureWords.ts';
+import type { Tone } from '../../ui/graph/state.ts';
 import type { TileTier } from '../../ui/graph/Tile.tsx';
 import type { GraphEdge, GraphGroup, GraphNode, TopologyGraph } from './api.ts';
 import { presenceChange, stateChange, voterWords } from './graphFacts.ts';
@@ -28,11 +29,22 @@ export interface GroupView {
   words: string;
   /** A quorum is drawn as a band above the groups, with its voters. */
   band: boolean;
+  /** The group's tone as drawn: its own, or a node's when that is worse. */
+  tone: Tone;
   /** Whether the group or any node in it is not ok. */
   troubled: boolean;
+  /** How many nodes it counts: its tiles, or for a quorum its voters. */
+  size: number;
 }
 
 export const isTroubled = (node: Pick<GraphNode, 'tone'>) => node.tone !== 'ok';
+
+const SEVERITY: Record<Tone, number> = { ok: 0, unknown: 1, warn: 2, danger: 3 };
+
+/** The worse of the group's own tone and its nodes': a group never says healthy over a node that is not. */
+export function worstTone(own: Tone, nodes: ReadonlyArray<Pick<GraphNode, 'tone'>>): Tone {
+  return nodes.reduce<Tone>((worst, n) => (SEVERITY[n.tone] > SEVERITY[worst] ? n.tone : worst), own);
+}
 
 /**
  * The groups in the order they are drawn: the controller quorum bands first, then the server's own order, then the
@@ -50,13 +62,18 @@ export function groupViews(graph: TopologyGraph): GroupView[] {
   const hasVoters = (g: GraphGroup) => graph.nodes.some((n) => n.groupIds.includes(g.id));
   const make = (group: GraphGroup): GroupView => {
     const nodes = [...(placed.get(group.id) ?? [])].sort((a, b) => compare(a.id, b.id));
+    const band = group.kind === 'quorum';
+    // A quorum is counted by its voters, which are mostly brokers a rack or the cluster places.
+    const counted = band ? graph.nodes.filter((n) => n.groupIds.includes(group.id)) : nodes;
     return {
       group,
       nodes,
-      counts: countsOf(nodes),
-      words: countWords(countsOf(nodes)),
-      band: group.kind === 'quorum',
-      troubled: group.tone !== 'ok' || nodes.some(isTroubled),
+      counts: countsOf(counted),
+      words: countWords(countsOf(counted)),
+      band,
+      tone: worstTone(group.tone, counted),
+      troubled: worstTone(group.tone, counted) !== 'ok',
+      size: counted.length,
     };
   };
   const keep = (g: GraphGroup) => (placed.get(g.id)?.length ?? 0) > 0 || (g.kind === 'quorum' && hasVoters(g));

@@ -33,7 +33,7 @@ describe('LoadBar', () => {
         })}
       />,
     );
-    const value = screen.getByText('Not reported: Standby: not serving');
+    const value = screen.getByText('Not reported');
     expect(value).toHaveAttribute('title', 'Standby: not serving');
     expect(container.querySelector('span')!.textContent).not.toMatch(/\b0\b/);
     expect(container.querySelector('[style*="--fill"]')).toBeNull();

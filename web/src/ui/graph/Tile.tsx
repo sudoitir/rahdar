@@ -1,4 +1,4 @@
-import type { FocusEventHandler, KeyboardEventHandler, ReactNode, Ref } from 'react';
+import { memo, type KeyboardEvent, type ReactNode } from 'react';
 import { VisuallyHidden } from '@mantine/core';
 
 import type { components } from '../../kernel/api/schema.d.ts';
@@ -14,20 +14,21 @@ export type TileTier = 'full' | 'compact' | 'cell';
  * One node as a button of a fixed size: its state as a glyph and in words, its name, and one load figure as a labelled
  * bar with its number. The tier sets how much it says: 'full' adds the role, 'compact' drops it from view (it stays in
  * the name a screen reader reads), 'cell' keeps the name, a word for a fault and the figure. The size never depends on
- * what the node says, so a refresh moves nothing. Which figure it shows is the caller's choice (none says so).
+ * what the node says, so a refresh moves nothing. Which figure it shows is the caller's choice (none says so). It is
+ * memoised: with the same node and stable handlers, choosing another node redraws only the two tiles that changed.
  */
-export function Tile({
+export const Tile = memo(function Tile({
   node,
   tier,
   figure,
   selected,
   tabStop,
   description,
-  marks,
+  renderMarks,
   onSelect,
   onKeyDown,
   onFocus,
-  buttonRef,
+  register,
 }: Readonly<{
   node: components['schemas']['TopologyNode'];
   tier: TileTier;
@@ -39,11 +40,12 @@ export function Tile({
   /** The sentence that names the tile, shown as its title. */
   description?: string;
   /** What features add beside the name, such as a firing alert. */
-  marks?: ReactNode;
+  renderMarks?: (node: components['schemas']['TopologyNode']) => ReactNode;
   onSelect: (nodeId: string, viaKeyboard: boolean) => void;
-  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
-  onFocus?: FocusEventHandler<HTMLButtonElement>;
-  buttonRef?: Ref<HTMLButtonElement>;
+  onKeyDown?: (nodeId: string, event: KeyboardEvent<HTMLButtonElement>) => void;
+  onFocus?: (nodeId: string) => void;
+  /** Hands the parent the button of a node, and takes it back when the tile goes. */
+  register?: (nodeId: string, element: HTMLButtonElement | null) => void;
 }>) {
   const kind = stateKindOf(node);
   const quiet = kind === 'live' || kind === 'standby';
@@ -51,7 +53,7 @@ export function Tile({
     tier === 'full' ? <span className={classes.role}>{node.role}</span> : <VisuallyHidden>{node.role}</VisuallyHidden>;
   return (
     <button
-      ref={buttonRef}
+      ref={(element) => register?.(node.id, element)}
       type="button"
       className={classes.tile}
       data-tier={tier}
@@ -62,8 +64,8 @@ export function Tile({
       tabIndex={tabStop ? 0 : -1}
       title={description}
       onClick={(event) => onSelect(node.id, event.detail === 0)}
-      onKeyDown={onKeyDown}
-      onFocus={onFocus}
+      onKeyDown={(event) => onKeyDown?.(node.id, event)}
+      onFocus={() => onFocus?.(node.id)}
     >
       <span className={classes.head}>
         <StateGlyph kind={kind} scale={tier === 'cell' ? 'sm' : 'md'} />
@@ -73,16 +75,20 @@ export function Tile({
             {STATE_SHORT[kind]}
           </span>
         ) : null}
-        {marks}
+        {renderMarks?.(node)}
       </span>{' '}
       {tier === 'cell' ? (
-        <VisuallyHidden>{node.state}</VisuallyHidden>
+        <VisuallyHidden>
+          {node.state} {node.role}
+        </VisuallyHidden>
       ) : (
-        <span className={classes.state} data-tone={node.tone}>
-          {node.state}
-        </span>
+        <>
+          <span className={classes.state} data-tone={node.tone}>
+            {node.state}
+          </span>{' '}
+          {role}
+        </>
       )}{' '}
-      {role}{' '}
       {figure ? (
         <LoadBar measure={figure} variant={tier === 'cell' ? 'cell' : 'tile'} />
       ) : (
@@ -90,4 +96,4 @@ export function Tile({
       )}
     </button>
   );
-}
+});

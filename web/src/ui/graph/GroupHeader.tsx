@@ -44,7 +44,9 @@ export function GroupHeader({
         <span id={labelId} className={classes.label} title={group.label}>
           {group.label}
         </span>
-        <span className={classes.kind}>{KIND_WORDS[group.kind]}</span>
+        <span className={classes.kind}>
+          {group.label.toLowerCase().includes(KIND_WORDS[group.kind]) ? null : KIND_WORDS[group.kind]}
+        </span>
         <button
           type="button"
           className={classes.toggle}

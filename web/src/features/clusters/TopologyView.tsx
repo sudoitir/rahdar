@@ -15,10 +15,11 @@ import { AttentionSection } from './AttentionSection.tsx';
 import { factOf } from './graphFacts.ts';
 import { HealthStrip } from './HealthStrip.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
-import { TopologyCanvas, type CanvasHandle } from './TopologyCanvas.tsx';
+import { TopologyGroups, type DiagramHandle } from './TopologyGroups.tsx';
 import { TopologyNotices } from './TopologyNotices.tsx';
 import { TopologyTable, type TableHandle } from './TopologyTable.tsx';
 import type { TopologySearch } from './topologySearch.ts';
+import { useTopologyDiagram } from './useTopologyDiagram.ts';
 import styles from './Topology.module.css';
 
 type SetSearch = (patch: Partial<Record<keyof TopologySearch, unknown>>) => void;
@@ -34,8 +35,8 @@ function failureOf(query: { data: unknown; error: unknown; failureCount: number;
 }
 
 /**
- * The topology of a cluster of any system: a health strip in words, the nodes as boxes in their groups with the
- * lines between them, the chosen node's panel, a table that states the same facts, and what needs attention.
+ * The topology of a cluster of any system: a health strip in words, the nodes as tiles in their groups with the
+ * links stated in words, the chosen node's panel, a table that states the same facts, and what needs attention.
  * Everything is read from one neutral model the server derives, so the diagram, the panel and the table cannot
  * disagree. The chosen node and the view live in the address.
  */
@@ -58,7 +59,9 @@ export function TopologyView() {
   if (cluster.isPending) {
     return (
       <Page>
-        <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />
+        <div className={styles.frame}>
+          <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />
+        </div>
       </Page>
     );
   }
@@ -70,11 +73,7 @@ export function TopologyView() {
   } else if (failure) {
     body = <ErrorState error={failure} onRetry={() => void topology.refetch()} />;
   } else if (graph === undefined) {
-    body = (
-      <div className={styles.loading}>
-        <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />
-      </div>
-    );
+    body = <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />;
   } else if (graph.strip.answered === 0 && graph.nodes.length === 0) {
     body = (
       <EmptyState
@@ -113,7 +112,7 @@ export function TopologyView() {
           />
         }
       />
-      {body}
+      <div className={styles.frame}>{body}</div>
     </Page>
   );
 }
@@ -126,12 +125,14 @@ function TopologyBody({
   setSearch,
 }: Readonly<{ clusterId: string; graph: TopologyGraph; search: TopologySearch; setSearch: SetSearch }>) {
   useDisplayZone();
-  const canvas = useRef<CanvasHandle>(null);
+  const diagramHandle = useRef<DiagramHandle>(null);
+  const selectedId = search.node ?? null;
+  // The diagram's open groups and tier belong to the page, so switching to the table and back keeps them.
+  const diagram = useTopologyDiagram(graph, selectedId);
   const table = useRef<TableHandle>(null);
   const [addingFor, setAddingFor] = useState<string | null>(null);
   // The node whose panel was opened by a key, so focus moves into it; a pointer leaves focus where it is.
   const [byKeyboard, setByKeyboard] = useState<string | null>(null);
-  const selectedId = search.node ?? null;
   const node = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined;
   const adding = addingFor ? graph.nodes.find((n) => n.id === addingFor) : undefined;
 
@@ -142,10 +143,10 @@ function TopologyBody({
   const close = () => {
     const id = selectedId;
     select(null);
-    // Focus goes back to where the node was chosen: its box in the graph, its row in the table.
+    // Focus goes back to where the node was chosen: its tile in the diagram, its row in the table.
     if (!id) return;
     if (search.view === 'table') table.current?.focusRow(id);
-    else canvas.current?.focusNode(id);
+    else diagramHandle.current?.focusNode(id);
   };
 
   let panel;
@@ -181,13 +182,14 @@ function TopologyBody({
               />
             </div>
           ) : (
-            <TopologyCanvas
+            <TopologyGroups
               graph={graph}
               clusterId={clusterId}
+              diagram={diagram}
               selectedId={selectedId}
               onSelect={select}
               onShowTable={() => setSearch({ view: 'table' })}
-              handle={canvas}
+              handle={diagramHandle}
             />
           )}
         </div>

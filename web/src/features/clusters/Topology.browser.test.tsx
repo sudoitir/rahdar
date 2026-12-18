@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from 'vitest/browser';
 import {
   createMemoryHistory,
@@ -19,6 +19,7 @@ import {
   ARTEMIS_HEALTHY,
   ARTEMIS_SPLIT,
   KAFKA_CAPPED,
+  KAFKA_100,
   KAFKA_COMBINED,
   KAFKA_NOTES,
   KAFKA_RACKS,
@@ -26,11 +27,10 @@ import {
   NOTHING_ANSWERED,
   RABBIT_ALARM,
   RABBIT_SPLIT,
-  graph,
-  node,
+  edge,
+  kafkaCluster,
 } from '../../test/topologyGraphs.ts';
 import { keys, type ClusterDetail, type TopologyGraph } from './api.ts';
-import { DENSE_THRESHOLD } from './layout.ts';
 import { TopologyView as Page } from './TopologyView.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
 
@@ -44,19 +44,22 @@ import { validateTopologySearch } from './topologySearch.ts';
 beforeAll(() => onlineManager.setOnline(false));
 afterAll(() => onlineManager.setOnline(true));
 
-const MANY = graph({
-  system: 'kafka',
-  groups: KAFKA_RACKS.groups,
-  nodes: Array.from({ length: DENSE_THRESHOLD + 1 }, (_, i) =>
-    node({
-      id: `kafka:broker:${i}`,
-      name: `broker-${String(i).padStart(2, '0')}`,
-      groupIds: ['rack:a'],
-      role: 'Broker',
-    }),
+/** A pair whose members run different versions: its words and tone say so (the rolling upgrade). */
+const ARTEMIS_MIXED: TopologyGraph = {
+  ...ARTEMIS_HEALTHY,
+  groups: ARTEMIS_HEALTHY.groups.map((g, i) =>
+    i === 0 ? { ...g, tone: 'warn', words: 'Mixed versions: 2.43.0 and 2.44.0' } : g,
   ),
-  strip: { tone: 'ok', answered: DENSE_THRESHOLD + 1, total: DENSE_THRESHOLD + 1, items: [] },
-});
+  notes: ['Mixed versions: 2.43.0 on 1 node, 2.44.0 on 3 nodes. An upgrade may be in progress.'],
+};
+
+/** A pair whose backup has not answered yet: its state is not known. */
+const ARTEMIS_UNKNOWN: TopologyGraph = {
+  ...ARTEMIS_HEALTHY,
+  nodes: ARTEMIS_HEALTHY.nodes.map((n) =>
+    n.id === 'artemis:broker:a2' ? { ...n, mark: null, tone: 'unknown', state: 'Not read yet', measures: [] } : n,
+  ),
+};
 
 const SEEDS = {
   artemis: ARTEMIS_HEALTHY,
@@ -69,7 +72,10 @@ const SEEDS = {
   kafkaCapped: KAFKA_CAPPED,
   rabbitAlarm: RABBIT_ALARM,
   rabbitSplit: RABBIT_SPLIT,
-  dense: MANY,
+  artemisMixed: ARTEMIS_MIXED,
+  artemisUnknown: ARTEMIS_UNKNOWN,
+  compact: kafkaCluster(1, 30, { down: [3] }),
+  dense: KAFKA_100,
   empty: NOTHING_ANSWERED,
 } satisfies Record<string, TopologyGraph>;
 
@@ -138,6 +144,7 @@ function mount(
 
 const ALPHA = /^alpha\s*Live, serving\s*Primary/;
 const BROKER_1 = /^broker-1\s/;
+const KAFKA_B07 = /^kafka-b07\s/;
 
 /** Every state the page reaches, each a capture for the visual pass: the seed it is drawn from and the address. */
 const LAYOUTS = [
@@ -196,8 +203,17 @@ const LAYOUTS = [
     ready: /^rabbit@r1\s/,
   },
   { name: 'RabbitMQ as a table', seed: 'rabbitSplit', search: '?view=table', ready: null },
-  { name: 'reduced boxes', seed: 'dense', search: '', ready: /^broker-00\s/ },
-  { name: 'reduced boxes as a table', seed: 'dense', search: '?view=table', ready: null },
+  { name: 'Artemis, a pair with mixed versions', seed: 'artemisMixed', search: '', ready: ALPHA },
+  { name: 'Artemis, a node not read yet', seed: 'artemisUnknown', search: '?node=artemis:broker:a2', ready: ALPHA },
+  { name: 'compact tiles: thirty brokers', seed: 'compact', search: '', ready: /^kafka-a01\s/ },
+  { name: 'cells: a hundred brokers, the troubled racks open', seed: 'dense', search: '', ready: KAFKA_B07 },
+  {
+    name: 'cells: a hundred brokers, a node chosen in a healthy rack',
+    seed: 'dense',
+    search: '?node=kafka:broker:3',
+    ready: /^kafka-a03\s/,
+  },
+  { name: 'cells as a table', seed: 'dense', search: '?view=table', ready: null },
   { name: 'nothing answered', seed: 'empty', search: '', ready: null },
   { name: 'loading', seed: 'loading', search: '', ready: null },
   { name: 'failed', seed: 'error', search: '', ready: null },
@@ -219,100 +235,352 @@ describe.each(LAYOUTS)('Topology, $name', ({ seed, search, ready }) => {
   });
 });
 
+/* ------------------------------------------------------------------ helpers */
+
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+async function until(condition: () => boolean, what: string, limit = 5000): Promise<void> {
+  const started = performance.now();
+  while (!condition()) {
+    if (performance.now() - started > limit) throw new Error('Timed out waiting for ' + what);
+    await frame();
+  }
+}
+
+const diagram = () => document.querySelector<HTMLElement>('[role="group"][aria-label="Cluster topology"]');
+const tiles = () => [...(diagram()?.querySelectorAll<HTMLButtonElement>('button[aria-pressed]') ?? [])];
+const statusText = () => [...document.querySelectorAll('[role="status"]')].map((s) => s.textContent).join(' | ');
+const nameOf = (tile: HTMLElement) => tile.title.split(',')[0];
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const rectOf = (el: HTMLElement): Rect => {
+  const r = el.getBoundingClientRect();
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return { x: round(r.left + scrollX), y: round(r.top + scrollY), w: round(r.width), h: round(r.height) };
+};
+
+/** Where every tile and every group is, by the node's name and the group's id. */
+function snapshot() {
+  const root = diagram()!;
+  return {
+    tiles: new Map(tiles().map((t) => [nameOf(t), rectOf(t)])),
+    groups: new Map([...root.querySelectorAll<HTMLElement>('[data-group]')].map((g) => [g.dataset.group!, rectOf(g)])),
+  };
+}
+
+const origin = (r: Rect) => r.x + ',' + r.y;
+
+/** The tiles and groups of the first snapshot that are in the second, and not where they were. */
+function moved(before: ReturnType<typeof snapshot>, after: ReturnType<typeof snapshot>): string[] {
+  const out: string[] = [];
+  for (const [name, r] of before.tiles) {
+    const now = after.tiles.get(name);
+    if (now && origin(now) !== origin(r)) out.push('tile ' + name);
+  }
+  for (const [id, r] of before.groups) {
+    const now = after.groups.get(id);
+    if (now && origin(now) !== origin(r)) out.push('group ' + id);
+  }
+  return out;
+}
+
+async function settled(client: QueryClient) {
+  await settle(() => String(client.isFetching()) + ':' + tiles().length + ':' + document.body.scrollHeight);
+}
+
+/** Every group's tiles open, by the diagram's own control. */
+async function openAll(total = 100) {
+  await userEvent.click(screen.getByRole('button', { name: 'Open all' }));
+  await until(() => tiles().length === total, total + ' tiles');
+}
+
 describe('Topology keyboard, in a real browser', () => {
-  const box = (name: RegExp) => screen.getByRole('button', { name });
+  const tile = (name: RegExp) => screen.getByRole('button', { name });
 
-  it('is one tab stop, moves across and within columns, and keeps the focused box in view', async () => {
-    mount('kafka', '', 'light');
-    await screen.findByRole('button', { name: BROKER_1 });
-    await waitFor(() => expect(box(BROKER_1).tabIndex).toBe(0));
-    // Every box has a pressed state, which the view controls beside them do not.
-    const stops = screen.getAllByRole('button', { pressed: false }).filter((b) => b.tabIndex === 0);
-    expect(stops).toHaveLength(1);
+  it('is one tab stop, moves between tiles with the arrows, Home and End, and goes up and down by position', async () => {
+    mount('artemis', '', 'light');
+    await screen.findByRole('button', { name: ALPHA });
+    await waitFor(() => expect(tile(ALPHA).tabIndex).toBe(0));
+    expect(tiles().filter((b) => b.tabIndex === 0)).toHaveLength(1);
 
-    box(BROKER_1).focus();
+    tile(ALPHA).focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(box(/^broker-2\s/)).toHaveFocus();
+    expect(tile(/^alpha-backup\s/)).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(tile(ALPHA)).toHaveFocus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(box(/^broker-3\s/)).toHaveFocus();
-    await userEvent.keyboard('{Home}');
-    expect(box(BROKER_1)).toHaveFocus();
+    expect(tile(/^alpha-backup\s/)).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(tile(ALPHA)).toHaveFocus();
     await userEvent.keyboard('{End}');
-    const last = box(/^controller-9\s/);
-    expect(last).toHaveFocus();
-
-    // Wherever the last box is in the pane, it ends up inside the canvas's frame.
-    const frame = last.closest<HTMLElement>('[role="group"]')!;
-    await waitFor(() => {
-      const outer = frame.getBoundingClientRect();
-      const at = last.getBoundingClientRect();
-      expect(at.left).toBeGreaterThanOrEqual(outer.left - 1);
-      expect(at.right).toBeLessThanOrEqual(outer.right + 1);
-      expect(at.top).toBeGreaterThanOrEqual(outer.top - 1);
-      expect(at.bottom).toBeLessThanOrEqual(outer.bottom + 1);
-    });
+    expect(tile(/^bravo-backup\s/)).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    expect(tile(ALPHA)).toHaveFocus();
   });
 
-  it('keeps every box at least 24 px square', async () => {
-    mount('rabbitSplit', '', 'dark');
-    await screen.findByRole('button', { name: /^rabbit@r1\s/ });
-    for (const b of screen.getAllByRole('button', { pressed: false })) {
+  it('reaches every node of the open groups and none of a collapsed one until it is opened', async () => {
+    mount('dense', '', 'light');
+    await screen.findAllByRole('button', { name: KAFKA_B07 });
+    expect(tiles().length).toBe(40);
+    expect(screen.queryByRole('button', { name: /^kafka-a01\s/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show 20 nodes in Rack az-a' }));
+    await screen.findByRole('button', { name: /^kafka-a01\s/ });
+    expect(screen.getByRole('button', { name: 'Collapse Rack az-a' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps every tile at least 24 px square, in every tier', async () => {
+    mount('dense', '', 'dark');
+    await screen.findAllByRole('button', { name: KAFKA_B07 });
+    await openAll();
+    for (const b of tiles()) {
       const r = b.getBoundingClientRect();
       expect(r.width).toBeGreaterThanOrEqual(24);
       expect(r.height).toBeGreaterThanOrEqual(24);
     }
   });
 
-  it('chooses with Enter into the address and the panel, and Escape closes it and returns focus to the box', async () => {
+  it('chooses with Enter into the address and the panel, and Escape closes it and returns focus to the tile', async () => {
     const router = page('');
     mount('artemis', '', 'light', router);
     await screen.findByRole('button', { name: ALPHA });
-    box(/^alpha-backup\s/).focus();
+    tile(/^alpha-backup\s/).focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(router.state.location.search).toEqual({ node: 'artemis:broker:a2' }));
     const panel = await screen.findByRole('region', { name: 'alpha-backup' });
     await waitFor(() => expect(panel).toHaveFocus());
-    expect(box(/^alpha-backup\s/)).toHaveAttribute('aria-pressed', 'true');
+    expect(tile(/^alpha-backup\s/)).toHaveAttribute('aria-pressed', 'true');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(router.state.location.search).toEqual({}));
-    expect(box(/^alpha-backup\s/)).toHaveFocus();
+    expect(tile(/^alpha-backup\s/)).toHaveFocus();
   });
 
-  it('does not move a box when a refresh takes notices away', async () => {
-    const client = seeded('rabbitSplit');
-    mount('rabbitSplit', '', 'light', page(''), client);
-    const box = () => screen.getByRole('button', { name: /^rabbit@r1\s/ });
+  it('shows a visible focus ring on a tile reached by keyboard', async () => {
+    mount('artemis', '', 'light');
+    await screen.findByRole('button', { name: ALPHA });
+    for (let i = 0; i < 12 && !tiles().includes(document.activeElement as HTMLButtonElement); i += 1) {
+      await userEvent.tab();
+    }
+    const focused = document.activeElement as HTMLElement;
+    expect(tiles()).toContain(focused);
+    expect(getComputedStyle(focused).outlineStyle).not.toBe('none');
+    expect(parseFloat(getComputedStyle(focused).outlineWidth)).toBeGreaterThan(0);
+  });
+});
+
+describe('Topology does not move, in a real browser', () => {
+  it('moves no tile or group when a refresh changes figures and words, turns a collapsed group troubled and lists a link in trouble', async () => {
+    const client = seeded('dense');
+    mount('dense', '', 'light', page(''), client);
+    await screen.findAllByRole('button', { name: KAFKA_B07 });
+    await settled(client);
+    const before = snapshot();
+    expect(before.tiles.size).toBe(40);
+
+    const changed: TopologyGraph = {
+      ...KAFKA_100,
+      complete: false,
+      incompleteReason: '3 brokers did not answer',
+      notes: ['A note that was not there'],
+      omittedEdges: 12,
+      groups: KAFKA_100.groups.map((g) =>
+        g.id === 'rack:az-a'
+          ? { ...g, tone: 'danger', words: '1 broker down' }
+          : g.id === 'rack:az-b'
+            ? { ...g, words: 'A new sentence for this rack' }
+            : g,
+      ),
+      nodes: KAFKA_100.nodes.map((n, i) => {
+        if (n.name === 'kafka-a05') return { ...n, tone: 'danger', state: 'Not reached', reason: 'Connection refused' };
+        if (i % 3 === 0)
+          return {
+            ...n,
+            state: n.state + ' (just now)',
+            measures: n.measures.map((m) => ({ ...m, value: m.value == null ? m.value : m.value * 0.5 })),
+          };
+        return n;
+      }),
+      edges: [
+        edge({
+          from: 'kafka:broker:21',
+          to: 'kafka:broker:22',
+          kind: 'partition',
+          tone: 'danger',
+          broken: true,
+          words: 'offline partitions between these two brokers, none can lead',
+        }),
+        edge({ from: 'kafka:broker:41', to: 'kafka:broker:42', kind: 'partition', tone: 'warn', words: 'out of sync' }),
+      ],
+    };
+    client.setQueryData(keys.topologyGraph('c1'), changed);
     await screen.findByText('Partial read');
-    await settle(() => String(box().getBoundingClientRect().top));
-    const before = box().getBoundingClientRect().top;
+    await settled(client);
 
-    client.setQueryData(keys.topologyGraph('c1'), {
-      ...RABBIT_SPLIT,
-      complete: true,
-      incompleteReason: null,
-      notes: [],
-      withheld: [],
-      omittedEdges: 0,
-    });
-    await waitFor(() => expect(screen.queryByText('Partial read')).toBeNull());
-    await settle(() => String(box().getBoundingClientRect().top));
-    expect(box().getBoundingClientRect().top).toBe(before);
+    const after = snapshot();
+    expect(after.tiles.size).toBe(40);
+    expect(moved(before, after)).toEqual([]);
+    // The collapsed group says it is troubled in its header and stays collapsed.
+    const rackA = document.querySelector('[data-group="rack:az-a"]')!;
+    expect(rackA).toHaveAttribute('data-tone', 'danger');
+    expect(within(rackA as HTMLElement).getByRole('button', { name: 'Show 20 nodes in Rack az-a' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(within(rackA as HTMLElement).getByText('1 broker down')).toBeInTheDocument();
+    expect(
+      screen.getByText('kafka-b01 and kafka-b02: offline partitions between these two brokers, none can lead, broken'),
+    ).toBeInTheDocument();
   });
 
-  it('says "shown at reading size" and shows the overview below the diagram only when the diagram does not fit', async () => {
-    mount('artemisSplit', '', 'light');
-    await screen.findByRole('button', { name: /^alpha\s*Live, split brain/ });
-    await settle(() => String(document.body.scrollHeight));
-    expect(screen.queryByText(/Shown at reading size/)).toBeNull();
-    expect(screen.queryByLabelText('Overview of the topology')).toBeNull();
+  it('moves only the tiles after a node that joins its group, and says so', async () => {
+    const base = kafkaCluster(2, 19);
+    const client = seeded('dense');
+    client.setQueryData(keys.topologyGraph('c1'), base);
+    mount('dense', '', 'light', page(''), client);
+    await screen.findByRole('button', { name: 'Open all' });
+    await openAll(38);
+    await settled(client);
+    const before = snapshot();
+
+    // A broker named between kafka-a03 and kafka-a04 joins rack a, which has a free place in its last row.
+    const joiner = { ...base.nodes[0], id: 'kafka:broker:2.5', name: 'kafka-a03x' };
+    client.setQueryData(keys.topologyGraph('c1'), { ...base, nodes: [...base.nodes, joiner] });
+    await until(() => tiles().some((t) => nameOf(t) === 'kafka-a03x'), 'the joining tile');
+    expect(screen.getAllByRole('status').some((s) => s.textContent?.includes('kafka-a03x appeared'))).toBe(true);
+    await settled(client);
+    const after = snapshot();
+    const shifted = moved(before, after);
+    // Every tile before the joiner in id order stays; the shifted ones are all in rack a, after it.
+    expect(shifted.length).toBeGreaterThan(0);
+    for (const m of shifted) {
+      const name = m.replace('tile ', '');
+      expect(m.startsWith('tile ')).toBe(true);
+      expect(name.startsWith('kafka-a')).toBe(true);
+      expect(name > 'kafka-a02').toBe(true);
+    }
+    for (const g of before.groups.keys()) expect(shifted).not.toContain('group ' + g);
   });
 
-  it('never lets the overview cover a box: it sits below the diagram frame', async () => {
-    mount('rabbitSplit', '', 'light');
-    await screen.findByRole('button', { name: /^rabbit@r1\s/ });
-    await screen.findByText(/Shown at reading size/);
-    const map = await screen.findByLabelText('Overview of the topology');
-    const frame = screen.getByRole('group', { name: 'Cluster topology' }).getBoundingClientRect();
-    expect(map.getBoundingClientRect().top).toBeGreaterThanOrEqual(frame.bottom - 1);
+  it('moves only the tiles after a node that leaves its group', async () => {
+    const base = kafkaCluster(2, 20);
+    const client = seeded('dense');
+    client.setQueryData(keys.topologyGraph('c1'), base);
+    mount('dense', '', 'light', page(''), client);
+    await screen.findByRole('button', { name: 'Open all' });
+    await openAll(40);
+    await settled(client);
+    const before = snapshot();
+    client.setQueryData(keys.topologyGraph('c1'), { ...base, nodes: base.nodes.filter((n) => n.name !== 'kafka-a05') });
+    await until(() => !tiles().some((t) => nameOf(t) === 'kafka-a05'), 'the tile to go');
+    await settled(client);
+    const shifted = moved(before, snapshot());
+    expect(shifted.length).toBeGreaterThan(0);
+    for (const m of shifted) {
+      expect(m.startsWith('tile kafka-a')).toBe(true);
+      expect(m.replace('tile ', '') > 'kafka-a05').toBe(true);
+    }
+  });
+
+  it('keeps tiles and the tier while the count hovers at 24 and 25, and lightens at 20', async () => {
+    const client = seeded('dense');
+    client.setQueryData(keys.topologyGraph('c1'), kafkaCluster(1, 24));
+    mount('dense', '', 'light', page(''), client);
+    await screen.findAllByRole('button', { name: /^kafka-a01\s/ });
+    const tier = () => diagram()!.getAttribute('data-tier');
+    expect(tier()).toBe('full');
+    for (const [count, expected] of [
+      [25, 'compact'],
+      [24, 'compact'],
+      [21, 'compact'],
+      [20, 'full'],
+      [24, 'full'],
+    ] as const) {
+      client.setQueryData(keys.topologyGraph('c1'), kafkaCluster(1, count));
+      await until(() => tiles().length === count, count + ' tiles');
+      expect(tier()).toBe(expected);
+      if (count === 25) expect(statusText()).toContain('Tiles are now compact: 25 nodes');
+      if (count === 20) expect(statusText()).toContain('Tiles are full again: 20 nodes');
+    }
+  });
+});
+
+describe('Topology budgets at 100 nodes, in a real browser', () => {
+  it('is ready, selects, opens and closes and scrolls within the budgets of ADR-0268', async () => {
+    const client = seeded('dense');
+    const long: number[] = [];
+    const observer = new PerformanceObserver((list) => long.push(...list.getEntries().map((e) => e.duration)));
+    const started = performance.now();
+    mount('dense', '', 'light', page(''), client);
+    await until(() => tiles().length > 0, 'the first tiles');
+    await frame();
+    const ready = performance.now() - started;
+
+    // Selecting a node: from the press until the panel names it and its tile says it is chosen.
+    const target = tiles().find((t) => nameOf(t) === 'kafka-b07')!;
+    const pressed = performance.now();
+    target.click();
+    await until(
+      () =>
+        document.querySelector('aside h2')?.textContent === 'kafka-b07' &&
+        target.getAttribute('aria-pressed') === 'true',
+      'the panel',
+    );
+    await frame();
+    const selection = performance.now() - pressed;
+
+    // Opening and closing a group of 20.
+    const toggleName = 'Show 20 nodes in Rack az-a';
+    const opened = performance.now();
+    screen.getByRole('button', { name: toggleName }).click();
+    await until(() => tiles().length === 60, 'rack a open');
+    await frame();
+    const open = performance.now() - opened;
+    const closed = performance.now();
+    screen.getByRole('button', { name: 'Collapse Rack az-a' }).click();
+    await until(() => tiles().length === 40, 'rack a closed');
+    await frame();
+    const close = performance.now() - closed;
+
+    // Every group open: the most elements the diagram holds, and a scroll through all of it.
+    await openAll();
+    const elements = diagram()!.querySelectorAll('*').length;
+    observer.observe({ type: 'longtask', buffered: false });
+    const height = document.documentElement.scrollHeight;
+    const steps = 40;
+    for (let i = 0; i <= steps; i += 1) {
+      window.scrollTo(0, (height * i) / steps);
+      await frame();
+    }
+    await frame();
+    observer.disconnect();
+    window.scrollTo(0, 0);
+
+    console.info(
+      'topology budgets at 100 nodes: ready ' +
+        Math.round(ready) +
+        ' ms (budget 400), selection ' +
+        Math.round(selection) +
+        ' ms (100), open a group of 20 ' +
+        Math.round(open) +
+        ' ms (100), close it ' +
+        Math.round(close) +
+        ' ms (100), elements with every group open ' +
+        elements +
+        ' (1500), long tasks while scrolling ' +
+        long.length +
+        (long.length > 0 ? ' (' + long.map((d) => Math.round(d)).join(', ') + ' ms)' : '') +
+        ' (none over 50 ms)',
+    );
+    expect(ready).toBeLessThanOrEqual(400);
+    expect(selection).toBeLessThanOrEqual(100);
+    expect(open).toBeLessThanOrEqual(100);
+    expect(close).toBeLessThanOrEqual(100);
+    expect(elements).toBeLessThanOrEqual(1500);
+    expect(long.filter((d) => d > 50)).toEqual([]);
   });
 });

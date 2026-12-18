@@ -667,3 +667,98 @@ export const NOTHING_ANSWERED = graph({
   incompleteReason: 'Connection refused on every bootstrap address',
   strip: { tone: 'unknown', answered: 0, total: 0, items: [] },
 });
+
+/* ---------------------------------------------------------------- large clusters */
+
+const RACK_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+/**
+ * A Kafka cluster of `racks` racks of `perRack` brokers, for the density tiers and the budgets: a broker's name is its rack
+ * letter and its place (`kafka-c07`), its id the Nth broker. Brokers named in `down` do not answer and those in `behind` have
+ * copies out of sync; the rack that holds one says so in its words and takes its tone.
+ */
+export function kafkaCluster(
+  racks: number,
+  perRack: number,
+  trouble: { down?: number[]; behind?: number[] } = {},
+): TopologyGraph {
+  const down = new Set(trouble.down ?? []);
+  const behind = new Set(trouble.behind ?? []);
+  const groups: GraphGroup[] = [];
+  const nodes: GraphNode[] = [];
+  let id = 1;
+  for (let r = 0; r < racks; r += 1) {
+    const rack = 'az-' + RACK_LETTERS[r];
+    const members: number[] = [];
+    for (let i = 1; i <= perRack; i += 1, id += 1) {
+      members.push(id);
+      const name = 'kafka-' + RACK_LETTERS[r] + String(i).padStart(2, '0');
+      if (down.has(id)) {
+        nodes.push(
+          node({
+            id: 'kafka:broker:' + id,
+            name,
+            groupIds: ['rack:' + rack],
+            tone: 'danger',
+            state: 'Not reached',
+            reason: 'Connection refused on ' + name + ':9092',
+            measures: [
+              measure({ key: 'disk', label: 'Disk used', unit: 'ratio', reason: 'The broker did not answer' }),
+              measure({ key: 'leaders', label: 'Leaders', reason: 'The broker did not answer' }),
+            ],
+          }),
+        );
+      } else {
+        const lag = behind.has(id);
+        nodes.push(
+          node({
+            id: 'kafka:broker:' + id,
+            name,
+            groupIds: ['rack:' + rack],
+            tone: lag ? 'warn' : 'ok',
+            state: lag ? 'Serving, 2 copies out of sync' : 'Serving',
+            measures: [
+              measure({ key: 'disk', label: 'Disk used', value: 0.2 + ((id * 7) % 50) / 100, unit: 'ratio' }),
+              measure({ key: 'leaders', label: 'Leaders', value: 100 + ((id * 13) % 60) }),
+            ],
+          }),
+        );
+      }
+    }
+    const downHere = members.filter((m) => down.has(m)).length;
+    const behindHere = members.filter((m) => behind.has(m)).length;
+    const words = [
+      downHere > 0 ? downHere + ' broker down' : null,
+      behindHere > 0 ? behindHere + ' with copies out of sync' : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    groups.push(
+      group({
+        id: 'rack:' + rack,
+        kind: 'rack',
+        label: 'Rack ' + rack,
+        tone: downHere > 0 ? 'danger' : behindHere > 0 ? 'warn' : 'ok',
+        words: words || null,
+      }),
+    );
+  }
+  const total = nodes.length;
+  const answered = total - down.size;
+  return graph({
+    system: 'kafka',
+    groups,
+    nodes,
+    complete: down.size === 0,
+    incompleteReason: down.size === 0 ? null : down.size + ' broker did not answer, so its copies could not be read',
+    strip: {
+      tone: down.size > 0 ? 'danger' : behind.size > 0 ? 'warn' : 'ok',
+      answered,
+      total,
+      items: [],
+    },
+  });
+}
+
+/** A hundred brokers in five racks, two down and two behind: the largest size the diagram is proven at. */
+export const KAFKA_100 = kafkaCluster(5, 20, { down: [27, 52], behind: [23, 44] });

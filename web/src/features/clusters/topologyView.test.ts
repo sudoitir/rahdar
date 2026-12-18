@@ -117,7 +117,9 @@ describe('initialOpen', () => {
     counts: {} as never,
     words: '',
     band: false,
+    tone,
     troubled: tone !== 'ok',
+    size: count,
   });
 
   it('opens a troubled group, and the healthy ones only up to 24 nodes', () => {

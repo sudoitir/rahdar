@@ -1,0 +1,405 @@
+import {
+  useCallback,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { Button, VisuallyHidden } from '@mantine/core';
+
+import { useSlot } from '../../kernel/slots.ts';
+import { GroupHeader } from '../../ui/graph/GroupHeader.tsx';
+import { LinkEntry } from '../../ui/graph/LinkEntry.tsx';
+import { STATE_ORDER, STATE_WORDS, type Tone } from '../../ui/graph/state.ts';
+import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
+import { Tile, type TileTier } from '../../ui/graph/Tile.tsx';
+import { ToneGlyph } from '../../ui/graph/ToneGlyph.tsx';
+import { Notice } from '../../ui/Notice.tsx';
+import type { GraphEdge, GraphNode, TopologyGraph } from './api.ts';
+import { nodeSentence } from './graphFacts.ts';
+import {
+  moveFocus,
+  tileFigure,
+  linksByGroup,
+  tileOrder,
+  votersOf,
+  type Box,
+  type GroupLinks,
+  type GroupView,
+} from './topologyView.ts';
+import type { TopologyDiagram } from './useTopologyDiagram.ts';
+import styles from './TopologyGroups.module.css';
+
+/** What a parent can ask of the diagram: put the keyboard focus back on a node's tile. */
+export interface DiagramHandle {
+  focusNode: (id: string) => void;
+}
+
+const LINK_TONES: ReadonlyArray<{ tone: Tone; words: string }> = [
+  { tone: 'ok', words: 'link in step' },
+  { tone: 'warn', words: 'link needs attention' },
+  { tone: 'danger', words: 'link broken or failed' },
+  { tone: 'unknown', words: 'link not read' },
+];
+
+/**
+ * The legend is part of the view and always names every state and every link tone the diagram can show, so it never
+ * changes with a refresh and moves nothing.
+ */
+function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
+  const marks = useSlot('topology.node.marks');
+  return (
+    <ul className={styles.legend} aria-label="Legend">
+      {STATE_ORDER.map((kind) => (
+        <li key={kind}>
+          <StateGlyph kind={kind} scale="sm" />
+          {STATE_WORDS[kind]}
+        </li>
+      ))}
+      {LINK_TONES.map(({ tone, words }) => (
+        <li key={tone}>
+          <ToneGlyph tone={tone} scale="sm" />
+          {words}
+        </li>
+      ))}
+      {marks.length > 0 && graph.nodes.some((n) => n.endpointIds.length > 0) ? (
+        <li>a dot beside a name: an alert is firing on the node</li>
+      ) : null}
+      {graph.nodes.some((n) => n.kind === 'external') ? (
+        <li>
+          outside this cluster, named by host and port; "Not linked" means no link or shovel reports a state for it
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+/** What the enabled features mark beside a tile's name (`topology.node.marks`), such as a firing alert. */
+function NodeMarks({ clusterId, nodeIds }: Readonly<{ clusterId: string; nodeIds: string[] }>) {
+  const marks = useSlot('topology.node.marks');
+  if (nodeIds.length === 0) return null;
+  return (
+    <>
+      {marks.map(({ id, Component }) => (
+        <Component key={id} clusterId={clusterId} nodeIds={nodeIds} />
+      ))}
+    </>
+  );
+}
+
+interface Wiring {
+  graph: TopologyGraph;
+  clusterId: string;
+  tier: TileTier;
+  selectedId: string | null;
+  tabStop: string | null;
+  tile: (node: GraphNode) => ReactNode;
+}
+
+function Tiles({ view, wiring }: Readonly<{ view: GroupView; wiring: Wiring }>) {
+  return <div className={styles.tiles}>{view.nodes.map((node) => wiring.tile(node))}</div>;
+}
+
+const linkKey = (e: GraphEdge) => e.id;
+
+/** The links stated under a group: those in trouble, those in step while few enough to list, and the count of the rest. */
+function GroupLinkList({ graph, links, label }: Readonly<{ graph: TopologyGraph; links: GroupLinks; label: string }>) {
+  const name = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
+  const entry = (e: GraphEdge) => (
+    <li key={linkKey(e)}>
+      <LinkEntry
+        tone={e.tone}
+        directed={e.directed}
+        count={e.count}
+        words={e.words}
+        broken={e.broken}
+        from={name(e.from)}
+        to={name(e.to)}
+      />
+    </li>
+  );
+  const listed = [...links.trouble, ...links.inStep];
+  return (
+    <div className={styles.links} tabIndex={0} role="region" aria-label={'Links of ' + label}>
+      {listed.length === 0 && links.inStepCounted === 0 ? (
+        <span className={styles.quiet}>No links in trouble</span>
+      ) : (
+        <ul className={styles.linkList} aria-label="Links">
+          {listed.map(entry)}
+          {links.inStepCounted > 0 ? (
+            <li className={styles.quiet}>
+              {links.inStepCounted.toLocaleString('en-US')} {links.inStepCounted === 1 ? 'link' : 'links'} in step, not
+              listed: choose a node to read its links
+            </li>
+          ) : null}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A pair: its two tiles in a fixed order, and its replication in words between them. */
+function PairBody({ view, links, wiring }: Readonly<{ view: GroupView; links: GroupLinks; wiring: Wiring }>) {
+  const [first, ...rest] = view.nodes;
+  return (
+    <div className={styles.pair}>
+      {first ? wiring.tile(first) : null}
+      {links.inline.length > 0 ? (
+        <ul className={styles.pairLink} aria-label="Replication">
+          {links.inline.map((e) => (
+            <li key={linkKey(e)}>
+              <LinkEntry tone={e.tone} directed={e.directed} count={e.count} words={e.words} broken={e.broken} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {rest.map((node) => wiring.tile(node))}
+    </div>
+  );
+}
+
+const MAJORITY = (m: boolean | null | undefined) =>
+  m === true ? 'Majority: yes' : m === false ? 'No majority' : 'Majority not reported';
+
+function GroupBox({
+  view,
+  open,
+  links,
+  wiring,
+  onToggle,
+}: Readonly<{
+  view: GroupView;
+  open: boolean;
+  links: GroupLinks;
+  wiring: Wiring;
+  onToggle: () => void;
+}>) {
+  const id = useId();
+  const { group } = view;
+  const quorum = group.quorum;
+  const voters = view.band ? votersOf(wiring.graph, group) : [];
+  return (
+    <div
+      role="group"
+      className={styles.group}
+      data-kind={group.kind}
+      data-tone={view.tone}
+      data-open={open}
+      data-group={group.id}
+      aria-labelledby={id + '-label'}
+    >
+      <GroupHeader
+        group={{ ...group, tone: view.tone }}
+        counts={view.counts}
+        nodeCount={view.size}
+        open={open}
+        controls={id + '-body'}
+        labelId={id + '-label'}
+        onToggle={onToggle}
+      />
+      {view.band ? (
+        <p className={styles.facts}>
+          <span>{quorum?.leader ? 'Leader ' + quorum.leader : 'No leader'}</span>
+          <span data-tone={quorum?.majority === false ? 'danger' : undefined}>{MAJORITY(quorum?.majority)}</span>
+          {quorum?.reason ? <span>{quorum.reason}</span> : null}
+        </p>
+      ) : null}
+      {open ? (
+        <div id={id + '-body'} className={styles.body}>
+          {view.band ? (
+            <ul className={styles.voters} aria-label={group.label + ' voters'}>
+              {voters.map((v) => (
+                <li key={v.id}>
+                  <span>{v.name}</span>
+                  <span className={styles.quiet}>
+                    {v.leader ? 'leader, ' : ''}
+                    {v.lag}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {group.kind === 'pair' ? (
+            <PairBody view={view} links={links} wiring={wiring} />
+          ) : (
+            <Tiles view={view} wiring={wiring} />
+          )}
+          {view.band ||
+          (group.kind === 'pair' && links.trouble.length + links.inStep.length + links.inStepCounted === 0) ? null : (
+            <GroupLinkList graph={wiring.graph} links={links} label={group.label} />
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The topology as groups of tiles in ordinary document flow (ADR-0268): a controller quorum as a band above, the groups
+ * side by side and wrapping, the brokers outside the cluster last. A group has a header with its health in words and
+ * glyphs, and a button that opens and closes it; links are stated in words under their group. There is no pan, zoom or
+ * drawn line. The tiles are one tab stop: arrows move between them, Home and End go to the ends, Enter chooses and
+ * Escape clears the choice and keeps focus. Where each tile sits depends on ids and groups alone, so a refresh that
+ * changes a word or a figure moves nothing.
+ */
+export function TopologyGroups({
+  graph,
+  clusterId,
+  diagram,
+  selectedId,
+  onSelect,
+  onShowTable,
+  handle,
+}: Readonly<{
+  graph: TopologyGraph;
+  clusterId: string;
+  diagram: TopologyDiagram;
+  selectedId: string | null;
+  /** A tile was chosen (a node's id), or the choice was cleared (null); `viaKeyboard` says how. */
+  onSelect: (nodeId: string | null, viaKeyboard: boolean) => void;
+  /** The "Show as table" action of the reduced-tiles notice. */
+  onShowTable: () => void;
+  handle?: Ref<DiagramHandle>;
+}>) {
+  const { views, tier, open, message } = diagram;
+  const keysId = useId();
+  const elements = useRef(new Map<string, HTMLButtonElement>());
+  const [focused, setFocused] = useState<string | null>(null);
+  const linkMap = linksByGroup(graph, views);
+  const shown = tileOrder(views.filter((v) => open[v.group.id]));
+  const tabStop = [focused, selectedId].find((id) => id && shown.includes(id)) ?? shown[0] ?? null;
+
+  useImperativeHandle(
+    handle,
+    () => ({ focusNode: (id) => elements.current.get(id)?.focus({ preventScroll: true }) }),
+    [],
+  );
+
+  const onKeyDown = (current: string, event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Escape') {
+      if (selectedId) {
+        event.preventDefault();
+        onSelect(null, false);
+      }
+      return;
+    }
+    const boxes = new Map<string, Box>();
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      for (const id of shown) {
+        const r = elements.current.get(id)?.getBoundingClientRect();
+        if (r) boxes.set(id, { left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+    }
+    const next = moveFocus(event.key, shown, boxes, current);
+    if (!next) return;
+    event.preventDefault();
+    elements.current.get(next)?.focus();
+  };
+
+  // Tiles are memoised: they get handlers whose identity never changes, which read the latest of what they need.
+  const latest = useRef({ onKeyDown, onSelect });
+  useLayoutEffect(() => {
+    latest.current = { onKeyDown, onSelect };
+  });
+  const handleKey = useCallback(
+    (id: string, event: KeyboardEvent<HTMLButtonElement>) => latest.current.onKeyDown(id, event),
+    [],
+  );
+  const handleSelect = useCallback((id: string, viaKeyboard: boolean) => latest.current.onSelect(id, viaKeyboard), []);
+  const handleFocus = useCallback((id: string) => setFocused(id), []);
+  const register = useCallback((id: string, element: HTMLButtonElement | null) => {
+    if (element) elements.current.set(id, element);
+    else elements.current.delete(id);
+  }, []);
+  const renderMarks = useCallback(
+    (node: GraphNode) => <NodeMarks clusterId={clusterId} nodeIds={node.endpointIds} />,
+    [clusterId],
+  );
+
+  const wiring: Wiring = {
+    graph,
+    clusterId,
+    tier,
+    selectedId,
+    tabStop,
+    tile: (node) => (
+      <Tile
+        key={node.id}
+        node={node}
+        tier={tier}
+        figure={tileFigure(node)}
+        selected={node.id === selectedId}
+        tabStop={node.id === tabStop}
+        description={nodeSentence(graph, node)}
+        renderMarks={renderMarks}
+        onSelect={handleSelect}
+        onKeyDown={handleKey}
+        onFocus={handleFocus}
+        register={register}
+      />
+    ),
+  };
+
+  const bands = views.filter((v) => v.band);
+  const groups = views.filter((v) => !v.band);
+  const box = (v: GroupView) => (
+    <GroupBox
+      key={v.group.id}
+      view={v}
+      open={open[v.group.id] ?? false}
+      links={linkMap.get(v.group.id)!}
+      wiring={wiring}
+      onToggle={() => diagram.toggle(v.group.id)}
+    />
+  );
+
+  return (
+    <div
+      className={styles.diagram}
+      data-tier={tier}
+      role="group"
+      aria-label="Cluster topology"
+      aria-describedby={keysId}
+    >
+      <div className={styles.controls}>
+        <Legend graph={graph} />
+        <div className={styles.actions}>
+          <Button size="xs" variant="default" onClick={diagram.openAll}>
+            Open all
+          </Button>
+          <Button size="xs" variant="default" onClick={diagram.collapseHealthy}>
+            Collapse healthy
+          </Button>
+        </div>
+      </div>
+      {tier === 'full' ? null : (
+        <Notice
+          title="Reduced tiles"
+          action={
+            <Button size="xs" variant="default" onClick={onShowTable}>
+              Show as table
+            </Button>
+          }
+        >
+          This cluster has {graph.nodes.length} nodes, so each tile says less
+          {tier === 'compact'
+            ? ': its name, its state and one figure'
+            : ': its name, a word when it is not serving, and one figure'}
+          . The panel and the table carry the figures, the reasons and every node.
+        </Notice>
+      )}
+      {bands.map(box)}
+      <div className={styles.groups}>{groups.map(box)}</div>
+      <VisuallyHidden id={keysId}>
+        Arrow keys move between tiles, Home and End go to the first and the last, Enter chooses one and opens its panel,
+        and Escape closes the panel and keeps focus on the tile. A tile in a collapsed group is reached by opening the
+        group; the table lists every node.
+      </VisuallyHidden>
+      <VisuallyHidden role="status">{message}</VisuallyHidden>
+    </div>
+  );
+}
