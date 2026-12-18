@@ -4,7 +4,7 @@
    move when the cluster arrives. */
 .strip {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
@@ -22,4 +22,27 @@
   align-items: center;
   gap: var(--mantine-spacing-xs);
   overflow-wrap: anywhere;
+}
+
+.meta {
+  flex: none;
+}
+
+/* What is wrong: one line, however long, so a note arriving after the page has drawn moves nothing. */
+.note {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-warning);
+}
+
+.note[data-tone='danger'] {
+  color: var(--as-danger);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.strip > a {
+  flex: none;
 }

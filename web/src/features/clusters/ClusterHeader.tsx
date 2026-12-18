@@ -1,4 +1,4 @@
-import { ColorSwatch, Stack, Text } from '@mantine/core';
+import { ColorSwatch, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { timesInWords } from '../../kernel/time/time.ts';
@@ -35,8 +35,8 @@ function clusterMeta({ topology, health, system }: ClusterDetail): string {
 /**
  * Above every view of a cluster (`cluster.header`): the cluster's facts at the end of the shell's
  * context line (`data-context-line`), its environment beside the environment's colour and what is
- * known of its nodes and health, then the health banner and a notice for a capability the connection
- * lacks, each below the line.
+ * known of its nodes and health and, when it is not healthy, what is wrong in one line that ends in an ellipsis, then a
+ * notice for a capability the connection lacks, below the line.
  *
  * The name is not repeated here: the breadcrumb at the line's start already says it, and the facts
  * are named for it. It holds no heading. Each view's `PageHeader` renders the page's one h1
@@ -64,6 +64,10 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   const environment = environments.data?.find((e) => e.id === data.environmentId);
   const meta = clusterMeta(data);
   const critical = data.health.splitBrain === 'CRITICAL';
+  // What is wrong, in the one line the page already holds for the cluster's facts: a health that changes after the page has
+  // drawn changes words in that line and moves nothing. The full list is the topology's Needs attention list.
+  const notes = data.health.level !== 'OK' ? data.health.notes.map((n) => timesInWords(n)) : [];
+  const note = notes.length === 0 ? null : (critical ? 'Two nodes are live in one pair: ' : '') + notes.join('; ');
 
   return (
     <>
@@ -77,32 +81,34 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
             <span aria-hidden="true">·</span>
           </>
         ) : null}
-        <Text component="span" size="xs">
+        <Text component="span" size="xs" className={styles.meta}>
           {meta}
         </Text>
-      </fieldset>
-
-      {data.health.level !== 'OK' && data.health.notes.length > 0 ? (
-        <Notice
-          title={critical ? 'Two nodes are live in one pair' : 'Needs attention'}
-          tone={critical ? 'danger' : 'warning'}
-          action={
-            data.health.credentialRejections.length > 0 ? (
+        {note ? (
+          <>
+            <span aria-hidden="true">–</span>
+            <Text
+              component="span"
+              size="xs"
+              className={styles.note}
+              role={critical ? 'alert' : 'status'}
+              data-tone={critical ? 'danger' : 'warning'}
+              title={note}
+            >
+              {note}
+            </Text>
+            {data.health.credentialRejections.length > 0 ? (
               <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
                 Open the connection settings
               </Link>
-            ) : undefined
-          }
-        >
-          <Stack gap="xs">
-            {data.health.notes.map((n) => (
-              <Text key={n} size="sm">
-                {timesInWords(n)}
-              </Text>
-            ))}
-          </Stack>
-        </Notice>
-      ) : null}
+            ) : (
+              <Link to={`/clusters/${clusterId}/topology`} className={linkClasses.link}>
+                Details
+              </Link>
+            )}
+          </>
+        ) : null}
+      </fieldset>
 
       {data.features.stale && data.features.assessedAt ? (
         <Notice title="This cluster's features are from its last check" tone="warning">

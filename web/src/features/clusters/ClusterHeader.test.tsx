@@ -145,7 +145,31 @@ describe('ClusterHeader', () => {
     renderWithProviders(<ClusterHeader clusterId="c1" />);
 
     await screen.findByRole('alert');
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the connection settings' })).toBeNull();
+  });
+
+  it("says what is wrong in the context line itself, on one line, with a link to the topology's list", async () => {
+    mockCluster({
+      health: {
+        level: 'DEGRADED',
+        splitBrain: 'NONE',
+        notes: ['A managed endpoint is stopped or unreachable.', 'artemis-secondary has not answered.'],
+        credentialRejections: [],
+      },
+    });
+    renderWithProviders(<ClusterHeader clusterId="c1" />);
+
+    const strip = await screen.findByRole('group', { name: 'Cluster prod-eu' });
+    const note = await screen.findByRole('status');
+    expect(strip).toContainElement(note);
+    expect(note).toHaveTextContent(
+      'A managed endpoint is stopped or unreachable. ; artemis-secondary has not answered.'.replace('. ;', '.;'),
+    );
+    // The whole sentence is on its title, for when the line has been cut short.
+    expect(note).toHaveAttribute('title', expect.stringContaining('artemis-secondary has not answered.'));
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/clusters/c1/topology');
+    // Nothing of it is a block of its own that could push the page down.
+    expect(screen.queryByText('Needs attention')).toBeNull();
   });
 
   it('names its cause when the cluster cannot be read', async () => {
