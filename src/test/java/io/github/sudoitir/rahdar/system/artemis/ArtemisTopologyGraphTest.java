@@ -367,7 +367,7 @@ class ArtemisTopologyGraphTest {
     void aServingPrimaryIsLive() {
         TopologyNode a = node(graph("NONE", false, Ep.primary(), Ep.backup().passive(true)), "broker-a");
         assertThat(a.mark()).isEqualTo(TopologyMark.LIVE);
-        assertThat(a.state()).isEqualTo("Live, serving");
+        assertThat(a.state()).isEqualTo("Serving");
         assertThat(a.tone()).isEqualTo(TopologyTone.OK);
         assertThat(a.role()).isEqualTo("Primary");
         assertThat(a.endpointIds()).hasSize(1);
@@ -413,7 +413,7 @@ class ArtemisTopologyGraphTest {
     void aBackupInStepIsReplicatingAndInSync() {
         TopologyGraphView g = graph("NONE", false, Ep.primary(), Ep.backup());
         TopologyNode b = node(g, "broker-b");
-        assertThat(fact(b, "liveness")).isEqualTo("Backup, replicating, in sync");
+        assertThat(fact(b, "liveness")).isEqualTo("Replicating, in sync");
         assertThat(b.tone()).isEqualTo(TopologyTone.OK);
         assertThat(b.mark()).isEqualTo(TopologyMark.STANDBY);
         assertThat(g.edges()).singleElement().satisfies(e -> {
@@ -430,7 +430,7 @@ class ArtemisTopologyGraphTest {
         TopologyNode b = node(g, "broker-b");
         assertThat(b.mark()).isEqualTo(TopologyMark.BEHIND);
         assertThat(b.tone()).isEqualTo(TopologyTone.WARN);
-        assertThat(fact(b, "liveness")).isEqualTo("Backup, not caught up");
+        assertThat(fact(b, "liveness")).isEqualTo("Not caught up");
         assertThat(fact(b, "pair")).isEqualTo("paired with broker-a, replication behind");
         assertThat(g.edges().get(0).tone()).isEqualTo(TopologyTone.WARN);
         assertThat(g.groups().get(0).words()).isEqualTo("Replication is behind");
@@ -543,7 +543,7 @@ class ArtemisTopologyGraphTest {
                 Ep.backup().passive(true).version("2.44.0", OK));
 
         assertThat(graph.groups()).singleElement().satisfies(group -> {
-            assertThat(group.words()).endsWith(" · Mixed versions: 2.43.0 and 2.44.0");
+            assertThat(group.words()).isEqualTo("Mixed versions: 2.43.0 and 2.44.0");
             assertThat(group.tone()).isEqualTo(TopologyTone.WARN);
         });
         assertThat(graph.notes())
@@ -556,7 +556,7 @@ class ArtemisTopologyGraphTest {
 
         assertThat(graph.notes()).isEmpty();
         assertThat(graph.groups()).singleElement().satisfies(group -> {
-            assertThat(group.words()).doesNotContain("Mixed versions");
+            assertThat(group.words()).isNull();
             assertThat(group.tone()).isEqualTo(TopologyTone.OK);
         });
     }
@@ -570,7 +570,7 @@ class ArtemisTopologyGraphTest {
                 Ep.backup().passive(true).version(null, BrokerVersion.Support.UNKNOWN));
 
         assertThat(graph.notes()).isEmpty();
-        assertThat(graph.groups().getFirst().words()).doesNotContain("Mixed versions");
+        assertThat(graph.groups().getFirst().words()).isNull();
     }
 
     @Test
@@ -593,13 +593,66 @@ class ArtemisTopologyGraphTest {
         assertThat(graph.groups())
                 .satisfiesExactly(
                         first -> {
-                            assertThat(first.words()).endsWith(" · Mixed versions: 2.9.0 and 2.43.0");
+                            assertThat(first.words()).isEqualTo("Mixed versions: 2.9.0 and 2.43.0");
                             assertThat(first.tone()).isEqualTo(TopologyTone.WARN);
                         },
                         second -> {
-                            assertThat(second.words()).doesNotContain("Mixed versions");
+                            assertThat(second.words()).isNull();
                             assertThat(second.tone()).isEqualTo(TopologyTone.OK);
                         });
+    }
+
+    @Test
+    void aNodeThatDidNotAnswerKeepsItsStaleVersionOutOfTheMixedVersions() {
+        TopologyGraphView graph = graph(
+                "NONE",
+                false,
+                Ep.primary().version("2.43.0", OK),
+                Ep.backup().version("2.44.0", OK).error("connection refused"));
+
+        assertThat(graph.notes()).isEmpty();
+        assertThat(graph.groups().getFirst().words()).isEqualTo("Replication state unknown: broker-b not reached");
+    }
+
+    @Test
+    void aStoppedOrUnpolledNodeIsNotCountedEither() {
+        TopologyGraphView stopped = graph(
+                "NONE",
+                false,
+                Ep.primary().version("2.43.0", OK),
+                Ep.backup().version("2.44.0", OK).state("STOPPED"));
+        assertThat(stopped.notes()).isEmpty();
+    }
+
+    @Test
+    void aPairIsNamedAfterItsConfiguredPrimaryWithoutThePort() {
+        assertThat(graph("NONE", false, Ep.primary(), Ep.backup())
+                        .groups()
+                        .getFirst()
+                        .label())
+                .isEqualTo("broker-a pair");
+        assertThat(graph("NONE", false, Ep.primary().named("artemis-tertiary:8161"), Ep.backup())
+                        .groups()
+                        .getFirst()
+                        .label())
+                .isEqualTo("artemis-tertiary pair");
+    }
+
+    @Test
+    void aPairWithNoDesignatedPrimaryIsNamedAfterItsSortedMembers() {
+        assertThat(graph("NONE", false, Ep.backup().role("NONE"), Ep.primary().role("NONE"))
+                        .groups()
+                        .getFirst()
+                        .label())
+                .isEqualTo("broker-a and broker-b");
+    }
+
+    @Test
+    void theConfiguredPrimaryIsTheFirstTileEvenWhenItsBackupServes() {
+        TopologyGraphView g =
+                graph("NONE", false, Ep.backup().serving(), Ep.primary().passive(null));
+
+        assertThat(g.nodes()).extracting(TopologyNode::name).containsExactly("broker-a", "broker-b");
     }
 
     @Test
@@ -680,12 +733,12 @@ class ArtemisTopologyGraphTest {
                         .groups()
                         .get(0)
                         .words())
-                .isEqualTo("1 of 2 nodes serving");
+                .isNull();
         assertThat(graph("NONE", false, Ep.primary().role("NONE"))
                         .groups()
                         .get(0)
                         .words())
-                .isEqualTo("1 of 1 node serving");
+                .isNull();
         assertThat(graph("NONE", false, Ep.primary(), Ep.backup())
                         .groups()
                         .get(0)
@@ -742,8 +795,7 @@ class ArtemisTopologyGraphTest {
                 Ep.backup().serving());
 
         assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.WARN);
-        assertThat(g.groups().getFirst().words())
-                .isEqualTo("1 of 2 nodes serving; replication state unknown: broker-a not reached");
+        assertThat(g.groups().getFirst().words()).isEqualTo("Replication state unknown: broker-a not reached");
         assertThat(node(g, "broker-a").tone()).isEqualTo(TopologyTone.WARN);
         assertThat(g.strip().tone()).isEqualTo(TopologyTone.WARN);
     }
@@ -774,8 +826,7 @@ class ArtemisTopologyGraphTest {
         assertThat(g.edges().getFirst().tone()).isEqualTo(TopologyTone.UNKNOWN);
         assertThat(g.edges().getFirst().words()).isEqualTo("Replication state unknown: broker-b not reached");
         assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.WARN);
-        assertThat(g.groups().getFirst().words())
-                .isEqualTo("1 of 2 nodes serving; replication state unknown: broker-b not reached");
+        assertThat(g.groups().getFirst().words()).isEqualTo("Replication state unknown: broker-b not reached");
         assertThat(fact(node(g, "broker-a"), "pair")).doesNotContain("in sync");
     }
 
@@ -789,8 +840,7 @@ class ArtemisTopologyGraphTest {
 
         assertThat(g.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
         assertThat(g.groups().getFirst().words())
-                .isEqualTo(
-                        "0 of 2 nodes serving; replication state unknown: broker-a not reached, broker-b not reached");
+                .isEqualTo("No node is serving; replication state unknown: broker-a not reached, broker-b not reached");
         assertThat(g.edges().getFirst().tone()).isEqualTo(TopologyTone.UNKNOWN);
     }
 

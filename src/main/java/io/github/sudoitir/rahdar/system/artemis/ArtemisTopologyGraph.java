@@ -66,6 +66,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
 
     private static final String CRITICAL = "CRITICAL";
     private static final String SUSPECTED = "SUSPECTED";
+    private static final String PRIMARY = "PRIMARY";
     private static final String BACKUP = "BACKUP";
 
     private static final String REPLICATION_UNKNOWN = "Replication state unknown";
@@ -173,7 +174,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                 attention.add(new TopologyAttention(groupId, groupLabel(pair), verdict.words(), verdict.tone(), null));
             }
             List<NodeEndpointView> ordered = pair.endpoints().stream()
-                    .sorted(Comparator.comparing((NodeEndpointView e) -> !isServing(e))
+                    .sorted(Comparator.comparing((NodeEndpointView e) -> !PRIMARY.equals(e.haRole()))
                             .thenComparing(NodeEndpointView::name))
                     .toList();
             ordered.forEach(endpoint -> endpoint(endpoint, pair, groupId));
@@ -321,7 +322,16 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                     : pair.endpoints().get(0).name();
         }
 
+        /** The configured primary's name without its port and " pair"; the sorted names when none is designated. */
         private static String groupLabel(LogicalNodeView pair) {
+            Optional<String> primary = pair.endpoints().stream()
+                    .filter(e -> PRIMARY.equals(e.haRole()))
+                    .map(NodeEndpointView::name)
+                    .sorted()
+                    .findFirst();
+            if (primary.isPresent()) {
+                return primary.get().replaceFirst(":\\d+$", "") + " pair";
+            }
             List<String> names = pair.endpoints().stream()
                     .map(NodeEndpointView::name)
                     .sorted()
@@ -334,7 +344,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                 return Optional.empty();
             }
             NodeEndpointView primary = ordered.stream()
-                    .filter(e -> "PRIMARY".equals(e.haRole()))
+                    .filter(e -> PRIMARY.equals(e.haRole()))
                     .findFirst()
                     .orElse(null);
             NodeEndpointView backup = ordered.stream()
@@ -545,12 +555,12 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         if (SUSPECTED.equals(pair.splitBrain())) {
             return new Liveness(
                     LivenessKind.LIVE,
-                    "Live, split brain suspected",
-                    "Live, serving; split brain suspected: two nodes report active",
+                    "Serving, split brain suspected",
+                    "Serving; split brain suspected: two nodes report active",
                     TopologyTone.WARN,
                     null);
         }
-        return new Liveness(LivenessKind.LIVE, "Live, serving", "Live, serving", null, null);
+        return new Liveness(LivenessKind.LIVE, "Serving", "Serving", null, null);
     }
 
     private static Liveness passive(NodeEndpointView endpoint, LogicalNodeView pair) {
@@ -567,12 +577,10 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
                     null);
         }
         if (Boolean.FALSE.equals(endpoint.replicaSync())) {
-            return new Liveness(
-                    LivenessKind.BEHIND, "Backup, not caught up", "Backup, not caught up", TopologyTone.WARN, null);
+            return new Liveness(LivenessKind.BEHIND, "Not caught up", "Not caught up", TopologyTone.WARN, null);
         }
         if (BACKUP.equals(endpoint.haRole()) && Boolean.TRUE.equals(endpoint.replicaSync())) {
-            return new Liveness(
-                    LivenessKind.IN_SYNC, "Backup, replicating, in sync", "Backup, replicating, in sync", null, null);
+            return new Liveness(LivenessKind.IN_SYNC, "Replicating, in sync", "Replicating, in sync", null, null);
         }
         return new Liveness(LivenessKind.STANDBY, STANDBY_WORD, STANDBY_WORD, null, null);
     }
@@ -615,10 +623,17 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
         long serving = pair.endpoints().stream()
                 .filter(ArtemisTopologyGraph::isServing)
                 .count();
-        int count = pair.endpoints().size();
-        String words = serving + " of " + count + (count == 1 ? " node" : " nodes") + " serving"
-                + (unread.isEmpty() ? "" : "; " + REPLICATION_UNKNOWN_LOWER + ": " + String.join(", ", unread));
         boolean polled = pair.endpoints().stream().anyMatch(NodeEndpointView::manageable);
+        // The count says how many serve; the words say only what it cannot: why a pair is not whole.
+        List<String> reasons = new ArrayList<>();
+        if (polled && serving == 0) {
+            reasons.add("No node is serving");
+        }
+        if (!unread.isEmpty()) {
+            String unknown = reasons.isEmpty() ? REPLICATION_UNKNOWN : REPLICATION_UNKNOWN_LOWER;
+            reasons.add(unknown + ": " + String.join(", ", unread));
+        }
+        String words = reasons.isEmpty() ? (polled ? null : "No node is polled") : String.join("; ", reasons);
         if (!polled) {
             return new Verdict(words, TopologyTone.UNKNOWN);
         }

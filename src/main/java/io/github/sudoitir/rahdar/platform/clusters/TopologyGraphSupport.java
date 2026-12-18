@@ -157,9 +157,14 @@ public final class TopologyGraphSupport {
                 group.quorum());
     }
 
-    /** The version a node reported, or nothing for a node that did not answer, reports none or is another broker. */
+    /**
+     * The version a node reported now: nothing for another broker, a node that is down, not reached or not polled (what
+     * it last said is stale), or one that reports none.
+     */
     private static Optional<String> versionOf(TopologyNode node) {
-        if (node.kind() == TopologyNodeKind.EXTERNAL) {
+        if (node.kind() == TopologyNodeKind.EXTERNAL
+                || node.mark() == TopologyMark.DOWN
+                || node.mark() == TopologyMark.UNMANAGED) {
             return Optional.empty();
         }
         return node.facts().stream()
