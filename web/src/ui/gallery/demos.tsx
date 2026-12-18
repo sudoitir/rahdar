@@ -31,6 +31,13 @@ import { KindField } from '../KindField.tsx';
 import { Row, Rows } from '../ListRows.tsx';
 import { LoadingState } from '../LoadingState.tsx';
 import { NodeOutcomeSummary } from '../NodeOutcomeSummary.tsx';
+import { GroupHeader } from '../graph/GroupHeader.tsx';
+import { LinkEntry } from '../graph/LinkEntry.tsx';
+import { LoadBar } from '../graph/LoadBar.tsx';
+import { STATE_ORDER, STATE_SHORT, TONE_WORDS, countsOf, type Tone } from '../graph/state.ts';
+import { StateGlyph } from '../graph/StateGlyph.tsx';
+import { Tile } from '../graph/Tile.tsx';
+import { ToneGlyph } from '../graph/ToneGlyph.tsx';
 import { Notice } from '../Notice.tsx';
 import { Page } from '../Page.tsx';
 import { PageHeader } from '../PageHeader.tsx';
@@ -49,6 +56,8 @@ import {
   DIAGRAM_EDGES,
   DIAGRAM_NODES,
   FAILED,
+  graphMeasure,
+  graphNode,
   PARTIAL,
   PREVIEW,
   QUEUES,
@@ -64,6 +73,107 @@ export type DemoSet<S extends 'ui' | 'shell'> = {
 };
 
 const noop = () => undefined;
+
+const SAMPLE = [
+  graphNode({ id: 'a', name: 'alpha', role: 'Primary', mark: 'live', state: 'Live, serving' }),
+  graphNode({
+    id: 'b',
+    name: 'alpha-backup',
+    role: 'Backup',
+    mark: 'standby',
+    state: 'Standby, in sync',
+    measures: [],
+  }),
+];
+
+/** A row of tiles at one tier, with one figure each. */
+function TileRow({ tier, chosen = false }: Readonly<{ tier: 'full' | 'compact' | 'cell'; chosen?: boolean }>) {
+  return (
+    <div className={classes.tileRow} data-tier={tier}>
+      {SAMPLE.map((node) => (
+        <Tile
+          key={node.id}
+          node={node}
+          tier={tier}
+          figure={node.measures[0] ?? null}
+          selected={chosen && node.id === 'a'}
+          tabStop={false}
+          onSelect={noop}
+        />
+      ))}
+    </div>
+  );
+}
+
+const TILE_STATES = [
+  graphNode({ id: 's1', name: 'kafka-a01', mark: 'live', state: 'Serving' }),
+  graphNode({ id: 's2', name: 'kafka-a02', mark: 'standby', state: 'Standby, in sync', tone: 'ok' }),
+  graphNode({ id: 's3', name: 'kafka-a03', mark: 'behind', tone: 'warn', state: 'Behind by 4,210 messages' }),
+  graphNode({ id: 's4', name: 'kafka-a04', mark: 'split', tone: 'danger', state: 'Live, split brain' }),
+  graphNode({
+    id: 's5',
+    name: 'kafka-a05',
+    mark: 'down',
+    tone: 'danger',
+    state: 'Not reached',
+    measures: [graphMeasure({ key: 'disk', label: 'Disk used', unit: 'ratio', reason: 'The broker did not answer' })],
+  }),
+  graphNode({
+    id: 's6',
+    name: 'kafka-a06',
+    mark: 'unmanaged',
+    tone: 'unknown',
+    state: 'No management URL',
+    measures: [],
+  }),
+  graphNode({ id: 's7', name: 'kafka-a07', mark: null, tone: 'unknown', state: 'Not read yet', measures: [] }),
+];
+
+/** Every state, in each of the three tiers. */
+function TileStates() {
+  return (
+    <div className={classes.headerStack}>
+      {(['full', 'compact', 'cell'] as const).map((tier) => (
+        <div key={tier} className={classes.tileRow} data-tier={tier}>
+          {TILE_STATES.map((node) => (
+            <Tile
+              key={node.id}
+              node={node}
+              tier={tier}
+              figure={node.measures[0] ?? null}
+              selected={false}
+              tabStop={false}
+              onSelect={noop}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function HeaderDemo({ tone, open, words }: Readonly<{ tone: Tone; open: boolean; words: string | null }>) {
+  const nodes = [
+    ...Array.from({ length: 18 }, () => ({ mark: null, tone: 'ok' as const })),
+    { mark: null, tone: 'warn' as const },
+    { mark: null, tone: 'danger' as const },
+  ];
+  const body = 'gallery-group-body-' + tone + (open ? '-open' : '-closed');
+  return (
+    <div>
+      <GroupHeader
+        group={{ id: 'rack:az-b', kind: 'rack', label: 'Rack az-b', tone, words, quorum: null }}
+        counts={countsOf(tone === 'ok' ? nodes.slice(0, 18) : nodes)}
+        nodeCount={tone === 'ok' ? 18 : 20}
+        open={open}
+        controls={body}
+        labelId={'gallery-group-' + tone + '-' + (open ? 'open' : 'closed')}
+        onToggle={noop}
+      />
+      {open ? <div id={body} /> : null}
+    </div>
+  );
+}
 
 const TONES: Record<string, 'warning' | 'danger' | undefined> = { Degraded: 'warning', Paused: 'danger' };
 
@@ -582,6 +692,150 @@ export const UI_DEMOS = {
         onSelect={noop}
         aria-label="Flow orders"
         height="24rem"
+      />
+    ),
+  },
+  'state-glyph': {
+    kinds: () => (
+      <div className={classes.glyphRow}>
+        {STATE_ORDER.map((kind) => (
+          <span key={kind} className={classes.glyphItem}>
+            <StateGlyph kind={kind} />
+            {STATE_SHORT[kind]}
+          </span>
+        ))}
+      </div>
+    ),
+    scales: () => (
+      <div className={classes.glyphRow}>
+        {(['sm', 'md', 'lg'] as const).map((scale) => (
+          <span key={scale} className={classes.glyphItem}>
+            <StateGlyph kind="behind" scale={scale} />
+            behind, {scale}
+          </span>
+        ))}
+      </div>
+    ),
+  },
+  'tone-glyph': {
+    tones: () => (
+      <div className={classes.glyphRow}>
+        {(['ok', 'warn', 'danger', 'unknown'] as const).map((tone) => (
+          <span key={tone} className={classes.glyphItem}>
+            <ToneGlyph tone={tone} />
+            {TONE_WORDS[tone]}
+          </span>
+        ))}
+      </div>
+    ),
+  },
+  'load-bar': {
+    reported: () => (
+      <LoadBar
+        variant="tile"
+        measure={graphMeasure({ key: 'memory', label: 'Memory', value: 2.1e9, limit: 4e9, unit: 'bytes' })}
+      />
+    ),
+    'not-reported': () => (
+      <LoadBar
+        variant="tile"
+        measure={graphMeasure({
+          key: 'memory',
+          label: 'Memory',
+          limit: 4e9,
+          unit: 'bytes',
+          reason: 'Standby: not serving',
+        })}
+      />
+    ),
+    'over-limit': () => (
+      <LoadBar
+        variant="tile"
+        measure={graphMeasure({ key: 'memory', label: 'Memory', value: 3.5e9, limit: 3.2e9, unit: 'bytes' })}
+      />
+    ),
+    'at-least': () => (
+      <LoadBar
+        variant="panel"
+        measure={graphMeasure({ key: 'leaders', label: 'Topics', value: 2000, atLeast: true })}
+      />
+    ),
+    floor: () => (
+      <LoadBar
+        variant="panel"
+        measure={graphMeasure({
+          key: 'disk',
+          label: 'Disk free',
+          value: 2e7,
+          limit: 5e7,
+          limitKind: 'floor',
+          unit: 'bytes',
+        })}
+      />
+    ),
+    cell: () => (
+      <div className={classes.cellBox}>
+        <LoadBar
+          variant="cell"
+          measure={graphMeasure({ key: 'disk', label: 'Disk used', value: 0.42, unit: 'ratio' })}
+        />
+      </div>
+    ),
+  },
+  tile: {
+    full: () => <TileRow tier="full" />,
+    compact: () => <TileRow tier="compact" />,
+    cell: () => <TileRow tier="cell" />,
+    states: () => <TileStates />,
+    chosen: () => <TileRow tier="full" chosen />,
+  },
+  'group-header': {
+    open: () => <HeaderDemo tone="danger" open words="1 broker down, 1 with copies out of sync" />,
+    collapsed: () => <HeaderDemo tone="ok" open={false} words={null} />,
+    tones: () => (
+      <div className={classes.headerStack}>
+        {(['ok', 'warn', 'danger', 'unknown'] as const).map((tone) => (
+          <HeaderDemo key={tone} tone={tone} open words={tone === 'ok' ? 'rack az-a is serving' : null} />
+        ))}
+      </div>
+    ),
+  },
+  'link-entry': {
+    tones: () => (
+      <div className={classes.headerStack}>
+        <LinkEntry tone="ok" directed={false} words="in sync" count={40} broken={false} from="broker-1" to="broker-2" />
+        <LinkEntry
+          tone="warn"
+          directed={false}
+          words="out of sync"
+          count={3}
+          broken={false}
+          from="broker-1"
+          to="broker-2"
+        />
+        <LinkEntry tone="danger" directed={false} words="offline" broken from="broker-1" to="broker-3" />
+        <LinkEntry
+          tone="unknown"
+          directed
+          words="state not read"
+          broken={false}
+          from="rabbit@r2"
+          to="eu.example.com:5672"
+        />
+      </div>
+    ),
+    broken: () => (
+      <LinkEntry tone="danger" directed words="partitioned from each other" broken from="rabbit@r1" to="rabbit@r3" />
+    ),
+    counted: () => (
+      <LinkEntry
+        tone="ok"
+        directed
+        words="federation running"
+        count={1200}
+        broken={false}
+        from="eu.example.com:5672"
+        to="rabbit@r2"
       />
     ),
   },
