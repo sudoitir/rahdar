@@ -21,7 +21,7 @@ The topology diagram SHALL render the endpoints of one logical node as the tiles
 
 ### Requirement: Endpoint state is distinguished by mark shape, not by brightness alone
 
-Each node's state mark SHALL be distinguishable by shape: serving, standby, replication-behind, split, down, unmanaged and unknown each have a distinct glyph, and the state is also written in words on the tile. Colour SHALL enter only for a fault state and SHALL never be the only carrier. The legend SHALL be part of the view, not an overlay, and SHALL name every mark and every link tone the diagram uses.
+Each node's state mark SHALL be distinguishable by shape: serving, standby, replication-behind, split, down, unmanaged and unknown each have a distinct glyph, and the state is also written in words on the tile. Colour SHALL enter only for a fault state and SHALL never be the only carrier. The legend SHALL be part of the view, not an overlay, and SHALL name every mark and every link tone the diagram can show.
 
 #### Scenario: Serving and standby are told apart without colour
 
@@ -32,6 +32,20 @@ Each node's state mark SHALL be distinguishable by shape: serving, standby, repl
 
 - **WHEN** the topology diagram renders
 - **THEN** the legend names each mark and each link tone the diagram can show
+
+### Requirement: An unmanaged endpoint offers the action that fixes it
+
+An endpoint discovered without a usable management URL SHALL say so on its tile, and the node's panel SHALL offer the action that opens the add-a-management-URL flow for it, rather than a disabled control or a direction to navigate elsewhere. Where the panel is rendered without that action, such as a static example, the invitation SHALL be plain text.
+
+#### Scenario: Adding a URL from the graph
+
+- **WHEN** an operator activates the call to action in the panel of an unmanaged node
+- **THEN** the add-a-management-URL flow opens for that endpoint
+
+#### Scenario: No dead controls in an example
+
+- **WHEN** the panel is rendered in a context with no add-a-management-URL action
+- **THEN** the invitation is shown as text rather than as a disabled button
 
 ### Requirement: The graph states its empty and loading conditions
 
@@ -102,7 +116,7 @@ The screen SHALL say, in words, how many nodes answered of how many are known, w
 #### Scenario: More edges than the cap
 
 - **WHEN** a Kafka cluster has more than 200 broker pairs sharing partitions
-- **THEN** the screen lists the 200 it kept, says how many it left out, and the table still lists every broker
+- **THEN** the screen lists the links in trouble, states exactly how many links it left out, and the table still lists every broker
 
 #### Scenario: An incomplete snapshot says at least
 
@@ -126,7 +140,7 @@ A refresh SHALL NOT move a tile that is still present, open or close a group, or
 #### Scenario: A node joins
 
 - **WHEN** a broker joins a rack of 20
-- **THEN** its tile takes its place in that rack's order, only the tiles after it in that rack move, and the join is announced
+- **THEN** its tile takes its place in that rack's order and only the tiles after it in that rack move; when the rack gains a row, the groups below it move down by that row and nothing beside or above it moves; and the join is announced
 
 ### Requirement: The diagram is operable by keyboard
 
@@ -149,7 +163,7 @@ The diagram SHALL be one tab stop for its tiles. Arrow keys SHALL move between t
 
 ### Requirement: The diagram is keyboard reachable and states its interactivity
 
-Every tile SHALL show a visible focus indicator when reached by keyboard. The diagram SHALL offer visible controls to open all groups and to collapse the healthy ones, and a group header SHALL be a button that says whether it is open. The diagram SHALL NOT offer pan, zoom or fit controls, and SHALL NOT scroll a tile out of view by itself when a refresh arrives.
+Every tile SHALL show a visible focus indicator when reached by keyboard. A group header SHALL be a button that says whether it is open, and above 24 nodes the diagram SHALL offer controls to open all groups and to collapse the healthy ones. The diagram SHALL NOT offer pan, zoom or fit controls, and SHALL NOT scroll a tile out of view by itself when a refresh arrives.
 
 #### Scenario: Keyboard focus is visible
 
@@ -164,12 +178,12 @@ Every tile SHALL show a visible focus indicator when reached by keyboard. The di
 
 ### Requirement: Density follows the node count, with hysteresis
 
-The diagram SHALL draw full tiles up to 24 nodes, compact tiles from 25 to 60 and cells above 60. The tier SHALL become denser only when the count passes a threshold and lighter only when it falls to 20 or 50, and a change SHALL be announced in words.
+The diagram SHALL draw full tiles up to 24 nodes, compact tiles from 25 to 60 and cells above 60. The tier SHALL become denser only when the count passes a threshold and lighter only when it falls to 20 or 50, and a change SHALL be announced in words. A compact tile and a cell SHALL name the state in words unless it is serving, which the glyph and the group's count say.
 
 #### Scenario: A hundred brokers
 
 - **WHEN** a Kafka cluster of 100 brokers is opened
-- **THEN** the tiles are cells, the diagram states that tiles are reduced and that the panel and table carry the figures, and every cell is readable in words, glyph and bar
+- **THEN** the tiles are cells, the diagram states that tiles are reduced and that the panel and table carry the figures, and every cell shows its glyph and bar, with its state in words unless it is serving
 
 #### Scenario: A count that hovers
 
@@ -178,7 +192,7 @@ The diagram SHALL draw full tiles up to 24 nodes, compact tiles from 25 to 60 an
 
 ### Requirement: A group states its health and can be collapsed
 
-Every group SHALL have a header that shows its tone as a glyph and in words, its own words, and an aggregate of its nodes by state ("18 serving, 1 behind, 1 down"). On first render, a group whose tone is not ok SHALL be open, and a healthy group SHALL be open when the diagram has at most 24 nodes and collapsed otherwise. Afterwards only the operator opens or closes a group, and choosing a node opens its group.
+Every group SHALL have a header that shows its tone as a glyph and in words, its own words (readable without hovering), and an aggregate of its nodes by state ("18 serving, 1 behind, 1 down"). On first render, a group whose tone is not ok SHALL be open, and a healthy group SHALL be open when the diagram has at most 24 nodes and collapsed otherwise. Afterwards only the operator opens or closes a group, and choosing a node opens its group.
 
 #### Scenario: A large cluster with one bad rack
 

@@ -19,12 +19,12 @@ We will draw the topology as groups of tiles in ordinary document flow, with no 
 - Links are words in one vocabulary (tone, direction, count): under the group of a link in trouble, and in the panel of the chosen node. A pair's replication state is inside the pair.
 - Primitives are plain React in `web/src/ui/graph/` with no diagram-library import.
 - `@xyflow/react` and `elkjs` are no longer part of the topology. They remain for the flow and routing diagrams and `DiagramView` until issue 116 decides them.
-- Budgets at 100 nodes in a real browser: ready within 400 ms of mount, selection within 100 ms, opening a group of 20 within 100 ms, no long task over 50 ms while scrolling, at most 1,500 elements. They replace the "pan and zoom" budget, which means nothing without a canvas.
+- Budgets at 100 nodes in a real browser: ready within 400 ms of mount, selection within 100 ms, opening a group of 20 within 100 ms, no long task over 50 ms while scrolling, at most 1,500 elements. The element count is the machine-independent gate; the times are ceilings with margin and are asserted in one browser test (`Topology.browser.test.tsx`), which a slow machine may need to re-measure. They replace the "pan and zoom" budget, which means nothing without a canvas.
 - `CLAUDE.md`'s stack line says `@xyflow/react` is for the flow and routing diagrams.
 
 ## Consequences
 
-- At 100 nodes the operator reads every tile and the three problems stand out; at 2 nodes the screen is calm.
+- At 100 nodes the troubled groups are open with every tile readable and each healthy group is one header; at 2 nodes the screen is calm.
 - The topology chunk no longer loads xyflow; the entry chunk is unchanged (measured in the change; see its PR).
 - The picture of links between groups is lost. Links in trouble and the chosen node's links stay, in words. A future need to see a mesh is a new decision.
 - Large pages can scroll. Healthy groups collapse above 24 nodes.
