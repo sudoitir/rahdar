@@ -22,8 +22,14 @@
 .aside {
   flex: 0 1 clamp(22rem, 26vw, 28rem);
   min-inline-size: min(100%, 17.5rem);
-  /* The panel is as tall as the diagram at most and scrolls inside, so opening it moves nothing below. */
-  max-block-size: var(--topology-frame-block);
+  /* The panel is as tall as the diagram at most and scrolls inside, so opening it moves nothing below. It stays in view
+     while a tall diagram scrolls, so the node chosen at the foot of a hundred is read without scrolling back up. */
+  position: sticky;
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
+  max-block-size: min(
+    var(--topology-frame-block),
+    calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))
+  );
   overflow-y: auto;
 }
 

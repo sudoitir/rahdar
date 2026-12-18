@@ -19,7 +19,7 @@ import { STATE_ORDER, STATE_SHORT, type Tone } from '../../ui/graph/state.ts';
 import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
 import { Tile, type TileTier } from '../../ui/graph/Tile.tsx';
 import { ToneGlyph } from '../../ui/graph/ToneGlyph.tsx';
-import { Notice } from '../../ui/Notice.tsx';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { GraphEdge, GraphNode, TopologyGraph } from './api.ts';
 import { nodeSentence } from './graphFacts.ts';
 import {
@@ -384,34 +384,40 @@ export function TopologyGroups({
       aria-label="Cluster topology"
       aria-describedby={keysId}
     >
-      {graph.nodes.length > OPEN_HEALTHY_UP_TO ? (
-        <div className={styles.actions}>
-          <Button size="xs" variant="default" onClick={diagram.openAll}>
-            Open all
-          </Button>
-          <Button size="xs" variant="default" onClick={diagram.collapseHealthy}>
-            Collapse healthy
-          </Button>
+      {tier !== 'full' || graph.nodes.length > OPEN_HEALTHY_UP_TO ? (
+        <div className={styles.toolbar}>
+          {tier === 'full' ? null : (
+            // One quiet line above the groups, not a block: it explains the tiles and offers the table.
+            <output className={styles.reduced}>
+              <StatusBadge>Reduced tiles</StatusBadge>
+              <span>
+                {graph.nodes.length} nodes: each tile shows
+                {tier === 'compact'
+                  ? ' its name, its state and one figure'
+                  : ' its name, a word when it is not serving, and one figure'}
+                . The panel and the table carry the rest.
+              </span>
+              <Button size="compact-xs" variant="subtle" onClick={onShowTable}>
+                Show as table
+              </Button>
+            </output>
+          )}
+          {graph.nodes.length > OPEN_HEALTHY_UP_TO ? (
+            <div className={styles.actions}>
+              <Button size="xs" variant="default" onClick={diagram.openAll}>
+                Open all
+              </Button>
+              <Button size="xs" variant="default" onClick={diagram.collapseHealthy}>
+                Collapse healthy
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
-      {tier === 'full' ? null : (
-        <Notice
-          title="Reduced tiles"
-          action={
-            <Button size="xs" variant="default" onClick={onShowTable}>
-              Show as table
-            </Button>
-          }
-        >
-          This cluster has {graph.nodes.length} nodes, so each tile says less
-          {tier === 'compact'
-            ? ': its name, its state and one figure'
-            : ': its name, a word when it is not serving, and one figure'}
-          . The panel and the table carry the figures, the reasons and every node.
-        </Notice>
-      )}
       {bands.map(box)}
-      <div className={styles.groups}>{groups.map(box)}</div>
+      <div className={styles.groups} data-racks={groups.some((v) => v.group.kind === 'rack') || undefined}>
+        {groups.map(box)}
+      </div>
       <Legend graph={graph} />
       <VisuallyHidden id={keysId}>
         Arrow keys move between tiles, Home and End go to the first and the last, Enter chooses one and opens its panel,

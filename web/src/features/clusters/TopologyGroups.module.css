@@ -1,6 +1,9 @@
 .diagram {
   --tile-w: 13rem;
-  --column-w: calc(var(--tile-w) + 2 * var(--mantine-spacing-sm) + 2 * var(--as-border-w-strong));
+  --column-w: calc(var(--tile-w) + 2 * var(--mantine-spacing-sm) + 2 * var(--as-border-w));
+  --rack-w: calc(
+    2 * var(--tile-w) + var(--mantine-spacing-xs) + 2 * var(--mantine-spacing-sm) + 2 * var(--as-border-w)
+  );
 
   display: flex;
   flex-direction: column;
@@ -45,14 +48,41 @@
   margin-inline-start: 0.25rem;
 }
 
+/* Above the groups: what the reduced tiles leave out, and the buttons that open and close the groups, at its end. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  min-inline-size: 0;
+}
+
+.reduced {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+  text-wrap: pretty;
+}
+
+.reduced > :first-child,
+.reduced > :last-child {
+  flex: none;
+}
+
 .actions {
   display: flex;
-  justify-content: flex-end;
+  flex: none;
+  margin-inline-start: auto;
   gap: var(--mantine-spacing-xs);
 }
 
-/* Equal columns, one tile wide with the group's own padding: a pair is one column, a rack two, and a cluster or the outside
-   a whole row. The width never depends on how many nodes a group holds. */
+/* Equal columns, one tile wide with the group's own padding: a pair is one column, and a cluster or the outside a whole
+   row. Where the groups are racks, a column is two tiles wide, so the racks share the whole width and leave no column
+   empty beside them. The width never depends on how many nodes a group holds. */
 .groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--column-w), 1fr));
@@ -69,13 +99,15 @@
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
   padding: var(--mantine-spacing-sm);
-  /* One border width whatever the tone, so a group turning troubled changes its colour and moves nothing. */
-  border: var(--as-border-w-strong) dashed var(--as-border);
+  /* A quiet panel, as the node panel beside it is. One border width whatever the tone, so a group turning troubled
+     changes its colour and moves nothing; the inset shadow doubles the edge of a troubled one without taking room. */
+  border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
 }
 
-.group[data-kind='rack'] {
-  grid-column: span 2;
+.groups[data-racks] {
+  grid-template-columns: repeat(auto-fill, minmax(var(--rack-w), 1fr));
 }
 
 .group[data-kind='cluster'],
@@ -84,20 +116,26 @@
 }
 
 .group[data-tone='warn'] {
-  border-style: solid;
   border-color: var(--as-warning);
+  box-shadow: inset 0 0 0 var(--as-border-w) var(--as-warning);
 }
 
 .group[data-tone='danger'] {
-  border-style: solid;
   border-color: var(--as-danger);
+  box-shadow: inset 0 0 0 var(--as-border-w) var(--as-danger);
 }
 
+/* An opened group's tiles fade in, briefly; opacity only, so nothing is measured anywhere it will not stay. */
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
+  transition: opacity var(--as-duration-fast) var(--as-ease);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .tiles {
@@ -159,7 +197,8 @@
 /* The links have a place of their own with a fixed height (three lines, scrolling inside when there are more), so a
    link in trouble appearing or going on a refresh moves nothing. It takes the keyboard so its scroll can be reached. */
 .links {
-  block-size: 3.5rem;
+  /* Three entries of one line each, their glyph included, with no descender cut at the foot. */
+  block-size: calc(3 * 1.25rem + 2 * 0.125rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: var(--mantine-font-size-xs);
@@ -178,6 +217,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.linkList > li {
+  min-block-size: 1.25rem;
 }
 
 .quiet {
