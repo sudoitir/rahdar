@@ -1,0 +1,59 @@
+/* The shapes of the diagram that will arrive. They fade in after a short wait, as the loading frames do. */
+.skeleton {
+  --column-w: 16.5rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  min-inline-size: 0;
+}
+
+.skeleton > * {
+  animation: appear var(--as-duration-base) var(--as-ease) 150ms backwards;
+}
+
+.strip {
+  block-size: 2.5rem;
+  border-radius: var(--as-radius-surface);
+  background: var(--as-skeleton);
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--column-w), 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-sm);
+  border: var(--as-border-w-strong) dashed var(--as-border);
+  border-radius: var(--as-radius-surface);
+}
+
+.tile {
+  block-size: 6rem;
+  border-radius: var(--as-radius-control);
+  background: var(--as-skeleton);
+}
+
+.legend {
+  block-size: 1rem;
+  max-inline-size: 40rem;
+  border-radius: var(--as-radius-control);
+  background: var(--as-skeleton);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > * {
+    animation: none;
+  }
+}

@@ -22,6 +22,9 @@ export function linkWords({
   broken: boolean;
 }>): string {
   const ends = from && to ? (directed ? from + ' to ' + to : from + ' and ' + to) + ': ' : '';
-  const number = count === null || count === undefined ? '' : ' (' + COUNT.format(count) + ')';
+  // A count the words already say ("179 shared partitions") is not said twice.
+  const said =
+    count !== null && count !== undefined && (words.includes(COUNT.format(count)) || words.includes(String(count)));
+  const number = count === null || count === undefined || said ? '' : ' (' + COUNT.format(count) + ')';
   return ends + words + number + (broken ? ', broken' : '');
 }

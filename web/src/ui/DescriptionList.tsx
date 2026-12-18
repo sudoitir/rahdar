@@ -28,14 +28,22 @@ export function DescriptionList({
   columns = 1,
   label,
   oneLine = false,
+  stacked = false,
 }: Readonly<{
   items: readonly DescriptionItem[];
   columns?: 1 | 2;
   label?: string;
   oneLine?: boolean;
+  /** Each term above its value, for a narrow space such as a side panel, where a term column would squeeze the values. */
+  stacked?: boolean;
 }>) {
   const list = (
-    <dl className={classes.list} data-columns={columns} data-one-line={oneLine || undefined}>
+    <dl
+      className={classes.list}
+      data-columns={columns}
+      data-one-line={oneLine || undefined}
+      data-stacked={stacked || undefined}
+    >
       {items.map((item) => (
         <DescriptionRow key={item.term} item={item} oneLine={oneLine} />
       ))}

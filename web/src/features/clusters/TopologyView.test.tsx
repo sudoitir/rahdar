@@ -82,7 +82,7 @@ describe('TopologyView', () => {
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /^alpha\s*Live, serving\s*Primary/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Graph' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Diagram' })).toBeChecked();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
     expect(within(strip).getByText('Healthy')).toBeInTheDocument();
     expect(within(strip).getByText('4 of 4 nodes answered')).toBeInTheDocument();
@@ -421,14 +421,7 @@ describe('TopologyView', () => {
       serve(ARTEMIS_HEALTHY);
       renderWithProviders(<TopologyView />);
       const legend = await screen.findByRole('list', { name: 'Legend' });
-      for (const words of [
-        'serving',
-        'standby, in sync',
-        'split brain',
-        'stopped or unreachable',
-        'link in step',
-        'link broken or failed',
-      ]) {
+      for (const words of ['serving', 'standby', 'split', 'down', 'unmanaged', 'in step', 'broken']) {
         expect(within(legend).getByText(words)).toBeInTheDocument();
       }
     });

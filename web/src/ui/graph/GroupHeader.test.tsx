@@ -44,6 +44,29 @@ describe('GroupHeader', () => {
     expect(screen.getByText('Rack az-c')).toBeInTheDocument();
   });
 
+  it('names a healthy group by its count alone, and a collapsed one adds how many nodes it holds', () => {
+    draw(false, vi.fn(), { tone: 'ok', words: null });
+    expect(screen.queryByText('Healthy')).toBeNull();
+    expect(screen.getByText('· 20 nodes')).toBeInTheDocument();
+  });
+
+  it('says brokers outside the cluster are outside it, and counts the ones no link reports as not linked', () => {
+    renderWithProviders(
+      <GroupHeader
+        group={{ ...group, kind: 'external', label: 'Other brokers', tone: 'unknown', words: null }}
+        counts={countsOf([{ mark: null, tone: 'unknown' }])}
+        nodeCount={1}
+        open
+        controls="x"
+        labelId="l"
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Outside this cluster')).toBeInTheDocument();
+    expect(screen.getByText('1 not linked')).toBeInTheDocument();
+    expect(screen.queryByText('Not fully read')).toBeNull();
+  });
+
   it('says how many nodes a collapsed group holds, on a button that says it is collapsed', async () => {
     const onToggle = draw(false);
     const button = screen.getByRole('button', { name: /Show 20 nodes in Rack az-c/ });

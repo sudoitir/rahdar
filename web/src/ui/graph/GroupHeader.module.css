@@ -5,11 +5,47 @@
   min-inline-size: 0;
 }
 
+/* The whole first line is the button, so the label is the thing to press; it takes no box of its own. */
+/* The button holds the chevron, the glyph and the label, so its name contains what it shows; the kind sits beside it. */
 .line {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
+}
+
+.toggle {
+  all: unset;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  padding-block: 0.125rem;
+  border-radius: var(--as-radius-control);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--as-row-hover);
+}
+
+.toggle:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.chevron {
+  flex: none;
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+  color: var(--as-text-dimmed);
+  transition: transform var(--as-duration-fast) var(--as-ease);
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
 }
 
 .label {
@@ -30,28 +66,6 @@
   white-space: nowrap;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
-}
-
-.toggle {
-  all: unset;
-  flex: none;
-  box-sizing: border-box;
-  padding-block: 0.125rem;
-  padding-inline: var(--mantine-spacing-xs);
-  border: var(--as-border-w) solid var(--as-border-strong);
-  border-radius: var(--as-radius-control);
-  font-size: var(--mantine-font-size-xs);
-  line-height: var(--mantine-line-height-xs);
-  cursor: pointer;
-}
-
-.toggle:hover {
-  background: var(--as-row-hover);
-}
-
-.toggle:focus-visible {
-  outline: var(--as-focus-ring);
-  outline-offset: var(--as-focus-offset);
 }
 
 .aggregate {
@@ -78,13 +92,28 @@
   color: var(--as-danger);
 }
 
-/* Always one line, even when the group says nothing, so the words appearing moves nothing. */
+.quiet {
+  color: var(--as-text-dimmed);
+}
+
+/* Two lines at most, with room for both always reserved when the group might have words, so they appearing moves nothing. */
 .words {
-  min-block-size: 1rem;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
   line-height: var(--mantine-line-height-xs);
+}
+
+.words[data-reserved] {
+  min-block-size: calc(2 * 1lh);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
 }

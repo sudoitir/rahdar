@@ -13,6 +13,7 @@ import {
 } from '../../test/topologyGraphs.ts';
 import {
   announcement,
+  clusterFigure,
   densityTier,
   groupViews,
   initialOpen,
@@ -129,36 +130,58 @@ describe('initialOpen', () => {
   });
 });
 
-describe('tileFigure', () => {
-  it('is the first figure with a value and a limit', () => {
-    const n = node({
-      id: 'n',
-      name: 'n',
-      measures: [
-        measure({ key: 'connections', label: 'Connections', value: 5 }),
-        measure({ key: 'memory', label: 'Memory', value: 10, limit: 100, unit: 'bytes' }),
-        measure({ key: 'disk', label: 'Disk', value: 0.5, limit: 0.9, unit: 'ratio' }),
+describe('the figure every tile states', () => {
+  const withMemory = (id: string, over: ReturnType<typeof measure>) => node({ id, name: id, measures: [over] });
+
+  it('is the first figure any node reports with a value and a limit, so tiles compare', () => {
+    const g = graph({
+      system: 'artemis',
+      nodes: [
+        node({
+          id: 'a',
+          name: 'a',
+          measures: [measure({ key: 'uptime', label: 'Uptime', value: 5, unit: 'seconds' })],
+        }),
+        node({
+          id: 'b',
+          name: 'b',
+          measures: [
+            measure({ key: 'connections', label: 'Connections', value: 5 }),
+            measure({ key: 'memory', label: 'Memory', value: 10, limit: 100, unit: 'bytes' }),
+          ],
+        }),
       ],
     });
-    expect(tileFigure(n)?.key).toBe('memory');
+    expect(clusterFigure(g)?.key).toBe('memory');
   });
 
-  it('is the first figure with a value when none has a limit', () => {
-    const n = node({
+  it('is the first figure any node reports with a value when none has a limit, and none when no node reports one', () => {
+    const g = graph({
+      system: 'kafka',
+      nodes: [withMemory('a', measure({ key: 'leaders', label: 'Leaders', value: 210 }))],
+    });
+    expect(clusterFigure(g)?.key).toBe('leaders');
+    expect(
+      clusterFigure(graph({ system: 'kafka', nodes: [withMemory('a', measure({ key: 'memory', label: 'Memory' }))] })),
+    ).toBeNull();
+  });
+
+  it('reads "Not reported", never zero, for a node that does not report it, and nothing for a node with no figures', () => {
+    const figure = { key: 'memory', label: 'Memory', unit: 'bytes', limitKind: 'ceiling' } as const;
+    const standby = node({
+      id: 's',
+      name: 's',
+      measures: [measure({ key: 'uptime', label: 'Uptime', value: 9, unit: 'seconds' })],
+    });
+    const stated = tileFigure(standby, figure);
+    expect(stated).toMatchObject({ key: 'memory', label: 'Memory', value: null });
+    expect(tileFigure(node({ id: 'e', name: 'e' }), figure)).toBeNull();
+    const own = node({
       id: 'n',
       name: 'n',
-      measures: [
-        measure({ key: 'memory', label: 'Memory' }),
-        measure({ key: 'leaders', label: 'Leaders', value: 210 }),
-      ],
+      measures: [measure({ key: 'memory', label: 'Memory', reason: 'Standby' })],
     });
-    expect(tileFigure(n)?.key).toBe('leaders');
-  });
-
-  it('is the first figure, reading "Not reported", when none has a value, and nothing for a node with none', () => {
-    const n = node({ id: 'n', name: 'n', measures: [measure({ key: 'memory', label: 'Memory', reason: 'Standby' })] });
-    expect(tileFigure(n)?.value).toBeNull();
-    expect(tileFigure(node({ id: 'e', name: 'e' }))).toBeNull();
+    expect(tileFigure(own)?.value).toBeNull();
   });
 });
 

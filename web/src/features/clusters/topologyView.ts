@@ -149,16 +149,40 @@ export function initialOpen(views: GroupView[], total: number): Record<string, b
 
 /* ----------------------------------------------------------------- load */
 
+/** The figure every tile of a diagram states, so tiles compare: its key, and what to call it where a node has none. */
+export type ClusterFigure = Pick<Measure, 'key' | 'label' | 'unit' | 'limitKind'>;
+
 /**
- * The one load figure a tile states: the node's first figure that has a value and a limit, else its first figure with a
- * value; failing both, its first figure, which reads "Not reported" with its reason. A node with no figures has none.
+ * The one load figure a diagram states on every tile: the first figure any node reports with a value and a limit, else the
+ * first any node reports with a value. Null when no node reports one, and then each tile states its own first figure.
  */
-export function tileFigure(node: GraphNode): Measure | null {
-  const withLimit = node.measures.find((m) => m.value != null && m.limit != null);
-  if (withLimit) return withLimit;
-  const withValue = node.measures.find((m) => m.value != null);
-  if (withValue) return withValue;
-  return node.measures[0] ?? null;
+export function clusterFigure(graph: TopologyGraph): ClusterFigure | null {
+  for (const withLimit of [true, false]) {
+    for (const node of graph.nodes) {
+      const m = node.measures.find((x) => x.value != null && (!withLimit || x.limit != null));
+      if (m) return { key: m.key, label: m.label, unit: m.unit, limitKind: m.limitKind };
+    }
+  }
+  return null;
+}
+
+/**
+ * The figure a tile states: the cluster's, as this node reports it, and "Not reported" (never zero) when it does not. A node
+ * with no figures at all (one outside the cluster) states none. With no cluster figure the node's own first one is stated,
+ * which reads "Not reported" with its reason when it has no value.
+ */
+export function tileFigure(node: GraphNode, figure: ClusterFigure | null = null): Measure | null {
+  if (node.measures.length === 0) return null;
+  if (!figure) return node.measures.find((m) => m.value != null) ?? node.measures[0];
+  return (
+    node.measures.find((m) => m.key === figure.key) ?? {
+      ...figure,
+      value: null,
+      limit: null,
+      atLeast: false,
+      reason: null,
+    }
+  );
 }
 
 /* ---------------------------------------------------------------- links */

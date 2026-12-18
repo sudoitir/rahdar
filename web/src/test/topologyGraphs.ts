@@ -1,4 +1,12 @@
-import type { GraphEdge, GraphGroup, GraphMeasure, GraphNode, TopologyGraph } from '../features/clusters/api.ts';
+import type { components } from '../kernel/api/schema.d.ts';
+
+// The generated schema directly, not the clusters feature's api.ts: the screenshot sweep (Node, no DOM) imports these fixtures.
+type Schemas = components['schemas'];
+type GraphEdge = Schemas['TopologyEdge'];
+type GraphGroup = Schemas['TopologyGroup'];
+type GraphMeasure = Schemas['TopologyMeasure'];
+type GraphNode = Schemas['TopologyNode'];
+type TopologyGraph = Schemas['TopologyGraphView'];
 
 /**
  * Typed topology reads for every system and every state the screen draws. They stand in for the server's
@@ -762,3 +770,166 @@ export function kafkaCluster(
 
 /** A hundred brokers in five racks, two down and two behind: the largest size the diagram is proven at. */
 export const KAFKA_100 = kafkaCluster(5, 20, { down: [27, 52], behind: [23, 44] });
+
+/* ------------------------------------------------------- fixtures for the screenshot sweep */
+
+const PAIR_NAMES = [
+  'orders',
+  'payments',
+  'ledger',
+  'inventory',
+  'shipping',
+  'billing',
+  'search',
+  'audit',
+  'mail',
+  'sms',
+  'events',
+  'reports',
+];
+
+/**
+ * Twelve Artemis pairs (24 nodes), the third with both nodes live: a split brain, which the pair's words and glyph say
+ * and the attention list names. The others serve with a backup in step.
+ */
+export const ARTEMIS_24_SPLIT: TopologyGraph = (() => {
+  const groups: GraphGroup[] = [];
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  PAIR_NAMES.forEach((name, i) => {
+    const nid = 'NID-' + String(i + 1).padStart(2, '0');
+    const gid = 'pair:' + nid;
+    const split = name === 'ledger';
+    groups.push(
+      group({
+        id: gid,
+        kind: 'pair',
+        label: name + ' pair',
+        tone: split ? 'danger' : 'ok',
+        words: split ? 'Two nodes are live in one pair: split brain' : null,
+      }),
+    );
+    nodes.push(
+      artemisNode(name + '-1', name, {
+        id: 'artemis:broker:' + name + ':61616',
+        role: 'Primary',
+        mark: split ? 'split' : 'live',
+        tone: split ? 'danger' : 'ok',
+        state: split ? 'Live, split brain' : 'Serving',
+        groupIds: [gid],
+      }),
+      artemisNode(name + '-2', name + '-backup', {
+        id: 'artemis:broker:' + name + '-backup:61616',
+        role: 'Backup',
+        mark: split ? 'split' : 'standby',
+        tone: split ? 'danger' : 'ok',
+        state: split ? 'Live, split brain' : 'Replicating, in sync',
+        groupIds: [gid],
+      }),
+    );
+    edges.push(
+      edge({
+        from: 'artemis:broker:' + name + ':61616',
+        to: 'artemis:broker:' + name + '-backup:61616',
+        kind: 'replication',
+        directed: true,
+        tone: split ? 'danger' : 'ok',
+        broken: split,
+        words: split ? 'both nodes are live' : 'Replicating, in sync',
+      }),
+    );
+  });
+  return graph({
+    system: 'artemis',
+    columns: ARTEMIS_COLUMNS,
+    groups,
+    nodes,
+    edges,
+    strip: { tone: 'danger', answered: 24, total: 24, items: [] },
+    attention: [
+      {
+        id: 'split-ledger',
+        subject: 'ledger pair',
+        words: 'Split brain: ledger and ledger-backup are both live',
+        tone: 'danger',
+        path: null,
+      },
+    ],
+  });
+})();
+
+/** One pair whose backup has not answered yet: its state is not known, and the pair says so. */
+export const ARTEMIS_UNKNOWN_NODE: TopologyGraph = graph({
+  ...ARTEMIS_HEALTHY,
+  signature: 'unknown-node',
+  groups: [{ ...PAIR_A, tone: 'unknown', words: 'alpha-backup has not answered yet' }, PAIR_B],
+  nodes: ARTEMIS_HEALTHY.nodes.map((n) =>
+    n.id === 'artemis:broker:a2'
+      ? {
+          ...n,
+          mark: null,
+          tone: 'unknown' as const,
+          state: 'Not read yet',
+          reason: 'The first read has not finished',
+          measures: [],
+        }
+      : n,
+  ),
+  edges: ARTEMIS_HEALTHY.edges.map((e) =>
+    e.from === 'artemis:broker:a1' ? { ...e, tone: 'unknown' as const, words: 'replication state not read' } : e,
+  ),
+  strip: { tone: 'unknown', answered: 3, total: 4, items: [] },
+});
+
+/** Thirty Kafka brokers in two racks, three with copies out of sync: under-replicated partitions, in the words of both racks. */
+export const KAFKA_30_UNDER_REPLICATED: TopologyGraph = (() => {
+  const base = kafkaCluster(2, 15, { behind: [4, 9, 22] });
+  return {
+    ...base,
+    edges: [
+      edge({
+        from: 'kafka:broker:4',
+        to: 'kafka:broker:9',
+        kind: 'partition',
+        tone: 'warn',
+        words: '3 partitions have a copy out of sync',
+        count: 3,
+      }),
+      edge({
+        from: 'kafka:broker:22',
+        to: 'kafka:broker:23',
+        kind: 'partition',
+        tone: 'warn',
+        words: '1 partition has a copy out of sync',
+        count: 1,
+      }),
+    ],
+    notes: ['4 partitions are under-replicated: orders.v2-14, payments.ledger-3, audit.events-9, audit.events-10'],
+    attention: [
+      { id: 'urp', subject: 'Partitions', words: '4 partitions are under-replicated', tone: 'warn', path: null },
+    ],
+  };
+})();
+
+/** A hundred brokers in five racks, one of them wholly down: every broker of rack c is not reached. */
+export const KAFKA_100_RACK_DOWN: TopologyGraph = kafkaCluster(5, 20, {
+  down: Array.from({ length: 20 }, (_, i) => 41 + i),
+});
+
+/** Nine RabbitMQ nodes, six on 4.0.5 and three on 4.0.2 mid-upgrade: the cluster says the versions are mixed. */
+export const RABBIT_9_MIXED: TopologyGraph = graph({
+  system: 'rabbitmq',
+  columns: RABBIT_COLUMNS,
+  groups: [{ ...RABBIT_GROUP, tone: 'warn', words: 'Mixed versions: 4.0.2 and 4.0.5' }],
+  nodes: Array.from({ length: 9 }, (_, i) => {
+    const old = i < 3;
+    return rabbitNode('r' + (i + 1), {
+      facts: [
+        fact('version', 'Version', old ? '4.0.2' : '4.0.5', { kind: 'status' }),
+        fact('listeners', 'Listeners', 'amqp r' + (i + 1) + ':5672', { kind: 'code' }),
+      ],
+    });
+  }),
+  notes: ['Mixed versions: 4.0.2 on 3 nodes, 4.0.5 on 6 nodes. An upgrade may be in progress.'],
+  strip: { tone: 'warn', answered: 9, total: 9, items: [] },
+});

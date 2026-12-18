@@ -20,7 +20,7 @@
 }
 
 .aside {
-  flex: 0 1 20rem;
+  flex: 0 1 clamp(22rem, 26vw, 28rem);
   min-inline-size: min(100%, 17.5rem);
   /* The panel is as tall as the diagram at most and scrolls inside, so opening it moves nothing below. */
   max-block-size: var(--topology-frame-block);
@@ -76,4 +76,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
+}
+
+/* An address or an id: monospace, breaking anywhere rather than widening the panel. */
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  overflow-wrap: anywhere;
 }

@@ -28,6 +28,14 @@
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
 }
 
+.header[data-beside] {
+  flex-wrap: nowrap;
+}
+
+.header[data-beside] > .heading {
+  flex-basis: 0;
+}
+
 .heading {
   display: flex;
   flex-direction: column;

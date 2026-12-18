@@ -59,6 +59,12 @@
   text-align: end;
 }
 
+.row[data-variant='panel'] .value {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .row[data-unreported] .value {
   color: var(--as-text-dimmed);
   font-style: italic;

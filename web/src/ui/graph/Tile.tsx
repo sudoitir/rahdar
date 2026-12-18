@@ -48,7 +48,9 @@ export const Tile = memo(function Tile({
   register?: (nodeId: string, element: HTMLButtonElement | null) => void;
 }>) {
   const kind = stateKindOf(node);
-  const quiet = kind === 'live' || kind === 'standby';
+  // A cell names every state in words except serving, which its glyph and the group's count say.
+  const named = kind !== 'live';
+  const notRead = figure !== null && figure.value == null && (kind === 'down' || kind === 'unknown');
   const role =
     tier === 'full' ? <span className={classes.role}>{node.role}</span> : <VisuallyHidden>{node.role}</VisuallyHidden>;
   return (
@@ -70,8 +72,8 @@ export const Tile = memo(function Tile({
       <span className={classes.head}>
         <StateGlyph kind={kind} scale={tier === 'cell' ? 'sm' : 'md'} />
         <span className={classes.name}>{node.name}</span>
-        {tier === 'cell' && !quiet ? (
-          <span className={classes.word} data-tone={node.tone} aria-hidden="true">
+        {tier === 'cell' && named ? (
+          <span className={classes.word} data-tone={node.tone} data-kind={kind} aria-hidden="true">
             {STATE_SHORT[kind]}
           </span>
         ) : null}
@@ -89,7 +91,11 @@ export const Tile = memo(function Tile({
           {role}
         </>
       )}{' '}
-      {figure ? (
+      {notRead ? (
+        <span className={classes.none} title={figure.reason ?? undefined}>
+          {kind === 'down' ? 'Not read: not reached' : 'Not read: no answer yet'}
+        </span>
+      ) : figure ? (
         <LoadBar measure={figure} variant={tier === 'cell' ? 'cell' : 'tile'} />
       ) : (
         <span className={classes.none}>{tier === 'cell' ? 'No figures' : 'No load figures reported'}</span>

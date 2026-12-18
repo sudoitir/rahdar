@@ -26,7 +26,7 @@
 }
 
 .tile[data-tier='compact'] {
-  block-size: 4.25rem;
+  block-size: 4.75rem;
 }
 
 .tile[data-tier='cell'] {
@@ -93,6 +93,10 @@
   font-weight: var(--as-font-weight-strong);
   text-transform: uppercase;
   letter-spacing: var(--as-tracking-label);
+}
+
+.word[data-kind='standby'] {
+  color: var(--as-text-dimmed);
 }
 
 .state,

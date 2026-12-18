@@ -17,6 +17,7 @@ export function Section({
   headingLevel = 2,
   description,
   actions,
+  actionsBeside = false,
   variant = 'plain',
   ref,
   tabIndex,
@@ -28,6 +29,8 @@ export function Section({
   description?: ReactNode;
   /** Controls for the section as a whole, on the end side of the heading. */
   actions?: ReactNode;
+  /** Keep the actions on the heading's line however narrow the block is, for a short title and one small control. */
+  actionsBeside?: boolean;
   variant?: 'plain' | 'card';
   ref?: Ref<HTMLElement>;
   tabIndex?: number;
@@ -36,7 +39,7 @@ export function Section({
   const titleId = useId();
   return (
     <section ref={ref} tabIndex={tabIndex} className={classes.section} data-variant={variant} aria-labelledby={titleId}>
-      <div className={classes.header}>
+      <div className={classes.header} data-beside={actionsBeside || undefined}>
         <div className={classes.heading}>
           <Title id={titleId} order={headingLevel} className={classes.title}>
             {title}

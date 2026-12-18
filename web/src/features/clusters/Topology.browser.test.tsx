@@ -373,9 +373,14 @@ describe('Topology keyboard, in a real browser', () => {
   });
 });
 
+/** Every group keeps a place for its links once the cluster has one, so a link in trouble appearing moves nothing. */
+const IN_STEP = edge({ from: 'kafka:broker:1', to: 'kafka:broker:2', kind: 'co-replication', words: 'in sync' });
+const WITH_A_LINK: TopologyGraph = { ...KAFKA_100, edges: [IN_STEP] };
+
 describe('Topology does not move, in a real browser', () => {
   it('moves no tile or group when a refresh changes figures and words, turns a collapsed group troubled and lists a link in trouble', async () => {
     const client = seeded('dense');
+    client.setQueryData(keys.topologyGraph('c1'), WITH_A_LINK);
     mount('dense', '', 'light', page(''), client);
     await screen.findAllByRole('button', { name: KAFKA_B07 });
     await settled(client);
@@ -406,6 +411,7 @@ describe('Topology does not move, in a real browser', () => {
         return n;
       }),
       edges: [
+        IN_STEP,
         edge({
           from: 'kafka:broker:21',
           to: 'kafka:broker:22',
@@ -464,6 +470,47 @@ describe('Topology does not move, in a real browser', () => {
       expect(name > 'kafka-a02').toBe(true);
     }
     for (const g of before.groups.keys()) expect(shifted).not.toContain('group ' + g);
+  });
+
+  it('moves the groups below down by one row when a rack of 20 gains its 21st node, and nothing beside or above it', async () => {
+    // Racks of 20, 20 and 10: 50 nodes, which stay compact tiles at 51.
+    const full = kafkaCluster(3, 20);
+    const base = { ...full, nodes: full.nodes.filter((n) => Number(n.id.split(':')[2]) <= 50) };
+    const client = seeded('dense');
+    client.setQueryData(keys.topologyGraph('c1'), base);
+    mount('dense', '', 'light', page(''), client);
+    await screen.findByRole('button', { name: 'Open all' });
+    await openAll(50);
+    await settled(client);
+    const before = snapshot();
+    const rackA = before.groups.get('rack:az-a')!;
+
+    // The joiner sorts first in rack a, so every tile of the rack takes the place of the one before it.
+    const joiner = { ...base.nodes[0], id: 'kafka:broker:00', name: 'kafka-a00' };
+    client.setQueryData(keys.topologyGraph('c1'), { ...base, nodes: [...base.nodes, joiner] });
+    await until(() => tiles().some((t) => nameOf(t) === 'kafka-a00'), 'the joining tile');
+    await settled(client);
+    const after = snapshot();
+
+    const grew = after.groups.get('rack:az-a')!.h - rackA.h;
+    expect(grew).toBeGreaterThan(0);
+    for (const [id, was] of before.groups) {
+      const now = after.groups.get(id)!;
+      if (id === 'rack:az-a' || was.y <= rackA.y) expect(origin(now), 'group ' + id).toBe(origin(was));
+      else {
+        // Below it: the same place across, one row of the rack further down.
+        expect(now.x, 'group ' + id).toBe(was.x);
+        expect(now.y - was.y, 'group ' + id).toBeCloseTo(grew, 1);
+      }
+    }
+    for (const [name, was] of before.tiles) {
+      const now = after.tiles.get(name)!;
+      const inRackA = name.startsWith('kafka-a');
+      const above = was.y < rackA.y;
+      if (above || (!inRackA && was.y <= rackA.y + rackA.h && was.y < rackA.y + rackA.h && was.x !== rackA.x)) {
+        expect(origin(now), 'tile ' + name).toBe(origin(was));
+      }
+    }
   });
 
   it('moves only the tiles after a node that leaves its group', async () => {

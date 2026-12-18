@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button, Text } from '@mantine/core';
 
+import { Ago } from '../../kernel/time/Ago.tsx';
+import { useServerNow } from '../../kernel/time/time.ts';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -11,11 +13,30 @@ import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
 import { stateKindOf } from '../../ui/graph/state.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
-import type { GraphNode, TopologyGraph } from './api.ts';
+import type { GraphFact, GraphNode, TopologyGraph } from './api.ts';
 import { clusterTarget, factWords, isOwnFact, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
 import classes from './Topology.module.css';
 
-function items(graph: TopologyGraph, node: GraphNode): DescriptionItem[] {
+/** A Kafka broker is named by its number: the panel says what it is. */
+export function panelTitle(graph: TopologyGraph, node: GraphNode): string {
+  if (graph.system === 'kafka' && /^\d+$/.test(node.name)) {
+    return (node.kind === 'controller' ? 'Controller ' : 'Broker ') + node.name;
+  }
+  return node.name;
+}
+
+/** What a fact says: an address or an id in monospace that wraps anywhere, a time as how long ago with the exact time on hover. */
+function factValue(fact: GraphFact, now: number): ReactNode {
+  if (fact.kind === 'time') {
+    const at = typeof fact.sort === 'number' ? fact.sort : Date.parse(fact.value ?? '');
+    return Number.isFinite(at) ? <Ago at={new Date(at).toISOString()} now={now} /> : factWords(fact);
+  }
+  if (fact.kind === 'code' || fact.kind === 'identifier')
+    return <span className={classes.mono}>{factWords(fact)}</span>;
+  return factWords(fact);
+}
+
+function items(graph: TopologyGraph, node: GraphNode, now: number): DescriptionItem[] {
   const groups = [placingGroup(graph, node)?.label, ...otherGroups(graph, node)].filter((g): g is string => Boolean(g));
   return [
     { term: 'Role', value: node.role },
@@ -24,7 +45,7 @@ function items(graph: TopologyGraph, node: GraphNode): DescriptionItem[] {
       .filter((f) => !isOwnFact(f))
       .map((f) => ({
         term: f.label,
-        value: factWords(f),
+        value: factValue(f, now),
         hint: f.hint && f.hint !== factWords(f) ? f.hint : undefined,
       })),
   ];
@@ -83,6 +104,7 @@ export function NodePanel({
 }>) {
   const section = useRef<HTMLElement>(null);
   // Every link of this node, in full words: the diagram lists only the ones in trouble.
+  const now = useServerNow(30_000);
   const nameOf = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
   const lines = graph.edges.filter((e) => e.from === node.id || e.to === node.id);
   useEffect(() => {
@@ -103,8 +125,9 @@ export function NodePanel({
     <Section
       ref={section}
       tabIndex={-1}
-      title={node.name}
+      title={panelTitle(graph, node)}
       variant="card"
+      actionsBeside
       description={
         <span className={classes.panelState}>
           <StateGlyph kind={stateKindOf(node)} />
@@ -118,7 +141,7 @@ export function NodePanel({
       }
     >
       {node.reason ? <Text size="sm">{node.reason}</Text> : null}
-      <DescriptionList items={items(graph, node)} label="Node facts" />
+      <DescriptionList items={items(graph, node, now)} label="Node facts" stacked />
       {node.measures.length > 0 ? (
         <Section title="Load" headingLevel={3}>
           <div className={classes.measures}>

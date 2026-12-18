@@ -6,7 +6,6 @@ import { ApiError } from '../../kernel/api/request.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { AddManagementUrl } from './AddManagementUrl.tsx';
@@ -17,6 +16,7 @@ import { HealthStrip } from './HealthStrip.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
 import { TopologyGroups, type DiagramHandle } from './TopologyGroups.tsx';
 import { TopologyNotices } from './TopologyNotices.tsx';
+import { TopologySkeleton } from './TopologySkeleton.tsx';
 import { TopologyTable, type TableHandle } from './TopologyTable.tsx';
 import type { TopologySearch } from './topologySearch.ts';
 import { useTopologyDiagram } from './useTopologyDiagram.ts';
@@ -60,7 +60,7 @@ export function TopologyView() {
     return (
       <Page>
         <div className={styles.frame}>
-          <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />
+          <TopologySkeleton />
         </div>
       </Page>
     );
@@ -73,15 +73,25 @@ export function TopologyView() {
   } else if (failure) {
     body = <ErrorState error={failure} onRetry={() => void topology.refetch()} />;
   } else if (graph === undefined) {
-    body = <LoadingState label="Loading the topology" blockSize="var(--topology-frame-block)" />;
+    body = <TopologySkeleton />;
   } else if (graph.strip.answered === 0 && graph.nodes.length === 0) {
     body = (
       <EmptyState
         kind="empty"
         title="No node has answered"
         description={
-          graph.incompleteReason ??
-          "Nothing has answered on this cluster's address yet, so there is nothing to draw. Rahdar keeps looking and lists the nodes here as they answer."
+          <>
+            <span>
+              Rahdar learns a cluster's topology from the first broker it reaches. Nothing has answered on this
+              cluster's address yet; Rahdar keeps looking and lists the nodes here as they answer.
+            </span>
+            {graph.incompleteReason ? (
+              <>
+                {' '}
+                <span>{graph.incompleteReason}</span>
+              </>
+            ) : null}
+          </>
         }
         action={
           <Button size="xs" variant="default" onClick={() => void topology.refetch()}>
@@ -104,7 +114,7 @@ export function TopologyView() {
             size="xs"
             aria-label="Show as"
             data={[
-              { value: 'graph', label: 'Graph' },
+              { value: 'graph', label: 'Diagram' },
               { value: 'table', label: 'Table' },
             ]}
             value={view}

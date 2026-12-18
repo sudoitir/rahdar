@@ -59,10 +59,10 @@ export function countsOf(nodes: ReadonlyArray<Pick<Node, 'mark' | 'tone'>>): Sta
 }
 
 /** "20 of 20 serving" when all are, else each state that is present: "18 serving, 1 behind, 1 down". */
-export function countWords(counts: StateCounts): string {
+export function countWords(counts: StateCounts, words: Partial<Record<StateKind, string>> = {}): string {
   const total = STATE_ORDER.reduce((sum, k) => sum + counts[k], 0);
   if (total > 0 && counts.live === total) return total + ' of ' + total + ' serving';
   return STATE_ORDER.filter((k) => counts[k] > 0)
-    .map((k) => counts[k] + ' ' + STATE_SHORT[k])
+    .map((k) => counts[k] + ' ' + (words[k] ?? STATE_SHORT[k]))
     .join(', ');
 }

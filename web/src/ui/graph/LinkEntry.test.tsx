@@ -33,7 +33,7 @@ describe('LinkEntry', () => {
         broken
       />,
     );
-    expect(screen.getByText('kafka-c03 to kafka-c07: 2 partitions cannot replicate (2), broken')).toBeInTheDocument();
+    expect(screen.getByText('kafka-c03 to kafka-c07: 2 partitions cannot replicate, broken')).toBeInTheDocument();
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 });

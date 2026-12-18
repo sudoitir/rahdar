@@ -3,6 +3,7 @@ import {
   useId,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -14,7 +15,7 @@ import { Button, VisuallyHidden } from '@mantine/core';
 import { useSlot } from '../../kernel/slots.ts';
 import { GroupHeader } from '../../ui/graph/GroupHeader.tsx';
 import { LinkEntry } from '../../ui/graph/LinkEntry.tsx';
-import { STATE_ORDER, STATE_WORDS, type Tone } from '../../ui/graph/state.ts';
+import { STATE_ORDER, STATE_SHORT, type Tone } from '../../ui/graph/state.ts';
 import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
 import { Tile, type TileTier } from '../../ui/graph/Tile.tsx';
 import { ToneGlyph } from '../../ui/graph/ToneGlyph.tsx';
@@ -22,7 +23,9 @@ import { Notice } from '../../ui/Notice.tsx';
 import type { GraphEdge, GraphNode, TopologyGraph } from './api.ts';
 import { nodeSentence } from './graphFacts.ts';
 import {
+  clusterFigure,
   moveFocus,
+  OPEN_HEALTHY_UP_TO,
   tileFigure,
   linksByGroup,
   tileOrder,
@@ -40,15 +43,15 @@ export interface DiagramHandle {
 }
 
 const LINK_TONES: ReadonlyArray<{ tone: Tone; words: string }> = [
-  { tone: 'ok', words: 'link in step' },
-  { tone: 'warn', words: 'link needs attention' },
-  { tone: 'danger', words: 'link broken or failed' },
-  { tone: 'unknown', words: 'link not read' },
+  { tone: 'ok', words: 'in step' },
+  { tone: 'warn', words: 'needs attention' },
+  { tone: 'danger', words: 'broken' },
+  { tone: 'unknown', words: 'not read' },
 ];
 
 /**
- * The legend is part of the view and always names every state and every link tone the diagram can show, so it never
- * changes with a refresh and moves nothing.
+ * The legend is part of the view, below the groups, and always names every state and every link tone the diagram can
+ * show on one line, so it never changes with a refresh and, being last, moves no tile.
  */
 function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
   const marks = useSlot('topology.node.marks');
@@ -57,15 +60,18 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
       {STATE_ORDER.map((kind) => (
         <li key={kind}>
           <StateGlyph kind={kind} scale="sm" />
-          {STATE_WORDS[kind]}
+          {STATE_SHORT[kind]}
         </li>
       ))}
-      {LINK_TONES.map(({ tone, words }) => (
-        <li key={tone}>
-          <ToneGlyph tone={tone} scale="sm" />
-          {words}
-        </li>
-      ))}
+      <li>
+        links
+        {LINK_TONES.map(({ tone, words }) => (
+          <span key={tone} className={styles.legendLink}>
+            <ToneGlyph tone={tone} scale="sm" />
+            {words}
+          </span>
+        ))}
+      </li>
       {marks.length > 0 && graph.nodes.some((n) => n.endpointIds.length > 0) ? (
         <li>a dot beside a name: an alert is firing on the node</li>
       ) : null}
@@ -109,6 +115,13 @@ const linkKey = (e: GraphEdge) => e.id;
 /** The links stated under a group: those in trouble, those in step while few enough to list, and the count of the rest. */
 function GroupLinkList({ graph, links, label }: Readonly<{ graph: TopologyGraph; links: GroupLinks; label: string }>) {
   const name = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
+  const area = useRef<HTMLDivElement>(null);
+  // The area is a tab stop only while it scrolls, so there is a way to read what is below the fold and no empty stop.
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (el) setScrolls(el.scrollHeight > el.clientHeight + 1);
+  });
   const entry = (e: GraphEdge) => (
     <li key={linkKey(e)}>
       <LinkEntry
@@ -124,7 +137,13 @@ function GroupLinkList({ graph, links, label }: Readonly<{ graph: TopologyGraph;
   );
   const listed = [...links.trouble, ...links.inStep];
   return (
-    <div className={styles.links} tabIndex={0} role="region" aria-label={'Links of ' + label}>
+    <div
+      ref={area}
+      className={styles.links}
+      tabIndex={scrolls ? 0 : undefined}
+      role={scrolls ? 'region' : undefined}
+      aria-label={scrolls ? 'Links of ' + label : undefined}
+    >
       {listed.length === 0 && links.inStepCounted === 0 ? (
         <span className={styles.quiet}>No links in trouble</span>
       ) : (
@@ -182,6 +201,10 @@ function GroupBox({
   const { group } = view;
   const quorum = group.quorum;
   const voters = view.band ? votersOf(wiring.graph, group) : [];
+  // A pair states its own link inline and needs no area unless it has another. Any other group keeps an area of fixed
+  // height as soon as the cluster has a link at all, so one appearing in it moves nothing.
+  const hasLinks = links.trouble.length + links.inStep.length + links.inStepCounted > 0;
+  const showLinks = !view.band && (group.kind === 'pair' ? hasLinks : wiring.graph.edges.length > 0);
   return (
     <div
       role="group"
@@ -199,6 +222,7 @@ function GroupBox({
         open={open}
         controls={id + '-body'}
         labelId={id + '-label'}
+        reserveWords={!view.band}
         onToggle={onToggle}
       />
       {view.band ? (
@@ -214,11 +238,8 @@ function GroupBox({
             <ul className={styles.voters} aria-label={group.label + ' voters'}>
               {voters.map((v) => (
                 <li key={v.id}>
-                  <span>{v.name}</span>
-                  <span className={styles.quiet}>
-                    {v.leader ? 'leader, ' : ''}
-                    {v.lag}
-                  </span>
+                  {v.name}: {v.leader ? 'leader, ' : ''}
+                  {v.lag}
                 </li>
               ))}
             </ul>
@@ -228,10 +249,7 @@ function GroupBox({
           ) : (
             <Tiles view={view} wiring={wiring} />
           )}
-          {view.band ||
-          (group.kind === 'pair' && links.trouble.length + links.inStep.length + links.inStepCounted === 0) ? null : (
-            <GroupLinkList graph={wiring.graph} links={links} label={group.label} />
-          )}
+          {showLinks ? <GroupLinkList graph={wiring.graph} links={links} label={group.label} /> : null}
         </div>
       ) : null}
     </div>
@@ -270,6 +288,7 @@ export function TopologyGroups({
   const elements = useRef(new Map<string, HTMLButtonElement>());
   const [focused, setFocused] = useState<string | null>(null);
   const linkMap = linksByGroup(graph, views);
+  const shared = useMemo(() => clusterFigure(graph), [graph]);
   const shown = tileOrder(views.filter((v) => open[v.group.id]));
   const tabStop = [focused, selectedId].find((id) => id && shown.includes(id)) ?? shown[0] ?? null;
 
@@ -331,7 +350,7 @@ export function TopologyGroups({
         key={node.id}
         node={node}
         tier={tier}
-        figure={tileFigure(node)}
+        figure={tileFigure(node, shared)}
         selected={node.id === selectedId}
         tabStop={node.id === tabStop}
         description={nodeSentence(graph, node)}
@@ -365,8 +384,7 @@ export function TopologyGroups({
       aria-label="Cluster topology"
       aria-describedby={keysId}
     >
-      <div className={styles.controls}>
-        <Legend graph={graph} />
+      {graph.nodes.length > OPEN_HEALTHY_UP_TO ? (
         <div className={styles.actions}>
           <Button size="xs" variant="default" onClick={diagram.openAll}>
             Open all
@@ -375,7 +393,7 @@ export function TopologyGroups({
             Collapse healthy
           </Button>
         </div>
-      </div>
+      ) : null}
       {tier === 'full' ? null : (
         <Notice
           title="Reduced tiles"
@@ -394,6 +412,7 @@ export function TopologyGroups({
       )}
       {bands.map(box)}
       <div className={styles.groups}>{groups.map(box)}</div>
+      <Legend graph={graph} />
       <VisuallyHidden id={keysId}>
         Arrow keys move between tiles, Home and End go to the first and the last, Enter chooses one and opens its panel,
         and Escape closes the panel and keeps focus on the tile. A tile in a collapsed group is reached by opening the
