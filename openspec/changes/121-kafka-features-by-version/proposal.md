@@ -18,8 +18,9 @@ older cluster should see an honest, smaller console, and an upgraded one should 
 - **Cause and mode.** A ledger entry's remedy carries the driver's cause (version, mode, configuration), and the features
   view states the cluster's metadata mode (KRaft, ZooKeeper, unknown), read from the controller quorum's entry. Supported
   features words both.
-- **An upgraded cluster lights up without being registered again.** While a feature is missing for a version, the
-  owning replica refreshes what the brokers serve, at most every ten minutes, by rebuilding the cluster's connection.
+- **An upgraded cluster lights up without being registered again.** While a feature is missing for a release, the
+  replica that owns the cluster has every replica read what the brokers serve again, at most every ten minutes. The
+  connection and its notification stream stay; only its Admin client is replaced.
 - **No ZooKeeper anywhere in Rahdar**, shown by a test: no dependency, no registration field. A ZooKeeper-mode cluster
   registers through its brokers and states its mode. Tests that start a ZooKeeper-mode cluster are named for what they
   prove and reach it through the Admin API only.

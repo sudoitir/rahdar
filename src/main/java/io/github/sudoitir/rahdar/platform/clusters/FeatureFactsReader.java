@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityAssessment;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityStatus;
@@ -43,17 +44,17 @@ class FeatureFactsReader {
     private final CapabilityAssessments assessments;
     private final TopologyDiscovery topology;
 
-    /** Asks the broker. Never throws for a broker that does not answer. */
     /**
-     * Makes the cluster's connection read its brokers again, so what they serve is not what they first answered. Only the
-     * systems whose connection keeps such an answer are affected.
+     * Has the cluster's connection read its brokers again. Only Kafka's connection keeps what its brokers first
+     * answered (ADR-0267); the other systems read on every call.
      */
-    void forgetBrokers(UUID clusterId) {
-        if (systemRegistration.handles(kinds.systemId(clusterId))) {
-            systemRegistration.forgetBrokers(clusterId);
+    void rereadBrokers(UUID clusterId) {
+        if (ClusterFeatureIds.KAFKA.equals(kinds.systemId(clusterId))) {
+            systemRegistration.rereadBrokers(clusterId);
         }
     }
 
+    /** Asks the broker. Never throws for a broker that does not answer. */
     Read live(UUID clusterId) {
         String systemId = kinds.systemId(clusterId);
         List<KindView> kindViews = kinds.kindsOf(clusterId);
@@ -165,13 +166,19 @@ class FeatureFactsReader {
                     f.remedy().text(),
                     f.remedy().snippet(),
                     f.remedy().mediaType(),
-                    null);
+                    null,
+                    f.cause());
         } else if (f.snippet() != null && state != FeatureState.AVAILABLE) {
             remedy = new Remedy(
-                    remedyKind(f.capability(), f.cause()), f.reason(), f.snippet(), mediaType(f.snippet()), null);
+                    remedyKind(f.capability(), f.cause()),
+                    f.reason(),
+                    f.snippet(),
+                    mediaType(f.snippet()),
+                    null,
+                    f.cause());
         } else if (f.cause() != null && state == FeatureState.UNAVAILABLE) {
             // A cause with no remedy text still says what kind of gap it is.
-            remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null);
+            remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null, f.cause());
         }
         return new CapabilityFact(state, f.reason(), remedy);
     }
@@ -215,10 +222,9 @@ class FeatureFactsReader {
                 case "version" -> {
                     return RemedyKind.VERSION;
                 }
-                case "mode" -> {
-                    return RemedyKind.MODE;
-                }
-                case "configuration" -> {
+                case "mode", "configuration" -> {
+                    // A mode is not a kind of its own: the stored ledger is read by the previous release during a
+                    // rolling upgrade, which knows no other kinds. The cause travels beside the kind.
                     return RemedyKind.CONFIGURATION;
                 }
                 default -> {

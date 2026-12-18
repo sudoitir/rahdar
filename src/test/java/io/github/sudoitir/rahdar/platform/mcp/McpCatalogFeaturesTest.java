@@ -49,6 +49,7 @@ class McpCatalogFeaturesTest {
                                                 "Set the registry URL.",
                                                 "schema.registry.url=...",
                                                 "text/plain",
+                                                null,
                                                 null),
                                         List.of()),
                                 new FeatureEntryView(

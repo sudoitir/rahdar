@@ -98,7 +98,7 @@ class KafkaFloorRegisterRealBrokerTest extends PostgresIntegrationTest {
         assertThat(entry(view, "kafka.quotas").state()).isEqualTo(FeatureState.UNAVAILABLE);
         assertThat(entry(view, "kafka.transactions").state()).isEqualTo(FeatureState.UNAVAILABLE);
         assertThat(entry(view, "kafka.quorum").state()).isEqualTo(FeatureState.UNAVAILABLE);
-        assertThat(entry(view, "kafka.quorum").remedy().kind()).isEqualTo(RemedyKind.MODE);
+        assertThat(entry(view, "kafka.quorum").remedy().cause()).isEqualTo("mode");
         assertThat(List.of("kafka.reassignment", "kafka.groups.delete", "kafka.config.manage", "kafka.quotas"))
                 .allSatisfy(id -> {
                     assertThat(entry(view, id).remedy().kind()).as(id).isEqualTo(RemedyKind.VERSION);

@@ -207,9 +207,9 @@ class SystemRegistration {
         return Optional.of(registrarOf(clusterId).access(assessed));
     }
 
-    /** Closes the cluster's held connection; the next use opens one that reads its brokers afresh. */
-    void forgetBrokers(UUID clusterId) {
-        gateway.forget(clusterId);
+    /** Has the cluster's held connection read its brokers again, so what they serve is not what they first answered. */
+    void rereadBrokers(UUID clusterId) {
+        gateway.rereadBrokers(clusterId);
     }
 
     /** What an edit of the connection would find, nothing stored. */

@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
@@ -59,6 +60,9 @@ public class ClusterFeatureService {
     /** The stream topic a viewer is told on when a cluster's ledger changes. */
     public static final String TOPIC = "features";
 
+    /** Tells every replica to have its connection to a cluster read the brokers again. */
+    static final String REREAD = "broker-reread";
+
     /** Why an assessment runs. */
     public enum Cause {
         PERIODIC,
@@ -85,6 +89,7 @@ public class ClusterFeatureService {
     private final ClusterOwnership ownership;
     private final CapabilityAssessments assessments;
     private final SseHub hub;
+    private final RahdarBus bus;
     private final Clock clock;
 
     private final Map<UUID, Instant> lastRun = new ConcurrentHashMap<>();
@@ -231,7 +236,8 @@ public class ClusterFeatureService {
         Instant last = lastReread.putIfAbsent(clusterId, now);
         if (last != null && Duration.between(last, now).compareTo(REREAD_AFTER) >= 0) {
             lastReread.put(clusterId, now);
-            facts.forgetBrokers(clusterId);
+            // Every replica holds a connection of its own that keeps what its brokers first answered.
+            bus.publish(new ReplicaSignal(REREAD, clusterId.toString()));
         }
     }
 
@@ -268,6 +274,12 @@ public class ClusterFeatureService {
             case UNKNOWN -> 2;
             case UNAVAILABLE, NOT_APPLICABLE -> 1;
         };
+    }
+
+    /** The owner found a feature missing for a release: this replica's connection asks its brokers again. */
+    @EventListener(condition = "#signal.kind() == 'broker-reread'")
+    void onReread(ReplicaSignal signal) {
+        facts.rereadBrokers(UUID.fromString(signal.key()));
     }
 
     @EventListener

@@ -4,7 +4,6 @@ import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
-import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureNodeView;
@@ -42,7 +41,8 @@ final class ClusterFeatureViews {
                 .findFirst()
                 .map(e -> switch (e.state()) {
                     case AVAILABLE -> "KRaft";
-                    case UNAVAILABLE -> e.remedy() != null && e.remedy().kind() == RemedyKind.MODE ? "ZooKeeper" : null;
+                    case UNAVAILABLE ->
+                        e.remedy() != null && "mode".equals(e.remedy().cause()) ? "ZooKeeper" : null;
                     default -> null;
                 })
                 .orElse(null);
@@ -79,8 +79,8 @@ final class ClusterFeatureViews {
 
     private static FeatureRemedyView remedy(Remedy r, boolean redacted) {
         return redacted
-                ? new FeatureRemedyView(r.kind(), "", null, null, r.targetVersion())
-                : new FeatureRemedyView(r.kind(), r.text(), r.snippet(), r.mediaType(), r.targetVersion());
+                ? new FeatureRemedyView(r.kind(), "", null, null, r.targetVersion(), r.cause())
+                : new FeatureRemedyView(r.kind(), r.text(), r.snippet(), r.mediaType(), r.targetVersion(), r.cause());
     }
 
     private static String generic(FeatureState state) {

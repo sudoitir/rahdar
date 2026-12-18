@@ -34,7 +34,7 @@ class ClusterFeatureModeTest {
 
     @Test
     void aQuorumMissingForItsModeMeansZooKeeper() {
-        Remedy mode = new Remedy(RemedyKind.MODE, "", null, null, null);
+        Remedy mode = new Remedy(RemedyKind.CONFIGURATION, "", null, null, null, "mode");
 
         assertThat(ClusterFeatureViews.modeOf(List.of(quorum(FeatureState.UNAVAILABLE, mode))))
                 .isEqualTo("ZooKeeper");
@@ -51,11 +51,23 @@ class ClusterFeatureModeTest {
         assertThat(ClusterFeatureViews.modeOf(List.of())).isNull();
     }
 
+    /**
+     * The ledger is stored as JSON and read by every replica, so during a rolling upgrade the previous release reads what
+     * this one wrote, and a kind it does not know fails to read. A new kind is an expand step in an earlier release.
+     */
+    @Test
+    void theStoredKindsOfRemedyAreOnlyThoseThePreviousReleaseKnows() {
+        assertThat(RemedyKind.values())
+                .extracting(Enum::name)
+                .containsExactlyInAnyOrder("VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN");
+    }
+
     @Test
     void theDriversWordForACauseChoosesTheKindOfRemedy() {
         assertThat(FeatureFactsReader.remedyKind("kafka.reassignment", "version"))
                 .isEqualTo(RemedyKind.VERSION);
-        assertThat(FeatureFactsReader.remedyKind("kafka.quorum", "mode")).isEqualTo(RemedyKind.MODE);
+        // A mode is not a kind the stored ledger may hold: the previous release reads it too.
+        assertThat(FeatureFactsReader.remedyKind("kafka.quorum", "mode")).isEqualTo(RemedyKind.CONFIGURATION);
         assertThat(FeatureFactsReader.remedyKind("kafka.authorizer", "configuration"))
                 .isEqualTo(RemedyKind.CONFIGURATION);
         assertThat(FeatureFactsReader.remedyKind("kafka.authorizer", null)).isEqualTo(RemedyKind.CONFIGURATION);

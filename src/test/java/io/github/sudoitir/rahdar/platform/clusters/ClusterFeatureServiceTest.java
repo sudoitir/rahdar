@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Requirement;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
@@ -62,7 +63,14 @@ class ClusterFeatureServiceTest {
         when(registry.enabled()).thenReturn(List.of(module));
         when(ownership.owns(cluster)).thenReturn(true);
         service = new ClusterFeatureService(
-                registry, store, facts, ownership, mock(CapabilityAssessments.class), hub, clock);
+                registry,
+                store,
+                facts,
+                ownership,
+                mock(CapabilityAssessments.class),
+                hub,
+                mock(RahdarBus.class),
+                clock);
     }
 
     @Test

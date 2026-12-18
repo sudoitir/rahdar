@@ -11,6 +11,8 @@ import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Requirement;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
@@ -67,6 +69,7 @@ class ClusterFeatureRereadTest {
     private final UUID cluster = UUID.randomUUID();
     private final ClusterFeatureStore store = mock(ClusterFeatureStore.class);
     private final FeatureFactsReader facts = mock(FeatureFactsReader.class);
+    private final RahdarBus bus = mock(RahdarBus.class);
     private final MovingClock clock = new MovingClock();
     private ClusterFeatureService service;
 
@@ -84,7 +87,7 @@ class ClusterFeatureRereadTest {
         when(ownership.owns(cluster)).thenReturn(true);
         when(store.load(cluster)).thenReturn(Optional.empty());
         service = new ClusterFeatureService(
-                registry, store, facts, ownership, mock(CapabilityAssessments.class), mock(SseHub.class), clock);
+                registry, store, facts, ownership, mock(CapabilityAssessments.class), mock(SseHub.class), bus, clock);
     }
 
     private void brokersServe(boolean reassignment) {
@@ -116,15 +119,22 @@ class ClusterFeatureRereadTest {
         service.assess(cluster, Cause.PERIODIC);
         clock.advance(Duration.ofMinutes(9));
         service.assess(cluster, Cause.PERIODIC);
-        verify(facts, never()).forgetBrokers(any());
+        verify(bus, never()).publish(any());
 
         clock.advance(Duration.ofMinutes(1));
         service.assess(cluster, Cause.PERIODIC);
-        verify(facts, times(1)).forgetBrokers(cluster);
+        verify(bus, times(1)).publish(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
 
         clock.advance(Duration.ofMinutes(9));
         service.assess(cluster, Cause.PERIODIC);
-        verify(facts, times(1)).forgetBrokers(cluster);
+        verify(bus, times(1)).publish(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
+    }
+
+    @Test
+    void everyReplicaHasItsOwnConnectionReadItsBrokersAgainWhenTheOwnerAsks() {
+        service.onReread(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
+
+        verify(facts).rereadBrokers(cluster);
     }
 
     @Test
@@ -136,7 +146,7 @@ class ClusterFeatureRereadTest {
             clock.advance(Duration.ofMinutes(11));
         }
 
-        verify(facts, never()).forgetBrokers(any());
+        verify(bus, never()).publish(any());
     }
 
     @Test
@@ -145,12 +155,12 @@ class ClusterFeatureRereadTest {
         service.assess(cluster, Cause.PERIODIC);
         clock.advance(Duration.ofMinutes(10));
         service.assess(cluster, Cause.PERIODIC);
-        verify(facts, times(1)).forgetBrokers(cluster);
+        verify(bus, times(1)).publish(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
 
         brokersServe(true);
         clock.advance(Duration.ofMinutes(10));
         service.assess(cluster, Cause.PERIODIC);
 
-        verify(facts, times(1)).forgetBrokers(cluster);
+        verify(bus, times(1)).publish(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
     }
 }

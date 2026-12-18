@@ -22,24 +22,28 @@ answering broker serves it, and adds `cause` (version, mode, configuration) to a
   the action.
 - **Mode is a fact on the view.** `mode` is `KRaft`, `ZooKeeper` or null (unknown), read from the controller quorum's
   ledger entry: a quorum there is KRaft's, a quorum missing for its mode is ZooKeeper's, anything else is not guessed.
-- **Cause** is the kind of an entry's remedy: version, mode or configuration (new kind `MODE`), taken from the driver's
-  `Assessment.cause`; the remedy text stays the driver's. A cause with no text gives a remedy with empty text.
-- **Refresh.** The assessment tick, on the owning replica, asks `BrokerGateway` to rebuild a cluster's connection when
-  its ledger holds an UNAVAILABLE or UNKNOWN entry with cause `version`, and the last rebuild was more than ten minutes ago.
-  A cluster with nothing to light up is not reconnected. If this proves
-  unsound, OpenBroker gets a re-read method and is released first.
+- **Cause** is a field of an entry's remedy: `version`, `mode` or `configuration`, taken from the driver's
+  `Assessment.cause`. It is a field and not a new kind of remedy, because the ledger is stored as JSON and the previous
+  release reads it during a rolling upgrade: a kind it does not know fails to read, an unknown field does not. A mode
+  is stored with the kind `CONFIGURATION` and the cause `mode`. A cause with no remedy text gives a remedy with empty text.
+- **Refresh.** The assessment tick, on the owning replica, publishes a signal when its ledger holds an UNAVAILABLE or UNKNOWN
+  entry with a remedy of kind `VERSION` and the last one was more than ten minutes ago. Every replica, the sender included,
+  then has its held connection read its brokers again (`ClusterConnection.reconfigure` with its own spec: a new Admin
+  client, the answers dropped; the connection and its notification stream stay). Only Kafka's connection keeps such an
+  answer, so only Kafka is asked. A cluster with nothing to light up is not asked. If this proves unsound, OpenBroker gets a
+  re-read method and is released first.
 - **Background readers** call no API the ledger says a cluster lacks. A 2.1 cluster stays healthy and its ledger fresh.
 - **ZooKeeper.** No dependency or registration field; `ZooKeeperModeTest` fails if one appears. Tests that start a
   ZooKeeper-mode cluster reach it through its brokers.
 
 ## API contract
 
-`GET /api/v1/clusters/{clusterId}/features` adds `mode` (string or null) to the view, and the remedy kind gains `MODE`. Both are additive. A caller without `cluster:read` gets neither reasons nor hosts, as today. A hidden
+`GET /api/v1/clusters/{clusterId}/features` adds `mode` (string or null) to the view and `cause` (string or null) to each remedy. Both are additive. A caller without `cluster:read` gets neither reasons nor hosts, as today. A hidden
 feature's write returns 409 `feature-unavailable`; no new problem type.
 
 ## Risks
 
-- Rebuilding a connection drops its pooled clients; one per ten minutes per cluster, only while something can light up.
+- A re-read replaces each replica's Admin client and reads every broker's API table, once per ten minutes per cluster, for as long as a feature is missing for a release.
 - More controls may be found ungated; each becomes its own feature.
 
 ## Migration

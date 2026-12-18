@@ -706,7 +706,12 @@ public interface ClusterViews {
             @Schema(nullable = true, description = "Such as application/xml or text/plain.")
             String mediaType,
 
-            @Schema(nullable = true) String targetVersion) {}
+            @Schema(nullable = true) String targetVersion,
+
+            @Schema(
+                    nullable = true,
+                    description = "Why the feature is missing, when the driver says: version, mode or configuration.")
+            String cause) {}
 
     /** One node's release against a feature that needs a release. */
     record FeatureNodeView(
