@@ -47,16 +47,16 @@ RabbitMQ cluster is registered once, by the cluster name its nodes report.
 
 ## Topology
 
-**Observe → Topology** is the landing view. The cluster's nodes are one group; each box states whether the node is
+**Observe → Topology** is the landing view. The cluster's nodes are one group; each tile states whether the node is
 running, and shows its memory, disk, file descriptors and uptime when the broker reports them. A figure the
 broker does not report says **Not reported**, never 0. A **memory or disk alarm** is the node's state, because it
-blocks every publisher in the cluster. A **network partition** is a dashed edge in danger between the two nodes
+blocks every publisher in the cluster. A **network partition** is a broken link, in danger, between the two nodes
 that cannot see each other, named in words. A node's panel adds its version and its listeners.
 
-**Shovels** and **federation links** are drawn as arrows to the brokers they reach. Each other broker is one box,
-keyed by its host and port; an address never shows a user, a password or a query. The arrow carries the link's
-state, and a link whose state could not be read is unknown, not running. At most 500 links are drawn: the page
-says how many were left out. Without the shovel or federation plugin the page says what to enable.
+**Shovels** and **federation links** are listed as links to the brokers they reach, with their direction in words. Each
+other broker is one tile, keyed by its host and port; an address never shows a user, a password or a query. The link
+carries its state, and a link whose state could not be read is unknown, not running. At most 500 links are listed: the
+page says how many were left out. Without the shovel or federation plugin the page says what to enable.
 
 ## Virtual hosts
 

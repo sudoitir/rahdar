@@ -121,14 +121,16 @@ records. The page header says which of the two a sentence is about.
 
 ## Topology
 
-**Observe → Topology** draws one Kafka cluster as a graph and states the same facts in words; every system uses
-this screen (see [Topology](/guide/index)). One box is a broker that serves clients, grouped by rack. One box is a
-controller that serves none, in the controller quorum group; a broker that also votes is one box in both. An edge
-joins two brokers that hold replicas of the same partition. Its label is how many partitions they share. It
-warns when at least one of those shared replicas is out of sync, and it is dashed in danger when a shared
-partition has no leader. The quorum leader is named in words, not
-by colour alone. Above 200 pairs the strongest 200 are drawn, and the page says how many pairs the graph does
-not show. The table lists every broker either way. **Graph** and **Table** live in the address.
+**Observe → Topology** shows one Kafka cluster as groups of tiles and states the same facts in words; every system uses
+this screen (see [Topology](/guide/index)). One tile is a broker that serves clients, grouped by rack. A controller
+that serves none is a tile in the controller quorum band, which names the leader and says whether there is a majority;
+a broker that also votes is a tile in both. A link joins two brokers that hold replicas of the same partition. It is
+listed in words, with how many partitions they share, under the rack that holds them when it is in trouble (a shared
+replica is out of sync, or a shared partition has no leader) and always under the chosen broker. The quorum leader is
+named in words, not by colour alone. Above 24 brokers the tiles shrink, and above 60 they become cells; on a large
+cluster the healthy racks start collapsed and the troubled ones open. Above 200 pairs the strongest 200 are kept, and
+the page says how many links it left out. The table lists every broker either way. **Diagram** and **Table** live in
+the address.
 
 The health strip above the graph states the brokers reached of the brokers known, the controllers, the topics, the partitions,
 the partitions that are under-replicated, the partitions with no leader, the partitions not led by their
@@ -136,18 +138,18 @@ preferred leader, and whether the controller quorum has a majority. Choose a bro
 address, whether the cluster reached it or why not, the partitions it leads, the replicas it holds and the
 replicas out of sync, and a link to that broker's configuration. A partition that needs attention is listed under **Needs attention**
 and links to **Observe → Replication**. Kafka reports no memory, disk or file descriptor figures for a node, so the
-box shows what the cluster itself says: leaders, replicas held, replicas out of sync and the quorum lag. Nothing on this screen writes: there is no action and no menu.
+tile shows what the cluster itself says: leaders, replicas held, replicas out of sync and the quorum lag. Nothing on this screen writes: there is no action and no menu.
 
 A figure the cluster does not know is **Unavailable**, with the reason, and never 0.
 
-**ZooKeeper.** The brokers and their edges are drawn. The quorum section stays on the page and says the
+**ZooKeeper.** The brokers and their links are shown. The quorum section stays on the page and says the
 controller is kept in ZooKeeper and cannot be read. It is not counted as healthy.
 
 **KRaft before 4.0.** The quorum is shown with its leader and voters. The page states that a fenced broker is
 not listed before Kafka 4.0, so a broker that is absent is not read as healthy.
 
-**Dedicated controllers.** A controller that serves no clients is drawn as its own box. It is not counted
-among the brokers, and it has no co-replication edge.
+**Dedicated controllers.** A controller that serves no clients is its own tile. It is not counted
+among the brokers, and it has no co-replication link.
 
 **More topics than one read describes.** The driver describes at most 2,000 topics at once. At 2,000 or more,
 the topics and the partitions are stated as **at least** their figures, and so are the counts of the partitions
