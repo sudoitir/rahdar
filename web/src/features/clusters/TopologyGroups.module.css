@@ -15,8 +15,9 @@
   --tile-w: 10rem;
 }
 
+/* Wide enough for a broker's name beside the word for its fault ("kafka-c20 DOWN"). */
 .diagram[data-tier='cell'] {
-  --tile-w: 7.5rem;
+  --tile-w: 8.5rem;
 }
 
 /* Always the same words, whatever the read says, and last, so it moves no tile. One line at the widest layouts. */
@@ -51,14 +52,16 @@
 /* Above the groups: what the reduced tiles leave out, and the buttons that open and close the groups, at its end. */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  row-gap: var(--mantine-spacing-xs);
   gap: var(--mantine-spacing-md);
   min-inline-size: 0;
 }
 
 .reduced {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 30rem;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
