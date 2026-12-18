@@ -6129,6 +6129,8 @@ export interface components {
             remedy?: components["schemas"]["AccessRemedy"] | null;
             /** @description False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable. */
             applicable: boolean;
+            /** @description Why it is unavailable, when the driver says: version, mode or configuration. */
+            cause?: string | null;
         };
         AccessRemedy: {
             text: string;
@@ -6239,7 +6241,7 @@ export interface components {
         };
         FeatureRemedyView: {
             /** @enum {string} */
-            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
+            kind: "VERSION" | "MODE" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
             text: string;
             /** @description A configuration fragment or command to copy. */
             snippet?: string | null;
@@ -6354,6 +6356,8 @@ export interface components {
             pending: boolean;
             /** @description Hosts, releases and configuration snippets are withheld from this caller. */
             redacted: boolean;
+            /** @description The cluster's metadata mode, KRaft or ZooKeeper, when it can be read; null when it is not known. */
+            mode?: string | null;
             entries: components["schemas"]["FeatureEntryView"][];
         };
         CredentialRejectionView: {
