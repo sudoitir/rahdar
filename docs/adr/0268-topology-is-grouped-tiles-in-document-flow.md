@@ -25,7 +25,7 @@ We will draw the topology as groups of tiles in ordinary document flow, with no 
 ## Consequences
 
 - At 100 nodes the troubled groups are open with every tile readable and each healthy group is one header; at 2 nodes the screen is calm.
-- The topology chunk no longer loads xyflow; the entry chunk is unchanged (measured in the change; see its PR).
+- The topology chunk no longer loads xyflow. Measured with `npm run build && npm run check:bundle` (both pass): opening Topology cost about 92 kB gzip of JavaScript on main (topology chunk 12.8 kB plus the 79.3 kB xyflow chunk) and costs about 13.6 kB now (topology chunk 10.1 kB plus a 3.5 kB shared tile chunk). The xyflow chunk stays in the build for the flow and routing diagrams. The entry chunk does not grow (135.1 kB gzip, from 137.6 kB).
 - The picture of links between groups is lost. Links in trouble and the chosen node's links stay, in words. A future need to see a mesh is a new decision.
 - Large pages can scroll. Healthy groups collapse above 24 nodes.
 - The UI breaks: no pan, zoom, fit or mini-map. The commit is marked as breaking.
