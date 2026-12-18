@@ -45,8 +45,8 @@ export function AttentionSection({ graph, clusterId }: Readonly<{ graph: Topolog
   } else {
     body = (
       <Text size="sm">
-        Nothing reported needs attention, but the read is incomplete:{' '}
-        {graph.incompleteReason ?? 'part of the cluster could not be read'}
+        Nothing reported needs attention, but the read is incomplete, so this list may be missing what the unread part
+        would show.
       </Text>
     );
   }

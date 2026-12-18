@@ -189,7 +189,9 @@ describe('TopologyView', () => {
   it('says what could not be read instead of "nothing needs attention" when the list is empty and the read is not whole', async () => {
     serve({ ...KAFKA_TROUBLE, attention: [] });
     renderWithProviders(<TopologyView />);
-    expect(await screen.findByText(/but the read is incomplete: broker-3 did not answer/)).toBeInTheDocument();
+    expect(await screen.findByText(/but the read is incomplete, so this list may be missing/)).toBeInTheDocument();
+    // The reason is said once, in the partial-read notice above the list.
+    expect(screen.getAllByText(/broker-3 did not answer, so its copies could not be read/)).toHaveLength(1);
     expect(screen.queryByText('Nothing needs attention.')).toBeNull();
   });
 
