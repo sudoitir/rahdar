@@ -3,6 +3,10 @@ package io.github.sudoitir.rahdar.system.kafka.mcp;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
+import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts;
@@ -54,6 +58,13 @@ public class KafkaMcpActionTools {
     private final KafkaHangingAborts hangingAborts;
     private final KafkaTopicLifecycle lifecycle;
     private final KafkaReplication replication;
+    private final ClusterFeatureService features;
+    private final ClusterAccessGuard access;
+
+    /** Refuses a tool that acts through a feature the cluster cannot do, with the reason the screen shows (ADR-0258). */
+    private void requireFeature(UUID clusterId, String feature) {
+        features.require(clusterId, feature, access.holds(clusterId, Permissions.CLUSTER_READ));
+    }
 
     /** The id of a hanging transaction that kafka_list_transactions returns. */
     private static final String HANGING_PREFIX = "kafka.hanging-transaction/";
@@ -117,7 +128,10 @@ public class KafkaMcpActionTools {
             McpArgs.required("etag", etag);
             McpArgs.confirm(topic, confirm);
         }
-        return guard(() -> dry ? configs.preview(id, topic, request) : configChanges.apply(id, topic, request));
+        return guard(() -> {
+            requireFeature(id, ClusterFeatureIds.KAFKA_CONFIG_MANAGE);
+            return dry ? configs.preview(id, topic, request) : configChanges.apply(id, topic, request);
+        });
     }
 
     @McpTool(
@@ -270,9 +284,12 @@ public class KafkaMcpActionTools {
             McpArgs.required("etag", etag);
             McpArgs.confirm(group, confirm);
         }
-        return guard(() -> dry
-                ? lifecycle.previewDeleteGroup(id, group)
-                : lifecycle.deleteGroup(id, group, new TopicApplyRequest(etag, null, false)));
+        return guard(() -> {
+            requireFeature(id, ClusterFeatureIds.KAFKA_GROUPS_DELETE);
+            return dry
+                    ? lifecycle.previewDeleteGroup(id, group)
+                    : lifecycle.deleteGroup(id, group, new TopicApplyRequest(etag, null, false));
+        });
     }
 
     @McpTool(
@@ -293,7 +310,10 @@ public class KafkaMcpActionTools {
         McpArgs.required("partitions", partitions);
         McpArgs.required("etag", etag);
         McpArgs.confirm(partitions, confirm);
-        return guard(() -> replication.elect(id, new PartitionSelection(selection(partitions), etag)));
+        return guard(() -> {
+            requireFeature(id, ClusterFeatureIds.KAFKA_PREFERRED_ELECTION);
+            return replication.elect(id, new PartitionSelection(selection(partitions), etag));
+        });
     }
 
     @McpTool(
@@ -320,8 +340,11 @@ public class KafkaMcpActionTools {
         }
         McpArgs.required("etag", etag);
         McpArgs.confirm(topic + "-" + partition, confirm);
-        return guard(() -> replication.reassign(
-                id, topic, partition, new ReplicaMoveRequest(brokers(replicas), throttleBytesPerSecond, etag)));
+        return guard(() -> {
+            requireFeature(id, ClusterFeatureIds.KAFKA_REASSIGNMENT);
+            return replication.reassign(
+                    id, topic, partition, new ReplicaMoveRequest(brokers(replicas), throttleBytesPerSecond, etag));
+        });
     }
 
     @McpTool(
@@ -342,7 +365,10 @@ public class KafkaMcpActionTools {
         McpArgs.required("partitions", partitions);
         McpArgs.required("etag", etag);
         McpArgs.confirm(partitions, confirm);
-        return guard(() -> replication.cancel(id, new PartitionSelection(selection(partitions), etag)));
+        return guard(() -> {
+            requireFeature(id, ClusterFeatureIds.KAFKA_REASSIGNMENT);
+            return replication.cancel(id, new PartitionSelection(selection(partitions), etag));
+        });
     }
 
     /** {@code topic:partition} entries separated by commas. An empty value is an empty selection. */

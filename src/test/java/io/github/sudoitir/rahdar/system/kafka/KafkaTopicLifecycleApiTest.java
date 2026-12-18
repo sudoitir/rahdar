@@ -29,8 +29,10 @@ import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -38,6 +40,8 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.ClusterOutcome;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateRequest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsRequest;
@@ -69,6 +73,7 @@ class KafkaTopicLifecycleApiTest {
 
     private final Operations operations = mock(Operations.class);
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
+    private final ClusterFeatureService features = mock(ClusterFeatureService.class);
     private final OperationGate gate = mock(OperationGate.class);
     private final AuditService audit = mock(AuditService.class);
     private final KafkaController http;
@@ -94,7 +99,7 @@ class KafkaTopicLifecycleApiTest {
                 .run(any(), any());
         KafkaTopicLifecycle lifecycle = new KafkaTopicLifecycle(gateway, access, gate, audit, actors, settings);
         http = new KafkaController(null, null, null, null, null, null, null, null, null, null, null, lifecycle);
-        tools = new KafkaMcpActionTools(null, null, null, null, null, null, null, lifecycle, null);
+        tools = new KafkaMcpActionTools(null, null, null, null, null, null, null, lifecycle, null, features, access);
     }
 
     @BeforeEach
@@ -119,6 +124,20 @@ class KafkaTopicLifecycleApiTest {
                 .contains("also deletes those groups")
                 .doesNotContain(SECRET);
         assertThat(httpPreview.toString()).doesNotContain(SECRET);
+        verify(operations, never()).execute(any(), any(), any(), any());
+    }
+
+    @Test
+    void aClusterThatCannotDeleteGroupsRefusesTheToolBeforeTheBrokerIsAsked() {
+        doThrow(new ConflictException(ClustersProblems.FEATURE_UNAVAILABLE, "Delete consumer groups needs Kafka 2.4."))
+                .when(features)
+                .require(eq(CLUSTER), eq(ClusterFeatureIds.KAFKA_GROUPS_DELETE), anyBoolean());
+
+        CallToolResult result = tools.kafkaDeleteGroup(CLUSTER.toString(), "billing", null, null, null);
+
+        assertThat(result.isError()).isEqualTo(Boolean.TRUE);
+        assertThat(result.toString()).contains("Kafka 2.4");
+        verify(operations, never()).preview(any(), any(), any());
         verify(operations, never()).execute(any(), any(), any(), any());
     }
 
