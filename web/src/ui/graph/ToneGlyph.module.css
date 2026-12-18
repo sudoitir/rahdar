@@ -1,0 +1,27 @@
+.glyph {
+  flex: none;
+  inline-size: var(--as-icon-md);
+  block-size: var(--as-icon-md);
+  color: var(--as-text-dimmed);
+}
+
+.glyph[data-scale='sm'] {
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+}
+
+.line {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph[data-tone='warn'] {
+  color: var(--as-warning);
+}
+
+.glyph[data-tone='danger'] {
+  color: var(--as-danger);
+}

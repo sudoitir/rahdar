@@ -1,0 +1,19 @@
+.entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry[data-tone='warn'] .words,
+.entry[data-tone='danger'] .words {
+  font-weight: var(--as-font-weight-strong);
+}

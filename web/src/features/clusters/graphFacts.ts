@@ -1,124 +1,29 @@
-import type { GraphEdge, GraphFact, GraphMeasure, GraphNode, GraphTone, TopologyGraph } from './api.ts';
+import { linkWords } from '../../ui/graph/linkWords.ts';
+import { NOT_REPORTED, unitWords } from '../../ui/graph/measureWords.ts';
+import { TONE_WORDS } from '../../ui/graph/state.ts';
+import type { GraphEdge, GraphFact, GraphNode, GraphTone, TopologyGraph } from './api.ts';
 
-export const NOT_REPORTED = 'Not reported';
+// The words of a load figure live with the primitives that draw one (ui/graph), so a tile, the panel and the table read the same.
+export {
+  beyondLimit,
+  measureCellWords,
+  measureFraction,
+  measureValueWords,
+  measureWords,
+  NOT_REPORTED,
+  unitWords,
+} from '../../ui/graph/measureWords.ts';
 
-type Unit = GraphMeasure['unit'];
 type BadgeTone = 'neutral' | 'info' | 'warning' | 'danger';
 
-const IEC = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const;
 const COUNT = new Intl.NumberFormat('en-US');
-
-function bytesWords(value: number): string {
-  let scaled = Math.abs(value);
-  let step = 0;
-  while (scaled >= 1024 && step < IEC.length - 1) {
-    scaled /= 1024;
-    step += 1;
-  }
-  const digits = step === 0 || scaled >= 10 ? 0 : 1;
-  const sign = value < 0 ? '-' : '';
-  return `${sign}${scaled.toFixed(digits)} ${IEC[step]}`;
-}
-
-function percentWords(ratio: number): string {
-  const percent = ratio * 100;
-  return `${percent >= 10 || Number.isInteger(percent) ? Math.round(percent) : percent.toFixed(1)}%`;
-}
-
-function durationWords(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  const days = Math.floor(total / 86_400);
-  const hours = Math.floor((total % 86_400) / 3_600);
-  const minutes = Math.floor((total % 3_600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${total % 60}s`;
-  return `${total}s`;
-}
-
-/** A number in the words of its unit: bytes in IEC, a ratio as a percent, seconds as a duration. */
-export function unitWords(unit: Unit, value: number): string {
-  switch (unit) {
-    case 'bytes':
-      return bytesWords(value);
-    case 'ratio':
-      return percentWords(value);
-    case 'seconds':
-      return durationWords(value);
-    case 'records':
-      return `${COUNT.format(value)} ${value === 1 ? 'record' : 'records'}`;
-    case 'count':
-      return COUNT.format(value);
-  }
-}
-
-/** A measure's value alone, in the words of its unit; "Not reported" when the system did not report it, never zero. */
-function plainValue(measure: GraphMeasure): string {
-  if (measure.value === null || measure.value === undefined) return NOT_REPORTED;
-  const atLeast = measure.atLeast ? 'at least ' : '';
-  return `${atLeast}${unitWords(measure.unit, measure.value)}`;
-}
-
-const hasFloor = (measure: GraphMeasure) => measure.limitKind === 'floor' && measure.limit != null;
-
-/**
- * A measure's value as a box states it, short enough for the box: a floor (free space) reads "41 GiB free", and says
- * "under minimum" only when it is below it. The minimum itself is the panel's and the table's.
- */
-export function measureValueWords(measure: GraphMeasure): string {
-  const value = plainValue(measure);
-  if (measure.value == null || !hasFloor(measure)) return value;
-  return beyondLimit(measure) ? `${value}, under minimum` : `${value} free`;
-}
-
-/** A measure's value as a table cell states it: a floor with its minimum. */
-export function measureCellWords(measure: GraphMeasure): string {
-  const value = plainValue(measure);
-  return measure.value != null && measure.limit != null && hasFloor(measure)
-    ? `${value}, minimum ${unitWords(measure.unit, measure.limit)}`
-    : value;
-}
-
-/** The panel's sentence: the value, and its limit where it has one. */
-export function measureWords(measure: GraphMeasure): string {
-  const value = measureCellWords(measure);
-  if (measure.value === null || measure.value === undefined) {
-    // The reason is said once: where it only repeats the value it is left out.
-    return measure.reason && measure.reason !== value ? `${value}: ${measure.reason}` : value;
-  }
-  if (measure.limit === null || measure.limit === undefined || measure.limitKind === 'floor') return value;
-  return `${value} of ${unitWords(measure.unit, measure.limit)}`;
-}
-
-/** Whether a value is on the wrong side of its limit: above a ceiling, or below a floor. */
-export function beyondLimit(measure: GraphMeasure): boolean {
-  if (measure.value === null || measure.value === undefined || measure.limit === null || measure.limit === undefined) {
-    return false;
-  }
-  return measure.limitKind === 'floor' ? measure.value < measure.limit : measure.value > measure.limit;
-}
-
-/** How full a measure is, as a fraction of its limit (a ratio is its own fraction), or null when it has no scale. May exceed 1. */
-export function measureFraction(measure: GraphMeasure): number | null {
-  // A floor has no fill toward its limit: more of it is better, so a bar would read as danger.
-  if (measure.value === null || measure.value === undefined || measure.limitKind === 'floor') return null;
-  if (measure.limit !== null && measure.limit !== undefined && measure.limit > 0) return measure.value / measure.limit;
-  return measure.unit === 'ratio' ? measure.value : null;
-}
 
 const BADGE: Record<GraphTone, BadgeTone> = { ok: 'neutral', unknown: 'info', warn: 'warning', danger: 'danger' };
 
 export const toneBadge = (tone: GraphTone): BadgeTone => BADGE[tone];
 
 /** The verdict a tone stands for, in words. */
-const WORDS: Record<GraphTone, string> = {
-  ok: 'Healthy',
-  warn: 'Degraded',
-  danger: 'Critical',
-  unknown: 'Not fully read',
-};
-
-export const toneWords = (tone: GraphTone): string => WORDS[tone];
+export const toneWords = (tone: GraphTone): string => TONE_WORDS[tone];
 
 /** The groups a node is in beyond the one that places it, by label. */
 export function otherGroups(graph: TopologyGraph, node: GraphNode): string[] {
@@ -147,11 +52,10 @@ export function voterWords(node: GraphNode): string {
   return lag.value === 0 ? 'caught up' : `${unitWords('records', lag.value)} behind`;
 }
 
+/** The words of one link, in the vocabulary every drawing of a link uses (ui/graph/LinkEntry). */
 export function edgeSentence(graph: TopologyGraph, edge: GraphEdge): string {
   const name = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
-  const count = edge.count === null || edge.count === undefined ? '' : ` (${COUNT.format(edge.count)})`;
-  const link = edge.directed ? `${name(edge.from)} to ${name(edge.to)}` : `${name(edge.from)} and ${name(edge.to)}`;
-  return `${link}: ${edge.words}${count}${edge.broken ? ', broken' : ''}`;
+  return linkWords({ ...edge, from: name(edge.from), to: name(edge.to) });
 }
 
 const TROUBLE_GLYPH: Record<GraphEdge['tone'], string> = {

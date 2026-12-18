@@ -1,0 +1,264 @@
+import { countsOf, countWords, type StateCounts } from '../../ui/graph/state.ts';
+import type { Measure } from '../../ui/graph/measureWords.ts';
+import type { TileTier } from '../../ui/graph/Tile.tsx';
+import type { GraphEdge, GraphGroup, GraphNode, TopologyGraph } from './api.ts';
+import { presenceChange, stateChange, voterWords } from './graphFacts.ts';
+
+/**
+ * What the grouped-tiles diagram decides from the neutral model, as pure functions: which tiles sit in which group and in
+ * what order, what a group says about its nodes, how dense the tiles are, which groups open first, which figure a tile
+ * states, and which links are listed where. The component only draws these answers.
+ */
+
+/** A plain code-unit comparison: where a tile goes must not depend on the browser's locale. */
+export function compare(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
+/** The group that holds a node whose group the server does not name. */
+export const NO_GROUP: GraphGroup = { id: 'none', kind: 'cluster', label: 'Nodes', tone: 'unknown', words: null };
+
+export interface GroupView {
+  group: GraphGroup;
+  /** The nodes the group places, by id. They are its tiles. */
+  nodes: GraphNode[];
+  counts: StateCounts;
+  /** "18 serving, 1 behind, 1 down". */
+  words: string;
+  /** A quorum is drawn as a band above the groups, with its voters. */
+  band: boolean;
+  /** Whether the group or any node in it is not ok. */
+  troubled: boolean;
+}
+
+export const isTroubled = (node: Pick<GraphNode, 'tone'>) => node.tone !== 'ok';
+
+/**
+ * The groups in the order they are drawn: the controller quorum bands first, then the server's own order, then the
+ * brokers outside the cluster. A node is a tile in the group that places it (the first of its groups); a group with no
+ * placed node is left out, except a quorum, which lists its voters. A node whose group is not named goes in "Nodes".
+ */
+export function groupViews(graph: TopologyGraph): GroupView[] {
+  const known = new Map(graph.groups.map((g) => [g.id, g]));
+  const placed = new Map<string, GraphNode[]>();
+  for (const node of graph.nodes) {
+    const first = node.groupIds[0];
+    const id = first && known.has(first) ? first : NO_GROUP.id;
+    placed.set(id, [...(placed.get(id) ?? []), node]);
+  }
+  const hasVoters = (g: GraphGroup) => graph.nodes.some((n) => n.groupIds.includes(g.id));
+  const make = (group: GraphGroup): GroupView => {
+    const nodes = [...(placed.get(group.id) ?? [])].sort((a, b) => compare(a.id, b.id));
+    return {
+      group,
+      nodes,
+      counts: countsOf(nodes),
+      words: countWords(countsOf(nodes)),
+      band: group.kind === 'quorum',
+      troubled: group.tone !== 'ok' || nodes.some(isTroubled),
+    };
+  };
+  const keep = (g: GraphGroup) => (placed.get(g.id)?.length ?? 0) > 0 || (g.kind === 'quorum' && hasVoters(g));
+  const server = graph.groups.filter(keep);
+  const loose = placed.has(NO_GROUP.id) ? [NO_GROUP] : [];
+  return [
+    ...server.filter((g) => g.kind === 'quorum'),
+    ...server.filter((g) => g.kind !== 'quorum' && g.kind !== 'external'),
+    ...loose,
+    ...server.filter((g) => g.kind === 'external'),
+  ].map(make);
+}
+
+/** One voter of a quorum, as its band lists it. */
+export interface Voter {
+  id: string;
+  name: string;
+  leader: boolean;
+  /** Its lag behind the leader, in words. */
+  lag: string;
+}
+
+export function votersOf(graph: TopologyGraph, group: GraphGroup): Voter[] {
+  return graph.nodes
+    .filter((n) => n.groupIds.includes(group.id))
+    .sort((a, b) => compare(a.id, b.id))
+    .map((n) => ({
+      id: n.id,
+      name: n.name,
+      leader: n.name === group.quorum?.leader || n.id === group.quorum?.leader,
+      lag: voterWords(n),
+    }));
+}
+
+/** The tiles in the order the eye and the keyboard read them: the groups as drawn, each by id. */
+export const tileOrder = (views: GroupView[]): string[] => views.flatMap((v) => v.nodes.map((n) => n.id));
+
+/* -------------------------------------------------------------- density */
+
+/** Full tiles up to this many nodes; compact above it. */
+export const COMPACT_ABOVE = 24;
+/** Compact tiles up to this many; cells above it. */
+export const CELLS_ABOVE = 60;
+/** A tier gives way to the lighter one only at these counts, so a count that hovers does not flap. */
+export const FULL_AT_OR_BELOW = 20;
+export const COMPACT_AT_OR_BELOW = 50;
+
+/**
+ * The tier for a node count: full up to 24, compact up to 60, cells above. It gets denser only past a threshold and
+ * lighter only when the count falls to 20 or 50, so a count moving between 24 and 25 changes the tier once.
+ */
+export function densityTier(count: number, previous?: TileTier): TileTier {
+  const plain = (): TileTier => (count > CELLS_ABOVE ? 'cell' : count > COMPACT_ABOVE ? 'compact' : 'full');
+  if (!previous) return plain();
+  if (previous === 'full') return plain();
+  if (previous === 'compact') {
+    if (count > CELLS_ABOVE) return 'cell';
+    return count <= FULL_AT_OR_BELOW ? 'full' : 'compact';
+  }
+  if (count > COMPACT_AT_OR_BELOW) return 'cell';
+  return count <= FULL_AT_OR_BELOW ? 'full' : 'compact';
+}
+
+/** Whether a healthy group opens on first sight: only in a diagram of this many nodes or fewer. */
+export const OPEN_HEALTHY_UP_TO = 24;
+
+export const opensFirst = (view: GroupView, total: number): boolean => view.troubled || total <= OPEN_HEALTHY_UP_TO;
+
+/** The groups that are open on first sight: every troubled group, and the healthy ones in a small diagram. */
+export function initialOpen(views: GroupView[], total: number): Record<string, boolean> {
+  return Object.fromEntries(views.map((v) => [v.group.id, opensFirst(v, total)]));
+}
+
+/* ----------------------------------------------------------------- load */
+
+/**
+ * The one load figure a tile states: the node's first figure that has a value and a limit, else its first figure with a
+ * value; failing both, its first figure, which reads "Not reported" with its reason. A node with no figures has none.
+ */
+export function tileFigure(node: GraphNode): Measure | null {
+  const withLimit = node.measures.find((m) => m.value != null && m.limit != null);
+  if (withLimit) return withLimit;
+  const withValue = node.measures.find((m) => m.value != null);
+  if (withValue) return withValue;
+  return node.measures[0] ?? null;
+}
+
+/* ---------------------------------------------------------------- links */
+
+/** A link is listed in words when it is in trouble, or when there are few enough in step to list. */
+export const IN_STEP_LISTED_UP_TO = 12;
+
+export const linkInTrouble = (edge: Pick<GraphEdge, 'tone' | 'broken'>) => edge.broken || edge.tone !== 'ok';
+
+export interface GroupLinks {
+  /** A pair's own replication, shown between its two tiles. */
+  inline: GraphEdge[];
+  /** Links in trouble whose source node is in the group. */
+  trouble: GraphEdge[];
+  /** Links in step whose source is in the group, when there are few enough to list. */
+  inStep: GraphEdge[];
+  /** Links in step that are only counted. */
+  inStepCounted: number;
+}
+
+/**
+ * The links to state under each group. A link belongs to the group of its source node. A pair's link between its own two
+ * nodes is shown inside the pair. Every other link in trouble is listed under its group; the ones in step are listed too
+ * while there are 12 or fewer in all, and counted beyond that.
+ */
+export function linksByGroup(graph: TopologyGraph, views: GroupView[]): Map<string, GroupLinks> {
+  const placing = new Map<string, string>();
+  for (const v of views) for (const n of v.nodes) placing.set(n.id, v.group.id);
+  const out = new Map<string, GroupLinks>(
+    views.map((v) => [v.group.id, { inline: [], trouble: [], inStep: [], inStepCounted: 0 }]),
+  );
+  const kinds = new Map(views.map((v) => [v.group.id, v.group.kind]));
+  const rest: GraphEdge[] = [];
+  for (const edge of graph.edges) {
+    const from = placing.get(edge.from);
+    const to = placing.get(edge.to);
+    if (from === undefined || to === undefined) continue;
+    if (from === to && kinds.get(from) === 'pair') out.get(from)!.inline.push(edge);
+    else rest.push(edge);
+  }
+  const listInStep = rest.filter((e) => !linkInTrouble(e)).length <= IN_STEP_LISTED_UP_TO;
+  for (const edge of rest) {
+    const links = out.get(placing.get(edge.from)!)!;
+    if (linkInTrouble(edge)) links.trouble.push(edge);
+    else if (listInStep) links.inStep.push(edge);
+    else links.inStepCounted += 1;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------- keyboard */
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The tile a key moves to. Left and right are the previous and next in reading order, Home and End the first and the
+ * last; up and down are the tile whose centre is nearest above or below (the nearest row first, then the nearest
+ * across). The ends stay where they are. Null for a key that moves nowhere.
+ */
+export function moveFocus(
+  key: string,
+  order: readonly string[],
+  boxes: ReadonlyMap<string, Box>,
+  current: string,
+): string | null {
+  const at = order.indexOf(current);
+  if (at < 0 || order.length === 0) return null;
+  if (key === 'Home') return order[0];
+  if (key === 'End') return order[order.length - 1];
+  if (key === 'ArrowLeft') return order[Math.max(0, at - 1)];
+  if (key === 'ArrowRight') return order[Math.min(order.length - 1, at + 1)];
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+  const here = boxes.get(current);
+  if (!here) return null;
+  const hx = (here.left + here.right) / 2;
+  const hy = (here.top + here.bottom) / 2;
+  const sign = key === 'ArrowDown' ? 1 : -1;
+  let best: { id: string; dy: number; dx: number } | null = null;
+  for (const id of order) {
+    const box = boxes.get(id);
+    if (!box || id === current) continue;
+    const dy = ((box.top + box.bottom) / 2 - hy) * sign;
+    // Anything on the same row (within half a tile) is a neighbour sideways, not above or below.
+    if (dy <= (here.bottom - here.top) / 2) continue;
+    const dx = Math.abs((box.left + box.right) / 2 - hx);
+    if (!best || dy < best.dy - 1 || (Math.abs(dy - best.dy) <= 1 && dx < best.dx)) best = { id, dy, dx };
+  }
+  return best?.id ?? null;
+}
+
+/* --------------------------------------------------------- announcements */
+
+const TIER_WORDS: Record<TileTier, string> = {
+  full: 'Tiles are full again',
+  compact: 'Tiles are now compact',
+  cell: 'Tiles are now cells',
+};
+
+/**
+ * What a screen reader hears when a read changes the diagram: a change of tier, nodes that came or went, and the chosen
+ * node's new state. Null when nothing it should hear changed.
+ */
+export function announcement(
+  before: TopologyGraph,
+  after: TopologyGraph,
+  tiers: { before: TileTier; after: TileTier },
+  selectedId: string | null,
+): string | null {
+  const parts = [
+    tiers.before === tiers.after ? null : TIER_WORDS[tiers.after] + ': ' + after.nodes.length + ' nodes.',
+    presenceChange(before, after),
+    stateChange(before, after, selectedId),
+  ].filter((p): p is string => p !== null);
+  return parts.length > 0 ? parts.join(' ') : null;
+}

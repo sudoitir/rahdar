@@ -1,0 +1,90 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.label {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.kind {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.toggle {
+  all: unset;
+  flex: none;
+  box-sizing: border-box;
+  padding-block: 0.125rem;
+  padding-inline: var(--mantine-spacing-xs);
+  border: var(--as-border-w) solid var(--as-border-strong);
+  border-radius: var(--as-radius-control);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--as-row-hover);
+}
+
+.toggle:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.aggregate {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.tone {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.tone[data-tone='warn'] {
+  color: var(--as-warning);
+}
+
+.tone[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+/* Always one line, even when the group says nothing, so the words appearing moves nothing. */
+.words {
+  min-block-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+}
