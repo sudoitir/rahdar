@@ -29,7 +29,7 @@ import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATIO
 import { KAFKA_CHANGE_ROUTES } from './kafkaChange.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
-import { TOPOLOGY_ROUTES } from './topology.ts';
+import { TOPOLOGY_FIXTURE_ROUTES, TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
 
 export interface DataCall {
@@ -95,6 +95,12 @@ export interface RouteSpec {
   ready?: (page: Page) => Promise<void>;
   /** The states reached by acting on the page. */
   scenes?: Scene[];
+  /**
+   * Answers requests with a fixture instead of the stack, before the page is opened: for a state the stack cannot be put in
+   * (a hundred nodes, a split brain, a refusal). It is registered first, so the loading, error and empty states still
+   * take their requests over it.
+   */
+  stub?: (page: Page) => Promise<void>;
 }
 
 /** Every list answers in this envelope (ADR-0149). */
@@ -272,6 +278,7 @@ export const ROUTES: RouteSpec[] = [
   // Cluster views
   // The topology of every system's seeded cluster (topology.ts)
   ...TOPOLOGY_ROUTES,
+  ...TOPOLOGY_FIXTURE_ROUTES,
   listing('subscriptions', 'subscriptions', 'subscriptions'),
   listing('triage', 'consumer-health', 'consumer-health'),
   {

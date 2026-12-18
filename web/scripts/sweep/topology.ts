@@ -36,6 +36,13 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import {
+  ARTEMIS_24_SPLIT,
+  ARTEMIS_UNKNOWN_NODE,
+  KAFKA_100_RACK_DOWN,
+  KAFKA_30_UNDER_REPLICATED,
+  RABBIT_9_MIXED,
+} from '../../src/test/topologyGraphs.ts';
 import { settle } from './kafka.ts';
 import type { DataCall, RouteSpec, Scene } from './routes.ts';
 
@@ -79,7 +86,10 @@ async function nameOf(box: Locator) {
 
 /** Waits for the panel to be about the named node, not the placeholder that precedes a choice. */
 async function panelOf(page: Page, name: string) {
-  await panel(page).getByRole('heading', { level: 2, name, exact: true }).waitFor();
+  // A Kafka broker named by its number is titled "Broker 1" in the panel.
+  const escaped = name.replaceAll(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c);
+  const named = new RegExp('^(Broker |Controller )?' + escaped + '$');
+  await panel(page).getByRole('heading', { level: 2, name: named }).waitFor();
   await settle(page);
 }
 
@@ -147,4 +157,85 @@ export const TOPOLOGY_ROUTES: RouteSpec[] = [
   topology('topology-artemis', 'cluster'),
   topology('topology-kafka', 'kafka'),
   topology('topology-rabbitmq', 'rabbit'),
+];
+
+/* ------------------------------------------------------------------ built states, from typed fixtures */
+
+/**
+ * The topology's degraded and large states, which the QA stack cannot be put in: the graph request is answered with a
+ * typed graph from `src/test/topologyGraphs.ts`, the same reads the browser test draws. Each is captured as the diagram a
+ * cluster of that size and trouble draws, in every width and both schemes:
+ *
+ *   topology-fixture-artemis-24-split          12 pairs, one with both nodes live (full tiles, 24 nodes)
+ *   topology-fixture-kafka-30-urp              30 brokers, copies out of sync (compact tiles)
+ *   topology-fixture-kafka-100-rack-down       100 brokers, one rack down (cells, the troubled rack open)
+ *   topology-fixture-rabbit-9-mixed            9 nodes on two versions, with the note
+ *   topology-fixture-unknown-node              a pair whose backup has not answered
+ *   topology-fixture-refused                   the server refuses the read (403): the no-permission state, with its reason
+ *
+ * The read-only account the `forbidden` state signs in as may read a cluster's topology, so that state shows the diagram
+ * (correctly); the refusal is the last route, answered as the server answers a read without the permission.
+ */
+const GRAPH_PATH = /\/api\/v1\/clusters\/[^/]+\/topology\/graph$/;
+
+const serve =
+  (body: unknown, status = 200) =>
+  async (page: Page) => {
+    await page.route(
+      (url) => GRAPH_PATH.test(url.pathname),
+      (request) =>
+        request.request().method() === 'GET'
+          ? request.fulfill({
+              status,
+              contentType: status === 200 ? 'application/json' : 'application/problem+json',
+              body: JSON.stringify(body),
+            })
+          : request.fallback(),
+    );
+  };
+
+/** Opens every group of a large diagram: the largest page it draws. */
+async function openAll(page: Page) {
+  await drawn(page);
+  await page.getByRole('button', { name: 'Open all' }).click();
+  await settle(page);
+}
+
+const fixture = (id: string, cluster: string, graph: unknown, extra: Partial<RouteSpec> = {}): RouteSpec => ({
+  area: 'topology',
+  id: 'topology-fixture-' + id,
+  path: `/clusters/:${cluster}/topology`,
+  stub: serve(graph),
+  ready: drawn,
+  ...extra,
+});
+
+export const TOPOLOGY_FIXTURE_ROUTES: RouteSpec[] = [
+  fixture('artemis-24-split', 'cluster', ARTEMIS_24_SPLIT, {
+    data: [graphCall('cluster')],
+    scenes: [{ id: 'node-panel', act: async (page) => void (await chooseFirstNode(page)) }],
+  }),
+  fixture('kafka-30-urp', 'kafka', KAFKA_30_UNDER_REPLICATED),
+  fixture('kafka-100-rack-down', 'kafka', KAFKA_100_RACK_DOWN, {
+    scenes: [{ id: 'open-all', act: openAll }],
+  }),
+  fixture('rabbit-9-mixed', 'rabbit', RABBIT_9_MIXED),
+  fixture('unknown-node', 'cluster', ARTEMIS_UNKNOWN_NODE),
+  {
+    area: 'topology',
+    id: 'topology-fixture-refused',
+    path: '/clusters/:kafka/topology',
+    stub: serve(
+      {
+        type: 'about:blank',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'You need the cluster read permission on this cluster to see its topology.',
+        permission: 'cluster:read',
+        resource: { kind: 'cluster', name: 'events' },
+      },
+      403,
+    ),
+    expectedStatus: [403],
+  },
 ];
