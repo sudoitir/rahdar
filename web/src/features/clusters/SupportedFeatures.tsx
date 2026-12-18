@@ -5,6 +5,7 @@ import { IconChevronDown } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { NAV_GROUPS } from '../../kernel/nav/groups.ts';
 import type { FeatureEntry } from '../../kernel/shell/useClusterFeature.ts';
 import { timesInWords } from '../../kernel/time/time.ts';
@@ -20,6 +21,13 @@ import { expandable, isGap, partlyReported, stateWord } from './supportedFeature
 import classes from './SupportedFeatures.module.css';
 
 type Search = { filter?: string; q?: string; feature?: string };
+
+/** The cluster's metadata mode as a fact, for a Kafka cluster. */
+function modeWords(mode: string | null | undefined): string {
+  if (mode === 'KRaft') return 'This cluster runs in KRaft mode.';
+  if (mode === 'ZooKeeper') return 'This cluster runs in ZooKeeper mode. Rahdar reaches it through its brokers only.';
+  return "The cluster's mode is not known.";
+}
 
 const rowId = (id: string) => `feature-${id}`;
 
@@ -81,7 +89,9 @@ function FeatureRow({
             ) : null}
             {entry.state !== 'AVAILABLE' && entry.state !== 'NOT_APPLICABLE' ? (
               <>
-                <div className={classes.remedyTitle}>How to turn it on</div>
+                <div className={classes.remedyTitle}>
+                  {entry.remedy?.kind === 'MODE' ? 'What it depends on' : 'How to turn it on'}
+                </div>
                 <RemedyBlock
                   remedy={entry.remedy}
                   redacted={redacted}
@@ -163,6 +173,10 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
     });
   const system = cluster.data.system.name;
 
+  const mode = features.entries.some((e) => e.id === FEATURE.kafkaQuorum && e.state !== 'NOT_APPLICABLE')
+    ? modeWords(features.mode)
+    : null;
+
   let body;
   if (shown.length > 0) {
     body = NAV_GROUPS.map((group) => {
@@ -211,6 +225,11 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         What this cluster can do. A feature it cannot do is not offered anywhere else; here is why, and how to turn it
         on.
       </Text>
+      {mode ? (
+        <Text size="sm" mb="sm">
+          {mode}
+        </Text>
+      ) : null}
       {features.pending ? (
         <Notice tone="info" title="Rahdar is checking this cluster">
           Features show as unknown until it has finished.

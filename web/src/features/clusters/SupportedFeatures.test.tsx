@@ -182,4 +182,62 @@ describe('SupportedFeatures', () => {
 
     expect(screen.queryByRole('button', { name: /new attempt/ })).not.toBeInTheDocument();
   });
+
+  describe('the cluster mode', () => {
+    const QUORUM = { 'kafka.quorum': { label: 'Controller quorum', group: 'observe', state: 'AVAILABLE' } } as const;
+
+    it('states KRaft as a fact on a Kafka cluster', async () => {
+      serve(QUORUM, { mode: 'KRaft' });
+      open();
+      expect(await screen.findByText('This cluster runs in KRaft mode.')).toBeInTheDocument();
+    });
+
+    it('states ZooKeeper mode and that Rahdar reaches it through its brokers', async () => {
+      serve(QUORUM, { mode: 'ZooKeeper' });
+      open();
+      expect(
+        await screen.findByText('This cluster runs in ZooKeeper mode. Rahdar reaches it through its brokers only.'),
+      ).toBeInTheDocument();
+    });
+
+    it('says the mode is not known rather than guessing', async () => {
+      serve(QUORUM, { mode: null });
+      open();
+      expect(await screen.findByText("The cluster's mode is not known.")).toBeInTheDocument();
+    });
+
+    it('says nothing of a mode for a cluster that is not Kafka', async () => {
+      serve(
+        { 'kafka.quorum': { label: 'Controller quorum', group: 'observe', state: 'NOT_APPLICABLE' } },
+        { mode: null },
+      );
+      open();
+      await screen.findByRole('radio', { name: 'Not available' });
+      expect(screen.queryByText(/mode/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('explains a feature the mode rules out without an empty paragraph', async () => {
+    const user = userEvent.setup();
+    serve({
+      'kafka.quorum': {
+        label: 'Controller quorum',
+        group: 'observe',
+        state: 'UNAVAILABLE',
+        reason: 'The cluster runs ZooKeeper.',
+        remedy: { kind: 'MODE', text: '', snippet: null, mediaType: 'text/plain' },
+      },
+    });
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Controller quorum/ }));
+
+    const detail = within(document.getElementById('feature-kafka.quorum-detail') as HTMLElement);
+    expect(detail.getByText('The cluster runs ZooKeeper.')).toBeInTheDocument();
+    expect(detail.getByText("This depends on the cluster's mode, not on its release or settings.")).toBeInTheDocument();
+    const empty = Array.from(detail.getByText('What it depends on').parentElement?.querySelectorAll('p') ?? []).filter(
+      (p) => p.textContent === '',
+    );
+    expect(empty).toHaveLength(0);
+  });
 });

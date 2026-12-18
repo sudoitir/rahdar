@@ -8,6 +8,9 @@ import classes from './RemedyBlock.module.css';
 
 type Remedy = components['schemas']['FeatureRemedyView'];
 
+/** A feature the cluster's mode rules out has nothing to turn on: the driver gives the cause and no text. */
+const MODE_WORDS = "This depends on the cluster's mode, not on its release or settings.";
+
 /**
  * The text to copy, in a block of its own. The text wraps after a separator and scrolls sideways when one name is longer
  * than the block; the block is a keyboard-reachable region, and the copy button has its own column outside the text.
@@ -71,9 +74,10 @@ export function RemedyBlock({
       </Text>
     );
   }
+  const text = remedy.kind === 'MODE' && remedy.text === '' ? MODE_WORDS : remedy.text;
   return (
     <Stack gap="xs" miw={0} maw="100%">
-      <Text size="sm">{remedy.text}</Text>
+      {text ? <Text size="sm">{text}</Text> : null}
       {remedy.snippet ? <Snippet code={remedy.snippet.trimEnd()} /> : null}
       {action}
     </Stack>

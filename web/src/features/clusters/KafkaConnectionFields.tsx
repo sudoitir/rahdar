@@ -67,7 +67,7 @@ export function KafkaConnectionFields({
     <div className={classes.form}>
       <Textarea
         label="Bootstrap servers"
-        description="host:port, one or more, separated by commas, spaces or new lines. The port defaults to 9092. Rahdar finds the other brokers from them."
+        description="host:port, one or more, separated by commas, spaces or new lines. The port defaults to 9092. Rahdar finds the other brokers from them. Apache Kafka 2.1 and later is supported."
         autosize
         minRows={2}
         autoComplete="off"
