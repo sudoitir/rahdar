@@ -736,7 +736,7 @@ export function kafkaCluster(
     const downHere = members.filter((m) => down.has(m)).length;
     const behindHere = members.filter((m) => behind.has(m)).length;
     const words = [
-      downHere > 0 ? downHere + ' broker down' : null,
+      downHere > 0 ? downHere + (downHere === 1 ? ' broker down' : ' brokers down') : null,
       behindHere > 0 ? behindHere + ' with copies out of sync' : null,
     ]
       .filter(Boolean)
@@ -758,7 +758,12 @@ export function kafkaCluster(
     groups,
     nodes,
     complete: down.size === 0,
-    incompleteReason: down.size === 0 ? null : down.size + ' broker did not answer, so its copies could not be read',
+    incompleteReason:
+      down.size === 0
+        ? null
+        : down.size +
+          (down.size === 1 ? ' broker did not answer' : ' brokers did not answer') +
+          ', so their copies could not be read',
     strip: {
       tone: down.size > 0 ? 'danger' : behind.size > 0 ? 'warn' : 'ok',
       answered,
