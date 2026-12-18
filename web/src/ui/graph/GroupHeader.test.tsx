@@ -39,7 +39,7 @@ describe('GroupHeader', () => {
   it('states its tone in words, its aggregate by state and its own words', () => {
     draw(true);
     expect(screen.getByText('Critical')).toBeInTheDocument();
-    expect(screen.getByText('18 serving, 1 behind, 1 down')).toBeInTheDocument();
+    expect(screen.getByText('18 serving, 1 out of sync, 1 down')).toBeInTheDocument();
     expect(screen.getByText('1 broker down')).toBeInTheDocument();
     expect(screen.getByText('Rack az-c')).toBeInTheDocument();
   });

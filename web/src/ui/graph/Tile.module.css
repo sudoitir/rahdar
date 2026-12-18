@@ -99,12 +99,17 @@
   font-weight: var(--as-font-weight-strong);
 }
 
+.tag {
+  flex: none;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .word {
   flex: none;
   font-size: var(--mantine-font-size-xs);
   font-weight: var(--as-font-weight-strong);
-  text-transform: uppercase;
-  letter-spacing: var(--as-tracking-label);
 }
 
 .word[data-kind='standby'] {

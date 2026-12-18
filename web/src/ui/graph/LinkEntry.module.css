@@ -17,3 +17,13 @@
 .entry[data-tone='danger'] .words {
   font-weight: var(--as-font-weight-strong);
 }
+
+.entry[data-one-line] {
+  max-inline-size: 100%;
+}
+
+.entry[data-one-line] .words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

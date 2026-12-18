@@ -19,11 +19,11 @@ import { STATE_ORDER, STATE_SHORT, type Tone } from '../../ui/graph/state.ts';
 import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
 import { Tile, type TileTier } from '../../ui/graph/Tile.tsx';
 import { ToneGlyph } from '../../ui/graph/ToneGlyph.tsx';
-import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { GraphEdge, GraphNode, TopologyGraph } from './api.ts';
 import { nodeSentence } from './graphFacts.ts';
 import {
   clusterFigure,
+  clusterVersion,
   groupSummary,
   moveFocus,
   pairLinkWords,
@@ -31,6 +31,7 @@ import {
   tileFigure,
   linksByGroup,
   tileOrder,
+  versionMark,
   votersOf,
   type Box,
   type GroupLinks,
@@ -175,7 +176,17 @@ function PairBody({ view, links, wiring }: Readonly<{ view: GroupView; links: Gr
         <ul className={styles.pairLink} aria-label="Replication">
           {links.inline.map((e) => (
             <li key={linkKey(e)}>
-              <LinkEntry tone={e.tone} directed={e.directed} count={e.count} {...pairLinkWords(e, view.group.words)} />
+              <LinkEntry
+                tone={e.tone}
+                directed={e.directed}
+                count={e.count}
+                oneLine
+                {...pairLinkWords(
+                  e,
+                  view.group.words,
+                  view.nodes.map((n) => n.state),
+                )}
+              />
             </li>
           ))}
         </ul>
@@ -228,6 +239,7 @@ function GroupBox({
         labelId={id + '-label'}
         reserveWords={!view.band}
         summary={wiring.summary(view)}
+        wordLines={group.kind === 'pair' ? 1 : 2}
         onToggle={onToggle}
       />
       {view.band ? (
@@ -275,7 +287,6 @@ export function TopologyGroups({
   diagram,
   selectedId,
   onSelect,
-  onShowTable,
   handle,
 }: Readonly<{
   graph: TopologyGraph;
@@ -284,8 +295,6 @@ export function TopologyGroups({
   selectedId: string | null;
   /** A tile was chosen (a node's id), or the choice was cleared (null); `viaKeyboard` says how. */
   onSelect: (nodeId: string | null, viaKeyboard: boolean) => void;
-  /** The "Show as table" action of the reduced-tiles notice. */
-  onShowTable: () => void;
   handle?: Ref<DiagramHandle>;
 }>) {
   const { views, tier, open, message } = diagram;
@@ -294,12 +303,29 @@ export function TopologyGroups({
   const [focused, setFocused] = useState<string | null>(null);
   const linkMap = linksByGroup(graph, views);
   const shared = useMemo(() => clusterFigure(graph), [graph]);
+  const majority = useMemo(() => clusterVersion(graph), [graph]);
+  const root = useRef<HTMLDivElement>(null);
   const shown = tileOrder(views.filter((v) => open[v.group.id]));
   const tabStop = [focused, selectedId].find((id) => id && shown.includes(id)) ?? shown[0] ?? null;
+  const latestViews = useRef(views);
+  latestViews.current = views;
 
   useImperativeHandle(
     handle,
-    () => ({ focusNode: (id) => elements.current.get(id)?.focus({ preventScroll: true }) }),
+    () => ({
+      // A tile in a group the operator collapsed is not there: the group's own button takes the focus instead.
+      focusNode: (id) => {
+        const tile = elements.current.get(id);
+        if (tile) return tile.focus({ preventScroll: true });
+        const group = latestViews.current.find((v) => v.nodes.some((n) => n.id === id));
+        const toggle = group
+          ? root.current?.querySelector<HTMLButtonElement>(
+              '[data-group="' + CSS.escape(group.group.id) + '"] button[aria-expanded]',
+            )
+          : null;
+        toggle?.focus({ preventScroll: true });
+      },
+    }),
     [],
   );
 
@@ -350,7 +376,7 @@ export function TopologyGroups({
     tier,
     selectedId,
     tabStop,
-    summary: (view) => groupSummary(view, shared),
+    summary: (view) => groupSummary(view, shared, majority),
     tile: (node) => (
       <Tile
         key={node.id}
@@ -360,6 +386,7 @@ export function TopologyGroups({
         selected={node.id === selectedId}
         tabStop={node.id === tabStop}
         description={nodeSentence(graph, node)}
+        tag={versionMark(node, majority)}
         renderMarks={renderMarks}
         onSelect={handleSelect}
         onKeyDown={handleKey}
@@ -384,6 +411,7 @@ export function TopologyGroups({
 
   return (
     <div
+      ref={root}
       className={styles.diagram}
       data-tier={tier}
       role="group"
@@ -393,19 +421,13 @@ export function TopologyGroups({
       {tier !== 'full' || graph.nodes.length > OPEN_HEALTHY_UP_TO ? (
         <div className={styles.toolbar}>
           {tier === 'full' ? null : (
-            // One quiet line above the groups, not a block: it explains the tiles and offers the table.
+            // One quiet line of text above the groups: it explains the tiles; the header's switch offers the table.
             <output className={styles.reduced}>
-              <StatusBadge>Reduced tiles</StatusBadge>
-              <span>
-                {graph.nodes.length} nodes: each tile shows
-                {tier === 'compact'
-                  ? ' its name, its state and one figure'
-                  : ' its name, a word when it is not serving, and one figure'}
-                . The panel and the table carry the figures, the reasons and every node.
-              </span>
-              <Button size="compact-xs" variant="subtle" onClick={onShowTable}>
-                Show as table
-              </Button>
+              <strong>Reduced tiles.</strong> {graph.nodes.length} nodes: each tile shows
+              {tier === 'compact'
+                ? ' its name, its state and one figure'
+                : ' its name, a word when it is not serving, and one figure'}
+              . The panel and the table carry the figures, the reasons and every node.
             </output>
           )}
           {graph.nodes.length > OPEN_HEALTHY_UP_TO ? (

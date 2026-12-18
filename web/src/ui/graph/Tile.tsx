@@ -5,7 +5,7 @@ import type { components } from '../../kernel/api/schema.d.ts';
 import { LoadBar } from './LoadBar.tsx';
 import type { Measure } from './measureWords.ts';
 import { StateGlyph } from './StateGlyph.tsx';
-import { STATE_SHORT, stateKindOf } from './state.ts';
+import { stateKindOf, stateWord } from './state.ts';
 import classes from './Tile.module.css';
 
 export type TileTier = 'full' | 'compact' | 'cell';
@@ -24,6 +24,7 @@ export const Tile = memo(function Tile({
   selected,
   tabStop,
   description,
+  tag,
   renderMarks,
   onSelect,
   onKeyDown,
@@ -39,6 +40,8 @@ export const Tile = memo(function Tile({
   tabStop: boolean;
   /** The sentence that names the tile, shown as its title. */
   description?: string;
+  /** A short quiet word beside the name, such as the version of a node an upgrade has not reached yet. */
+  tag?: string | null;
   /** What features add beside the name, such as a firing alert. */
   renderMarks?: (node: components['schemas']['TopologyNode']) => ReactNode;
   onSelect: (nodeId: string, viaKeyboard: boolean) => void;
@@ -48,6 +51,8 @@ export const Tile = memo(function Tile({
   register?: (nodeId: string, element: HTMLButtonElement | null) => void;
 }>) {
   const kind = stateKindOf(node);
+  // The port is the panel's and the table's: the tile names the host, which is what tells nodes apart.
+  const shown = node.name.replace(/:\d+$/, '');
   // A cell names every state in words except serving, which its glyph and the group's count say.
   const named = kind !== 'live';
   const notRead = figure !== null && figure.value == null && (kind === 'down' || kind === 'unknown');
@@ -71,10 +76,20 @@ export const Tile = memo(function Tile({
     >
       <span className={classes.head}>
         <StateGlyph kind={kind} scale={tier === 'cell' ? 'sm' : 'md'} />
-        <span className={classes.name}>{node.name}</span>
+        {shown === node.name ? (
+          <span className={classes.name}>{node.name}</span>
+        ) : (
+          <>
+            <span className={classes.name} aria-hidden="true">
+              {shown}
+            </span>
+            <VisuallyHidden>{node.name}</VisuallyHidden>
+          </>
+        )}
+        {tag ? <span className={classes.tag}>{tag}</span> : null}
         {tier === 'cell' && named ? (
           <span className={classes.word} data-tone={node.tone} data-kind={kind} aria-hidden="true">
-            {STATE_SHORT[kind]}
+            {stateWord(kind)}
           </span>
         ) : null}
         {renderMarks?.(node)}

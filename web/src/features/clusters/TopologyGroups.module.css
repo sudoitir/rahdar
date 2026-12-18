@@ -50,20 +50,16 @@
 }
 
 /* Above the groups: what the reduced tiles leave out, and the buttons that open and close the groups, at its end. */
+/* One line: the text gives way (it wraps), the two buttons never leave it. */
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  row-gap: var(--mantine-spacing-xs);
   gap: var(--mantine-spacing-md);
   min-inline-size: 0;
 }
 
 .reduced {
-  display: flex;
-  flex: 1 1 30rem;
-  align-items: center;
-  gap: var(--mantine-spacing-xs);
+  flex: 1 1 auto;
   min-inline-size: 0;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
@@ -71,9 +67,9 @@
   text-wrap: pretty;
 }
 
-.reduced > :first-child,
-.reduced > :last-child {
-  flex: none;
+.reduced strong {
+  color: var(--as-text);
+  font-weight: var(--as-font-weight-strong);
 }
 
 .actions {
@@ -153,13 +149,24 @@
   gap: var(--mantine-spacing-xs);
 }
 
+/* The link between a pair's tiles keeps one line whatever it says, so a change of its words moves no tile; words too
+   long for it end in an ellipsis, and the header, the panel and the table say them whole. */
 .pairLink {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  block-size: 1.25rem;
+  overflow: hidden;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.pairLink > li {
+  display: flex;
+  align-items: center;
+  block-size: 1.25rem;
+  min-inline-size: 0;
 }
 
 .facts {

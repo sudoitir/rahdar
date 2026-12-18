@@ -55,7 +55,7 @@ describe('Tile', () => {
   it('writes a word beside a cell whose node is not serving', () => {
     const down = node({ id: 'd', name: 'beta', mark: 'down', tone: 'danger', state: 'Not answering' });
     renderWithProviders(<Tile node={down} tier="cell" figure={null} selected={false} tabStop onSelect={vi.fn()} />);
-    expect(screen.getByText('down')).toBeInTheDocument();
+    expect(screen.getByText('Down')).toBeInTheDocument();
   });
 
   it('is the one tab stop only when it is told so, and says whether it is chosen', () => {

@@ -198,7 +198,6 @@ function TopologyBody({
               diagram={diagram}
               selectedId={selectedId}
               onSelect={select}
-              onShowTable={() => setSearch({ view: 'table' })}
               handle={diagramHandle}
             />
           )}

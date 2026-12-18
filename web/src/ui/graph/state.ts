@@ -12,19 +12,22 @@ export const STATE_ORDER: readonly StateKind[] = ['live', 'standby', 'behind', '
 export const STATE_WORDS: Record<StateKind, string> = {
   live: 'serving',
   standby: 'standby, in sync',
-  behind: 'behind or needs attention',
+  behind: 'out of sync or needs attention',
   split: 'split brain',
   down: 'stopped or unreachable',
   unmanaged: 'discovered, no management URL',
   unknown: 'not read yet',
 };
 
-/** The short word of a state, for a count ("18 serving, 1 behind, 1 down") and for a cell. */
+/**
+ * The short word of a state, for a count ("18 serving, 1 out of sync, 1 down"), the legend and a cell: one vocabulary, so
+ * a group's count, its tiles and the legend name a state the same way.
+ */
 export const STATE_SHORT: Record<StateKind, string> = {
   live: 'serving',
   standby: 'standby',
-  behind: 'behind',
-  split: 'split',
+  behind: 'out of sync',
+  split: 'split brain',
   down: 'down',
   unmanaged: 'unmanaged',
   unknown: 'unknown',
@@ -58,7 +61,7 @@ export function countsOf(nodes: ReadonlyArray<Pick<Node, 'mark' | 'tone'>>): Sta
   return counts;
 }
 
-/** "20 of 20 serving" when all are, else each state that is present: "18 serving, 1 behind, 1 down". */
+/** "20 of 20 serving" when all are, else each state that is present: "18 serving, 1 out of sync, 1 down". */
 export function countWords(counts: StateCounts, words: Partial<Record<StateKind, string>> = {}): string {
   const total = STATE_ORDER.reduce((sum, k) => sum + counts[k], 0);
   if (total > 0 && counts.live === total) return total + ' of ' + total + ' serving';
@@ -66,3 +69,7 @@ export function countWords(counts: StateCounts, words: Partial<Record<StateKind,
     .map((k) => counts[k] + ' ' + (words[k] ?? STATE_SHORT[k]))
     .join(', ');
 }
+
+/** A state's short word at the start of a sentence or alone in a cell: "Down", "Out of sync". */
+export const stateWord = (kind: StateKind): string =>
+  STATE_SHORT[kind].charAt(0).toUpperCase() + STATE_SHORT[kind].slice(1);

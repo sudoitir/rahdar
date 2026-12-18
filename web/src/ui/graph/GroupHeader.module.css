@@ -155,14 +155,15 @@
   min-block-size: calc(2 * 1lh);
 }
 
-/* A collapsed group keeps one line for its words: opening it shows them whole. Only the operator opens or closes a
-   group, so a refresh still moves nothing. */
-.words[data-open='false'] {
+/* A collapsed group, and every pair, keep one line for their words (a collapsed group shows them whole when opened; a
+   pair's are said whole by Needs attention and the panel). Only the operator opens or closes a group, and every pair
+   keeps one, so a refresh still moves nothing. */
+.words[data-lines='1'] {
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
 
-.words[data-open='false'][data-reserved] {
+.words[data-lines='1'][data-reserved] {
   min-block-size: 1lh;
 }
 
