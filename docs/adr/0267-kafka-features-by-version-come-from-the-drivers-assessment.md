@@ -22,7 +22,7 @@ place kept its old answer.
 - A ledger entry carries its cause, and the features view states the cluster's metadata mode (KRaft, ZooKeeper, unknown).
   Both are shown in words on Supported features.
 - While an entry is missing for a version, the replica that owns the cluster rebuilds its connection, at most once every ten
-  minutes and when a node reports a new release, so the next assessment reads the brokers again. A cluster with nothing to
+  minutes, so the next assessment reads the brokers again. A cluster with nothing to
   light up is never rebuilt.
 - Rahdar holds no ZooKeeper client, dependency, endpoint or registration field. A ZooKeeper-mode cluster registers through its
   brokers. Tests may start one and reach it through the Admin API only.

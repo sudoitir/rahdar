@@ -44,7 +44,7 @@ The system SHALL NOT, in a scrape, health check or sampler, call a Kafka API the
 
 ### Requirement: An upgraded cluster lights up without being registered again
 
-The system SHALL read again what a cluster's brokers serve while a feature is missing for a release, at most once every ten minutes per cluster and when a node reports a new release, and SHALL apply an upgrade to the ledger at once.
+The system SHALL read again what a cluster's brokers serve while a feature is missing for a release, at most once every ten minutes per cluster, and SHALL apply an upgrade to the ledger at once.
 
 #### Scenario: Brokers upgraded in place
 

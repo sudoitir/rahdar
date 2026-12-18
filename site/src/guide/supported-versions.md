@@ -31,12 +31,18 @@ consumer.
 
 | | Kafka release |
 | --- | --- |
-| Minimum | **2.8** |
-| Tested | 2.8 and 3.5 (ZooKeeper mode) and 4.x (KRaft mode, including share groups) |
+| Minimum | **2.1** |
+| Tested | 2.1, 2.8 and 3.5 (ZooKeeper mode) and 3.9 and 4.x (KRaft mode, including share groups) |
 
-Every release from 2.8 on is supported, in **KRaft** and in **ZooKeeper** mode. A Kafka 2.8 cluster cannot list
-transactions (that needs 3.0, KIP-664), so its open and hanging transactions are not shown and Supported features says
-why; everything else works. A cluster older than 2.8 is refused: the check names the version it found and the supported range, and nothing is stored.
+Every release from 2.1 on is supported, in **KRaft** and in **ZooKeeper** mode. Rahdar never connects to ZooKeeper: it
+reaches a ZooKeeper-mode cluster through its brokers, and says which mode the cluster runs in.
+
+A cluster shows exactly what its brokers serve, and Rahdar asks the brokers rather than going by the release. What Kafka
+added after your release is not offered, and Supported features lists it with the release that brings it. For
+example, changing configuration needs 2.3, moving replicas and deleting consumer groups need 2.4, client quotas need
+2.6, and listing transactions needs 3.0 (KIP-664). When every broker is upgraded, the feature appears within about
+ten minutes; the cluster is not registered again. A cluster older than 2.1 is refused, because current Kafka clients
+cannot talk to it (KIP-896): the check names the version it found and the supported range, and nothing is stored.
 
 Kafka brokers report their version only as far as their protocol goes, so Rahdar often cannot name the exact
 release. It then shows the version as a lower bound, **at least 3.5**, together with the mode, and never as an

@@ -26,7 +26,7 @@ answering broker serves it, and adds `cause` (version, mode, configuration) to a
   `Assessment.cause`; the remedy text stays the driver's. A cause with no text gives a remedy with empty text.
 - **Refresh.** The assessment tick, on the owning replica, asks `BrokerGateway` to rebuild a cluster's connection when
   its ledger holds an UNAVAILABLE or UNKNOWN entry with cause `version`, and the last rebuild was more than ten minutes ago.
-  It also rebuilds when a node reports a new release. A cluster with nothing to light up is not reconnected. If this proves
+  A cluster with nothing to light up is not reconnected. If this proves
   unsound, OpenBroker gets a re-read method and is released first.
 - **Background readers** call no API the ledger says a cluster lacks. A 2.1 cluster stays healthy and its ledger fresh.
 - **ZooKeeper.** No dependency or registration field; `ZooKeeperModeTest` fails if one appears. Tests that start a
