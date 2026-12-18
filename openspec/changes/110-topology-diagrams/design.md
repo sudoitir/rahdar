@@ -55,6 +55,10 @@ First render of 100 nodes within 400 ms of mount, a selection within 100 ms, ope
 
 The server counts distinct non-null `version` facts across the nodes that answered. More than one: a note ("Mixed versions: ... An upgrade may be in progress.") and, for a group whose members differ, words appended and tone at least warn. Kafka: the driver reports one cluster version, not per broker, so each broker's version fact is null with a hint, and no claim is made either way.
 
+### D9. Design review
+
+An Opus UI and UX review of the captures and the code (specs, ADR and screen) and a pass by the Opus `ui-designer` settled the details after the first build: groups are quiet solid panels with a title bar (tone glyph, label, verdict and counts, a disclosure chevron); a group that spans the row puts its verdict and counts at the end of the title line, racks and pairs keep them on their own line so no count is cut; the group's third line carries its words, or, when it has none, its busiest node and version, at a fixed height so a refresh moves nothing; a node that did not answer is explained once, under Needs attention; the legend is one quiet block below the groups; the cluster header's health notice sits in a fixed line so it no longer pushes the page down; racks share the full width and tiles per row follow it.
+
 ## Risks / Trade-offs
 
 - The picture of links between groups is gone: links are words. Accepted: the captures showed drawn lines carried almost no information at size (2 of 4,874 drawn) and cut through text. Mitigation: links in trouble sit under their group, and the chosen node lists all of its links.
