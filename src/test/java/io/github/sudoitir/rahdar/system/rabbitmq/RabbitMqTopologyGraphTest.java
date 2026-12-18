@@ -577,6 +577,54 @@ class RabbitMqTopologyGraphTest {
         assertThat(alarm.signature()).isNotEqualTo(ok.signature());
     }
 
+    @Test
+    void nodesOnDifferentVersionsMakeTheClusterWarnAndTheNoteNamesTheVersionsAndCounts() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.0.9", true, false, "", none),
+                node("rabbit@b", "4.1.0", true, false, "", none),
+                node("rabbit@c", "4.1.0", true, false, "", none)));
+
+        assertThat(graph.notes())
+                .containsExactly("Mixed versions: 4.0.9 on 1 node, 4.1.0 on 2 nodes. An upgrade may be in progress.");
+        assertThat(graph.groups()).singleElement().satisfies(group -> {
+            assertThat(group.words()).isEqualTo("3 of 3 nodes running · Mixed versions: 4.0.9 and 4.1.0");
+            assertThat(group.tone()).isEqualTo(TopologyTone.WARN);
+        });
+    }
+
+    @Test
+    void threeVersionsAreListedInNaturalOrder() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.10.0", true, false, "", none),
+                node("rabbit@b", "4.9.0", true, false, "", none),
+                node("rabbit@c", "4.1.0", true, false, "", none)));
+
+        assertThat(graph.groups().getFirst().words()).endsWith("Mixed versions: 4.1.0, 4.9.0 and 4.10.0");
+    }
+
+    @Test
+    void equalVersionsAndANodeWithoutOneAddNoNote() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.4.0", true, false, "", none), node("rabbit@b", null, true, false, "", none)));
+
+        assertThat(graph.notes()).isEmpty();
+        assertThat(graph.groups().getFirst().words()).isEqualTo("2 of 2 nodes running");
+        assertThat(graph.groups().getFirst().tone()).isEqualTo(TopologyTone.OK);
+    }
+
+    @Test
+    void aClusterAlreadyInDangerKeepsDangerWhenItsVersionsDiffer() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.0.9", true, true, "", none), node("rabbit@b", "4.1.0", true, false, "", none)));
+
+        assertThat(graph.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
+        assertThat(graph.groups().getFirst().words()).contains("Mixed versions: 4.0.9 and 4.1.0");
+    }
+
     // ---- fixtures --------------------------------------------------------------------------------------------------
 
     private static TopologyGraphView build(List<NodeDescription> nodes) {
@@ -634,6 +682,11 @@ class RabbitMqTopologyGraphTest {
 
     private static NodeDescription node(
             String name, boolean running, boolean memoryAlarm, String split, Attributes load) {
+        return node(name, "4.4.0", running, memoryAlarm, split, load);
+    }
+
+    private static NodeDescription node(
+            String name, String version, boolean running, boolean memoryAlarm, String split, Attributes load) {
         return new NodeDescription(
                 NodeId.of(name),
                 name,
@@ -643,7 +696,7 @@ class RabbitMqTopologyGraphTest {
                         Endpoint.of(Plane.DATA, "amqp", "host:5672"),
                         Endpoint.of(Plane.DATA, "amqps", "host:5671"),
                         Endpoint.of(Plane.MANAGEMENT, "http", "http://host:15672")),
-                Optional.of("4.4.0"),
+                Optional.ofNullable(version),
                 List.of(
                         new Condition(
                                 ConditionTypes.FULL,

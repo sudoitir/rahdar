@@ -135,6 +135,9 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
     private static final String LABEL_REPLICAS = "Replicas held";
     private static final String KEY_OUT_OF_SYNC = "outOfSync";
     private static final String LABEL_OUT_OF_SYNC = "Out of sync";
+    private static final String KEY_VERSION = "version";
+    private static final String LABEL_VERSION = "Version";
+    private static final String VERSION_HINT = "Kafka reports one version for the cluster, not per broker";
     private static final String KEY_RACK = "rack";
     private static final String LABEL_RACK = "Rack";
     private static final String KEY_QUORUM = "quorum";
@@ -351,6 +354,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 new TopologyColumn(KEY_NODE, LABEL_NODE, TopologyFactKind.IDENTIFIER, TopologyPriority.ESSENTIAL),
                 new TopologyColumn(KEY_ROLE, LABEL_ROLE, TopologyFactKind.STATUS, TopologyPriority.HIGH),
                 new TopologyColumn(KEY_STATE, LABEL_STATE, TopologyFactKind.TEXT, TopologyPriority.HIGH),
+                new TopologyColumn(KEY_VERSION, LABEL_VERSION, TopologyFactKind.STATUS, TopologyPriority.NORMAL),
                 new TopologyColumn(KEY_LEADERS, LABEL_LEADERS, TopologyFactKind.TEXT, TopologyPriority.NORMAL),
                 new TopologyColumn(KEY_REPLICAS, LABEL_REPLICAS, TopologyFactKind.TEXT, TopologyPriority.NORMAL),
                 new TopologyColumn(KEY_OUT_OF_SYNC, LABEL_OUT_OF_SYNC, TopologyFactKind.TEXT, TopologyPriority.NORMAL),
@@ -459,6 +463,7 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                         KEY_NODE, LABEL_NODE, broker.nativeId(), broker.nativeId(), TopologyFactKind.IDENTIFIER, null),
                 new TopologyFact(KEY_ROLE, LABEL_ROLE, role, role, TopologyFactKind.STATUS, null),
                 new TopologyFact(KEY_STATE, LABEL_STATE, state, null, TopologyFactKind.TEXT, broker.reason()),
+                new TopologyFact(KEY_VERSION, LABEL_VERSION, null, null, TopologyFactKind.STATUS, VERSION_HINT),
                 numberFact(KEY_LEADERS, LABEL_LEADERS, figures.leaders(), figures.unread()),
                 numberFact(KEY_REPLICAS, LABEL_REPLICAS, figures.replicas(), figures.unread()),
                 numberFact(KEY_OUT_OF_SYNC, LABEL_OUT_OF_SYNC, figures.outOfSync(), figures.unread()),

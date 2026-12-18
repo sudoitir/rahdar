@@ -520,6 +520,100 @@ class ArtemisTopologyGraphTest {
                 .isEqualTo("Unknown");
     }
 
+    private static final BrokerVersion.Support OK = BrokerVersion.Support.SUPPORTED;
+
+    private static LogicalNodeView pairOf(String nodeId, String splitBrain, Ep... endpoints) {
+        return new LogicalNodeView(
+                nodeId,
+                splitBrain,
+                false,
+                Arrays.stream(endpoints).map(Ep::view).toList());
+    }
+
+    private static TopologyGraphView graphOf(LogicalNodeView... pairs) {
+        return ArtemisTopologyGraph.build(new TopologyView(UUID.randomUUID(), List.of(pairs)), SEEN);
+    }
+
+    @Test
+    void aBackupOnTheNextVersionMakesThePairWarnAndTheTopologyNoteNamesTheVersions() {
+        TopologyGraphView graph = graph(
+                "NONE",
+                false,
+                Ep.primary().version("2.43.0", OK),
+                Ep.backup().passive(true).version("2.44.0", OK));
+
+        assertThat(graph.groups()).singleElement().satisfies(group -> {
+            assertThat(group.words()).endsWith(" · Mixed versions: 2.43.0 and 2.44.0");
+            assertThat(group.tone()).isEqualTo(TopologyTone.WARN);
+        });
+        assertThat(graph.notes())
+                .containsExactly("Mixed versions: 2.43.0 on 1 node, 2.44.0 on 1 node. An upgrade may be in progress.");
+    }
+
+    @Test
+    void equalVersionsAddNoNoteAndLeaveTheWordsAlone() {
+        TopologyGraphView graph = graph("NONE", false, Ep.primary(), Ep.backup().passive(true));
+
+        assertThat(graph.notes()).isEmpty();
+        assertThat(graph.groups()).singleElement().satisfies(group -> {
+            assertThat(group.words()).doesNotContain("Mixed versions");
+            assertThat(group.tone()).isEqualTo(TopologyTone.OK);
+        });
+    }
+
+    @Test
+    void aNodeWithoutAVersionIsNotCountedAndNotMentioned() {
+        TopologyGraphView graph = graph(
+                "NONE",
+                false,
+                Ep.primary().version("2.44.0", OK),
+                Ep.backup().passive(true).version(null, BrokerVersion.Support.UNKNOWN));
+
+        assertThat(graph.notes()).isEmpty();
+        assertThat(graph.groups().getFirst().words()).doesNotContain("Mixed versions");
+    }
+
+    @Test
+    void threeVersionsAcrossGroupsAreCountedInNaturalOrderAndEachGroupNamesItsOwn() {
+        TopologyGraphView graph = graphOf(
+                pairOf(
+                        "N1",
+                        "NONE",
+                        Ep.primary().named("a1").version("2.9.0", OK),
+                        Ep.backup().named("a2").version("2.43.0", OK)),
+                pairOf(
+                        "N2",
+                        "NONE",
+                        Ep.primary().named("b1").version("2.44.0", OK),
+                        Ep.backup().named("b2").version("2.44.0", OK)));
+
+        assertThat(graph.notes())
+                .containsExactly(
+                        "Mixed versions: 2.9.0 on 1 node, 2.43.0 on 1 node, 2.44.0 on 2 nodes. An upgrade may be in progress.");
+        assertThat(graph.groups())
+                .satisfiesExactly(
+                        first -> {
+                            assertThat(first.words()).endsWith(" · Mixed versions: 2.9.0 and 2.43.0");
+                            assertThat(first.tone()).isEqualTo(TopologyTone.WARN);
+                        },
+                        second -> {
+                            assertThat(second.words()).doesNotContain("Mixed versions");
+                            assertThat(second.tone()).isEqualTo(TopologyTone.OK);
+                        });
+    }
+
+    @Test
+    void aPairThatIsAlreadyDangerousKeepsDangerWhenItsVersionsDiffer() {
+        TopologyGraphView graph = graph(
+                "CRITICAL",
+                false,
+                Ep.primary().version("2.43.0", OK),
+                Ep.backup().version("2.44.0", OK));
+
+        assertThat(graph.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
+        assertThat(graph.groups().getFirst().words()).contains("Mixed versions: 2.43.0 and 2.44.0");
+    }
+
     @Test
     void theAddressIsTheManagementHostAndPortThenTheCoreUrl() {
         assertThat(fact(node(graph("NONE", false, Ep.primary()), "broker-a"), "address"))

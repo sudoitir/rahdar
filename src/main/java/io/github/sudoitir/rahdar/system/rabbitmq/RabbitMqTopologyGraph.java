@@ -219,6 +219,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         if (linkFailure != null) {
             notes.add(LINKS_UNREAD + linkFailure);
         }
+        TopologyGraphSupport.mixedVersionsNote(nodes).ifPresent(notes::add);
         return new TopologyGraphView(
                 RabbitMqModule.SYSTEM,
                 observedAt,
@@ -229,7 +230,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 List.of(),
                 strip,
                 columns(),
-                groups,
+                TopologyGraphSupport.withMixedVersions(groups, nodes),
                 nodes,
                 edges,
                 drawn.omitted(),
