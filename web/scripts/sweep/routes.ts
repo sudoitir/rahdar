@@ -26,6 +26,7 @@ import {
 } from './scenes.ts';
 import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
+import { KAFKA_CHANGE_ROUTES } from './kafkaChange.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
 import { TOPOLOGY_ROUTES } from './topology.ts';
@@ -48,6 +49,8 @@ export interface Scene {
   act: (page: Page) => Promise<void>;
   /** The action leaves a request hanging on purpose, to capture a loading state, so the page is not expected to go idle. */
   loading?: boolean;
+  /** The action sends a request nothing answers, to capture a busy control: its failure to arrive is not a finding. */
+  unanswered?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
   /** Who acts, when not the route's account. */
@@ -66,7 +69,7 @@ export interface RouteSpec {
    * signed-out browser; `requester` for the held-request screens, as `sweep/approval-provider/install.sh` sets up;
    * `one` for the user `scripts/qa-seed.sh` granted one cluster of the three.
    */
-  auth?: 'admin' | 'requester' | 'one' | 'none';
+  auth?: 'admin' | 'reader' | 'requester' | 'one' | 'none';
   /**
    * The route shows a spinner, a skeleton or a busy control on purpose (a design-system state that demonstrates
    * loading): it is captured as a loading state is, without waiting for the page to stop being busy.
@@ -78,6 +81,8 @@ export interface RouteSpec {
   filter?: string;
   /** Also capture it as the read-only account, for the permission-denied state. */
   forbidden?: boolean;
+  /** In the forbidden state only a 403 is the denial: a 404 there is a screen that hides that the page exists, and a finding. */
+  strictForbidden?: boolean;
   /**
    * Statuses the route answers on purpose: a signed-out page probes the session and is refused, a
    * stale link asks for a run nothing has. The browser logs them, and they are not findings.
@@ -259,6 +264,7 @@ export const ROUTES: RouteSpec[] = [
   // A Kafka cluster's own screens, and the shared ones on it (kafka.ts)
   ...KAFKA_ROUTES,
   ...KAFKA_COPY_ROUTES,
+  ...KAFKA_CHANGE_ROUTES,
 
   // A RabbitMQ cluster's own screens, and the shared ones on it (rabbitmq.ts)
   ...RABBITMQ_ROUTES,

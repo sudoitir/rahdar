@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { changesWords } from './featureEffects.ts';
 import { Button, Collapse, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -7,6 +8,7 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { NAV_GROUPS } from '../../kernel/nav/groups.ts';
 import type { FeatureEntry } from '../../kernel/shell/useClusterFeature.ts';
 import { timesInWords } from '../../kernel/time/time.ts';
+import { whenWords } from '../../kernel/time/whenWords.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -56,7 +58,7 @@ function FeatureRow({
       >
         <span className={classes.label}>
           {entry.label}
-          {entry.access === 'WRITE' ? <span className={classes.changes}> · changes the broker</span> : null}
+          {entry.access === 'WRITE' ? <span className={classes.changes}> · {changesWords(entry.id)}</span> : null}
         </span>
         <span className={classes.status} data-tone={word.tone}>
           {word.text}
@@ -216,7 +218,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
       ) : null}
       {features.stale && features.assessedAt ? (
         <Notice tone="warning" title="This list is from the last time Rahdar reached the cluster">
-          As of {timesInWords(features.assessedAt)}.
+          As of {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}.
         </Notice>
       ) : null}
       {features.redacted ? (
@@ -250,7 +252,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         end={
           features.assessedAt ? (
             <Text size="xs" c="dimmed">
-              Assessed {timesInWords(features.assessedAt)}
+              Assessed {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}
             </Text>
           ) : undefined
         }

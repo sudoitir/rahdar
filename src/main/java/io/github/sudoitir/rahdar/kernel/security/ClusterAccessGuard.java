@@ -71,6 +71,26 @@ public class ClusterAccessGuard {
     }
 
     /**
+     * {@link #requireCluster} for a feature whose page a caller may open without holding its permission: one who can
+     * see the cluster is told which permission is missing (403), not that the cluster does not exist. One who cannot
+     * see it still gets the cluster not found.
+     */
+    public void requireClusterOrForbid(UUID clusterId, String permission) {
+        if (perm.can(clusterId, permission)) {
+            return;
+        }
+        if (!perm.canSeeCluster(clusterId)) {
+            throw hiddenCluster(clusterId, permission);
+        }
+        events.publishEvent(new AccessRefused(clusterId, permission, null, false));
+        throw new ResourceForbiddenException(
+                permission,
+                CLUSTER,
+                clusterId.toString(),
+                "This needs " + permission + " on this cluster, which your roles do not grant.");
+    }
+
+    /**
      * Gate for listing resources of a cluster: the caller may read the cluster, or some queue or address on
      * it. What they then see is filtered by {@link PermissionResolver#filter}; this only keeps a caller with
      * nothing on the cluster from learning that it exists.

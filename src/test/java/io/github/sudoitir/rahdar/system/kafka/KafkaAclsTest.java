@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -15,6 +16,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
@@ -58,6 +60,28 @@ class KafkaAclsTest {
 
         verify(resources, times(3)).read(any(ResourceQuery.class));
         assertThat(all).extracting(Acl::name).containsExactly("t1", "t2", "t3");
+    }
+
+    /** Stands for the Kafka client's exception of the same name. */
+    private static final class SecurityDisabledException extends RuntimeException {
+        SecurityDisabledException() {
+            super("No Authorizer is configured on the broker");
+        }
+    }
+
+    @Test
+    void aClusterWithoutAnAuthorizerAnswersWithItsProblemNotAnEmptyPage() {
+        Resources resources = mock(Resources.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.resources()).thenReturn(resources);
+        when(resources.read(any(ResourceQuery.class))).thenThrow(new SecurityDisabledException());
+        KafkaAcls acls = new KafkaAcls(gateway, mock(ClusterAccessGuard.class));
+
+        assertThatThrownBy(() -> acls.list(CLUSTER, null, null, null, null))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("no authorizer");
     }
 
     private static Resource rule(String principal, String operation, String permission, String pattern, String name) {

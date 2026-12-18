@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,7 @@ import io.github.sudoitir.openbroker.spring.boot.autoconfigure.SslBundleTls;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.Entry;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory.KnownNode;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.net.InetAddress;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -113,6 +115,15 @@ class BrokerGatewayOptionsTest {
     }
 
     private static BrokerGateway gateway(BrokerDriver driver, NodeDirectory directory, ConnectionOptions options) {
+        return gateway(
+                driver,
+                directory,
+                options,
+                new EndpointPolicy(() -> new EndpointPolicy.Rules(List.of(), List.of(), List.of()), host -> List.of()));
+    }
+
+    private static BrokerGateway gateway(
+            BrokerDriver driver, NodeDirectory directory, ConnectionOptions options, EndpointPolicy policy) {
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.registerBean(SslBundles.class, () -> mock(SslBundles.class));
         context.registerBean(
@@ -132,7 +143,7 @@ class BrokerGatewayOptionsTest {
                 connectOptions,
                 context.getBean(OpenBrokerProperties.class),
                 new BrokerTelemetry(context.getBean(BrokerLinks.class), connectOptions),
-                new EndpointPolicy(() -> new EndpointPolicy.Rules(List.of(), List.of(), List.of()), host -> List.of()));
+                policy);
     }
 
     private static NodeDirectory directory(List<KnownNode> nodes) {
@@ -166,6 +177,25 @@ class BrokerGatewayOptionsTest {
                 .satisfies(spec -> assertThat(spec.options())
                         .as("a reconfiguration must not drop the cluster's security settings")
                         .containsAllEntriesOf(SECURITY));
+    }
+
+    @Test
+    void aRegistryUrlTheEndpointPolicyRefusesIsNeverConnectedTo() {
+        RecordingDriver driver = new RecordingDriver();
+        ConnectionOptions options = sasl();
+        when(options.dialedUrls(any())).thenReturn(Map.of("registryUrl", "http://169.254.169.254:8081"));
+        EndpointPolicy policy = new EndpointPolicy(
+                () -> new EndpointPolicy.Rules(List.of(), List.of(), List.of()),
+                host -> List.of(InetAddress.getByName(host)));
+        BrokerGateway gateway =
+                gateway(driver, directory(List.of(broker("broker-1", "192.0.2.11:9093"))), options, policy);
+
+        assertThatThrownBy(() -> gateway.cluster(CLUSTER))
+                .isInstanceOf(BrokerConnectionException.class)
+                .hasCauseInstanceOf(EndpointRefusedException.class)
+                .cause()
+                .hasFieldOrPropertyWithValue("field", "registryUrl");
+        assertThat(driver.connected).isEmpty();
     }
 
     @Test

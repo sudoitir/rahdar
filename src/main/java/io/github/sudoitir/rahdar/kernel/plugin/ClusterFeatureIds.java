@@ -39,6 +39,10 @@ public final class ClusterFeatureIds {
     public static final String KAFKA_ACLS = "kafka.acls";
     public static final String KAFKA_TRANSACTIONS = "kafka.transactions";
     public static final String KAFKA_SCHEMAS = "kafka.schemas";
+    public static final String KAFKA_QUOTAS = "kafka.quotas";
+    public static final String KAFKA_QUOTAS_MANAGE = "kafka.quotas.manage";
+    public static final String KAFKA_CONNECTORS = "kafka.connectors";
+    public static final String KAFKA_CONNECTORS_MANAGE = "kafka.connectors.manage";
     public static final String RABBITMQ_BINDINGS = "rabbitmq.bindings";
     public static final String RABBITMQ_VHOSTS = "rabbitmq.vhosts";
     public static final String RABBITMQ_POLICIES = "rabbitmq.policies";

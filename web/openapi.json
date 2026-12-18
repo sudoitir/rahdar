@@ -15527,6 +15527,239 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/kafka/quotas:preview" : {
+      "post" : {
+        "tags" : [ "kafka-quota-controller" ],
+        "operationId" : "preview_4",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuotaChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuotaPreviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/quotas:apply" : {
+      "post" : {
+        "tags" : [ "kafka-quota-controller" ],
+        "operationId" : "apply_1",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuotaChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuotaView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/kafka/hanging-transactions:find" : {
       "post" : {
         "tags" : [ "kafka-controller" ],
@@ -16296,6 +16529,733 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OffsetPreview"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors:preview" : {
+      "post" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "previewCreate_1",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectorCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorPreviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors:apply" : {
+      "post" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "applyCreate",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectorCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorDetail"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}:preview" : {
+      "post" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "previewAction",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectorActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorPreviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}:apply" : {
+      "post" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "applyAction",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectorActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorActionResult"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}/config:preview" : {
+      "post" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "previewUpdate",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectorConfigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorPreviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}/config:apply" : {
+      "post" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "applyUpdate",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectorConfigRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorDetail"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
                 }
               }
             }
@@ -17550,7 +18510,7 @@
     "/api/v1/clusters/{clusterId}/bulk/preview" : {
       "post" : {
         "tags" : [ "bulk-controller" ],
-        "operationId" : "preview_4",
+        "operationId" : "preview_5",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18400,7 +19360,7 @@
     "/api/v1/clusters/{clusterId}/artemis/config/apply" : {
       "post" : {
         "tags" : [ "broker-config-controller" ],
-        "operationId" : "apply_1",
+        "operationId" : "apply_2",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -24336,7 +25296,7 @@
     "/api/v1/teams/{teamId}/patterns/preview" : {
       "get" : {
         "tags" : [ "teams-controller" ],
-        "operationId" : "preview_5",
+        "operationId" : "preview_6",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -30480,6 +31440,107 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/kafka/quotas" : {
+      "get" : {
+        "tags" : [ "kafka-quota-controller" ],
+        "operationId" : "quotas",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuotaPage"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/kafka/groups" : {
       "get" : {
         "tags" : [ "kafka-controller" ],
@@ -30630,6 +31691,296 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/plugins" : {
+      "get" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "plugins",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PluginList"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors" : {
+      "get" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "list_15",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorList"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}" : {
+      "get" : {
+        "tags" : [ "kafka-connect-controller" ],
+        "operationId" : "connector",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectorDetail"
                 }
               }
             }
@@ -31229,7 +32580,7 @@
     "/api/v1/clusters/{clusterId}/events" : {
       "get" : {
         "tags" : [ "event-controller" ],
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32250,7 +33601,7 @@
     "/api/v1/clusters/{clusterId}/audit" : {
       "get" : {
         "tags" : [ "audit-controller" ],
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34928,7 +36279,7 @@
     "/api/v1/admin/tokens" : {
       "get" : {
         "tags" : [ "admin-tokens-controller" ],
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -35119,7 +36470,7 @@
     "/api/v1/admin/plugins" : {
       "get" : {
         "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -40634,6 +41985,13 @@
           "registryCredentials" : {
             "type" : "string",
             "description" : "user:password. Never returned."
+          },
+          "connectUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "connectCredentials" : {
+            "type" : "string",
+            "description" : "user:password. Never returned."
           }
         },
         "required" : [ "bootstrapServers", "securityProtocol", "system" ]
@@ -41459,9 +42817,17 @@
           "registrySecretStored" : {
             "type" : "boolean",
             "description" : "Whether a registry credential is stored. The credential itself is never returned."
+          },
+          "connectUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The Kafka Connect REST API's base URL, when one is registered."
+          },
+          "connectSecretStored" : {
+            "type" : "boolean",
+            "description" : "Whether a Connect credential is stored. The credential itself is never returned."
           }
         },
-        "required" : [ "bootstrapServers", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]
+        "required" : [ "bootstrapServers", "connectSecretStored", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]
       },
       "KindName" : {
         "type" : "object",
@@ -43915,6 +45281,172 @@
         },
         "required" : [ "etag", "note", "partitions" ]
       },
+      "EntityPart" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "user", "client-id", "ip" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ],
+            "description" : "Null is the default of this type."
+          }
+        },
+        "required" : [ "type" ]
+      },
+      "QuotaChangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "entity" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EntityPart"
+            }
+          },
+          "set" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "number",
+              "format" : "double"
+            },
+            "description" : "Limits to set, by Kafka's limit name."
+          },
+          "remove" : {
+            "type" : "array",
+            "description" : "Limits to remove.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "The preview's etag; required to apply."
+          }
+        },
+        "required" : [ "entity" ]
+      },
+      "AffectedQuota" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "after" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Null when nothing limits it any more."
+          },
+          "from" : {
+            "type" : [ "string", "null" ],
+            "description" : "The entity whose rule decides it after the change."
+          }
+        },
+        "required" : [ "key", "label" ]
+      },
+      "QuotaChangeRow" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "after" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Null when the limit is removed."
+          },
+          "error" : {
+            "type" : [ "string", "null" ],
+            "description" : "The broker's reason, when it refused this limit."
+          }
+        },
+        "required" : [ "key" ]
+      },
+      "QuotaPreviewView" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuotaChangeRow"
+            }
+          },
+          "affected" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AffectedQuota"
+            }
+          },
+          "affectedCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "How many entities the change reaches; null when the cluster cannot list them."
+          },
+          "affectedNote" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why affectedCount is null."
+          },
+          "words" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "lowers" : {
+            "type" : "boolean",
+            "description" : "True when a limit gets lower or is removed."
+          },
+          "valid" : {
+            "type" : "boolean"
+          },
+          "errors" : {
+            "type" : "array",
+            "description" : "The broker's refusals, in its words.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "etag" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "affected", "changes", "errors", "etag", "lowers", "valid", "words" ]
+      },
+      "QuotaView" : {
+        "type" : "object",
+        "properties" : {
+          "entity" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EntityPart"
+            }
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "In words, such as: user app, client-id loader."
+          },
+          "limits" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "number",
+              "format" : "double"
+            },
+            "description" : "Kafka's limit names and their values."
+          }
+        },
+        "required" : [ "entity", "label", "limits" ]
+      },
       "HangingPage" : {
         "type" : "object",
         "properties" : {
@@ -44164,6 +45696,300 @@
         },
         "required" : [ "etag", "members", "partitions" ]
       },
+      "ConnectorCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "config" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "The connector's settings, secrets included."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "The preview's etag; required to apply."
+          }
+        },
+        "required" : [ "config", "name" ]
+      },
+      "ConnectorChangeRow" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : [ "string", "null" ]
+          },
+          "after" : {
+            "type" : [ "string", "null" ]
+          },
+          "masked" : {
+            "type" : "boolean",
+            "description" : "True for a secret: its value is not shown."
+          },
+          "change" : {
+            "type" : "string",
+            "enum" : [ "added", "removed", "changed", "unchanged" ]
+          }
+        },
+        "required" : [ "change", "key", "masked" ]
+      },
+      "ConnectorErrorRow" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "message" ]
+      },
+      "ConnectorPreviewView" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "create", "update", "delete", "pause", "resume", "restart" ]
+          },
+          "connector" : {
+            "type" : "string"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectorChangeRow"
+            }
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectorErrorRow"
+            }
+          },
+          "valid" : {
+            "type" : "boolean"
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TaskView"
+            }
+          },
+          "topics" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "words" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "destructive" : {
+            "type" : "boolean",
+            "description" : "True for a delete, an update and a restart."
+          },
+          "etag" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "action", "changes", "connector", "destructive", "errors", "etag", "tasks", "topics", "valid", "words" ]
+      },
+      "TaskView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "worker" : {
+            "type" : "string"
+          },
+          "trace" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "state", "worker" ]
+      },
+      "ConnectConfigEntry" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "string", "null" ],
+            "description" : "Null for a masked value."
+          },
+          "masked" : {
+            "type" : "boolean",
+            "description" : "True for a secret; its value is never returned."
+          },
+          "reference" : {
+            "type" : "boolean",
+            "description" : "True for a config-provider reference, shown as written."
+          }
+        },
+        "required" : [ "key", "masked", "reference" ]
+      },
+      "ConnectorDetail" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "source", "sink", "unknown" ]
+          },
+          "plugin" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "worker" : {
+            "type" : "string"
+          },
+          "tasksTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tasksRunning" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tasksFailed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "trace" : {
+            "type" : [ "string", "null" ]
+          },
+          "traceTruncated" : {
+            "type" : "boolean"
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TaskView"
+            }
+          },
+          "config" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectConfigEntry"
+            }
+          },
+          "topics" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "topicsNote" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why topics may be incomplete."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "A change's etag comes from its preview."
+          }
+        },
+        "required" : [ "config", "etag", "name", "plugin", "state", "tasks", "tasksFailed", "tasksRunning", "tasksTotal", "topics", "traceTruncated", "type", "worker" ]
+      },
+      "ConnectorActionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "pause", "resume", "restart", "delete" ]
+          },
+          "includeTasks" : {
+            "type" : "boolean",
+            "description" : "With restart: restart the tasks too."
+          },
+          "onlyFailed" : {
+            "type" : "boolean",
+            "description" : "With restart: only the failed ones."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "The preview's etag; required to apply."
+          }
+        },
+        "required" : [ "action" ]
+      },
+      "ConnectorActionResult" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "connector" : {
+            "type" : "string"
+          },
+          "result" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ConnectorDetail"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The connector as it now reads; null after a delete."
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "Failed when nothing is as the action leaves it, partial when some tasks are, applied when all are.",
+            "enum" : [ "applied", "partial", "failed" ]
+          },
+          "notes" : {
+            "type" : "array",
+            "description" : "What is not as the action leaves it, in words.",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "action", "connector", "notes", "outcome" ]
+      },
+      "ConnectorConfigRequest" : {
+        "type" : "object",
+        "properties" : {
+          "set" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Settings to set, secrets included. A secret not named here is kept."
+          },
+          "remove" : {
+            "type" : "array",
+            "description" : "Settings to remove.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "The preview's etag; required to apply."
+          }
+        }
+      },
       "Acl" : {
         "type" : "object",
         "properties" : {
@@ -44284,6 +46110,27 @@
         },
         "required" : [ "after", "before", "principal", "resource", "resourceType" ]
       },
+      "AclBindingResult" : {
+        "type" : "object",
+        "properties" : {
+          "acl" : {
+            "$ref" : "#/components/schemas/Acl"
+          },
+          "action" : {
+            "type" : "string",
+            "enum" : [ "add", "remove" ]
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "applied", "failed", "not-attempted" ]
+          },
+          "cause" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it failed, in the broker's words; never a secret."
+          }
+        },
+        "required" : [ "acl", "action", "outcome" ]
+      },
       "AclResult" : {
         "type" : "object",
         "properties" : {
@@ -44294,9 +46141,19 @@
           "removed" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "applied", "partial" ]
+          },
+          "bindings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AclBindingResult"
+            }
           }
         },
-        "required" : [ "added", "removed" ]
+        "required" : [ "added", "bindings", "outcome", "removed" ]
       },
       "CreateDestinationRequest" : {
         "type" : "object",
@@ -46088,6 +47945,14 @@
           "registryCredentials" : {
             "type" : [ "string", "null" ],
             "description" : "user:password. Empty or omitted keeps the stored credential unless the registry changed. Never returned."
+          },
+          "connectUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Omitted leaves the stored Connect URL. An empty string clears it."
+          },
+          "connectCredentials" : {
+            "type" : [ "string", "null" ],
+            "description" : "user:password. Empty or omitted keeps the stored credential unless the Connect URL changed. Never returned."
           }
         }
       },
@@ -52329,6 +54194,22 @@
         },
         "required" : [ "partition", "startedHere", "topic" ]
       },
+      "QuotaPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuotaView"
+            }
+          },
+          "truncated" : {
+            "type" : "boolean",
+            "description" : "True when more quotas exist than are listed."
+          }
+        },
+        "required" : [ "items", "truncated" ]
+      },
       "GroupPage" : {
         "type" : "object",
         "properties" : {
@@ -52477,6 +54358,107 @@
         },
         "required" : [ "deleted", "partitions", "topic" ]
       },
+      "ConnectPluginView" : {
+        "type" : "object",
+        "properties" : {
+          "class" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "source", "sink", "unknown" ]
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "class", "type", "version" ]
+      },
+      "PluginList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectPluginView"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ConnectorList" : {
+        "type" : "object",
+        "properties" : {
+          "reachable" : {
+            "type" : "boolean",
+            "description" : "False when the Connect cluster did not answer."
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it is not reachable."
+          },
+          "lastSeenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When this Rahdar last read the Connect cluster."
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Failed connectors first, then by name.",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectorRow"
+            }
+          },
+          "truncated" : {
+            "type" : "boolean",
+            "description" : "True when the Connect cluster has more than are listed."
+          },
+          "shown" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many connectors match."
+          }
+        },
+        "required" : [ "items", "reachable", "shown", "truncated" ]
+      },
+      "ConnectorRow" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "source", "sink", "unknown" ]
+          },
+          "plugin" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "worker" : {
+            "type" : "string"
+          },
+          "tasksTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tasksRunning" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tasksFailed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "error" : {
+            "type" : [ "string", "null" ],
+            "description" : "The first line of the connector's or a task's failure."
+          }
+        },
+        "required" : [ "name", "plugin", "state", "tasksFailed", "tasksRunning", "tasksTotal", "type", "worker" ]
+      },
       "BrokerConfig" : {
         "type" : "object",
         "properties" : {
@@ -52529,13 +54511,6 @@
       "AclPage" : {
         "type" : "object",
         "properties" : {
-          "available" : {
-            "type" : "boolean",
-            "description" : "False where the cluster has no authorizer."
-          },
-          "reason" : {
-            "type" : [ "string", "null" ]
-          },
           "items" : {
             "type" : "array",
             "items" : {
@@ -52546,7 +54521,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "available", "items" ]
+        "required" : [ "items" ]
       },
       "FlowBrokerNodeView" : {
         "type" : "object",

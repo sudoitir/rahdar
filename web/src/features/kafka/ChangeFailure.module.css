@@ -1,0 +1,6 @@
+/* The banner is focused to be read, not to be used: no ring. The dialog's title bar sticks over what scrolls under it, so the
+   banner is scrolled to below it, not to the edge it covers. */
+.banner {
+  outline: none;
+  scroll-margin-block-start: 5rem;
+}

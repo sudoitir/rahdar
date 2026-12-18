@@ -214,6 +214,8 @@ public final class ClusterRequests {
          * @param registryKind {@code none} or {@code confluent}; omitted means none
          * @param registryUrl a Confluent-compatible registry's base URL
          * @param registryCredentials the registry credential as {@code user:password}; never returned
+         * @param connectUrl the base URL of the cluster's Kafka Connect REST API; omitted means none
+         * @param connectCredentials the Connect credential as {@code user:password}; never returned
          */
         public record KafkaConnection(
                 @NotBlank @Schema(allowableValues = "kafka") String system,
@@ -230,8 +232,40 @@ public final class ClusterRequests {
                 String registryUrl,
 
                 @Schema(description = "user:password. Never returned.")
-                String registryCredentials)
+                String registryCredentials,
+
+                @Schema(nullable = true) String connectUrl,
+
+                @Schema(description = "user:password. Never returned.")
+                String connectCredentials)
                 implements Connection {
+
+            /** A registration that names no Kafka Connect cluster. */
+            public KafkaConnection(
+                    String system,
+                    List<String> bootstrapServers,
+                    String securityProtocol,
+                    String saslMechanism,
+                    KafkaCredentials credentials,
+                    String tlsBundle,
+                    String clientId,
+                    String registryKind,
+                    String registryUrl,
+                    String registryCredentials) {
+                this(
+                        system,
+                        bootstrapServers,
+                        securityProtocol,
+                        saslMechanism,
+                        credentials,
+                        tlsBundle,
+                        clientId,
+                        registryKind,
+                        registryUrl,
+                        registryCredentials,
+                        null,
+                        null);
+            }
 
             /** A registration that names no schema registry. */
             public KafkaConnection(
@@ -252,6 +286,8 @@ public final class ClusterRequests {
                         clientId,
                         null,
                         null,
+                        null,
+                        null,
                         null);
             }
 
@@ -268,7 +304,8 @@ public final class ClusterRequests {
                         + ", securityProtocol=" + securityProtocol + ", saslMechanism=" + saslMechanism
                         + ", credentials=" + credentials + ", tlsBundle=" + tlsBundle + ", clientId=" + clientId
                         + ", registryKind=" + registryKind + ", registryUrl=" + registryUrl + ", registryCredentials="
-                        + (registryCredentials == null ? "none" : SecretRedactor.MASK) + "]";
+                        + (registryCredentials == null ? "none" : SecretRedactor.MASK) + ", connectUrl=" + connectUrl
+                        + ", connectCredentials=" + (connectCredentials == null ? "none" : SecretRedactor.MASK) + "]";
             }
         }
 
@@ -625,8 +662,46 @@ public final class ClusterRequests {
                         nullable = true,
                         description =
                                 "user:password. Empty or omitted keeps the stored credential unless the registry changed. Never returned.")
-                String registryCredentials)
+                String registryCredentials,
+
+                @Schema(
+                        nullable = true,
+                        description = "Omitted leaves the stored Connect URL. An empty string clears it.")
+                String connectUrl,
+
+                @Schema(
+                        nullable = true,
+                        description =
+                                "user:password. Empty or omitted keeps the stored credential unless the Connect URL changed. Never returned.")
+                String connectCredentials)
                 implements ConnectionUpdate {
+
+            /** An edit that does not touch Kafka Connect. */
+            public KafkaConnectionUpdate(
+                    String system,
+                    List<String> bootstrapServers,
+                    String securityProtocol,
+                    String saslMechanism,
+                    KafkaCredentials credentials,
+                    String tlsBundle,
+                    String clientId,
+                    String registryKind,
+                    String registryUrl,
+                    String registryCredentials) {
+                this(
+                        system,
+                        bootstrapServers,
+                        securityProtocol,
+                        saslMechanism,
+                        credentials,
+                        tlsBundle,
+                        clientId,
+                        registryKind,
+                        registryUrl,
+                        registryCredentials,
+                        null,
+                        null);
+            }
 
             /** An edit that does not touch the schema registry. */
             public KafkaConnectionUpdate(
@@ -647,6 +722,8 @@ public final class ClusterRequests {
                         clientId,
                         null,
                         null,
+                        null,
+                        null,
                         null);
             }
 
@@ -658,6 +735,8 @@ public final class ClusterRequests {
                         + ", credentials=" + credentials + ", tlsBundle=" + tlsBundle + ", clientId=" + clientId
                         + ", registryKind=" + registryKind + ", registryUrl=" + registryUrl + ", registryCredentials="
                         + (registryCredentials == null || registryCredentials.isBlank() ? "none" : SecretRedactor.MASK)
+                        + ", connectUrl=" + connectUrl + ", connectCredentials="
+                        + (connectCredentials == null || connectCredentials.isBlank() ? "none" : SecretRedactor.MASK)
                         + "]";
             }
         }

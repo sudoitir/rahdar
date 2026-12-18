@@ -21,6 +21,7 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
       "Transfers",
       "SQL Console",
       "Consumer groups",
+      "Kafka Connect",
     ],
   ],
   [
@@ -37,6 +38,7 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
     [
       "Settings",
       "ACLs",
+      "Client quotas",
       "Schemas",
     ],
   ],

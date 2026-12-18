@@ -104,7 +104,7 @@ export const notify = {
 
   /**
    * The action reached some of what it was asked to. `reached` says how far, such as "2 of 3
-   * nodes"; `next` says what is left to do.
+   * nodes" (omit it when the subject already says so: "1 of 2 tasks of orders"); `next` says what is left to do.
    */
   partial({
     action,
@@ -112,11 +112,11 @@ export const notify = {
     pendingId,
     reached,
     next,
-  }: Notice & Settles & Readonly<{ reached: string; next: string }>) {
+  }: Notice & Settles & Readonly<{ reached?: string; next: string }>) {
     return show(
       { pendingId },
       {
-        title: `${action.past} ${subject} on ${reached}`,
+        title: reached ? `${action.past} ${subject} on ${reached}` : `${action.past} ${subject}`,
         message: next,
         autoClose: false,
         role: ASSERTIVE,

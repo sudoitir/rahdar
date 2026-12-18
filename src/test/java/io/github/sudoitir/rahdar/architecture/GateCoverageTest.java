@@ -100,6 +100,15 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "feature.plugins.web.PluginAdminController.upload",
                     "stores a pending upload; plugin.activate-upload installs it"),
             Map.entry(
+                    "system.kafka.web.KafkaConnectController.previewCreate",
+                    "a preview changes nothing; the connector create runs it"),
+            Map.entry(
+                    "system.kafka.web.KafkaConnectController.previewUpdate",
+                    "a preview changes nothing; the connector update runs it"),
+            Map.entry(
+                    "system.kafka.web.KafkaConnectController.previewAction",
+                    "a preview changes nothing; the connector delete, pause, resume or restart runs it"),
+            Map.entry(
                     "system.kafka.web.KafkaController.previewCreate",
                     "a preview changes nothing; topics:create runs it"),
             Map.entry(

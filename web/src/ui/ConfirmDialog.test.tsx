@@ -188,4 +188,23 @@ describe('ConfirmDialog', () => {
     rerender(<Host pending={false} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
   });
+
+  it('offers Review again beside the reason when what was reviewed changed', async () => {
+    const again = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<Host blocked="The ACLs changed after you reviewed this." reviewAgain={again} />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('The ACLs changed after you reviewed this.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review again' }));
+    expect(again).toHaveBeenCalledOnce();
+  });
+
+  it('does not invite a hold it cannot arm: a blocked hold says to review again', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Host hold blocked="The ACLs changed." reviewAgain={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    const confirm = await screen.findByRole('button', { name: 'Delete queue' });
+    expect(confirm).toHaveAccessibleDescription(/Review again to re-arm\./);
+    expect(screen.queryByText('Press and hold to confirm.')).not.toBeInTheDocument();
+  });
 });

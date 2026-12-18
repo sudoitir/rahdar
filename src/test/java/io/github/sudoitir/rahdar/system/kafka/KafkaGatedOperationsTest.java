@@ -8,17 +8,25 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
+import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.NamedPartition;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ReassignParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings.BindingParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaReviews.SchemaWriteParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.DeleteParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.GroupDeleteParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsParams;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +70,136 @@ class KafkaGatedOperationsTest {
         GroupDeleteParams params = new GroupDeleteParams(CLUSTER, "billing", "etag");
         assertThat(group.summary(params)).isEqualTo("Delete group billing on prod-eu");
         assertThat(group.display(params)).extracting(DisplayRow::label).containsExactly("Cluster", "Group");
+    }
+
+    @Test
+    void anApproverReadsWhichAclsAreAddedAndRemovedBeforeReleasingThem() {
+        KafkaAclChanges aclChanges = mock(KafkaAclChanges.class);
+        Acl added = new Acl("User:app", "*", "read", "allow", "topic", "literal", "orders");
+        Acl removed = new Acl("User:old", "*", "write", "deny", "group", "literal", "billing");
+        AclChangeParams change = new AclChangeParams(CLUSTER, List.of(added), List.of(removed), "etag");
+        AclChangeParams addOnly = new AclChangeParams(CLUSTER, List.of(added), List.of(), "etag");
+
+        GatedOperation<AclChangeParams> acls = beans.aclChange(aclChanges, clusters);
+        acls.replay(change);
+
+        assertThat(acls.summary(change)).isEqualTo("Add 1 and remove 1 ACLs on prod-eu");
+        assertThat(acls.display(change))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .contains(
+                        tuple("Cluster", "prod-eu"),
+                        tuple("Add", "[allow User:app read on topic orders]"),
+                        tuple("Remove", "[deny User:old write on group billing]"));
+        assertThat(acls.display(addOnly)).extracting(DisplayRow::to).contains("none");
+        assertThat(acls.scope(change).clusterId()).isEqualTo(CLUSTER);
+        verify(aclChanges).replay(change);
+    }
+
+    @Test
+    void anApproverReadsAQuotaChangeAndOnlyALowerOrDefaultOneIsDestructive() {
+        KafkaQuotaChanges quotaChanges = mock(KafkaQuotaChanges.class);
+        List<EntityPart> app = List.of(new EntityPart("user", "app"), new EntityPart("client-id", "loader"));
+        QuotaChangeParams lowers = new QuotaChangeParams(
+                CLUSTER,
+                app,
+                Map.of("producer_byte_rate", 524_288.0),
+                List.of(),
+                Map.of("producer_byte_rate", 1_048_576.0),
+                "e",
+                true);
+        QuotaChangeParams raises = new QuotaChangeParams(
+                CLUSTER,
+                app,
+                Map.of("producer_byte_rate", 2_097_152.0),
+                List.of("consumer_byte_rate"),
+                Map.of(),
+                "e",
+                false);
+
+        GatedOperation<QuotaChangeParams> quota = beans.quotaChange(quotaChanges, clusters);
+        quota.replay(lowers);
+
+        assertThat(quota.summary(lowers)).isEqualTo("Change client quota of user app, client-id loader on prod-eu");
+        assertThat(quota.display(lowers))
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(tuple("producer byte rate", "1 MiB/s", "512 KiB/s"));
+        assertThat(quota.display(raises))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .contains(tuple("producer byte rate", "2 MiB/s"), tuple("consumer byte rate", null));
+        assertThat(quota.traits(lowers)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(quota.traits(raises)).isEmpty();
+        assertThat(quota.scope(lowers).clusterId()).isEqualTo(CLUSTER);
+        verify(quotaChanges).replay(lowers);
+    }
+
+    @Test
+    void anApproverReadsAConnectorChangeWithoutItsSecretsAndOnlyACreateIsNotDestructive() {
+        KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
+        ConnectorChangeParams update = new ConnectorChangeParams(
+                CLUSTER,
+                "update",
+                "s3-sink",
+                Map.of("tasks.max", "4"),
+                Map.of("password", "hunter2"),
+                List.of("flush.size"),
+                Map.of("tasks.max", "1", "flush.size", "100"),
+                "e");
+        ConnectorChangeParams create = new ConnectorChangeParams(
+                CLUSTER, "create", "s3-sink", Map.of("topics", "orders"), Map.of(), List.of(), Map.of(), "e");
+
+        GatedOperation<ConnectorChangeParams> connector = beans.connectorChange(connectorChanges, clusters);
+        connector.replay(update);
+
+        assertThat(connector.summary(update)).isEqualTo("Update connector s3-sink on prod-eu");
+        assertThat(connector.display(update))
+                .extracting(DisplayRow::label, DisplayRow::from, DisplayRow::to)
+                .contains(
+                        tuple("tasks.max", "1", "4"),
+                        tuple("flush.size", "100", null),
+                        tuple("password", null, "a secret, not shown"));
+        assertThat(connector.display(update).toString()).doesNotContain("hunter2");
+        assertThat(connector.redactedPaths()).containsExactly("/secretSet");
+        assertThat(connector.traits(update)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(connector.traits(create)).isEmpty();
+        verify(connectorChanges).replay(update);
+    }
+
+    @Test
+    void anApproverReadsAConnectorControlAndOnlyARestartIsDestructive() {
+        KafkaConnectorChanges connectorChanges = mock(KafkaConnectorChanges.class);
+        ConnectorControlParams restart = new ConnectorControlParams(CLUSTER, "s3-sink", "restart", true, true, "e");
+        ConnectorControlParams pause = new ConnectorControlParams(CLUSTER, "s3-sink", "pause", false, false, "e");
+
+        GatedOperation<ConnectorControlParams> control = beans.connectorControl(connectorChanges, clusters);
+        control.replay(restart);
+
+        assertThat(control.summary(pause)).isEqualTo("Pause connector s3-sink on prod-eu");
+        assertThat(control.display(restart)).extracting(DisplayRow::to).contains("failed only");
+        assertThat(control.traits(restart)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(control.traits(pause)).isEmpty();
+        verify(connectorChanges).replay(restart);
+    }
+
+    @Test
+    void anApproverReadsATopicSettingChangeWithItsValuesMasked() {
+        KafkaTopicConfigChanges configChanges = mock(KafkaTopicConfigChanges.class);
+        ConfigChangeParams change =
+                new ConfigChangeParams(CLUSTER, "orders", Map.of("retention.ms", "60000"), List.of("segment.ms"), "e");
+        ConfigChangeParams setOnly = new ConfigChangeParams(CLUSTER, "orders", Map.of(), List.of(), "e");
+        when(configChanges.shown(change)).thenReturn("{retention.ms=60000}");
+
+        GatedOperation<ConfigChangeParams> config = beans.topicConfigChange(configChanges, clusters);
+        config.replay(change);
+
+        assertThat(config.summary(change)).isEqualTo("Change settings of topic orders on prod-eu");
+        assertThat(config.display(change))
+                .extracting(DisplayRow::label, DisplayRow::to)
+                .contains(
+                        tuple("Topic", "orders"),
+                        tuple("Set", "{retention.ms=60000}"),
+                        tuple("Remove overrides", "[segment.ms]"));
+        assertThat(config.display(setOnly)).extracting(DisplayRow::to).contains("none");
+        verify(configChanges).replay(change);
     }
 
     @Test

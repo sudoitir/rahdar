@@ -128,6 +128,8 @@ interface Problem {
   title?: string;
   detail?: string;
   permission?: string;
+  /** What the permission is needed on, such as a cluster, when the server names it. */
+  resource?: { kind: string; name: string };
   requestId?: string;
   retryAfter?: number;
   /** The server's own next step for this failure. */
@@ -152,10 +154,21 @@ function unexpected(error: unknown): Reading {
   };
 }
 
-function forbidden({ permission }: Problem): Reading {
+function resourceOf(value: unknown): { kind: string; name: string } | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { kind, name } = value as Record<string, unknown>;
+  return typeof kind === 'string' && typeof name === 'string' ? { kind, name } : undefined;
+}
+
+function cause(permission: string, resource: { kind: string; name: string } | undefined): string {
+  if (!resource) return `Your role does not include the ${permission} permission.`;
+  return `This needs ${permission} on this ${resource.kind}, which your roles do not grant.`;
+}
+
+function forbidden({ permission, resource }: Problem): Reading {
   return {
     title: 'You are not allowed to do this',
-    cause: permission ? `Your role does not include the ${permission} permission.` : 'Your role does not allow it.',
+    cause: permission ? cause(permission, resource) : 'Your role does not allow it.',
     next: permission
       ? `Ask an administrator to grant ${permission}.`
       : 'Ask an administrator to grant the permission it needs.',
@@ -311,6 +324,7 @@ function problemOf(e: Record<string, unknown>, status: number): Problem {
     detail: text(problem.detail),
     hint: text(problem.hint),
     permission: text(problem.permission),
+    resource: resourceOf(problem.resource),
     requestId: text(problem.requestId),
     retryAfter: typeof retryAfter === 'number' && retryAfter > 0 ? retryAfter : undefined,
     fields: Array.isArray(e.fieldErrors) ? (e.fieldErrors as Reading['fields']) : undefined,

@@ -42,6 +42,7 @@ export function HoldToConfirm({
   onConfirm,
   loading = false,
   disabled = false,
+  disabledHint,
   describedBy,
   tone = 'danger',
 }: Readonly<{
@@ -50,6 +51,8 @@ export function HoldToConfirm({
   onConfirm: () => void;
   loading?: boolean;
   disabled?: boolean;
+  /** What the hint says while it is disabled, in place of "Press and hold": a hold that cannot be armed must not invite one. */
+  disabledHint?: string;
   /** The id of text that says why the button is disabled, for assistive technology. */
   describedBy?: string;
   /** `danger` for an action that removes or overwrites (the default); `default` for one that does not. */
@@ -157,7 +160,7 @@ export function HoldToConfirm({
         </span>
       </button>
       <span id={hintId} className={classes.hint}>
-        {HINTS[hint]}
+        {disabled && hint === 'idle' && disabledHint !== undefined ? disabledHint : HINTS[hint]}
       </span>
       <VisuallyHidden role="status" aria-live="polite">
         {announce}

@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationDeniedException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.modelcontextprotocol.spec.McpError;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.function.Supplier;
@@ -93,6 +94,9 @@ public final class McpErrors {
                     + "). A second person must approve it in Rahdar: /approvals/" + e.heldId());
         } catch (ConflictException | OperationDeniedException | ApprovalUnavailableException e) {
             return error(e.getMessage());
+        } catch (EndpointRefusedException e) {
+            // The operator's own policy refused the address; the rule names what to change, and it is no bug.
+            return error("The address in " + e.field() + " is refused by the endpoint policy: " + e.getMessage());
         } catch (BrokerConnectionException e) {
             return error("The broker could not be reached: " + e.kind().defaultMessage()
                     + " The cluster may be down, or its management URL may be wrong.");

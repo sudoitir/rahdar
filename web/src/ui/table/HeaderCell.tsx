@@ -70,6 +70,7 @@ export function HeaderCell<T>({
       aria-description={resize ? 'Ctrl+Shift+Left or Right resizes this column.' : undefined}
       data-grid-col={grid?.col}
       data-end={spec.alignEnd || undefined}
+      data-wrap={column.wrap || undefined}
       title={column.description}
       className={[classes.cell, classes.headCell, className].filter(Boolean).join(' ')}
     >

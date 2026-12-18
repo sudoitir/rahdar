@@ -42,6 +42,8 @@ final class ClusterFeatureRoutes {
             writes("/transfers/**", TRANSFERS),
             writes("/kafka/schemas/**", KAFKA_SCHEMAS_MANAGE),
             writes("/kafka/schemas:*", KAFKA_SCHEMAS_MANAGE),
+            writes("/kafka/quotas:*", KAFKA_QUOTAS_MANAGE),
+            writes("/kafka/connect/**", KAFKA_CONNECTORS_MANAGE),
             writes("/kafka/replication:elect*", KAFKA_PREFERRED_ELECTION),
             writes("/kafka/topics/*/partitions/*:reassign*", KAFKA_REASSIGNMENT),
             writes("/kafka/reassignments:*", KAFKA_REASSIGNMENT),

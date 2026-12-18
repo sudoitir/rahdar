@@ -237,6 +237,12 @@
   font-weight: var(--as-font-weight-strong);
 }
 
+/* A column whose values wrap lets its header wrap too, so a long name is read whole in a narrow dialog. */
+.headCell[data-wrap] {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
 /* The figures' colour is for the figures: an end-aligned column's header keeps the header colour. */
 .headCell[data-end] {
   color: var(--as-table-header-text);
@@ -562,6 +568,14 @@
 .staticWrapText {
   padding-block: var(--mantine-spacing-xs);
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Wraps after a separator, never inside a name: the column is as wide as its longest name needs. */
+.staticWrapSeparators {
+  padding-block: var(--mantine-spacing-xs);
+  overflow-wrap: normal;
+  word-break: normal;
   white-space: normal;
 }
 

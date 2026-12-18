@@ -25,8 +25,33 @@ record KafkaGatedOperation<P extends Record>(
         Function<P, Effect> estimate,
         Consumer<P> replay,
         ClusterEnvironmentIndex clusters,
-        Set<String> redacted)
+        Set<String> redacted,
+        Function<P, Set<Trait>> traitsOf)
         implements GatedOperation<P> {
+
+    /** An operation that is always destructive. */
+    KafkaGatedOperation(
+            String type,
+            Class<P> paramsType,
+            Function<P, UUID> cluster,
+            Function<P, String> summary,
+            Function<P, List<DisplayRow>> display,
+            Function<P, Effect> estimate,
+            Consumer<P> replay,
+            ClusterEnvironmentIndex clusters,
+            Set<String> redacted) {
+        this(
+                type,
+                paramsType,
+                cluster,
+                summary,
+                display,
+                estimate,
+                replay,
+                clusters,
+                redacted,
+                p -> Set.of(Trait.DESTRUCTIVE));
+    }
 
     @Override
     public int version() {
@@ -35,7 +60,7 @@ record KafkaGatedOperation<P extends Record>(
 
     @Override
     public Set<Trait> traits(P params) {
-        return Set.of(Trait.DESTRUCTIVE);
+        return traitsOf.apply(params);
     }
 
     @Override

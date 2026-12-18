@@ -103,7 +103,7 @@ public class BrokerGateway implements DisposableBean {
             // options and the driver fell back to its defaults — plaintext for a SASL cluster.
             ClusterSpec spec = how.spec(id, specFor(id).nodes());
             if (existing == null || !existing.spec().equals(spec)) {
-                requireAllowedForConnection(spec);
+                requireAllowedForConnection(spec, how);
             }
             if (existing == null) {
                 ClusterConnection connection = drivers.connect(request(id, system, how, spec));
@@ -208,9 +208,10 @@ public class BrokerGateway implements DisposableBean {
      * The same check for the connection of a registered cluster: a refusal is a node that cannot be reached, with
      * the policy as its cause, so the scrapes and the health views report it the way they report any unreachable node.
      */
-    private void requireAllowedForConnection(ClusterSpec spec) {
+    private void requireAllowedForConnection(ClusterSpec spec, ConnectionOptions how) {
         try {
             requireAllowed(spec);
+            how.dialedUrls(spec).forEach(endpointPolicy::requireAtConnect);
         } catch (EndpointRefusedException e) {
             throw new BrokerConnectionException(
                     BrokerConnectionException.Kind.UNREACHABLE, "Refused by the endpoint policy: " + e.getMessage(), e);

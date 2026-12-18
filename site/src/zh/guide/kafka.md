@@ -36,9 +36,19 @@ Rahdar 描述 Kafka 的用词与其他系统一致：**topic** 是一个目的�
 
 ## ACL {#acls}
 
-**Configuration → ACLs** 列出集群的访问控制条目：principal、权限（allow 或 deny）、操作、资源类型、名称以及名称的匹配方式。如果集群没有授权器，页面会附上 broker 给出的原因，而不是显示一个空列表。
+**Configuration → ACLs** 列出集群的访问控制条目：principal、权限（allow 或 deny）、操作、资源类型、名称以及名称的匹配方式。没有授权器的集群没有 ACL 入口；集群的 Supported features 会说明这一点，并指出开启授权器的 broker 设置（`authorizer.class.name`）。
 
-可以添加条目（**Add an ACL**）和删除条目（**Remove**），然后点 **Review changes**。审查页面会显示每个受影响 principal 修改前后的有效权限，用文字说明将失去什么（例如“User:app loses READ on topic orders”），并提示 DENY 会覆盖 ALLOW。如果应用会收回权限，需要按住按钮确认，并且需要 `access-rule:write` 权限；读取需要 `access-rule:read`。
+可以添加条目（**Add an ACL**）和删除条目（**Remove**），然后点 **Review changes**。审查页面会显示每个受影响 principal 修改前后的有效权限，用文字说明将失去什么（例如“User:app loses READ on topic orders”），并提示 DENY 会覆盖 ALLOW。无论改动什么（只添加条目也一样），应用都需要按住按钮确认，审批门开启时还会被挂起等待批准。它需要 `access-rule:write` 权限，读取需要 `access-rule:read`。ACL 在批准期间又发生变化时，放行会被当作过期拒绝，不会调用任何东西。
+
+## 客户端配额 {#client-quotas}
+
+**Configuration → Client quotas** 列出限制客户端的配额：按用户、按 client id、两者组合、按 IP 地址，或各自的默认值。修改限额后点 **Review changes**：broker 会在不应用的情况下校验改动，审查页面用文字说明哪些实体的有效限额会改变。**默认值**还会覆盖没有自己配额的客户端，而集群无法列出它们，所以审查页面会这样说明，并且不给出猜测的数量。调低或删除限额，或修改默认值，都是破坏性确认。应用依据审查结果执行，审批门开启时会被挂起，审计事件记录修改前、修改后和回读的限额。读取需要 `quota:read`，修改需要 `quota:write`。
+
+## Kafka Connect {#kafka-connect}
+
+在集群的连接设置里登记 Kafka Connect 的 REST API：一个不含账号的 `http` 或 `https` 地址，以及可选的 `user:password` 凭据，凭据会被加密保存且不再显示。Rahdar 在保存时和每次请求之前都会按 endpoint 策略检查该地址。
+
+**Messaging → Kafka Connect** 列出 connector，失败的排在前面，显示类型、状态、worker、task 数量和错误的第一行。如果 endpoint 没有响应，页面会说明无法访问，并给出原因和最后一次看到的时间。可以创建 connector、修改设置、暂停、恢复、重启或删除。每个改动都先预览，secret 在所有地方都会被遮蔽，只显示为 set、changed 或 unchanged。读取需要 `connector:read`，修改需要 `connector:write`。
 
 ## 事务 {#transactions}
 
@@ -142,6 +152,10 @@ Kafka 的记录是不可变且共享的，所以无法移动、复制、重试�
 | `message:produce` | 向 topic 生产记录。 |
 | `access-rule:read` | 列出 ACL。 |
 | `access-rule:write` | 添加和删除 ACL。 |
+| `quota:read` | 查看客户端配额。 |
+| `quota:write` | 设置和删除客户端配额。 |
+| `connector:read` | 查看 connector、task 和设置（secret 被遮蔽）。 |
+| `connector:write` | 创建、修改、暂停、恢复、重启和删除 connector。 |
 | `transaction:read` | 列出事务。 |
 | `transaction:abort` | 中止事务。 |
 

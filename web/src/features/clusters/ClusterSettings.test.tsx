@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { Notifications, notifications } from '@mantine/notifications';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_SYSTEM } from '../../test/wire.ts';
 import { ConnectionSection } from './ClusterSettings.tsx';
+import { holding } from '../../test/access.ts';
 import { holdButton } from '../../test/hold.ts';
 
 const CLUSTER = '11111111-1111-1111-1111-111111111111';
@@ -94,6 +95,8 @@ function open() {
   );
   return user;
 }
+
+beforeEach(() => server.use(holding('*')));
 
 afterEach(() => act(() => notifications.clean()));
 
