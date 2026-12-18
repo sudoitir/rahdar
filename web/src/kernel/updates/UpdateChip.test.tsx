@@ -141,8 +141,8 @@ describe('the update chip', () => {
     const calls = serve({ releases: [release('2026.12.1')] });
     renderAppAt('/page', features);
 
+    await waitFor(() => expect(calls.site).toBe(1));
     await settled();
-    expect(calls.site).toBe(1);
     expect(noChip()).not.toBeInTheDocument();
     expect(noFailedChip()).not.toBeInTheDocument();
   });
