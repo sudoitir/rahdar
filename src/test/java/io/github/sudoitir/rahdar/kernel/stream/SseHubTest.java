@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.kernel.replica.BusFrame;
 import io.github.sudoitir.rahdar.kernel.replica.BusMessage;
 import io.github.sudoitir.rahdar.kernel.replica.BusResumed;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
+import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.time.Duration;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
@@ -380,5 +382,196 @@ class SseHubTest {
                 .map(d -> String.valueOf(d.getData()))
                 .collect(Collectors.joining());
         assertThat(wire).contains("orders.in").doesNotContain("billing.in");
+    }
+
+    // Estate streams: the plugin topics of every cluster the viewer may see, and nothing else.
+
+    private static final UUID VIEWER = UUID.randomUUID();
+
+    private static RahdarPrincipal viewer() {
+        return new RahdarPrincipal(VIEWER, "viewer", Set.of(), false);
+    }
+
+    private static Subscriber estateSubscriber(SseEmitter emitter, String... topics) {
+        return new Subscriber(emitter, Set.of(topics), null, null, viewer());
+    }
+
+    /** A hub whose plugin topic is {@code notes} and whose viewer sees the clusters in {@code visible}. */
+    private SseHub estateHub(Set<UUID> visible) {
+        SseHub estateHub = new SseHub(
+                bus,
+                mapper,
+                (subscriber, clusterId, frame) ->
+                        SseHub.isControl(frame.topic()) || visible.contains(clusterId) ? frame : null,
+                new SimpleMeterRegistry(),
+                () -> Set.of("notes"));
+        doAnswer(invocation -> {
+                    estateHub.onFrame((BusFrame) invocation.getArgument(0));
+                    return null;
+                })
+                .when(bus)
+                .publish(any(BusMessage.class));
+        return estateHub;
+    }
+
+    @Test
+    void anEstateStreamReceivesAPluginTopicFromEveryClusterTheViewerMaySee() throws IOException {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        SseHub estateHub = estateHub(Set.of(first, second));
+        SseEmitter emitter = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(emitter, "notes"));
+
+        estateHub.publish(first, "notes");
+        estateHub.publish(second, "notes");
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> sent = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(emitter, timeout(2_000).times(2)).send(sent.capture());
+        String wire = sent.getAllValues().stream().map(SseHubTest::render).collect(Collectors.joining());
+        assertThat(wire).contains("event:notes").contains(first.toString()).contains(second.toString());
+    }
+
+    @Test
+    void aClusterTheViewerCannotSeeIsNeverSentToAnEstateStream() throws IOException {
+        UUID visible = UUID.randomUUID();
+        UUID hidden = UUID.randomUUID();
+        SseHub estateHub = estateHub(Set.of(visible));
+        SseEmitter emitter = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(emitter, "notes"));
+
+        estateHub.publish(hidden, "notes");
+        estateHub.publish(visible, "notes");
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> sent = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(emitter, timeout(2_000)).send(sent.capture());
+        verify(emitter, after(200).times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(render(sent.getValue())).contains(visible.toString()).doesNotContain(hidden.toString());
+    }
+
+    @Test
+    void anEstateStreamIsSentOnlyTheResourcesTheViewerMayRead() throws IOException {
+        SseHub trimming = new SseHub(
+                bus,
+                mapper,
+                (subscriber, clusterId, frame) -> {
+                    if (frame.about() == null) {
+                        return null;
+                    }
+                    List<String> kept = frame.about().queues().stream()
+                            .filter(q -> q.startsWith("orders."))
+                            .toList();
+                    return kept.isEmpty()
+                            ? null
+                            : new Subscriber.Held(
+                                    frame.clusterId(),
+                                    frame.topic(),
+                                    frame.data(),
+                                    frame.id(),
+                                    BusFrame.About.of(kept, List.of()));
+                },
+                new SimpleMeterRegistry(),
+                () -> Set.of("notes"));
+        doAnswer(invocation -> {
+                    trimming.onFrame((BusFrame) invocation.getArgument(0));
+                    return null;
+                })
+                .when(bus)
+                .publish(any(BusMessage.class));
+        UUID clusterId = UUID.randomUUID();
+        SseEmitter emitter = mock(SseEmitter.class);
+        trimming.registerEstate(estateSubscriber(emitter, "notes"));
+
+        trimming.publishAbout(clusterId, "notes", List.of("billing.in"), List.of());
+        trimming.publishAbout(clusterId, "notes", List.of("orders.in", "billing.in"), List.of());
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> sent = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(emitter, timeout(2_000)).send(sent.capture());
+        verify(emitter, after(200).times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(render(sent.getValue())).contains("orders.in").doesNotContain("billing.in");
+    }
+
+    @Test
+    void aGrantRevokedMidStreamAppliesToTheNextFrame() throws IOException {
+        UUID clusterId = UUID.randomUUID();
+        Set<UUID> mutable = ConcurrentHashMap.newKeySet();
+        mutable.add(clusterId);
+        SseHub estateHub = estateHub(mutable);
+        SseEmitter emitter = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(emitter, "notes"));
+
+        estateHub.publish(clusterId, "notes");
+        verify(emitter, timeout(2_000)).send(any(SseEmitter.SseEventBuilder.class));
+        mutable.clear();
+        estateHub.publish(clusterId, "notes");
+
+        verify(emitter, after(200).times(1)).send(any(SseEmitter.SseEventBuilder.class));
+    }
+
+    @Test
+    void aBuiltInTopicNeverReachesAnEstateStream() throws IOException {
+        UUID clusterId = UUID.randomUUID();
+        SseHub estateHub = estateHub(Set.of(clusterId));
+        SseEmitter emitter = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(emitter, "topology", "notes"));
+
+        estateHub.publish(clusterId, "topology");
+        estateHub.publish(clusterId, "notes");
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> sent = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(emitter, timeout(2_000)).send(sent.capture());
+        verify(emitter, after(200).times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(render(sent.getValue())).contains("event:notes");
+    }
+
+    @Test
+    void theHeartbeatAndEndedSessionsAndTokensWalkTheEstateStreams() throws IOException {
+        SseHub estateHub = estateHub(Set.of());
+        SseEmitter heartbeat = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(heartbeat, "notes"));
+        SseEmitter ended = mock(SseEmitter.class);
+        estateHub.registerEstate(new Subscriber(ended, Set.of("notes"), "gone", null, viewer()));
+        SseEmitter revoked = mock(SseEmitter.class);
+        estateHub.registerEstate(new Subscriber(revoked, Set.of("notes"), null, VIEWER, viewer()));
+
+        estateHub.heartbeat();
+        verify(heartbeat, timeout(2_000)).send(any(SseEmitter.SseEventBuilder.class));
+
+        estateHub.closeEndedSessions(id -> !"gone".equals(id));
+        estateHub.closeEndedTokens(id -> !VIEWER.equals(id));
+
+        verify(ended, timeout(2_000)).complete();
+        verify(revoked, timeout(2_000)).complete();
+        verify(heartbeat, after(200).never()).complete();
+        assertThat(estateHub.estateClientCount()).isEqualTo(1);
+    }
+
+    @Test
+    void aSixthEstateStreamOfOneUserEndsTheFirstWithEvicted() throws IOException {
+        SseHub estateHub = estateHub(Set.of());
+        SseEmitter oldest = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(oldest, "notes"));
+        for (int i = 0; i < UserStreamHub.MAX_STREAMS_PER_USER - 1; i++) {
+            estateHub.registerEstate(estateSubscriber(mock(SseEmitter.class), "notes"));
+        }
+        assertThat(estateHub.estateClientCount()).isEqualTo(UserStreamHub.MAX_STREAMS_PER_USER);
+
+        estateHub.registerEstate(estateSubscriber(mock(SseEmitter.class), "notes"));
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> sent = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(oldest, timeout(2_000)).send(sent.capture());
+        assertThat(render(sent.getValue())).contains("event:" + SseHub.EVICTED);
+        verify(oldest, timeout(2_000)).complete();
+        assertThat(estateHub.estateClientCount()).isEqualTo(UserStreamHub.MAX_STREAMS_PER_USER);
+    }
+
+    @Test
+    void removeEstateForgetsTheStreamAndItsUserCount() {
+        SseHub estateHub = estateHub(Set.of());
+        Subscriber s = estateSubscriber(mock(SseEmitter.class), "notes");
+        estateHub.registerEstate(s);
+
+        estateHub.removeEstate(s);
+
+        assertThat(estateHub.estateClientCount()).isZero();
     }
 }

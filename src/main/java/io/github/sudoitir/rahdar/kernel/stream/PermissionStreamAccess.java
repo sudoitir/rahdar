@@ -83,7 +83,12 @@ class PermissionStreamAccess implements StreamAccess {
                 && addresses.size() == about.addresses().size();
         return whole
                 ? frame
-                : new Subscriber.Held(frame.topic(), frame.data(), frame.id(), new BusFrame.About(queues, addresses));
+                : new Subscriber.Held(
+                        frame.clusterId(),
+                        frame.topic(),
+                        frame.data(),
+                        frame.id(),
+                        new BusFrame.About(queues, addresses));
     }
 
     private JsonNode json(Object data) {

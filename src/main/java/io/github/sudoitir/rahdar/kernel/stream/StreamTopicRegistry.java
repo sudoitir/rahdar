@@ -68,6 +68,11 @@ public class StreamTopicRegistry {
         return known.contains(topic) ? TopicDef.signal(topic) : null;
     }
 
+    /** The topics active plugins declare, which an estate stream may carry; never a built-in topic. */
+    public Set<String> pluginTopics() {
+        return pluginTopics.values().stream().flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
+    }
+
     public Set<String> defaultTopics() {
         return defaultTopics;
     }

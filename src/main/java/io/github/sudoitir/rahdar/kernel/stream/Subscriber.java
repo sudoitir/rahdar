@@ -98,13 +98,19 @@ public final class Subscriber {
     /**
      * A frame that arrived while the subscriber was buffering, or that waits to be written. A null
      * {@code data} is a signal, written as the {@code {topic,clusterId,ts}} envelope; {@code about} is what
-     * the frame concerns, null for the cluster as a whole. {@code weight} is its size for the queue's
-     * byte bound.
+     * the frame concerns, null for the cluster as a whole. {@code clusterId} is the cluster it came from,
+     * null for a control frame (ping, resync, reconnect, evicted), which is never narrowed. {@code weight} is
+     * its size for the queue's byte bound.
      */
-    public record Held(String topic, Object data, String id, BusFrame.About about, int weight) {
+    public record Held(UUID clusterId, String topic, Object data, String id, BusFrame.About about, int weight) {
+
+        /** A frame of {@code clusterId}, which an estate stream needs to say whose it is. */
+        public Held(UUID clusterId, String topic, Object data, String id, BusFrame.About about) {
+            this(clusterId, topic, data, id, about, weigh(topic, data, id, about));
+        }
 
         public Held(String topic, Object data, String id, BusFrame.About about) {
-            this(topic, data, id, about, weigh(topic, data, id, about));
+            this(null, topic, data, id, about);
         }
 
         Held(String topic, Object data, String id) {
