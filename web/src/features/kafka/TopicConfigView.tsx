@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react';
 import { Button, Stack, Text, TextInput } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
+import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { supportedFeaturesLink, useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
-import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -66,10 +69,10 @@ function draftOf(entry: ConfigEntry, edit: Edit | undefined): string {
 
 function topicColumns(
   edits: Record<string, Edit>,
-  gate: GateVerdict,
+  gate: GateVerdict | null,
   onEdit: (entry: ConfigEntry, draft: string) => void,
 ): Column<ConfigEntry>[] {
-  return [
+  const columns: Column<ConfigEntry>[] = [
     { id: 'name', header: 'Setting', accessor: (entry) => entry.name, kind: 'identifier', priority: 'essential' },
     {
       id: 'value',
@@ -96,7 +99,10 @@ function topicColumns(
       kind: 'code',
       priority: 'low',
     },
-    {
+  ];
+  // A cluster that cannot alter configuration is shown the values only.
+  if (gate) {
+    columns.push({
       id: 'edit',
       header: 'Change',
       accessor: () => '',
@@ -120,8 +126,9 @@ function topicColumns(
         ),
       kind: 'status',
       priority: 'essential',
-    },
-  ];
+    });
+  }
+  return columns;
 }
 
 /** How many edits are waiting, for the toolbar. */
@@ -159,13 +166,20 @@ export function TopicConfigView() {
   const apply = useApplyTopicConfig(clusterId, topic);
   const { can, loading } = useCan();
   const readOnlyReason = config.data?.readOnlyReason ?? null;
-  const gate = useMemo<GateVerdict>(
-    () =>
-      readOnlyReason
-        ? { kind: 'blocked', reason: readOnlyReason }
-        : permissionGate(can('destination:update', clusterId), 'Change topic configuration', { loading }),
-    [readOnlyReason, can, clusterId, loading],
-  );
+  const manage = useClusterFeature(clusterId, FEATURE.kafkaConfigManage);
+  const { known, visible, uncertain } = manage;
+  // A cluster that cannot alter configuration does not offer the controls; a missing permission leaves them disabled.
+  const gate = useMemo<GateVerdict | null>(() => {
+    const verdict = featureGate(
+      { known, visible, uncertain },
+      can('destination:update', clusterId),
+      'Change topic configuration',
+      {
+        loading,
+      },
+    );
+    return verdict && readOnlyReason ? { kind: 'blocked', reason: readOnlyReason } : verdict;
+  }, [readOnlyReason, can, clusterId, loading, known, visible, uncertain]);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [editing, setEditing] = useState<ConfigEntry | null>(null);
   const [draft, setDraft] = useState('');
@@ -223,7 +237,20 @@ export function TopicConfigView() {
             All destinations
           </Link>
         }
-        description="Each setting with the value in force and where it comes from. Change as many as you need, then review them together."
+        description={
+          gate === null ? (
+            <>
+              Each setting with the value in force and where it comes from. Changing configuration is not available on
+              this cluster;{' '}
+              <Link to={supportedFeaturesLink(clusterId, FEATURE.kafkaConfigManage)} className={linkClasses.link}>
+                Supported features
+              </Link>{' '}
+              says why.
+            </>
+          ) : (
+            'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+          )
+        }
       />
       {readOnlyReason ? (
         <Notice tone="warning" title="Read-only configuration">
@@ -235,22 +262,24 @@ export function TopicConfigView() {
           Kafka manages this topic itself; changing its settings can affect the whole cluster.
         </Notice>
       ) : null}
-      <Toolbar
-        label="Pending changes"
-        end={
-          <>
-            <Text size="xs" c="dimmed" role="status">
-              {pendingWords(pending)}
-            </Text>
-            <Button size="xs" variant="subtle" disabled={pending === 0} onClick={() => setEdits({})}>
-              Discard
-            </Button>
-            <Button size="xs" disabled={pending === 0} loading={preview.isPending} onClick={review}>
-              Review changes
-            </Button>
-          </>
-        }
-      />
+      {gate ? (
+        <Toolbar
+          label="Pending changes"
+          end={
+            <>
+              <Text size="xs" c="dimmed" role="status">
+                {pendingWords(pending)}
+              </Text>
+              <Button size="xs" variant="subtle" disabled={pending === 0} onClick={() => setEdits({})}>
+                Discard
+              </Button>
+              <Button size="xs" disabled={pending === 0} loading={preview.isPending} onClick={review}>
+                Review changes
+              </Button>
+            </>
+          }
+        />
+      ) : null}
       <DataTable
         label="Topic configuration"
         storageKey="kafka.topic-config"

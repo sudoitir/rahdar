@@ -6129,6 +6129,8 @@ export interface components {
             remedy?: components["schemas"]["AccessRemedy"] | null;
             /** @description False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable. */
             applicable: boolean;
+            /** @description Why it is unavailable, when the driver says: version, mode or configuration. */
+            cause?: string | null;
         };
         AccessRemedy: {
             text: string;
@@ -6246,6 +6248,8 @@ export interface components {
             /** @description Such as application/xml or text/plain. */
             mediaType?: string | null;
             targetVersion?: string | null;
+            /** @description Why the feature is missing, when the driver says: version, mode or configuration. */
+            cause?: string | null;
         };
         NodeReach: {
             id: string;
@@ -6354,6 +6358,8 @@ export interface components {
             pending: boolean;
             /** @description Hosts, releases and configuration snippets are withheld from this caller. */
             redacted: boolean;
+            /** @description The cluster's metadata mode, KRaft or ZooKeeper, when it can be read; null when it is not known. */
+            mode?: string | null;
             entries: components["schemas"]["FeatureEntryView"][];
         };
         CredentialRejectionView: {

@@ -1,0 +1,34 @@
+# Rahdar — QA overlay: a Kafka 2.1 cluster (Confluent Platform 5.1, ZooKeeper mode) beside the dev stack, for the
+# screens that show only what an old cluster serves.
+#
+#   QA_KAFKA21=1 just qa-up <name> <port>        (qa-up adds this file and runs scripts/qa-seed-kafka21.sh)
+#
+# Rahdar reaches it through its broker alone, as kafka-21:9092. ZooKeeper is there for the broker's own sake and
+# nothing connects to it. The broker is the oldest Kafka the clients reach (KIP-896); the topics it holds are made
+# through Rahdar, because the image's own tools of that release speak to ZooKeeper to make one.
+services:
+  zookeeper-21:
+    image: confluentinc/cp-zookeeper:5.1.4
+    hostname: zookeeper-21
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+      KAFKA_HEAP_OPTS: -Xms64m -Xmx128m
+
+  kafka-21:
+    image: confluentinc/cp-kafka:5.1.4
+    hostname: kafka-21
+    depends_on:
+      - zookeeper-21
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-21:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-21:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 18

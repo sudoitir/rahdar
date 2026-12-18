@@ -50,6 +50,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.c.NodeStateRecorder` (in Clusters)
 * `i.g.s.r.p.s.StreamSignals` (in Scraping)
+* `i.g.s.r.p.c.ClusterFeatureService` (in Clusters)
 |Events listened to
 |* `i.g.s.r.k.r.ReplicaSignal` 
 |===

@@ -233,6 +233,18 @@ public class BrokerGateway implements DisposableBean {
         return Set.copyOf(clusters.keySet());
     }
 
+    /**
+     * Has the cluster's held connection read its brokers again: what they serve, and every decision taken from it. The
+     * connection and what hangs on it (its notification stream) stay; only its Admin client is replaced. Nothing happens
+     * when no connection is held.
+     */
+    public void rereadBrokers(UUID clusterId) {
+        Held held = clusters.get(clusterId);
+        if (held != null) {
+            held.connection().reconfigure(held.spec());
+        }
+    }
+
     /** Closes a cluster's connection: it was removed. */
     public void forget(UUID clusterId) {
         Held held = clusters.remove(clusterId);

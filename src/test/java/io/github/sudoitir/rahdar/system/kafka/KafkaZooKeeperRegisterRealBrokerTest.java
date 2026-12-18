@@ -23,14 +23,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * A Kafka 3.5 cluster in ZooKeeper mode is registered: its version is a lower bound with its mode, and the
  * controller quorum is unavailable with the reason, never read as healthy (ADR-0219, ADR-0215). Kafka 3.5 is the
- * Confluent Platform 7.5 release; the broker and its ZooKeeper are started by {@link ZooKeeperCluster}.
+ * Confluent Platform 7.5 release; the broker and its ZooKeeper are started by {@link PreKRaftCluster}.
  */
 @ExtendWith(AdminAuthenticationExtension.class)
 class KafkaZooKeeperRegisterRealBrokerTest extends PostgresIntegrationTest {
 
     private static final String IMAGE = System.getProperty("kafka.zookeeper.image", "confluentinc/cp-kafka:7.5.0");
 
-    private static ZooKeeperCluster kafka;
+    private static PreKRaftCluster kafka;
 
     @Autowired
     ClusterService service;
@@ -45,7 +45,7 @@ class KafkaZooKeeperRegisterRealBrokerTest extends PostgresIntegrationTest {
 
     @BeforeAll
     static void startKafka() {
-        kafka = new ZooKeeperCluster(IMAGE).start();
+        kafka = new PreKRaftCluster(IMAGE).start();
     }
 
     @AfterAll

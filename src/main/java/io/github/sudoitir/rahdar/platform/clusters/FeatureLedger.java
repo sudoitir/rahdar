@@ -42,7 +42,14 @@ public final class FeatureLedger {
     }
 
     /** What to do to turn a feature on. */
-    public record Remedy(RemedyKind kind, String text, String snippet, String mediaType, String targetVersion) {}
+    public record Remedy(
+            RemedyKind kind, String text, String snippet, String mediaType, String targetVersion, String cause) {
+
+        /** A remedy with no cause of its own. */
+        public Remedy(RemedyKind kind, String text, String snippet, String mediaType, String targetVersion) {
+            this(kind, text, snippet, mediaType, targetVersion, null);
+        }
+    }
 
     /** One node's release against a feature that needs a release. */
     public record NodeSupport(UUID nodeId, String name, String version, boolean supported, boolean unknown) {}

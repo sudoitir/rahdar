@@ -30,11 +30,15 @@ RUN mvn -q -B clean package -DskipTests
 # - resolute-security is enabled because the release pocket lacks some fixes (libbrotli1).
 # - Pebble ships outside any package and Rahdar never runs it, so it goes with its Go runtime.
 FROM eclipse-temurin:25-jre-resolute@sha256:1e7c7628a7039379d9c207e91f9532e13cfae43482c2f5c82b6efc901a0d853f AS runtime
+# The date the system packages were last upgraded. The upgrade layer is cached on its instruction and the base digest,
+# so it keeps the packages of the day it was built; changing this date rebuilds it.
+ARG PACKAGES_UPGRADED_ON=2026-12-18
 RUN groupadd -r rahdar && useradd -r -g rahdar rahdar \
     && printf '%s\n' \
         'deb http://archive.ubuntu.com/ubuntu resolute-updates main universe' \
         'deb http://security.ubuntu.com/ubuntu resolute-security main universe' \
         > /etc/apt/sources.list.d/rahdar-security.list \
+    && echo "System packages upgraded on ${PACKAGES_UPGRADED_ON}" \
     && apt-get update \
     && apt-get install -y --only-upgrade --no-install-recommends -o Acquire::Retries=0 apt libapt-pkg7.0 \
     && apt-get upgrade -y --no-install-recommends -o Acquire::Retries=0 \

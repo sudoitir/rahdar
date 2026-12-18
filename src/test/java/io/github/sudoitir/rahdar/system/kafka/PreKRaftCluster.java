@@ -5,15 +5,18 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 
-/** One Confluent Platform broker and its ZooKeeper, of the Confluent release {@code image} names. */
-final class ZooKeeperCluster implements AutoCloseable {
+/**
+ * One Confluent Platform broker of a release that keeps its metadata in ZooKeeper, with the ZooKeeper container the
+ * broker itself needs. Tests reach the cluster through its brokers alone; nothing here connects to ZooKeeper.
+ */
+final class PreKRaftCluster implements AutoCloseable {
 
     private final Network network = Network.newNetwork();
     private final GenericContainer<?> zookeeper;
     private final ZooKeeperKafkaBroker broker;
 
     /** @param image a {@code confluentinc/cp-kafka} image; its ZooKeeper is the {@code cp-zookeeper} of the same tag */
-    ZooKeeperCluster(String image) {
+    PreKRaftCluster(String image) {
         zookeeper = new GenericContainer<>(image.replace("cp-kafka", "cp-zookeeper"))
                 .withNetwork(network)
                 .withNetworkAliases("zookeeper")
@@ -30,7 +33,7 @@ final class ZooKeeperCluster implements AutoCloseable {
                 .withNetworkAliases("kafka-1");
     }
 
-    ZooKeeperCluster start() {
+    PreKRaftCluster start() {
         zookeeper.start();
         broker.start();
         return this;

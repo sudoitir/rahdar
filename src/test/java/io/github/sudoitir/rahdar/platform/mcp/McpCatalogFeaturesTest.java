@@ -35,6 +35,7 @@ class McpCatalogFeaturesTest {
                         false,
                         false,
                         false,
+                        null,
                         List.of(
                                 new FeatureEntryView(
                                         "kafka.schemas",
@@ -48,6 +49,7 @@ class McpCatalogFeaturesTest {
                                                 "Set the registry URL.",
                                                 "schema.registry.url=...",
                                                 "text/plain",
+                                                null,
                                                 null),
                                         List.of()),
                                 new FeatureEntryView(

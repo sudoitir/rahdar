@@ -39,7 +39,7 @@ features:
 
 ## 四个系统，各用各的话说
 
-- **Apache Kafka®** 2.8 及以上，KRaft 与 ZooKeeper 模式。逐分区的消费者组与延迟、带预览的偏移量重置、注明每个值来源的主题配置、ACL、事务、按机架划分的 Broker。见 [Kafka 指南](/zh/guide/kafka)与[支持的 Broker 版本](/zh/guide/supported-versions)。
+- **Apache Kafka®** 2.1 及以上，KRaft 与 ZooKeeper 模式。逐分区的消费者组与延迟、带预览的偏移量重置、注明每个值来源的主题配置、ACL、事务、按机架划分的 Broker。见 [Kafka 指南](/zh/guide/kafka)与[支持的 Broker 版本](/zh/guide/supported-versions)。
 - **RabbitMQ** 3.13 及以上，已测试 4.x。带告警与分区的节点、虚拟主机、绑定、列出所匹配队列的策略、Shovel 与 Federation、经典队列、仲裁队列与流队列。见 [RabbitMQ 指南](/zh/guide/rabbitmq)。
 - **Apache ActiveMQ® Classic** 5.18 及以上，已测试 6.x。单个 Broker 或共享存储主备对、目的地、消息、死信、存储与内存告警，以及把积压迁到 Artemis。见 [ActiveMQ Classic 指南](/zh/guide/activemq)。
 - **Apache ActiveMQ® Artemis** 2.33.0 及以上。主备对、Flow、SQL 控制台、请求-应答追踪、逐节点显示漂移的 Broker 配置、配置检查。

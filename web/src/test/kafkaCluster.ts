@@ -5,8 +5,11 @@ import { paged } from '../kernel/api/paging.ts';
 import { server } from './setup.ts';
 import { KAFKA_KINDS, KAFKA_SYSTEM } from './wire.ts';
 
-/** The shell around a Kafka cluster `k1`: who is signed in, the cluster, and what the shell asks for. */
-export function mockKafkaCluster(permissions: string[] = ['*']) {
+/**
+ * The shell around a Kafka cluster `k1`: who is signed in, the cluster, and what the shell asks for. `features` names the
+ * ledger entries a test is about; a feature it does not name makes no claim, so a screen offers it.
+ */
+export function mockKafkaCluster(permissions: string[] = ['*'], features: Parameters<typeof ledger>[0] = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
       HttpResponse.json({
@@ -43,7 +46,7 @@ export function mockKafkaCluster(permissions: string[] = ['*']) {
         kinds: KAFKA_KINDS,
         views: ['dead-letters', 'transfers'],
         topology: { clusterId: 'k1', nodes: [] },
-        features: ledger({}, {}, 'kafka'),
+        features: ledger(features, {}, 'kafka'),
         health: {
           clusterId: 'k1',
           level: 'OK',

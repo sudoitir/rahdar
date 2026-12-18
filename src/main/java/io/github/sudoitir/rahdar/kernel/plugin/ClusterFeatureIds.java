@@ -64,6 +64,9 @@ public final class ClusterFeatureIds {
     public static final String ARTEMIS_SLOW_CONSUMER_DETECTION = "artemis.slow-consumer-detection";
     public static final String KAFKA_REASSIGNMENT = "kafka.reassignment";
     public static final String KAFKA_PREFERRED_ELECTION = "kafka.preferred-election";
+    public static final String KAFKA_QUORUM = "kafka.quorum";
+    public static final String KAFKA_CONFIG_MANAGE = "kafka.config.manage";
+    public static final String KAFKA_GROUPS_DELETE = "kafka.groups.delete";
     public static final String KAFKA_SHARE_GROUPS = "kafka.share-groups";
     public static final String KAFKA_STREAMS_GROUPS = "kafka.streams-groups";
     public static final String KAFKA_CONSUMER_PROTOCOL_GROUPS = "kafka.consumer-protocol-groups";
