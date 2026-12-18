@@ -1,0 +1,35 @@
+## Why
+
+Rahdar supports Kafka 2.1 and later, and a feature exists only on some releases. The OpenBroker driver (0.21.0) now
+assesses what every broker of a cluster serves, from the APIs the brokers answer, and says which release, mode or
+setting would provide what is missing. Rahdar still names one Kafka release in its own code (client quotas, 2.6), does
+not declare the features the driver now assesses (broker configuration writes, offset deletion, member removal), and
+never reads the brokers again after the first probe, so a cluster upgraded in place keeps its old answer. An operator of an
+older cluster should see an honest, smaller console, and an upgraded one should light up by itself.
+
+## What Changes
+
+- **Kafka features come from the driver's assessment alone.** The one release Rahdar named (client quotas) is
+  removed; the web code holds no version. The ledger says why a feature is missing: a release to reach, a mode, or a
+  setting.
+- **New ledger features**: Change broker configuration, Delete group offsets and Remove group members. Each control,
+  route and MCP tool that needs them is hidden or refused (409) when a cluster lacks them; background readers do not call
+  an API a cluster lacks.
+- **Cause and mode.** A ledger entry carries its cause (version, mode, configuration), and the features view states the
+  cluster's metadata mode (KRaft, ZooKeeper, unknown). Supported features words both.
+- **An upgraded cluster lights up without being registered again.** While a feature is missing for a version, the
+  owning replica refreshes what the brokers serve, at most every ten minutes, by rebuilding the cluster's connection.
+- **No ZooKeeper anywhere in Rahdar**, shown by a test: no dependency, no registration field. A ZooKeeper-mode cluster
+  registers through its brokers and states its mode. Tests that start a ZooKeeper-mode cluster are named for what they
+  prove and reach it through the Admin API only.
+- **Real-broker legs** for Kafka 2.1 and 2.8 (ZooKeeper mode) and for 3.9 and the newest (KRaft); the pre-KRaft legs run
+  once on each pull request.
+- Raises OpenBroker to 0.21.0.
+
+## Impact
+
+- Backend: `system/kafka` (module declaration, background readers), `platform/clusters` (ledger view, connection
+  refresh), `platform/broker` (gateway). Web: Supported features, registration preview, the gated controls.
+- API: `GET /clusters/{id}/features` gains `mode` and an entry `cause` (additive). No database change.
+- CI: the Kafka shard pins the pre-KRaft tests to one matrix entry.
+- ADR-0267; amends ADR-0258.
