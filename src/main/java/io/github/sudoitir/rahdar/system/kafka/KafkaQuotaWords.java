@@ -44,7 +44,7 @@ final class KafkaQuotaWords {
 
     private static String number(double value) {
         if (value == Math.rint(value)) {
-            return new BigDecimal(value).toBigInteger().toString();
+            return BigDecimal.valueOf(value).toBigInteger().toString();
         }
         String text = String.format(Locale.ROOT, "%.2f", value);
         int end = text.length();

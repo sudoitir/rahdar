@@ -228,7 +228,7 @@ public class KafkaQuotas {
         for (Map.Entry<String, Double> n : numbers.entrySet()) {
             said = said.replace(n.getKey() + ": ", "")
                     .replace(
-                            new BigDecimal(n.getValue()).toBigInteger() + " bytes per second",
+                            BigDecimal.valueOf(n.getValue()).toBigInteger() + " bytes per second",
                             KafkaQuotaWords.value(n.getKey(), n.getValue()))
                     .replace("the broker refused " + KafkaQuotaWords.value(n.getKey(), n.getValue()) + ": ", "");
         }

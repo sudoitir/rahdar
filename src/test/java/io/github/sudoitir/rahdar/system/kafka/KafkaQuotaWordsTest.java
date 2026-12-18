@@ -23,9 +23,16 @@ class KafkaQuotaWordsTest {
     }
 
     @Test
+    void aDoubleThatHasNoExactDecimalReadsAsTheNumberItWasWrittenAs() {
+        assertThat(KafkaQuotaWords.value("controller_mutation_rate", 0.1 + 0.2)).isEqualTo("0.3/s");
+        assertThat(KafkaQuotaWords.value("connection_creation_rate", 1.0 / 3)).isEqualTo("0.33/s");
+        assertThat(KafkaQuotaWords.value("producer_byte_rate", 0.1)).isEqualTo("0.1 B/s");
+    }
+
+    @Test
     void aVeryLargeOrVeryFineValueIsFormattedWithoutBlowingUp() {
         assertThat(KafkaQuotaWords.value("controller_mutation_rate", 1e30))
-                .isEqualTo("1000000000000000019884624838656/s");
+                .isEqualTo("1000000000000000000000000000000/s");
         assertThat(KafkaQuotaWords.value("controller_mutation_rate", 123456789012345.5))
                 .isEqualTo("123456789012345.5/s");
         assertThat(KafkaQuotaWords.value("controller_mutation_rate", 1.0000001)).isEqualTo("1/s");
