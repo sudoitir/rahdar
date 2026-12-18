@@ -169,6 +169,11 @@
   min-inline-size: 0;
 }
 
+/* A link said elsewhere is its glyph alone: centred between the two tiles, as the joint of the pair. */
+.pairLink > li:has([data-quiet]) {
+  justify-content: center;
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;

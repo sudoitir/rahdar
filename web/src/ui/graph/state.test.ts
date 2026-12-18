@@ -25,7 +25,7 @@ describe('countWords', () => {
 
   it('lists each state that is present, in a fixed order', () => {
     expect(countWords(countsOf([...nodes(18, 'ok'), ...nodes(1, 'danger'), ...nodes(1, 'warn')]))).toBe(
-      '18 serving, 1 behind, 1 down',
+      '18 serving, 1 out of sync, 1 down',
     );
   });
 });

@@ -36,6 +36,7 @@ export function LinkEntry({
       data-tone={tone}
       data-broken={broken || undefined}
       data-one-line={oneLine || undefined}
+      data-quiet={quiet || undefined}
     >
       <ToneGlyph tone={tone} scale="sm" />
       {quiet ? (
