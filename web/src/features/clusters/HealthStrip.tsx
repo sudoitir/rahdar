@@ -18,7 +18,7 @@ export function HealthStrip({ strip }: Readonly<{ strip: TopologyGraph['strip'] 
   return (
     <section className={classes.strip} aria-label="Cluster health">
       <StatusBadge tone={toneBadge(strip.tone)}>{toneWords(strip.tone)}</StatusBadge>
-      <span className={classes.answered} data-short={short || undefined}>
+      <span className={classes.answered} data-short={short || undefined} data-tone={strip.tone}>
         {strip.answered} of {strip.total} {strip.total === 1 ? 'node' : 'nodes'} answered
       </span>
       <ul className={classes.items}>

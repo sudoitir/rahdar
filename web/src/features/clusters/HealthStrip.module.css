@@ -38,9 +38,21 @@
 }
 
 /* Colour is the redundant emphasis, and only where a figure is wrong; the words and the figure carry the meaning. */
-.item[data-tone='danger'] .value,
-.answered[data-short] {
+.item[data-tone='danger'] .value {
   color: var(--as-danger);
+}
+
+/* A short count takes the verdict's colour beside it, so the strip has one colour: red only when it is critical. */
+.answered[data-short] {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.answered[data-short][data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+.answered[data-short][data-tone='warn'] {
+  color: var(--as-warning);
 }
 
 .item[data-tone='warn'] .value {
