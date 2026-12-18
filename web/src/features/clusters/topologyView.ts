@@ -434,14 +434,27 @@ export const partialRead = (graph: TopologyGraph): boolean =>
  * otherwise, with the reason the system gave. Derived here from the nodes, so the list never says "nothing" while a
  * tile says down; the server's words are not changed.
  */
+/**
+ * Whether a server attention row (its id) is about the node (its id). Most systems use the node's own id; Kafka names
+ * a row `broker:3` or `controller:3` for the node `kafka:broker:3`, `kafka:controller:3` or `kafka:broker+controller:3`,
+ * so the kind in the row must be one of the node's kinds and the native ids must be equal.
+ */
+function isSameNode(rowId: string, nodeId: string): boolean {
+  const [rowKind, ...rowNative] = rowId.split(':');
+  const [, nodeKinds, ...nodeNative] = nodeId.split(':');
+  if (!nodeKinds || rowNative.length === 0 || nodeNative.length === 0) return false;
+  return rowNative.join(':') === nodeNative.join(':') && nodeKinds.split('+').includes(rowKind);
+}
+
 export function unreadRows(graph: TopologyGraph): AttentionRow[] {
-  const named = new Set(graph.attention.map((row) => row.subject));
+  const covered = (node: GraphNode) =>
+    graph.attention.some((row) => row.id === node.id || row.subject === node.name || isSameNode(row.id, node.id));
   const noun = (n: number) =>
     graph.system === 'kafka' ? (n === 1 ? 'broker' : 'brokers') : n === 1 ? 'node' : 'nodes';
   const runs = new Map<string, { group: string; kind: 'down' | 'unknown'; nodes: GraphNode[] }>();
   for (const node of graph.nodes) {
     const kind = stateKindOf(node);
-    if (node.kind === 'external' || (kind !== 'down' && kind !== 'unknown') || named.has(node.name)) continue;
+    if (node.kind === 'external' || (kind !== 'down' && kind !== 'unknown') || covered(node)) continue;
     const group = node.groupIds[0] ?? NO_GROUP.id;
     const key = group + '|' + kind;
     const run = runs.get(key) ?? { group, kind, nodes: [] };

@@ -420,6 +420,37 @@ describe('unreadRows', () => {
     expect(unreadRows(listed)).toEqual([]);
   });
 
+  it("matches the server's Kafka rows to their nodes by id, not by name", () => {
+    const row = (id: string, subject: string) => ({ id, subject, words: 'Not reached', tone: 'warn' as const });
+    const nodes = [
+      node({ id: 'kafka:broker:3', name: '3', mark: 'down', tone: 'warn', groupIds: ['rack:a'] }),
+      node({
+        id: 'kafka:broker+controller:4',
+        name: '4',
+        kind: 'broker+controller',
+        mark: 'down',
+        tone: 'warn',
+        groupIds: ['rack:a'],
+      }),
+      node({
+        id: 'kafka:controller:5',
+        name: '5',
+        kind: 'controller',
+        mark: 'down',
+        tone: 'warn',
+        groupIds: ['quorum:q'],
+      }),
+      node({ id: 'kafka:broker:6', name: '6', mark: 'down', tone: 'warn', groupIds: ['rack:a'] }),
+    ];
+    const listed = graph({
+      system: 'kafka',
+      nodes,
+      attention: [row('broker:3', 'Broker 3'), row('broker:4', 'Broker 4'), row('controller:5', 'Node 5')],
+    });
+    // Only broker 6 has no row of its own; the server's three rows are not repeated.
+    expect(unreadRows(listed)).toEqual([expect.objectContaining({ subject: '6' })]);
+  });
+
   it('calls a read partial when fewer nodes answered than are known', () => {
     expect(partialRead(ARTEMIS_UNKNOWN_NODE)).toBe(true);
     expect(partialRead(ARTEMIS_HEALTHY)).toBe(false);
