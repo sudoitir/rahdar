@@ -33,6 +33,11 @@
   overflow-y: auto;
 }
 
+/* More of the panel is below: its foot fades, so a cut row reads as "scroll for more", not as the end. */
+.aside[data-more] {
+  mask-image: linear-gradient(to bottom, var(--as-text) calc(100% - 3rem), transparent);
+}
+
 .tableFrame {
   block-size: var(--topology-frame-block);
   min-block-size: 0;

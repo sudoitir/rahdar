@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button, SegmentedControl } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -56,18 +56,10 @@ export function TopologyView() {
   const view = search.view ?? 'graph';
   const graph = topology.data;
 
-  if (cluster.isPending) {
-    return (
-      <Page>
-        <div className={styles.frame}>
-          <TopologySkeleton />
-        </div>
-      </Page>
-    );
-  }
-
   let body;
-  if (failure instanceof ApiError && failure.status === 409) {
+  if (cluster.isPending) {
+    body = <TopologySkeleton />;
+  } else if (failure instanceof ApiError && failure.status === 409) {
     // This system has no topology source: say so with the server's reason; trying again cannot help.
     body = <ErrorState error={failure} next="This cluster's system does not provide a topology." />;
   } else if (failure) {
@@ -103,6 +95,8 @@ export function TopologyView() {
   } else {
     body = <TopologyBody clusterId={clusterId} graph={graph} search={search} setSearch={setSearch} />;
   }
+  // The switch is there only while there is something to switch: never on loading, error, refusal or empty.
+  const switchable = !cluster.isPending && !failure && graph !== undefined && graph.nodes.length > 0;
 
   return (
     <Page>
@@ -110,21 +104,58 @@ export function TopologyView() {
         title="Topology"
         description="The nodes of this cluster in their groups, how each is, and what needs attention."
         actions={
-          <SegmentedControl
-            size="xs"
-            aria-label="Show as"
-            data={[
-              { value: 'graph', label: 'Diagram' },
-              { value: 'table', label: 'Table' },
-            ]}
-            value={view}
-            onChange={(value) => setSearch({ view: value === 'table' ? 'table' : undefined })}
-          />
+          switchable ? (
+            <SegmentedControl
+              size="xs"
+              aria-label="Show as"
+              data={[
+                { value: 'graph', label: 'Diagram' },
+                { value: 'table', label: 'Table' },
+              ]}
+              value={view}
+              onChange={(value) => setSearch({ view: value === 'table' ? 'table' : undefined })}
+            />
+          ) : null
         }
       />
       <div className={styles.frame}>{body}</div>
     </Page>
   );
+}
+
+/**
+ * Scrolls the chosen node's panel into view when it is off screen (it sits below the diagram at a narrow width or high
+ * zoom), by the least that shows it, after the choice has drawn. Already in view, nothing moves. Smooth unless the
+ * operator asked for reduced motion.
+ */
+function bringIntoView(element: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    if (!element) return;
+    const r = element.getBoundingClientRect();
+    if (r.top >= 0 && r.top < window.innerHeight - 48) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    element.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  });
+}
+
+/** Whether the panel has more below what it shows, so its foot fades and says it scrolls. */
+function useScrollsBelow(ref: RefObject<HTMLElement | null>, key: unknown): boolean {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener('scroll', check);
+      observer.disconnect();
+    };
+  }, [ref, key]);
+  return more;
 }
 
 /** The strip and notices, the graph or the table beside the panel of the chosen node, and what needs attention. */
@@ -146,10 +177,13 @@ function TopologyBody({
   const node = selectedId ? graph.nodes.find((n) => n.id === selectedId) : undefined;
   const adding = addingFor ? graph.nodes.find((n) => n.id === addingFor) : undefined;
 
+  const aside = useRef<HTMLElement>(null);
   const select = (nodeId: string | null, viaKeyboard = false) => {
     setByKeyboard(viaKeyboard ? nodeId : null);
     setSearch({ node: nodeId ?? undefined });
+    if (nodeId) bringIntoView(aside.current);
   };
+  const more = useScrollsBelow(aside, selectedId);
   const close = () => {
     const id = selectedId;
     select(null);
@@ -202,7 +236,7 @@ function TopologyBody({
             />
           )}
         </div>
-        <aside className={styles.aside} aria-label="Chosen node">
+        <aside ref={aside} className={styles.aside} aria-label="Chosen node" data-more={more || undefined}>
           {panel}
         </aside>
       </div>

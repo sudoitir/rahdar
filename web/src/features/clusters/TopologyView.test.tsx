@@ -91,7 +91,7 @@ describe('TopologyView', () => {
     expect(screen.queryByText('Partial read')).toBeNull();
   });
 
-  it('shows only a loading frame until the cluster has been read, so its header pushes nothing down', async () => {
+  it('shows its header and a loading frame, and no view switch, until the cluster has been read', async () => {
     serve(ARTEMIS_HEALTHY);
     server.use(
       http.get('*/api/v1/clusters/c1', async () => {
@@ -101,8 +101,10 @@ describe('TopologyView', () => {
     );
     renderWithProviders(<TopologyView />);
     expect(screen.getByText('Loading the topology')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
+    // The header is there from the start, so nothing arrives above the frame; the switch waits for something to switch.
+    expect(screen.getByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Show as' })).toBeNull();
+    expect(await screen.findByRole('radiogroup', { name: 'Show as' })).toBeInTheDocument();
   });
 
   it('holds the place of the graph while it loads, then settles', async () => {
@@ -128,6 +130,8 @@ describe('TopologyView', () => {
     expect(screen.getByText("This cluster's system does not provide a topology.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Cluster topology' })).toBeNull();
+    // Nothing to switch between: the Diagram and Table switch is not offered.
+    expect(screen.queryByRole('radiogroup', { name: 'Show as' })).toBeNull();
   });
 
   it('says no node answered, and why, with a retry that reads again, never an empty diagram', async () => {
@@ -295,7 +299,11 @@ describe('TopologyView', () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
     const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
-    expect(await within(panel).findAllByText('Not reported: Standby: not serving')).toHaveLength(3);
+    // The figures not reported for one reason are one line, not one each, and come before the node's facts.
+    expect(
+      await within(panel).findByText('Memory, Disk used and Connections: not reported. Standby: not serving'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText('Not reported: Standby: not serving')).toBeNull();
   });
 
   it('links a node to where to go next, relative to its cluster', async () => {
@@ -392,6 +400,27 @@ describe('TopologyView', () => {
       await userEvent.setup().click(await screen.findByRole('button', { name: 'Close' }));
       expect(lastSearch({ node: 'artemis:broker:a1' })).toEqual({ node: undefined });
       expect(screen.getByRole('button', { name: /^alpha\s/ })).toHaveFocus();
+    });
+
+    it("puts the focus on the group's button when Close is pressed after the chosen node's group was collapsed", async () => {
+      routerState.search = { node: 'artemis:broker:a1' };
+      serve(ARTEMIS_HEALTHY);
+      const user = userEvent.setup();
+      renderWithProviders(<TopologyView />);
+      await user.click(await screen.findByRole('button', { name: 'Collapse alpha pair' }));
+      expect(screen.queryByRole('button', { name: /^alpha\s/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('button', { name: 'Show 2 nodes in alpha pair' })).toHaveFocus();
+    });
+
+    it('reads the load first in the panel, before what the node is and where it is', async () => {
+      routerState.search = { node: 'artemis:broker:a1' };
+      serve(ARTEMIS_HEALTHY);
+      renderWithProviders(<TopologyView />);
+      const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
+      const load = within(panel).getByRole('heading', { name: 'Load' });
+      const facts = within(panel).getByText('Role');
+      expect(load.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('leaves focus where it is when a node is chosen with the pointer', async () => {
