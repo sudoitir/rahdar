@@ -16,18 +16,15 @@
   min-inline-size: 0;
 }
 
-/* Wide (a rack, a cluster): the counts close the title line, like a stat in a dashboard panel's header. */
-@container (min-width: 20rem) {
+/* Wide (a group across the row: a cluster, the quorum, the outside): the counts close the title line, like a stat in a
+   dashboard panel's header. A rack or a pair is narrower and keeps them on a line of their own, so no count is cut. */
+@container (min-width: 30rem) {
   .grid {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       'line aggregate'
       'words words';
     column-gap: var(--mantine-spacing-md);
-  }
-
-  .aggregate {
-    max-inline-size: 60cqi;
   }
 }
 

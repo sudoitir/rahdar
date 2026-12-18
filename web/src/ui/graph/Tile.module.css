@@ -22,7 +22,7 @@
     transform var(--as-duration-fast) var(--as-ease);
 }
 
-/* Press feedback: the tile answers the pointer at once. A keyboard choice has none, being too frequent to animate. */
+/* Press feedback: the tile answers a press at once, and the scale is too small to read as motion. */
 .tile:active {
   transform: scale(0.985);
 }

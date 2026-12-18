@@ -129,11 +129,12 @@ function mount(
   scheme: (typeof SCHEMES)[number],
   router = page(search),
   client = seeded(seed),
+  width = 1280,
 ) {
   return renderThemed(
     <QueryClientProvider client={client}>
       <FeatureProvider features={[]}>
-        <Frame width={contentWidth(1280)} height={1600}>
+        <Frame width={contentWidth(width)} height={1600}>
           <RouterProvider router={router} />
         </Frame>
       </FeatureProvider>
@@ -376,6 +377,27 @@ describe('Topology keyboard, in a real browser', () => {
 /** Every group keeps a place for its links once the cluster has one, so a link in trouble appearing moves nothing. */
 const IN_STEP = edge({ from: 'kafka:broker:1', to: 'kafka:broker:2', kind: 'co-replication', words: 'in sync' });
 const WITH_A_LINK: TopologyGraph = { ...KAFKA_100, edges: [IN_STEP] };
+
+describe('Topology group headers, in a real browser', () => {
+  it.each([
+    ['artemis', 1280],
+    ['dense', 1280],
+    ['dense', 1440],
+    ['dense', 1920],
+  ] as const)('cuts no count of a %s group at %i px', async (seed, width) => {
+    const client = seeded(seed);
+    mount(seed, '', 'light', page(''), client, width);
+    await screen.findByRole('group', { name: 'Cluster topology' });
+    await settled(client);
+    const groups = [...diagram()!.querySelectorAll<HTMLElement>('[data-group]')];
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      // The counts are one line closing the title or under it; either way they are whole, a fault count above all.
+      const counts = within(group).getByText(/\d+ (serving|running|down|caught up|not linked)/).parentElement!;
+      expect(counts.scrollWidth, 'counts of ' + group.dataset.group).toBeLessThanOrEqual(counts.clientWidth + 1);
+    }
+  });
+});
 
 describe('Topology does not move, in a real browser', () => {
   it('moves no tile or group when a refresh changes figures and words, turns a collapsed group troubled and lists a link in trouble', async () => {
