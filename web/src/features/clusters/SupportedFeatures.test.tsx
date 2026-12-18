@@ -225,7 +225,7 @@ describe('SupportedFeatures', () => {
         group: 'observe',
         state: 'UNAVAILABLE',
         reason: 'The cluster runs ZooKeeper.',
-        remedy: { kind: 'MODE', text: '', snippet: null, mediaType: 'text/plain' },
+        remedy: { kind: 'CONFIGURATION', text: '', snippet: null, mediaType: 'text/plain', cause: 'mode' },
       },
     });
     open();

@@ -74,7 +74,7 @@ export function RemedyBlock({
       </Text>
     );
   }
-  const text = remedy.kind === 'MODE' && remedy.text === '' ? MODE_WORDS : remedy.text;
+  const text = remedy.cause === 'mode' && remedy.text === '' ? MODE_WORDS : remedy.text;
   return (
     <Stack gap="xs" miw={0} maw="100%">
       {text ? <Text size="sm">{text}</Text> : null}

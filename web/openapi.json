@@ -42423,7 +42423,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "VERSION", "MODE", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
+            "enum" : [ "VERSION", "CONFIGURATION", "BROKER_PLUGIN", "CREDENTIALS", "PLUGIN" ]
           },
           "text" : {
             "type" : "string"
@@ -42438,6 +42438,10 @@
           },
           "targetVersion" : {
             "type" : [ "string", "null" ]
+          },
+          "cause" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the feature is missing, when the driver says: version, mode or configuration."
           }
         },
         "required" : [ "kind", "text" ]

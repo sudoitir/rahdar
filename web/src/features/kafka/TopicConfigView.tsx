@@ -5,7 +5,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
-import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
+import { supportedFeaturesLink, useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -238,9 +238,18 @@ export function TopicConfigView() {
           </Link>
         }
         description={
-          gate === null
-            ? 'Each setting with the value in force and where it comes from.'
-            : 'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+          gate === null ? (
+            <>
+              Each setting with the value in force and where it comes from. Changing configuration is not available on
+              this cluster;{' '}
+              <Link to={supportedFeaturesLink(clusterId, FEATURE.kafkaConfigManage)} className={linkClasses.link}>
+                Supported features
+              </Link>{' '}
+              says why.
+            </>
+          ) : (
+            'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+          )
         }
       />
       {readOnlyReason ? (

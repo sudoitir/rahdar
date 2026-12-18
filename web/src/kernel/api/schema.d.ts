@@ -6241,13 +6241,15 @@ export interface components {
         };
         FeatureRemedyView: {
             /** @enum {string} */
-            kind: "VERSION" | "MODE" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
+            kind: "VERSION" | "CONFIGURATION" | "BROKER_PLUGIN" | "CREDENTIALS" | "PLUGIN";
             text: string;
             /** @description A configuration fragment or command to copy. */
             snippet?: string | null;
             /** @description Such as application/xml or text/plain. */
             mediaType?: string | null;
             targetVersion?: string | null;
+            /** @description Why the feature is missing, when the driver says: version, mode or configuration. */
+            cause?: string | null;
         };
         NodeReach: {
             id: string;
