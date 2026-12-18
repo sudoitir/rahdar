@@ -38,6 +38,16 @@
   white-space: nowrap;
 }
 
+/* Term above value: one column, a small dimmed term over its value. */
+.list[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+}
+
+.list[data-stacked] > .value {
+  margin-block-end: var(--mantine-spacing-xs);
+}
+
 .term {
   color: var(--as-text-dimmed);
   overflow-wrap: anywhere;

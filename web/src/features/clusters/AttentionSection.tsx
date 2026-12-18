@@ -6,6 +6,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import type { TopologyGraph } from './api.ts';
 import { clusterTarget, toneBadge, toneWords } from './graphFacts.ts';
+import { partialRead, unreadRows } from './topologyView.ts';
 import classes from './AttentionSection.module.css';
 
 /**
@@ -14,11 +15,13 @@ import classes from './AttentionSection.module.css';
  * an empty list there is an absence, not a fact.
  */
 export function AttentionSection({ graph, clusterId }: Readonly<{ graph: TopologyGraph; clusterId: string }>) {
+  const rows = [...graph.attention, ...unreadRows(graph)];
+  const partial = partialRead(graph);
   let body;
-  if (graph.attention.length > 0) {
+  if (rows.length > 0) {
     body = (
       <ul className={classes.list}>
-        {graph.attention.map((row) => {
+        {rows.map((row) => {
           const target = row.path ? clusterTarget(clusterId, row.path) : null;
           return (
             <li key={row.id} className={classes.row}>
@@ -40,15 +43,24 @@ export function AttentionSection({ graph, clusterId }: Readonly<{ graph: Topolog
         })}
       </ul>
     );
-  } else if (graph.complete) {
+  } else if (!partial) {
     body = <Text size="sm">Nothing needs attention.</Text>;
   } else {
     body = (
       <Text size="sm">
-        Nothing reported needs attention, but the read is incomplete:{' '}
-        {graph.incompleteReason ?? 'part of the cluster could not be read'}
+        Nothing reported needs attention, but the read is incomplete, so this list may be missing what the unread part
+        would show.
       </Text>
     );
   }
-  return <Section title="Needs attention">{body}</Section>;
+  return (
+    <Section title="Needs attention">
+      {body}
+      {rows.length > 0 && partial ? (
+        <Text size="sm" c="dimmed" mt="xs">
+          The read is incomplete, so this list may be missing what the unread part would show.
+        </Text>
+      ) : null}
+    </Section>
+  );
 }

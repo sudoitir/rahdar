@@ -1,6 +1,6 @@
 # ADR-0234: One topology screen for every system, read as one neutral model
 
-- **Status**: accepted
+- **Status**: accepted; its one-canvas and drawn-edges decisions are superseded by [ADR-0268](0268-topology-is-grouped-tiles-in-document-flow.md)
 - **Date**: 2026-12-01
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: ADR-0233

@@ -15,6 +15,8 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+        # The demo overlay switches the single `kafka` off by a profile; compose.isolated-demo.yaml points Connect at kafka-1.
+        required: false
     networks:
       default:
         aliases:
@@ -25,8 +27,8 @@ services:
       - sh
       - -c
       - |
-        cat > /tmp/connect.properties <<'EOF'
-        bootstrap.servers=kafka:9092
+        cat > /tmp/connect.properties <<EOF
+        bootstrap.servers=$${CONNECT_BOOTSTRAP:-kafka:9092}
         group.id=qa-connect
         key.converter=org.apache.kafka.connect.storage.StringConverter
         value.converter=org.apache.kafka.connect.storage.StringConverter

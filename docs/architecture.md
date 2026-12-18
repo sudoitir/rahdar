@@ -188,7 +188,7 @@ it is contained at runtime instead:
                     ┌─────────────────────────────────────────────┐
   Browser           │  React 19 SPA (served from the same jar)     │
   ──────────────────┤  Mantine 9 · TanStack Router/Query/Table     │
-                    │  React Flow topology · Mantine charts        │
+                    │  React Flow diagrams · Mantine charts        │
                     │  SSE client invalidates the Query cache      │
                     └───────────────┬─────────────────────────────┘
                           REST + SSE│  same origin, /api/v1

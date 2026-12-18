@@ -248,3 +248,43 @@
 .railFrame {
   inline-size: var(--as-nav-rail-w);
 }
+
+/* The diagram parts: a row of glyphs with their words, tiles at the width of their tier, stacked headers. */
+.glyphRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+}
+
+.glyphItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.tileRow {
+  --tile-w: 13rem;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-w), 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+.tileRow[data-tier='compact'] {
+  --tile-w: 10rem;
+}
+
+.tileRow[data-tier='cell'] {
+  --tile-w: 7.5rem;
+}
+
+.headerStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  max-inline-size: 28rem;
+}
+
+.cellBox {
+  max-inline-size: 7.5rem;
+}

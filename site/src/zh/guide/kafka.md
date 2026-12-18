@@ -58,17 +58,17 @@ Rahdar 描述 Kafka 的用词与其他系统一致：**topic** 是一个目的�
 
 ## 拓扑 {#topology}
 
-**Observe → Topology** 把一个 Kafka 集群画成图，同时用文字陈述同样的事实；所有系统都使用这个页面（见[拓扑](/zh/guide/index)）。一个方框是一个为客户端提供服务的 broker，按机架分组。一个方框是一个不服务客户端的 controller，位于 controller quorum 分组中；同时参与投票的 broker 在两个分组里各有一个方框。两个 broker 只要持有同一分区的副本，就有一条边相连，边上的标签是它们共有的分区数。只要这些共有副本中至少有一个不同步，边就会带警告；如果某个共有分区没有 leader，边会画成红色虚线。quorum leader 用文字标出，而不只靠颜色。超过 200 对 broker 时，只画最强的 200 条边，页面会说明有多少对没有画出来。无论如何，表格都会列出全部 broker。**Graph** 和 **Table** 的选择保存在地址中。
+**Observe → Topology** 把一个 Kafka 集群显示为若干分组的图块，同时用文字陈述同样的事实；所有系统都使用这个页面（见[拓扑](/zh/guide/index)）。一个图块是一个为客户端提供服务的 broker，按机架分组。不服务客户端的 controller 是 controller quorum 分组条中的一个图块，该分组条会写出 leader，并说明是否达到多数；同时参与投票的 broker 在两处各有一个图块。链接把两个持有同一分区副本的 broker 连起来，用文字列出，并写明它们共有的分区数；出现问题时（某个共有副本不同步，或某个共有分区没有 leader）列在持有它们的机架下面，而且始终列在所选 broker 下面。quorum leader 用文字标出，而不只靠颜色。超过 24 个 broker 时图块缩小，超过 60 个时变成单元格；在大型集群中，健康的机架默认折叠，有问题的机架展开。超过 200 对时只保留最强的 200 对，页面会说明省略了多少条链接。无论如何，表格都会列出全部 broker。**Diagram** 和 **Table** 的选择保存在地址中。
 
-图上方的健康摘要依次列出：已连上的 broker 数与已知 broker 数、controller、topic、分区、副本不足的分区、没有 leader 的分区、不由首选 leader 担任 leader 的分区，以及 controller quorum 是否达到多数。选中一个 broker，可以看到它担任 leader 的分区、持有的副本、不同步的副本、所在机架、地址、集群是否连上了它（没连上则给出原因），以及指向该 broker 配置的链接。需要关注的分区列在 **Needs attention** 下，并链接到 **Observe → Replication**。Kafka 不报告节点的内存、磁盘或文件描述符数据，所以方框展示的是集群自己能说明的内容：leader 数、持有的副本数、不同步的副本数和 quorum lag。这个页面上没有任何写操作：没有动作，也没有菜单。
+图上方的健康摘要依次列出：已连上的 broker 数与已知 broker 数、controller、topic、分区、副本不足的分区、没有 leader 的分区、不由首选 leader 担任 leader 的分区，以及 controller quorum 是否达到多数。选中一个 broker，可以看到它担任 leader 的分区、持有的副本、不同步的副本、所在机架、地址、集群是否连上了它（没连上则给出原因），以及指向该 broker 配置的链接。需要关注的分区列在 **Needs attention** 下，并链接到 **Observe → Replication**。Kafka 不报告节点的内存、磁盘或文件描述符数据，所以图块展示的是集群自己能说明的内容：leader 数、持有的副本数、不同步的副本数和 quorum lag。这个页面上没有任何写操作：没有动作，也没有菜单。
 
 集群不知道的数值显示为 **Unavailable** 并附原因，绝不显示为 0。
 
-**ZooKeeper。**broker 及其边照常绘制。quorum 部分仍保留在页面上，并说明 controller 记录在 ZooKeeper 中，无法读取，因此不会被计为健康。
+**ZooKeeper。**broker 及其链接照常显示。quorum 部分仍保留在页面上，并说明 controller 记录在 ZooKeeper 中，无法读取，因此不会被计为健康。
 
 **4.0 之前的 KRaft。**页面显示 quorum 及其 leader 和投票成员，并说明 Kafka 4.0 之前不会列出被 fence 的 broker，所以列表里没有的 broker 不能当作健康。
 
-**专用 controller。**不服务客户端的 controller 单独画成一个方框。它不计入 broker 数，也没有副本共享的边。
+**专用 controller。**不服务客户端的 controller 单独是一个图块。它不计入 broker 数，也没有副本共享的链接。
 
 **topic 多于一次读取能描述的数量。**驱动一次最多描述 2,000 个 topic。达到或超过 2,000 时，topic 数和分区数会写成**至少**这个数，需要关注的分区数也一样。页面会说明读取不完整及其原因。需要关注的 topic 名称最多列出 20 个，页面会说明有多少个名称没有列出。
 

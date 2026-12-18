@@ -1,7 +1,15 @@
-.dot {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 50%;
-  background: var(--as-alert-dot);
+.mark {
+  display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+  color: var(--as-alert-dot);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--as-font-weight-strong);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.icon {
+  inline-size: var(--as-icon-xs);
+  block-size: var(--as-icon-xs);
 }

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   beyondLimit,
   clusterTarget,
-  edgeLabel,
   measureCellWords,
   measureFraction,
   measureValueWords,
@@ -18,7 +17,6 @@ import {
   KAFKA_RACKS,
   KAFKA_TROUBLE,
   RABBIT_SPLIT,
-  edge,
   graph,
   measure,
 } from '../../test/topologyGraphs.ts';
@@ -111,28 +109,6 @@ describe('words', () => {
     expect(nodeSentence(KAFKA_TROUBLE, KAFKA_TROUBLE.nodes[2])).toBe(
       'broker-3, Broker. In Rack b. Not reached. Connection refused on broker-3:9092',
     );
-  });
-
-  it('keeps a chip short: a count for a line in step, a sign and a count for one in trouble', () => {
-    expect(
-      edgeLabel(edge({ from: 'a', to: 'b', kind: 'co-replication', words: '179 shared partitions', count: 179 })),
-    ).toBe('179');
-    expect(edgeLabel(edge({ from: 'a', to: 'b', kind: 'shovel', words: 'shovel running' }))).toBe('shovel running');
-    const warn = edgeLabel(
-      edge({
-        from: 'a',
-        to: 'b',
-        kind: 'co-replication',
-        words: '179 shared partitions, 179 with a copy out of sync',
-        tone: 'warn',
-        count: 179,
-      }),
-    );
-    expect(warn).toBe(String.fromCodePoint(0x26a0) + ' 179');
-    expect(
-      edgeLabel(edge({ from: 'a', to: 'b', kind: 'partition', words: 'partitioned', tone: 'danger', broken: true })),
-    ).toBe(String.fromCodePoint(0x2715));
-    expect(warn.length).toBeLessThan(8);
   });
 
   it("splits a path relative to the cluster into the router's address and its search", () => {

@@ -329,6 +329,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
   });
 
   try {
+    if (route.stub) await route.stub(page);
     if (state === 'loading') await answer(page, route, 'hang', clusterId, answered);
     if (state === 'error') await answer(page, route, 'error', clusterId, answered);
     if (state === 'empty') await answer(page, route, 'empty', clusterId, answered);

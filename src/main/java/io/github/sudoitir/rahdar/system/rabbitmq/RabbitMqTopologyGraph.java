@@ -73,6 +73,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
     private static final String NODE_NOT_REACHED = "Node not reached";
     private static final String BROKER_PREFIX = "rabbitmq:broker:";
     private static final String RUNNING = "running";
+    private static final int MAX_REASONS = 3;
     private static final String LINKS_UNREAD = "Links could not be read: ";
     private static final String KEY_NODE = "node";
     private static final String LABEL_NODE = "Node";
@@ -211,7 +212,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
         long running =
                 cluster.views().values().stream().filter(NodeView::running).count();
-        List<TopologyGroup> groups = groups(cluster, nodes, externalNodes, running);
+        List<TopologyGroup> groups = groups(cluster, nodes, externalNodes);
         String linkFailure = shovels.failure() != null ? shovels.failure() : federation.failure();
         Completeness completeness = completeness(cluster, (int) running, drawn, linkFailure, notes);
         List<TopologyStripItem> items = stripItems(cluster.views(), shovels, federation);
@@ -219,6 +220,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         if (linkFailure != null) {
             notes.add(LINKS_UNREAD + linkFailure);
         }
+        TopologyGraphSupport.mixedVersionsNote(nodes).ifPresent(notes::add);
         return new TopologyGraphView(
                 RabbitMqModule.SYSTEM,
                 observedAt,
@@ -229,7 +231,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
                 List.of(),
                 strip,
                 columns(),
-                groups,
+                TopologyGraphSupport.withMixedVersions(groups, nodes),
                 nodes,
                 edges,
                 drawn.omitted(),
@@ -319,25 +321,37 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     private static void addCountNote(List<String> notes, int count, String one, String many, String what) {
         if (count > 0) {
-            notes.add(count + (count == 1 ? one : many) + what + ", so no edge is drawn.");
+            notes.add(count + (count == 1 ? one : many) + what + ", so it is not listed as a link between nodes.");
         }
     }
 
+    /** What the count cannot say: which nodes are not well and how; nothing when every node is. */
+    private static String troubled(List<TopologyNode> nodes) {
+        List<String> reasons = nodes.stream()
+                .filter(n -> n.kind() != TopologyNodeKind.EXTERNAL && n.tone() != TopologyTone.OK)
+                .map(n -> n.name() + ": " + n.state())
+                .toList();
+        if (reasons.isEmpty()) {
+            return null;
+        }
+        String shown = String.join("; ", reasons.subList(0, Math.min(reasons.size(), MAX_REASONS)));
+        return reasons.size() > MAX_REASONS ? shown + " and " + (reasons.size() - MAX_REASONS) + " more" : shown;
+    }
+
     private static List<TopologyGroup> groups(
-            Cluster cluster, List<TopologyNode> nodes, List<TopologyNode> externalNodes, long running) {
+            Cluster cluster, List<TopologyNode> nodes, List<TopologyNode> externalNodes) {
         List<TopologyTone> clusterTones = nodes.stream()
                 .filter(n -> n.kind() != TopologyNodeKind.EXTERNAL)
                 .map(TopologyNode::tone)
                 .toList();
         String label = cluster.name() == null ? "RabbitMQ cluster" : "RabbitMQ cluster " + cluster.name();
-        String count = clusterTones.size() == 1 ? " node" : " nodes";
         List<TopologyGroup> groups = new ArrayList<>();
         groups.add(new TopologyGroup(
                 CLUSTER_GROUP,
                 TopologyGroupKind.CLUSTER,
                 label,
                 TopologyGraphSupport.worst(clusterTones),
-                running + " of " + clusterTones.size() + count + " running",
+                troubled(nodes),
                 null));
         if (!externalNodes.isEmpty()) {
             groups.add(new TopologyGroup(

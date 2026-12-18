@@ -1,0 +1,132 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 6.25rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.row[data-variant='panel'] {
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+  row-gap: 0.25rem;
+}
+
+/* A tile: the label and the words on one line, the bar under them across the tile. Past its limit, the words that say
+   so take the start of the bar's line, so the figure itself is never cut. */
+.row[data-variant='tile'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'label value'
+    'bar bar';
+  column-gap: var(--mantine-spacing-xs);
+  row-gap: 0.125rem;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.row[data-variant='tile'][data-over] {
+  grid-template-areas:
+    'label value'
+    'over bar';
+}
+
+.row[data-variant='tile'] .label {
+  grid-area: label;
+}
+
+.row[data-variant='tile'] .value {
+  grid-area: value;
+}
+
+.row[data-variant='tile'] .over {
+  grid-area: over;
+  line-height: var(--mantine-line-height-xs);
+}
+
+.row[data-variant='tile'] .bar {
+  grid-area: bar;
+  align-self: center;
+}
+
+/* A cell: the words, then the bar beside them. */
+.row[data-variant='cell'] {
+  display: flex;
+  gap: 0.25rem;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.row[data-variant='cell'] .label {
+  display: none;
+}
+
+.row[data-variant='cell'] .bar {
+  flex: 1 1 1rem;
+  min-inline-size: 1rem;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.row[data-variant='tile'] .value {
+  text-align: end;
+}
+
+.row[data-variant='panel'] .value {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.row[data-unreported] .value {
+  color: var(--as-text-dimmed);
+  font-style: italic;
+}
+
+/* A value past its limit is stated as it is and in words; the edge and the bar only repeat it. */
+.row[data-over] .value,
+.over {
+  font-weight: var(--as-font-weight-strong);
+  color: var(--as-danger);
+}
+
+.over {
+  white-space: nowrap;
+}
+
+.bar {
+  position: relative;
+  block-size: 0.375rem;
+  border-radius: 0.1875rem;
+  background: var(--as-border);
+  overflow: hidden;
+}
+
+.row[data-variant='panel'] .bar {
+  grid-column: 2;
+  block-size: 0.5rem;
+}
+
+.bar::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--fill, 0%);
+  background: var(--as-text-dimmed);
+}
+
+.row[data-over] .bar::after {
+  background: var(--as-danger);
+}
