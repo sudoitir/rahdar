@@ -207,8 +207,13 @@ export function groupSummary(view: GroupView, figure: ClusterFigure | null): str
   }
   // Highest first; equal levels by name, so the line does not flicker between equals on a refresh.
   loaded.sort((a, b) => b.level - a.level || compare(a.node.name, b.node.name));
+  // A figure with a scale is said as a share of it ("Memory 53%"), short enough for a pair's narrow header.
+  const figureWords = (m: Measure) => {
+    const share = measureFraction(m);
+    return share === null || m.unit === 'ratio' ? measureWords(m) : Math.round(share * 100) + '%';
+  };
   const said = (e: (typeof loaded)[number]) =>
-    nodeName(e.node) + ' · ' + e.measure.label + ' ' + measureWords(e.measure);
+    nodeName(e.node) + ' · ' + e.measure.label + ' ' + figureWords(e.measure);
   const versions = [
     ...new Set(
       view.nodes
