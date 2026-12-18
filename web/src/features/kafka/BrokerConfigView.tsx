@@ -228,7 +228,11 @@ export function BrokerConfigView() {
             Topology
           </Link>
         }
-        description="Each setting with the value in force and where it comes from. Change as many as you need, then review them together."
+        description={
+          gate === null
+            ? 'Each setting with the value in force and where it comes from.'
+            : 'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+        }
       />
       {config.data?.note ? (
         <Notice tone="info" title="Only what is set is listed">
