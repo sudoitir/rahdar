@@ -13,16 +13,40 @@
   row-gap: 0.25rem;
 }
 
-/* A tile: the label, the words and what is past the limit on one line, the bar under them across the tile. */
+/* A tile: the label and the words on one line, the bar under them across the tile. Past its limit, the words that say
+   so take the start of the bar's line, so the figure itself is never cut. */
 .row[data-variant='tile'] {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'label value'
+    'bar bar';
   column-gap: var(--mantine-spacing-xs);
   row-gap: 0.125rem;
   font-size: var(--mantine-font-size-xs);
 }
 
+.row[data-variant='tile'][data-over] {
+  grid-template-areas:
+    'label value'
+    'over bar';
+}
+
+.row[data-variant='tile'] .label {
+  grid-area: label;
+}
+
+.row[data-variant='tile'] .value {
+  grid-area: value;
+}
+
+.row[data-variant='tile'] .over {
+  grid-area: over;
+  line-height: 1;
+}
+
 .row[data-variant='tile'] .bar {
-  grid-column: 1 / -1;
+  grid-area: bar;
+  align-self: center;
 }
 
 /* A cell: the words, then the bar beside them. */
