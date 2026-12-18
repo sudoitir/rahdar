@@ -143,7 +143,7 @@ function mount(
   );
 }
 
-const ALPHA = /^alpha\s*Live, serving\s*Primary/;
+const ALPHA = /^alpha\s*Serving\s*Primary/;
 const BROKER_1 = /^broker-1\s/;
 const KAFKA_B07 = /^kafka-b07\s/;
 

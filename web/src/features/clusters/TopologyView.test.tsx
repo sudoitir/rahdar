@@ -81,7 +81,7 @@ describe('TopologyView', () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^alpha\s*Live, serving\s*Primary/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^alpha\s*Serving\s*Primary/ })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Diagram' })).toBeChecked();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
     expect(within(strip).getByText('Healthy')).toBeInTheDocument();
@@ -363,7 +363,7 @@ describe('TopologyView', () => {
       const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
       const section = await within(panel).findByRole('region', { name: 'alpha-backup' });
       await waitFor(() => expect(section).toHaveFocus());
-      expect(within(panel).getByText('Standby, in sync')).toBeInTheDocument();
+      expect(within(panel).getByText('Replicating, in sync')).toBeInTheDocument();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.getByRole('button', { name: /^alpha-backup\s/ })).toHaveFocus());
       expect(await screen.findByRole('heading', { level: 2, name: 'Node details' })).toBeInTheDocument();
@@ -431,7 +431,7 @@ describe('TopologyView', () => {
     it("states a pair's replication inside the pair, between its two tiles", async () => {
       serve(ARTEMIS_BEHIND);
       renderWithProviders(<TopologyView />);
-      const pair = await screen.findByRole('group', { name: /Node NID-A/ });
+      const pair = await screen.findByRole('group', { name: /alpha pair/ });
       expect(within(pair).getByRole('list', { name: 'Replication' })).toBeInTheDocument();
       expect(within(pair).getAllByRole('button', { name: /alpha/ }).length).toBeGreaterThan(0);
     });

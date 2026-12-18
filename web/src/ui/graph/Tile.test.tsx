@@ -11,7 +11,7 @@ const alpha = node({
   name: 'alpha',
   role: 'Primary',
   mark: 'live',
-  state: 'Live, serving',
+  state: 'Serving',
   measures: [measure({ key: 'disk', label: 'Disk used', value: 0.42, unit: 'ratio' })],
 });
 
@@ -26,7 +26,7 @@ function draw(over: Partial<Parameters<typeof Tile>[0]> = {}) {
 describe('Tile', () => {
   it('is one button that names the node, its state in words and its role', () => {
     draw();
-    expect(screen.getByRole('button', { name: /^alpha\s*Live, serving\s*Primary/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^alpha\s*Serving\s*Primary/ })).toBeInTheDocument();
   });
 
   it.each(['full', 'compact', 'cell'] as const)(
@@ -35,7 +35,7 @@ describe('Tile', () => {
       draw({ tier });
       const tile = screen.getByRole('button');
       expect(tile).toHaveTextContent('alpha');
-      expect(tile).toHaveTextContent('Live, serving');
+      expect(tile).toHaveTextContent('Serving');
       expect(tile).toHaveTextContent('Primary');
       expect(tile).toHaveAttribute('data-tier', tier);
     },

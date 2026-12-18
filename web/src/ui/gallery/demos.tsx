@@ -75,13 +75,13 @@ export type DemoSet<S extends 'ui' | 'shell'> = {
 const noop = () => undefined;
 
 const SAMPLE = [
-  graphNode({ id: 'a', name: 'alpha', role: 'Primary', mark: 'live', state: 'Live, serving' }),
+  graphNode({ id: 'a', name: 'alpha', role: 'Primary', mark: 'live', state: 'Serving' }),
   graphNode({
     id: 'b',
     name: 'alpha-backup',
     role: 'Backup',
     mark: 'standby',
-    state: 'Standby, in sync',
+    state: 'Replicating, in sync',
     measures: [],
   }),
 ];
@@ -107,7 +107,7 @@ function TileRow({ tier, chosen = false }: Readonly<{ tier: 'full' | 'compact' |
 
 const TILE_STATES = [
   graphNode({ id: 's1', name: 'kafka-a01', mark: 'live', state: 'Serving' }),
-  graphNode({ id: 's2', name: 'kafka-a02', mark: 'standby', state: 'Standby, in sync', tone: 'ok' }),
+  graphNode({ id: 's2', name: 'kafka-a02', mark: 'standby', state: 'Standby', tone: 'ok' }),
   graphNode({ id: 's3', name: 'kafka-a03', mark: 'behind', tone: 'warn', state: 'Behind by 4,210 messages' }),
   graphNode({ id: 's4', name: 'kafka-a04', mark: 'split', tone: 'danger', state: 'Live, split brain' }),
   graphNode({
@@ -168,6 +168,7 @@ function HeaderDemo({ tone, open, words }: Readonly<{ tone: Tone; open: boolean;
         open={open}
         controls={body}
         labelId={'gallery-group-' + tone + '-' + (open ? 'open' : 'closed')}
+        summary={['Busiest kafka-b07 · Disk used 67%', 'Version 3.7.0']}
         onToggle={noop}
       />
       {open ? <div id={body} /> : null}
@@ -795,7 +796,12 @@ export const UI_DEMOS = {
     tones: () => (
       <div className={classes.headerStack}>
         {(['ok', 'warn', 'danger', 'unknown'] as const).map((tone) => (
-          <HeaderDemo key={tone} tone={tone} open words={tone === 'ok' ? 'rack az-a is serving' : null} />
+          <HeaderDemo
+            key={tone}
+            tone={tone}
+            open
+            words={tone === 'ok' ? null : 'replication state unknown: kafka-b07 not reached'}
+          />
         ))}
       </div>
     ),

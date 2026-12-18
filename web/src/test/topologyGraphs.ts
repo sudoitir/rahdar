@@ -135,8 +135,8 @@ function artemisNode(id: string, name: string, over: Partial<GraphNode>): GraphN
   });
 }
 
-const PAIR_A = group({ id: 'pair:NID-A', kind: 'pair', label: 'Node NID-A', words: 'alpha is serving' });
-const PAIR_B = group({ id: 'pair:NID-B', kind: 'pair', label: 'Node NID-B', words: 'bravo is serving' });
+const PAIR_A = group({ id: 'pair:NID-A', kind: 'pair', label: 'alpha pair', words: null });
+const PAIR_B = group({ id: 'pair:NID-B', kind: 'pair', label: 'bravo pair', words: null });
 
 /** Two healthy pairs. */
 export const ARTEMIS_HEALTHY = graph({
@@ -144,13 +144,13 @@ export const ARTEMIS_HEALTHY = graph({
   columns: ARTEMIS_COLUMNS,
   groups: [PAIR_A, PAIR_B],
   nodes: [
-    artemisNode('a1', 'alpha', { role: 'Primary', mark: 'live', state: 'Live, serving' }),
-    artemisNode('a2', 'alpha-backup', { role: 'Backup', mark: 'standby', state: 'Standby, in sync' }),
-    artemisNode('b1', 'bravo', { role: 'Primary', mark: 'live', state: 'Live, serving', groupIds: ['pair:NID-B'] }),
+    artemisNode('a1', 'alpha', { role: 'Primary', mark: 'live', state: 'Serving' }),
+    artemisNode('a2', 'alpha-backup', { role: 'Backup', mark: 'standby', state: 'Replicating, in sync' }),
+    artemisNode('b1', 'bravo', { role: 'Primary', mark: 'live', state: 'Serving', groupIds: ['pair:NID-B'] }),
     artemisNode('b2', 'bravo-backup', {
       role: 'Backup',
       mark: 'standby',
-      state: 'Standby, in sync',
+      state: 'Replicating, in sync',
       groupIds: ['pair:NID-B'],
     }),
   ],
@@ -159,14 +159,14 @@ export const ARTEMIS_HEALTHY = graph({
       from: 'artemis:broker:a1',
       to: 'artemis:broker:a2',
       kind: 'replication',
-      words: 'replicating',
+      words: 'Replicating, in sync',
       directed: true,
     }),
     edge({
       from: 'artemis:broker:b1',
       to: 'artemis:broker:b2',
       kind: 'replication',
-      words: 'replicating',
+      words: 'Replicating, in sync',
       directed: true,
     }),
   ],
@@ -184,10 +184,10 @@ export const ARTEMIS_HEALTHY = graph({
 export const ARTEMIS_BEHIND = graph({
   ...ARTEMIS_HEALTHY,
   signature: 'behind',
-  groups: [{ ...PAIR_A, tone: 'warn', words: 'replication is behind' }, PAIR_B],
+  groups: [{ ...PAIR_A, tone: 'warn', words: 'alpha-backup is not caught up with alpha' }, PAIR_B],
   nodes: [
     ARTEMIS_HEALTHY.nodes[0],
-    { ...ARTEMIS_HEALTHY.nodes[1], mark: 'behind', tone: 'warn', state: 'Standby, replication behind' },
+    { ...ARTEMIS_HEALTHY.nodes[1], mark: 'behind', tone: 'warn', state: 'Not caught up' },
     ARTEMIS_HEALTHY.nodes[2],
     artemisNode('b2', 'bravo:61616', {
       role: 'Backup',
@@ -235,7 +235,7 @@ export const ARTEMIS_BEHIND = graph({
 export const ARTEMIS_SPLIT = graph({
   ...ARTEMIS_HEALTHY,
   signature: 'split',
-  groups: [{ ...PAIR_A, tone: 'danger', words: 'two nodes live in one pair' }],
+  groups: [{ ...PAIR_A, tone: 'danger', words: 'Two nodes are live in one pair: split brain' }],
   nodes: [
     artemisNode('a1', 'alpha', { role: 'Primary', mark: 'split', tone: 'danger', state: 'Live, split brain' }),
     artemisNode('a2', 'alpha-backup', { role: 'Backup', mark: 'split', tone: 'danger', state: 'Live, split brain' }),
@@ -867,7 +867,7 @@ export const ARTEMIS_24_SPLIT: TopologyGraph = (() => {
 export const ARTEMIS_UNKNOWN_NODE: TopologyGraph = graph({
   ...ARTEMIS_HEALTHY,
   signature: 'unknown-node',
-  groups: [{ ...PAIR_A, tone: 'unknown', words: 'alpha-backup has not answered yet' }, PAIR_B],
+  groups: [{ ...PAIR_A, tone: 'unknown', words: 'replication state unknown: alpha-backup not reached' }, PAIR_B],
   nodes: ARTEMIS_HEALTHY.nodes.map((n) =>
     n.id === 'artemis:broker:a2'
       ? {
@@ -881,7 +881,9 @@ export const ARTEMIS_UNKNOWN_NODE: TopologyGraph = graph({
       : n,
   ),
   edges: ARTEMIS_HEALTHY.edges.map((e) =>
-    e.from === 'artemis:broker:a1' ? { ...e, tone: 'unknown' as const, words: 'replication state not read' } : e,
+    e.from === 'artemis:broker:a1'
+      ? { ...e, tone: 'unknown' as const, words: 'Replication state unknown: alpha-backup not reached' }
+      : e,
   ),
   strip: { tone: 'unknown', answered: 3, total: 4, items: [] },
 });
