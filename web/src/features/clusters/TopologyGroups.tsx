@@ -76,7 +76,7 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
         ))}
       </li>
       {marks.length > 0 && graph.nodes.some((n) => n.endpointIds.length > 0) ? (
-        <li>a dot beside a name: an alert is firing on the node</li>
+        <li>"Alert" beside a name: an alert is firing on the node</li>
       ) : null}
       {graph.nodes.some((n) => n.kind === 'external') ? (
         <li>
