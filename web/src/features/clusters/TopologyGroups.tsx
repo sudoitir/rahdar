@@ -395,7 +395,7 @@ export function TopologyGroups({
                 {tier === 'compact'
                   ? ' its name, its state and one figure'
                   : ' its name, a word when it is not serving, and one figure'}
-                . The panel and the table carry the rest.
+                . The panel and the table carry the figures, the reasons and every node.
               </span>
               <Button size="compact-xs" variant="subtle" onClick={onShowTable}>
                 Show as table

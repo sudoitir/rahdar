@@ -460,7 +460,7 @@ describe('TopologyView', () => {
       serve(kafkaCluster(1, 30));
       renderWithProviders(<TopologyView />);
       const notice = await screen.findByText('Reduced tiles');
-      expect(notice.closest('output')).toHaveTextContent('The panel and the table carry the rest');
+      expect(notice.closest('output')).toHaveTextContent('The panel and the table carry the figures');
       expect(screen.getByRole('button', { name: 'Show as table' })).toBeInTheDocument();
     });
 
