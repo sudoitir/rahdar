@@ -192,7 +192,12 @@ The diagram SHALL draw full tiles up to 24 nodes, compact tiles from 25 to 60 an
 
 ### Requirement: A group states its health and can be collapsed
 
-Every group SHALL have a header that shows its tone as a glyph and in words, its own words (readable without hovering), and an aggregate of its nodes by state; a healthy group with no words of its own SHALL show its busiest node and its version on the line the words would take, so that line never changes height ("18 serving, 1 behind, 1 down"). On first render, a group whose tone is not ok SHALL be open, and a healthy group SHALL be open when the diagram has at most 24 nodes and collapsed otherwise. Afterwards only the operator opens or closes a group, and choosing a node opens its group.
+Every group SHALL have a header that shows its tone as a glyph and in words, its own words (readable without hovering), and an aggregate of its nodes by state ("18 serving, 1 behind, 1 down"). On first render, a group whose tone is not ok SHALL be open, and a healthy group SHALL be open when the diagram has at most 24 nodes and collapsed otherwise. Afterwards only the operator opens or closes a group, and choosing a node opens its group.
+
+#### Scenario: A healthy group has no blank line
+
+- **WHEN** a healthy group has no words of its own
+- **THEN** the line its words would take shows its busiest node and its version, at the same height as a troubled group's words, so a refresh that turns it troubled moves nothing
 
 #### Scenario: A large cluster with one bad rack
 
