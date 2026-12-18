@@ -17,17 +17,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * A Kafka 2.8 cluster (Confluent Platform 6.2) is registered: it reports no {@code metadata.version}, so the driver
- * names it from the API keys it serves, and the transaction listing it lacks is a declared capability with its
- * reason rather than a refused cluster. A cluster below 2.8 is still refused (ADR-0032); see
- * {@link KafkaBefore28RegisterRealBrokerTest}.
+ * A cluster whose brokers keep their metadata in ZooKeeper (Kafka 2.8, Confluent Platform 6.2) registers through its
+ * brokers alone, and states its mode. It reports no {@code metadata.version}, so the driver names it from the API keys
+ * it serves, and the transaction listing it lacks is a declared capability with its reason (ADR-0267).
  */
 @ExtendWith(AdminAuthenticationExtension.class)
-class Kafka28RegisterRealBrokerTest extends PostgresIntegrationTest {
+class KafkaPreKRaftRegisterRealBrokerTest extends PostgresIntegrationTest {
 
     private static final String IMAGE = System.getProperty("kafka.28.image", "confluentinc/cp-kafka:6.2.15");
 
-    private static ZooKeeperCluster kafka;
+    private static PreKRaftCluster kafka;
 
     @Autowired
     ClusterService service;
@@ -36,7 +35,7 @@ class Kafka28RegisterRealBrokerTest extends PostgresIntegrationTest {
 
     @BeforeAll
     static void startKafka() {
-        kafka = new ZooKeeperCluster(IMAGE).start();
+        kafka = new PreKRaftCluster(IMAGE).start();
     }
 
     @AfterAll
@@ -56,7 +55,7 @@ class Kafka28RegisterRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void theCheckAcceptsKafka28AndDeclaresTheTransactionListingItLacks() {
+    void aZooKeeperModeClusterRegistersThroughItsBrokersAndDeclaresTheTransactionListingItLacks() {
         ConnectionCheck check = service.checkConnection(request());
 
         assertThat(check.failure()).isNull();
