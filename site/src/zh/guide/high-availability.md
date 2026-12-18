@@ -88,17 +88,17 @@ Settings → **Rahdar health** 列出各副本、状态、最近一次心跳时�
 
 ## Topology 中的 broker 对 {#broker-pairs-in-topology}
 
-以上说的都是 Rahdar 自己的副本。对于 Rahdar 管理的 broker，**Topology** 会显示每一对的高可用状态，每种状态都用文字表达，颜色只作强调。一对 broker 共用一个 NodeID：对外服务的节点画在轴线上方，备份节点在下方。
+以上说的都是 Rahdar 自己的副本。对于 Rahdar 管理的 broker，**Topology** 会显示每一对的高可用状态，每种状态都用文字表达，颜色只作强调。一对 broker 共用一个 NodeID。页面把它显示为以主节点命名的一个分组（“alpha pair”），两个节点按固定顺序排列，复制状态用文字写在两者之间。
 
 | 页面显示 | 含义 |
 | --- | --- |
-| Live, serving | 节点有应答，并报告自己是活动节点 |
-| Backup, replicating, in sync | 备份节点正在跟随主节点 |
-| Backup, not caught up | 复制落后；此时发生故障转移可能丢消息 |
+| Serving | 节点有应答，并报告自己是活动节点 |
+| Replicating, in sync | 备份节点正在跟随主节点 |
+| Not caught up | 复制落后；此时发生故障转移可能丢消息 |
 | Standby | 被动待命，没有报告复制状态 |
-| Split brain | 同一对中有两个节点都在提供服务。这是严重告警：两个节点都画成方形标记，这一对的轴线变红 |
+| Split brain | 同一对中有两个节点都在提供服务。这是严重告警：两个图块都带有脑裂标记，分组的标题变为危险级别 |
 | Stopped | broker 没有启动 |
 | Unreachable | Rahdar 连不上它；错误信息显示在该词旁边 |
 | Not polled | 找到了该节点，但它没有管理 URL。选中它，然后使用 **Add a management URL** |
 
-选中一个节点，可以看到它的角色、所在的对、版本（如果该版本超出 Rahdar 支持或测试的范围，会有提示）、NodeID、URL、最近一次应答的时间，以及 Rahdar 是怎么发现它的。**Show as** 可以把图切换成包含相同信息的表格。超过 24 对时，图里每一对只画一个方框，按每行八个排成网格，并会标明这一点；表格始终列出每个节点。
+选中一个节点，可以看到它的角色、所在的对、版本（如果该版本超出 Rahdar 支持或测试的范围，会有提示）、NodeID、URL、最近一次应答的时间，以及 Rahdar 是怎么发现它的。**Show as** 可以把图示切换成包含相同信息的表格。超过 24 个节点时，图块会缩小，页面会标明这一点，健康的对默认折叠；表格始终列出每个节点。
