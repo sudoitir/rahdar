@@ -151,8 +151,8 @@ public final class Subscriber {
         }
     }
 
-    /** A queued signal is replaced by a newer one with the same key. */
-    private record SignalKey(String topic, BusFrame.About about) {}
+    /** A queued signal is replaced by a newer one with the same key; two clusters' signals never share one. */
+    private record SignalKey(UUID clusterId, String topic, BusFrame.About about) {}
 
     /** Marks the end of the outbound queue: the drainer completes the emitter when it reaches it. */
     private static final Held COMPLETE = new Held(null, null, null);
@@ -351,8 +351,9 @@ public final class Subscriber {
                 close(true);
                 return false;
             }
-            SignalKey key =
-                    frame.data() == null && frame.topic() != null ? new SignalKey(frame.topic(), frame.about()) : null;
+            SignalKey key = frame.data() == null && frame.topic() != null
+                    ? new SignalKey(frame.clusterId(), frame.topic(), frame.about())
+                    : null;
             Slot queued = key == null ? null : signals.get(key);
             if (queued != null) {
                 queuedBytes += frame.weight() - queued.frame.weight();

@@ -167,7 +167,7 @@ public class SseHub {
             }
         }
         subscriber.startDrain(
-                frame -> sendTo(frame.clusterId(), subscriber, frame),
+                frame -> sendTo(frame.clusterId(), subscriber, frame, true),
                 () -> complete(subscriber),
                 new Subscriber.Listener(
                         (reason, frames) -> meters.counter("rahdar.sse.dropped", "reason", reason)
@@ -292,7 +292,9 @@ public class SseHub {
 
     private void deliver(BusFrame frame) {
         Set<Subscriber> set = byCluster.get(frame.clusterId());
-        boolean toEstate = !estate.isEmpty() && pluginTopics.get().contains(frame.topic());
+        boolean toEstate = !estate.isEmpty()
+                && !isControl(frame.topic())
+                && pluginTopics.get().contains(frame.topic());
         if ((set == null || set.isEmpty()) && !toEstate) {
             return;
         }
@@ -372,13 +374,26 @@ public class SseHub {
 
     /** What goes on the wire: the event's data, or for a signal the envelope naming the resources it is about. */
     private static Object payload(UUID clusterId, Subscriber.Held frame) {
-        if (frame.data() != null) {
+        return payload(clusterId, frame, false);
+    }
+
+    /**
+     * {@link #payload(UUID, Subscriber.Held)} for an estate stream when {@code estate}: its frames come from
+     * every cluster, so a frame with data is wrapped in the envelope with the data as a member, and
+     * says which cluster it is from. A control frame has no cluster and is sent as it is.
+     */
+    private static Object payload(UUID clusterId, Subscriber.Held frame, boolean estate) {
+        boolean wrap = estate && frame.data() != null && clusterId != null && !isControl(frame.topic());
+        if (frame.data() != null && !wrap) {
             return frame.data();
         }
         Map<String, Object> envelope = new LinkedHashMap<>();
         envelope.put("topic", frame.topic());
         envelope.put("clusterId", clusterId.toString());
         envelope.put("ts", Instant.now().toEpochMilli());
+        if (wrap) {
+            envelope.put("data", frame.data());
+        }
         if (frame.about() != null) {
             if (!frame.about().queues().isEmpty()) {
                 envelope.put("subscriptions", frame.about().queues());
@@ -423,13 +438,17 @@ public class SseHub {
      * stream that cannot be written is dropped, and false stops its writer.
      */
     private boolean sendTo(UUID clusterId, Subscriber s, Subscriber.Held frame) {
+        return sendTo(clusterId, s, frame, false);
+    }
+
+    private boolean sendTo(UUID clusterId, Subscriber s, Subscriber.Held frame, boolean estateStream) {
         try {
             Subscriber.Held shown = access.narrow(s, clusterId, frame);
             if (shown == null) {
                 return true;
             }
             SseEmitter.SseEventBuilder builder =
-                    SseEmitter.event().name(shown.topic()).data(payload(clusterId, shown));
+                    SseEmitter.event().name(shown.topic()).data(payload(clusterId, shown, estateStream));
             if (shown.id() != null) {
                 builder.id(shown.id());
             }

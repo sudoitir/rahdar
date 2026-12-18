@@ -565,6 +565,58 @@ class SseHubTest {
     }
 
     @Test
+    void anEstateStreamIsSentADataFrameWrappedWithItsClusterWhileAClusterStreamGetsItBare() throws IOException {
+        UUID clusterId = UUID.randomUUID();
+        SseHub estateHub = estateHub(Set.of(clusterId));
+        SseEmitter estateEmitter = mock(SseEmitter.class);
+        SseEmitter clusterEmitter = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(estateEmitter, "notes"));
+        estateHub.register(clusterId, estateSubscriber(clusterEmitter, "notes"));
+
+        estateHub.publish(clusterId, "notes", Map.of("n", 1), null);
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> estateFrame =
+                ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(estateEmitter, timeout(2_000)).send(estateFrame.capture());
+        assertThat(render(estateFrame.getValue()))
+                .contains("event:notes")
+                .contains("clusterId=" + clusterId)
+                .contains("topic=notes")
+                .contains("data={\"n\":1}");
+        ArgumentCaptor<SseEmitter.SseEventBuilder> clusterFrame =
+                ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(clusterEmitter, timeout(2_000)).send(clusterFrame.capture());
+        assertThat(render(clusterFrame.getValue())).contains("{\"n\":1}").doesNotContain("clusterId");
+    }
+
+    @Test
+    void aControlEventNameIsNeverDeliveredToAnEstateStreamAsATopic() throws IOException {
+        UUID clusterId = UUID.randomUUID();
+        SseHub estateHub = new SseHub(
+                bus,
+                mapper,
+                (subscriber, cluster, frame) -> frame,
+                new SimpleMeterRegistry(),
+                () -> Set.of("ping", "notes"));
+        doAnswer(invocation -> {
+                    estateHub.onFrame((BusFrame) invocation.getArgument(0));
+                    return null;
+                })
+                .when(bus)
+                .publish(any(BusMessage.class));
+        SseEmitter emitter = mock(SseEmitter.class);
+        estateHub.registerEstate(estateSubscriber(emitter, "ping", "notes"));
+
+        estateHub.publish(clusterId, SseHub.PING);
+        estateHub.publish(clusterId, "notes");
+
+        ArgumentCaptor<SseEmitter.SseEventBuilder> sent = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        verify(emitter, timeout(2_000)).send(sent.capture());
+        verify(emitter, after(200).times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        assertThat(render(sent.getValue())).contains("event:notes");
+    }
+
+    @Test
     void removeEstateForgetsTheStreamAndItsUserCount() {
         SseHub estateHub = estateHub(Set.of());
         Subscriber s = estateSubscriber(mock(SseEmitter.class), "notes");

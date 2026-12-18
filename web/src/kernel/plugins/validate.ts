@@ -75,7 +75,7 @@ function namespaceProblem(id: string, feature: RahdarFeature): string | null {
 /** Why the plugin handles a stream topic it never declared, or null when it does not. */
 function topicProblem(entry: ManifestFeatureView, feature: RahdarFeature): string | null {
   const declaredTopics = new Set(entry.topics);
-  for (const topic of Object.keys(feature.streamTopics ?? {})) {
+  for (const topic of [...Object.keys(feature.streamTopics ?? {}), ...Object.keys(feature.estateStreamTopics ?? {})]) {
     if (!declaredTopics.has(topic)) return `it handles stream topic "${topic}", which it never declared`;
   }
   return null;
@@ -133,7 +133,7 @@ function checkSlots(id: string, feature: RahdarFeature): { slots: SlotContributi
  * Accepts what a plugin's bundle exported only when it keeps to its own namespace (ADR-0100):
  * the contract it was built for, its own id, routes and navigation under `p/<id>/`, slot entries
  * named `<id>.…`, only the stream topics its descriptor declared, and navigation and administration
- * groups the shell has. Its estate entries are listed under Plugins, whatever heading they name, and are gated only by
+ * groups the shell has. Its estate entries are listed under Messaging when they name it and under Plugins whatever other heading they name, and are gated only by
  * the `globalPermissions` the manifest lists. Every component it contributes to a shared screen is wrapped so a throw stays its own.
  */
 export function checkPlugin(
@@ -162,10 +162,11 @@ export function checkPlugin(
       ...feature,
       slots: checked.slots,
       nav: feature.nav?.map((nav) => (nav.Badge ? { ...nav, Badge: guarded(id, nav.Badge, true) } : nav)),
-      // A plugin's estate pages are listed under Plugins and take no letter an operator relies on (ADR-0235).
+      // A plugin's estate pages are listed under Messaging when they ask for it and under Plugins otherwise, and
+      // take no letter an operator relies on (ADR-0235).
       estateNav: feature.estateNav?.map((nav) => ({
         ...nav,
-        group: 'plugins' as const,
+        group: nav.group === 'messaging' ? ('messaging' as const) : ('plugins' as const),
         hotkey: undefined,
         ...(nav.Badge ? { Badge: guarded(id, nav.Badge, true) } : {}),
       })),

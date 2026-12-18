@@ -33,6 +33,9 @@ public class StreamTopicRegistry {
     private final Map<String, List<String>> pluginTopics = new ConcurrentHashMap<>();
     private final Map<String, List<EventReplay>> pluginReplays = new ConcurrentHashMap<>();
 
+    /** What {@link #pluginTopics()} answers, rebuilt whenever a plugin attaches or detaches, so a read costs nothing. */
+    private volatile Set<String> activePluginTopics = Set.of();
+
     private volatile Set<String> known;
     private volatile Set<String> defaultTopics;
     private volatile Map<String, EventReplay> replays;
@@ -70,7 +73,7 @@ public class StreamTopicRegistry {
 
     /** The topics active plugins declare, which an estate stream may carry; never a built-in topic. */
     public Set<String> pluginTopics() {
-        return pluginTopics.values().stream().flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
+        return activePluginTopics;
     }
 
     public Set<String> defaultTopics() {
@@ -103,6 +106,12 @@ public class StreamTopicRegistry {
                 .flatMap(List::stream)
                 .filter(r -> nextKnown.contains(r.topic()))
                 .forEach(r -> nextReplays.put(r.topic(), r));
+        // A control event name is never a topic: control frames skip the access check, so one that was also a topic
+        // would reach every estate stream unnarrowed. Plugin ids and topic namespaces already make that impossible.
+        activePluginTopics = pluginTopics.values().stream()
+                .flatMap(List::stream)
+                .filter(topic -> !SseHub.isControl(topic))
+                .collect(Collectors.toUnmodifiableSet());
         known = Set.copyOf(nextKnown);
         replays = Map.copyOf(nextReplays);
         // The default subscription (no ?topics= given) stays the built-in one on purpose: a plugin

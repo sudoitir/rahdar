@@ -121,6 +121,28 @@ describe('checkPlugin', () => {
     expect(checked.feature.slots?.['estate.settings.sections']?.[0]?.group).toBe('plugins');
   });
 
+  it('keeps a plugin estate entry under Messaging and moves one naming Overview to Plugins', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({
+        estateNav: [
+          { group: 'messaging', order: 1, label: 'Notes', icon: Panel, path: 'p/acme-notes/estate' },
+          { group: 'overview', order: 2, label: 'Summary', icon: Panel, path: 'p/acme-notes/summary' },
+        ],
+      }),
+    );
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+    expect(checked.feature.estateNav?.map((nav) => nav.group)).toEqual(['messaging', 'plugins']);
+  });
+
+  it('accepts an estate stream topic the plugin declared and refuses one it did not', () => {
+    expect(checkPlugin(entry, plugin({ estateStreamTopics: { 'acme-notes': () => {} } })).ok).toBe(true);
+
+    const checked = checkPlugin(entry, plugin({ estateStreamTopics: { topology: () => {} } }));
+    expect(checked).toEqual({ ok: false, reason: expect.stringMatching(/handles stream topic "topology"/) });
+  });
+
   it('refuses an estate entry outside its namespace', () => {
     const checked = checkPlugin(
       entry,

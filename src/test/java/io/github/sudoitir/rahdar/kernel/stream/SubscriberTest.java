@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -84,6 +85,20 @@ class SubscriberTest {
         await().atMost(Duration.ofSeconds(2)).until(() -> written.size() == 3);
         assertThat(dropped.get("coalesced")).hasValue(98);
         assertThat(dropped).doesNotContainKey("overflow");
+    }
+
+    @Test
+    void signalsOfTwoClustersAreNeverCoalescedIntoOne() throws Exception {
+        Subscriber s = subscriber();
+        drainBlocked(s);
+        s.enqueue(signal("subscriptions", "block")); // taken by the writer, which blocks on it
+        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        s.enqueue(new Held(UUID.randomUUID(), "subscriptions", null, null, null));
+        s.enqueue(new Held(UUID.randomUUID(), "subscriptions", null, null, null));
+        release.countDown();
+
+        await().atMost(Duration.ofSeconds(2)).until(() -> written.size() == 3);
+        assertThat(dropped).doesNotContainKey("coalesced");
     }
 
     @Test

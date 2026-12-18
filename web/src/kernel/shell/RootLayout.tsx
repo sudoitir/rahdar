@@ -25,6 +25,7 @@ import { UserMenu } from './UserMenu.tsx';
 import { useNavCollapsed } from './useNavCollapsed.ts';
 import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
+import { useEstateStream } from '../stream/useEstateStream.ts';
 import { useTitleParts } from './pageTitle.ts';
 import { recordLastPlace } from './lastPlace.ts';
 import { recordRecent } from './recents.ts';
@@ -33,6 +34,16 @@ import { ShortcutsHelp } from '../keyboard/ShortcutsHelp.tsx';
 import { useKeySequences } from '../keyboard/useKeySequences.ts';
 import { ICON } from '../../ui/icons.ts';
 import { PageTrail } from '../../ui/PageTrail.ts';
+
+/**
+ * Keeps the estate's one live stream open while an estate page is shown, for the plugins that listen on it. It is a
+ * component of its own so it unmounts on entering a cluster, whose layout opens its own stream: a tab then holds at
+ * most one.
+ */
+function EstateStream() {
+  useEstateStream();
+  return null;
+}
 
 const NAVBAR_ID = 'as-navbar';
 const MAIN_ID = 'as-main';
@@ -209,7 +220,10 @@ export function RootLayout() {
             {clusterId ? (
               <ClusterViewNav clusterId={clusterId} collapsed={collapsed} />
             ) : (
-              <EstateNav collapsed={collapsed} />
+              <>
+                <EstateStream />
+                <EstateNav collapsed={collapsed} />
+              </>
             )}
           </AppShell.Section>
           <AppShell.Section className={styles.navFooter} data-collapsed={collapsed || undefined}>
