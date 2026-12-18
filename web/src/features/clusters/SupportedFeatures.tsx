@@ -23,6 +23,15 @@ import classes from './SupportedFeatures.module.css';
 type Search = { filter?: string; q?: string; feature?: string };
 
 /** The cluster's metadata mode as a fact, for a Kafka cluster. */
+
+/**
+ * A remedy that names only its cause (the driver says a release is missing but not which) has nothing to show under
+ * "How to turn it on": the reason above it already says what is missing. A cause of mode is worded by the block itself.
+ */
+function givesNothingToDo(remedy: FeatureEntry['remedy'] | null | undefined, redacted: boolean): boolean {
+  return remedy != null && !redacted && remedy.kind !== 'MODE' && !remedy.text && !remedy.snippet;
+}
+
 function modeWords(mode: string | null | undefined): string {
   if (mode === 'KRaft') return 'This cluster runs in KRaft mode.';
   if (mode === 'ZooKeeper') return 'This cluster runs in ZooKeeper mode. Rahdar reaches it through its brokers only.';
@@ -87,7 +96,9 @@ function FeatureRow({
                 ))}
               </ul>
             ) : null}
-            {entry.state !== 'AVAILABLE' && entry.state !== 'NOT_APPLICABLE' ? (
+            {entry.state !== 'AVAILABLE' &&
+            entry.state !== 'NOT_APPLICABLE' &&
+            !givesNothingToDo(entry.remedy, redacted) ? (
               <>
                 <div className={classes.remedyTitle}>
                   {entry.remedy?.kind === 'MODE' ? 'What it depends on' : 'How to turn it on'}

@@ -240,4 +240,24 @@ describe('SupportedFeatures', () => {
     );
     expect(empty).toHaveLength(0);
   });
+
+  it('shows no "How to turn it on" when the driver names a missing release but gives no text', async () => {
+    const user = userEvent.setup();
+    serve({
+      'kafka.streams-groups': {
+        label: 'Streams groups',
+        group: 'messaging',
+        state: 'UNAVAILABLE',
+        reason: 'Streams groups need streams.version finalized at 1 or more.',
+        remedy: { kind: 'VERSION', text: '', snippet: null, mediaType: null },
+      },
+    });
+    open();
+
+    await user.click(await screen.findByRole('button', { name: /Streams groups/ }));
+
+    const detail = within(document.getElementById('feature-kafka.streams-groups-detail') as HTMLElement);
+    expect(detail.getByText('Streams groups need streams.version finalized at 1 or more.')).toBeInTheDocument();
+    expect(detail.queryByText('How to turn it on')).not.toBeInTheDocument();
+  });
 });
