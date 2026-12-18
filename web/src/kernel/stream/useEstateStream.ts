@@ -47,12 +47,12 @@ export function useEstateStream(): void {
   const features = useFeatures();
 
   const topicKey = [...new Set(features.flatMap((feature) => Object.keys(feature.estateStreamTopics ?? {})))]
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(',');
   const listeners = features
     .filter((feature) => Object.keys(feature.estateStreamTopics ?? {}).length > 0)
     .map((feature) => feature.id)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(',');
 
   // Read when a frame arrives rather than subscribed to, so a rebuilt feature list does not reconnect the stream.
