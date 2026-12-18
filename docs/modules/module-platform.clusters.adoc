@@ -73,6 +73,7 @@ _Others_
 * `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.p.c.ClusterDutyAcquired` 
 * `i.g.s.r.p.c.ClusterDutyReleased` 
+* `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.k.r.DrainStarted` 
 * `i.g.s.r.p.c.ClusterRegistered` 
 * `i.g.s.r.k.r.ReplicaSignal` 
