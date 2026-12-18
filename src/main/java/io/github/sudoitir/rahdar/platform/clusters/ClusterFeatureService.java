@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
@@ -48,6 +49,13 @@ public class ClusterFeatureService {
     /** How often a periodic assessment runs for a cluster. */
     static final Duration PERIOD = Duration.ofSeconds(60);
 
+    /**
+     * How long a feature that is missing for a release waits before the brokers are asked again what they serve. A broker
+     * upgraded in place is otherwise never seen again, because a connection keeps what its brokers first answered
+     * (ADR-0267).
+     */
+    static final Duration REREAD_AFTER = Duration.ofMinutes(10);
+
     /** The stream topic a viewer is told on when a cluster's ledger changes. */
     public static final String TOPIC = "features";
 
@@ -81,6 +89,7 @@ public class ClusterFeatureService {
 
     private final Map<UUID, Instant> lastRun = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, FeatureState>> held = new ConcurrentHashMap<>();
+    private final Map<UUID, Instant> lastReread = new ConcurrentHashMap<>();
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
     /** Clusters that had an event while a pass was running, so one more pass follows it. */
     private final Set<UUID> again = ConcurrentHashMap.newKeySet();
@@ -188,6 +197,9 @@ public class ClusterFeatureService {
             if (changed) {
                 hub.publish(clusterId, TOPIC);
             }
+            if (cause == Cause.PERIODIC && read.reached()) {
+                rereadWhileAReleaseIsMissing(clusterId, applied);
+            }
         } catch (RuntimeException e) {
             log.warn("The feature ledger of cluster {} could not be assessed: {}", clusterId, e.toString());
             if (store.markStale(clusterId)) {
@@ -198,6 +210,28 @@ public class ClusterFeatureService {
             if (again.remove(clusterId)) {
                 assess(clusterId, Cause.EVENT);
             }
+        }
+    }
+
+    /**
+     * While some feature is missing for a release, the brokers are asked again what they serve, at most once every
+     * {@link #REREAD_AFTER}, so that an upgrade is seen without registering the cluster again. A cluster with nothing that
+     * an upgrade could light up is never asked again, and the first sighting only starts the clock.
+     */
+    private void rereadWhileAReleaseIsMissing(UUID clusterId, List<Entry> entries) {
+        boolean missing = entries.stream()
+                .anyMatch(e -> (e.state() == FeatureState.UNAVAILABLE || e.state() == FeatureState.UNKNOWN)
+                        && e.remedy() != null
+                        && e.remedy().kind() == RemedyKind.VERSION);
+        if (!missing) {
+            lastReread.remove(clusterId);
+            return;
+        }
+        Instant now = clock.instant();
+        Instant last = lastReread.putIfAbsent(clusterId, now);
+        if (last != null && Duration.between(last, now).compareTo(REREAD_AFTER) >= 0) {
+            lastReread.put(clusterId, now);
+            facts.forgetBrokers(clusterId);
         }
     }
 
@@ -254,6 +288,7 @@ public class ClusterFeatureService {
     @EventListener
     void onDutyReleased(ClusterDutyReleased released) {
         lastRun.remove(released.clusterId());
+        lastReread.remove(released.clusterId());
         held.remove(released.clusterId());
     }
 }

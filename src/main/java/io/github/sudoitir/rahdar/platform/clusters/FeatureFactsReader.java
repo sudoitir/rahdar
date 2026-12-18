@@ -44,6 +44,16 @@ class FeatureFactsReader {
     private final TopologyDiscovery topology;
 
     /** Asks the broker. Never throws for a broker that does not answer. */
+    /**
+     * Makes the cluster's connection read its brokers again, so what they serve is not what they first answered. Only the
+     * systems whose connection keeps such an answer are affected.
+     */
+    void forgetBrokers(UUID clusterId) {
+        if (systemRegistration.handles(kinds.systemId(clusterId))) {
+            systemRegistration.forgetBrokers(clusterId);
+        }
+    }
+
     Read live(UUID clusterId) {
         String systemId = kinds.systemId(clusterId);
         List<KindView> kindViews = kinds.kindsOf(clusterId);
