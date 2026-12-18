@@ -80,13 +80,13 @@ public class AuditService {
             String reason) {
         AuditEventEntity entity =
                 entity(actor, action, new Subject(targetType, targetName, clusterId, null), params, false);
-        entity.markRefused(reason, 1);
+        entity.markRefused(SecretRedactor.redact(reason), 1);
         return insert(entity);
     }
 
     /** The request this event was opened for was refused: {@code REFUSED}, not left {@code PENDING}. */
     public void refuse(AuditEvent event, String reason) {
-        writer.refuse(event.getId(), reason, 1);
+        writer.refuse(event.getId(), SecretRedactor.redact(reason), 1);
     }
 
     /** A refused event stands for {@code count} identical refusals now. */

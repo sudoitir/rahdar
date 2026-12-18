@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -8,11 +9,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
+import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -25,9 +28,10 @@ import tools.jackson.databind.json.JsonMapper;
 class AuditServiceRedactionTest {
 
     private final AuditRowWriter writer = mock(AuditRowWriter.class);
+    private final PartitionProvisioner partitions = mock(PartitionProvisioner.class);
     private final AuditService audit = new AuditService(
             writer,
-            mock(PartitionProvisioner.class),
+            partitions,
             mock(AuditEventRepository.class),
             JsonMapper.builder().build(),
             mock(ScopeHierarchy.class),
@@ -76,6 +80,24 @@ class AuditServiceRedactionTest {
         verify(writer).finish(eq(7L), eq(true), eq(1L), error.capture(), detail.capture());
         assertThat(error.getValue()).doesNotContain("hunter2");
         assertThat(detail.getValue()).doesNotContain("hunter2").contains("bindings");
+    }
+
+    @Test
+    void aRefusalReasonIsMaskedWhetherItClosesAnEventOrOpensOne() {
+        audit.refuse(event, "The requester no longer holds it: password=hunter2");
+
+        ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
+        verify(writer).refuse(eq(7L), reason.capture(), eq(1L));
+        assertThat(reason.getValue()).doesNotContain("hunter2");
+
+        when(partitions.retryingNoPartition(any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(0)).get());
+        when(writer.insert(any())).thenAnswer(call -> call.getArgument(0));
+
+        AuditEvent opened = audit.refused(null, "REFUSED", "THING", "t", null, null, "denied: token=abc123secret");
+
+        assertThat(((AuditEventEntity) opened).getError())
+                .doesNotContain("abc123secret")
+                .contains("denied");
     }
 
     @Test
