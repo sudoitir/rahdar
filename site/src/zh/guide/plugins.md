@@ -567,6 +567,23 @@ class SubscriptionTrend {
     - 把边标记为 `insertable`，并传入 `insertChoices`（`value`、`label`，可选 `group`）和 `onInsert(edgeId, value)`。这条边会显示一个“+”，边所指向的方框上的 Insert 也会通过键盘提供同样的选项。
     - 传入 `nodeActions(node)`（`id`、`label`，可选 `danger` 和 `disabledReason`）和 `onNodeAction(nodeId, actionId)`。方框的操作可以通过它的“⋯”、右键或 Shift+F10 打开。不适用的操作请给出 `disabledReason`，不要省略它。
 
+### Estate 页面与 estate 流 {#estate-pages-and-the-estate-stream}
+
+不属于任何集群的页面通过 `estateNav` 列在 estate 侧边栏中。其 `group` 取 `'plugins'` 或 `'messaging'`：位于 Messaging 下的条目与 estate 自身的消息页面放在一起，适合跨集群查看队列和主题的页面。其他任何标题都会被移到 Plugins 下。estate 条目仍由一个全局权限控制。
+
+页面无需自己的连接也能保持实时。为插件添加 `estateStreamTopics`，为插件在 `plugin.json` 中声明的每个流主题提供一个处理函数：
+
+```ts
+// in definePlugin({ … }):
+estateStreamTopics: {
+  [ID]: ({ clusterId, invalidate }) => invalidate([ID, 'estate']),
+},
+```
+
+- **每个标签页一个流。** 显示 estate 页面时，控制台会针对所有已启用插件的主题打开一个流，`GET /api/v1/estate/stream?topics=<csv>`，进入某个集群时将其关闭。帧可以来自查看者有权查看的任何集群，由 `clusterId` 标明。查看者能看到帧的哪些内容在发送时按集群判定，与集群自身的流相同，因此被撤销的授权从下一帧起生效。
+- **只有你的主题。** 该流只承载活动插件声明的主题，不承载 Rahdar 自身的任何主题。未列出任何此类主题的请求会以 400 和问题类型 `stream-topics-unknown` 被拒绝。每个用户在每个副本上最多持有五个 estate 流；第六个会结束最早的那个。
+- **不重放。** 出现中断后（服务器要求客户端重连、连接断开或丢失了事件），控制台会使键以插件 id 开头的所有查询失效。让每个 estate 查询的键以 `ID` 开头，就像 `[ID, 'estate']` 那样，页面就会自行重新获取。
+
 ### 浏览器对插件 UI 的限制 {#what-the-browser-allows-a-plugin-s-ui}
 
 插件的 UI 运行在 Rahdar 的页面中，受页面的 Content-Security-Policy 约束。除了把脚本、连接和 worker 限制在 Rahdar 自己的源之内，这项策略还让浏览器拒绝把字符串变成标记或脚本的代码（Trusted Types）：
