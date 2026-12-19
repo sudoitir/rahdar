@@ -39,7 +39,7 @@ mistake below. Check your change against them.
 `--as-nav-pad-inline` 1rem, `--as-nav-pad-block` 0.5rem, `--as-nav-row-h` 2.375rem, `--as-nav-group-gap` 1rem.
 A row is `display:flex; inline-size:100%; justify-content:flex-start; text-align:start`; the whole row is the
 link. A group heading starts on the row labels' edge: its inline padding is `--as-nav-heading-inset`, which the sidebar sets past the icon track (`--as-nav-icon-w`) and a section list leaves at `--as-nav-pad-inline`. The open row
-has a full-row background and the accent bar as a `::before`, so the bar never shifts the label. Labels are
+has a full-row selected background and the accent bar as a `::before`, so the bar never shifts the label. The sidebar sits on the sunken surface, one step below the page, with a hairline between them; the header is three zones (the brand and the context switcher, a wide command search, then the indicators, freshness, inbox, shortcuts and user), and the breadcrumb is inside `PageHeader`, above the h1. Labels are
 sentence case and truncate with an ellipsis; a `title` only when it is actually truncated (`useTruncated`).
 The list is `overflow-y:auto` and sticky with sticky group headings. Logical properties only.
 
