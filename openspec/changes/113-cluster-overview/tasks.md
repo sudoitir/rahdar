@@ -22,10 +22,10 @@
 
 ## 4. Web shared parts: `web/src/ui/overview/`
 
-- [ ] 4.1 `ui/Stat` optional `unavailableLabel` (default "Unavailable"); test in `ui/Stat.test.tsx`
-- [ ] 4.2 `HealthSummary`, `AttentionList`, `FigureBand`, `Sparkline`, `ActivityList`, `OverviewSkeleton` with the props, copy, tokens and states of `design.md` "UI contract"; no import of the app
-- [ ] 4.3 Tests: `ui/overview/HealthSummary.test.tsx` (verdict in words, notes and "and N more", one action, polite announcement only on a change of verdict), `AttentionList.test.tsx` (complete-empty, incomplete-empty with notes, more line, Open names its subject, new-item announcement), `FigureBand.test.tsx` (exact, "at least", Not reported, Withheld, Unavailable with reasons, never 0; spark spans two tracks; label is the link), `ActivityList.test.tsx` (order, outcome words, empty sentence, links), `Sparkline.test.tsx` (gaps stay gaps, description)
-- [ ] 4.4 Gallery entries in `ui/gallery/registry.ts` and `demos.tsx` for every part and state
+- [x] 4.1 `ui/Stat` optional `unavailableLabel` (default "Unavailable"); test in `ui/Stat.test.tsx`
+- [x] 4.2 `HealthSummary`, `AttentionList`, `FigureBand`, `Sparkline`, `ActivityList`, `OverviewSkeleton` with the props, copy, tokens and states of `design.md` "UI contract"; no import of the app
+- [x] 4.3 Tests: `ui/overview/HealthSummary.test.tsx` (verdict in words, notes and "and N more", one action, polite announcement only on a change of verdict), `AttentionList.test.tsx` (complete-empty, incomplete-empty with notes, more line, Open names its subject, new-item announcement), `FigureBand.test.tsx` (exact, "at least", Not reported, Withheld, Unavailable with reasons, never 0; spark spans two tracks; label is the link), `ActivityList.test.tsx` (order, outcome words, empty sentence, links), `Sparkline.test.tsx` (gaps stay gaps, description)
+- [x] 4.4 Gallery entries in `ui/gallery/registry.ts` and `demos.tsx` for every part and state
 
 ## 5. Web: the Overview page and the landing
 
