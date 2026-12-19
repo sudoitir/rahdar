@@ -66,7 +66,10 @@ describe('ErrorState', () => {
       </Frame>,
       'light',
     );
-    expect(screen.getByRole('alert').getBoundingClientRect().height).toBeGreaterThanOrEqual(20 * 16);
+    const panel = screen.getByRole('alert');
+    // The height is held under the panel, not inside it: the tinted box is as tall as its words.
+    expect(panel.parentElement!.getBoundingClientRect().height).toBeGreaterThanOrEqual(20 * 16);
+    expect(panel.getBoundingClientRect().height).toBeLessThan(20 * 16);
   });
 
   it('wraps on one line inside a section when inline, so it does not take a panel of height', () => {

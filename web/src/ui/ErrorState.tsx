@@ -22,8 +22,8 @@ import { Notice } from './Notice.tsx';
  * where the caller knows a better one for its screen, and `actions` adds controls beside Retry, such
  * as a link to the page that fixes it.
  *
- * <p>`blockSize` keeps the panel at least that tall, so it can take the place of a `LoadingState` of the
- * same size without pulling what follows up the page when the failure arrives.
+ * <p>`blockSize` holds at least that much height, so it can take the place of a `LoadingState` of the same size
+ * without pulling what follows up the page when the failure arrives. The panel itself stays as tall as its words.
  *
  * <p>An operation held for approval is not a failure, so it renders as a polite `Notice` that says it
  * was sent and links to the request, wherever a screen hands its mutation's error here.
@@ -58,8 +58,8 @@ export function ErrorState({
       </Notice>
     );
   }
-  return (
-    <div className={classes.root} role="alert" data-variant={variant} style={{ minBlockSize: blockSize }}>
+  const panel = (
+    <div className={classes.root} role="alert" data-variant={variant}>
       <div className={classes.title}>{reading.title}</div>
       <Text size="sm" component="div" className={classes.text}>
         {reading.cause}
@@ -98,4 +98,7 @@ export function ErrorState({
       ) : null}
     </div>
   );
+  // The reserved height is held outside the panel: the tinted box is as tall as its words, and the space under it
+  // keeps what follows where the loading frame had it.
+  return blockSize ? <div style={{ minBlockSize: blockSize }}>{panel}</div> : panel;
 }
