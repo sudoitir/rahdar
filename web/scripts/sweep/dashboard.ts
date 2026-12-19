@@ -272,8 +272,8 @@ function series(over: Json = {}): Json {
 }
 
 const kafkaSeries = (): Json => {
-  const left = (name: string) => ({
-    cluster: { id: id(40), name, system: 'kafka' },
+  const left = (n: number, name: string) => ({
+    cluster: { id: id(n), name, system: 'kafka' },
     cause: 'NOT_REPORTED',
     reason: 'Apache Kafka does not report messages added.',
   });
@@ -289,7 +289,7 @@ const kafkaSeries = (): Json => {
     previousCoverage: 0,
     top: [],
     others: null,
-    leftOut: [left('events'), left('ledger')],
+    leftOut: [left(40, 'events'), left(41, 'ledger')],
     leftOutTruncated: 0,
   });
   return series({

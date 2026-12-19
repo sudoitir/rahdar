@@ -251,7 +251,7 @@ const FRESHNESS: Scene[] = [
     act: async (page) => {
       await page.route(STREAM, () => undefined);
       await page.reload();
-      await page.waitForTimeout(3800);
+      await page.waitForTimeout(5000);
     },
   },
   {
