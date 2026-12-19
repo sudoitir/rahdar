@@ -57,10 +57,10 @@
 
 - [x] 6.1 Regenerate `web/src/kernel/api/schema.d.ts` (the new endpoint, and the enum value added by the crash fix)
 - [x] 6.2 `site/src/guide/diagnostics.md`: a section "Errors in the console": what is logged and what never is (no query, no username, no form or message content; messages as the browser wrote them, redacted), where to find it (logger `rahdar.console`, the support bundle's logs, the OpenTelemetry export), the limits (32 KB, 10 a minute per session, 120 per replica, doubled with two replicas), the dropped-report line, and that source maps ship inside the image and are never served. Cross-link it from `site/src/guide/observability.md`
-- [ ] 6.3 Narrow checks: `./mvnw -Dtest='BrokerNodeEntityTest,ConsoleErrorControllerTest,ConsoleStacksTest,ProblemCatalogueTest' test`, the vitest files above, `npm run lint` on the changed files
-- [ ] 6.4 Manual end-to-end check on a private compose project and port (not `rahdar-dev`), after `df -h / /tmp`: throw from the devtools console and trigger an unhandled rejection; see one `rahdar.console` line each with a mapped stack and no query string; post 11 reports quickly and see the 429; `/assets/*.map` is 404; measure the image growth from the maps for the PR; take the stack down
+- [x] 6.3 Narrow checks: `./mvnw -Dtest='BrokerNodeEntityTest,ConsoleErrorControllerTest,ConsoleStacksTest,ProblemCatalogueTest' test`, the vitest files above, `npm run lint` on the changed files
+- [x] 6.4 Manual end-to-end check on a private compose project and port (not `rahdar-dev`), after `df -h / /tmp`: throw from the devtools console and trigger an unhandled rejection; see one `rahdar.console` line each with a mapped stack and no query string; post 11 reports quickly and see the 429; `/assets/*.map` is 404; measure the image growth from the maps for the PR; take the stack down
 
 ## 7. Finish
 
-- [ ] 7.1 Privacy grep of the diff and commit messages; archive the change (`openspec archive 136-console-errors-reach-the-server`), merging the delta into `openspec/specs/diagnostics/spec.md`
-- [ ] 7.2 Rebase on `main`, open the PR (flows run, image growth, decoder choice), have a `reviewer` review it, fix blocking findings, merge once `ci-ok` is green and Sonar shows no new bug or vulnerability, then clean up the worktree and branches
+- [x] 7.1 Privacy grep of the diff and commit messages; archive the change (`openspec archive 136-console-errors-reach-the-server`), merging the delta into `openspec/specs/diagnostics/spec.md`
+- [x] 7.2 Rebase on `main`, open the PR (flows run, image growth, decoder choice), have a `reviewer` review it, fix blocking findings, merge once `ci-ok` is green and Sonar shows no new bug or vulnerability, then clean up the worktree and branches
