@@ -80,6 +80,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -110,6 +111,10 @@ public class ClusterOverviewService {
     static final int MAX_RATE_POINTS = 30;
     static final int MAX_NODES = 50;
     static final int MAX_PARTIAL_REASONS = 10;
+
+    /** The shared figures read from the scrape cache: on an unreachable cluster they are the last read, not now. */
+    private static final Set<String> CACHED_FIGURES =
+            Set.of("backlog", "in-flight", "consumers", "rate", "dead-letters");
 
     private static final String ALERT_READ = "alert:read";
     private static final String SOURCE_SYSTEM = "system";
@@ -574,9 +579,12 @@ public class ClusterOverviewService {
             }
         } else {
             ClusterRow row = f.row();
-            boolean noCache = row.freshness().state() == FreshnessState.UNAVAILABLE
-                    && row.reachability() == ReachState.UNREACHABLE;
-            String unreadable = "No node has answered, so nothing current can be read.";
+            // With no node answering, a cached value is the last one read, not the cluster's state now: it is not shown
+            // as a figure, whatever the cache still holds, because an old zero reads as "nothing waiting".
+            boolean noCache = row.reachability() == ReachState.UNREACHABLE;
+            String unreadable = row.freshness().state() == FreshnessState.UNAVAILABLE
+                    ? "No node has answered, so nothing current can be read."
+                    : "No node answers now, so the last values read are not current.";
             String systemName = system.name();
             shared.add(measureFigure(
                     "backlog",
@@ -633,6 +641,23 @@ public class ClusterOverviewService {
             shared.add(rateFigure(row.rate(), noCache ? unreadable : null));
             shared.add(deadLetters(clusterId, row, systemName, noCache ? unreadable : null));
             shared.add(firing(clusterId, f, row, read));
+            if (noCache) {
+                // Every figure the cache gave is the last read, not now; what the system never reports stays a fact.
+                shared.replaceAll(
+                        fig -> CACHED_FIGURES.contains(fig.key()) && fig.accuracy() != OverviewAccuracy.NOT_REPORTED
+                                ? new OverviewFigure(
+                                        fig.key(),
+                                        fig.label(),
+                                        null,
+                                        fig.of(),
+                                        fig.unit(),
+                                        OverviewAccuracy.UNAVAILABLE,
+                                        false,
+                                        OverviewTone.UNKNOWN,
+                                        unreadable,
+                                        fig.path())
+                                : fig);
+            }
         }
 
         List<OverviewFigure> systemFigures = new ArrayList<>();

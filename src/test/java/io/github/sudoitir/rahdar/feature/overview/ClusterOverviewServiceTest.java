@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Measure;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodeCount;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
 import io.github.sudoitir.rahdar.feature.overview.ClusterOverviewService.Budgets;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.ClusterOverviewView;
@@ -133,6 +134,10 @@ class ClusterOverviewServiceTest {
     }
 
     private ClusterFigures figures(boolean inFlight, long backlog, int firing) {
+        return figures(inFlight, backlog, firing, ReachState.REACHABLE);
+    }
+
+    private ClusterFigures figures(boolean inFlight, long backlog, int firing, ReachState reach) {
         ClusterRow row = new ClusterRow(
                 id,
                 "c",
@@ -141,7 +146,7 @@ class ClusterOverviewServiceTest {
                 null,
                 List.of(),
                 0,
-                ReachState.REACHABLE,
+                reach,
                 NOW,
                 new Freshness(NOW, FreshnessState.LIVE, null),
                 new NodeCount(2, 2),
@@ -157,8 +162,8 @@ class ClusterOverviewServiceTest {
 
     /** A point of the series. */
     private static final class Rate0 {
-        io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint p(double v) {
-            return new io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint(NOW, v);
+        RatePoint p(double v) {
+            return new RatePoint(NOW, v);
         }
     }
 
@@ -286,6 +291,21 @@ class ClusterOverviewServiceTest {
         assertThat(v.health().action().key()).isEqualTo(OverviewActionKey.TOPOLOGY);
         assertThat(v.health().nodes().answered()).isZero();
         assertThat(figure(v, "nodes").tone().name()).isEqualTo("DANGER");
+    }
+
+    @Test
+    void anUnreachableClustersLastReadIsNotShownAsCurrentFigures() {
+        nodesAre(false, false);
+        when(estate.cluster(id)).thenReturn(figures(true, 0, 0, ReachState.UNREACHABLE));
+
+        ClusterOverviewView v = service().overview(id);
+
+        for (String key : List.of("backlog", "in-flight", "consumers", "dead-letters")) {
+            OverviewFigure f = figure(v, key);
+            assertThat(f.value()).as(key).isNull();
+            assertThat(f.accuracy()).as(key).isEqualTo(OverviewAccuracy.UNAVAILABLE);
+            assertThat(f.reason()).as(key).isEqualTo("No node answers now, so the last values read are not current.");
+        }
     }
 
     @Test
