@@ -49,6 +49,14 @@
   overflow-wrap: anywhere;
 }
 
+/* One line with an ellipsis, for a tile that must hold its height; the whole text is still in the DOM. */
+.reason[data-clamp] {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .skeleton {
   align-self: center;
   inline-size: 6ch;
