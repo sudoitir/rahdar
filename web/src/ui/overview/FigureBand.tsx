@@ -109,8 +109,17 @@ function Cell({
 }: Readonly<{ figure: Figure; loading: boolean; span: number; reasonId: string | undefined }>) {
   const { spark } = figure;
   const known = isKnown(figure);
-  let value: string | null = null;
-  if (known && figure.value !== null) value = figure.atLeast ? `at least ${figure.value}` : figure.value;
+  let value: ReactNode = null;
+  if (known && figure.value !== null)
+    // "at least" is a qualifier, not part of the number: set small before it, so a floor keeps the figure on one line.
+    value = figure.atLeast ? (
+      <>
+        <span className={classes.floor}>at least </span>
+        {figure.value}
+      </>
+    ) : (
+      figure.value
+    );
   const tone = !loading && known && (figure.tone === 'warn' || figure.tone === 'danger') ? figure.tone : undefined;
   const label = <Label figure={figure} />;
   // A trend's place is held while the figure loads, so the band does not grow when it arrives.

@@ -345,7 +345,11 @@ describe('ClusterOverview', () => {
       }),
     );
 
-    expect(within(sharedTile('Messages waiting')).getByText('at least 12,400')).toBeInTheDocument();
+    expect(
+      within(sharedTile('Messages waiting')).getByText(
+        (_, el) => el?.tagName === 'DD' && el.textContent === 'at least 12,400',
+      ),
+    ).toBeInTheDocument();
     expect(within(sharedTile('In flight')).getByText('Not reported')).toBeInTheDocument();
     expect(within(sharedTile('Messages added')).getByText(/182\.5/)).toBeInTheDocument();
   });

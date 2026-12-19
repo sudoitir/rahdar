@@ -48,7 +48,7 @@ describe('Sparkline', () => {
 
   it('says how many samples it has when some are missing', () => {
     renderWithProviders(<Sparkline values={[1, null, 3, 4]} description="d" caption="last hour" />);
-    expect(screen.getByText('3 of 4 samples, last hour')).toBeVisible();
+    expect(screen.getByText('3 of 4 samples')).toBeVisible();
   });
 
   it('reads each interval with the arrow keys, from the latest, and announces it', async () => {
@@ -70,6 +70,6 @@ describe('Sparkline', () => {
     await user.keyboard('{Home}');
     expect(screen.getAllByText('11:00 · 1 msg/s').length).toBeGreaterThan(0);
     await user.tab();
-    expect(screen.getByText('2 of 3 samples, last hour')).toBeVisible();
+    expect(screen.getByText('2 of 3 samples')).toBeVisible();
   });
 });

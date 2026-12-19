@@ -42,8 +42,8 @@ export function Sparkline({ values, description, caption, readouts, loading = fa
   let words = caption ?? '';
   if (!loading && !drawable) words = 'Not enough samples for a trend';
   else if (!loading && known < values.length)
-    // The count first: cut short in a narrow cell, the window is the part that goes.
-    words = `${known} of ${values.length} samples${words ? `, ${words}` : ''}`;
+    // The count alone: with the window beside it, a narrow cell cut the line mid-word. The window is in the name.
+    words = `${known} of ${values.length} samples`;
   const readout = readable && active !== null ? readouts[active] : null;
 
   const move = (index: number, speak: boolean) => {

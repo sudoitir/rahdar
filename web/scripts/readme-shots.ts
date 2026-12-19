@@ -62,6 +62,13 @@ const SETS: Record<string, Shot[]> = {
     { id: 'dashboard', route: 'home', path: '/?range=15m' },
     { id: 'dashboard-trends', route: 'home', path: '/?range=15m', section: 'Over time' },
     { id: 'dashboard-clusters', route: 'home', path: '/?range=15m', section: 'Clusters by system' },
+    // A cluster's own first page: the same layout on every system.
+    {
+      id: 'overview',
+      route: 'overview-artemis',
+      // The skeleton is not busy to `settle`: wait for the read's own time line.
+      before: (page) => page.getByText('as of', { exact: false }).first().waitFor({ timeout: 30_000 }),
+    },
     { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
     { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },

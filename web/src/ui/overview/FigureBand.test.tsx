@@ -29,7 +29,8 @@ describe('FigureBand', () => {
         figures={[fig({ state: 'estimate', atLeast: true, reason: '2 subscriptions did not report.' })]}
       />,
     );
-    expect(screen.getByText('at least 12,400')).toBeVisible();
+    // The qualifier is set small beside the number; the figure still reads "at least 12,400" as a whole.
+    expect(screen.getByText((_, el) => el?.tagName === 'DD' && el.textContent === 'at least 12,400')).toBeVisible();
     expect(screen.getByRole('definition', { description: '2 subscriptions did not report.' })).toBeInTheDocument();
   });
 
@@ -86,7 +87,7 @@ describe('FigureBand', () => {
     );
     expect(screen.getByText('Messages added').closest('div[data-wide]')).not.toBeNull();
     // The window, and how many of its samples there are when some are missing.
-    expect(screen.getByText('3 of 4 samples, last hour')).toBeVisible();
+    expect(screen.getByText('3 of 4 samples')).toBeVisible();
   });
 
   it('keeps the figure and says there are not enough samples when a trend has too few, instead of drawing', () => {
