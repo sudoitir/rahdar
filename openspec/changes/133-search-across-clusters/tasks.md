@@ -149,7 +149,7 @@ Its text names no consumer.
 
 ## E. Tests across the slice
 
-- [ ] E.1 `web/src/features/sql/sql.browser.test.tsx` rewritten for the page: run across two mocked clusters with one
+- [x] E.1 `web/src/features/sql/sql.browser.test.tsx` rewritten for the page: run across two mocked clusters with one
   failing (failed chip first, partial, Retry failed re-reads only it), fold and unfold, inspector open by keyboard
   without motion, histogram band inside its box at 1280 px. Verify: that file
 - [ ] E.2 The sweep: add `/search` and its states (2.10) to the sweep's route list. Verify: the sweep of that screen only
