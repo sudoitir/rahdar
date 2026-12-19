@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { VisuallyHidden } from '@mantine/core';
 
 import { LoadingState } from '../LoadingState.tsx';
@@ -35,6 +35,57 @@ export interface ActivityListProps {
 }
 
 /**
+ * Whether the sentence is cut by its ellipsis now. The link, when there is one, is the box that clips (it is a block
+ * a full target tall), so it is measured rather than the cell around it.
+ */
+function useCut(ref: RefObject<HTMLElement | null>, text: string) {
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const cell = ref.current;
+    const box = (cell?.querySelector('a') ?? cell) as HTMLElement | null;
+    if (!box) return;
+    const measure = () => setCut(box.scrollWidth > box.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [ref, text]);
+  return cut;
+}
+
+/**
+ * One event on one line, in columns every row shares: when, what kind, the sentence (cut with an ellipsis, whole in its
+ * title and to assistive technology), who, and how it ended. A failure or a partly done change takes a badge; a
+ * success is only the word.
+ */
+function Row({ row }: Readonly<{ row: ActivityRow }>) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const truncated = useCut(ref, row.words);
+  return (
+    <li className={classes.row}>
+      <span className={classes.at}>
+        <span aria-hidden="true" title={row.atTitle}>
+          {row.at}
+        </span>
+        <VisuallyHidden>{row.atTitle}</VisuallyHidden>
+      </span>
+      <span className={classes.kind}>{row.kind}</span>
+      <span ref={ref} className={classes.words} title={truncated ? row.words : undefined}>
+        {row.open ? <OverviewAnchor link={row.open}>{row.words}</OverviewAnchor> : row.words}
+      </span>
+      <span className={classes.actor}>{row.actor ? `by ${row.actor}` : null}</span>
+      <span className={classes.outcome}>
+        {row.outcome && row.outcome.tone !== 'neutral' ? (
+          <StatusBadge tone={row.outcome.tone}>{row.outcome.words}</StatusBadge>
+        ) : null}
+        {row.outcome && row.outcome.tone === 'neutral' ? row.outcome.words : null}
+      </span>
+    </li>
+  );
+}
+
+/**
  * Recent events of a view, newest first, each a sentence with its time, kind and who did it. A failure or a partly done
  * change takes a badge; a success is only the word. An empty list says what would appear in it.
  */
@@ -56,29 +107,13 @@ export function ActivityList({
   return (
     <Section title={title} headingLevel={headingLevel}>
       {rows.length > 0 ? (
-        <ol className={classes.list} aria-label={title}>
-          {rows.map((row) => (
-            <li key={row.id} className={classes.row}>
-              <span className={classes.at}>
-                <span aria-hidden="true" title={row.atTitle}>
-                  {row.at}
-                </span>
-                <VisuallyHidden>{row.atTitle}</VisuallyHidden>
-              </span>
-              <span className={classes.kind}>{row.kind}</span>
-              <span className={classes.what}>
-                {row.open ? <OverviewAnchor link={row.open}>{row.words}</OverviewAnchor> : <span>{row.words}</span>}
-                {row.actor ? <span className={classes.quiet}>by {row.actor}</span> : null}
-                {row.outcome && row.outcome.tone !== 'neutral' ? (
-                  <StatusBadge tone={row.outcome.tone}>{row.outcome.words}</StatusBadge>
-                ) : null}
-                {row.outcome && row.outcome.tone === 'neutral' ? (
-                  <span className={classes.quiet}>{row.outcome.words}</span>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <div className={classes.frame}>
+          <ol className={classes.list} aria-label={title}>
+            {rows.map((row) => (
+              <Row key={row.id} row={row} />
+            ))}
+          </ol>
+        </div>
       ) : (
         <p className={classes.empty}>
           No recent activity. Console changes, alert firings and broker events on this cluster appear here.

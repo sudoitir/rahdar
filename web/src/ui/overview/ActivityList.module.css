@@ -1,6 +1,14 @@
-/* What just happened, newest first. Time, kind, then the sentence. */
+/* What just happened, newest first: one line per event, in columns every row shares (a subgrid), so the times, kinds,
+   people and outcomes line up and the sentence takes what is left. */
+
+.frame {
+  container-type: inline-size;
+}
 
 .list {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  column-gap: var(--mantine-spacing-sm);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -8,9 +16,9 @@
 
 .row {
   display: grid;
-  grid-template-columns: 4.5rem 7rem minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--mantine-spacing-sm);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
   min-block-size: var(--as-row-h);
   padding-block: var(--mantine-spacing-xxs);
   border-block-end: var(--as-border-w) solid var(--as-border);
@@ -30,21 +38,65 @@
 
 .at,
 .kind,
-.quiet {
+.actor,
+.outcome {
   color: var(--as-text-dimmed);
+  white-space: nowrap;
 }
 
 .at {
   font-variant-numeric: tabular-nums;
 }
 
-.what {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mantine-spacing-xxs) var(--mantine-spacing-xs);
+.words,
+.words > a {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sentence's link is a block one target tall (WCAG 2.5.8), so rows packed at the row height stay apart. */
+.words > a {
+  display: block;
+  line-height: 1.5rem;
+}
+
+.actor {
+  max-inline-size: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.outcome {
+  justify-self: end;
+}
+
+/* Too narrow for five columns: the sentence and who did it take a second line, under the time, kind and outcome. */
+@container (max-width: 30rem) {
+  .list {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .row {
+    row-gap: var(--mantine-spacing-xxs);
+  }
+
+  .words {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .actor {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .outcome {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }
 
 .empty,
