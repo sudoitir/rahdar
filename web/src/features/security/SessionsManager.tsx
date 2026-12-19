@@ -17,8 +17,10 @@ interface Outcome {
   failed: boolean;
 }
 
-/** About four rows: the list holds this height for any number of sessions and scrolls past it. */
-const LIST_BLOCK = '12rem';
+/** The list's header and four whole rows: it holds this height for any number of sessions and scrolls past it, never
+    cutting a row in half, and its cut edge fades. */
+const LIST_ROWS = 4;
+const LIST_BLOCK = `calc(var(--as-row-h) * ${LIST_ROWS + 1})`;
 /** The list, the button under it (an `xs` button, 1.875rem) and the status line, with the two gaps between them. */
 const FRAME_BLOCK = `calc(${LIST_BLOCK} + 1.875rem + 2 * var(--mantine-spacing-md))`;
 
@@ -177,10 +179,10 @@ function SessionRows({
     );
   }
   return (
-    <div className={classes.sessionList} style={{ blockSize: LIST_BLOCK }}>
+    <div className={classes.sessionList} style={{ minBlockSize: LIST_BLOCK }}>
       <DataTable
         label={admin ? 'Sessions of this user' : 'Your sessions'}
-        height="fill"
+        height={{ maxRows: LIST_ROWS }}
         storageKey="security.sessions"
         columns={columns}
         data={list}
