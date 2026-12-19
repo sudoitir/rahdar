@@ -10,11 +10,11 @@ import { SYSTEM_WORD } from './scopeLabels.ts';
 /** The cluster a message came from, with its system in a dimmed word so two clusters with alike names stay apart. */
 export function ClusterCell({ row }: Readonly<{ row: SearchRow }>) {
   return (
-    <Group gap="xs" wrap="nowrap">
-      <Text size="xs" truncate>
+    <Group gap="xs" wrap="nowrap" style={{ minInlineSize: 0 }}>
+      <Text size="xs" truncate style={{ minInlineSize: 0 }}>
         {row.clusterName}
       </Text>
-      <Text size="xs" c="dimmed" span>
+      <Text size="xs" c="dimmed" span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
         {SYSTEM_WORD[row.system]}
       </Text>
     </Group>
