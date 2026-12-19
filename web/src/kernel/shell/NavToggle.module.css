@@ -1,6 +1,10 @@
-/* A quiet icon control: the dimmed ink, a neutral hover step, no accent until it is pressed. */
+/* A row like the others (NavItem.module.css), a quiet one: the dimmed ink, no accent. A key hint is a label, not a
+   key cap: flat, without Mantine's raised lower edge. */
 .toggle {
-  --ai-color: var(--as-text-dimmed);
-  --ai-hover: var(--as-row-hover);
-  --ai-hover-color: var(--as-text);
+  /* The row's own size comes from the shared geometry; the button only needs to take the whole footer. */
+  inline-size: 100%;
+}
+
+.kbd {
+  border-block-end-width: var(--as-border-w);
 }

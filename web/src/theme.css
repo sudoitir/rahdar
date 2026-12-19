@@ -131,6 +131,10 @@
   /* Navigation rows (the sidebar and every section list share them): one geometry, so a label and the
      heading above it start on the same edge. */
   --as-nav-pad-inline: 1rem;
+  /* The icon track a row leads with, and where a group heading's text starts: on a list of rows with no icon the
+     heading's inset is the rows' own padding; the sidebar sets it past the icon track to the labels' edge. */
+  --as-nav-icon-w: 1.125rem;
+  --as-nav-heading-inset: var(--as-nav-pad-inline);
   --as-nav-pad-block: 0.5rem;
   --as-nav-row-h: 2.375rem;
   --as-nav-group-gap: 1rem;

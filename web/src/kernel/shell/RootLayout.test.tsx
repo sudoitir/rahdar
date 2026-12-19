@@ -89,6 +89,7 @@ describe('RootLayout sidebar collapse', () => {
 
     const { unmount } = renderWithProviders(<RootLayout />);
     const toggle = await screen.findByRole('button', { name: 'Collapse sidebar' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(toggle);
 
     expect(localStorage.getItem('as:nav:collapsed')).toBe('true');
