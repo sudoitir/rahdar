@@ -16,7 +16,7 @@ import java.util.List;
  * {@code QueryAst} it has been checked against the whitelist.
  *
  * <p>{@code subscriptionPattern} is a wildcard pattern, or a regular expression when {@code patternKind} is
- * {@link PatternKind#REGEX}. A {@link Statement#COUNT} query counts what it matched per {@code groupBy} key (an
+ * {@link PatternKind#REGEX}. {@code clusterNames} are the cluster names the query spells out, for the scope to resolve. A {@link Statement#COUNT} query counts what it matched per {@code groupBy} key (an
  * empty key counts them all) and returns no messages.
  */
 public record QueryAst(
@@ -29,7 +29,8 @@ public record QueryAst(
         List<Term> groupBy,
         List<Order> orderBy,
         Integer limit,
-        String text) {
+        String text,
+        List<ClusterName> clusterNames) {
 
     /** A query that returns messages and names its subscription by wildcard: the form before grouping existed. */
     public QueryAst(
@@ -50,12 +51,20 @@ public record QueryAst(
                 List.of(),
                 orderBy,
                 limit,
-                text);
+                text,
+                List.of());
     }
 
     public QueryAst {
         groupBy = groupBy == null ? List.of() : List.copyOf(groupBy);
+        clusterNames = clusterNames == null ? List.of() : List.copyOf(clusterNames);
     }
+
+    /**
+     * A cluster name the query spells out in a {@code cluster = '…'} or {@code cluster IN (…)} comparison, with
+     * where its quoted literal sits in the text the operator typed, so a refusal can mark it.
+     */
+    public record ClusterName(String name, QueryMark.Range range) {}
 
     /** Which backend answers. {@link #DEFAULT} lets the planner choose (ADR-0058 D3). */
     public enum Source {

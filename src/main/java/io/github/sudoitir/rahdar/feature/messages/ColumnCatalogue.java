@@ -263,6 +263,9 @@ public final class ColumnCatalogue {
     /** Aggregates the dialect recognises in order to refuse them: only {@code COUNT(*)} is accepted, and only in SELECT. */
     public static final List<String> AGGREGATE_FUNCTIONS = List.of("count", "sum", "avg", "min", "max");
 
+    /** The column that names a cluster, as the operator writes it. */
+    public static final String CLUSTER_COLUMN = "cluster";
+
     /** A column the planner resolves over the cluster set; it never reaches a broker or the index as text. */
     public static boolean isClusterLevel(Column column) {
         return column == Column.CLUSTER || column == Column.SYSTEM;

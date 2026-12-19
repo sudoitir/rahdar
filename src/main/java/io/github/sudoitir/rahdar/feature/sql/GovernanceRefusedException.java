@@ -8,15 +8,28 @@ package io.github.sudoitir.rahdar.feature.sql;
 public class GovernanceRefusedException extends RuntimeException {
 
     private final String field;
+    private final String cluster;
 
     public GovernanceRefusedException(String field) {
-        super("This query filters on " + field + ", which the content policy masks. Filtering on a masked field"
-                + " needs the message:clear permission on this cluster; remove that predicate, or ask for the"
-                + " permission.");
+        this(field, null);
+    }
+
+    /** Refused on one cluster of several: the message names the field and the cluster. */
+    public GovernanceRefusedException(String field, String cluster) {
+        super("This query filters or groups on " + field + ", which the content policy masks"
+                + (cluster == null ? "" : " on " + cluster) + ". Using a masked field needs the message:clear"
+                + " permission on " + (cluster == null ? "this cluster" : "that cluster")
+                + "; remove it from the query, or ask for the permission.");
         this.field = field;
+        this.cluster = cluster;
     }
 
     public String field() {
         return field;
+    }
+
+    /** The cluster the refusal is about, or null when the query read one cluster. */
+    public String cluster() {
+        return cluster;
     }
 }

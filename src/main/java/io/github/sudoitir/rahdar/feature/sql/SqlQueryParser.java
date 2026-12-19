@@ -24,10 +24,19 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import net.sf.jsqlparser.JSQLParserException;
+import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.StringValue;
+import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
+import net.sf.jsqlparser.expression.operators.relational.ExpressionList;
+import net.sf.jsqlparser.expression.operators.relational.InExpression;
+import net.sf.jsqlparser.expression.operators.relational.NotEqualsTo;
+import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.Statement;
@@ -134,7 +143,61 @@ public class SqlQueryParser {
                 shape.groupBy(),
                 orderBy,
                 limit,
-                sql.trim());
+                sql.trim(),
+                select.getWhere() == null ? List.of() : clusterNames(select.getWhere(), text));
+    }
+
+    /** The names a {@code cluster = '…'} or {@code cluster IN ('…')} comparison spells out, anywhere in the tree. */
+    private static List<QueryAst.ClusterName> clusterNames(Expression where, QueryText text) {
+        List<QueryAst.ClusterName> names = new ArrayList<>();
+        collectClusterNames(where, text, names);
+        return names;
+    }
+
+    private static void collectClusterNames(Expression e, QueryText text, List<QueryAst.ClusterName> into) {
+        switch (e) {
+            case BinaryExpression binary
+            when binary instanceof AndExpression || binary instanceof OrExpression -> {
+                collectClusterNames(binary.getLeftExpression(), text, into);
+                collectClusterNames(binary.getRightExpression(), text, into);
+            }
+            case BinaryExpression binary
+            when binary instanceof EqualsTo || binary instanceof NotEqualsTo -> {
+                if (isClusterColumn(binary.getLeftExpression())
+                        && binary.getRightExpression() instanceof StringValue s) {
+                    into.add(clusterName(s, text));
+                } else if (isClusterColumn(binary.getRightExpression())
+                        && binary.getLeftExpression() instanceof StringValue s) {
+                    into.add(clusterName(s, text));
+                }
+            }
+            case InExpression in
+            when isClusterColumn(in.getLeftExpression()) -> {
+                if (in.getRightExpression() instanceof ExpressionList<?> list) {
+                    list.forEach(item -> {
+                        if (item instanceof StringValue s) {
+                            into.add(clusterName(s, text));
+                        }
+                    });
+                }
+            }
+            case NotExpression not -> collectClusterNames(not.getExpression(), text, into);
+            case ParenthesedExpressionList<?> list
+            when list.size() == 1 -> collectClusterNames((Expression) list.getFirst(), text, into);
+            default -> {
+                // Nothing else names a cluster.
+            }
+        }
+    }
+
+    private static boolean isClusterColumn(Expression e) {
+        return e instanceof net.sf.jsqlparser.schema.Column column
+                && column.getTable() == null
+                && ColumnCatalogue.CLUSTER_COLUMN.equalsIgnoreCase(column.getColumnName());
+    }
+
+    private static QueryAst.ClusterName clusterName(StringValue literal, QueryText text) {
+        return new QueryAst.ClusterName(literal.getNotExcapedValue(), placeOf(literal, text));
     }
 
     // ---- refusals ------------------------------------------------------

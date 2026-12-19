@@ -24,15 +24,15 @@ Its text names no consumer.
 
 - [ ] B.0 `pom.xml`: `openbroker.version` 0.22.0 (after A.2; while building, a local `-SNAPSHOT` in `~/.m2`). Verify:
   `./mvnw -q -DskipTests compile`
-- [ ] B.1 Grammar (design 3.1): `feature/sql/SqlQueryParser.java`, `QueryAst.java`, `feature/messages/ColumnCatalogue.java`,
+- [x] B.1 Grammar (design 3.1): `feature/sql/SqlQueryParser.java`, `QueryAst.java`, `feature/messages/ColumnCatalogue.java`,
   `feature/messages/MessageFilterParser.java`: boolean tree (OR, NOT, parentheses, BETWEEN, IS [NOT] NULL), `COUNT(*)` +
   `GROUP BY`, `regex('…')` in FROM, columns `cluster`, `system`, `timestamp_type`, `exchange`, `routing_key`;
   `Mark` with range, code and fixes; near-miss over columns, functions, clusters, subscriptions. Verify:
   `SqlQueryParserTest` and `SqlQueryParserRulesTest` (new cases: each construct, positions on multi-line text with
   tabs, every code in design 1.1, `GROUP_BY_REQUIRED` fix)
-- [ ] B.2 Pushdown and evaluation (3.2): `PredicateSplitter.java`, `SelectorRenderer.java`, `TargetPredicateEvaluator.java`
+- [x] B.2 Pushdown and evaluation (3.2): `PredicateSplitter.java`, `SelectorRenderer.java`, `TargetPredicateEvaluator.java`
   (three-valued logic). Verify: `SelectorRendererTest`, `TargetPredicateEvaluatorTest` (OR never pushed; NULL semantics)
-- [ ] B.3 Scope and security (5): new `feature/sql/QueryScopeResolver.java` (visible / readable / not readable,
+- [x] B.3 Scope and security (5): new `feature/sql/QueryScopeResolver.java` (visible / readable / not readable,
   `UNKNOWN_CLUSTER` identical for unseen and nonexistent), `SqlGovernance.java` (whole tree, GROUP BY, per cluster).
   Verify: new `QueryScopeResolverTest`, `SqlGovernanceTest` (OR existence oracle, NOT, BETWEEN, IS NULL, GROUP BY)
 - [ ] B.4 Bounded fan-out: new `kernel/core/BoundedFanOut.java` (virtual threads, semaphore, deadline, cancellation);
