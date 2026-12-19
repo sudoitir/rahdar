@@ -330,13 +330,17 @@ export const ROUTES: RouteSpec[] = [
     area: 'metrics',
     id: 'metrics',
     path: cluster('metrics'),
+    // React's development build warns when TanStack Router's lazy route component suspends on its chunk and renders
+    // without use() once the chunk is in; the metrics view hits it while its window never answers. Production builds
+    // do not emit it, and the view is drawn as it should be.
+    expectedConsoleErrors: ['This library called use() to suspend in a previous render'],
     data: [
       {
         path: cluster('metrics'),
         empty: {
           from: '2026-01-01T00:00:00Z',
           to: '2026-01-01T01:00:00Z',
-          step: '15s',
+          step: 'PT15S',
           truncated: false,
           series: [],
         },
