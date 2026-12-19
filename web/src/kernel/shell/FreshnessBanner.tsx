@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Loader, Text, VisuallyHidden } from '@mantine/core';
+import { Button, Text, VisuallyHidden } from '@mantine/core';
 import { IconCloudOff, IconPlayerPause, IconRefresh } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -13,6 +13,7 @@ import { useDisplayZone } from '../time/timezone.ts';
 import { FRESHNESS_MARK_ID } from './FreshnessMark.tsx';
 import { useFreshnessState, type FreshnessState, type OfflineCause } from './useFreshnessState.ts';
 import { ICON } from '../../ui/icons.ts';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 
 /** Longer than the exit transition (`--as-duration-fast`, 120 ms), so the last words are gone only after it. */
 const EXIT_MS = 400;
@@ -196,7 +197,7 @@ export function FreshnessBannerView({
                   variant="default"
                   aria-disabled={busy || undefined}
                   aria-busy={busy || undefined}
-                  leftSection={busy ? <Loader size={ICON.sm} aria-hidden /> : undefined}
+                  leftSection={busy ? <LoadingState variant="inline" label="Retrying" /> : undefined}
                   onClick={() => {
                     if (!busy) onRetry();
                   }}
