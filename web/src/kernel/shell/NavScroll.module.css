@@ -1,7 +1,8 @@
-/* Where rows are hidden past an edge, the edge fades: the list says it goes on. The mask is alpha only; the colour
-   that draws it is any opaque token. */
+/* Where rows are hidden past an edge, the edge fades: the list says it goes on. The fade at the end is about two rows
+   deep, so a group heading whose rows are past the edge fades with them and the list never seems to end on it. The
+   mask is alpha only; the colour that draws it is any opaque token. */
 .viewport[data-fade-end] {
-  mask-image: linear-gradient(to bottom, var(--as-surface) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to bottom, var(--as-surface) calc(100% - 4rem), transparent);
 }
 
 .viewport[data-fade-start] {
@@ -13,7 +14,7 @@
     to bottom,
     transparent,
     var(--as-surface) 1.5rem,
-    var(--as-surface) calc(100% - 2.5rem),
+    var(--as-surface) calc(100% - 4rem),
     transparent
   );
 }

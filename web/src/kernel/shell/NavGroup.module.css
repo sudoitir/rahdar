@@ -22,8 +22,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  /* The surface the list is drawn on: a section list's, or the sidebar's sunken one. */
-  background: var(--as-nav-sticky-bg, var(--as-surface));
+  background: var(--as-surface);
 }
 
 /* The rail: the heading keeps its box, so the rows under it hold still, and draws a rule instead of its
