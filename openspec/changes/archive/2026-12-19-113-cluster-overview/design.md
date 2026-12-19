@@ -596,3 +596,68 @@ where they differ.
   a never-contacted cluster's next step ("Check the connection settings") is only on the health card.
 - **Metrics' current values** carry the Overview's names (Messages waiting, Messages added, Messages acknowledged,
   Consumers); the chart titles stay.
+
+### Third round (after the final `ux-reviewer` pass)
+
+- **The health card says two things, each with its term** (S1). "Cluster" and the verdict (the cluster's own word,
+  as the header chip and the estate say it: ADR-0215), then a hairline, then "Open items" and one badge per severity
+  in its own tone ("4 critical", "at least 13 warning"), or "None" when every source answered and nothing is listed.
+  An incomplete list with nothing in it shows no "Open items" at all, so the card never claims a count it did not see.
+  The facts (nodes answered, since when) follow, quieter. The verdict and the counts are a `dl`, so a screen reader
+  hears each term with its value; only the verdict is live. `attentionFact` became `attentionCounts` (structured)
+  and `countWords`. The bold "N critical items need attention" sentence is gone. Topology uses the same card.
+- **A health note that repeats a listed item is dropped** (`notesNotListed`): a note that opens with a listed row's
+  subject. Causes the list has no row for (a node that did not answer, the partitions it names) stay.
+- **Needs attention is capped at seven rows** (S2-3), the most severe, with "Show all N" in place under the list
+  (`aria-expanded`, focus stays on the button; showing fewer keeps the button in view with `scrollIntoView
+  ({block: 'nearest'})`, never a jump to the top). "and N more, not shown" (the server's cap of 20) shows once the
+  list is open, or when it was never capped. Items that say the same thing of the same subject from the same source
+  are one row with "×N" (the live stack's three identical firing instances of one rule). Topology gets the same.
+- **The subject has the first claim on the row** (S2-2): `minmax(16rem, 1.4fr)` against the message's
+  `minmax(14rem, 1.6fr)`, shortened in the middle (`MiddleTruncate`, the table's own) so the tail that tells
+  `orders.segment-…-12.terminal` from its neighbour stays; the whole subject is the title and what assistive
+  technology reads. "Open" is named "Open <subject>". The message stays clamped at two lines with its title.
+- **A figure that is not known is quiet** (S2-4): "—" for Unavailable (the word stays for assistive technology),
+  "Withheld" and "Not reported" in words, all at text size and the dimmed colour. Every reason is said once, under the
+  band, as a list: "In flight: Apache Kafka does not report…"; when every unknown figure shares one reason it stands
+  alone. Each value names its line as its description. The second-round rule (reason in the cell, two lines
+  reserved) is replaced.
+- **Cells take their height from their content** (S3-8); a row's cells match through the grid. A label is one line,
+  cut with an ellipsis and a title. `packBand` now never leaves one figure stretched across the last row: it widens
+  the trend or picks fewer columns so the last row holds two (7 with a trend at 200%: 3 + 2 + 2 with the trend on two
+  tracks), and when no layout can (7 plain figures in threes) it lays rows as even as the count allows, each row's
+  figures sharing its width (3 + 2 + 2 on six tracks).
+- **A figure marked as wrong says so in a word** (S3-7): a Warning or Critical badge under the value, inside the
+  cell, which takes the tone's tint (`--as-tone-*-bg`). The rule on the divider is gone. The badge sat in the
+  label's line first and cut "Messages waiting" to "Messages w…" at 1440; under the value it cuts nothing.
+- **The trend reads honestly** (S2-5): a faint dashed run along the floor under every stretch of missing samples;
+  the caption says "3 of 30 samples, last hour" when any are missing (the count first, so a narrow cell cuts the
+  window, not the count) and "Not enough samples for a trend" below two, while the figure itself stays shown. The
+  line is a tab stop: the pointer or the arrow keys (Home, End) move a cursor and a point over it and the caption reads
+  the interval ("12:02 · 182.5 msg/s", "11:42 · no sample"); keyboard moves are announced politely. The plot keeps
+  its size in every state, so hovering moves nothing. No animation: it is read many times a day.
+- **One heading size** (S3-9): the system's figures are their own h2 section after Key figures, not an h3 inside it.
+  On Topology, Needs attention follows Health directly, then the figures, then the diagram.
+- **Loading holds the page** (S3-10): the header's subtitle line is held with a no-break space, and the skeleton has
+  the system figures' section (its heading uses the system's name from the cluster the shell already read) with one
+  cell on the key figures' tracks.
+- **Metrics** (S3-11): the request-reply latency panel sits with the charts, above "This window as a table". Every
+  metric chart draws faint solid horizontal lines at its value ticks and no vertical rules: `gridAxis` was `"y"`,
+  which in `@mantine/charts` draws the vertical lines; it is now `"x"`, and `gridProps` sets a solid stroke.
+- **Setup review is a list of rows** (S2-6): one row per finding (severity, title, node or "Whole cluster", "first
+  seen" in the console's clock format with the full time as its title, and Accepted or Not re-checked when they
+  apply), a disclosure button with a chevron that turns. Opened: the code, the acceptance note, impact, evidence, fix,
+  snippet, caveats and the actions. A critical finding opens by itself only when it is the review's one finding. The
+  view keeps which rows are open by finding, so a row stays open when accepting moves it to "Accepted as known risks".
+  The evidence tables have no Columns menu. The severity key moved under the findings as a quiet `dl`, apart from the
+  filter pills, which looked like the same badges.
+- **The failed first read** (S4) names the read ("The cluster's overview could not be read. Topology and Alerts read
+  the cluster on their own, so they may still answer.") with a filled Retry and links to Topology and Alerts.
+- **Copy** (S4): "Nodes are discovered from the seed once it answers." is now "The nodes are listed here once Rahdar
+  reaches the cluster." A node list that could not be read is an EmptyState ("Nodes not shown" and why), not a notice.
+  When no node answered but their names are known, Nodes keeps its table with each node "Did not answer" and the
+  sentence under it, instead of a bare list of names.
+- **Not changed: the slashed zero** (S3-13). Atkinson Hyperlegible Next draws its zero slashed by design and has no
+  unslashed alternate: `font-feature-settings: "zero" 0`, `ss01`–`ss05` and `cv01`–`cv05` render the same
+  glyph (probed in Chromium on the bundled variable font). An unslashed zero in figures needs another face for them,
+  which is a token and font decision for an ADR, not this pass.

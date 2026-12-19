@@ -169,3 +169,102 @@ are topology-kafka scenes, which wait for a broker box while the stack's Kafka i
   Polling, the mark draws the standard ring (`--as-focus-ring`, 2 px accent) round its dot and word; the shot shows its
   tooltip fading in with focus elsewhere. No change.
 - Status: not a defect.
+
+## Third round (final ux-reviewer findings)
+
+Before: `web/.sweep/final` (612 captures). After: `web/.sweep/ui-pass-3` at 1920, 1440, 1280 and 200% zoom, light, dark
+and system, every state: 612 captures, 606 passed. The 6 failures were the capture machine, not the page: one
+`net::ERR_NETWORK_CHANGED`, four 30 s settle timeouts in the same minutes (topology node-panel, open-all and the
+rabbit fixture), and one axe contrast hit on a topology tile's role and the command palette's label in the
+read-only Kafka capture. Retaken in `web/.sweep/ui-pass-3-retry` (those routes and states at 1920, 1440 and 200%: 77
+captures, 0 failed).
+
+### overview-24 [S1 · design · base] Healthy badge beside "4 critical and 3 warning items need attention" (S1)
+- Where: `web/src/ui/overview/HealthSummary.tsx`, `attentionFact.ts`, `features/overview/words.ts`, `features/clusters/TopologyHealth.tsx`
+- Evidence: `final/overview/overview-artemis/1440-light-default.png`: a neutral "Healthy" badge, then a strong sentence.
+- Fix: two markers with terms, "Cluster [Healthy]" and "Open items [4 critical] [3 warning]", each badge in its own
+  tone; "None" only of a complete list; the same card on Topology.
+- Status: fixed (`ui-pass-3/overview/overview-artemis/1920-light-default.png`, `overview-fixture-long`: "at least 13
+  warning"; `HealthSummary.test.tsx`, `TopologyView.test.tsx`).
+
+### overview-25 [S2 · design · base] Attention subjects starved and indistinguishable (S2-2)
+- Where: `web/src/ui/overview/AttentionList.tsx`, `.module.css`
+- Evidence: `final/overview/overview-fixture-long/1440-light-default.png`: "orders.segment-01.segment-02.segment-03.…"
+  four times, the message column half empty.
+- Fix: the subject track is `minmax(16rem, 1.4fr)` and shortened in the middle (`MiddleTruncate`), its whole text in
+  the title and to assistive technology; "Open <subject>".
+- Status: fixed (`ui-pass-3/overview/overview-fixture-long/*`: "…-12.terminal" kept; `AttentionList.test.tsx`).
+
+### overview-26 [S2 · design · base] Twenty rows of attention buried the figures (S2-3)
+- Where: `web/src/ui/overview/AttentionList.tsx`, `attentionFact.ts` (`notesNotListed`)
+- Evidence: `final/overview/overview-fixture-long/1440-light-default.png`: Key figures start at 1,110 px; five health
+  bullets repeat rows.
+- Fix: seven rows, then "Show all N" in place (focus kept, no scroll jump); identical items are one row with "×N";
+  "and N more, not shown" once open; a health note that opens with a listed subject is dropped.
+- Status: fixed (`ui-pass-3/overview/overview-fixture-long/1440-dark-default.png`: figures at 700 px; the live stack's
+  three identical alert rows are one "×3" row in `overview-artemis`).
+
+### overview-27 [S2 · design · base] No-answer states shouted (S2-4)
+- Where: `web/src/ui/overview/FigureBand.tsx`, `web/src/ui/Stat.tsx` (`unavailableMark`, `describedBy`), `features/overview/ClusterOverview.tsx`
+- Evidence: `final/overview/overview-fixture-unreachable/1440-dark-default.png`: seven bold "Unavailable"; Nodes a
+  monospace bullet list.
+- Fix: "—" at text size, dimmed (the word stays for assistive technology), Withheld and Not reported in words at the
+  same size; each reason once under the band, named per figure. Nodes keeps its table, each node "Did not answer";
+  a list that could not be read is an EmptyState.
+- Status: fixed (`ui-pass-3/overview/overview-fixture-unreachable/*`, `overview-fixture-withheld/*`,
+  `overview-kafka/*`; `FigureBand.test.tsx`, `ClusterOverview.test.tsx`).
+
+### overview-28 [S2 · design · base] The trend was three dots and said nothing of its gaps (S2-5)
+- Where: `web/src/ui/overview/Sparkline.tsx`, `sparkPaths.ts`, `features/overview/words.ts` (`rateSpark` readouts)
+- Fix: a faint dashed run under missing samples, "3 of 30 samples, last hour", "Not enough samples for a trend"
+  below two (the figure stays), and a readout under the pointer or the arrow keys, announced from the keyboard.
+- Status: fixed (`ui-pass-3/overview/overview-fixture-degraded/*`, both schemes; `Sparkline.test.tsx`).
+
+### setupreview-1 [S2 · design · page] The review was a wall of cards (S2-6)
+- Where: `web/src/features/setupreview/FindingCard.tsx`, `SetupReviewView.tsx`, `SetupReview.module.css`
+- Evidence: `final/setupreview/setup-review/1440-light-default.png`: three findings fill 1,700 px, each with a
+  Columns picker.
+- Fix: one row per finding (severity, title, where, first seen in the console's clock), opened by a disclosure to
+  its evidence, fix and actions; a lone critical finding opens by itself; no Columns menu on the evidence; the
+  severity key under the findings, apart from the filters.
+- Status: fixed (`ui-pass-3/setupreview/setup-review/1440-light-default.png`: the review fits one screen;
+  `setupreview.test.tsx`, `setupreview.browser.test.tsx`).
+
+### overview-29 [S3 · design · base] A figure's tone was a colour stripe on a divider (S3-7)
+- Fix: a Warning or Critical badge under the value, the cell tinted with `--as-tone-*-bg`. In the label's line it
+  cut "Messages waiting" at 1440, so it went under the value.
+- Status: fixed (`ui-pass-3/overview/overview-artemis/*`: Dead letters Warning, Firing alerts Critical; axe passes
+  in both schemes).
+
+### overview-30 [S3 · design · base] Reserved cell heights, wrapping labels, a full-width orphan at 200% (S3-8)
+- Where: `web/src/ui/overview/FigureBand.module.css`, `bandLayout.ts`
+- Fix: heights from content; one-line labels with a title when cut; `packBand` keeps two figures in the last row
+  (the trend widens) or lays even rows (7 plain figures in threes: 3, 2, 2 on six tracks).
+- Status: fixed (`ui-pass-3/overview/overview-fixture-long/zoom200-*`, `overview-kafka/zoom200-*`; `FigureBand.test.tsx`
+  walks every count from 1 to 9 at every width from 1 to 12).
+
+### overview-31 [S3 · design · page] Two heading sizes; Topology's attention below the diagram (S3-9)
+- Fix: the system's figures are an h2 section; Topology reads Health, Needs attention, figures, diagram.
+- Status: fixed (`ClusterOverview.test.tsx` heading order; `ui-pass-3/topology/*`).
+
+### overview-32 [S3 · reliability · page] The subtitle and the system figures arrived late on the first load (S3-10)
+- Fix: the subtitle's line held; the skeleton has the system figures' section and one cell on the key tracks.
+- Status: fixed (`ui-pass-3/overview/overview-artemis/*-loading.png`; CLS check passes on every loading capture).
+
+### metrics-1 [S3 · design · base] Latency under the table heading; vertical dashed grid (S3-11)
+- Where: `web/src/features/metrics/MetricsView.tsx`, the metric charts, `kernel/metrics/axis.ts`, `MetricChart.tsx`
+- Fix: the latency panel above "This window as a table"; `gridAxis="x"` (horizontal lines in `@mantine/charts`)
+  and a solid faint stroke, on every metric chart.
+- Status: fixed (`ui-pass-3/metrics/metrics/*`, `rabbitmq-shared/metrics/*`).
+
+### overview-33 [S3 · design · token] Slashed zero in figures and times (S3-13)
+- Finding: Atkinson Hyperlegible Next draws its zero slashed and has no unslashed alternate; `"zero" 0`, `ss01`–
+  `ss05` and `cv01`–`cv05` all render the same glyph (Chromium, the bundled variable font).
+- Status: not changed. An unslashed zero for figures needs a second face, a token and font decision for an ADR.
+
+### overview-34 [S4 · content · page] Polish (S4)
+- Open links are named "Open <subject>" and keep the shared link focus ring with its offset; never-contacted Nodes
+  reads "The nodes are listed here once Rahdar reaches the cluster."; Setup review times use the console clock with
+  the full time in a title; the severity key is apart from the filter pills; a failed first read says "The cluster's
+  overview could not be read. …" with a filled Retry and links to Topology and Alerts.
+- Status: fixed (`ui-pass-3/overview/overview-artemis/*-error.png`, `setupreview/*`).
