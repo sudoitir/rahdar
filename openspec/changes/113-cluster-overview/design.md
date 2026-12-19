@@ -522,3 +522,13 @@ None that block. A later issue may add an MCP `cluster_overview` tool over the s
 - **Stalled subscriptions** open `subscriptions` (no per-subscription path exists yet).
 - **A timed-out source is dropped, not interrupted** (`cancel(false)`), so a shared topology read still fills its cache.
 - **Not covered by a test here**: "one topology source call for two Overviews and one Topology within 5 s" belongs to `TopologyGraphService`'s own sharing (`TopologyGraphServiceTest`); the Overview calls `graph(clusterId)` exactly once per request, which `ClusterOverviewServiceTest` does not count.
+
+## Deviations found while building the web (groups 5 and 6)
+
+- **The cluster's own address is built with no trailing slash** (`kernel/nav/viewPath.ts`): the sidebar row, the palette, the `g` shortcuts, the trail and "the same view on another cluster" call it. The Overview's row is open only at exactly that address (`exact`), since a non-exact link to the cluster would be the open one under every view. `matchView` needed no change: an empty path matches only the empty rest.
+- **Topology's notices.** Its "Partial read", "Names withheld" and "Note" notices are gone: the system's notes are the health summary's notes, the incomplete reason and the withheld words are the attention list's notes (with "The read is incomplete, so this list may be missing what the unread part would show." when it lists rows), and only the omitted-links notice stays below the diagram. A strip figure's reason is a line under it, no longer in parentheses.
+- **Topology's loading frame** holds the shared loading forms of `HealthSummary` and `FigureBand` (their frame reads "Loading the cluster's overview", which is as accurate there as the page's own label is for the rest).
+- **ClusterHeader** hides its degraded and split-brain notices (and with them the credential action) on the Overview and Topology; Topology's summary carries the credential action itself.
+- **Metrics** keeps its movement line as the figure's `detail`, now beside the figure in `currentValues.tsx`; the figure's region is `Current values` (a region, no longer a group).
+- **Setup review** keeps the "not reviewed" and unreviewed-node sections as they were; the summary's notes are the server's notice, "Cluster-wide rules were not evaluated…" and the accepted-risk count.
+- **Node table columns** use the table's priorities `essential`, `high` and `low` (Name and State essential; Answered and Role high; Version low), not numbers.

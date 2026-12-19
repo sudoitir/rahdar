@@ -29,11 +29,11 @@
 
 ## 5. Web: the Overview page and the landing
 
-- [ ] 5.1 `features/overview/` (`feature.ts`, `api.ts` naming the DTOs, `ClusterOverview.tsx`, `nodeColumns.ts`, `words.ts` for the DTO-to-props mapping), listed in `app/features.ts` and `FEATURE_IDS`; eslint boundaries allow it
-- [ ] 5.2 The cluster index route renders `ClusterOverview`; `ClusterLanding.tsx` and `ClusterLanding.test.tsx` removed; nav entry Observe order 1, "Overview", `IconLayoutDashboard`, hotkey `g`, `cluster:read`; the empty path works in `NavItem`, the palette and `useKeySequences` (kernel fix with its test if needed)
-- [ ] 5.3 Every state of the "States" table, with its copy; refresh every 15 s and on focus, no movement
-- [ ] 5.4 `ClusterHeader`: no health notice on the Overview or Topology; stale-features notice everywhere; update `ClusterHeader.test.tsx`
-- [ ] 5.5 Tests: `features/overview/ClusterOverview.test.tsx` (healthy, degraded, unreachable, never contacted, partial, alerts withheld, names withheld, API error with retry, refresh failure keeps data, per-system fixtures for the four systems, the section order and headings), `renderAppAt('/clusters/<id>')` lands on the Overview with Overview `aria-current`, `g g` opens it, `ShortcutsHelp` lists it
+- [x] 5.1 `features/overview/` (`feature.ts`, `api.ts` naming the DTOs, `ClusterOverview.tsx`, `nodeColumns.ts`, `words.ts` for the DTO-to-props mapping), listed in `app/features.ts` and `FEATURE_IDS`; eslint boundaries allow it
+- [x] 5.2 The cluster index route renders `ClusterOverview`; `ClusterLanding.tsx` and `ClusterLanding.test.tsx` removed; nav entry Observe order 1, "Overview", `IconLayoutDashboard`, hotkey `g`, `cluster:read`; the empty path works in `NavItem`, the palette and `useKeySequences` (kernel fix with its test if needed)
+- [x] 5.3 Every state of the "States" table, with its copy; refresh every 15 s and on focus, no movement
+- [x] 5.4 `ClusterHeader`: no health notice on the Overview or Topology; stale-features notice everywhere; update `ClusterHeader.test.tsx`
+- [x] 5.5 Tests: `features/overview/ClusterOverview.test.tsx` (healthy, degraded, unreachable, never contacted, partial, alerts withheld, names withheld, API error with retry, refresh failure keeps data, per-system fixtures for the four systems, the section order and headings), `renderAppAt('/clusters/<id>')` lands on the Overview with Overview `aria-current`, `g g` opens it, `ShortcutsHelp` lists it
 
 ## 6. Adoption by Topology, Setup review and Metrics
 

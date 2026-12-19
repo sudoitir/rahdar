@@ -31,6 +31,7 @@ export const FEATURE_IDS = [
   'messages',
   'routing',
   'metrics',
+  'overview',
   'alerting',
   'events',
   'rr',

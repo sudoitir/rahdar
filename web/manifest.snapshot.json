@@ -96,6 +96,10 @@
     "kind" : "FEATURE",
     "required" : false
   }, {
+    "id" : "overview",
+    "kind" : "FEATURE",
+    "required" : false
+  }, {
     "id" : "plugins",
     "kind" : "FEATURE",
     "required" : false
