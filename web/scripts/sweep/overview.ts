@@ -389,39 +389,63 @@ const LONG = overviewOf({
     level: 'DEGRADED',
     reachability: 'PARTIAL',
     nodes: { answered: 49, total: 50 },
-    notes: Array.from(
-      { length: 6 },
-      (_, i) =>
-        'broker-' +
-        (i + 45) +
-        ' has not answered since 11:5' +
-        i +
-        ', so its queues and consumers are missing from every figure on this page.',
-    ),
+    // The one node that did not answer, then reasons about queues, long enough to wrap: the card holds six of ten.
+    notes: [
+      'broker-50 has not answered since 11:50, so its queues and consumers are missing from every figure on this page.',
+      ...Array.from(
+        { length: 5 },
+        (_, i) =>
+          'orders.queue-' +
+          (i + 1) +
+          ' has held more than 10,000 messages for 15 minutes while its consumers acknowledge fewer than they receive.',
+      ),
+    ],
     notesTruncated: 4,
     action: { key: 'TOPOLOGY', label: 'Open Topology', path: 'topology' },
     credentialRejections: [],
   },
   attention: {
     state: 'OK',
-    items: Array.from({ length: 20 }, (_, i) => attention(i + 1, i % 4 === 0 ? { subject: LONG_SUBJECT } : {})),
+    // Most severe first, as the server sorts them: seven critical items, then warnings past the twenty listed.
+    items: Array.from({ length: 20 }, (_, i) =>
+      attention(i + 1, {
+        severity: i < 7 ? 'CRITICAL' : 'WARNING',
+        ...(i % 4 === 0 ? { subject: LONG_SUBJECT } : {}),
+      }),
+    ),
     truncated: 37,
     sources: sources('system', 'alerts'),
   },
+  figures: {
+    ...overviewOf().figures,
+    shared: overviewOf().figures.shared.map((f) => (f.key === 'nodes' ? { ...f, value: 49, of: 50, tone: 'WARN' } : f)),
+  },
+  // Fifty nodes as the health card counts them, the one that did not answer first, as the server sorts them.
   nodes: {
     state: 'OK',
     items: Array.from({ length: 50 }, (_, i) =>
-      node(i + 1, i === 0 ? { name: 'broker-with-a-very-long-name-' + LONG_SUBJECT.slice(0, 60) } : {}),
+      node(
+        i + 1,
+        i === 0
+          ? { name: 'broker-50', state: 'Did not answer', tone: 'DANGER', answered: false, version: null }
+          : i === 1
+            ? { name: 'broker-with-a-very-long-name-' + LONG_SUBJECT.slice(0, 60) }
+            : {},
+      ),
     ),
-    truncated: 150,
+    truncated: 0,
   },
 });
 
 const CLASSIC = overviewOf({
   system: { id: 'activemq', name: 'ActiveMQ Classic' },
+  // One broker, counted alike by the health card, the figures and the node list.
+  health: { ...overviewOf().health, nodes: { answered: 1, total: 1 } },
   figures: {
     ...overviewOf().figures,
-    shared: overviewOf().figures.shared.filter((f) => f.key !== 'dead-letters'),
+    shared: overviewOf()
+      .figures.shared.filter((f) => f.key !== 'dead-letters')
+      .map((f) => (f.key === 'nodes' ? { ...f, value: 1, of: 1 } : f)),
     system: [
       figure('destinations', 'Destinations', { value: 31, path: 'topology' }),
       figure('store-usage', 'Store usage', { value: 0.42, unit: 'RATIO', path: 'topology' }),
