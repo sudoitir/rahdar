@@ -122,7 +122,7 @@ Its text names no consumer.
   `ClusterStrip.test.tsx` (order; collapse beyond 8; view filter mark), `StatusLine.test.tsx` (Stopped never
   Complete; live region announces transitions only), `useSqlStream.test.ts` (merge, retry only failed, load next keeps
   order), `HistogramBand.test.tsx` (keyboard brush writes the time clause, does not run, Undo restores)
-- [ ] C.9 Inspector (2.6): new `Inspector.tsx` (reuses `BodyCode`, `HexDump` through `features/messages/index.ts`
+- [x] C.9 Inspector (2.6): new `Inspector.tsx` (reuses `BodyCode`, `HexDump` through `features/messages/index.ts`
   exports, adding them there if missing), value actions, `VerifyOnBroker.tsx` kept. Verify: new `Inspector.test.tsx`
   (masked value disables Only this/Exclude/Group by with the reason; j/k; Escape returns focus)
 - [ ] C.10 Queries drawer and saving (2.7): new `QueriesDrawer.tsx`, `SavePopover.tsx`; `useQueryHistory.ts`
