@@ -36,7 +36,7 @@ export function Stat({
   unavailableReason?: string;
   /** Why a known figure is only an estimate; shown only when `value` is not `null`. */
   caveat?: string;
-  /** Keep the reason to one line with an ellipsis (and a `title` when it is cut); it stays whole for assistive technology. */
+  /** Keep the reason to two lines with an ellipsis (and a `title` when it is cut); it stays whole for assistive technology. */
   clampReason?: boolean;
   loading?: boolean;
 }>) {
