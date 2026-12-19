@@ -247,6 +247,7 @@ const FRESHNESS: Scene[] = [
   },
   {
     id: 'reconnecting-banner',
+    changesLayout: 'the freshness banner arrives with the state the scene provokes (ADR-0270)',
     loading: true,
     act: async (page) => {
       await page.route(STREAM, () => undefined);
@@ -256,6 +257,7 @@ const FRESHNESS: Scene[] = [
   },
   {
     id: 'offline',
+    changesLayout: 'the freshness banner arrives with the state the scene provokes (ADR-0270)',
     expectedStatus: [503],
     act: async (page) => {
       await page.route(STREAM, (route) => route.fulfill({ status: 503, body: '' }));
@@ -264,6 +266,7 @@ const FRESHNESS: Scene[] = [
   },
   {
     id: 'offline-retry-busy',
+    changesLayout: 'the freshness banner arrives with the state the scene provokes (ADR-0270)',
     expectedStatus: [503],
     loading: true,
     act: async (page) => {

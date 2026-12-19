@@ -313,6 +313,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
   const answered = new Set<string>();
   /** The page's local storage before its scene acted, as JSON entries; null for a capture with no scene. */
   let stored: string | null = null;
+  let beforeAct: Measure | null = null;
   const origin = new URL(BASE).origin;
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push({ text: message.text(), url: message.location().url });
@@ -347,6 +348,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
       // context is shared by every capture of one account, width and scheme: what the scene stored is put back after
       // its capture, so no later capture inherits it.
       stored = (await page.evaluate('JSON.stringify(Object.entries(localStorage))')) as string;
+      if (scene.changesLayout) beforeAct = JSON.parse(JSON.stringify(await page.evaluate(MEASURE))) as Measure;
       await scene.act(page);
       if (!scene.loading) result.settled = (await idle(page, SETTLE_MS)) && result.settled;
       await page.evaluate('document.fonts.ready.then(() => true)');
@@ -400,7 +402,8 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     fail('page-overflow', !!measured.pageOverflow);
     // At 200% zoom a grid, a canvas or code may scroll in two dimensions (WCAG 1.4.10; ADR-0164).
     fail('grid-overflow', width !== 'zoom' && measured.scrollers.length > 0);
-    fail('layout-shift', measured.cls > CLS_BUDGET);
+    // A scene that moves the page on purpose is held to its first paint; the shift it provokes is in `cls`.
+    fail('layout-shift', (beforeAct ?? measured).cls > CLS_BUDGET);
     fail('csp-violation', measured.csp.length > 0);
     fail('console-error', result.consoleErrors.length > 0);
     fail('failed-request', result.failedRequests.length > 0);

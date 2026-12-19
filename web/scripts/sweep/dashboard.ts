@@ -316,7 +316,7 @@ async function stub(page: Page, body: { overview: Json; series?: Json | 'fail' }
         return route.fulfill({
           status: 503,
           contentType: 'application/problem+json',
-          json: { title: 'Unavailable', detail: 'The history could not be read.', status: 503 },
+          json: { type: 'about:blank', title: 'Unavailable', detail: 'The history could not be read.', status: 503 },
         });
       }
       return route.fulfill({ json: body.series ?? series() });

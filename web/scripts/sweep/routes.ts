@@ -54,6 +54,11 @@ export interface Scene {
   unanswered?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
+  /**
+   * Why the action moves the page on purpose (a banner that arrives with the state it provokes). The layout-shift budget
+   * then holds the page to its first paint, up to the action; what the action moves is still recorded.
+   */
+  changesLayout?: string;
   /** Who acts, when not the route's account. */
   auth?: 'admin' | 'requester';
 }
