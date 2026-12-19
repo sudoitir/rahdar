@@ -179,8 +179,10 @@
     display: flex;
   }
 
+  /* The place zone holds one width whatever the switcher shows (loading, the estate, a cluster's name), so the search
+     after it never moves; a longer name truncates inside it, and it gives way only if the status zone needs it. */
   .headerStart {
-    flex: 0 1 auto;
+    flex: 0 1 10rem;
   }
 
   .headerCentre {

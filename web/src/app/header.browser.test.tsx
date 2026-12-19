@@ -30,12 +30,11 @@ function seeded(): QueryClient {
   client.setQueryData(accessKeys.of(), accessFor(grants));
   client.setQueryData(manifestKey, manifestView());
   client.setQueryData(alertKeys.firingCounts, []);
-  client.setQueryData(clusterKeys.all, []);
   client.setQueryData(clusterKeys.environments, []);
   return client;
 }
 
-/** Where the place zone's switcher and the search are, as one comparable string. */
+/** Where the brand and the search are, as one comparable string. */
 function places() {
   const at = (el: Element) => {
     const r = el.getBoundingClientRect();
@@ -43,7 +42,6 @@ function places() {
   };
   return [
     at(screen.getByRole('link', { name: branding.productName })),
-    at(screen.getByRole('button', { name: /Switch cluster/ })),
     at(screen.getByRole('button', { name: 'Search or jump to…' })),
   ].join('|');
 }
@@ -56,12 +54,18 @@ describe.each([
   afterAll(() => browserPage.viewport(1920, 1080));
   beforeEach(() => localStorage.clear());
 
-  it('holds the place zone and the search still when a firing count arrives in the status zone', async () => {
+  it('holds the search still when the switcher has loaded and when a firing count arrives', async () => {
     const client = seeded();
     renderApp('/no-such-page', client, 'light');
     await screen.findByRole('heading', { level: 1, name: 'Page not found' });
+    // The clusters are still loading: the switcher is its loading box.
     await settle(places);
     const before = places();
+
+    act(() => client.setQueryData(clusterKeys.all, []));
+    await screen.findByRole('button', { name: /Switch cluster/ });
+    await settle(places);
+    expect(places()).toBe(before);
 
     act(() => client.setQueryData(alertKeys.firingCounts, [{ clusterId: null, firing: 4 }]));
     const badge = await screen.findByRole('link', { name: '4 firing: open Alerts' });
