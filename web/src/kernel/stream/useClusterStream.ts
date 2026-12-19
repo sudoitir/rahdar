@@ -6,7 +6,7 @@ import type { TopicHandler } from '../feature.ts';
 import { useFeatures } from '../features.ts';
 import { isPollingPaused, markPendingChange } from '../api/polling.ts';
 import { clusterKey } from '../api/request.ts';
-import { backoff, OFFLINE_AFTER, PING, RECONNECT, RESYNC, SILENCE_MS } from './sse.ts';
+import { backoff, OFFLINE_AFTER, onReconnectNow, PING, RECONNECT, RESYNC, SILENCE_MS } from './sse.ts';
 import { publish, useStreamStatus, type StreamStatus } from './streamStatus.ts';
 
 export { useStreamStatus, type StreamStatus } from './streamStatus.ts';
@@ -92,7 +92,10 @@ export function useClusterStream(
       failures += 1;
       refetchOnOpen = true;
       publish(owner, failures >= OFFLINE_AFTER ? 'offline' : 'reconnecting');
-      retry = setTimeout(connect, backoff(failures));
+      retry = setTimeout(() => {
+        retry = undefined;
+        connect();
+      }, backoff(failures));
     };
 
     const connect = () => {
@@ -151,8 +154,16 @@ export function useClusterStream(
     };
 
     connect();
+    // "Retry now": a stream that is backing off connects at once; one that is open or connecting is left alone.
+    const stopListening = onReconnectNow(() => {
+      if (closed || retry === undefined) return;
+      clearTimeout(retry);
+      retry = undefined;
+      connect();
+    });
     return () => {
       closed = true;
+      stopListening();
       if (retry) clearTimeout(retry);
       if (watchdog) clearTimeout(watchdog);
       source?.close();

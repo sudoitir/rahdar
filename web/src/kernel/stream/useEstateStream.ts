@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { offerPing } from '../time/time.ts';
 import type { TopicHandler } from '../feature.ts';
 import { useFeatures } from '../features.ts';
-import { backoff, EVICTED, OFFLINE_AFTER, PING, RECONNECT, RESYNC, SILENCE_MS } from './sse.ts';
+import { backoff, EVICTED, OFFLINE_AFTER, onReconnectNow, PING, RECONNECT, RESYNC, SILENCE_MS } from './sse.ts';
 import { publish } from './streamStatus.ts';
 import { invalidate } from './useClusterStream.ts';
 
@@ -124,7 +124,10 @@ export function useEstateStream(): void {
         return;
       }
       publish(owner, failures >= OFFLINE_AFTER ? 'offline' : 'reconnecting');
-      retry = setTimeout(connect, backoff(failures));
+      retry = setTimeout(() => {
+        retry = undefined;
+        connect();
+      }, backoff(failures));
     };
 
     const connect = () => {
@@ -190,8 +193,21 @@ export function useEstateStream(): void {
     };
 
     connect();
+    // "Retry now": a stream backing off connects at once, and one waiting for its tab to be used stops waiting.
+    const stopListening = onReconnectNow(() => {
+      if (closed) return;
+      if (resume) {
+        resume();
+        return;
+      }
+      if (retry === undefined) return;
+      clearTimeout(retry);
+      retry = undefined;
+      connect();
+    });
     return () => {
       closed = true;
+      stopListening();
       stopWaiting();
       if (retry) clearTimeout(retry);
       if (watchdog) clearTimeout(watchdog);

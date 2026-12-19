@@ -1,7 +1,21 @@
-.bar {
+.mark {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
+}
+
+/* The dot and the word are one focusable mark, whose tooltip says the rest. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+  white-space: nowrap;
+}
+
+.status:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
 }
 
 /* The state, as a mark rather than a word-sized pill. Live is neutral on
@@ -36,24 +50,18 @@
   }
 }
 
-/* The paused control reads as held down: the selection fill inside an accent border, which a subtle
-   control otherwise never has. The accent, not a warning colour — paused is not an error. */
-/* Mantine sets the control's colours inline as variables, so the properties themselves are overridden. */
-.pressed,
-.pressed:hover {
-  background: var(--as-selected);
-  border-color: var(--as-accent);
-}
-
-.label {
+/* The state word keeps the width of the widest everyday one, measured by the browser in the font
+   as rendered: every word sits in the same grid cell and only the current one is visible. The rare
+   "Reconnecting" may still push the controls; reserving for it left a gap after every "Live". */
+.state {
+  display: inline-grid;
   white-space: nowrap;
 }
 
-/* The state word keeps the width of the widest everyday one, measured by the browser in the font
-   as rendered: every word sits in the same grid cell and only the current one is visible. The rare
-   "Reconnecting…" may still push the controls; reserving for it left a gap after every "Live". */
-.state {
-  display: inline-grid;
+/* Colour only repeats the word: a fault in the warning tone, everything else dimmed. */
+.state[data-state='reconnecting'],
+.state[data-state='offline'] {
+  color: var(--as-warning);
 }
 
 .word,
@@ -69,13 +77,17 @@
   content: attr(data-word);
 }
 
-/* The elapsed label changes every second ("updated 9s ago" becomes "10s"), so it
-   reserves its track; without one the whole toolbar shifts a few pixels once a
-   second. The state word is not reserved: it changes only on a transition, and a
-   track sized for "Reconnecting…" left a gap after "Live" on every healthy screen. */
-.elapsed {
-  font-variant-numeric: tabular-nums;
-  min-inline-size: 8.5rem;
+.tip {
+  max-inline-size: 18rem;
+}
+
+/* The paused control reads as held down: the selection fill inside an accent border, which a subtle
+   control otherwise never has. The accent, not a warning colour — paused is not an error. */
+/* Mantine sets the control's colours inline as variables, so the properties themselves are overridden. */
+.pressed,
+.pressed:hover {
+  background: var(--as-selected);
+  border-color: var(--as-accent);
 }
 
 /* A quiet icon control: the dimmed ink, a neutral hover step, no accent until it is pressed. */

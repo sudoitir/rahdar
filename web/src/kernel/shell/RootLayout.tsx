@@ -16,7 +16,8 @@ import { InboxBell } from '../inbox/InboxBell.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { ClusterViewNav } from './ClusterViewNav.tsx';
 import { CommandPalette } from './CommandPalette.tsx';
-import { FreshnessBar } from './FreshnessBar.tsx';
+import { FreshnessBanner } from './FreshnessBanner.tsx';
+import { FreshnessMark } from './FreshnessMark.tsx';
 import { UpdateChip } from '../updates/UpdateChip.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { EstateNav } from './EstateNav.tsx';
@@ -207,7 +208,7 @@ export function RootLayout() {
                 <Component key={id} />
               ))}
               <UpdateChip />
-              <FreshnessBar />
+              <FreshnessMark />
               {/* The data's state on the left of the rule, the console's own controls on the right. */}
               <Divider orientation="vertical" />
               <InboxBell />
@@ -240,6 +241,7 @@ export function RootLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main id={MAIN_ID} className={styles.main}>
+        <FreshnessBanner />
         <BreakGlassBanner />
         {/* The trail is drawn by the page's own header, above its h1. */}
         <PageTrail value={<Breadcrumb />}>

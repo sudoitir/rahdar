@@ -15,7 +15,8 @@ import {
   setPollingPaused,
 } from '../api/polling.ts';
 import { ApiError } from '../api/request.ts';
-import { FreshnessBar } from './FreshnessBar.tsx';
+import { publish } from '../stream/streamStatus.ts';
+import { FreshnessMark } from './FreshnessMark.tsx';
 
 /**
  * A screen with one observed query, which is what the bar reports on. The fetch
@@ -49,31 +50,63 @@ function harness(ui: ReactNode, qc: QueryClient = makeClient()) {
   return render(
     <MantineProvider theme={theme} defaultColorScheme="dark">
       <QueryClientProvider client={qc}>
-        <FreshnessBar />
+        <FreshnessMark />
         {ui}
       </QueryClientProvider>
     </MantineProvider>,
   );
 }
 
-afterEach(() => setPollingPaused(false));
+/** The stream a test publishes a status for, dropped after it so no status leaks into the next. */
+const streamOwner = Symbol('test-stream');
 
-describe('FreshnessBar', () => {
-  it('reports the age of a screen that never refetches', async () => {
-    // Seventeen hooks poll on no interval at all. Before this the page looked
-    // identical whether its data arrived a second or an hour ago.
+afterEach(() => {
+  setPollingPaused(false);
+  publish(streamOwner, null);
+});
+
+describe('FreshnessMark', () => {
+  it('shows its words only, and the age of the data only in a tooltip opened by focus', async () => {
+    // Seventeen hooks poll on no interval at all. The page looked identical whether its data arrived a second or an
+    // hour ago; the age is now one focus away, and never ticks in the header.
     harness(<Screen fetcher={() => Promise.resolve('ok')} />);
-
     await screen.findByText('ok');
-    const stamp = await screen.findByText(/updated .* ago/);
-    expect(stamp.closest('time')).not.toBeNull();
-    expect(stamp.closest('time')).toHaveAttribute('dateTime');
+    const mark = await screen.findByRole('group', { name: 'Data polling' });
+    expect(screen.queryByText(/updated .* ago/)).toBeNull();
+
+    act(() => mark.focus());
+
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('Refreshed on an interval; no live stream on this page.');
+    expect(tip).toHaveTextContent(/Last update at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d.* \(\d+s ago\)/);
+  });
+
+  it.each([
+    ['live', 'Live', 'Updates arrive over the live stream.'],
+    ['reconnecting', 'Reconnecting', 'Reconnecting to the live stream.'],
+    ['connecting', 'Reconnecting', 'Reconnecting to the live stream.'],
+  ] as const)('with the stream %s says "%s", and its sentence in the tooltip', async (status, word, sentence) => {
+    harness(<Screen fetcher={() => Promise.resolve('ok')} />);
+    await screen.findByText('ok');
+
+    act(() => publish(streamOwner, status));
+
+    const mark = await screen.findByRole('group', { name: `Data ${word.toLowerCase()}` });
+    expect(mark).toHaveTextContent(word);
+    act(() => mark.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(sentence);
   });
 
   it('says offline when a screen query fails because the server could not answer', async () => {
     harness(<Screen fetcher={() => Promise.reject(new ApiError(503, { title: 'Service Unavailable' }))} />);
 
-    expect((await screen.findAllByText('Offline')).length).toBeGreaterThan(0);
+    const mark = await screen.findByRole('group', { name: 'Data offline' });
+    expect(mark).toHaveTextContent('Offline');
+    act(() => mark.focus());
+    // Offline never claims the data is fresh: no age is counted for it.
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('Rahdar cannot reach the server.');
+    expect(tip).not.toHaveTextContent(/ago|updated/);
   });
 
   it.each([403, 404])(
@@ -81,8 +114,8 @@ describe('FreshnessBar', () => {
     async (status) => {
       harness(<Screen fetcher={() => Promise.reject(new ApiError(status, { title: 'Refused' }))} />);
 
-      await screen.findAllByText('Polling');
-      expect(screen.queryByText('Offline')).not.toBeInTheDocument();
+      expect(await screen.findByRole('group', { name: 'Data polling' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Data offline' })).not.toBeInTheDocument();
     },
   );
 
@@ -132,7 +165,7 @@ describe('FreshnessBar', () => {
       // covered above, and fake timers make pointer events fiddly.
       act(() => setPollingPaused(true));
       expect(isPollingPaused()).toBe(true);
-      expect(screen.getByText(/Paused/)).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Data paused' })).toHaveTextContent('Paused');
 
       // Not one more tick: the armed interval checks the seam when it fires.
       await vi.advanceTimersByTimeAsync(10_000);
@@ -153,11 +186,14 @@ describe('FreshnessBar', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       const paused = fetcher.mock.calls.length;
 
-      // A live signal arriving while paused is a backlog the bar reports; resuming
+      // A live signal arriving while paused is a backlog the mark reports; resuming
       // is about to fetch it, so leaving the report standing would call a live
       // screen stale.
       act(() => markPendingChange());
-      expect(screen.getByText(/new data available/)).toBeInTheDocument();
+      act(() => screen.getByRole('group', { name: 'Data paused' }).focus());
+      await vi.advanceTimersByTimeAsync(500);
+      // Under fake timers the tooltip's own transition never starts, so it is mounted but not yet drawn.
+      expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('New data is available.');
 
       // Resuming refetches the screen at once, not one interval later.
       act(() => setPollingPaused(false));
@@ -167,7 +203,7 @@ describe('FreshnessBar', () => {
       // And the interval runs again.
       await vi.advanceTimersByTimeAsync(3_000);
       expect(fetcher.mock.calls.length).toBeGreaterThan(paused + 1);
-      expect(screen.queryByText(/new data available/)).toBeNull();
+      expect(screen.queryByText(/New data is available/)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -184,13 +220,20 @@ describe('FreshnessBar', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it('announces the state politely without narrating every tick', async () => {
-    harness(<Screen fetcher={() => Promise.resolve('ok')} />);
-    await screen.findByText('ok');
+  it('changes nothing in the header over five seconds of an unchanging screen', async () => {
+    vi.useFakeTimers();
+    try {
+      const view = harness(<Screen fetcher={() => Promise.resolve('ok')} />);
+      await vi.advanceTimersByTimeAsync(0);
+      const before = view.container.innerHTML;
 
-    const region = screen.getByRole('status');
-    // The elapsed label lives outside the live region on purpose: it changes every
-    // second, and announcing that would talk over whatever the operator is doing.
-    expect(region).not.toHaveTextContent(/updated/);
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(view.container.innerHTML).toBe(before);
+      // The mark owns no live region: the banner under the header says the state's changes.
+      expect(screen.queryByRole('status')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
