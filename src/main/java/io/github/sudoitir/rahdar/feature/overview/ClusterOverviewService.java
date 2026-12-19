@@ -116,6 +116,9 @@ public class ClusterOverviewService {
     private static final Set<String> CACHED_FIGURES =
             Set.of("backlog", "in-flight", "consumers", "rate", "dead-letters");
 
+    /** The shared counts summed over nodes: read from some of them, each is a floor. */
+    private static final Set<String> FLOOR_FIGURES = Set.of("backlog", "in-flight", "consumers", "dead-letters");
+
     private static final String ALERT_READ = "alert:read";
     private static final String SOURCE_SYSTEM = "system";
     private static final String SOURCE_STALLED = "stalled";
@@ -641,6 +644,24 @@ public class ClusterOverviewService {
             shared.add(rateFigure(row.rate(), noCache ? unreadable : null));
             shared.add(deadLetters(clusterId, row, systemName, noCache ? unreadable : null));
             shared.add(firing(clusterId, f, row, read));
+            if (row.reachability() == ReachState.PARTIAL) {
+                // Read from the nodes that answered: a count is then a floor, and says from how many nodes it came.
+                String from = "Read from %d of %d nodes."
+                        .formatted(row.nodes().reachable(), row.nodes().total());
+                shared.replaceAll(fig -> FLOOR_FIGURES.contains(fig.key()) && fig.accuracy() == OverviewAccuracy.EXACT
+                        ? new OverviewFigure(
+                                fig.key(),
+                                fig.label(),
+                                fig.value(),
+                                fig.of(),
+                                fig.unit(),
+                                OverviewAccuracy.ESTIMATE,
+                                true,
+                                fig.tone(),
+                                from,
+                                fig.path())
+                        : fig);
+            }
             if (noCache) {
                 // Every figure the cache gave is the last read, not now; what the system never reports stays a fact.
                 shared.replaceAll(

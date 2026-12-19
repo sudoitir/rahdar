@@ -309,6 +309,20 @@ class ClusterOverviewServiceTest {
     }
 
     @Test
+    void aCountReadFromSomeNodesIsAFloorThatSaysFromHowMany() {
+        when(estate.cluster(id)).thenReturn(figures(true, 536, 0, ReachState.PARTIAL));
+
+        ClusterOverviewView v = service().overview(id);
+
+        OverviewFigure backlog = figure(v, "backlog");
+        assertThat(backlog.value()).isEqualTo(536.0);
+        assertThat(backlog.accuracy()).isEqualTo(OverviewAccuracy.ESTIMATE);
+        assertThat(backlog.atLeast()).isTrue();
+        assertThat(backlog.reason()).isEqualTo("Read from 2 of 2 nodes.");
+        assertThat(figure(v, "rate").accuracy()).isEqualTo(OverviewAccuracy.EXACT);
+    }
+
+    @Test
     void aClusterNeverContactedSendsTheOperatorToTheConnectionSettings() {
         when(directory.nodes(id)).thenReturn(List.of());
         when(clusters.healthFor(id)).thenReturn(health(ClusterHealth.Level.UNKNOWN, List.of()));
