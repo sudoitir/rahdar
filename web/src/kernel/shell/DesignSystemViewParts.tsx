@@ -83,7 +83,7 @@ const banner = (shown: Shown) => (
       shown={shown}
       open
       pending={false}
-      at="2026-01-01 14:02:11Z"
+      at="14:02:11"
       message=""
       busy={false}
       onRetry={noop}

@@ -92,7 +92,7 @@ describe('the client quotas', () => {
     );
     renderAppAt('/clusters/k1/kafka/quotas');
     expect(await screen.findByText(/The cluster did not answer/)).toBeInTheDocument();
-    // Exactly "Retry": the banner under the header has a "Retry now" of its own while the page is offline.
+    // Exactly "Retry": the banner under the header has a "Retry now" of its own when the page is offline.
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 

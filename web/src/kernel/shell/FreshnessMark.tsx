@@ -4,11 +4,12 @@ import { IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import styles from './FreshnessMark.module.css';
+import { branding } from '../../branding.ts';
 
 import { refreshActiveQueries, setPollingPaused, usePollingPaused } from '../api/polling.ts';
 import { absoluteLabel, elapsedLabel, useServerNow } from '../time/time.ts';
 import { useDisplayZone } from '../time/timezone.ts';
-import { useFreshnessState, type FreshnessState } from './useFreshnessState.ts';
+import { useFreshnessState, type FreshnessState, type OfflineCause } from './useFreshnessState.ts';
 import { ICON } from '../../ui/icons.ts';
 
 /** The mark's id: where focus goes when the banner's action is done and the banner may have left. */
@@ -37,25 +38,51 @@ const LEAD: Record<Exclude<FreshnessState, 'offline' | 'paused'>, string> = {
  */
 function MarkTip({
   state,
+  cause,
+  failing,
   updatedAt,
   pending,
   observed,
-}: Readonly<{ state: FreshnessState; updatedAt: Date | null; pending: boolean; observed: number }>) {
+}: Readonly<{
+  state: FreshnessState;
+  cause: OfflineCause | null;
+  failing: number;
+  updatedAt: Date | null;
+  pending: boolean;
+  observed: number;
+}>) {
   const now = useServerNow();
   useDisplayZone();
   const at = updatedAt ? absoluteLabel(updatedAt.getTime()) : null;
   if (state === 'offline') {
-    return <>Rahdar cannot reach the server.{at ? ` Showing data from ${at}.` : ''}</>;
+    const why =
+      cause === 'failing'
+        ? 'Every request on this page is failing.'
+        : `${branding.productName} cannot reach the server.`;
+    return (
+      <>
+        {why}
+        {at ? ` Showing data from ${at}.` : ''}
+      </>
+    );
   }
   let lead: string = state === 'paused' ? 'Auto-refresh is paused.' : LEAD[state];
   if (state === 'paused' && pending) lead += ' New data is available.';
   let detail = 'Nothing on this page has loaded yet.';
   if (observed > 0 && updatedAt && at) detail = `Last update at ${at} (${elapsedLabel(now - updatedAt.getTime())} ago)`;
+  // A view whose own request failed says why where it is; the mark only says that part of the page is not current.
+  const part = failing > 0 ? 'Part of this page could not load; it says why where it failed.' : null;
   return (
     <>
       {lead}
       <br />
       {detail}
+      {part ? (
+        <>
+          <br />
+          {part}
+        </>
+      ) : null}
     </>
   );
 }
@@ -87,6 +114,8 @@ export function FreshnessMark() {
 /** The mark as a pure view of what it is given, so the design-system page can show every state without a screen behind it. */
 export function FreshnessMarkView({
   state,
+  cause = null,
+  failing = 0,
   updatedAt,
   pending,
   observed,
@@ -94,6 +123,10 @@ export function FreshnessMarkView({
   onTogglePause,
 }: Readonly<{
   state: FreshnessState;
+  /** Why the screen is offline, which the tooltip says; null when it is not. */
+  cause?: OfflineCause | null;
+  /** How many of the screen's requests failed while the rest are current. */
+  failing?: number;
   updatedAt: Date | null;
   pending: boolean;
   observed: number;
@@ -103,7 +136,16 @@ export function FreshnessMarkView({
   return (
     <Group gap="xs" wrap="nowrap" className={styles.mark}>
       <Tooltip
-        label={<MarkTip state={state} updatedAt={updatedAt} pending={pending} observed={observed} />}
+        label={
+          <MarkTip
+            state={state}
+            cause={cause}
+            failing={failing}
+            updatedAt={updatedAt}
+            pending={pending}
+            observed={observed}
+          />
+        }
         position="bottom-end"
         events={{ hover: true, focus: true, touch: false }}
         multiline

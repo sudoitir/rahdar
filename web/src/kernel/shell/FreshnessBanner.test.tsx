@@ -20,8 +20,8 @@ import { FreshnessBanner, RECONNECT_GRACE_MS } from './FreshnessBanner.tsx';
 import { FreshnessMark } from './FreshnessMark.tsx';
 
 /** A screen with one observed query: the banner reports on what the screen observes, as the mark does. */
-function Screen({ fetcher }: { fetcher: () => Promise<string> }) {
-  const q = useQuery({ queryKey: ['probe'], queryFn: fetcher });
+function Screen({ fetcher, id = 'probe' }: { fetcher: () => Promise<string>; id?: string }) {
+  const q = useQuery({ queryKey: [id], queryFn: fetcher });
   return <div>{q.data ?? 'pending'}</div>;
 }
 
@@ -45,7 +45,13 @@ function harness(ui: ReactNode, qc: QueryClient = makeClient()) {
 }
 
 const ok = () => Promise.resolve('ok');
-const down = () => Promise.reject(new ApiError(503, { title: 'Service Unavailable' }));
+/** A proxy speaking for a Rahdar it cannot reach: a gateway status with no problem document of Rahdar's. */
+const down = () => Promise.reject(new ApiError(502, {}));
+/** Rahdar answering one request with a problem of its own: the server is there, this one view failed. */
+const refusedByRahdar = () =>
+  Promise.reject(
+    new ApiError(503, { type: 'https://rahdar.dev/problems/unavailable', title: 'Unavailable', status: 503 }),
+  );
 const stream = Symbol('test-stream');
 /** What the hidden status region says: the banner owns the page's one announcement of a state change. */
 const said = () => screen.getByRole('status').textContent;
@@ -78,6 +84,49 @@ describe('FreshnessBanner', () => {
     expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
     // Said once, in the region built for it, not in the banner.
     await vi.waitFor(() => expect(said()).toBe('Offline.'));
+  });
+
+  it('says the time of the data as a clock, and Offline when the server stops answering', async () => {
+    let calls = 0;
+    const fetcher = () => {
+      calls += 1;
+      return calls === 1 ? ok() : Promise.reject(new TypeError('Failed to fetch'));
+    };
+    const qc = makeClient();
+    harness(<Screen fetcher={fetcher} />, qc);
+    await screen.findByText('ok');
+
+    await act(async () => void (await qc.refetchQueries()));
+
+    expect(await lead('Offline.')).toBeInTheDocument();
+    // A clock at the precision an operator reads at a glance; the full time with its offset is in the mark's tooltip.
+    expect(screen.getByText(/Showing data from \d\d:\d\d:\d\d\. Rahdar cannot reach the server/)).toBeInTheDocument();
+  });
+
+  it("leaves a view's own failed request to the view: no banner, and the mark is not Offline", async () => {
+    harness(
+      <>
+        <Screen fetcher={ok} />
+        <Screen id="view" fetcher={refusedByRahdar} />
+      </>,
+    );
+    await screen.findByText('ok');
+    await screen.findByText('pending');
+
+    // Rahdar answered the failing request, and the rest of the page is current: Offline would be untrue.
+    expect(await screen.findByRole('group', { name: 'Data polling' })).toBeInTheDocument();
+    expect(screen.queryByText('Offline.', { selector: 'strong' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry now' })).toBeNull();
+    expect(said()).toBe('');
+  });
+
+  it('says Offline when every request on the page fails, without claiming the server is unreachable', async () => {
+    harness(<Screen fetcher={refusedByRahdar} />);
+
+    expect(await lead('Offline.')).toBeInTheDocument();
+    expect(screen.getByText(/Every request on this page is failing\./)).toBeInTheDocument();
+    expect(screen.queryByText(/cannot reach the server/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
   });
 
   it('says Reconnecting only after the stream has been down for three seconds', async () => {

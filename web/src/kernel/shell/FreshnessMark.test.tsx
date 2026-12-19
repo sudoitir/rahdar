@@ -25,9 +25,17 @@ import { FreshnessMark } from './FreshnessMark.tsx';
  * The interval is a plain number, as any hook or plugin declares it: pause is the
  * query client's job, not the hook's (ADR-0118).
  */
-function Screen({ fetcher, intervalMs }: { fetcher: () => Promise<string>; intervalMs?: number }) {
+function Screen({
+  fetcher,
+  intervalMs,
+  id = 'probe',
+}: {
+  fetcher: () => Promise<string>;
+  intervalMs?: number;
+  id?: string;
+}) {
   const q = useQuery({
-    queryKey: ['probe'],
+    queryKey: [id],
     queryFn: fetcher,
     refetchInterval: intervalMs,
   });
@@ -97,8 +105,12 @@ describe('FreshnessMark', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(sentence);
   });
 
-  it('says offline when a screen query fails because the server could not answer', async () => {
-    harness(<Screen fetcher={() => Promise.reject(new ApiError(503, { title: 'Service Unavailable' }))} />);
+  it.each([
+    ['a gateway answers for it', () => new ApiError(502, {})],
+    ['no response arrives', () => new TypeError('Failed to fetch')],
+    ['a proxy answers with a page that is not JSON', () => new SyntaxError('Unexpected token <')],
+  ])('says offline when the server could not answer: %s', async (_, failure) => {
+    harness(<Screen fetcher={() => Promise.reject(failure())} />);
 
     const mark = await screen.findByRole('group', { name: 'Data offline' });
     expect(mark).toHaveTextContent('Offline');
@@ -107,6 +119,34 @@ describe('FreshnessMark', () => {
     const tip = await screen.findByRole('tooltip');
     expect(tip).toHaveTextContent('Rahdar cannot reach the server.');
     expect(tip).not.toHaveTextContent(/ago|updated/);
+  });
+
+  it("is not offline when Rahdar answered one view's request with a problem, and says part of the page failed", async () => {
+    const problem = new ApiError(503, { type: 'https://rahdar.dev/problems/unavailable', title: 'Unavailable' });
+    harness(
+      <>
+        <Screen fetcher={() => Promise.resolve('ok')} />
+        <Screen id="view" fetcher={() => Promise.reject(problem)} />
+      </>,
+    );
+    await screen.findByText('ok');
+
+    const mark = await screen.findByRole('group', { name: 'Data polling' });
+    act(() => mark.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Part of this page could not load; it says why where it failed.',
+    );
+  });
+
+  it('says offline, and that every request fails, when Rahdar answers every request on the page with a problem', async () => {
+    const problem = new ApiError(500, { type: 'https://rahdar.dev/problems/internal-error', title: 'Internal error' });
+    harness(<Screen fetcher={() => Promise.reject(problem)} />);
+
+    const mark = await screen.findByRole('group', { name: 'Data offline' });
+    act(() => mark.focus());
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('Every request on this page is failing.');
+    expect(tip).not.toHaveTextContent('cannot reach');
   });
 
   it.each([403, 404])(

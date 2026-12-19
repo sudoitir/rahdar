@@ -5,6 +5,13 @@ import { useFreshness } from './useFreshness.ts';
 
 export type FreshnessState = 'live' | 'polling' | 'reconnecting' | 'offline' | 'paused';
 
+/**
+ * Why the screen is offline, which decides what the banner may claim: `unreachable` when Rahdar gave no answer (no
+ * response, a gateway's error, the stream given up on), `failing` when it answers but every request the screen
+ * depends on fails.
+ */
+export type OfflineCause = 'unreachable' | 'failing';
+
 const STREAM_STATE: Record<string, FreshnessState> = {
   live: 'live',
   reconnecting: 'reconnecting',
@@ -12,10 +19,24 @@ const STREAM_STATE: Record<string, FreshnessState> = {
   offline: 'offline',
 };
 
+/**
+ * Why the screen is offline, or null when it is not. One view's own failed request is not offline: Rahdar answered
+ * it, the view's `ErrorState` says why, and the rest of the screen is current. Offline is the server not answering,
+ * or every observed request failing, so that nothing on the screen is current.
+ */
+export function offlineCause(
+  freshness: Readonly<{ unreachable: boolean; failing: number; observed: number }>,
+  stream: string | null,
+): OfflineCause | null {
+  if (freshness.unreachable || stream === 'offline') return 'unreachable';
+  if (freshness.observed > 0 && freshness.failing === freshness.observed) return 'failing';
+  return null;
+}
+
 /** How current the screen is: paused, offline, live over the stream, reconnecting, or polling. */
-export function freshnessState(paused: boolean, hasError: boolean, stream: string | null): FreshnessState {
+export function freshnessState(paused: boolean, cause: OfflineCause | null, stream: string | null): FreshnessState {
   if (paused) return 'paused';
-  if (hasError) return 'offline';
+  if (cause) return 'offline';
   return STREAM_STATE[stream ?? ''] ?? 'polling';
 }
 
@@ -28,20 +49,25 @@ export function freshnessState(paused: boolean, hasError: boolean, stream: strin
  * reconnecting: paused is the operator's own choice, and resuming then shows the truth.
  *
  * `updatedAt` is the newest successful fetch among the queries the screen observes, on Rahdar's timeline.
- * `observed` is how many there are: zero means nothing on the page has loaded yet. Nothing here ticks.
+ * `observed` is how many there are: zero means nothing on the page has loaded yet. `failing` is how many of them
+ * are in error, which the mark's tooltip states when the screen is otherwise current. Nothing here ticks.
  */
 export function useFreshnessState(): {
   state: FreshnessState;
+  cause: OfflineCause | null;
+  failing: number;
   updatedAt: Date | null;
   pending: boolean;
   observed: number;
 } {
-  const { lastUpdatedAt, hasError, observed } = useFreshness();
+  const freshness = useFreshness();
+  const { lastUpdatedAt, failing, observed } = freshness;
   const stream = useStreamStatus();
   const paused = usePollingPaused();
   const pending = usePendingChange();
   // `dataUpdatedAt` is TanStack's own `Date.now()`. Normalised onto Rahdar's timeline here, at the one boundary it
   // enters, so a subtraction against the server's now is not a comparison between two different clocks (`time.ts`).
   const updatedAt = lastUpdatedAt === null ? null : new Date(toServerMs(lastUpdatedAt));
-  return { state: freshnessState(paused, hasError, stream), updatedAt, pending, observed };
+  const cause = offlineCause(freshness, stream);
+  return { state: freshnessState(paused, cause, stream), cause, failing, updatedAt, pending, observed };
 }

@@ -316,6 +316,20 @@ function utcLabel(ms: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace('T', ' ') + 'Z';
 }
 
+/**
+ * A server instant as a clock reads it, for a sentence an operator reads at a glance (a banner): `14:02:11` when it is
+ * today in the display zone, and with its date (`2026-12-18 14:02:11`) when it is not. The zone is the one the
+ * operator chose for every screen; the full `absoluteLabel`, with its offset, stays where the detail is read (a
+ * tooltip, a table). Like `absoluteLabel`, a view that shows it subscribes with `useDisplayZone()`.
+ */
+export function clockLabel(value: string | number | null | undefined, now: number = serverNow()): string {
+  const full = absoluteLabel(value);
+  if (full === '\u2014') return full;
+  const date = full.slice(0, 10);
+  const time = full.slice(11, 19);
+  return date === absoluteLabel(now).slice(0, 10) ? time : `${date} ${time}`;
+}
+
 const ISO_INSTANT = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g;
 
 /**

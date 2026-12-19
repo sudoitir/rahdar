@@ -4,13 +4,14 @@ import { IconCloudOff, IconPlayerPause, IconRefresh } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query';
 
 import styles from './FreshnessBanner.module.css';
+import { branding } from '../../branding.ts';
 
 import { refreshActiveQueries, setPollingPaused } from '../api/polling.ts';
 import { reconnectStreamsNow } from '../stream/sse.ts';
-import { absoluteLabel } from '../time/time.ts';
+import { clockLabel } from '../time/time.ts';
 import { useDisplayZone } from '../time/timezone.ts';
 import { FRESHNESS_MARK_ID } from './FreshnessMark.tsx';
-import { useFreshnessState, type FreshnessState } from './useFreshnessState.ts';
+import { useFreshnessState, type FreshnessState, type OfflineCause } from './useFreshnessState.ts';
 import { ICON } from '../../ui/icons.ts';
 
 /** Longer than the exit transition (`--as-duration-fast`, 120 ms), so the last words are gone only after it. */
@@ -36,10 +37,14 @@ function leadOf(shown: Shown, pending: boolean): string {
   return pending ? 'Paused. New data is available.' : 'Paused.';
 }
 
-/** The rest of the sentence: what is shown, since when, and what happens next. */
-function restOf(shown: Shown, at: string | null, pending: boolean): string {
+/** The rest of the sentence: what is shown, since when, and why, in no more words than are true. */
+function restOf(shown: Shown, at: string | null, pending: boolean, cause: OfflineCause): string {
   if (shown === 'offline') {
-    return `${at ? ` Showing data from ${at}.` : ''} Rahdar cannot reach the server and keeps trying.`;
+    const why =
+      cause === 'failing'
+        ? ' Every request on this page is failing.'
+        : ` ${branding.productName} cannot reach the server and keeps trying.`;
+    return `${at ? ` Showing data from ${at}.` : ''}${why}`;
   }
   if (shown === 'reconnecting') return at ? ` The data on this page was last updated at ${at}.` : '';
   return `${at ? ` Showing data from ${at}.` : ''}${pending ? '' : ' Auto-refresh is off until you resume.'}`;
@@ -81,11 +86,17 @@ function useShown(state: FreshnessState): { shown: Shown | null; open: boolean }
  */
 export function FreshnessBanner() {
   const qc = useQueryClient();
-  const { state, updatedAt, pending } = useFreshnessState();
+  const { state, cause, updatedAt, pending } = useFreshnessState();
   useDisplayZone();
   const { shown, open } = useShown(state);
   const [busy, setBusy] = useState(false);
-  const at = updatedAt ? absoluteLabel(updatedAt.getTime()) : null;
+  // The cause the banner went up for is kept while it leaves, so its words do not change on the way out.
+  const [shownCause, setShownCause] = useState<OfflineCause>('unreachable');
+  useEffect(() => {
+    if (cause) setShownCause(cause);
+  }, [cause]);
+  // A clock, not a full timestamp: the banner is read at a glance, and the mark's tooltip has the full time.
+  const at = updatedAt ? clockLabel(updatedAt.getTime()) : null;
   const lead = shown ? leadOf(shown, pending) : null;
 
   // One sentence per transition: the lead when a banner comes up or changes, the recovery when it goes.
@@ -118,6 +129,7 @@ export function FreshnessBanner() {
       shown={shown}
       open={open}
       pending={pending}
+      cause={shownCause}
       at={at}
       message={message}
       busy={busy}
@@ -135,6 +147,7 @@ export function FreshnessBannerView({
   shown,
   open,
   pending,
+  cause = 'unreachable',
   at,
   message,
   busy,
@@ -144,7 +157,9 @@ export function FreshnessBannerView({
   shown: Shown | null;
   open: boolean;
   pending: boolean;
-  /** The time of the data on the screen, in the display zone, or null before anything has loaded. */
+  /** Why the screen is offline: the server gave no answer, or every request on it fails. */
+  cause?: OfflineCause;
+  /** The time of the data on the screen, as a clock in the display zone, or null before anything has loaded. */
   at: string | null;
   /** What the hidden status region says now. */
   message: string;
@@ -166,7 +181,7 @@ export function FreshnessBannerView({
               <Icon size={ICON.lg} stroke={1.5} aria-hidden className={styles.icon} />
               <Text size="sm" component="p" className={styles.text}>
                 <strong>{lead}</strong>
-                {restOf(shown, at, pending)}
+                {restOf(shown, at, pending, cause)}
               </Text>
               {shown === 'paused' ? (
                 <Button size="xs" variant="default" onClick={onResume}>
