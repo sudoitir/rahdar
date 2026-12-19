@@ -116,11 +116,20 @@ const ESTATE_SWITCHER: Scene[] = [
   },
 ];
 
+/** The open cluster's health in the clusters list too, so every place that reads it says the same. */
+async function healthInList(page: Page, health: string) {
+  await patched(page, CLUSTER_LIST, (body) => ({
+    ...body,
+    data: (body.data as Json[]).map((cluster) => (cluster.id === clusterOf(page) ? { ...cluster, health } : cluster)),
+  }));
+}
+
 /** The header's place on a cluster page, in the states of the matrix's second row. */
 const CLUSTER_NOTICES: Scene[] = [
   {
     id: 'degraded',
     act: async (page) => {
+      await healthInList(page, 'DEGRADED');
       await patched(page, CLUSTER_DETAIL, (detail) => ({
         ...detail,
         health: {
@@ -139,6 +148,7 @@ const CLUSTER_NOTICES: Scene[] = [
   {
     id: 'split-brain',
     act: async (page) => {
+      await healthInList(page, 'CRITICAL');
       await patched(page, CLUSTER_DETAIL, (detail) => ({
         ...detail,
         health: {
@@ -354,7 +364,9 @@ const refuseCode = (page: Page, status: number, slug: string) =>
     route.request().method() === 'POST' ? route.fulfill(problem(status, slug, slug)) : route.fallback(),
   );
 
-const providers = (page: Page, route: (r: Route) => Promise<void>) => page.route('**/api/v1/auth/providers', route);
+// By path: the list is read with its paging in the query, which a glob on the bare path would not match.
+const providers = (page: Page, route: (r: Route) => Promise<void>) =>
+  page.route((url) => url.pathname === '/api/v1/auth/providers', route);
 
 export const SHELL_ROUTES: RouteSpec[] = [
   // The header on an estate page: "All clusters" and the switcher's states.
@@ -386,7 +398,25 @@ export const SHELL_ROUTES: RouteSpec[] = [
     id: 'palette-cluster-reader',
     path: '/clusters/:cluster/topology',
     auth: 'reader',
-    scenes: [{ id: 'palette-no-permission', act: (page) => openPalette(page, 'transfers') }],
+    scenes: [
+      {
+        // The reader is denied reading messages on this cluster, so Transfers is listed and disabled with its reason.
+        id: 'palette-no-permission',
+        act: async (page) => {
+          await patched(
+            page,
+            (url) => url.pathname === '/api/v1/me/access',
+            (access) => ({
+              ...access,
+              permissions: (access.permissions as string[]).filter((p) => p !== 'message:read'),
+              anywhere: ((access.anywhere as unknown[] | undefined) ?? []).filter((p) => p !== 'message:read'),
+            }),
+          );
+          await reopen(page);
+          await openPalette(page, 'transfers');
+        },
+      },
+    ],
   },
   // A long list of sections, scrolled, its heading sticky; and the section list with its labels on the headings' edge.
   {
