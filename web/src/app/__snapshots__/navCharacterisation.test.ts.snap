@@ -5,6 +5,7 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
   [
     "observe",
     [
+      "Overview",
       "Topology",
       "Replication",
       "Flow",
@@ -59,6 +60,7 @@ exports[`the sidebar of each system > lists these views on a RabbitMQ cluster 1`
   [
     "observe",
     [
+      "Overview",
       "Topology",
       "Flow",
       "Consumer health",
@@ -109,6 +111,7 @@ exports[`the sidebar of each system > lists these views on an Artemis cluster 1`
   [
     "observe",
     [
+      "Overview",
       "Topology",
       "Flow",
       "Consumer health",

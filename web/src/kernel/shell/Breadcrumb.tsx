@@ -3,6 +3,7 @@ import { Link, useLocation } from '@tanstack/react-router';
 
 import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
+import { clusterViewPath } from '../nav/viewPath.ts';
 import { useTitleParts } from './pageTitle.ts';
 import { useClusterSummary } from './useClusterSystem.ts';
 import classes from './Breadcrumb.module.css';
@@ -29,7 +30,7 @@ export function Breadcrumb() {
     crumbs.push({ label: cluster, to: `/clusters/${view.clusterId}` });
     if (view.item) {
       if (view.groupLabel) crumbs.push({ label: view.groupLabel });
-      crumbs.push({ label: view.item.label, to: `/clusters/${view.clusterId}/${view.item.path}` });
+      crumbs.push({ label: view.item.label, to: clusterViewPath(view.clusterId, view.item.path) });
     }
   } else if (estate?.item) {
     if (estate.groupLabel) crumbs.push({ label: estate.groupLabel });

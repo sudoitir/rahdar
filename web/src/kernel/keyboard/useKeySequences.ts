@@ -3,6 +3,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 
 import { FEATURE_IDS, type EstateNavContribution, type NavContribution } from '../feature.ts';
 import { KERNEL_ESTATE_NAV } from '../nav/estateNav.ts';
+import { clusterViewPath } from '../nav/viewPath.ts';
 import { useFeatures } from '../features.ts';
 import { featureStatus, supportedFeaturesLink, type ClusterFeatures } from '../shell/useClusterFeature.ts';
 import { notify } from '../../ui/notify.ts';
@@ -76,7 +77,7 @@ function sequenceTarget(
       });
       return undefined;
     }
-    return `/clusters/${cluster}/${item.path}`;
+    return clusterViewPath(cluster, item.path);
   }
   const page = estateKeys.get(key);
   return page ? `/${page.path}` : undefined;
