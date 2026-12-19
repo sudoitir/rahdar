@@ -11,7 +11,7 @@
 /* The visible label: the placeholder is an example of the grammar and goes away on the first keystroke. */
 .label {
   font-size: var(--mantine-font-size-xs);
-  font-weight: 500;
+  font-weight: var(--as-font-weight-strong);
   color: var(--as-text-dimmed);
   margin-block-end: 0.25rem;
 }

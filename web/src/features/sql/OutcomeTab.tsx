@@ -216,7 +216,7 @@ export function OutcomeTab({
       <div id={panelId}>
         {open?.event ? (
           <div>
-            <Text size="xs" fw={600} mb={4}>{`Nodes of ${open.name}`}</Text>
+            <Text size="xs" fw="strong" mb="xs">{`Nodes of ${open.name}`}</Text>
             {nodes.length > 0 ? (
               <OutcomeSummary
                 verdict={`${nodes.length} ${nodes.length === 1 ? 'node' : 'nodes'} delivered rows`}
