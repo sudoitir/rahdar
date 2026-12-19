@@ -10,6 +10,7 @@ dependency-reduced-pom.xml
 node_modules/
 web/node_modules/
 web/dist/
+web/sourcemaps/
 web/.vite/
 npm-debug.log*
 yarn-error.log*

@@ -20,6 +20,7 @@ COPY pom.xml ./
 RUN mvn -q -e -B dependency:go-offline
 COPY src/ ./src/
 COPY --from=web /web/dist/ ./src/main/resources/static/
+COPY --from=web /web/sourcemaps/ ./src/main/resources/console-sourcemaps/
 RUN mvn -q -B clean package -DskipTests
 
 # ── 3. Runtime (Ubuntu 26.04 LTS "resolute") ─────────────────────────────────

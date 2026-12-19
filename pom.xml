@@ -865,6 +865,23 @@
                                     <resources>
                                         <resource>
                                             <directory>web/dist</directory>
+                                            <excludes>
+                                                <exclude>**/*.map</exclude>
+                                            </excludes>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                            <!-- Source maps stay outside static/: the server reads them to map a reported stack and never serves one (ADR-0271). -->
+                            <execution>
+                                <id>copy-sourcemaps</id>
+                                <phase>prepare-package</phase>
+                                <goals><goal>copy-resources</goal></goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/console-sourcemaps</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>web/sourcemaps</directory>
                                         </resource>
                                     </resources>
                                 </configuration>

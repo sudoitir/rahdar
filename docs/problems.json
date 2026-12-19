@@ -253,6 +253,18 @@
     "statuses" : [ 404 ],
     "title" : "The connector does not exist"
   }, {
+    "description" : "The session or the replica sent more console error reports than the limit allows in this minute, so the report was not logged. The Retry-After header gives the seconds until the next window; the console does not retry.",
+    "module" : "feature.diagnostics",
+    "slug" : "console-error-rate-limited",
+    "statuses" : [ 429 ],
+    "title" : "Too many console error reports"
+  }, {
+    "description" : "The report body is over 32768 bytes, so it was not read or logged. The console cuts its fields well below this, so only another client can send one.",
+    "module" : "feature.diagnostics",
+    "slug" : "console-error-too-large",
+    "statuses" : [ 413 ],
+    "title" : "Console error report too large"
+  }, {
     "description" : "The change conflicts with something that already exists. Look the existing item up, or choose another name.",
     "module" : "kernel.core",
     "slug" : "constraint-violation",

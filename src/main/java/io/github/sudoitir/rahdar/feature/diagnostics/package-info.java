@@ -11,6 +11,7 @@
             "kernel.lifecycle",
             "kernel.plugin",
             "kernel.plugin::host",
+            "kernel.replica",
             "kernel.security",
             "kernel.settings",
             "kernel.settings::web",
