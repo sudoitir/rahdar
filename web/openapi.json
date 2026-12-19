@@ -6751,10 +6751,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/SavedQueryView"
-                  }
+                  "$ref" : "#/components/schemas/PagedViewSavedQueryView"
                 }
               }
             }
@@ -51572,6 +51569,34 @@
           }
         },
         "required" : [ "location", "reason" ]
+      },
+      "PagedViewSavedQueryView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedQueryView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "HistoryItemView" : {
         "type" : "object",

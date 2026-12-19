@@ -9731,6 +9731,19 @@ export interface components {
             reason: string;
             settingKey?: string | null;
         };
+        PagedViewSavedQueryView: {
+            data: components["schemas"]["SavedQueryView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
         HistoryItemView: {
             /** Format: uuid */
             id?: string;
@@ -17167,7 +17180,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SavedQueryView"][];
+                    "*/*": components["schemas"]["PagedViewSavedQueryView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

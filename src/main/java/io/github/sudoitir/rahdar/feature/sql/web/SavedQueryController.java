@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.sql.SavedQueryService.Saved;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.OwnerView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SavedQueryRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SavedQueryView;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +30,10 @@ public class SavedQueryController {
     private final SavedQueryService saved;
 
     @GetMapping
-    public List<SavedQueryView> list() {
-        return saved.list().stream().map(SavedQueryController::view).toList();
+    public PagedView<SavedQueryView> list() {
+        List<SavedQueryView> all =
+                saved.list().stream().map(SavedQueryController::view).toList();
+        return new PagedView<>(all, 1, Math.max(all.size(), 1), (long) all.size(), false);
     }
 
     @PostMapping

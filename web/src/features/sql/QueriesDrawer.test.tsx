@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { paged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -40,7 +41,7 @@ describe('QueriesDrawer', () => {
   it('loads a saved query into the editor without running anything', async () => {
     let ran = 0;
     server.use(
-      http.get('/api/v1/sql/saved', () => HttpResponse.json([mine, theirs])),
+      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([mine, theirs]))),
       http.post('/api/v1/sql/query', () => {
         ran += 1;
         return HttpResponse.json({}, { status: 202 });
@@ -53,7 +54,7 @@ describe('QueriesDrawer', () => {
   });
 
   it("offers the menu on the caller's own rows only, and states the hidden clusters", async () => {
-    server.use(http.get('/api/v1/sql/saved', () => HttpResponse.json([mine, theirs])));
+    server.use(http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([mine, theirs]))));
     open();
     expect(await screen.findByRole('button', { name: 'Actions for "Failed orders"' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Actions for "Dead letters"' })).not.toBeInTheDocument();
@@ -64,7 +65,7 @@ describe('QueriesDrawer', () => {
   it('deletes a saved query only when the button is held', async () => {
     let deleted = 0;
     server.use(
-      http.get('/api/v1/sql/saved', () => HttpResponse.json([mine])),
+      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([mine]))),
       http.delete('/api/v1/sql/saved/s1', () => {
         deleted += 1;
         return new HttpResponse(null, { status: 204 });
@@ -82,7 +83,7 @@ describe('QueriesDrawer', () => {
   });
 
   it('teaches when nothing is saved', async () => {
-    server.use(http.get('/api/v1/sql/saved', () => HttpResponse.json([])));
+    server.use(http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([]))));
     open();
     expect(await screen.findByText('No saved queries yet')).toBeInTheDocument();
   });
@@ -90,7 +91,7 @@ describe('QueriesDrawer', () => {
   it('teaches when nothing ran in 30 days, and keeps the history on the server', async () => {
     const page: SearchHistoryPage = { items: [], next: null };
     server.use(
-      http.get('/api/v1/sql/saved', () => HttpResponse.json([])),
+      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([]))),
       http.get('/api/v1/sql/history', () => HttpResponse.json(page)),
     );
     open();
@@ -115,7 +116,7 @@ describe('QueriesDrawer', () => {
       next: null,
     };
     server.use(
-      http.get('/api/v1/sql/saved', () => HttpResponse.json([])),
+      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([]))),
       http.get('/api/v1/sql/history', () => HttpResponse.json(page)),
       http.delete('/api/v1/sql/history', () => {
         cleared += 1;

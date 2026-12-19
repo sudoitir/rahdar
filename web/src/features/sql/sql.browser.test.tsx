@@ -85,7 +85,7 @@ beforeEach(() => {
         { status: 202 },
       );
     }
-    if (url.pathname.endsWith('/sql/saved')) return Response.json([]);
+    if (url.pathname.endsWith('/sql/saved')) return Response.json(paged([]));
     throw new TypeError(`Failed to fetch ${url.pathname}`);
   });
 });

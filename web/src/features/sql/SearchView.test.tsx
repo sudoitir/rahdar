@@ -67,7 +67,7 @@ beforeEach(() => {
       return HttpResponse.json(accessFor(grants, id));
     }),
     http.get('*/api/v1/sql/catalogue', () => HttpResponse.json(catalogue)),
-    http.get('*/api/v1/sql/saved', () => HttpResponse.json([])),
+    http.get('*/api/v1/sql/saved', () => HttpResponse.json(paged([]))),
     http.post('*/api/v1/sql/plan', () => HttpResponse.json(plan)),
     http.post('*/api/v1/sql/query', async ({ request }) => {
       posted.push((await request.json()) as SearchRequest);

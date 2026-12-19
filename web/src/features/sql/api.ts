@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { requestAll } from '../../kernel/api/paging.ts';
+import { type PagedView, requestAll } from '../../kernel/api/paging.ts';
 import { ApiError, BASE, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
@@ -251,7 +251,10 @@ export function useSearchFields(body: SearchFieldsRequest, enabled = true): UseQ
 }
 
 export function useSavedSearches(): UseQueryResult<SavedSearch[], ApiError> {
-  return useQuery({ queryKey: keys.searchSaved, queryFn: () => request<SavedSearch[]>('/sql/saved') });
+  return useQuery({
+    queryKey: keys.searchSaved,
+    queryFn: async () => (await request<PagedView<SavedSearch>>('/sql/saved')).data,
+  });
 }
 
 export function useSaveSearch() {
