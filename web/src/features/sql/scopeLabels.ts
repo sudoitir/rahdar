@@ -25,12 +25,13 @@ function parseZone(raw: string | undefined): SearchZone {
 
 /** The zone times are shown in; the query text always carries UTC. A per-browser preference, UTC by default. */
 export function useSearchZone(): [SearchZone, (zone: SearchZone) => void] {
-  return useLocalStorage<SearchZone>({
+  const [zone, setZone] = useLocalStorage<SearchZone>({
     key: SEARCH_TZ_KEY,
     defaultValue: 'utc',
     getInitialValueInEffect: false,
     deserialize: parseZone,
   });
+  return [zone, setZone];
 }
 
 /** The browser's short name for its own zone, such as "CET". */

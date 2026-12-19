@@ -194,7 +194,7 @@ export function completionSource(getData: () => CompletionData) {
       optionsFor(position, data).catch(() => null),
       delay(COMPLETION_TIMEOUT_MS).then(() => SLOW),
     ]);
-    if (context.aborted || result === SLOW || result === null) return null;
+    if (context.aborted || typeof result === 'symbol' || result === null) return null;
     const typed = position.prefix.length;
     return { from: Math.max(line.from, context.pos - typed), options: result, validFor: /^[\w.*#>$-]*$/ };
   };
