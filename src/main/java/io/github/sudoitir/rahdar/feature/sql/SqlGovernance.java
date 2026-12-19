@@ -49,6 +49,12 @@ public class SqlGovernance {
         return policy.govern(new GovernContext(clusterId, row.destination(), clearAccess), content(row));
     }
 
+    /** Content that is not a row, such as one sampled value, as the caller may see it. */
+    public GovernedMessage governContent(
+            UUID clusterId, String destination, boolean clearAccess, MessageContent content) {
+        return policy.govern(new GovernContext(clusterId, destination, clearAccess), content);
+    }
+
     /** A row as Rahdar may store it: masked for everyone, with sealable originals collected. */
     public GovernedMessage forStorage(UUID clusterId, Row row) {
         return forStorage(clusterId, row.destination(), content(row));

@@ -64,7 +64,7 @@ Its text names no consumer.
   Artemis, ActiveMQ and RabbitMQ), audit parent and child (5). Verify: new `SqlControllerTest` (WebMvc: each
   endpoint; query text never in a URL; a crafted request naming an unreadable cluster reports it NOT_SEARCHED and
   reads nothing; an unseen name gives the generic error), `ProblemCatalogueTest`, `SqlModuleTest`
-- [ ] B.10 Completion samples (5): new `feature/sql/FieldSampler.java` (bounded cache of raw values, governance per
+- [x] B.10 Completion samples (5): new `feature/sql/FieldSampler.java` (bounded cache of raw values, governance per
   request, one audit per sample read). Verify: new `FieldSamplerTest` (masked for a caller without clear access after
   another caller sampled in clear; access re-checked; eviction at the bound)
 - [ ] B.11 Saved queries (1.5, 8): `changes/0002-saved-query.sql` (included from `feature/sql/changelog.xml`), new
