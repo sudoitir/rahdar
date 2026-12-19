@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Checkbox, Divider, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Button, Checkbox, Divider, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconArrowLeft, IconKey } from '@tabler/icons-react';
 
@@ -112,6 +112,13 @@ export function SecondFactorForm({
         {introFor(canUsePasskey, entry)}
       </Text>
 
+      {/* A failure no field owns (too many attempts, a refused passkey) is read before the form, not after Verify. */}
+      {attempt.failure ? (
+        <Notice tone={attempt.failure.tone} title={attempt.failure.title}>
+          {attempt.failure.message}
+        </Notice>
+      ) : null}
+
       {hasPasskey ? (
         <PasskeyButton
           canUse={canUsePasskey}
@@ -150,11 +157,6 @@ export function SecondFactorForm({
         ) : null}
         {!passkey.waiting && attempt.notice ? <Text size="sm">{attempt.notice}</Text> : null}
       </div>
-      {attempt.failure ? (
-        <Notice tone={attempt.failure.tone} title={attempt.failure.title}>
-          {attempt.failure.message}
-        </Notice>
-      ) : null}
 
       <Button
         variant="subtle"
@@ -212,12 +214,8 @@ function useAttempt(
       return;
     }
     const message = fieldErrorFor(error, via);
-    if (message && problemIs(error, 'second-factor-invalid')) {
-      // A refused code is said once, in a notice above the form; its field is marked invalid and takes focus.
-      setFailure({ tone: 'danger', title: 'Code not accepted', message });
-      form.setErrors({ [entry]: true });
-      form.getInputNode(entry)?.focus({ preventScroll: true });
-    } else if (message) {
+    if (message) {
+      // A refused code is said once, under its field, on the line the field keeps for it; the field takes focus.
       refuseField(message);
     } else if (problemIs(error, 'second-factor-invalid')) {
       // A refused passkey: there is no field to put it beside.
@@ -427,8 +425,9 @@ function SwitchLink({
   children,
 }: Readonly<{ busy: boolean; onClick: () => void; children: ReactNode }>) {
   return (
-    <Button variant="subtle" size="compact-sm" w="fit-content" disabled={busy} onClick={onClick}>
+    // A link in look, as the way to the other kind of code is: secondary to Verify, and the same in every state.
+    <Anchor component="button" type="button" size="sm" w="fit-content" disabled={busy} onClick={onClick}>
       {children}
-    </Button>
+    </Anchor>
   );
 }

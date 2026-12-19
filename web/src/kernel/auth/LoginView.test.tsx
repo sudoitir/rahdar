@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
@@ -335,7 +335,7 @@ describe('LoginView second step', () => {
     expect(screen.getByLabelText('Code from your authenticator app')).toHaveFocus();
   });
 
-  it('says a wrong code was not accepted, in an alert, marks the field, and stays on the step', async () => {
+  it('says a wrong code was not accepted under its field, marks it, and stays on the step', async () => {
     server.use(
       secondStep(['TOTP', 'RECOVERY_CODE']),
       http.post('*/api/v1/auth/second-factor', () => problem('second-factor-invalid', 401)),
@@ -346,10 +346,11 @@ describe('LoginView second step', () => {
 
     await user.type(await screen.findByLabelText('Code from your authenticator app'), '654321{Enter}');
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Code not accepted');
-    expect(alert).toHaveTextContent(/That code was not accepted\. Enter the current code/);
-    expect(screen.getByLabelText('Code from your authenticator app')).toHaveAttribute('aria-invalid', 'true');
+    const field = screen.getByLabelText('Code from your authenticator app');
+    await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+    // The message is the field's own description: read with the field, which takes focus.
+    expect(field).toHaveAccessibleDescription(/That code was not accepted\. Enter the current code/);
+    expect(field).toHaveFocus();
     expect(navigate).not.toHaveBeenCalled();
   });
 
