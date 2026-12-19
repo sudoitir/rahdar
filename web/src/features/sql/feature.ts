@@ -18,7 +18,7 @@ const searchRoute = createRoute({
 
 /** The query an old cluster address opens with: everything on that cluster, written by the cluster's name. */
 export function clusterSearchQuery(clusterName: string): string {
-  return `SELECT * FROM * WHERE cluster = '${clusterName.replaceAll("'", "''")}'`;
+  return `SELECT * FROM "*" WHERE cluster = '${clusterName.replaceAll("'", "''")}'`;
 }
 
 /**

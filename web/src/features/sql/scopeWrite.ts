@@ -10,7 +10,7 @@ import {
 } from './queryEdits.ts';
 
 /** The query a click starts from when the editor is empty. */
-export const EMPTY_QUERY = 'SELECT * FROM *';
+export const EMPTY_QUERY = 'SELECT * FROM "*"';
 
 /** The clauses of the starting query, which the plan has not been asked about. */
 const EMPTY_CLAUSES: QueryClauses = {
