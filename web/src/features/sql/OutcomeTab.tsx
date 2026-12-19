@@ -100,7 +100,7 @@ export function OutcomeTab({
       {
         id: 'source',
         header: 'Source',
-        accessor: (r) => (r.event ? SOURCE_WORD[r.event.source] : ''),
+        accessor: (r) => (r.event ? (r.event.source ? SOURCE_WORD[r.event.source] : '') : ''),
         kind: 'text',
         priority: 'low',
         min: 6,

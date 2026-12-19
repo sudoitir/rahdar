@@ -61,7 +61,9 @@ function CostSlot({
       <>
         <StatusBadge tone="danger">Error</StatusBadge>
         <span className={classes.figure}>
-          {mark ? `${mark.message} at column ${columnOf(query, mark.range.from)}` : 'The query cannot be run.'}
+          {mark
+            ? `${mark.message}${mark.range ? ` at column ${columnOf(query, mark.range.from)}` : ''}`
+            : 'The query cannot be run.'}
         </span>
         {mark ? <FixButtons fixes={mark.fixes} onFix={onFix} limit={1} /> : null}
       </>

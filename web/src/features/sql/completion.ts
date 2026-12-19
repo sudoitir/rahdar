@@ -106,7 +106,11 @@ function staticOptions(data: CompletionData): Completion[] {
 function sampled(items: SearchFields['items']): Completion[] {
   // A masked value is shown as the server returned it: the label is already the masked text.
   return [
-    ...items.map<Completion>((i) => ({ label: i.label, type: 'text', detail: i.masked ? 'Masked' : i.detail })),
+    ...items.map<Completion>((i) => ({
+      label: i.label,
+      type: 'text',
+      detail: i.masked ? 'Masked' : (i.detail ?? undefined),
+    })),
     note(SAMPLED_NOTE),
   ];
 }

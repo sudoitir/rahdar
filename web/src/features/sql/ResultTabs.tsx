@@ -64,7 +64,9 @@ export function ResultTabs({
         )}
         <Tabs.Tab
           value="outcome"
-          aria-label={problems > 0 ? `Outcome ${clusters.length}, ${problems} problem${problems === 1 ? '' : 's'}` : undefined}
+          aria-label={
+            problems > 0 ? `Outcome ${clusters.length}, ${problems} problem${problems === 1 ? '' : 's'}` : undefined
+          }
         >
           {`Outcome ${clusters.length}`}
           {problems > 0 ? <span className={classes.dot} aria-hidden /> : null}

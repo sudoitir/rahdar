@@ -10,7 +10,7 @@ import { VisuallyHidden } from '@mantine/core';
 
 import { codeHighlight as highlight, codeTheme as theme } from '../../ui/codeMirrorTheme.ts';
 
-import type { SearchMark } from './api.ts';
+import type { SearchMark, SearchRange } from './api.ts';
 import { completionSource, type CompletionData } from './completion.ts';
 import { describeMarks, EDITOR_PLACEHOLDER } from './editorMarks.ts';
 import classes from './QueryEditor.module.css';
@@ -30,9 +30,18 @@ export interface QueryEditorHandle {
 }
 
 function diagnosticsOf(marks: readonly SearchMark[], length: number): Diagnostic[] {
-  return marks.map((m) => ({
-    from: Math.min(m.range.from, length),
-    to: Math.min(Math.max(m.range.to, m.range.from), length),
+  return marks.flatMap((m) => {
+    const range = m.range;
+    // A finding about the whole query has no place in the text to underline; the action line states it.
+    if (!range) return [];
+    return [diagnosticOf(m, range, length)];
+  });
+}
+
+function diagnosticOf(m: SearchMark, range: SearchRange, length: number): Diagnostic {
+  return {
+    from: Math.min(range.from, length),
+    to: Math.min(Math.max(range.to, range.from), length),
     severity: m.severity,
     message: m.message,
     actions: m.fixes.map((fix) => ({
@@ -40,7 +49,7 @@ function diagnosticsOf(marks: readonly SearchMark[], length: number): Diagnostic
       apply: (view: EditorView) =>
         view.dispatch({ changes: fix.edits.map((e) => ({ from: e.from, to: e.to, insert: e.insert })) }),
     })),
-  }));
+  };
 }
 
 /**

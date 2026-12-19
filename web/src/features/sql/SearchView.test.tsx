@@ -27,7 +27,7 @@ const cluster = (id: string, name: string, system: string) => ({
 const CLUSTERS = [cluster('c-eu', 'prod-eu', 'kafka'), cluster('c-us', 'prod-us', 'artemis')];
 
 const catalogue: SearchCatalogue = {
-  columns: [{ name: 'status', type: 'string', systems: ['kafka'], pushdown: 'SCAN', description: 'The status' }],
+  columns: [{ name: 'status', type: 'string', systems: ['kafka'], pushdown: false, description: 'The status' }],
   functions: [],
   keywords: [],
   wildcards: [],

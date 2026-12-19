@@ -15,5 +15,6 @@ export function describeMarks(text: string, marks: readonly SearchMark[]): strin
   ]
     .filter(Boolean)
     .join(', ');
-  return first ? `${counts}: ${first.message} at column ${columnOf(text, first.range.from)}` : counts;
+  if (!first) return counts;
+  return `${counts}: ${first.message}${first.range ? ` at column ${columnOf(text, first.range.from)}` : ''}`;
 }

@@ -93,7 +93,7 @@ Its text names no consumer.
 
 ## C. Frontend (`web/src/**`)
 
-- [ ] C.1 `kernel/api/schema.d.ts` regenerated from B.9; `features/sql/api.ts` rewritten for design 1 (plan,
+- [x] C.1 `kernel/api/schema.d.ts` regenerated from B.9; `features/sql/api.ts` rewritten for design 1 (plan,
   query, stop, stream, catalogue, fields, saved, history hooks and keys). Verify: `npx tsc -p web --noEmit` and new
   `features/sql/api.test.ts` (no request URL contains the query text)
 - [x] C.2 Route, nav and keys (2.1, 2.12): `features/sql/feature.ts` (estate route `/search`, `estateNav` entry

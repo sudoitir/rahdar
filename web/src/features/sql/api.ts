@@ -8,234 +8,115 @@ type Schemas = components['schemas'];
 export type SqlCapturePreviewView = Schemas['CapturePreviewView'];
 export type SqlIndexSubscriptionRequest = Schemas['IndexSubscriptionRequest'];
 export type SqlIndexSubscriptionView = Schemas['IndexSubscriptionView'];
-export type SqlRowView = Schemas['RowView'];
-export type SqlVerifyView = Schemas['VerifyView'];
 
-/*
- * ---- until schema.d.ts is regenerated (ADR-0272, design 1) -------------------------------------------------------
- * The estate-wide search API as design.md section 1 declares it. When the backend's OpenAPI document is in
- * `kernel/api/schema.d.ts`, replace this block with aliases of `Schemas[...]` and delete it; nothing below it changes.
+/**
+ * The server always sends a field the OpenAPI document does not mark required (springdoc leaves a plain getter's
+ * field optional), so a response type is its schema with every field present. `null` stays where the schema says it.
  */
-export interface SearchRange {
-  from: number;
-  to: number;
-}
-export interface SearchEdit {
-  from: number;
-  to: number;
-  insert: string;
-}
-export interface SearchFix {
-  label: string;
-  edits: SearchEdit[];
-}
-export interface SearchMark {
-  severity: 'error' | 'warning' | 'info';
-  code: string;
-  message: string;
-  range: SearchRange;
-  fixes: SearchFix[];
-}
+type Settled<T> = T extends readonly (infer U)[]
+  ? Settled<U>[]
+  : T extends object
+    ? { [K in keyof T]-?: Settled<T[K]> }
+    : T;
+/** A schema type with the fields the document describes as a closed set of words narrowed to that set. */
+type With<T, N> = Omit<T, keyof N> & N;
+
+export type SearchRange = Settled<Schemas['RangeView']>;
+export type SearchEdit = Settled<Schemas['EditView']>;
+export type SearchFix = Settled<Schemas['FixView']>;
+export type SearchMark = With<
+  Settled<Schemas['MarkView']>,
+  { severity: 'error' | 'warning' | 'info'; range: SearchRange | null }
+>;
 export type SearchSystem = 'kafka' | 'artemis' | 'activemq' | 'rabbitmq';
-export interface SearchClusterRef {
-  id: string;
-  name: string;
-  system: SearchSystem;
-  environment: string | null;
-}
+export type SearchClusterRef = With<Settled<Schemas['ClusterRefView']>, { system: SearchSystem }>;
 /** A null count is unknown, never zero. */
-export interface SearchEstimate {
-  messages: number | null;
-  unavailableReason: string | null;
-}
-export interface SearchClauses {
-  select: SearchRange;
-  from: SearchRange;
-  where: SearchRange | null;
-  groupBy: SearchRange | null;
-  orderBy: SearchRange | null;
-  limit: SearchRange | null;
-}
-export interface SearchClusterPlan {
-  cluster: SearchClusterRef;
-  source: 'BROKER' | 'INDEX' | 'MIXED';
-  targets: {
-    subscription: string;
-    source: 'BROKER' | 'INDEX';
-    estimate: SearchEstimate;
-    refused: { code: string; message: string; fix: string | null } | null;
-  }[];
-  pushed: string[];
-  scanned: string[];
-  timeBound: 'SEEK' | 'SELECTOR' | 'SCAN' | 'NONE';
-  estimate: SearchEstimate;
-  notices: { code: string; message: string }[];
-}
-export interface SearchPlan {
-  queryHash: string;
-  statement: 'MESSAGES' | 'COUNT';
-  verdict: 'OK' | 'OVER_BUDGET' | 'INVALID';
-  marks: SearchMark[];
-  scope: {
-    kind: 'ALL' | 'LIST' | 'CUSTOM';
-    clause: SearchRange | null;
-    searched: SearchClusterRef[];
-    notReadable: SearchClusterRef[];
-    leftOut: number;
-    hiddenNamed: number;
-  };
-  time: {
-    kind: 'NONE' | 'RELATIVE' | 'ABSOLUTE' | 'CUSTOM';
-    clause: SearchRange | null;
-    from: string | null;
-    to: string | null;
-    relative: string | null;
-  };
-  clusters: SearchClusterPlan[];
-  estimate: SearchEstimate & { clusters: number; targets: number };
-  budget: {
-    maxTargets: number;
-    scanCap: number;
-    maxRows: number;
-    costCeiling: number;
-    timeoutMs: number;
-    clustersAtOnce: number;
-  };
-  fixes: SearchFix[];
-  tail: { allowed: boolean; reason: string | null; fix: SearchFix | null };
-  clauses: SearchClauses | null;
-}
-export interface SearchRequest {
-  query?: string;
-  savedId?: string;
-  mode: 'RUN' | 'TAIL';
-  /** Cluster ids: retry these clusters of the parent search. */
-  only?: string[];
-  parentId?: string;
-  /** Continuation cursor from `done.more`. */
-  after?: string;
-}
-export interface SearchStarted {
-  queryId: string;
-  ticket: string;
-  expiresAt: string;
-  plan: SearchPlan;
-}
+export type SearchEstimate = Settled<Schemas['EstimateView']>;
+export type SearchClauses = Settled<Schemas['ClausesView']>;
+export type SearchSource = 'BROKER' | 'INDEX' | 'MIXED';
+export type SearchClusterPlan = With<
+  Settled<Schemas['ClusterPlanView']>,
+  {
+    cluster: SearchClusterRef;
+    source: SearchSource;
+    targets: With<Settled<Schemas['PlannedTargetView']>, { source: 'BROKER' | 'INDEX' }>[];
+    timeBound: 'SEEK' | 'SELECTOR' | 'SCAN' | 'NONE';
+  }
+>;
+export type SearchPlan = With<
+  Settled<Schemas['PlanView']>,
+  {
+    statement: 'MESSAGES' | 'COUNT';
+    verdict: 'OK' | 'OVER_BUDGET' | 'INVALID';
+    marks: SearchMark[];
+    scope: With<
+      Settled<Schemas['ScopeView']>,
+      { kind: 'ALL' | 'LIST' | 'CUSTOM'; searched: SearchClusterRef[]; notReadable: SearchClusterRef[] }
+    >;
+    time: With<Settled<Schemas['TimeView']>, { kind: 'NONE' | 'RELATIVE' | 'ABSOLUTE' | 'CUSTOM' }>;
+    clusters: SearchClusterPlan[];
+  }
+>;
+/** A search to start: the text or a saved search's id, never both. */
+export type SearchRequest = With<Schemas['QueryRequest'], { mode: 'RUN' | 'TAIL' }>;
+export type SearchStarted = With<Settled<Schemas['QueryAcceptedView']>, { plan: SearchPlan }>;
 export type SearchClusterState =
   'QUEUED' | 'RUNNING' | 'COMPLETE' | 'PARTIAL' | 'FAILED' | 'NOT_SEARCHED' | 'NOT_SUPPORTED';
-export interface SearchClusterEvent {
-  clusterId: string;
-  state: SearchClusterState;
-  reason: 'PERMISSION' | 'BUDGET' | 'BUSY' | 'REVOKED' | null;
-  source: 'BROKER' | 'INDEX' | 'MIXED';
-  examined: number;
-  matched: number;
-  cause: { code: string; message: string; next: string } | null;
-  retryable: boolean;
-  notices: { code: string; message: string }[];
-}
-export interface SearchRowsEvent {
-  rows: SearchRow[];
-}
-/** Today's row view plus the cluster it came from and the system's own columns. */
-export type SearchRow = SqlRowView & {
-  clusterId: string;
-  clusterName: string;
-  system: SearchSystem;
-  ext?: {
-    kafka?: {
-      partition: number;
-      offset: number;
-      key: string | null;
-      timestampType: 'CreateTime' | 'LogAppendTime' | null;
-    };
-    rabbitmq?: { exchange: string | null; routingKey: string | null };
-  };
-};
-export interface SearchProgressEvent {
-  examined: number;
-  matched: number;
-  elapsedMs: number;
-  clustersDone: number;
-  clustersTotal: number;
-}
-export interface SearchHistogramEvent {
-  from: number;
-  to: number;
-  bucketMs: number;
-  series: { clusterId: string; counts: number[] }[];
-  other: number[];
-}
-export interface SearchGroupsEvent {
-  columns: string[];
-  groups: { key: (string | number | null)[]; count: number }[];
-  countedOver: number;
-  capped: boolean;
-}
-export interface SearchTailEvent {
-  held: number;
-  gap: SearchEstimate;
-}
-export interface SearchDoneEvent {
-  status: 'COMPLETE' | 'PARTIAL' | 'STOPPED';
-  bound: 'SCAN_CAP' | 'ROW_CAP' | 'TIMEOUT' | 'USER' | 'LIFETIME' | null;
-  matchedAtLeast: number;
-  more: { cursor: string } | null;
-}
-export interface SearchCatalogue {
-  columns: { name: string; type: string; systems: SearchSystem[]; pushdown: string; description: string }[];
-  functions: { name: string; signature: string; description: string }[];
-  keywords: string[];
-  wildcards: { system: SearchSystem; rule: string; example: string }[];
-  examples: { title: string; query: string; systems: SearchSystem[] }[];
-}
-export interface SearchFieldsRequest {
-  from: string;
-  clusterIds: string[] | null;
-  kind: 'HEADER' | 'PROPERTY' | 'JSON_PATH' | 'VALUE';
-  field: string | null;
-  prefix: string;
-}
-export interface SearchFields {
-  items: { label: string; detail: string; masked: boolean }[];
-  sampled: number;
-  clusters: number;
-}
-export interface SavedSearch {
-  id: string;
-  name: string;
-  query: string;
-  visibility: 'PRIVATE' | 'SHARED';
-  owner: { id: string; name: string };
-  mine: boolean;
-  updatedAt: string;
-  hiddenClusters: number;
-}
-export interface SavedSearchRequest {
-  name: string;
-  query: string;
-  visibility: 'PRIVATE' | 'SHARED';
-}
-export interface SearchHistoryEntry {
-  id: string;
-  ranAt: string;
-  query: string;
-  clusters: number;
-  rows: number;
-  outcome: 'COMPLETE' | 'PARTIAL' | 'STOPPED' | 'FAILED' | 'REFUSED';
-  durationMs: number;
-}
-export interface SearchHistoryPage {
-  items: SearchHistoryEntry[];
-  next: string | null;
-}
-export interface SearchVerifyRequest {
-  clusterId: string;
-  nodeId: string;
-  subscription: string;
-  messageId: string;
-}
-/* ---- end of the block to replace ------------------------------------------------------------------------------- */
+export type SearchClusterEvent = With<
+  Settled<Schemas['ClusterEventView']>,
+  {
+    state: SearchClusterState;
+    reason: 'PERMISSION' | 'BUDGET' | 'BUSY' | 'REVOKED' | null;
+    source: SearchSource | null;
+  }
+>;
+/** A row as the stream sends it: the message, the cluster it came from and the system's own columns. */
+export type SearchRow = With<
+  Schemas['RowView'],
+  {
+    clusterId: string;
+    clusterName: string;
+    system: SearchSystem;
+    nodeId: string;
+    nodeName: string;
+    subscription: string;
+    destination: string;
+  }
+>;
+export type SearchRowsEvent = { rows: SearchRow[] };
+export type SearchProgressEvent = Settled<Schemas['ProgressView']>;
+export type SearchHistogramEvent = Settled<Schemas['HistogramView']>;
+export type SearchGroupsEvent = Settled<Schemas['GroupsView']>;
+export type SearchTailEvent = Settled<Schemas['TailEventView']>;
+export type SearchDoneEvent = With<
+  Settled<Schemas['DoneView']>,
+  { status: 'COMPLETE' | 'PARTIAL' | 'STOPPED'; bound: 'SCAN_CAP' | 'ROW_CAP' | 'TIMEOUT' | 'USER' | 'LIFETIME' | null }
+>;
+export type SearchCatalogue = With<
+  Settled<Schemas['CatalogueView']>,
+  {
+    columns: With<Settled<Schemas['CatalogueColumnView']>, { systems: SearchSystem[] }>[];
+    wildcards: With<Settled<Schemas['WildcardView']>, { system: SearchSystem }>[];
+    examples: With<Settled<Schemas['ExampleView']>, { systems: SearchSystem[] }>[];
+  }
+>;
+export type SearchFieldsRequest = With<
+  Schemas['FieldsRequest'],
+  { from: string; kind: 'HEADER' | 'PROPERTY' | 'JSON_PATH' | 'VALUE'; prefix: string }
+>;
+export type SearchFields = Settled<Schemas['FieldsView']>;
+export type SavedSearch = With<Settled<Schemas['SavedQueryView']>, { visibility: 'PRIVATE' | 'SHARED' }>;
+export type SavedSearchRequest = With<
+  Schemas['SavedQueryRequest'],
+  { name: string; query: string; visibility: 'PRIVATE' | 'SHARED' }
+>;
+export type SearchHistoryEntry = With<
+  Settled<Schemas['HistoryItemView']>,
+  { outcome: 'COMPLETE' | 'PARTIAL' | 'STOPPED' | 'FAILED' | 'REFUSED' }
+>;
+export type SearchHistoryPage = With<Settled<Schemas['HistoryView']>, { items: SearchHistoryEntry[] }>;
+export type SearchVerifyRequest = Schemas['VerifyRequest'];
+export type SearchVerifyView = Schemas['VerifyView'];
 
 export const keys = {
   search: ['sql'] as const,
@@ -246,31 +127,6 @@ export const keys = {
   searchHistory: ['sql', 'history'] as const,
   sqlIndex: (id: string) => clusterKey(id, 'sql', 'index'),
 };
-
-/**
- * Ask the broker whether one indexed row is still on its subscription.
- *
- * <p>A mutation rather than a query, because it costs a broker read and answers
- * about a moment rather than about a resource: caching the verdict would be
- * caching a claim that expires the instant it is made.
- */
-export function useVerifyOnBroker(clusterId: string) {
-  return useMutation<SqlVerifyView, ApiError, SqlRowView>({
-    mutationFn: (row) =>
-      request<SqlVerifyView>(`/clusters/${clusterId}/sql/verify`, {
-        method: 'POST',
-        body: JSON.stringify({
-          nodeId: row.nodeId,
-          subscription: row.subscription,
-          // A captured row's own messageId belongs to the diverted copy, which never
-          // existed on the source subscription. The id to ask the broker about is the source
-          // one the divert copied across (ADR-0062 D2).
-          messageId: row.origin === 'CAPTURED' ? row.sourceMessageId : row.messageId,
-          timestamp: row.timestamp,
-        }),
-      }),
-  });
-}
 
 export function useIndexSubscriptions(clusterId: string): UseQueryResult<SqlIndexSubscriptionView[], ApiError> {
   return useQuery({
@@ -364,8 +220,8 @@ export function useStopSearch() {
 
 /** Ask the broker whether one row is still on its subscription. A mutation: it costs a read and answers about a moment. */
 export function useVerifyMessage() {
-  return useMutation<SqlVerifyView, ApiError, SearchVerifyRequest>({
-    mutationFn: (body) => request<SqlVerifyView>('/sql/verify', { method: 'POST', body: JSON.stringify(body) }),
+  return useMutation<SearchVerifyView, ApiError, SearchVerifyRequest>({
+    mutationFn: (body) => request<SearchVerifyView>('/sql/verify', { method: 'POST', body: JSON.stringify(body) }),
   });
 }
 
@@ -439,13 +295,3 @@ export function useDeleteSearchHistory() {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.searchHistory }),
   });
 }
-
-/*
- * The cluster-scoped plan, verify and tail hooks above and in `sql/useSqlTail.ts` belong to the removed cluster
- * routes; the page of task C.8 and C.11 replaces their callers and deletes them.
- *
- * Running a query is not here: it is a stream, in `sql/useSqlTail.ts`. Execution
- * and the live tail share one path so that progress, per-node outcomes and
- * cancellation have one implementation, and abandoning a query actually stops the
- * broker reads.
- */

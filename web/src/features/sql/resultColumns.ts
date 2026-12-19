@@ -1,4 +1,4 @@
-import type { SqlRowView } from './api.ts';
+import type { SearchRow } from './api.ts';
 
 /**
  * The result grid's column vocabulary, apart from the component that renders it so
@@ -35,13 +35,13 @@ export const COLUMN_LABELS: Record<string, string> = {
  * The search grid's Source word: Live, Index (captured: the destination routed every message) or Sample (a poll saw it).
  * The claim is `sourceOf`'s, said on hover.
  */
-export function searchSourceWord(r: SqlRowView): string {
+export function searchSourceWord(r: SearchRow): string {
   const { word } = sourceOf(r);
   if (word === 'live') return 'Live';
   return word === 'captured' ? 'Index' : 'Sample';
 }
 
-export function sourceOf(r: SqlRowView): { word: string; claim: string } {
+export function sourceOf(r: SearchRow): { word: string; claim: string } {
   if (r.source !== 'INDEX') return { word: 'live', claim: 'Read from the live broker just now' };
   if (r.origin === 'CAPTURED') {
     return {

@@ -66,7 +66,7 @@ beforeEach(() => {
   server.use(
     http.get('/api/v1/sql/catalogue', () =>
       HttpResponse.json({
-        columns: [{ name: 'status', type: 'string', systems: [], pushdown: 'SCAN', description: '' }],
+        columns: [{ name: 'status', type: 'string', systems: [], pushdown: false, description: '' }],
         functions: [],
         keywords: [],
         wildcards: [],

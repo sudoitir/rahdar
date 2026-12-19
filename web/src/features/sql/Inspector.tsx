@@ -185,7 +185,8 @@ function VerifyBlock({ row }: Readonly<{ row: SearchRow }>) {
             clusterId: row.clusterId,
             nodeId: row.nodeId ?? '',
             subscription: row.subscription ?? '',
-            messageId: String(captured ? row.sourceMessageId : row.messageId),
+            messageId: (captured ? row.sourceMessageId : row.messageId) ?? 0,
+            timestamp: row.timestamp ?? 0,
           })
         }
       >

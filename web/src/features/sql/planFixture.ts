@@ -63,6 +63,7 @@ export function searchRowOf(id: number, over: Partial<SearchRow> = {}): SearchRo
     nodeId: 'n1',
     nodeName: 'broker-1',
     subscription: 'kafka.topic/orders',
+    destination: 'kafka.topic/orders',
     messageId: id,
     messageType: 4,
     durable: true,

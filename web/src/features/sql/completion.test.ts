@@ -14,7 +14,7 @@ function dataWith(overrides: Partial<CompletionData> = {}): CompletionData {
   return {
     catalogue: {
       columns: [
-        { name: 'status', type: 'string', systems: ['kafka', 'artemis'], pushdown: 'SCAN', description: 'The status.' },
+        { name: 'status', type: 'string', systems: ['kafka', 'artemis'], pushdown: false, description: 'The status.' },
       ],
       functions: [{ name: 'lower', signature: 'lower(x)', description: 'Lower case.' }],
       keywords: ['SELECT'],
