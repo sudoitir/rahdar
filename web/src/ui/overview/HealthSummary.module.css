@@ -1,0 +1,59 @@
+/* The verdict of a view in one card. Healthy has no rule and no colour; a fault gets the strong inline-start rule. */
+
+.frame[data-tone='warning'] > section {
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-warning-border);
+}
+
+.frame[data-tone='danger'] > section {
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-danger-border);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  color: var(--as-text);
+  font-size: var(--mantine-font-size-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  margin: 0;
+  padding-inline-start: var(--mantine-spacing-lg);
+  color: var(--as-text);
+  font-size: var(--mantine-font-size-md);
+  overflow-wrap: anywhere;
+}
+
+.more,
+.freshness {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.freshness {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.freshness[data-stale] {
+  color: var(--as-tone-warning-fg);
+}
+
+.icon {
+  flex: none;
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+}
+
+.action {
+  display: flex;
+  justify-content: flex-end;
+  font-size: var(--mantine-font-size-sm);
+}

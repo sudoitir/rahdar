@@ -1,0 +1,7 @@
+/* The chart fills the tile's free width at a fixed height, so a refresh moves nothing. */
+.line {
+  display: block;
+  flex: none;
+  inline-size: 100%;
+  block-size: 2rem;
+}

@@ -1,0 +1,38 @@
+/* A band of key figures. Every tile holds the same minimum height, so a missing reason never changes the band. */
+
+.band {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--mantine-spacing-sm);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  min-block-size: 5.5rem;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface);
+}
+
+.tile[data-wide] {
+  grid-column: span 2;
+}
+
+.tile[data-tone='warn'] {
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-warning-border);
+}
+
+.tile[data-tone='danger'] {
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-danger-border);
+}
+
+.detail {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
+  overflow-wrap: anywhere;
+}

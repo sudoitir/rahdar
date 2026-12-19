@@ -1,0 +1,84 @@
+/* Rows of what needs the operator: one grid, so every column lines up. Only the badge carries tone. */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(9rem, 1.2fr) 6.5rem minmax(0, 2fr) 7.5rem auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-sm);
+  min-block-size: var(--as-row-h);
+  padding-block: var(--mantine-spacing-xxs);
+  border-block-end: var(--as-border-w) solid var(--as-border);
+  font-size: var(--mantine-font-size-sm);
+  transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+.row:last-child {
+  border-block-end: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.subject {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: var(--as-font-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source,
+.since {
+  color: var(--as-text-dimmed);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.since {
+  font-variant-numeric: tabular-nums;
+}
+
+.words {
+  display: -webkit-box;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.open {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  margin: 0;
+  padding: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  color: var(--as-text);
+}
