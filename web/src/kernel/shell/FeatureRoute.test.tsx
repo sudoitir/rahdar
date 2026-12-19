@@ -51,10 +51,10 @@ describe('a view the cluster cannot do', () => {
     expect(screen.getByText('Not available on this cluster')).toBeInTheDocument();
     expect(screen.getByText('No schema registry is configured.')).toBeInTheDocument();
     expect(screen.getByText('Give Rahdar the registry address.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Supported features' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('feature=kafka.schemas'),
-    );
+    const open = screen.getByRole('link', { name: 'Open Supported features' });
+    expect(open).toHaveAttribute('href', expect.stringContaining('feature=kafka.schemas'));
+    // The page's one action leads, filled, as on every page that is missing something.
+    expect(open).toHaveAttribute('data-variant', 'filled');
   });
 
   it('leads whoever may change the connection to the Connect endpoint when Connect is not available', async () => {

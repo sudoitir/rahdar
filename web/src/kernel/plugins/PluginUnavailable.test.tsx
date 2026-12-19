@@ -38,10 +38,34 @@ describe('a plugin address with no page', () => {
     );
     renderAppAt('/clusters/c1/p/acme-notes/notes');
     expect(await screen.findByRole('heading', { name: 'Notes is installed but disabled.' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'See Notes in Administration → Plugins' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Open Plugins' })).toHaveAttribute(
       'href',
       '/admin?tab=plugins&plugin=acme-notes',
     );
+    expect(screen.queryByRole('link', { name: 'Go to the estate' })).toBeNull();
+    // The page says where it is by moving focus to its heading.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('leads a reader, who cannot open Plugins, to the estate instead', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u2',
+          username: 'reader',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }],
+        }),
+      ),
+      manifestHandler([], {
+        plugins: [pluginEntry('acme-notes', { status: 'disabled', enabled: false, title: 'Notes' })],
+      }),
+    );
+    renderAppAt('/p/acme-notes');
+
+    expect(await screen.findByRole('heading', { name: 'Notes is installed but disabled.' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Go to the estate' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('link', { name: 'Open Plugins' })).toBeNull();
   });
 
   it('explains a running plugin whose screens failed to load, and offers a reload', async () => {
@@ -53,6 +77,7 @@ describe('a plugin address with no page', () => {
       await screen.findByRole('heading', { name: 'Notes is running, but its screens could not be shown' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload the page' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open Plugins' })).toBeInTheDocument();
   });
 
   it('says safe mode is why no plugin is running', async () => {

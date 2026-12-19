@@ -1,11 +1,13 @@
-import { Anchor, Button, Group } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import { branding } from '../../branding.ts';
+import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { useCan } from '../auth/useCan.ts';
 import { useManifest } from '../manifest.ts';
+import { FocusHeading } from '../shell/FocusHeading.tsx';
 import { bootState } from './boot.ts';
 
 /** Why a plugin's page is not here, in words, by the state the server reports for it. */
@@ -31,10 +33,11 @@ function reasonFor(status: string | null | undefined, title: string): string {
 /**
  * What an address under `/p/<id>/` shows when no plugin page answers it (ADR-0100): whether the
  * plugin is installed at all, and if so the state that keeps its page away — never a blank page
- * or a bare not-found. Administrators are pointed at the plugin's row.
+ * or a bare not-found. It is the shell's one layout for a page that is missing (ADR-0270): the heading, then an
+ * `EmptyState`, whose first action is Open Plugins for an administrator and the way out to the estate for anyone else.
  */
 export function PluginUnavailable() {
-  const { pluginId, clusterId } = useParams({ strict: false }) as { pluginId?: string; clusterId?: string };
+  const { pluginId } = useParams({ strict: false }) as { pluginId?: string; clusterId?: string };
   const manifest = useManifest().data ?? bootState().manifest;
   const { can } = useCan();
   const entry = manifest?.features.find((feature) => feature.origin === 'PLUGIN' && feature.id === pluginId);
@@ -57,30 +60,46 @@ export function PluginUnavailable() {
       entry.status === 'active' ? 'The address may be mistyped, or from another version of the plugin.' : undefined;
   }
 
+  const admin = can('user:admin');
+  const reload = entry?.status === 'active' && loadFailure;
   return (
     <Page>
+      <FocusHeading />
       <PageHeader title={heading} description={detail} />
-      <Group gap="lg" align="center">
-        {entry?.status === 'active' && loadFailure ? (
-          <Button variant="default" onClick={() => globalThis.location.reload()}>
-            Reload the page
-          </Button>
-        ) : null}
-        {entry && can('user:admin') ? (
-          <Anchor
-            component={Link}
-            to="/admin"
-            search={{ tab: 'plugins', plugin: entry.id } as never}
-            size="sm"
-            underline="always"
-          >
-            See {title} in Administration → Plugins
-          </Anchor>
-        ) : null}
-        <Anchor component={Link} to={clusterId ? `/clusters/${clusterId}` : '/'} size="sm" underline="always">
-          {clusterId ? 'Back to the cluster' : `Back to ${branding.productShortName}`}
-        </Anchor>
-      </Group>
+      <EmptyState
+        kind="empty"
+        title={manifest?.safeMode ? 'No plugin is running' : "This plugin's page is not available"}
+        description={
+          detail ??
+          (admin
+            ? 'Administration → Plugins shows what state it is in.'
+            : 'An administrator can see its state under Administration → Plugins.')
+        }
+        action={
+          <>
+            {reload ? (
+              <Button size="xs" variant="filled" onClick={() => globalThis.location.reload()}>
+                Reload the page
+              </Button>
+            ) : null}
+            {admin ? (
+              <Button
+                component={Link}
+                to="/admin"
+                search={{ tab: 'plugins', ...(entry ? { plugin: entry.id } : {}) } as never}
+                size="xs"
+                variant={reload ? 'default' : 'filled'}
+              >
+                Open Plugins
+              </Button>
+            ) : (
+              <Button component={Link} to="/" size="xs" variant={reload ? 'default' : 'filled'}>
+                Go to the estate
+              </Button>
+            )}
+          </>
+        }
+      />
     </Page>
   );
 }

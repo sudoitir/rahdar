@@ -37,10 +37,10 @@ project through the same command). Tests query by role and accessible name. No f
 
 ## 6. Shortcuts help and the error, not-found and unavailable pages
 
-- [ ] 6.1 `web/src/kernel/keyboard/ShortcutsHelp.tsx` and `.module.css`: grouped by level, only the cluster's views, the "<n> views are not on this cluster" line with its link; verify with `web/src/kernel/keyboard/ShortcutsHelp.test.tsx` (in a cluster: groups "Everywhere", "This cluster · Observe", …, no Schemas, the line and its link; on the estate: "In a cluster · …")
-- [ ] 6.2 `web/src/kernel/shell/RouteNotFound.tsx`: title, the address in `Code`, "Go to the estate"; verify with `web/src/kernel/shell/RouteNotFound.test.tsx`
-- [ ] 6.3 `web/src/kernel/shell/RouteError.tsx`: API error with Retry and "Go to the estate"; defect with "Try again" and "Go to the estate"; focus on the h1; verify with `web/src/kernel/shell/RouteError.test.tsx`
-- [ ] 6.4 `web/src/kernel/plugins/PluginUnavailable.tsx` on `EmptyState` with "Open Plugins" for administrators and "Go to the estate" otherwise; `web/src/kernel/shell/FeatureUnavailable.tsx` unchanged but checked against the layout; verify with `web/src/kernel/plugins/PluginUnavailable.test.tsx` and `web/src/kernel/shell/FeatureRoute.test.tsx`
+- [x] 6.1 `web/src/kernel/keyboard/ShortcutsHelp.tsx` and `.module.css`: grouped by level, only the cluster's views, the "<n> views are not on this cluster" line with its link; verify with `web/src/kernel/keyboard/ShortcutsHelp.test.tsx` (in a cluster: groups "Everywhere", "This cluster · Observe", …, no Schemas, the line and its link; on the estate: "In a cluster · …")
+- [x] 6.2 `web/src/kernel/shell/RouteNotFound.tsx`: title, the address in `Code`, "Go to the estate"; verify with `web/src/kernel/shell/RouteNotFound.test.tsx`
+- [x] 6.3 `web/src/kernel/shell/RouteError.tsx`: API error with Retry and "Go to the estate"; defect with "Try again" and "Go to the estate"; focus on the h1; verify with `web/src/kernel/shell/RouteError.test.tsx`
+- [x] 6.4 `web/src/kernel/plugins/PluginUnavailable.tsx` on `EmptyState` with "Open Plugins" for administrators and "Go to the estate" otherwise; `web/src/kernel/shell/FeatureUnavailable.tsx` unchanged but checked against the layout; verify with `web/src/kernel/plugins/PluginUnavailable.test.tsx` and `web/src/kernel/shell/FeatureRoute.test.tsx`
 
 ## 7. Public layout for the sign-in screens
 
