@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
@@ -35,6 +35,7 @@ export function useClusterOverview(clusterId: string): UseQueryResult<ClusterOve
     queryFn: () => request<ClusterOverviewView>(`/clusters/${clusterId}/overview`),
     refetchInterval: OVERVIEW_REFRESH_MS,
     refetchOnWindowFocus: true,
-    placeholderData: keepPreviousData,
+    // No placeholder: a refetch of the same cluster keeps its data anyway, and another cluster's Overview must never
+    // stand in for this one's while it loads.
   });
 }

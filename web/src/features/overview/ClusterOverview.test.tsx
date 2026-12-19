@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderAppAt } from '../../test/render.tsx';
-import { KAFKA_SYSTEM, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import { server } from '../../test/setup.ts';
+import { ledger } from '../../test/features.ts';
+import { ARTEMIS_KINDS, ARTEMIS_SYSTEM, KAFKA_SYSTEM, RABBITMQ_SYSTEM } from '../../test/wire.ts';
 import type { ClusterOverviewView } from './api.ts';
 import { CLUSTER, figure, overviewOf, shellWith } from './fixtures.ts';
 
@@ -48,6 +50,35 @@ describe('ClusterOverview', () => {
     const overview = await within(nav).findByRole('link', { name: 'Overview' });
     expect(overview).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Topology' })).not.toHaveAttribute('aria-current');
+  });
+
+  it("never shows one cluster's Overview under another cluster's address while the other loads", async () => {
+    shellWith(() => overviewOf());
+    server.use(
+      http.get('*/api/v1/clusters/c2', () =>
+        HttpResponse.json({
+          id: 'c2',
+          name: 'edge',
+          description: null,
+          system: ARTEMIS_SYSTEM,
+          kinds: ARTEMIS_KINDS,
+          topology: { clusterId: 'c2', nodes: [], unmanaged: [] },
+          health: { clusterId: 'c2', level: 'OK', splitBrain: 'NONE', replicationBehind: false, notes: [] },
+          features: ledger(),
+        }),
+      ),
+      http.get('*/api/v1/clusters/c2/overview', async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    const { router } = renderAppAt(ADDRESS);
+    await screen.findByText('as of', { exact: false });
+
+    await act(() => router.navigate({ to: '/clusters/c2' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/clusters/c2'));
+    expect(screen.queryByText('as of', { exact: false })).not.toBeInTheDocument();
   });
 
   it('opens on g g from another view of the cluster', async () => {
