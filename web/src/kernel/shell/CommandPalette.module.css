@@ -1,0 +1,41 @@
+/* A shortcut, as two flat keys at the end of a row: a label, not a key cap. */
+.hint {
+  display: inline-flex;
+  gap: var(--mantine-spacing-xs);
+}
+
+.kbd {
+  border-block-end-width: var(--as-border-w);
+}
+
+/* A feature this cluster cannot do reads one step quieter than the views that open. */
+.hiddenLabel {
+  color: var(--as-text-dimmed);
+}
+
+/* The palette surface, and a row's selected state on a token surface that text and dimmed text are measured on.
+   Mantine fills the selected row with the primary colour and sets its descriptions to 70% opacity; opacity on text
+   is never a way to dim it, so the selected row takes the tokens instead. */
+.content {
+  background: var(--as-palette-bg);
+}
+
+.action[data-selected] {
+  background: var(--as-grid-row-hover);
+  color: var(--as-text);
+  --action-description-color: var(--as-text-dimmed);
+  --action-description-opacity: 1;
+}
+
+.action:hover {
+  background: var(--as-grid-row-hover);
+}
+
+.label {
+  color: var(--as-text);
+}
+
+.description,
+.section {
+  color: var(--as-text-dimmed);
+}

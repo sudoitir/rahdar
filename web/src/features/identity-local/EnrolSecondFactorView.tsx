@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Paper } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
 
 import { useLogout, useMe } from '../../kernel/auth/api.ts';
-import { Page } from '../../ui/Page.tsx';
+import { PublicLayout } from '../../kernel/auth/PublicLayout.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
-import classes from './Identity.module.css';
 import { RecoveryCodesDialog } from './RecoveryCodesDialog.tsx';
 import { SecondFactorEnrolment } from './SecondFactorEnrolment.tsx';
 
@@ -34,34 +32,31 @@ export function EnrolSecondFactorView() {
   }, [me.data, navigate]);
 
   return (
-    <main className={classes.screen}>
-      <Paper p="xl" radius="md" withBorder className={classes.wide}>
-        <Page>
-          <PageHeader
-            title="Set up two-step verification"
-            description="Your role requires a second step when you sign in."
-          />
-
-          {enrolling ? (
-            <SecondFactorEnrolment
-              methods={['totp', 'passkey']}
-              onEnrolled={(done) => (done.recoveryCodes ? setCodes(done.recoveryCodes) : navigate({ to: '/' }))}
-            />
-          ) : (
-            <LoadingState label="Checking your account" />
-          )}
-
+    <>
+      <PublicLayout
+        title="Set up two-step verification"
+        description="Your role requires a second step when you sign in."
+        width="wide"
+        footer={
           <Button
             variant="subtle"
             size="compact-sm"
-            className={classes.start}
             loading={logout.isPending}
             onClick={() => logout.mutate(undefined, { onSettled: () => navigate({ to: '/login' }) })}
           >
             Sign out
           </Button>
-        </Page>
-      </Paper>
+        }
+      >
+        {enrolling ? (
+          <SecondFactorEnrolment
+            methods={['totp', 'passkey']}
+            onEnrolled={(done) => (done.recoveryCodes ? setCodes(done.recoveryCodes) : navigate({ to: '/' }))}
+          />
+        ) : (
+          <LoadingState label="Checking your account" />
+        )}
+      </PublicLayout>
 
       <RecoveryCodesDialog
         codes={codes}
@@ -70,6 +65,6 @@ export function EnrolSecondFactorView() {
           void navigate({ to: '/' });
         }}
       />
-    </main>
+    </>
   );
 }

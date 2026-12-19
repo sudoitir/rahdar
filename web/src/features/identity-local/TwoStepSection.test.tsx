@@ -135,7 +135,8 @@ describe('TwoStepSection', () => {
     renderWithProviders(<TwoStepSection />);
 
     const add = await screen.findByRole('button', { name: 'Add passkey' });
-    expect(add).toHaveAccessibleDescription('Not available. Set rahdar.public-url to use passkeys.');
+    // Someone who is not an administrator is told what it means for them and who to ask, not which setting to change.
+    expect(add).toHaveAccessibleDescription('Passkeys are not set up on this installation. Ask an administrator.');
     expect(add).toHaveAttribute('aria-disabled', 'true');
     await user.click(add);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

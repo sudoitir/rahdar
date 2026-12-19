@@ -11,6 +11,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
+  // The app's test setup is listed under files in tsconfig.app.json; a package builds only its own sources.
+  "files": [],
   "include": ["../../src/sdk/index.ts", "../../src/vite-env.d.ts"],
   "exclude": ["../../src/**/*.test.ts", "../../src/**/*.test.tsx"]
 }

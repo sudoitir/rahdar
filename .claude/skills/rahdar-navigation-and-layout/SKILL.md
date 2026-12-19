@@ -38,8 +38,8 @@ mistake below. Check your change against them.
 
 `--as-nav-pad-inline` 1rem, `--as-nav-pad-block` 0.5rem, `--as-nav-row-h` 2.375rem, `--as-nav-group-gap` 1rem.
 A row is `display:flex; inline-size:100%; justify-content:flex-start; text-align:start`; the whole row is the
-link. A group heading uses the same inline padding, so heading and label share one start edge. The open row
-has a full-row background and the accent bar as a `::before`, so the bar never shifts the label. Labels are
+link. A group heading starts on the row labels' edge: its inline padding is `--as-nav-heading-inset`, which the sidebar sets past the icon track (`--as-nav-icon-w`) and a section list leaves at `--as-nav-pad-inline`. The open row
+has a full-row selected background and the accent bar as a `::before`, so the bar never shifts the label. The sidebar sits on the sunken surface, one step below the page, with a hairline between them; the header is three zones (the brand and the context switcher, a wide command search, then the indicators, freshness, inbox, shortcuts and user), and the breadcrumb is inside `PageHeader`, above the h1. Labels are
 sentence case and truncate with an ellipsis; a `title` only when it is actually truncated (`useTruncated`).
 The list is `overflow-y:auto` and sticky with sticky group headings. Logical properties only.
 
@@ -66,15 +66,23 @@ button in a flex column stretches, so wrap it in a `Group`.
 
 ## The shell
 
-Two levels, one shell (ADR-0235). Under `/clusters/$clusterId` the sidebar is the cluster switcher and that
-cluster's views (`ClusterViewNav`). Every other page (the Dashboard, Clusters, Alerts, Inbox, Approvals,
-Administration, Settings, Account, plugin root pages) has the switcher, reading "All clusters", and the estate's
-entries (`EstateNav`) under the closed headings in `kernel/nav/estateGroups.ts`; a heading with no entry is
-not shown. A feature adds an estate page with `estateNav`; a plugin's are always under Plugins. The breadcrumb
-starts at Estate on every page, the brand goes to the Dashboard, `g e` opens it from anywhere, and choosing a
-cluster in the switcher from the estate reopens the view and filters last left on it (`lastPlace`). Never put
-a cluster's view in the estate sidebar or an estate page in a cluster's, and do not add a second way to pick a
+Two levels, one shell (ADR-0235, ADR-0270). **The header carries the place:** the brand, then the context switcher
+(the `shell.context` slot) reading "All clusters" outside a cluster, or the open cluster's name, environment, node
+count and health inside one. Then the command search, then the plugin and alert indicators, the freshness mark, the
+inbox, shortcuts and the user menu. **The sidebar carries the views**, and nothing above them: under
+`/clusters/$clusterId` that cluster's views (`ClusterViewNav`); on every other page (the Dashboard, Clusters,
+Alerts, Inbox, Approvals, Administration, Settings, Account, plugin root pages) the estate's entries (`EstateNav`)
+under the closed headings in `kernel/nav/estateGroups.ts`; a heading with no entry is not shown. A feature adds an
+estate page with `estateNav`; a plugin's are always under Plugins. The breadcrumb starts at Estate on every page,
+the brand goes to the Dashboard, `g e` opens it from anywhere, and choosing a cluster in the switcher from the
+estate reopens the view and filters last left on it (`lastPlace`). A cluster has no context line above the
+breadcrumb: `cluster.header` is for notices that need a row (an unreachable node, split-brain). Never put a
+cluster's view in the estate sidebar or an estate page in a cluster's, and do not add a second way to pick a
 cluster.
+
+**Freshness** is a dot and one word in the header (no ticking elapsed text; the time is on its tooltip). While the
+data is Offline, Reconnecting (after the grace period) or Paused, a banner under the header says so with the action
+that fits. It never shows on a first paint that loads normally, so it is never a layout shift on load.
 
 ## Checklist before merging
 
@@ -83,5 +91,5 @@ cluster.
 3. `aria-current` is on exactly one link; focus ring is visible; hover is visible.
 4. Ten section switches with the page scrolled halfway: `scrollY` unchanged, no layout shift, no spinner flash.
 5. A long list (many plugin tabs) scrolls inside the nav with the heading sticky.
-6. A page outside a cluster has the estate sidebar and a trail from Estate; a cluster page has its views, never an estate entry.
+6. A page outside a cluster has the estate sidebar and a trail from Estate; a cluster page has its views, never an estate entry; the switcher is in the header and nothing sits above the views.
 7. Tests assert roles, names and `aria-current`, and that `window.scrollTo` was not called.

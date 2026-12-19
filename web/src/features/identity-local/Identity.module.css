@@ -1,20 +1,3 @@
-/* A screen that stands alone, outside the console's frame: one card in the middle of the window, as wide
-   as its content needs and no wider than the window, so it needs no breakpoints. */
-.screen {
-  display: grid;
-  place-items: center;
-  min-block-size: 100vh;
-  padding: var(--mantine-spacing-lg);
-}
-
-.card {
-  inline-size: min(100%, 23.75rem);
-}
-
-.wide {
-  inline-size: min(100%, 35rem);
-}
-
 .start {
   align-self: flex-start;
 }
@@ -90,14 +73,6 @@
   max-inline-size: 26rem;
 }
 
-/* A refusal in words, with the danger token on the edge only (the same edge ErrorState uses). */
-.failure {
-  border-inline-start: 0.25rem solid var(--as-danger);
-  padding-block: var(--mantine-spacing-xs);
-  padding-inline: var(--mantine-spacing-md) 0;
-  overflow-wrap: anywhere;
-}
-
 /* A block of the account's two-step section: what it is and its state, with its controls at the inline end,
    wrapping under the text when there is no room. */
 .block {
@@ -111,4 +86,21 @@
 .blockText {
   flex: 1 1 16rem;
   min-inline-size: 0;
+}
+
+/* A choice that cannot be made: drawn as disabled (a sunken, unfilled control and a dimmed label), still focusable. */
+.unavailable :global(.mantine-Radio-radio) {
+  background: var(--as-surface-sunken);
+  border-color: var(--as-border);
+  cursor: not-allowed;
+}
+
+.unavailable :global(.mantine-Radio-label) {
+  color: var(--as-text-dimmed);
+  cursor: not-allowed;
+}
+
+/* Why a disabled choice is unavailable: at the dimmed text colour (AA in both schemes), never at the disabled one. */
+.unavailableReason {
+  color: var(--as-text-dimmed);
 }

@@ -1,5 +1,6 @@
 import type { AnyRoute } from '@tanstack/react-router';
 
+import { branding } from '../../branding.ts';
 import { CONTRACT, type RahdarFeature } from '../feature.ts';
 import type { ManifestFeatureView } from '../manifest.ts';
 import { ACTION_SECTIONS } from '../actions/types.ts';
@@ -110,6 +111,10 @@ function checkSlots(id: string, feature: RahdarFeature): { slots: SlotContributi
     // link would be a phishing surface inside the console (ADR-0107).
     if (name.endsWith('.link')) {
       return { reason: `it contributes to ${name}, and links to built-in resources are Rahdar's own` };
+    }
+    // Where the operator is, in the header, is the product's own statement (ADR-0270).
+    if (name === 'shell.context') {
+      return { reason: `it contributes to ${name}, and the place in the header is ${branding.productName}'s own` };
     }
     const action = name.endsWith('.actions');
     const problem = contributions

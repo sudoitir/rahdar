@@ -4,6 +4,7 @@ import { Link, useLocation } from '@tanstack/react-router';
 import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
 import { useTitleParts } from './pageTitle.ts';
+import { useClusterSummary } from './useClusterSystem.ts';
 import classes from './Breadcrumb.module.css';
 
 /**
@@ -15,7 +16,10 @@ import classes from './Breadcrumb.module.css';
 export function Breadcrumb() {
   const view = useCurrentView();
   const estate = useEstateView();
-  const { cluster, resource } = useTitleParts();
+  const { cluster: named, resource } = useTitleParts();
+  // The cluster's name from its own read, or, when that failed, from the clusters list: a failed view keeps its trail.
+  const listed = useClusterSummary(view && !named ? view.clusterId : undefined)?.name;
+  const cluster = named ?? listed;
   const { pathname } = useLocation();
   const crumbs: { label: string; to?: string }[] = [{ label: 'Estate', to: '/' }];
   if (view) {

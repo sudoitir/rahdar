@@ -95,3 +95,8 @@
   font-size: var(--mantine-font-size-xs);
   overflow-wrap: anywhere;
 }
+
+/* Room held for a control that is not offered yet: laid out, not drawn. */
+.held {
+  visibility: hidden;
+}

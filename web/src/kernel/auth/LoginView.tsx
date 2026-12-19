@@ -1,13 +1,11 @@
-import { useState } from 'react';
-import { Button, Divider, Paper, PasswordInput, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Divider, PasswordInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useNavigate } from '@tanstack/react-router';
 
-import { branding } from '../../branding.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { safeHref } from '../../ui/safeHref.ts';
 import { ApiError, SESSION_ENDED_REASON } from '../api/request.ts';
 import {
@@ -18,7 +16,7 @@ import {
   type MeView,
   type SecondFactorMethod,
 } from './api.ts';
-import classes from './LoginView.module.css';
+import { PublicLayout } from './PublicLayout.tsx';
 import { SecondFactorForm, type Restart } from './SecondFactorForm.tsx';
 import { bootState } from '../plugins/boot.ts';
 
@@ -95,61 +93,64 @@ export function LoginView() {
   }
 
   return (
-    <main className={classes.screen}>
-      <Paper p="xl" radius="md" withBorder className={classes.card}>
-        <Page>
-          <PageHeader
-            title={secondStep ? 'Two-step verification' : 'Sign in'}
-            meta={branding.productName}
-            description={secondStep ? 'Confirm it is you with a second step.' : 'Sign in to continue.'}
-          />
+    <PublicLayout
+      title={secondStep ? 'Two-step verification' : 'Sign in'}
+      description={secondStep ? 'Confirm it is you with a second step.' : 'Sign in to continue.'}
+      step={secondStep ? { current: 2, total: 2 } : undefined}
+    >
+      {sessionEnded ? (
+        <Notice tone="info" title="You were signed out">
+          Your session ended after a period of inactivity, reached its maximum length, or was ended from another device
+          or by an administrator. Sign in again to continue.
+        </Notice>
+      ) : null}
 
-          {sessionEnded ? (
-            <output className={classes.notice}>
-              <Text size="sm" className={classes.title}>
-                You were signed out
-              </Text>
-              <Text size="sm">
-                Your session ended after a period of inactivity, reached its maximum length, or was ended from another
-                device or by an administrator. Sign in again to continue.
-              </Text>
-            </output>
-          ) : null}
+      {restart ? (
+        <Notice tone={restart.failed ? 'danger' : 'neutral'} title="Sign in again">
+          {restart.message}
+        </Notice>
+      ) : null}
 
-          {restart ? (
-            <Text
-              size="sm"
-              role={restart.failed ? 'alert' : 'status'}
-              className={restart.failed ? classes.failure : classes.notice}
-            >
-              {restart.message}
-            </Text>
-          ) : null}
+      {!secondStep && login.isError ? <LoginFailure error={login.error} /> : null}
 
-          {secondStep ? (
-            <SecondFactorForm
-              methods={secondStep.methods}
-              trustDeviceDays={secondStep.trustDeviceDays}
-              onDone={completed}
-              onRestart={backToPassword}
-              onBack={() => backToPassword(null)}
-            />
-          ) : (
-            <FirstStep
-              providers={providers.data}
-              loadError={providers.isError ? providers.error : null}
-              onRetry={() => void providers.refetch()}
-              chosen={chosen}
-              onProvider={setProvider}
-              form={form}
-              returned={returned}
-              login={login}
-              onSubmit={onSubmit}
-            />
-          )}
-        </Page>
-      </Paper>
-    </main>
+      {secondStep ? (
+        <SecondFactorForm
+          methods={secondStep.methods}
+          trustDeviceDays={secondStep.trustDeviceDays}
+          onDone={completed}
+          onRestart={backToPassword}
+          onBack={() => backToPassword(null)}
+        />
+      ) : (
+        <FirstStep
+          providers={providers.data}
+          loadError={providers.isError ? providers.error : null}
+          onRetry={() => void providers.refetch()}
+          chosen={chosen}
+          onProvider={setProvider}
+          form={form}
+          returned={returned}
+          login={login}
+          onSubmit={onSubmit}
+        />
+      )}
+    </PublicLayout>
+  );
+}
+
+/**
+ * A refused attempt says what happened and what to do; it never says which of the two was wrong, and a wrong
+ * password, a locked account and an unknown provider read the same. Too many attempts is its own words.
+ */
+function LoginFailure({ error }: Readonly<{ error: ApiError }>) {
+  return error.status === 429 ? (
+    <Notice tone="warning" title="Too many attempts">
+      Wait a minute, then try again.
+    </Notice>
+  ) : (
+    <Notice tone="danger" title="Sign-in failed">
+      Invalid username or password. Check both and try again.
+    </Notice>
   );
 }
 
@@ -179,16 +180,14 @@ function FirstStep({
   const redirect = (providers ?? []).filter((p) => p.kind === 'REDIRECT');
   const listed = providers !== undefined;
   const showForm = !listed || credential.length > 0;
+  // The username on a first visit, the password when back from the second step: the person's next keystroke.
+  const username = useRef<HTMLInputElement>(null);
+  const password = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    (returned ? password : username).current?.focus({ preventScroll: true });
+  }, [returned, showForm]);
   return (
     <>
-      {loadError ? (
-        <>
-          <ErrorState variant="inline" error={loadError} onRetry={onRetry} />
-          <Text size="sm">
-            Password sign-in is still offered. Every other way to sign in is missing until this loads.
-          </Text>
-        </>
-      ) : null}
       {showForm ? (
         <form noValidate onSubmit={onSubmit}>
           <Stack gap="sm">
@@ -203,28 +202,34 @@ function FirstStep({
             ) : null}
             <TextInput
               label="Username"
-              autoFocus={!returned}
+              ref={username}
               {...form.getInputProps('username')}
               autoComplete="username"
               required
             />
             <PasswordInput
               label="Password"
+              ref={password}
               {...form.getInputProps('password')}
               autoComplete="current-password"
-              autoFocus={returned}
               required
             />
-            {login.isError ? (
-              <Text size="sm" role="alert" className={classes.failure}>
-                {loginErrorMessage(login.error)}
-              </Text>
-            ) : null}
             <Button type="submit" loading={login.isPending} fullWidth>
               Sign in
             </Button>
           </Stack>
         </form>
+      ) : null}
+
+      {/* Under the form, not above it: the list's failure arrives after the form has painted, and grows the page
+          downwards instead of pushing the fields the person may already be typing in. */}
+      {loadError ? (
+        <>
+          <ErrorState variant="inline" error={loadError} onRetry={onRetry} />
+          <Text size="sm">
+            Password sign-in is still offered. Every other way to sign in is missing until this loads.
+          </Text>
+        </>
       ) : null}
 
       {redirect.length > 0 ? (
@@ -241,10 +246,9 @@ function FirstStep({
       ) : null}
 
       {listed && !showForm && redirect.length === 0 ? (
-        <Text size="sm" role="status" className={classes.notice} data-tone="warning">
-          No sign-in method is configured on this installation. An administrator needs to enable local login or
-          configure an identity provider.
-        </Text>
+        <Notice tone="warning" title="No way to sign in is configured">
+          An administrator needs to enable local sign-in or configure an identity provider.
+        </Notice>
       ) : null}
     </>
   );
@@ -255,10 +259,4 @@ function landingFor(me: MeView): string {
   if (me.mustChangePassword) return '/change-password';
   if (me.secondFactorEnrolmentRequired) return '/enrol-second-factor';
   return '/';
-}
-
-/** A refused attempt says what happened and what to do; it never says which of the two was wrong. */
-function loginErrorMessage(error: ApiError): string {
-  if (error.status === 429) return 'Too many attempts. Wait a moment, then try again.';
-  return 'Invalid username or password. Check both and try again.';
 }

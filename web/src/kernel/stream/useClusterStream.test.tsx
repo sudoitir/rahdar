@@ -7,6 +7,7 @@ import { manifestHandler } from '../../test/manifest.ts';
 import { EventSourceStub, server } from '../../test/setup.ts';
 import { CONTRACT, defineFeature, type TopicHandler } from '../feature.ts';
 import { FeatureProvider } from '../FeatureProvider.tsx';
+import { reconnectStreamsNow } from './sse.ts';
 import { useClusterStream, useStreamStatus } from './useClusterStream.ts';
 
 /** Fail the newest stub the way an `EventSource` does: error, then closed. */
@@ -59,6 +60,43 @@ describe('useClusterStream', () => {
       await runBackoff();
       expect(EventSourceStub.instances.length).toBeGreaterThan(before);
     }
+  });
+
+  it('connects at once when asked to, instead of waiting out the backoff', async () => {
+    const { result } = renderHook(() => useClusterStream('c1', ['topology']), { wrapper: Wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await failCurrent();
+    expect(result.current).toBe('reconnecting');
+    const before = EventSourceStub.instances.length;
+
+    // No time has passed: the backoff has not run out, and a new source opens anyway.
+    await act(async () => {
+      reconnectStreamsNow();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(EventSourceStub.instances.length).toBe(before + 1);
+    expect(result.current).toBe('live');
+    // The timer it cleared does not open a second one later.
+    await runBackoff();
+    expect(EventSourceStub.instances.length).toBe(before + 1);
+  });
+
+  it('leaves a stream that is open alone when asked to reconnect', async () => {
+    renderHook(() => useClusterStream('c1', ['topology']), { wrapper: Wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const before = EventSourceStub.instances.length;
+
+    await act(async () => {
+      reconnectStreamsNow();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(EventSourceStub.instances).toHaveLength(before);
   });
 
   it('reports live again once the server comes back, with no reload', async () => {

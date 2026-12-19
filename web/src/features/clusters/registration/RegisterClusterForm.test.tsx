@@ -313,7 +313,7 @@ describe('RegisterClusterForm', () => {
       expect(
         within(missing).getByText('Grant the account the operator role in jetty-realm.properties.'),
       ).toBeInTheDocument();
-      expect(within(missing).getByText('Nothing on the broker turns this on.')).toBeInTheDocument();
+      expect(within(missing).getByText('The broker has no setting that turns this on.')).toBeInTheDocument();
       const unknown = screen.getByRole('region', { name: 'Not known yet' });
       expect(within(unknown).getByText('Message latency')).toBeInTheDocument();
       expect(screen.queryByText('Bind an exchange')).not.toBeInTheDocument();

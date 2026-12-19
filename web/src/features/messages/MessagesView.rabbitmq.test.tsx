@@ -112,7 +112,7 @@ describe('MessagesView on a RabbitMQ cluster', () => {
     });
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
     expect(screen.getByText('A classic queue cannot be read without consuming.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
     expect(seen).toHaveLength(0);

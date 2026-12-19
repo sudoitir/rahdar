@@ -1,21 +1,46 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Kbd } from '@mantine/core';
 import { Spotlight, type SpotlightActionData, type SpotlightActionGroupData } from '@mantine/spotlight';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconSearch } from '@tabler/icons-react';
+import { IconHistory, IconSearch } from '@tabler/icons-react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 
 import { isPollingPaused, setPollingPaused, usePollingPaused } from '../api/polling.ts';
 import { useCan } from '../auth/useCan.ts';
-import type { ModuleId, PaletteSource } from '../feature.ts';
+import type { EstateNavContribution, ModuleId, PaletteSource } from '../feature.ts';
 import { useFeatures } from '../features.ts';
 import { useClusterKinds } from './useClusterSystem.ts';
 import { featureStatus, supportedFeaturesLink } from './useClusterFeature.ts';
 import { navGroups } from '../registry.ts';
+import { NAV_GROUPS } from '../nav/groups.ts';
 import { estateAccess, estateNavGroups } from '../nav/estateNav.ts';
+import { estateHotkeys, viewHotkeys } from '../keyboard/useKeySequences.ts';
+import { useSingleKeyShortcuts } from '../keyboard/shortcuts.ts';
 import { densityToggleLabel, useDensity } from '../../ui/table/density.ts';
 import { useColorSchemeToggle } from './useColorSchemeToggle.ts';
 import { readRecents } from './recents.ts';
+import { CONSOLE_GROUP, rankPalette } from './paletteRank.ts';
 import { ICON } from '../../ui/icons.ts';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { PALETTE_CLASSES } from './paletteClasses.ts';
+import styles from './CommandPalette.module.css';
+
+/** The clusters feature's group: it lists every cluster whatever was typed, so it ranks by names, not as server-matched. */
+const CLUSTERS_GROUP = 'Clusters';
+
+/** A `g` shortcut, as two flat keys at the end of a row. */
+function Hint({ letter }: Readonly<{ letter: string }>) {
+  return (
+    <span className={styles.hint}>
+      <Kbd size="xs" className={styles.kbd}>
+        g
+      </Kbd>
+      <Kbd size="xs" className={styles.kbd}>
+        {letter}
+      </Kbd>
+    </span>
+  );
+}
 
 type Report = (feature: ModuleId, groups: SpotlightActionGroupData[]) => void;
 
@@ -74,118 +99,147 @@ export function CommandPalette() {
   );
 
   // Read when the palette opens: a recent is recorded by every navigation, and re-reading storage on
-  // each render would be work for a list nobody is looking at.
+  // each render would be work for a list nobody is looking at. A cluster's recents are its own; the estate's pages
+  // have theirs.
+  const scope = clusterId ?? 'estate';
   const [recents, setRecents] = useState<ReturnType<typeof readRecents>>([]);
   useEffect(() => {
-    if (opened && clusterId) setRecents(readRecents(clusterId));
-  }, [opened, clusterId]);
+    if (opened) setRecents(readRecents(scope));
+  }, [opened, scope]);
+
+  const [singleKey] = useSingleKeyShortcuts();
+  const viewLetters = useMemo(() => viewHotkeys(features), [features]);
+  const estateLetters = useMemo(() => estateHotkeys(features), [features]);
+  // A hidden feature is offered from two characters on, and named in its own sidebar group.
+  const searching = query.trim().length >= 2;
 
   const groups = useMemo<SpotlightActionGroupData[]>(() => {
     const out: SpotlightActionGroupData[] = [];
 
-    if (clusterId && recents.length > 0) {
+    if (recents.length > 0) {
       out.push({
         group: 'Recent',
-        actions: recents.map((r) => ({
+        actions: recents.slice(0, 5).map((r) => ({
           id: `recent-${r.label}`,
           label: r.label,
           description: r.kind,
+          // The same icon track as every other row, so the labels share one start edge.
+          leftSection: <IconHistory size={ICON.md} stroke={1.5} aria-hidden />,
           onClick: () => navigate({ to: r.to, search: r.search as never }),
         })),
       });
     }
 
-    out.push(
-      {
-        group: 'Console',
-        actions: [
-          {
-            id: 'toggle-auto-refresh',
-            label: paused ? 'Resume auto-refresh' : 'Pause auto-refresh',
-            description: paused
-              ? 'Start refetching on the usual interval again'
-              : 'Stop refetching until you resume; does not survive a reload',
-            onClick: () => setPollingPaused(!isPollingPaused()),
-          },
-          { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
-          {
-            id: 'open-design-system',
-            label: 'Open the design system',
-            description: 'Every shared part and token, in every state',
-            onClick: () => navigate({ to: '/design-system' }),
-          },
-          {
-            id: 'toggle-table-density',
-            label: densityToggleLabel(density),
-            onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),
-          },
-        ],
-      },
-      // The estate's pages, from any page: an operator in a cluster reaches Settings or Approvals without leaving
-      // through the switcher first (ADR-0235).
-      {
-        group: 'Estate',
-        actions: estateNavGroups(features).flatMap((group) =>
-          group.items.map((item): SpotlightActionData => {
-            const { search, disabledReason } = estateAccess(item, (permission) => can(permission), grantsLoading);
-            return {
-              id: `estate-${item.path || 'dashboard'}`,
-              label: item.label,
-              description: disabledReason ? `Unavailable: ${disabledReason}` : undefined,
-              disabled: Boolean(disabledReason),
-              onClick: () => navigate({ to: `/${item.path}`, search: search as never }),
-            };
-          }),
-        ),
-      },
-    );
+    const estateRow = (item: EstateNavContribution, hint: boolean): SpotlightActionData => {
+      const { search, disabledReason } = estateAccess(item, (permission) => can(permission), grantsLoading);
+      const letter = hint && singleKey && item.hotkey && estateLetters.get(item.hotkey) === item ? item.hotkey : null;
+      return {
+        id: `estate-${item.path || 'dashboard'}`,
+        label: item.label,
+        description: disabledReason ? `Needs the ${item.access?.[0]?.permission} permission` : undefined,
+        leftSection: <item.icon size={ICON.md} stroke={1.5} aria-hidden />,
+        rightSection: letter ? <Hint letter={letter} /> : undefined,
+        disabled: Boolean(disabledReason),
+        onClick: () => navigate({ to: `/${item.path}`, search: search as never }),
+      };
+    };
 
-    // The views under the rail's own groups, so a view is found where the rail shows it.
     if (clusterId) {
-      for (const navGroup of navGroups(features, ledger)) {
+      // The views under the sidebar's own headings, so a view is found where the sidebar shows it, and a feature
+      // this cluster cannot do under the heading it would have (ADR-0258, ADR-0270).
+      const hidden = searching
+        ? features
+            .flatMap((feature) => feature.nav ?? [])
+            .filter((item) => {
+              const status = featureStatus(ledger, item.feature);
+              return item.feature && status.known && !status.visible;
+            })
+        : [];
+      for (const navGroup of NAV_GROUPS) {
+        const shown = navGroups(features, ledger).find((g) => g.id === navGroup.id)?.items ?? [];
+        const missing = hidden.filter((item) => item.group === navGroup.id);
+        if (shown.length === 0 && missing.length === 0) continue;
         out.push({
           group: navGroup.label,
-          actions: navGroup.items.map((item): SpotlightActionData => {
-            // Offered while grants load: a claim about permission is made only once it is known.
-            const blocked = !grantsLoading && item.permission !== undefined && !canAnywhere(item.permission, clusterId);
-            return {
-              id: `view-${item.path}`,
-              label: item.label,
-              description: blocked ? `Unavailable: needs the ${item.permission} permission on this cluster` : undefined,
-              disabled: blocked,
-              onClick: () => navigate({ to: `/clusters/${clusterId}/${item.path}` }),
-            };
-          }),
+          actions: [
+            ...shown.map((item): SpotlightActionData => {
+              // Offered while grants load: a claim about permission is made only once it is known.
+              const blocked =
+                !grantsLoading && item.permission !== undefined && !canAnywhere(item.permission, clusterId);
+              const letter = singleKey && item.hotkey && viewLetters.get(item.hotkey) === item ? item.hotkey : null;
+              return {
+                id: `view-${item.path}`,
+                label: item.label,
+                description: blocked ? `Needs the ${item.permission} permission on this cluster` : undefined,
+                leftSection: <item.icon size={ICON.md} stroke={1.5} aria-hidden />,
+                rightSection: letter && !blocked ? <Hint letter={letter} /> : undefined,
+                disabled: blocked,
+                onClick: () => navigate({ to: `/clusters/${clusterId}/${item.path}` }),
+              };
+            }),
+            ...missing.map((item): SpotlightActionData => {
+              const entry = featureStatus(ledger, item.feature).entry;
+              return {
+                id: `hidden-${item.path}`,
+                label: item.label,
+                description: entry?.reason ?? '',
+                keywords: item.feature,
+                leftSection: <item.icon size={ICON.md} stroke={1.5} aria-hidden />,
+                // One phrase for a feature this cluster cannot do, whether its system lacks it or a change could add it.
+                rightSection: <StatusBadge tone="neutral">Not on this cluster</StatusBadge>,
+                // Not disabled: choosing it is how the operator learns why.
+                classNames: { actionLabel: styles.hiddenLabel },
+                onClick: () => navigate({ to: supportedFeaturesLink(clusterId, item.feature) }),
+              };
+            }),
+          ],
         });
+      }
+      // The estate's pages, from any page: an operator in a cluster reaches Settings or Approvals without leaving
+      // through the switcher first (ADR-0235).
+      out.push({
+        group: 'Estate',
+        actions: estateNavGroups(features).flatMap((group) => group.items.map((item) => estateRow(item, false))),
+      });
+    } else {
+      for (const group of estateNavGroups(features)) {
+        out.push({ group: group.label, actions: group.items.map((item) => estateRow(item, true)) });
       }
     }
 
-    // A search that names a feature this cluster cannot do says why it is off here, and where to read how to turn
-    // it on, rather than finding nothing (ADR-0258).
-    if (clusterId && debounced.length >= 2) {
-      const wanted = debounced.toLowerCase();
-      const hidden = features
-        .flatMap((feature) => feature.nav ?? [])
-        .filter((item) => item.feature && !featureStatus(ledger, item.feature).visible)
-        .filter((item) => item.label.toLowerCase().includes(wanted));
-      if (hidden.length > 0) {
-        out.push({
-          group: 'Not on this cluster',
-          actions: hidden.map((item): SpotlightActionData => {
-            const entry = featureStatus(ledger, item.feature).entry;
-            return {
-              id: `hidden-${item.path}`,
-              label: item.label,
-              description: `${entry?.state === 'NOT_APPLICABLE' ? 'Not on this kind of cluster' : 'Not available'}: ${entry?.reason ?? ''}`,
-              onClick: () => navigate({ to: supportedFeaturesLink(clusterId, item.feature) }),
-            };
-          }),
-        });
-      }
-    }
+    // The clusters, then what the other features' sources return, in composition order and only for features still
+    // enabled.
+    const sources = features.flatMap((feature) => contributed[feature.id] ?? []);
+    out.push(
+      ...sources.filter((g) => g.group === CLUSTERS_GROUP),
+      ...sources.filter((g) => g.group !== CLUSTERS_GROUP),
+    );
 
-    // In composition order, and only for features still enabled.
-    for (const feature of features) out.push(...(contributed[feature.id] ?? []));
+    out.push({
+      group: CONSOLE_GROUP,
+      actions: [
+        {
+          id: 'toggle-auto-refresh',
+          label: paused ? 'Resume auto-refresh' : 'Pause auto-refresh',
+          description: paused
+            ? 'Start refetching on the usual interval again'
+            : 'Stop refetching until you resume; does not survive a reload',
+          onClick: () => setPollingPaused(!isPollingPaused()),
+        },
+        { id: 'toggle-color-scheme', label: scheme.label, onClick: scheme.toggle },
+        {
+          id: 'open-design-system',
+          label: 'Open the design system',
+          description: 'Every shared part and token, in every state',
+          onClick: () => navigate({ to: '/design-system' }),
+        },
+        {
+          id: 'toggle-table-density',
+          label: densityToggleLabel(density),
+          onClick: () => setDensity(density === 'compact' ? 'comfortable' : 'compact'),
+        },
+      ],
+    });
     return out;
   }, [
     clusterId,
@@ -196,13 +250,29 @@ export function CommandPalette() {
     setDensity,
     features,
     ledger,
-    debounced,
+    searching,
     contributed,
     recents,
     can,
     canAnywhere,
     grantsLoading,
+    singleKey,
+    viewLetters,
+    estateLetters,
   ]);
+
+  // What a feature's source returned for this query was matched on the server: it ranks as a match without
+  // one of its own words in the label. The clusters are listed in full, so they rank by their names.
+  const sourced = useMemo(
+    () =>
+      new Set(
+        features
+          .flatMap((feature) => contributed[feature.id] ?? [])
+          .filter((g) => g.group !== CLUSTERS_GROUP)
+          .flatMap((g) => g.actions.map((a) => a.id)),
+      ),
+    [features, contributed],
+  );
 
   return (
     <>
@@ -226,18 +296,20 @@ export function CommandPalette() {
         onQueryChange={setQuery}
         onSpotlightOpen={() => setOpened(true)}
         onSpotlightClose={() => setOpened(false)}
+        filter={(text, actions) => rankPalette(text, actions as SpotlightActionGroupData[], sourced)}
         nothingFound={
-          debounced.length > 0 && debounced.length < 2
-            ? 'Type one more character to search subscriptions'
-            : 'Nothing matches. Subscriptions are searched by name; live views are offered as searches.'
+          query.trim().length === 1
+            ? 'Type one more character to search subscriptions and features.'
+            : `Nothing matches "${query.trim()}". Subscriptions are searched by name; live resources are offered as searches.`
         }
         highlightQuery
+        classNames={PALETTE_CLASSES}
         // Opened by ⌘K all day: it is there at once, not animated in.
         transitionProps={{ duration: 0 }}
         scrollable
         maxHeight={480}
         searchProps={{
-          placeholder: 'Jump to a cluster, view, or subscription…',
+          placeholder: 'Jump to a view, cluster or subscription…',
           'aria-label': 'Search views, clusters and subscriptions',
           leftSection: <IconSearch size={ICON.md} aria-hidden />,
         }}

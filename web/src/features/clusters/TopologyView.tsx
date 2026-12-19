@@ -95,7 +95,7 @@ export function TopologyView() {
   } else {
     body = <TopologyBody clusterId={clusterId} graph={graph} search={search} setSearch={setSearch} />;
   }
-  // The switch is there only while there is something to switch: never on loading, error, refusal or empty.
+  // The switch is offered only while there is something to switch: never on loading, error, refusal or empty.
   const switchable = !cluster.isPending && !failure && graph !== undefined && graph.nodes.length > 0;
 
   return (
@@ -104,7 +104,14 @@ export function TopologyView() {
         title="Topology"
         description="The nodes of this cluster in their groups, how each is, and what needs attention."
         actions={
-          switchable ? (
+          // The switch's room is held from the first paint, so its arrival never narrows the title column and rewraps
+          // the description (an 18 px shift at 200% zoom). Until there is something to switch it is not drawn, read
+          // or reachable.
+          <div
+            className={switchable ? undefined : styles.held}
+            aria-hidden={switchable ? undefined : true}
+            inert={!switchable || undefined}
+          >
             <SegmentedControl
               size="xs"
               aria-label="Show as"
@@ -115,7 +122,7 @@ export function TopologyView() {
               value={view}
               onChange={(value) => setSearch({ view: value === 'table' ? 'table' : undefined })}
             />
-          ) : null
+          </div>
         }
       />
       <div className={styles.frame}>{body}</div>

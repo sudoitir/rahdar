@@ -112,7 +112,8 @@ describe('RegisterClusterPage', () => {
 
     expect(await screen.findByText(/The driver registry is down/)).toBeInTheDocument();
     failing = false;
-    await user.click(screen.getByRole('button', { name: /Try again|Retry/ }));
+    // The view's own Retry, named exactly: the banner under the header has a "Retry now" of its own when offline.
+    await user.click(screen.getByRole('button', { name: /^(Try again|Retry)$/ }));
     expect(await screen.findByRole('textbox', { name: /Bootstrap servers/ })).toBeInTheDocument();
   });
 

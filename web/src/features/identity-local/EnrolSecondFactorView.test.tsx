@@ -83,6 +83,31 @@ describe('EnrolSecondFactorView', () => {
     expect(headings[0]).toHaveTextContent('Set up two-step verification');
   });
 
+  it('signs out from a footer under the card, which is the wide layout', async () => {
+    let loggedOut = false;
+    server.use(
+      me(),
+      status(),
+      totp,
+      http.post('*/api/v1/auth/logout', () => {
+        loggedOut = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<EnrolSecondFactorView />);
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Set up two-step verification' });
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    expect(heading.closest('[data-width]')).toHaveAttribute('data-width', 'wide');
+    expect(heading.closest('[data-width]')).not.toContainElement(signOut);
+
+    await user.click(signOut);
+
+    await vi.waitFor(() => expect(loggedOut).toBe(true));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/login' }));
+  });
+
   it('holds the place of the setup key while it is prepared', async () => {
     server.use(
       me(),
@@ -258,9 +283,7 @@ describe('EnrolSecondFactorView', () => {
     renderWithProviders(<EnrolSecondFactorView />);
 
     const passkey = await screen.findByRole('radio', { name: 'Passkey' });
-    await waitFor(() =>
-      expect(passkey).toHaveAccessibleDescription(/Not available\. Rahdar's public address is not set/),
-    );
+    await waitFor(() => expect(passkey).toHaveAccessibleDescription(/^Passkeys are not set up on this installation\./));
     expect(passkey).toHaveAttribute('aria-disabled', 'true');
     await user.click(passkey);
     // The choice does not move.

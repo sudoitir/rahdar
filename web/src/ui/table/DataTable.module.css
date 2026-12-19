@@ -540,6 +540,13 @@
   scrollbar-gutter: stable;
 }
 
+/* A capped list cut by its frame says it goes on: the edge with rows hidden past it fades. The mask is alpha only; any
+   opaque token draws it. */
+.scroll[data-capped][data-fade-end],
+.staticFrame[data-capped][data-fade-end] {
+  mask-image: linear-gradient(to bottom, var(--as-surface) calc(100% - 2rem), transparent);
+}
+
 .staticFrame[role='region']:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);

@@ -86,7 +86,7 @@ export interface NavContribution {
   /**
    * The cluster feature the view needs (`FEATURE.kafkaSchemas`, ADR-0258). The navigation, the command palette and the
    * `g` letter offer the view only on a cluster whose ledger says it can do the feature, and the view's address
-   * answers with "Not available on this cluster" on one that cannot. Without it the view applies to every cluster.
+   * answers with "Not on this cluster" on one that cannot. Without it the view applies to every cluster.
    */
   feature?: string;
   /**

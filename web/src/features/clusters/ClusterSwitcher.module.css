@@ -1,72 +1,57 @@
-/* One box of one height, whatever it holds (loading, a cluster, "Choose a cluster", the rail's monogram):
-   the navigation under it never moves when the clusters arrive. */
-.face {
+/* The place, in the header: one box on one control height, whatever it holds (loading, a cluster, the estate, a
+   failed list), so nothing beside it moves when the clusters arrive. The header's grid fixes the zone's width. */
+.trigger {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--mantine-spacing-xs);
   box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 3.5rem;
+  block-size: var(--as-control-h-xs);
+  min-inline-size: 11rem;
+  /* Short of the search, with room between them, however long the cluster's name. */
+  max-inline-size: 24rem;
   padding-block: 0;
-  padding-inline: var(--mantine-spacing-md);
+  padding-inline: var(--mantine-spacing-xs);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: transparent;
   color: var(--as-text);
   font: inherit;
   text-align: start;
+  white-space: nowrap;
 }
 
-button.face {
+button.trigger {
   cursor: pointer;
   transition:
-    background-color var(--as-duration-fast) var(--as-ease),
-    transform var(--as-duration-fast) var(--as-ease);
+    background-color var(--as-duration-fast) var(--as-ease-out),
+    border-color var(--as-duration-fast) var(--as-ease-out),
+    transform var(--as-duration-fast) var(--as-ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button.face:hover {
+  button.trigger:hover {
     background: var(--as-surface-raised);
+    border-color: var(--as-border-strong);
   }
 }
 
-button.face[aria-expanded='true'] {
+button.trigger[aria-expanded='true'] {
   background: var(--as-surface-raised);
 }
 
-button.face:active {
+button.trigger:active {
   transform: scale(0.98);
 }
 
-button.face:focus-visible {
+button.trigger:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);
 }
 
-/* On the rail the monogram carries its own border; a second one round it would box a box. */
-.face[data-collapsed] {
+/* Loading: the status sits inside the same box, and fades in after 150 ms (LoadingState), so a quick load shows an
+   empty box of its final size. */
+.trigger[data-loading] {
   justify-content: center;
-  padding-inline: 0;
-  border-color: transparent;
-}
-
-/* Loading: the status fills the whole box, so the box has no padding or border of its own; the outline is
-   drawn inside it, and the box is the same size as with a cluster in it. */
-.face[data-loading] {
-  padding-inline: 0;
-  border: 0;
-  box-shadow: inset 0 0 0 var(--as-border-w) var(--as-border);
-}
-
-.face[data-loading][data-collapsed] {
-  box-shadow: none;
-}
-
-.text {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-inline-size: 0;
 }
 
 .line {
@@ -77,44 +62,59 @@ button.face:focus-visible {
 }
 
 .name {
-  flex: 1;
+  flex: 0 1 auto;
+  min-inline-size: 6ch;
   font-size: var(--mantine-font-size-sm);
   font-weight: var(--as-font-weight-strong);
+  color: var(--as-text);
+}
+
+.line > .name {
+  flex: 1;
+}
+
+/* In the trigger the name is as wide as its words, so the count follows it at the zone's gap; the box's own minimum
+   width and the header keep it from being squeezed to nothing. */
+.trigger .name {
+  min-inline-size: 0;
 }
 
 .ellipsis {
-  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.dim {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The environment's name is whole or not drawn (the face leaves out a long one); the cluster's name gives way. */
+.environmentName {
+  flex: none;
+}
+
 .count,
-.health,
-.environment {
+.health {
   display: inline-flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
+  flex: none;
   font-size: var(--mantine-font-size-xs);
-  color: var(--as-text-dimmed);
   white-space: nowrap;
 }
 
 .count {
-  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.environment {
-  min-inline-size: 0;
-  flex-shrink: 1;
-}
-
 .health {
-  flex-shrink: 0;
+  color: var(--as-text-dimmed);
 }
 
-.health[data-tone='warning'] {
+.health[data-tone='warning'],
+.warn {
   color: var(--as-warning);
 }
 
@@ -123,38 +123,40 @@ button.face:focus-visible {
 }
 
 .icon {
-  flex-shrink: 0;
+  flex: none;
   inline-size: 1em;
   block-size: 1em;
 }
 
-.face .icon {
+.trigger .icon {
   inline-size: 1rem;
   block-size: 1rem;
+}
+
+.selector {
+  margin-inline-start: auto;
   color: var(--as-text-dimmed);
 }
 
-/* The rail: two letters, bordered in the environment's own colour; the name is the button's label. */
-.monogram {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: 0.125rem solid var(--as-border);
-  border-radius: var(--mantine-radius-sm);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: var(--as-font-weight-display);
+/* 200% zoom is a 640px layout: the environment, the node count and the health word go; the name, the health
+   icon and the selector stay. */
+@media (max-width: 40rem) {
+  .secondary {
+    display: none;
+  }
+
+  .trigger {
+    min-inline-size: 0;
+  }
 }
 
 /* The dropdown is the one scrolling box, and the search, which takes the focus, is inside it: a scrolling
    region the keyboard cannot reach is a defect, and the options themselves take no focus. The search stays
    at its top and registration at its bottom, so both are in reach however many clusters there are. */
 .dropdown {
-  min-inline-size: 18rem;
+  min-inline-size: 20rem;
   max-inline-size: 28rem;
-  max-block-size: 24rem;
+  max-block-size: 26rem;
   overflow-y: auto;
 }
 
@@ -168,8 +170,10 @@ button.face:focus-visible {
 .groupLabel {
   display: inline-flex;
   align-items: center;
+  gap: var(--mantine-spacing-xs);
   font-size: var(--mantine-font-size-xs);
-  font-weight: var(--as-font-weight-display);
+  font-weight: var(--as-font-weight-medium);
+  letter-spacing: var(--as-tracking-label);
   text-transform: uppercase;
 }
 
@@ -194,6 +198,7 @@ button.face:focus-visible {
 .option {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-inline-size: 0;
 }
 
@@ -201,8 +206,32 @@ button.face:focus-visible {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  margin-block-start: var(--mantine-spacing-xs);
+}
+
+/* A message in the list reads from the start edge, as the options under it do. */
+.empty {
+  text-align: start;
+  padding-inline: var(--mantine-spacing-xs);
+}
+
+/* Retry reads as the action it is, not as one more line of the message above it. */
+.retry {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
   font-weight: var(--as-font-weight-strong);
+}
+
+/* A disabled option keeps its words at the dimmed token's contrast (AA in both schemes): Mantine's fade would take
+   the reason it is disabled below it. */
+.row[data-combobox-disabled] {
+  opacity: 1;
+  color: var(--as-text-dimmed);
+  cursor: not-allowed;
+}
+
+.row[data-combobox-disabled] .name {
+  color: var(--as-text-dimmed);
 }
 
 .register {

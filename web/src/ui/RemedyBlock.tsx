@@ -63,7 +63,7 @@ export function RemedyBlock({
   if (!remedy) {
     return (
       <Text size="sm" c="dimmed">
-        Nothing on the broker turns this on.
+        The broker has no setting that turns this on.
       </Text>
     );
   }

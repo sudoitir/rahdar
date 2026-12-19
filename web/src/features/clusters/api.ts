@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { requestAll, type PagedView } from '../../kernel/api/paging.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
@@ -84,12 +84,20 @@ export function useClusters(): UseQueryResult<ClusterSummary[], ApiError> {
   });
 }
 
+/** One cluster's detail: read by the cluster's layout and prefetched when the switcher's cursor reaches the cluster. */
+export function clusterOptions(id: string) {
+  return queryOptions<ClusterDetail, ApiError>({
+    queryKey: keys.detail(id),
+    queryFn: () => request<ClusterDetail>(`/clusters/${id}`),
+    refetchInterval: 5_000,
+  });
+}
+
 export function useCluster(id: string | null): UseQueryResult<ClusterDetail, ApiError> {
   return useQuery({
+    ...clusterOptions(id ?? ''),
     queryKey: id ? keys.detail(id) : ['clusters', 'none'],
-    queryFn: () => request<ClusterDetail>(`/clusters/${id}`),
     enabled: id !== null,
-    refetchInterval: 5_000,
   });
 }
 

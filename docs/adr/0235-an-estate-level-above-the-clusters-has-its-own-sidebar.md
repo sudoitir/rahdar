@@ -5,7 +5,7 @@
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: [ADR-0188](0188-section-navigation-is-one-component-and-pages-outside-a-cluster-have-no-sidebar.md) item 4 (no sidebar outside a cluster)
 - **Amends**: [ADR-0034](0034-collapsible-sidebar.md), [ADR-0070](0070-extension-contract-and-feature-manifest.md), [ADR-0109](0109-navigation-aids-and-single-key-shortcuts.md)
-- **Amended by**: [ADR-0269](0269-plugins-get-an-estate-event-stream-and-may-list-estate-pages-under-messaging.md) (item 3: a plugin's estate entry may also sit under Messaging)
+- **Amended by**: [ADR-0269](0269-plugins-get-an-estate-event-stream-and-may-list-estate-pages-under-messaging.md) (item 3: a plugin's estate entry may also sit under Messaging); [ADR-0270](0270-the-header-carries-the-place-the-sidebar-carries-the-views.md) (item 4: the switcher moves into the header)
 
 ## Context
 

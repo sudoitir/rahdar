@@ -23,6 +23,24 @@ export const SILENCE_MS = 45_000;
 /** Failures past this read as "the server is gone", not "the connection blipped". */
 export const OFFLINE_AFTER = 3;
 
+const reconnectListeners = new Set<() => void>();
+
+/**
+ * Asks every mounted stream to stop waiting: one that is backing off clears its timer and connects at once. A stream
+ * that is open, or already connecting, is left alone. What "Retry now" in the freshness banner does.
+ */
+export function reconnectStreamsNow(): void {
+  for (const listener of [...reconnectListeners]) listener();
+}
+
+/** A stream hook's side of {@link reconnectStreamsNow}; returns what stops listening. */
+export function onReconnectNow(listener: () => void): () => void {
+  reconnectListeners.add(listener);
+  return () => {
+    reconnectListeners.delete(listener);
+  };
+}
+
 /** Capped exponential backoff with full jitter, so a restart is not stampeded. */
 export function backoff(failures: number): number {
   const ceiling = Math.min(BACKOFF_CAP_MS, BACKOFF_FLOOR_MS * 2 ** (failures - 1));

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
-import { AppShell, Divider, Kbd, ScrollArea, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { AppShell, Divider, Kbd, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { spotlight } from '@mantine/spotlight';
 import { IconSearch } from '@tabler/icons-react';
 import { useDocumentTitle, useHotkeys } from '@mantine/hooks';
@@ -16,10 +16,12 @@ import { InboxBell } from '../inbox/InboxBell.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { ClusterViewNav } from './ClusterViewNav.tsx';
 import { CommandPalette } from './CommandPalette.tsx';
-import { FreshnessBar } from './FreshnessBar.tsx';
+import { FreshnessBanner } from './FreshnessBanner.tsx';
+import { FreshnessMark } from './FreshnessMark.tsx';
 import { UpdateChip } from '../updates/UpdateChip.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { EstateNav } from './EstateNav.tsx';
+import { NavScroll } from './NavScroll.tsx';
 import { NavToggle } from './NavToggle.tsx';
 import { UserMenu } from './UserMenu.tsx';
 import { useNavCollapsed } from './useNavCollapsed.ts';
@@ -51,8 +53,8 @@ const PUBLIC_PATHS = new Set(['/login', '/change-password', '/enrol-second-facto
 
 /**
  * The desktop workspace chrome: a fixed header, the collapsible sidebar, and the routed detail column. The
- * sidebar is the level the address is on (ADR-0235): the cluster switcher, then the open cluster's views
- * (ADR-0034) or, on every other page, the estate's entries.
+ * header carries the place (the context switcher, ADR-0270) and the sidebar the views of the level the address is
+ * on (ADR-0235): the open cluster's views (ADR-0034) or, on every other page, the estate's entries.
  * Desktop-first: no phone or tablet layout (ADR-0164).
  *
  * The sidebar collapses to an icon rail rather than disappearing: `AppShell`'s
@@ -75,6 +77,7 @@ export function RootLayout() {
   // instead of pushing the page down when it arrives.
   const gate = useGateStatus({ enabled: !isPublicRoute });
   const header = useSlot('shell.header');
+  const context = useSlot('shell.context');
   const navbar = useSlot('shell.navbar');
 
   useEffect(() => {
@@ -124,6 +127,23 @@ export function RootLayout() {
     record();
   }, [recentCluster, recentItem, recentLabel, location.pathname]);
 
+  // The estate's own pages feed the palette's Recent group too, under their own scope: an estate page is not a place
+  // in any cluster, and a cluster's recents are not the estate's.
+  const estateItem = estate?.item;
+  const estateGroup = estate?.groupLabel;
+  const recordEstate = useEffectEvent(() => {
+    if (!estateItem) return;
+    recordRecent('estate', {
+      label: estateItem.label,
+      kind: `Estate · ${estateGroup ?? ''}`.replace(/ · $/, ''),
+      to: location.pathname,
+      search: (location.search ?? {}) as Record<string, unknown>,
+    });
+  });
+  useEffect(() => {
+    recordEstate();
+  }, [estateItem, location.pathname]);
+
   // The last place in a cluster is where choosing that cluster from the estate returns.
   const placeCluster = view?.clusterId;
   const placeName = titleParts.cluster;
@@ -172,23 +192,28 @@ export function RootLayout() {
       <AppShell.Header>
         <div className={styles.header}>
           <div className={styles.headerStart}>
-            <Link to="/" className={styles.brand}>
+            {/* Named by the product, not by its visible text: at 200% zoom the name is not drawn, and the mark has none. */}
+            <Link to="/" className={styles.brand} aria-label={branding.productName}>
               <img src="/favicon.svg" alt="" width={24} height={24} />
-              <Text component="span" fw="strong" truncate>
+              <Text component="span" fw="strong" truncate className={styles.brandName}>
                 {branding.productName}
               </Text>
             </Link>
-            {header.map(({ id, Component }) => (
-              <Component key={id} />
-            ))}
-            {/* Beside the product it is about. The start column is as wide whether or not it shows, so nothing moves. */}
-            <UpdateChip />
+            {/* The place zone holds only where the operator is: the brand, then the context switcher. */}
+            <Divider orientation="vertical" className={styles.placeDivider} />
+            <div className={styles.context}>
+              {context.map(({ id, Component }) => (
+                <Component key={id} />
+              ))}
+            </div>
           </div>
           {/* A visible way into the palette: a shortcut nobody can see is one nobody finds. */}
           <div className={styles.headerCentre}>
+            {/* Named by what it does, not by its visible text: at 200% zoom the words are not drawn. */}
             <UnstyledButton
               className={styles.search}
               onClick={() => spotlight.open()}
+              aria-label="Search or jump to…"
               aria-keyshortcuts="Meta+K Control+K"
             >
               <IconSearch size={ICON.md} stroke={1.5} aria-hidden />
@@ -200,12 +225,23 @@ export function RootLayout() {
           </div>
           <Tooltip.Group openDelay={500} closeDelay={80}>
             <div className={styles.headerEnd}>
-              <FreshnessBar />
-              {/* The data's state on the left of the rule, the console's own controls on the right. */}
-              <Divider orientation="vertical" />
-              <InboxBell />
-              <ShortcutsHelp />
-              <UserMenu me={me.data} />
+              {/* Indicators start the zone and grow into the space after them; the data's state and the console's
+                  own controls end it and grow into the space before them. An indicator arriving, or the freshness
+                  word changing, moves nothing else (ADR-0270). */}
+              <div className={styles.indicators}>
+                {header.map(({ id, Component }) => (
+                  <Component key={id} />
+                ))}
+                <UpdateChip />
+              </div>
+              <div className={styles.controls}>
+                <FreshnessMark />
+                {/* The data's state on the left of the rule, the console's own controls on the right. */}
+                <Divider orientation="vertical" />
+                <InboxBell />
+                <ShortcutsHelp />
+                <UserMenu me={me.data} />
+              </div>
             </div>
           </Tooltip.Group>
         </div>
@@ -213,7 +249,7 @@ export function RootLayout() {
 
       <AppShell.Navbar id={NAVBAR_ID} p="sm" className={styles.navbar}>
         <Tooltip.Group openDelay={350} closeDelay={80}>
-          <AppShell.Section grow component={ScrollArea}>
+          <AppShell.Section grow component={NavScroll}>
             {navbar.map(({ id, Component }) => (
               <Component key={id} collapsed={collapsed} />
             ))}
@@ -233,6 +269,7 @@ export function RootLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main id={MAIN_ID} className={styles.main}>
+        <FreshnessBanner />
         <BreakGlassBanner />
         {/* The trail is drawn by the page's own header, above its h1. */}
         <PageTrail value={<Breadcrumb />}>

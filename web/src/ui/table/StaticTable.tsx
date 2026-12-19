@@ -9,6 +9,7 @@ import { nextSort, sortingOf } from './sort.ts';
 import { MiddleTruncate } from './MiddleTruncate.tsx';
 import { cellText, columnSpec, useInlineSize } from './measurement.ts';
 import { LoadingLabel, SkeletonTableRows } from './TableStates.tsx';
+import { useScrollEdges } from '../useScrollEdges.ts';
 import classes from './DataTable.module.css';
 
 /** The hover title for a cell, when its value is something a tooltip can say. */
@@ -77,6 +78,8 @@ const StaticRow = memo(StaticRowView) as typeof StaticRowView;
 export function StaticTable<T>({ model, caption }: Readonly<{ model: TableModel<T>; caption?: ReactNode }>) {
   const { columns, data, rowKey } = model;
   const wrapRef = useRef<HTMLDivElement>(null);
+  // A capped list that is cut says it goes on: its hidden edge fades (`data-fade-end`, DataTable.module.css).
+  useScrollEdges(wrapRef);
   useInlineSize(wrapRef, model.onWidth);
   const placeholder = model.loading && data.length === 0;
   // With `maxRows`, more rows than that scroll inside the frame under a pinned header, so a long list

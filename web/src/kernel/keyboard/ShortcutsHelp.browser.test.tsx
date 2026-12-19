@@ -16,7 +16,8 @@ const WINDOWS = [
 async function open(scheme: (typeof SCHEMES)[number]) {
   // Every feature's views, so the "Go to" lists are as long as they are in the product.
   renderThemedWithFeatures(<ShortcutsHelp />, scheme);
-  await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
+  // The router the shell's parts sit in loads its first match after the render.
+  await userEvent.click(await screen.findByRole('button', { name: 'Keyboard shortcuts' }));
   const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
   // Measured once the popover has finished fading in and placing itself: mid-fade, its text is paler than it is.
   await settle(() => `${JSON.stringify(dialog.getBoundingClientRect())} ${getComputedStyle(dialog).opacity}`);

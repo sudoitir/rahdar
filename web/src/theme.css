@@ -131,6 +131,10 @@
   /* Navigation rows (the sidebar and every section list share them): one geometry, so a label and the
      heading above it start on the same edge. */
   --as-nav-pad-inline: 1rem;
+  /* The icon track a row leads with, and where a group heading's text starts: on a list of rows with no icon the
+     heading's inset is the rows' own padding; the sidebar sets it past the icon track to the labels' edge. */
+  --as-nav-icon-w: 1.125rem;
+  --as-nav-heading-inset: var(--as-nav-pad-inline);
   --as-nav-pad-block: 0.5rem;
   --as-nav-row-h: 2.375rem;
   --as-nav-group-gap: 1rem;
@@ -306,6 +310,12 @@
 .mantine-focus-auto:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);
+}
+
+/* A heading that takes focus only by script (a page that replaced the view moves the reader to its h1, a form's
+   summary to its section) is not a control: the reader is told where they are, and no ring is drawn round a title. */
+:is(h1, h2, h3)[tabindex='-1']:focus {
+  outline: none;
 }
 
 /* Fields. A labelled field keeps room under its input for one line of message, so a validation

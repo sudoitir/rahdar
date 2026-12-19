@@ -33,6 +33,7 @@ import { cellText, columnSpec, useInlineSize } from './measurement.ts';
 import { nextCell, resolveRow, type GridPos } from './rovingGrid.ts';
 import { LoadingLabel, SkeletonRows } from './TableStates.tsx';
 import { MIN_COLUMN_WIDTH } from './tableState.ts';
+import { useScrollEdges } from '../useScrollEdges.ts';
 import classes from './DataTable.module.css';
 
 /** What a row menu's items get: a way to close the menu, and to put focus back on the row. */
@@ -482,6 +483,8 @@ export function GridTable<T>({
   const loadedKeys = useMemo(() => data.map(rowKey), [data, rowKey]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // A capped grid that is cut says it goes on: its hidden edge fades (`data-fade-end`, DataTable.module.css).
+  useScrollEdges(scrollRef);
   const gridRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   useInlineSize(scrollRef, model.onWidth);

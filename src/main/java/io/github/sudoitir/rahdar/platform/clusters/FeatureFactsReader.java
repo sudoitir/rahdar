@@ -107,7 +107,8 @@ class FeatureFactsReader {
                 Set.of(),
                 kinds.extensionsOfSystem(systemId),
                 capabilities,
-                nodes);
+                nodes,
+                kinds::systemNameOf);
     }
 
     /** The kinds stored with the cluster; none when they cannot be read, which leaves what needs them unknown. */
@@ -139,7 +140,8 @@ class FeatureFactsReader {
                 verbs,
                 kinds.extensionsOf(clusterId),
                 capabilities,
-                nodes(clusterId));
+                nodes(clusterId),
+                kinds::systemNameOf);
     }
 
     private List<NodeFact> nodes(UUID clusterId) {

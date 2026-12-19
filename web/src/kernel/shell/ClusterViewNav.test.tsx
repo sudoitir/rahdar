@@ -2,13 +2,19 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { createRoute } from '@tanstack/react-router';
 
-import { KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
 import { ledger } from '../../test/features.ts';
 import { manifestHandler } from '../../test/manifest.ts';
-import { renderWithProviders } from '../../test/render.tsx';
+import { renderAppAt, renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import { paged } from '../api/paging.ts';
+import { paged, requestAll } from '../api/paging.ts';
+import { PageHeader } from '../../ui/PageHeader.tsx';
+import { request } from '../api/request.ts';
+import { CONTRACT, defineFeature } from '../feature.ts';
+import { clusterRoute } from '../routing/roots.ts';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -220,5 +226,119 @@ describe('ClusterViewNav', () => {
     ]) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+/** A notice that reads the cluster with a suspending query, as the clusters feature's header does. */
+function StubNotice({ clusterId }: Readonly<{ clusterId: string }>) {
+  const { data } = useSuspenseQuery({
+    queryKey: ['stub-cluster', clusterId],
+    queryFn: () => request<{ health: { level: string } }>(`/clusters/${clusterId}`),
+  });
+  return data.health.level === 'DEGRADED' ? <output>This cluster is degraded</output> : null;
+}
+
+/** A cheap view of a cluster, so what is under test is the layout around it: its page header is the page's h1. */
+const STUB = defineFeature({
+  contract: CONTRACT,
+  id: 'stub-view',
+  slots: { 'cluster.header': [{ id: 'stub-view.notice', order: 1, Component: StubNotice }] },
+  routes: {
+    cluster: [
+      createRoute({
+        getParentRoute: () => clusterRoute,
+        path: 'stub',
+        component: () => <PageHeader title="Stub view" />,
+      }),
+    ],
+  },
+});
+
+/** The clusters list, read as the header's switcher reads it, so it is in the cache beside the failed read. */
+function ClustersList() {
+  useQuery({ queryKey: ['clusters'], queryFn: () => requestAll('/clusters') });
+  return null;
+}
+
+describe('a cluster that could not be read', () => {
+  it('keeps its views, from what the clusters list says of it', async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json({ status: 500, title: 'Error' }, { status: 500 })),
+      http.get('*/api/v1/clusters', () =>
+        HttpResponse.json(
+          paged([
+            { id: 'c1', name: 'prod', health: 'OK', nodeCount: 2, system: ARTEMIS_SYSTEM, kinds: [], features: {} },
+          ]),
+        ),
+      ),
+    );
+    renderWithProviders(
+      <>
+        <ClustersList />
+        <ClusterViewNav clusterId="c1" collapsed={false} />
+      </>,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Cluster views' });
+    expect(await within(nav).findByRole('link', { name: 'Topology' })).toBeInTheDocument();
+    expect(nav).not.toHaveAttribute('aria-busy');
+  });
+
+  it('leaves the list empty and is not busy when the list does not hold it either', async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json({ status: 500, title: 'Error' }, { status: 500 })),
+    );
+    renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
+
+    const nav = screen.getByRole('navigation', { name: 'Cluster views' });
+    expect(nav).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(nav).not.toHaveAttribute('aria-busy'));
+    expect(within(nav).queryAllByRole('link')).toHaveLength(0);
+  });
+});
+
+describe('entering a cluster', () => {
+  function mockEntry(detail: () => Response | Promise<Response>) {
+    window.localStorage.clear();
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/clusters/c1', detail),
+    );
+  }
+
+  it('paints the view and the cluster notice in one commit', async () => {
+    mockEntry(() =>
+      HttpResponse.json({
+        id: 'c1',
+        name: 'prod-emea',
+        system: ARTEMIS_SYSTEM,
+        environmentId: null,
+        topology: { clusterId: 'c1', nodes: [] },
+        health: {
+          level: 'DEGRADED',
+          splitBrain: 'NONE',
+          notes: ['artemis-secondary has not answered.'],
+          credentialRejections: [],
+        },
+        features: ledger(),
+      }),
+    );
+    renderAppAt('/clusters/c1/stub', [STUB]);
+
+    await screen.findByRole('heading', { level: 1, name: 'Stub view' });
+    // Nothing arrives after the page has drawn: the notice is already there with the heading.
+    expect(screen.getByText('This cluster is degraded')).toBeInTheDocument();
+  });
+
+  it('shows the route error, not the view, for a cluster that does not exist', async () => {
+    mockEntry(() => HttpResponse.json({ status: 404, title: 'Not found' }, { status: 404 }));
+    renderAppAt('/clusters/c1/stub', [STUB]);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'This view failed to load' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Stub view' })).toBeNull();
   });
 });

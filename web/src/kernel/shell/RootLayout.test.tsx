@@ -4,6 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { FeatureProvider } from '../FeatureProvider.tsx';
+import { useFeatures } from '../features.ts';
+import { CONTRACT, defineFeature } from '../feature.ts';
 import { ARTEMIS_SYSTEM } from '../../test/wire.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { manifestHandler } from '../../test/manifest.ts';
@@ -86,6 +89,7 @@ describe('RootLayout sidebar collapse', () => {
 
     const { unmount } = renderWithProviders(<RootLayout />);
     const toggle = await screen.findByRole('button', { name: 'Collapse sidebar' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(toggle);
 
     expect(localStorage.getItem('as:nav:collapsed')).toBe('true');
@@ -95,7 +99,7 @@ describe('RootLayout sidebar collapse', () => {
     expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
   });
 
-  it('keeps the collapsed cluster switcher reachable by name for a screen reader', async () => {
+  it('keeps the cluster switcher in the header, named, whether the sidebar is on the rail or not', async () => {
     mockAuthenticated();
     mockEmptySubscriptions();
     server.use(
@@ -106,8 +110,54 @@ describe('RootLayout sidebar collapse', () => {
     localStorage.setItem('as:nav:collapsed', 'true');
     renderWithProviders(<RootLayout />);
 
-    // The rail's one control names the cluster the address is under.
-    expect(await screen.findByRole('button', { name: /^PR, Switch cluster, now prod-emea/ })).toBeInTheDocument();
+    // The place is the header's, so the rail holds no cluster control.
+    const trigger = await screen.findByRole('button', {
+      name: /^Cluster prod-emea, 3 nodes, Healthy\. Switch cluster/,
+    });
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: trigger.getAttribute('aria-label')! })).toBe(
+      trigger,
+    );
+    expect(
+      within(screen.getByRole('navigation', { name: 'Cluster views' })).queryByRole('button', {
+        name: /Switch cluster/,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('RootLayout landmarks', () => {
+  it('draws the header before the sidebar and the page, with a plugin panel above the views in the sidebar', async () => {
+    mockAuthenticated();
+    mockEmptySubscriptions();
+    server.use(http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))));
+    const panel = defineFeature({
+      contract: CONTRACT,
+      id: 'acme-panel',
+      slots: { 'shell.navbar': [{ id: 'acme-panel.panel', order: 1, Component: () => <p>Plugin panel</p> }] },
+    });
+    // The composed features, and one more that contributes a panel of its own to the sidebar.
+    function WithPanel() {
+      return (
+        <FeatureProvider features={[...useFeatures(), panel]}>
+          <RootLayout />
+        </FeatureProvider>
+      );
+    }
+    renderWithProviders(<WithPanel />);
+
+    const banner = await screen.findByRole('banner');
+    const sidebar = screen
+      .getByRole('navigation', { name: 'Cluster views' })
+      .closest('nav[id="as-navbar"]') as HTMLElement;
+    const main = screen.getByRole('main');
+    expect(banner.compareDocumentPosition(sidebar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sidebar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The plugin's panel is inside the sidebar, above the cluster's views.
+    const contributed = within(sidebar).getByText('Plugin panel');
+    expect(
+      contributed.compareDocumentPosition(within(sidebar).getByRole('navigation', { name: 'Cluster views' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
 
@@ -146,7 +196,9 @@ describe('RootLayout in a narrow window', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await screen.findByRole('button', { name: /^PR, Switch cluster, now prod-emea/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /^Cluster prod-emea, 3 nodes, Healthy\. Switch cluster/ }),
+    ).toBeInTheDocument();
     // The viewer's own choice is kept for when the window is wide again.
     expect(localStorage.getItem('as:nav:collapsed')).toBe('false');
   });
@@ -307,6 +359,37 @@ describe('RootLayout on an estate page', () => {
 
     await screen.findByRole('navigation', { name: 'Estate' });
     expect(screen.getByRole('banner').querySelector('a')).toHaveAttribute('href', '/');
+    // Named by the product itself, so it has a name at 200% zoom where the visible text is not drawn.
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Rahdar' })).toHaveAttribute('href', '/');
+  });
+
+  it("records an estate page for the palette's Recent group, apart from any cluster's", async () => {
+    localStorage.removeItem('as:recents:estate');
+    localStorage.removeItem('as:recents:c1');
+    outside('/inbox');
+    renderWithProviders(<RootLayout />);
+
+    await screen.findByRole('navigation', { name: 'Estate' });
+    await vi.waitFor(() => {
+      const recents = JSON.parse(localStorage.getItem('as:recents:estate') ?? '[]') as {
+        label: string;
+        kind: string;
+      }[];
+      expect(recents[0]).toMatchObject({ label: 'Inbox', kind: 'Estate · Activity' });
+    });
+    expect(localStorage.getItem('as:recents:c1')).toBeNull();
+  });
+
+  it('says "All clusters" in the header, and the estate sidebar holds no switcher and starts with Overview', async () => {
+    outside('/inbox');
+    renderWithProviders(<RootLayout />);
+
+    const estate = await screen.findByRole('navigation', { name: 'Estate' });
+    expect(
+      await within(screen.getByRole('banner')).findByRole('button', { name: 'All clusters. Switch cluster' }),
+    ).toBeVisible();
+    expect(within(estate).queryByRole('button', { name: /Switch cluster/ })).toBeNull();
+    expect(within(estate).getAllByRole('group')[0]).toHaveAccessibleName('Overview');
   });
 
   it('keeps the cluster sidebar on a cluster page, with no estate entries', async () => {

@@ -31,6 +31,7 @@ import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
 import { TOPOLOGY_FIXTURE_ROUTES, TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
+import { SHELL_ROUTES } from './shell.ts';
 
 export interface DataCall {
   path: string;
@@ -53,6 +54,11 @@ export interface Scene {
   unanswered?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
+  /**
+   * Why the action moves the page on purpose (a banner that arrives with the state it provokes). The layout-shift budget
+   * then holds the page to its first paint, up to the action; what the action moves is still recorded.
+   */
+  changesLayout?: string;
   /** Who acts, when not the route's account. */
   auth?: 'admin' | 'requester';
 }
@@ -88,6 +94,11 @@ export interface RouteSpec {
    * stale link asks for a run nothing has. The browser logs them, and they are not findings.
    */
   expectedStatus?: number[];
+  /**
+   * Console errors the route provokes on purpose, by a part of their text: the error boundary's log of a failure the
+   * route injected. They are not findings; any other console error still is.
+   */
+  expectedConsoleErrors?: string[];
   /**
    * Waits for what the route draws once its data has arrived (a diagram, a grid), before a default capture or a scene,
    * for a view whose content is drawn after the shell stops reporting that it is busy.
@@ -189,6 +200,8 @@ const heldList = (path: string): DataCall => ({ path, empty: { items: [], next: 
 export const ROUTES: RouteSpec[] = [
   // The design system's own page, one capture per shared part and state; it makes no API call (ADR-0249).
   ...designSystemRoutes(),
+  // The shell's header, sidebar, freshness, palette, missing pages and signed-out screens (ADR-0270)
+  ...SHELL_ROUTES,
   // The shell
   {
     area: 'shell',

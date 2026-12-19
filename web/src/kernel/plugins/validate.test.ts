@@ -46,6 +46,14 @@ describe('checkPlugin', () => {
     expect(checked.feature.slots?.['admin.tabs']?.[0]?.group).toBe('governance');
   });
 
+  it('accepts a contribution to the sidebar, which a plugin may fill with its own panel', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({ slots: { 'shell.navbar': [{ id: 'acme-notes.panel', order: 0, Component: Panel }] } }),
+    );
+    expect(checked.ok).toBe(true);
+  });
+
   it.each([
     ['a newer contract', plugin({ contract: CONTRACT + 1 }), /extension contract/],
     ['an older contract', plugin({ contract: CONTRACT - 1 }), /extension contract/],
@@ -68,6 +76,11 @@ describe('checkPlugin', () => {
       'a contribution to a built-in link',
       plugin({ slots: { 'subscription.link': [{ id: 'acme-notes.link', order: 0, Component: Panel }] } }),
       /links to built-in resources are Rahdar's own/,
+    ],
+    [
+      "a contribution to the header's place",
+      plugin({ slots: { 'shell.context': [{ id: 'acme-notes.place', order: 0, Component: Panel }] } }),
+      /it contributes to shell\.context, and the place in the header is Rahdar's own/,
     ],
     [
       'a row action with no section',

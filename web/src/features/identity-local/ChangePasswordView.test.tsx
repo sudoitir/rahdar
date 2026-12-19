@@ -26,6 +26,23 @@ async function submit() {
 }
 
 describe('ChangePasswordView', () => {
+  it('leads back to the account from a voluntary change, and not from the forced one', async () => {
+    mockChange(200, {});
+    const { unmount } = renderAppAt('/change-password');
+    expect(await screen.findByRole('link', { name: 'Back to your account' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('heading', { level: 1, name: 'Change your password' })).toBeInTheDocument();
+    unmount();
+
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({ id: 'u1', username: 'admin', mustChangePassword: true, grants: [] }),
+      ),
+    );
+    renderAppAt('/change-password');
+    expect(await screen.findByText(/must set a new password before continuing/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to your account' })).toBeNull();
+  });
+
   it("shows the password policy's reason beside the new password", async () => {
     mockChange(400, {
       type: 'https://rahdar.dev/problems/password-policy',

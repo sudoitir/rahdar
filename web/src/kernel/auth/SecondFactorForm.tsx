@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
-import { Button, Checkbox, Divider, Stack, Text, TextInput } from '@mantine/core';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Anchor, Button, Checkbox, Divider, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconArrowLeft, IconKey } from '@tabler/icons-react';
 
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { Notice } from '../../ui/Notice.tsx';
 import { ApiError } from '../api/request.ts';
 import {
   fetchPasskeyRequestOptions,
@@ -13,7 +14,6 @@ import {
   type SecondFactorRequest,
 } from './api.ts';
 import { getPasskey, passkeyFailure, passkeysSupported, PASSKEYS_UNSUPPORTED } from './webauthn.ts';
-import classes from './SecondFactorForm.module.css';
 
 /** The password step starts again, with `message` saying why (`failed`: the reason is an error, not a timeout). */
 export interface Restart {
@@ -30,6 +30,13 @@ type Via = Entry | 'passkey';
 const problemIs = (error: ApiError, slug: string) => error.type.endsWith(`/${slug}`);
 
 const validCode = (value: string) => CODE.test(value.replace(/\s/g, ''));
+
+/** What went wrong with an attempt, in the words of a notice above the form. */
+interface Failure {
+  tone: 'danger' | 'warning';
+  title: string;
+  message: string;
+}
 
 /** A failure that sends the person back to the password step, or null when it stays here. */
 function restartFor(error: ApiError): Restart | null {
@@ -105,6 +112,13 @@ export function SecondFactorForm({
         {introFor(canUsePasskey, entry)}
       </Text>
 
+      {/* A failure no field owns (too many attempts, a refused passkey) is read before the form, not after Verify. */}
+      {attempt.failure ? (
+        <Notice tone={attempt.failure.tone} title={attempt.failure.title}>
+          {attempt.failure.message}
+        </Notice>
+      ) : null}
+
       {hasPasskey ? (
         <PasskeyButton
           canUse={canUsePasskey}
@@ -143,11 +157,6 @@ export function SecondFactorForm({
         ) : null}
         {!passkey.waiting && attempt.notice ? <Text size="sm">{attempt.notice}</Text> : null}
       </div>
-      {attempt.failure ? (
-        <Text size="sm" role="alert" className={classes.failure}>
-          {attempt.failure}
-        </Text>
-      ) : null}
 
       <Button
         variant="subtle"
@@ -180,7 +189,7 @@ function useAttempt(
       recovery: (v) => (entry === 'recovery' && !v.trim() ? 'Enter one of your recovery codes.' : null),
     },
   });
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   function clearMessages() {
@@ -191,7 +200,7 @@ function useAttempt(
 
   function refuseField(message: string) {
     form.setErrors({ [entry]: message });
-    form.getInputNode(entry)?.focus();
+    form.getInputNode(entry)?.focus({ preventScroll: true });
   }
 
   function fail(error: ApiError, via: Via) {
@@ -201,12 +210,19 @@ function useAttempt(
       return;
     }
     if (error.status === 429) {
-      setFailure('Too many attempts. Wait a few minutes, then try again.');
+      setFailure({ tone: 'warning', title: 'Too many attempts', message: 'Wait a few minutes, then try again.' });
       return;
     }
     const message = fieldErrorFor(error, via);
-    if (message) refuseField(message);
-    else setFailure(problemIs(error, 'second-factor-invalid') ? error.message : `${error.message} Try again.`);
+    if (message) {
+      // A refused code is said once, under its field, on the line the field keeps for it; the field takes focus.
+      refuseField(message);
+    } else if (problemIs(error, 'second-factor-invalid')) {
+      // A refused passkey: there is no field to put it beside.
+      setFailure({ tone: 'danger', title: 'Code not accepted', message: error.message });
+    } else {
+      setFailure({ tone: 'danger', title: 'Verification failed', message: `${error.message} Try again.` });
+    }
   }
 
   function submit(proof: SecondFactorRequest, via: Via) {
@@ -250,7 +266,7 @@ function usePasskeyAttempt(attempt: Attempt) {
     } catch (error) {
       // An ApiError is the server's answer; anything else is the browser's.
       if (error instanceof ApiError) attempt.fail(error, 'passkey');
-      else attempt.setFailure(passkeyFailure(error));
+      else attempt.setFailure({ tone: 'danger', title: 'Passkey not accepted', message: passkeyFailure(error) });
     } finally {
       setWaiting(false);
     }
@@ -331,16 +347,21 @@ function PasskeyButton({
   disabled,
   onClick,
 }: Readonly<{ canUse: boolean; waiting: boolean; disabled: boolean; onClick: () => void }>) {
+  const button = useRef<HTMLButtonElement>(null);
+  // The passkey is the first thing to press when it can be used; arriving never scrolls the page.
+  useEffect(() => {
+    if (canUse) button.current?.focus({ preventScroll: true });
+  }, [canUse]);
   return (
     <Stack gap="xs">
       <Button
+        ref={button}
         variant={canUse ? 'filled' : 'default'}
         fullWidth
         leftSection={<IconKey size="1rem" aria-hidden />}
         loading={waiting}
         disabled={!canUse || disabled}
         aria-describedby={canUse ? undefined : 'passkeys-unsupported'}
-        autoFocus={canUse}
         onClick={onClick}
       >
         Use a passkey
@@ -364,16 +385,21 @@ function EntryField({
   inputProps: ReturnType<ReturnType<typeof useAttempt>['form']['getInputProps']>;
   autoFocus: boolean;
 }>) {
+  const input = useRef<HTMLInputElement>(null);
+  // The code field takes focus on arrival and when the other entry is chosen, without scrolling the page.
+  useEffect(() => {
+    if (autoFocus) input.current?.focus({ preventScroll: true });
+  }, [autoFocus, entry]);
   if (entry === 'code') {
     return (
       <TextInput
         key="code"
+        ref={input}
         label="Code from your authenticator app"
         description="6 digits. The code changes every 30 seconds."
         {...inputProps}
         inputMode="numeric"
         autoComplete="one-time-code"
-        autoFocus={autoFocus}
         maxLength={7}
       />
     );
@@ -381,13 +407,13 @@ function EntryField({
   return (
     <TextInput
       key="recovery"
+      ref={input}
       label="Recovery code"
       description="Looks like XXXXX-XXXXX. Each code works once."
       {...inputProps}
       autoComplete="off"
       autoCapitalize="characters"
       spellCheck={false}
-      autoFocus={autoFocus}
       styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
     />
   );
@@ -399,8 +425,9 @@ function SwitchLink({
   children,
 }: Readonly<{ busy: boolean; onClick: () => void; children: ReactNode }>) {
   return (
-    <Button variant="subtle" size="compact-sm" w="fit-content" disabled={busy} onClick={onClick}>
+    // A link in look, as the way to the other kind of code is: secondary to Verify, and the same in every state.
+    <Anchor component="button" type="button" size="sm" w="fit-content" disabled={busy} onClick={onClick}>
       {children}
-    </Button>
+    </Anchor>
   );
 }

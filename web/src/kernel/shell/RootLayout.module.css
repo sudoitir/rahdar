@@ -32,12 +32,14 @@
 }
 
 /* The header is one line that never wraps, in three zones on one control height: the place (brand and the
-   context switcher), the command search, and the console's own status and controls. When the window is narrow
-   (or zoomed) the place side shrinks and truncates, so a word changing in the freshness state cannot reflow
-   the band. */
+   context switcher), the command search, and the console's own status and controls. Each track's width is set
+   by the grid, not its content, so nothing in one zone moves another. When the window is narrow (or zoomed) the
+   place side shrinks and truncates. */
 .header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 30rem) minmax(max-content, 1fr);
+  /* The two sides are equal and the search is fixed by the grid, not by its neighbours: an indicator arriving in the
+     status zone changes nothing of the search or the place zone. */
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 30rem) minmax(0, 1fr);
   align-items: center;
   gap: var(--mantine-spacing-md);
   block-size: 100%;
@@ -60,13 +62,24 @@
 
 .headerStart > * {
   flex: none;
-  min-inline-size: max-content;
   white-space: nowrap;
 }
 
+/* The brand keeps its whole name: a clipped "Rah…" reads as broken. The switcher's own text gives way instead, and at
+   200% zoom the name is not drawn and the mark stands alone. */
 .headerStart > .brand {
+  flex: none;
+}
+
+.headerStart > .context {
+  display: flex;
   flex: 0 1 auto;
   min-inline-size: 0;
+}
+
+.headerStart > .placeDivider {
+  block-size: 1.25rem;
+  align-self: center;
 }
 
 /* The brand is the way to the last place: the product's mark and name, one link that looks like the text it is. */
@@ -105,10 +118,26 @@
 
 .headerEnd {
   display: flex;
-  flex: none;
-  justify-content: flex-end;
   align-items: center;
   gap: var(--mantine-spacing-sm);
+  min-inline-size: 0;
+}
+
+/* The indicators (a firing count, a plugin's attention, an update) lead the zone, next to the search. */
+.indicators {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-inline-size: 0;
+}
+
+/* The freshness mark and the console's controls end the zone, against the window's edge. */
+.controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  margin-inline-start: auto;
 }
 
 /* The palette's trigger reads as a search field, wide enough to be found, at the one control height of the
@@ -156,13 +185,35 @@
 }
 
 /* 200% zoom is a 640px layout. The search field's minimum width then squeezes the brand and wraps the
-   firing count onto a second line, which pushes the page. The words go; the icon and the shortcut stay. */
+   firing count onto a second line, which pushes the page. The words go; the icon and the shortcut stay.
+   The header becomes one row of three blocks with the free space between the search and the status zone, so an
+   indicator arriving there (a firing count, a plugin's attention) takes from that space and moves nothing else:
+   the place and the search hold still, and only when the space is gone does the place zone truncate. */
 @media (max-width: 40rem) {
   .header {
-    grid-template-columns: minmax(0, 1fr) auto max-content;
+    display: flex;
   }
 
-  .searchText {
+  /* The place zone holds one width whatever the switcher shows (loading, the estate, a cluster's name), so the search
+     after it never moves; a longer name truncates inside it, and it gives way only if the status zone needs it. */
+  .headerStart {
+    flex: 0 1 10rem;
+  }
+
+  .headerCentre {
+    flex: none;
+  }
+
+  .search {
+    flex: none;
+  }
+
+  .headerEnd {
+    flex: 1 1 auto;
+  }
+
+  .searchText,
+  .brandName {
     display: none;
   }
 }
@@ -172,19 +223,21 @@
   border-block-end-width: var(--as-border-w);
 }
 
-/* The sidebar sits on the sunken surface, one step below the page, separated by a hairline. */
+/* The sidebar sits on the sunken surface, one step below the page, separated by a hairline. AppShell paints its navbar
+   from Mantine's body colour with a rule of the same weight as this one, so the surface is given through the variable
+   it reads, and the sticky group headings and the footer take the same one through --as-nav-surface. */
 .navbar {
-  background: var(--as-surface-sunken);
+  /* A group heading's text starts on the rows' labels, past the icon track they lead with. */
+  --as-nav-heading-inset: calc(var(--as-nav-pad-inline) + var(--as-nav-icon-w) + var(--mantine-spacing-sm));
+  --as-nav-surface: var(--as-surface-sunken);
+  --mantine-color-body: var(--as-nav-surface);
+
+  background: var(--as-nav-surface);
   border-inline-end: var(--as-border-w) solid var(--as-border);
 }
 
-/* The sidebar's own control sits at its foot: centred on the rail, at the inline end when expanded. */
+/* The sidebar's own control is the last row, under a hairline: one row on the rows' own geometry. */
 .navFooter {
-  display: flex;
-  justify-content: flex-end;
+  border-block-start: var(--as-border-w) solid var(--as-border);
   padding-block-start: var(--mantine-spacing-xs);
-}
-
-.navFooter[data-collapsed] {
-  justify-content: center;
 }

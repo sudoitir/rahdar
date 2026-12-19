@@ -8,10 +8,12 @@ import { needsReauthentication } from '../../kernel/auth/api.ts';
 import { describeBrowser } from '../../kernel/auth/clientLabel.ts';
 import { useFreshSignIn } from '../../kernel/auth/freshSignIn.ts';
 import { StepUpPrompt } from '../../kernel/auth/StepUp.tsx';
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { createPasskey, passkeyFailure, passkeyUnavailableReason } from '../../kernel/auth/webauthn.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { fetchPasskeyCreationOptions, useConfirmTotp, useMfaStatus, useRegisterPasskey, useStartTotp } from './api.ts';
 import classes from './Identity.module.css';
 import { QrCode } from './QrCode.tsx';
@@ -48,7 +50,9 @@ export function SecondFactorEnrolment({
   const [choice, setChoice] = useState<EnrolMethod>(methods[0]);
 
   // Unknown is not unavailable: until the server has said, passkeys stay selectable.
-  const passkeyReason = passkeyUnavailableReason(status.data?.webauthn);
+  // An administrator is also told which setting turns passkeys on; everyone else, who to ask.
+  const { can } = useCan();
+  const passkeyReason = passkeyUnavailableReason(status.data?.webauthn, can('settings:write'));
 
   return (
     <Stack gap="lg">
@@ -70,13 +74,13 @@ export function SecondFactorEnrolment({
             <Radio
               value="passkey"
               label="Passkey"
-              description={
-                passkeyReason
-                  ? `Not available. ${passkeyReason}`
-                  : 'Your fingerprint, face or screen lock, or a security key.'
-              }
+              description={passkeyReason ? passkeyReason : 'Your fingerprint, face or screen lock, or a security key.'}
+              // Drawn disabled, as it is, yet still reachable by keyboard so its reason is read; the reason stays at
+              // the dimmed text colour, readable, not faded.
               aria-disabled={passkeyReason ? true : undefined}
-              styles={passkeyReason ? { radio: { cursor: 'not-allowed' } } : undefined}
+              classNames={
+                passkeyReason ? { root: classes.unavailable, description: classes.unavailableReason } : undefined
+              }
             />
           </Stack>
         </Radio.Group>
@@ -281,9 +285,9 @@ function PasskeySetup({ onEnrolled }: Readonly<{ onEnrolled: (result: Enrolled) 
       </div>
       {refused && problem ? <ErrorState variant="inline" error={problem} onRetry={() => setFailure(null)} /> : null}
       {refused && !problem ? (
-        <Text size="sm" role="alert" className={classes.failure}>
-          Passkey not created. {passkeyFailure(failure)}
-        </Text>
+        <Notice tone="danger" title="Passkey not created">
+          {passkeyFailure(failure)}
+        </Notice>
       ) : null}
     </Stack>
   );

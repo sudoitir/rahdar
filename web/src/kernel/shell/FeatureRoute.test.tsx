@@ -48,13 +48,13 @@ describe('a view the cluster cannot do', () => {
     renderAppAt('/clusters/k1/kafka/schemas');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Schemas' })).toBeInTheDocument();
-    expect(screen.getByText('Not available on this cluster')).toBeInTheDocument();
+    expect(screen.getByText('Not on this cluster')).toBeInTheDocument();
     expect(screen.getByText('No schema registry is configured.')).toBeInTheDocument();
     expect(screen.getByText('Give Rahdar the registry address.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Supported features' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('feature=kafka.schemas'),
-    );
+    const open = screen.getByRole('link', { name: 'Open Supported features' });
+    expect(open).toHaveAttribute('href', expect.stringContaining('feature=kafka.schemas'));
+    // The page's one action leads, filled, as on every page that is missing something.
+    expect(open).toHaveAttribute('data-variant', 'filled');
   });
 
   it('leads whoever may change the connection to the Connect endpoint when Connect is not available', async () => {
@@ -79,7 +79,7 @@ describe('a view the cluster cannot do', () => {
     kafka(SCHEMAS);
     renderAppAt('/clusters/k1/kafka/schemas');
 
-    await screen.findByText('Not available on this cluster');
+    await screen.findByText('Not on this cluster');
     expect(screen.queryByRole('link', { name: 'Schemas' })).not.toBeInTheDocument();
   });
 
@@ -88,13 +88,13 @@ describe('a view the cluster cannot do', () => {
     renderAppAt('/clusters/k1/kafka/schemas');
 
     expect(await screen.findByRole('link', { name: 'Schemas' })).toBeInTheDocument();
-    expect(screen.queryByText('Not available on this cluster')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not on this cluster')).not.toBeInTheDocument();
   });
 
   it('withholds the remedy from someone who may not see the connection', async () => {
     kafka(SCHEMAS, { redacted: true });
     renderAppAt('/clusters/k1/kafka/schemas');
 
-    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
   });
 });

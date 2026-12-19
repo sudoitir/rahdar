@@ -5,11 +5,13 @@ import type { ApiError } from '../../kernel/api/request.ts';
 import { needsReauthentication } from '../../kernel/auth/api.ts';
 import { describeClient } from '../../kernel/auth/clientLabel.ts';
 import { StepUpPrompt } from '../../kernel/auth/StepUp.tsx';
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { passkeyUnavailableReason } from '../../kernel/auth/webauthn.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { Row, Rows } from '../../ui/ListRows.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import {
@@ -41,7 +43,7 @@ interface Outcome {
 const returnTo = () => `${globalThis.location.pathname}${globalThis.location.search}`;
 
 /** The height of the section for an account with an authenticator app, recovery codes and no passkeys or trusted devices. */
-const SECTION_BLOCK = '20.25rem';
+const SECTION_BLOCK = '19.125rem';
 
 /**
  * Account section: the signed-in password user's second factors, local or a plugin's sign-in (ADR-0143, ADR-0156) — the authenticator app, passkeys,
@@ -99,16 +101,18 @@ function TwoStep({ status }: Readonly<{ status: MfaStatusView }>) {
             Revoking…
           </Text>
         ) : null}
-        {!devices.busy && outcome ? (
-          <Text
-            size="sm"
-            c={outcome.failed ? undefined : 'dimmed'}
-            className={outcome.failed ? classes.failure : undefined}
-          >
+        {!devices.busy && outcome && !outcome.failed ? (
+          <Text size="sm" c="dimmed">
             {outcome.text}
           </Text>
         ) : null}
       </div>
+      {/* A refusal is a danger notice, which is its own alert: outside the polite region, so it is said once. */}
+      {!devices.busy && outcome?.failed ? (
+        <Notice tone="danger" title="Not revoked">
+          {outcome.text}
+        </Notice>
+      ) : null}
 
       <EnrolModal
         pending={pending}
@@ -225,7 +229,7 @@ function TotpBlock({
 }
 
 function passkeysDetailOf(status: MfaStatusView, reason: string | null, blocked: string | null): string | undefined {
-  if (reason) return `Not available. ${reason}`;
+  if (reason) return reason;
   if (status.passkeys.length === 0) {
     return 'None yet. A passkey signs you in with your fingerprint, face or screen lock, or a security key.';
   }
@@ -238,7 +242,9 @@ function PasskeysBlock({
   now,
   onChange,
 }: Readonly<{ status: MfaStatusView; factors: number; now: number; onChange: (next: Pending) => void }>) {
-  const reason = passkeyUnavailableReason(status.webauthn);
+  // An administrator is also told which setting turns passkeys on; everyone else, who to ask.
+  const { can } = useCan();
+  const reason = passkeyUnavailableReason(status.webauthn, can('settings:write'));
   const blocked = removalBlock(factors, status);
   return (
     <Block

@@ -12,7 +12,8 @@ import { supportedFeaturesLink, type FeatureEntry } from './useClusterFeature.ts
 /**
  * The page at the address of a view the cluster cannot do (ADR-0258): it names the view, says it is not available on
  * this cluster, gives the reason and how to turn it on, and leads to the feature's row in Supported features. A feature
- * that cannot exist on the cluster's system says so in those words and has no remedy. It is not an error: the cluster is
+ * that cannot exist on the cluster's system says so in its reason and has no remedy; both read "Not on this cluster", as
+ * the palette's badge does, and both lead to Supported features. It is not an error: the cluster is
  * working, and this is not something it does.
  */
 export function FeatureUnavailable({
@@ -31,7 +32,7 @@ export function FeatureUnavailable({
       <PageHeader title={entry.label} />
       <EmptyState
         kind="empty"
-        title={notApplicable ? 'Not on this kind of cluster' : 'Not available on this cluster'}
+        title="Not on this cluster"
         description={
           <>
             <p>{entry.reason}</p>
@@ -43,23 +44,23 @@ export function FeatureUnavailable({
           </>
         }
         action={
-          notApplicable ? undefined : (
-            <>
-              {connectEndpoint ? (
-                <Button component={Link} to={`/clusters/${clusterId}/settings?tab=clusters-connection`} size="xs">
-                  Register or change the Connect endpoint
-                </Button>
-              ) : null}
-              <Button
-                component={Link}
-                to={supportedFeaturesLink(clusterId, entry.id)}
-                size="xs"
-                variant={connectEndpoint ? 'default' : 'filled'}
-              >
-                Open Supported features
+          // Supported features is where every feature this cluster can and cannot do is listed: the one way on from
+          // here, whether a change on the broker could turn it on or not.
+          <>
+            {connectEndpoint && !notApplicable ? (
+              <Button component={Link} to={`/clusters/${clusterId}/settings?tab=clusters-connection`} size="xs">
+                Register or change the Connect endpoint
               </Button>
-            </>
-          )
+            ) : null}
+            <Button
+              component={Link}
+              to={supportedFeaturesLink(clusterId, entry.id)}
+              size="xs"
+              variant={connectEndpoint && !notApplicable ? 'default' : 'filled'}
+            >
+              Open Supported features
+            </Button>
+          </>
         }
       />
     </Page>

@@ -9,6 +9,7 @@ import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { NAV_GROUPS } from '../../kernel/nav/groups.ts';
 import type { FeatureEntry } from '../../kernel/shell/useClusterFeature.ts';
 import { timesInWords } from '../../kernel/time/time.ts';
+import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { whenWords } from '../../kernel/time/whenWords.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -136,6 +137,8 @@ function FeatureRow({
  * explained. A link to one feature (`?tab=supported-features&feature=<id>`) opens it and scrolls to it.
  */
 export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>) {
+  // The times below are in the display zone, and repaint when it changes.
+  useDisplayZone();
   const cluster = useCluster(clusterId);
   const search = useSearch({ strict: false }) as Search;
   const navigate = useNavigate();

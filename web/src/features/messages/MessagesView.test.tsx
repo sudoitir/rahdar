@@ -176,7 +176,7 @@ describe('MessagesView', () => {
     );
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
     expect(screen.getByText('The broker refused message I/O.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
   });
