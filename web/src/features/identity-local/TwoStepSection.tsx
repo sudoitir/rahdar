@@ -43,7 +43,7 @@ interface Outcome {
 const returnTo = () => `${globalThis.location.pathname}${globalThis.location.search}`;
 
 /** The height of the section for an account with an authenticator app, recovery codes and no passkeys or trusted devices. */
-const SECTION_BLOCK = '20.25rem';
+const SECTION_BLOCK = '19.125rem';
 
 /**
  * Account section: the signed-in password user's second factors, local or a plugin's sign-in (ADR-0143, ADR-0156) — the authenticator app, passkeys,
