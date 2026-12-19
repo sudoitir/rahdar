@@ -187,6 +187,9 @@ export function ClusterSwitcher() {
 
   const all = clusters.data ?? [];
   const groups = grouped(all, environments.data ?? [], search);
+  // With no environment defined, every cluster is in the one unnamed group: a "No environment" heading over the whole
+  // list would say nothing the operator can act on.
+  const labelled = (environments.data ?? []).length > 0;
   const current = all.find((cluster) => cluster.id === view?.clusterId);
   const entry: Entry | undefined = current && {
     cluster: current,
@@ -314,16 +317,18 @@ export function ClusterSwitcher() {
             <Combobox.Group
               key={environment?.id ?? 'none'}
               label={
-                <span className={styles.groupLabel}>
-                  {environment ? (
-                    <>
-                      <Swatch environment={environment} />
-                      {environment.name}
-                    </>
-                  ) : (
-                    'No environment'
-                  )}
-                </span>
+                labelled ? (
+                  <span className={styles.groupLabel}>
+                    {environment ? (
+                      <>
+                        <Swatch environment={environment} />
+                        {environment.name}
+                      </>
+                    ) : (
+                      'No environment'
+                    )}
+                  </span>
+                ) : undefined
               }
             >
               {entries.map(({ cluster }) => (

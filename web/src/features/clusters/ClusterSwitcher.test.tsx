@@ -167,6 +167,18 @@ describe('ClusterSwitcher', () => {
     expect(trigger).toHaveTextContent(/scratch\s*2 nodes/);
   });
 
+  it('puts no "No environment" heading over the list when no environment is defined', async () => {
+    const user = userEvent.setup();
+    mockApi(SMALL.map((c) => ({ ...c, environmentId: null })));
+    server.use(http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))));
+    renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
+
+    await user.click(await screen.findByRole('button', { name: /prod-emea/ }));
+    const list = await screen.findByRole('listbox', { name: 'Clusters' });
+    expect(within(list).getByRole('option', { name: /scratch/ })).toBeInTheDocument();
+    expect(within(list).queryByText('No environment')).toBeNull();
+  });
+
   it('names the open cluster with its environment, nodes and health, and what the button does', async () => {
     mockApi();
     renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
