@@ -393,7 +393,7 @@ class KafkaTopologyGraphTest {
 
         assertThat(shown.attention()).extracting(TopologyAttention::subject).contains("orders");
         assertThat(shown.withheld()).isEmpty();
-        assertThat(item(shown, "topicNamesOmitted").value()).isZero();
+        assertThat(shown.strip().items()).noneMatch(i -> i.key().equals("topicNamesOmitted"));
     }
 
     @Test
@@ -405,7 +405,7 @@ class KafkaTopologyGraphTest {
 
         assertThat(graph.withheld()).isEmpty();
         assertThat(graph.attention()).noneMatch(row -> row.id().startsWith("topic:"));
-        assertThat(item(graph, "topicNamesOmitted").value()).isZero();
+        assertThat(graph.strip().items()).noneMatch(i -> i.key().equals("topicNamesOmitted"));
     }
 
     @Test

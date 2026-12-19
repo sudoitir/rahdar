@@ -191,19 +191,8 @@ export function sharedFigures(overview: ClusterOverviewView): Figure[] {
   );
 }
 
-/**
- * System figures that are worth a cell only when they are not zero: a count of what the page could not name says
- * nothing when everything was named. A zero problem count (offline partitions, split brain) stays: it is the news.
- */
-export const QUIET_WHEN_ZERO: ReadonlySet<string> = new Set(['topicNamesOmitted']);
-
-const quietZero = (figure: { key: string; value?: number | null }) =>
-  QUIET_WHEN_ZERO.has(figure.key) && figure.value === 0;
-
 export const systemFigures = (overview: ClusterOverviewView): Figure[] =>
-  overview.figures.system
-    .filter((figure) => !quietZero(figure))
-    .map((figure) => figureProps(overview.clusterId, figure));
+  overview.figures.system.map((figure) => figureProps(overview.clusterId, figure));
 
 const KIND = {
   CHANGE: 'Change',
