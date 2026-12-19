@@ -67,11 +67,11 @@ Its text names no consumer.
 - [x] B.10 Completion samples (5): new `feature/sql/FieldSampler.java` (bounded cache of raw values, governance per
   request, one audit per sample read). Verify: new `FieldSamplerTest` (masked for a caller without clear access after
   another caller sampled in clear; access re-checked; eviction at the bound)
-- [ ] B.11 Saved queries (1.5, 8): `changes/0002-saved-query.sql` (included from `feature/sql/changelog.xml`), new
+- [x] B.11 Saved queries (1.5, 8): `changes/0002-saved-query.sql` (included from `feature/sql/changelog.xml`), new
   `SavedQuery` entity, repository, `SavedQueryService`, `SavedQueryController`; hidden-cluster rewrite; owner checks;
   `max-saved-per-user`. Verify: new `SavedQueryServiceTest` (non-owner 403; shared query run under the runner's
   permissions; hidden cluster counted, never named), `ChangesetLintTest`, `SchemaLintTest`
-- [ ] B.12 History (1.5, 8): `changes/0003-query-history.sql`, `PartitionSpec` bean, entity, repository, write on
+- [x] B.12 History (1.5, 8): `changes/0003-query-history.sql`, `PartitionSpec` bean, entity, repository, write on
   every `done`, `ScheduledJob` `sql-history-retention`, delete one and all. Verify: new `QueryHistoryTest` (own
   entries only; retention drops partitions older than 30 days; cascade on user delete), `ChangesetLintTest`
 - [x] B.13 Properties (4): `SqlProperties.java` new fields with defaults and Javadoc; `additional-spring-configuration-metadata.json`

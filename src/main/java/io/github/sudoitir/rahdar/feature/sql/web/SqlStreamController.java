@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.feature.sql.EstateQueryCoordinator.ClusterState
 import io.github.sudoitir.rahdar.feature.sql.EstateQueryCoordinator.Done;
 import io.github.sudoitir.rahdar.feature.sql.GovernanceRefusedException;
 import io.github.sudoitir.rahdar.feature.sql.InvalidSearchException;
+import io.github.sudoitir.rahdar.feature.sql.QueryHistory;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult;
 import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.ScopedCluster;
 import io.github.sudoitir.rahdar.feature.sql.RunningSearches;
@@ -107,6 +108,7 @@ public class SqlStreamController {
     private final ClearViewAudit clearViews;
     private final ActorResolver actors;
     private final AuditService audit;
+    private final QueryHistory history;
     private final OperatorHandoff handoff;
     private final SqlProperties properties;
 
@@ -191,6 +193,7 @@ public class SqlStreamController {
             plan = search.prepare(asked.query(), tail);
             session.start(plan, asked, search.clearAccess(plan));
         } catch (RuntimeException e) {
+            session.recordHistory(asked.query(), QueryHistory.Outcome.REFUSED, 0, 0);
             session.send("error", problemFor(e));
             session.complete();
             return;
@@ -210,6 +213,8 @@ public class SqlStreamController {
             }
             followLive(plan, session);
         } catch (RuntimeException e) {
+            session.recordHistory(
+                    asked.query(), QueryHistory.Outcome.FAILED, session.last.size(), session.matchedSoFar());
             session.send("error", problemFor(e));
             session.close(true);
         }
@@ -276,6 +281,7 @@ public class SqlStreamController {
         private final Object lock = new Object();
         private final long startedAt = System.nanoTime();
         private final AtomicBoolean ended = new AtomicBoolean();
+        private final AtomicBoolean historyWritten = new AtomicBoolean();
 
         private volatile boolean cancelled;
         private volatile boolean tailing;
@@ -540,7 +546,22 @@ public class SqlStreamController {
                             ? view
                             : new DoneView(view.status(), boundOverride, view.matchedAtLeast(), view.more()));
             recordAudit();
+            recordHistory(
+                    asked.query(), QueryHistory.Outcome.valueOf(result.status().name()), last.size(), matchedSoFar());
             complete();
+        }
+
+        long matchedSoFar() {
+            return last.values().stream().mapToLong(ClusterEvent::matched).sum();
+        }
+
+        /** Puts the search in its operator's history, once; a token or a system actor has none. */
+        void recordHistory(String query, QueryHistory.Outcome outcome, int clusters, long rows) {
+            if (actor == null || actor.userId() == null || !historyWritten.compareAndSet(false, true)) {
+                return;
+            }
+            history.record(new QueryHistory.Entry(
+                    actor.userId(), query, clusters, rows, outcome, (System.nanoTime() - startedAt) / 1_000_000));
         }
 
         private void recordAudit() {
