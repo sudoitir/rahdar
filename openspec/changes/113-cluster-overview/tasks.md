@@ -37,10 +37,10 @@
 
 ## 6. Adoption by Topology, Setup review and Metrics
 
-- [ ] 6.1 Topology: `HealthStrip` → `HealthSummary` plus a `FigureBand` of the strip items; `AttentionSection` → `AttentionList`; delete `HealthStrip.*` and `AttentionSection.*`; `TopologySkeleton` top from the shared loading forms; update `TopologyView.test.tsx` and `Topology.browser.test.tsx`
-- [ ] 6.2 Metrics: `StatRow` → `FigureBand label="Current values"` with the movement line as `detail`; delete `StatRow.*`; any local empty rendering → `EmptyState`; update `MetricsView.test.tsx`
-- [ ] 6.3 Setup review: `HealthSummary title="Review"` at the top with the open counts; states through `LoadingState`, `ErrorState`, `EmptyState`; update `setupreview.test.tsx`
-- [ ] 6.4 Diagnostics: confirm `PreparingSkeleton` wraps `LoadingState`; no change otherwise
+- [x] 6.1 Topology: `HealthStrip` → `HealthSummary` plus a `FigureBand` of the strip items; `AttentionSection` → `AttentionList`; delete `HealthStrip.*` and `AttentionSection.*`; `TopologySkeleton` top from the shared loading forms; update `TopologyView.test.tsx` and `Topology.browser.test.tsx`
+- [x] 6.2 Metrics: `StatRow` → `FigureBand label="Current values"` with the movement line as `detail`; delete `StatRow.*`; any local empty rendering → `EmptyState`; update `MetricsView.test.tsx`
+- [x] 6.3 Setup review: `HealthSummary title="Review"` at the top with the open counts; states through `LoadingState`, `ErrorState`, `EmptyState`; update `setupreview.test.tsx`
+- [x] 6.4 Diagnostics: confirm `PreparingSkeleton` wraps `LoadingState`; no change otherwise
 
 ## 7. Documents
 
