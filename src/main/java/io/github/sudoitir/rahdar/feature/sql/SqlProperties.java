@@ -31,6 +31,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param sampleCacheEntries how many field samples completion keeps per replica. Each holds at most 50 values of at
  *     most 256 characters and they hold raw values, so the worst case is about 25 MiB per replica
  * @param sampleTtl how long a field sample is reused before the broker or index is read again
+ * @param cursorTtl how long a continuation cursor can be redeemed after it was issued
  */
 @ConfigurationProperties(prefix = "rahdar.sql")
 public record SqlProperties(
@@ -51,7 +52,8 @@ public record SqlProperties(
         @DefaultValue("30d") Duration historyRetention,
         @DefaultValue("200") int maxSavedPerUser,
         @DefaultValue("2000") int sampleCacheEntries,
-        @DefaultValue("60s") Duration sampleTtl) {
+        @DefaultValue("60s") Duration sampleTtl,
+        @DefaultValue("15m") Duration cursorTtl) {
 
     public SqlProperties {
         if (tailInterval.compareTo(minTailInterval) < 0) {

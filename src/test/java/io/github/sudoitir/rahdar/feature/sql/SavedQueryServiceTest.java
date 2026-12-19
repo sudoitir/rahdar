@@ -62,7 +62,8 @@ class SavedQueryServiceTest {
                 Duration.ofDays(30),
                 2,
                 2000,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
         service =
                 new SavedQueryService(repository, properties, parser, scopes, actors, Clock.fixed(NOW, ZoneOffset.UTC));
         when(actors.resolve()).thenReturn(new Actor("me", null, null, ME));

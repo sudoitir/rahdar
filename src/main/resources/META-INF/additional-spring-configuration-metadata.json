@@ -107,6 +107,12 @@
       "type": "java.time.Duration",
       "description": "How long a field sample is reused before the broker or index is read again.",
       "defaultValue": "60s"
+    },
+    {
+      "name": "rahdar.sql.cursor-ttl",
+      "type": "java.time.Duration",
+      "description": "How long a continuation cursor can be used after the search issued it. A later one is refused and the search is run again.",
+      "defaultValue": "15m"
     }
   ]
 }

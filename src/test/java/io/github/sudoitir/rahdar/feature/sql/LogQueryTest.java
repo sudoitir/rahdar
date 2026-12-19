@@ -101,7 +101,8 @@ class LogQueryTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
     }
 
     private QueryPlanner planner(SqlProperties properties) {

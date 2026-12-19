@@ -87,7 +87,8 @@ class FieldSamplerTest {
                 Duration.ofDays(30),
                 200,
                 entries,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
         return new FieldSampler(
                 scopes,
                 new SqlQueryParser(),

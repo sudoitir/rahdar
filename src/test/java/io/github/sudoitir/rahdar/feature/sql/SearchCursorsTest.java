@@ -9,13 +9,26 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
 class SearchCursorsTest {
 
     private final SecretVault vault = mock(SecretVault.class);
-    private final SearchCursors cursors = new SearchCursors(vault);
+    private static final Instant NOW = Instant.parse("2026-12-19T10:00:00Z");
+    private static final Duration TTL = Duration.ofMinutes(15);
+
+    private final SearchCursors cursors = cursorsAt(NOW);
+
+    private SearchCursors cursorsAt(Instant now) {
+        SqlProperties properties = mock(SqlProperties.class);
+        when(properties.cursorTtl()).thenReturn(TTL);
+        return new SearchCursors(vault, properties, Clock.fixed(now, ZoneOffset.UTC));
+    }
 
     /** A vault whose blob is the aad and the text together, so a different aad cannot open it. */
     private void sealedWithItsAad() {
@@ -41,6 +54,17 @@ class SearchCursorsTest {
         String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
 
         assertThat(cursors.redeem("ana", "SELECT * FROM q", cursor)).isEqualTo(2_000);
+    }
+
+    @Test
+    void aCursorIsRefusedOnceItsTimeToLiveHasPassedAndAcceptedUntilThen() {
+        sealedWithItsAad();
+        String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
+
+        assertThat(cursorsAt(NOW.plus(TTL)).redeem("ana", "SELECT * FROM q", cursor))
+                .isEqualTo(2_000);
+        assertThatThrownBy(() -> cursorsAt(NOW.plus(TTL).plusMillis(1)).redeem("ana", "SELECT * FROM q", cursor))
+                .isInstanceOf(InvalidCursorException.class);
     }
 
     @Test

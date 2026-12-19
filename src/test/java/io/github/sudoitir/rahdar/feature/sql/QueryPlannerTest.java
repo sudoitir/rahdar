@@ -103,7 +103,8 @@ class QueryPlannerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
     }
 
     private QueryPlan plan(String sql) {
@@ -290,7 +291,8 @@ class QueryPlannerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60)));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15)));
 
         assertThat(plan("SELECT * FROM \"Q.#\"").targets()).hasSize(3);
     }
@@ -464,7 +466,8 @@ class QueryPlannerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
     }
 
     @Test
@@ -683,7 +686,8 @@ class QueryPlannerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60)));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15)));
 
         QueryPlan plan = plan("SELECT * FROM \"Q.#\"");
 
@@ -983,7 +987,8 @@ class QueryPlannerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60)));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15)));
 
         EstatePlan plan = estate(
                 "SELECT * FROM \"Q.#\"",

@@ -429,7 +429,8 @@ class SqlTailPollerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
         QueryPlanner planner = new QueryPlanner(
                 snapshots,
                 Mockito.mock(QueueLocator.class),
@@ -480,7 +481,8 @@ class SqlTailPollerTest {
                 Duration.ofDays(30),
                 200,
                 2_000,
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
         QueryPlanner planner = new QueryPlanner(
                 snapshots,
                 Mockito.mock(QueueLocator.class),
