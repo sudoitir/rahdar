@@ -84,10 +84,11 @@ export function HistogramBand({
   const [dragging, setDragging] = useState(false);
 
   const shaped = useMemo(() => (histogram ? shapeHistogram(histogram, names) : null), [histogram, names]);
-  if (!histogram || !shaped) return <div className={classes.band} aria-hidden />;
+  // Nothing to draw yet: the band takes no room, so the grid is not pushed down when the first answer arrives.
+  if (!histogram || !shaped) return null;
   if (shaped.buckets.length === 0) {
     return (
-      <div className={classes.band}>
+      <div className={classes.band} data-empty>
         <p className={classes.none}>No matches in this window</p>
       </div>
     );

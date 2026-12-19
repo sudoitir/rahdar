@@ -54,6 +54,13 @@ describe('HistogramBand', () => {
     expect(shaped.buckets[0]?.other).toBe(3);
   });
 
+  it('renders nothing before the first histogram, so no height is held for it', () => {
+    const { container } = renderWithProviders(
+      <HistogramBand histogram={null} names={names} query={QUERY} plan={planOf()} onQueryChange={vi.fn()} />,
+    );
+    expect(container.querySelector('[class*="band"]')).toBeNull();
+  });
+
   it('names every series on a button that hides and shows it', async () => {
     band();
     const key = screen.getByRole('button', { name: 'stg-1' });
