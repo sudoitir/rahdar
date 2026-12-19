@@ -8,9 +8,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.sudoitir.rahdar.kernel.security.internal.RoleService;
 import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
+import io.github.sudoitir.rahdar.kernel.security.internal.UserService;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
+import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
+import io.github.sudoitir.rahdar.kernel.security.web.UserViews.RoleRequest;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
@@ -67,6 +72,12 @@ class SqlControllerTest extends PostgresIntegrationTest {
 
     @Autowired
     RoleRepository roles;
+
+    @Autowired
+    RoleService roleService;
+
+    @Autowired
+    UserService userService;
 
     @Autowired
     AppUserRepository users;
@@ -300,8 +311,56 @@ class SqlControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aSearchNotFoundOrNotTheCallersCannotBeStopped() throws Exception {
-        mvc.perform(post("/api/v1/sql/queries/{id}/stop", UUID.randomUUID())).andExpect(status().isNotFound());
+    void aStopIsAcceptedForAnyQueryIdBecauseTheReplicaHoldingTheSearchMayBeAnother() throws Exception {
+        mvc.perform(post("/api/v1/sql/queries/{id}/stop", UUID.randomUUID())).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void aCraftedRequestNamingAClusterTheCallerCannotReadReportsItNotSearchedAndReadsNothing() throws Exception {
+        // The caller may see the cluster (cluster:read) and holds nothing that reads its messages.
+        UUID role = roleService
+                .create(new RoleRequest("peek-" + UUID.randomUUID(), List.of("cluster:read"), false, false))
+                .id();
+        AppUserEntity user = AppUserEntity.local("peek-" + UUID.randomUUID(), null, "{noop}x");
+        user.setMustChangePassword(false);
+        UUID userId = users.save(user).getId();
+        userService.addGrant(userId, new GrantRequest(role, "GLOBAL", null));
+        SecurityContextHolder.getContext().setAuthentication(access.session(userId));
+        try {
+            String named = clusters.findById(clusterId).orElseThrow().getName();
+            String text = "SELECT * FROM \"ORDER.IN\" WHERE cluster = '" + named + "'";
+            String accepted = mvc.perform(post("/api/v1/sql/query")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"query\":" + quote(text) + ",\"mode\":\"RUN\",\"only\":[\"" + clusterId
+                                    + "\"]}"))
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.plan.scope.searched").isEmpty())
+                    .andExpect(jsonPath("$.plan.scope.notReadable[0].id").value(clusterId.toString()))
+                    .andExpect(jsonPath("$.plan.clusters").isEmpty())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+
+            MvcResult stream = mvc.perform(
+                            get("/api/v1/sql/stream").param("ticket", JsonPath.<String>read(accepted, "$.ticket")))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            stream.getAsyncResult(5_000);
+            String frames = stream.getResponse().getContentAsString();
+
+            // No broker is configured here: a read of this cluster would have failed it, not skipped it.
+            assertThat(frames)
+                    .contains("\"clusterId\":\"" + clusterId + "\"")
+                    .contains("\"state\":\"NOT_SEARCHED\"")
+                    .contains("\"reason\":\"PERMISSION\"")
+                    .doesNotContain("event:rows")
+                    .doesNotContain("\"state\":\"RUNNING\"")
+                    .doesNotContain("\"state\":\"FAILED\"")
+                    .doesNotContain("event:error");
+        } finally {
+            SecurityContextHolder.getContext().setAuthentication(null);
+            new AdminAuthenticationExtension().beforeEach(null);
+        }
     }
 
     @Test
