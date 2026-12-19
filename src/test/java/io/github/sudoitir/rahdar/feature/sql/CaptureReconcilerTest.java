@@ -155,6 +155,25 @@ class CaptureReconcilerTest {
     }
 
     @Test
+    void aHoldingQueueRemovedForOverflowStopsItsDrainAndReadsDegraded() {
+        when(tap.installedNames(any(), any(), eq(INSTANCE))).thenReturn(List.of(WANTED));
+        when(consumers.isDraining(NODE, WANTED)).thenReturn(true);
+        when(consumers.drainingOn(NODE)).thenReturn(Set.of(WANTED));
+        doAnswer(invocation -> {
+                    throw new io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapOverflow("removed");
+                })
+                .when(tap)
+                .follow(any(), any(), eq(INSTANCE), any());
+
+        reconciler.reconcile();
+
+        verify(consumers).stop(NODE, WANTED);
+        verify(captureNodes)
+                .save(Mockito.argThat(row ->
+                        row.getCaptureState() == CaptureState.DEGRADED && "removed".equals(row.getCaptureDetail())));
+    }
+
+    @Test
     void removesItsOwnOrphanWhenTheSubscriptionIsGone() {
         when(subscriptions.findByEnabledTrue()).thenReturn(List.of());
         when(tap.installedNames(any(), any(), eq(INSTANCE))).thenReturn(List.of(WANTED));

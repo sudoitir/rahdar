@@ -83,7 +83,7 @@ Its text names no consumer.
   permission refusal, offset reader, gap loss, `DEFAULT_EXCHANGE` coverage). Verify: new `RabbitMqTapsTest` and new
   `RabbitMqCaptureRealBrokerTest` (arm on a quorum queue bound to a topic exchange; publish via the exchange is
   captured and found by search; a default-exchange publish is not and coverage says so; a new binding is followed)
-- [ ] B.16 Classic capture (6.2): new `system/activemq/ActiveMqTaps.java` (mirror precondition, consumer queue, flow
+- [x] B.16 Classic capture (6.2): new `system/activemq/ActiveMqTaps.java` (mirror precondition, consumer queue, flow
   control refusal, depth bound, snippet). Verify: new `ActiveMqTapsTest` and new `ActiveMqCaptureRealBrokerTest` (a
   broker with `useMirroredQueues` and the policy entry: captured messages consumed by the app are found by search; a
   broker without mirroring is refused with the snippet)

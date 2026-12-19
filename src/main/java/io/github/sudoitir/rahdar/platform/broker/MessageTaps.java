@@ -131,6 +131,17 @@ public interface MessageTaps extends SystemExtension {
     /** The configuration an operator would add to make a {@link TapRefusal} go away. */
     String settingsSnippet(TapSpec spec);
 
+    /**
+     * The tap's holding queue passed its bound and was removed to protect the broker, so what it held and what
+     * arrived until it is re-created is lost. The next pass installs the tap again.
+     */
+    class TapOverflow extends RuntimeException {
+
+        public TapOverflow(String message) {
+            super(message);
+        }
+    }
+
     /** The tap cannot be installed, and the next pass will not change that. */
     class TapRefusal extends RuntimeException {
 

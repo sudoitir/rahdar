@@ -417,6 +417,11 @@ public class CaptureReconciler {
                             desired.address(),
                             desired.subscription().getRingSize(),
                             desired.subscription().getFilterString()));
+        } catch (MessageTaps.TapOverflow e) {
+            // The holding queue was removed to protect the broker: what it held is gone, and the next pass
+            // installs it again and records the gap.
+            consumers.stop(node.getId(), desired.name());
+            state(desired, node, CaptureState.DEGRADED, e.getMessage(), false);
         } catch (RuntimeException e) {
             log.warn(
                     "Capture {} on {} could not follow its source: {}", desired.name(), node.getName(), e.getMessage());
