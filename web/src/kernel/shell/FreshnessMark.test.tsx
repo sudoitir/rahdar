@@ -121,6 +121,17 @@ describe('FreshnessMark', () => {
     expect(tip).not.toHaveTextContent(/ago|updated/);
   });
 
+  it("does not blame the server for a bug in the view's own code", async () => {
+    // A TypeError the view threw is the console's bug: the page is failing, but nothing says the server is gone.
+    harness(
+      <Screen fetcher={() => Promise.reject(new TypeError("Cannot read properties of undefined (reading 'name')"))} />,
+    );
+
+    const mark = await screen.findByRole('group', { name: 'Data offline' });
+    act(() => mark.focus());
+    expect(await screen.findByRole('tooltip')).not.toHaveTextContent('cannot reach the server');
+  });
+
   it("is not offline when Rahdar answered one view's request with a problem, and says part of the page failed", async () => {
     const problem = new ApiError(503, { type: 'https://rahdar.dev/problems/unavailable', title: 'Unavailable' });
     harness(

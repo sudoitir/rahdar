@@ -117,7 +117,7 @@ function seconds(n: number): string {
  * when the network fails (its message differs by browser). Any other `TypeError`, such as a render
  * crash, is the console's own bug, not the network.
  */
-function isNetworkFailure(error: unknown, status: number | undefined): boolean {
+export function isNetworkFailure(error: unknown, status?: number): boolean {
   if (status === 0) return true;
   return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
 }

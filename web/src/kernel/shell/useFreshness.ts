@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '../api/request.ts';
+import { isNetworkFailure } from '../../ui/errorReading.tsx';
 
 /** What the header can say about the data on the screen right now (ADR-0052). */
 export interface Freshness {
@@ -38,7 +39,8 @@ const GATEWAY: ReadonlySet<number> = new Set([502, 503, 504]);
  */
 export function serverUnanswered(error: unknown): boolean {
   if (error instanceof ApiError) return GATEWAY.has(error.status) && typeof error.problem.type !== 'string';
-  return error instanceof TypeError || error instanceof SyntaxError;
+  // Only the TypeError fetch throws when nothing answers: a TypeError from the view's own code is a bug, not the server.
+  return isNetworkFailure(error) || error instanceof SyntaxError;
 }
 
 const EMPTY: Freshness = { lastUpdatedAt: null, isFetching: false, failing: 0, unreachable: false, observed: 0 };
