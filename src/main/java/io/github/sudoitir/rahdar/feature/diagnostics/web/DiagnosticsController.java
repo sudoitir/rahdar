@@ -17,7 +17,7 @@ import io.github.sudoitir.rahdar.feature.diagnostics.web.DiagnosticsViews.Summar
 import io.github.sudoitir.rahdar.kernel.core.Branding;
 import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
-import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -39,7 +39,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -70,6 +69,7 @@ public class DiagnosticsController {
     private final ConsoleErrorLog consoleLog;
     private final ConsoleStacks stacks;
     private final JsonMapper json;
+    private final ActorResolver actors;
 
     @GetMapping("/diagnostics/summary")
     public SummaryView summary() {
@@ -81,9 +81,9 @@ public class DiagnosticsController {
      * counts every request, then the size is bounded while reading, so a flood of bad bodies is bounded too.
      */
     @PostMapping(value = "/diagnostics/console-errors", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Object> consoleError(
-            HttpServletRequest request, @AuthenticationPrincipal RahdarPrincipal principal) throws IOException {
-        String user = principal == null ? "unknown" : String.valueOf(principal.userId());
+    public ResponseEntity<Object> consoleError(HttpServletRequest request) throws IOException {
+        UUID userId = actors.resolve().userId();
+        String user = userId == null ? "unknown" : userId.toString();
         HttpSession session = request.getSession(false);
         Optional<Refusal> refusal = limiter.admit(session != null ? "s:" + session.getId() : "u:" + user);
         if (refusal.isPresent()) {

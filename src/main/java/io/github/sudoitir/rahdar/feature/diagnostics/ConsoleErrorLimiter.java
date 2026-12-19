@@ -6,7 +6,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -73,8 +72,7 @@ public class ConsoleErrorLimiter {
         return Optional.of(new Refusal(scope, left));
     }
 
-    /** At the start of each minute, one line for the reports refused in the last one. */
-    @Scheduled(cron = "0 * * * * *")
+    /** At the start of each minute, one line for the reports refused in the last one (run by {@link DiagnosticsJobs}). */
     void summarise() {
         int count = dropped.getAndSet(0);
         if (count > 0) {
