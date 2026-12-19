@@ -25,6 +25,7 @@ import { NavScroll } from './NavScroll.tsx';
 import { NavToggle } from './NavToggle.tsx';
 import { UserMenu } from './UserMenu.tsx';
 import { useNavCollapsed } from './useNavCollapsed.ts';
+import { ActionHostProvider } from '../actions/ActionHost.tsx';
 import { useCurrentView } from '../nav/currentView.ts';
 import { useEstateView } from '../nav/estateNav.ts';
 import { useEstateStream } from '../stream/useEstateStream.ts';
@@ -273,7 +274,10 @@ export function RootLayout() {
         <BreakGlassBanner />
         {/* The trail is drawn by the page's own header, above its h1. */}
         <PageTrail value={<Breadcrumb />}>
-          <Outlet />
+          {/* Row actions open their dialogs here on the estate's pages; a cluster's layout hosts its own. */}
+          <ActionHostProvider>
+            <Outlet />
+          </ActionHostProvider>
         </PageTrail>
       </AppShell.Main>
 

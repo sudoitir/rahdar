@@ -27,16 +27,23 @@ function makeClient() {
   });
 }
 
-function Providers({ children, client }: { children: ReactNode; client?: QueryClient }) {
+function AppProviders({ children, client }: { children: ReactNode; client?: QueryClient }) {
   const [own] = useState(makeClient);
   return (
     <MantineProvider theme={testTheme} defaultColorScheme="dark">
       <QueryClientProvider client={client ?? own}>
-        <FeatureProvider features={FEATURES}>
-          <ActionHostProvider>{children}</ActionHostProvider>
-        </FeatureProvider>
+        <FeatureProvider features={FEATURES}>{children}</FeatureProvider>
       </QueryClientProvider>
     </MantineProvider>
+  );
+}
+
+/** A component rendered alone gets the action host its layout would give it. */
+function Providers({ children, client }: { children: ReactNode; client?: QueryClient }) {
+  return (
+    <AppProviders client={client}>
+      <ActionHostProvider>{children}</ActionHostProvider>
+    </AppProviders>
   );
 }
 
@@ -53,10 +60,11 @@ export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
 /**
  * The whole application at `path`: the composed route tree of `features`, with the shell, over an
  * in-memory history. For what only the real router shows — which view an address reaches, a
- * redirect, a disabled feature's deep link — where a mocked router would assert the mock.
+ * redirect, a disabled feature's deep link — where a mocked router would assert the mock. It adds no
+ * action host: the app's own layouts must provide one, as they do in production.
  */
 export function renderAppAt(path: string, features: RahdarFeature[] = FEATURES) {
   const router = createAppRouter(makeClient(), features, createMemoryHistory({ initialEntries: [path] }));
-  const result = render(<RouterProvider router={router} />, { wrapper: Providers });
+  const result = render(<RouterProvider router={router} />, { wrapper: AppProviders });
   return { ...result, router };
 }
