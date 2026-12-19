@@ -31,6 +31,7 @@ import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
 import { TOPOLOGY_FIXTURE_ROUTES, TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
+import { SHELL_ROUTES } from './shell.ts';
 
 export interface DataCall {
   path: string;
@@ -189,6 +190,8 @@ const heldList = (path: string): DataCall => ({ path, empty: { items: [], next: 
 export const ROUTES: RouteSpec[] = [
   // The design system's own page, one capture per shared part and state; it makes no API call (ADR-0249).
   ...designSystemRoutes(),
+  // The shell's header, sidebar, freshness, palette, missing pages and signed-out screens (ADR-0270)
+  ...SHELL_ROUTES,
   // The shell
   {
     area: 'shell',
