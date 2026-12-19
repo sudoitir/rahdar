@@ -3700,6 +3700,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/metrics": {
         parameters: {
             query?: never;
@@ -11055,6 +11071,177 @@ export interface components {
             messagesSent: number;
             /** @description The actions of the catalogue that apply to this row and that the caller holds on it, such as subscription:purge. The console gates its controls from this. */
             allowedActions: string[];
+        };
+        ClusterOverviewView: {
+            /** Format: uuid */
+            clusterId: string;
+            system: components["schemas"]["SystemView"];
+            /**
+             * Format: date-time
+             * @description When this response was assembled.
+             */
+            asOf: string;
+            /** @description True when a source could not be read in time. */
+            partial: boolean;
+            /** @description What could not be read, in words; at most ten. */
+            partialReasons: string[];
+            health: components["schemas"]["OverviewHealth"];
+            attention: components["schemas"]["OverviewAttention"];
+            figures: components["schemas"]["OverviewFigures"];
+            activity: components["schemas"]["OverviewActivity"];
+            nodes: components["schemas"]["OverviewNodes"];
+        };
+        NodeAnswers: {
+            /** Format: int32 */
+            answered: number;
+            /** Format: int32 */
+            total: number;
+        };
+        OverviewAction: {
+            /** @enum {string} */
+            key: "CONNECTION_SETTINGS" | "TOPOLOGY";
+            label: string;
+            /** @description Relative to the cluster. */
+            path: string;
+        };
+        OverviewActivity: {
+            /** @enum {string} */
+            state: "OK" | "PARTIAL" | "WITHHELD" | "UNAVAILABLE";
+            /** @description Newest first; at most ten. */
+            items: components["schemas"]["OverviewActivityItem"][];
+            sources: components["schemas"]["OverviewSourceStatus"][];
+        };
+        OverviewActivityItem: {
+            id: string;
+            source: string;
+            /** @enum {string} */
+            kind: "CHANGE" | "ALERT_FIRED" | "ALERT_RESOLVED" | "BROKER_EVENT";
+            /** Format: date-time */
+            at: string;
+            words: string;
+            actor?: string | null;
+            /** @enum {string|null} */
+            outcome?: "SUCCEEDED" | "FAILED" | "PARTIAL" | "PENDING" | null;
+            path?: string | null;
+        };
+        OverviewAttention: {
+            /** @enum {string} */
+            state: "OK" | "PARTIAL" | "WITHHELD" | "UNAVAILABLE";
+            /** @description Most severe first, then oldest first; at most 20. */
+            items: components["schemas"]["OverviewAttentionItem"][];
+            /**
+             * Format: int32
+             * @description How many more than items holds.
+             */
+            truncated: number;
+            sources: components["schemas"]["OverviewSourceStatus"][];
+        };
+        OverviewAttentionItem: {
+            id: string;
+            source: string;
+            sourceLabel: string;
+            /** @enum {string} */
+            severity: "CRITICAL" | "WARNING" | "INFO";
+            subject: string;
+            words: string;
+            /** Format: date-time */
+            since?: string | null;
+            /** @enum {string|null} */
+            sinceKind?: "EXACT" | "FIRST_SEEN" | null;
+            /** @description Relative to the cluster; may carry a query. */
+            path?: string | null;
+        };
+        OverviewFigure: {
+            key: string;
+            label: string;
+            /** Format: double */
+            value?: number | null;
+            /**
+             * Format: double
+             * @description The denominator, for the nodes figure only.
+             */
+            of?: number | null;
+            /** @enum {string} */
+            unit: "COUNT" | "MESSAGES" | "PER_SECOND" | "BYTES" | "RATIO" | "SECONDS" | "RECORDS";
+            /** @enum {string} */
+            accuracy: "EXACT" | "ESTIMATE" | "NOT_REPORTED" | "WITHHELD" | "UNAVAILABLE";
+            /** @description True when the value is a floor, such as at least 2,000. */
+            atLeast: boolean;
+            /** @enum {string} */
+            tone: "OK" | "WARN" | "DANGER" | "UNKNOWN";
+            /** @description Why the figure is an estimate or missing; set unless EXACT. */
+            reason?: string | null;
+            path?: string | null;
+        };
+        OverviewFigures: {
+            /** @enum {string} */
+            state: "OK" | "PARTIAL" | "WITHHELD" | "UNAVAILABLE";
+            /** @description Always the same seven keys, in this order. */
+            shared: components["schemas"]["OverviewFigure"][];
+            /** @description The system's own figures, at most eight. */
+            system: components["schemas"]["OverviewFigure"][];
+            rate: components["schemas"]["Rate"];
+        };
+        OverviewHealth: {
+            /** @enum {string} */
+            verdict: "HEALTHY" | "DEGRADED" | "CRITICAL" | "UNKNOWN" | "UNREACHABLE" | "NOT_CONTACTED";
+            /** @enum {string} */
+            level: "OK" | "DEGRADED" | "CRITICAL" | "UNKNOWN";
+            /** @enum {string} */
+            reachability: "NEVER_CONTACTED" | "UNREACHABLE" | "PARTIAL" | "REACHABLE";
+            nodes: components["schemas"]["NodeAnswers"];
+            /** @description Most severe first; at most five. */
+            notes: string[];
+            /**
+             * Format: int32
+             * @description How many more notes there were.
+             */
+            notesTruncated: number;
+            /** Format: date-time */
+            since?: string | null;
+            /**
+             * @description Null exactly when since is null.
+             * @enum {string|null}
+             */
+            sinceKind?: "EXACT" | "FIRST_SEEN" | null;
+            /**
+             * Format: date-time
+             * @description When a node last answered.
+             */
+            lastSeenAt?: string | null;
+            freshness?: components["schemas"]["Freshness"] | null;
+            action?: components["schemas"]["OverviewAction"] | null;
+            credentialRejections: components["schemas"]["CredentialRejectionView"][];
+        };
+        OverviewNode: {
+            id: string;
+            name: string;
+            role: string;
+            /** @enum {string} */
+            tone: "OK" | "WARN" | "DANGER" | "UNKNOWN";
+            state: string;
+            /** @description Null: the node does not report it. */
+            version?: string | null;
+            versionReason?: string | null;
+            answered?: boolean | null;
+        };
+        OverviewNodes: {
+            /** @enum {string} */
+            state: "OK" | "PARTIAL" | "WITHHELD" | "UNAVAILABLE";
+            /** @description Why the list is missing or short. */
+            reason?: string | null;
+            /** @description Worst first; at most 50. */
+            items: components["schemas"]["OverviewNode"][];
+            /** Format: int32 */
+            truncated: number;
+        };
+        OverviewSourceStatus: {
+            id: string;
+            label: string;
+            /** @enum {string} */
+            state: "OK" | "WITHHELD" | "UNAVAILABLE";
+            reason?: string | null;
+            permission?: string | null;
         };
         MetricNodeSeries: {
             nodeId: string;
@@ -30522,6 +30709,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PagedViewProducerView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClusterOverviewView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

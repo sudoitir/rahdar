@@ -1,0 +1,28 @@
+/* The chart fills its slot's free width at a fixed height, so a refresh moves nothing. The stroke keeps its width
+   however the slot stretches the drawing. */
+.line {
+  display: block;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 1.25rem;
+  overflow: visible;
+}
+
+.stroke,
+.dot {
+  fill: none;
+  stroke: var(--as-chart-1);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.stroke {
+  stroke-width: 1.5;
+}
+
+/* A sample alone between two gaps: a round cap on a zero-length run, a little wider than the line so it reads. */
+.dot {
+  stroke-width: 3;
+}

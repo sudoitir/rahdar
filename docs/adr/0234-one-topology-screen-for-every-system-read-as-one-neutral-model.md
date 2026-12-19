@@ -4,6 +4,7 @@
 - **Date**: 2026-12-01
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: ADR-0233
+- **Amended by**: [ADR-0272](0272-a-cluster-opens-on-one-overview-assembled-from-neutral-sources.md) (a cluster opens on its Overview, not on Topology)
 
 ## Context
 

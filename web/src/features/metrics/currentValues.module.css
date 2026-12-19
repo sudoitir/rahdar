@@ -1,0 +1,5 @@
+.movement {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}

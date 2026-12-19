@@ -41,6 +41,7 @@ export const server = setupServer(
         splitBrain: 'NONE',
         replicationBehind: false,
         notes: [],
+        credentialRejections: [],
       },
       system: { id: 'artemis', name: 'Artemis' },
       kinds: ARTEMIS_KINDS,

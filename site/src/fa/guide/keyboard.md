@@ -22,6 +22,7 @@ description: "بدون ماوس بین صفحه‌ها جابه‌جا شوید�
 
 | حرف | صفحه | حرف | صفحه |
 |---|---|---|---|
+| g | Overview | | |
 | t | Topology | a | Destinations |
 | f | Flow | c | Consumers |
 | h | Consumer health | n | Connections |

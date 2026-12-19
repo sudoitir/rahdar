@@ -24,6 +24,8 @@ import io.github.sudoitir.rahdar.feature.messages.MessagesFeature;
 import io.github.sudoitir.rahdar.feature.messages.MessagesModule;
 import io.github.sudoitir.rahdar.feature.metrics.MetricsFeature;
 import io.github.sudoitir.rahdar.feature.metrics.MetricsModule;
+import io.github.sudoitir.rahdar.feature.overview.OverviewFeature;
+import io.github.sudoitir.rahdar.feature.overview.OverviewModule;
 import io.github.sudoitir.rahdar.feature.plugins.PluginsFeature;
 import io.github.sudoitir.rahdar.feature.plugins.PluginsModule;
 import io.github.sudoitir.rahdar.feature.resources.ResourcesFeature;
@@ -83,6 +85,7 @@ import org.springframework.context.annotation.Import;
     FlowFeature.class,
     TriageFeature.class,
     EstateFeature.class,
+    OverviewFeature.class,
     BulkFeature.class,
     TransferFeature.class,
     SetupReviewFeature.class,
@@ -126,6 +129,7 @@ public class RahdarFeatures {
                 FlowModule.DESCRIPTOR,
                 TriageModule.DESCRIPTOR,
                 EstateModule.DESCRIPTOR,
+                OverviewModule.DESCRIPTOR,
                 BulkModule.DESCRIPTOR,
                 TransferModule.DESCRIPTOR,
                 SetupReviewModule.DESCRIPTOR,

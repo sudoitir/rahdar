@@ -47,7 +47,7 @@ RabbitMQ cluster is registered once, by the cluster name its nodes report.
 
 ## Topology
 
-**Observe → Topology** is the landing view. The cluster's nodes are one group; each tile states whether the node is
+**Observe → Topology** draws the cluster. Its nodes are one group; each tile states whether the node is
 running, and shows its memory, disk, file descriptors and uptime when the broker reports them. A figure the
 broker does not report says **Not reported**, never 0. A **memory or disk alarm** is the node's state, because it
 blocks every publisher in the cluster. A **network partition** is a broken link, in danger, between the two nodes

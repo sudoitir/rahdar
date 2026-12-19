@@ -133,7 +133,9 @@ describe('Setup review', () => {
       within(card).getByRole('button', { name: 'Copy the broker.xml fix for HA_SINGLE_PAIR_QUORUM' }),
     ).toBeInTheDocument();
     expect(within(card).getByText(/Note: network-check-list/)).toBeInTheDocument();
-    expect(screen.getByText('Open: 1 critical, 0 warnings, 1 info.')).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Review' });
+    expect(within(summary).getByText('1 critical, 1 info open')).toBeInTheDocument();
+    expect(within(summary).getByText(/reviewed .* · 2 of 2 nodes read · 22 rules checked/)).toBeInTheDocument();
     const info = screen.getByRole('article', { name: /No expiry address/ });
     expect(within(info).getByRole('link', { name: 'Apply it in Broker configuration' })).toHaveAttribute(
       'href',

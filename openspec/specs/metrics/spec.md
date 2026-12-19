@@ -224,7 +224,8 @@ page.
 
 The system SHALL present, above the charts, the current value of each metric the view
 covers, together with how it moved across the displayed window. Values SHALL be rendered
-with tabular figures and SHALL carry their unit.
+with tabular figures and SHALL carry their unit. The current values SHALL be presented
+through the same figure band the cluster's Overview uses, so a figure reads the same on both.
 
 The data behind the displayed window SHALL additionally be available as a table, so that
 the view is usable without reading a rendered plot.
@@ -245,6 +246,11 @@ the view is usable without reading a rendered plot.
 - **WHEN** an operator chooses the tabular presentation of a metric view
 - **THEN** the buckets of the displayed window are presented as rows with their
   timestamps and values
+
+#### Scenario: Movement is in words, not colour
+
+- **WHEN** the depth rose across the displayed window
+- **THEN** its figure says "up" and by how much, with an arrow and no colour
 
 ### Requirement: A metric view can be scoped to a single queue from its address
 

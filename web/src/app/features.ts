@@ -16,6 +16,7 @@ import { lifecycleFeature } from '../features/lifecycle/feature.ts';
 import { pluginsFeature } from '../features/plugins/feature.ts';
 import { messagesFeature } from '../features/messages/feature.ts';
 import { metricsFeature } from '../features/metrics/feature.ts';
+import { overviewFeature } from '../features/overview/feature.ts';
 import { rabbitmqFeature } from '../features/rabbitmq/feature.ts';
 import { activemqFeature } from '../features/activemq/feature.ts';
 import { resourcesFeature } from '../features/resources/feature.ts';
@@ -37,6 +38,7 @@ import type { RahdarFeature } from '../kernel/feature.ts';
 export const FEATURES: RahdarFeature[] = [
   clustersFeature,
   estateFeature,
+  overviewFeature,
   metricsFeature,
   alertingFeature,
   flowFeature,

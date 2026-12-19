@@ -23,6 +23,7 @@ The **g** letters:
 
 | Letter | View | Letter | View |
 |---|---|---|---|
+| g | Overview | | |
 | t | Topology | a | Destinations |
 | f | Flow | c | Consumers |
 | h | Consumer health | n | Connections |

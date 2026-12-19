@@ -103,6 +103,8 @@ describe('ShortcutsHelp', () => {
     expect(within(popover).getByRole('heading', { level: 3, name: 'Everywhere' })).toBeInTheDocument();
     const observe = await within(popover).findByRole('region', { name: 'This cluster · Observe' });
     expect(within(observe).getByText('Go to Topology').nextElementSibling).toHaveTextContent('gt');
+    // The cluster's own address, with the letter that reads as going to its top.
+    expect(within(observe).getByText('Go to Overview').nextElementSibling).toHaveTextContent('gg');
     const resources = within(popover).getByRole('region', { name: 'This cluster · Resources' });
     expect(within(resources).getByText('Go to Destinations')).toBeInTheDocument();
     // A Kafka cluster has no Connections: its letter is not offered here.

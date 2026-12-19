@@ -4,6 +4,7 @@ import { useLocation } from '@tanstack/react-router';
 import type { NavContribution, RahdarFeature } from '../feature.ts';
 import { useFeatures } from '../features.ts';
 import { NAV_GROUPS } from './groups.ts';
+import { clusterViewPath } from './viewPath.ts';
 
 export interface CurrentView {
   clusterId: string;
@@ -61,5 +62,5 @@ export function sameViewOn(
   const item = view?.item;
   const state = item?.feature ? features?.[item.feature] : undefined;
   if (!item || state === 'UNAVAILABLE' || state === 'NOT_APPLICABLE') return `/clusters/${clusterId}`;
-  return `/clusters/${clusterId}/${item.path}`;
+  return clusterViewPath(clusterId, item.path);
 }

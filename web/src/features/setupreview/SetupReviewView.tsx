@@ -3,15 +3,16 @@ import { Button, Chip, Group, Switch, Text } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { absoluteLabel, elapsedLabel, useServerNow } from '../../kernel/time/time.ts';
+import { clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
+import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
+import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
@@ -79,32 +80,36 @@ function UnreviewedNodes({ review: v, unreviewed }: Readonly<{ review: Review; u
   );
 }
 
-function openSummary(v: Review): string {
-  if (v.open.critical + v.open.warning + v.open.info === 0) return 'No open findings.';
-  return `Open: ${plural(v.open.critical, 'critical')}, ${plural(v.open.warning, 'warning')}, ${v.open.info} info.`;
+/** The verdict of the review in words: the open findings by severity, never a claim the cluster is sound. */
+function verdictWords(v: Review): string {
+  const parts = [
+    v.open.critical > 0 ? `${v.open.critical} critical` : null,
+    v.open.warning > 0 ? plural(v.open.warning, 'warning') : null,
+    v.open.info > 0 ? `${v.open.info} info` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length === 0 ? 'No open findings' : `${parts.join(', ')} open`;
 }
 
 /** What the review covered and when, so "nothing found" is read against how much was looked at. */
-function Coverage({ review: v, now }: Readonly<{ review: Review; now: number }>) {
-  const items: DescriptionItem[] = [
-    {
-      term: 'Reviewed',
-      value: `${elapsedLabel(now - Date.parse(v.reviewedAt ?? ''))} ago`,
-      hint: absoluteLabel(v.reviewedAt),
-    },
-    { term: 'Nodes read', value: `${v.nodesReviewed} of ${plural(v.nodesTotal, 'node')}` },
-    { term: 'Rules checked', value: String(v.rulesInCatalogue) },
-    {
-      term: 'Findings',
-      value: openSummary(v),
-      hint: v.accepted > 0 ? `${plural(v.accepted, 'finding')} accepted as a known risk.` : undefined,
-    },
-  ];
+function ReviewSummary({ review: v }: Readonly<{ review: Review }>) {
+  const tone = v.open.critical > 0 ? 'danger' : v.open.warning > 0 ? 'warning' : 'neutral';
+  const notes = [
+    v.notice,
+    v.clusterEvaluated ? null : 'Cluster-wide rules were not evaluated, because a live node did not answer.',
+    v.accepted > 0 ? `${plural(v.accepted, 'finding')} accepted as a known risk.` : null,
+  ].filter((note): note is string => Boolean(note));
   return (
-    <>
-      <DescriptionList label="Review coverage" columns={2} items={items} />
-      {v.notice ? <Text size="sm">{v.notice}</Text> : null}
-    </>
+    <HealthSummary
+      title="Review"
+      verdict={verdictWords(v)}
+      tone={tone}
+      facts={[
+        `reviewed ${clockLabel(v.reviewedAt)}`,
+        `${v.nodesReviewed} of ${plural(v.nodesTotal, 'node')} read`,
+        `${v.rulesInCatalogue} rules checked`,
+      ]}
+      notes={notes}
+    />
   );
 }
 
@@ -125,7 +130,6 @@ export function SetupReviewView() {
   useDisplayZone();
   const review = useSetupReview(clusterId);
   const run = useRunSetupReview(clusterId);
-  const now = useServerNow(15_000);
   const { can, loading: grantsLoading } = useCan();
   const canAccept = grantsLoading || can('alert:write', clusterId);
   const [accepting, setAccepting] = useState<SetupFindingView | null>(null);
@@ -216,7 +220,7 @@ export function SetupReviewView() {
     <Page>
       {header}
 
-      <Coverage review={v} now={now} />
+      <ReviewSummary review={v} />
 
       {unreviewed.length > 0 ? <UnreviewedNodes review={v} unreviewed={unreviewed} /> : null}
 
