@@ -110,7 +110,7 @@ Its text names no consumer.
 - [x] C.5 Scope bar and Add filter (2.3, 2.8): new `ScopeBar.tsx`, `AddFilterPopover.tsx` and CSS modules. Verify:
   new `ScopeBar.test.tsx` (labels per state; disabled cluster with reason; CUSTOM notice; time zone toggle stored;
   preset writes the clause) and `AddFilterPopover.test.tsx`
-- [ ] C.6 Editor (2.4): `QueryEditor.tsx` (lint from plan marks, completion source, fold, Escape order, Tab escape,
+- [x] C.6 Editor (2.4): `QueryEditor.tsx` (lint from plan marks, completion source, fold, Escape order, Tab escape,
   aria-live); new `completion.ts`. Verify: new `completion.test.ts` (context per position; sampled note row; masked
   values shown as returned) and `QueryEditor.markup.browser.test.tsx` (fold keeps edits; Escape then Tab leaves)
 - [x] C.7 Action line (2.4): new `ActionLine.tsx` (cost slot states, Copy link, Save, Run/Tail/Stop). Verify: new

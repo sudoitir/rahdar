@@ -7,7 +7,7 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import type { SqlPlanView } from './api.ts';
 import type { CostVerdict } from './costVerdict.ts';
 import { ExplainStrip } from './ExplainStrip.tsx';
-import { QueryEditor, type QueryError } from './QueryEditor.tsx';
+import { LegacyQueryEditor, type QueryError } from './LegacyQueryEditor.tsx';
 import classes from './SqlConsoleView.module.css';
 
 /** How many subscription names the editor's completion is offered. Enough to cover a cluster. */
@@ -127,7 +127,7 @@ export function QueryPane({
 }>) {
   return (
     <section className={classes.region} aria-label="Query and cost" tabIndex={0}>
-      <QueryEditor
+      <LegacyQueryEditor
         value={text}
         onChange={onText}
         onRun={onRun}

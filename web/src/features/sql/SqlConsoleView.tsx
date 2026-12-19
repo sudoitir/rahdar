@@ -19,7 +19,7 @@ import { useSqlPlan, type SqlRowView } from './api.ts';
 import { costVerdict } from './costVerdict.ts';
 import { HistoryMenu } from './HistoryMenu.tsx';
 import { clearHistory } from './queryHistory.ts';
-import type { QueryError } from './QueryEditor.tsx';
+import type { QueryError } from './LegacyQueryEditor.tsx';
 import { QUEUE_COMPLETION_LIMIT, QueryPane, QueryToolbar } from './QueryPane.tsx';
 import { ResultPane } from './ResultPane.tsx';
 import { SyntaxHelp } from './SyntaxHelp.tsx';
