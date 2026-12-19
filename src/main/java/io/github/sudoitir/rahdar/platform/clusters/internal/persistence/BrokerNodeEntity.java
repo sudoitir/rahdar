@@ -179,9 +179,17 @@ public class BrokerNodeEntity implements ClusterNode {
 
     @Override
     public ManagementUrlSource getUrlSource() {
-        return endpoint(Plane.MANAGEMENT)
-                .map(e -> ManagementUrlSource.valueOf(e.getSource().name()))
-                .orElse(null);
+        return endpoint(Plane.MANAGEMENT).map(e -> urlSource(e.getSource())).orElse(null);
+    }
+
+    /** Exhaustive, so a source added to one enum and not the other fails to compile instead of at run time. */
+    private static ManagementUrlSource urlSource(Source source) {
+        return switch (source) {
+            case SEED -> ManagementUrlSource.SEED;
+            case DERIVED -> ManagementUrlSource.DERIVED;
+            case DISCOVERED -> ManagementUrlSource.DISCOVERED;
+            case MANUAL -> ManagementUrlSource.MANUAL;
+        };
     }
 
     @Override

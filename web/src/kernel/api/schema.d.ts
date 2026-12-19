@@ -6175,7 +6175,7 @@ export interface components {
             nativeNodeId?: string | null;
             haRole: string;
             /** @enum {string|null} */
-            urlSource?: "SEED" | "DERIVED" | "MANUAL" | null;
+            urlSource?: "SEED" | "DERIVED" | "MANUAL" | "DISCOVERED" | null;
             /** @enum {string|null} */
             urlProblem?: "NO_PATTERN" | "UNREACHABLE" | "CREDENTIALS_REJECTED" | "WRONG_ENDPOINT" | "TLS_FAILED" | "OTHER_BROKER" | null;
             /** @enum {string} */
@@ -6467,7 +6467,7 @@ export interface components {
              * @description Where the management URL came from; null while there is none
              * @enum {string|null}
              */
-            urlSource?: "SEED" | "DERIVED" | "MANUAL" | null;
+            urlSource?: "SEED" | "DERIVED" | "MANUAL" | "DISCOVERED" | null;
             /**
              * @description Why the node has no management URL
              * @enum {string|null}

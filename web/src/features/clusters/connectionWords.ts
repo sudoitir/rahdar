@@ -1,6 +1,6 @@
 /** What Rahdar says about where a node's management URL came from, why it has none, and how each account fared. */
 
-export type UrlSource = 'SEED' | 'DERIVED' | 'MANUAL';
+export type UrlSource = 'SEED' | 'DERIVED' | 'MANUAL' | 'DISCOVERED';
 export type UrlProblem =
   'NO_PATTERN' | 'UNREACHABLE' | 'CREDENTIALS_REJECTED' | 'WRONG_ENDPOINT' | 'TLS_FAILED' | 'OTHER_BROKER';
 export type AccountResult = 'ACCEPTED' | 'REJECTED' | 'UNREACHABLE' | 'NOT_TRIED';
@@ -9,6 +9,7 @@ const SOURCE: Record<UrlSource, string> = {
   SEED: 'From the registered seed address',
   DERIVED: 'Derived from the management URL pattern',
   MANUAL: 'Management URL set by hand',
+  DISCOVERED: 'Reported by the broker',
 };
 
 const PROBLEM: Record<UrlProblem, string> = {

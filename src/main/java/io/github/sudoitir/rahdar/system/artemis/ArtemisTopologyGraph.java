@@ -690,6 +690,7 @@ public class ArtemisTopologyGraph implements TopologyGraphSource {
             case SEED -> "From the registered seed address";
             case DERIVED -> "Derived from the management URL pattern";
             case MANUAL -> "Management URL set by hand";
+            case DISCOVERED -> "Reported by the broker";
         };
     }
 

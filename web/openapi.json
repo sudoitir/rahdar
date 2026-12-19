@@ -42303,7 +42303,7 @@
           },
           "urlSource" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "SEED", "DERIVED", "MANUAL", null ]
+            "enum" : [ "SEED", "DERIVED", "MANUAL", "DISCOVERED", null ]
           },
           "urlProblem" : {
             "type" : [ "string", "null" ],
@@ -43061,7 +43061,7 @@
           "urlSource" : {
             "type" : [ "string", "null" ],
             "description" : "Where the management URL came from; null while there is none",
-            "enum" : [ "SEED", "DERIVED", "MANUAL", null ]
+            "enum" : [ "SEED", "DERIVED", "MANUAL", "DISCOVERED", null ]
           },
           "urlProblem" : {
             "type" : [ "string", "null" ],
