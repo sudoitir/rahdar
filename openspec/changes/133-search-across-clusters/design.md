@@ -153,7 +153,7 @@ could not be decoded carries `body.decoded = false` and `body.reason`.
 
 | Method and path | Request | Answer |
 | --- | --- | --- |
-| `POST /sql/queries/{queryId}/stop` | — | 204; the stream ends with `done` `status: 'STOPPED', bound: 'USER'`. 404 when the search is not the caller's |
+| `POST /sql/queries/{queryId}/stop` | — | 202 always: the request goes to the replica that holds the search over the bus, and the stream ends with `done` `status: 'STOPPED', bound: 'USER'`. It is the same answer when the search is not the caller's or has ended, so nothing is learned about another operator's searches |
 | `POST /sql/verify` | `{ clusterId, nodeId, subscription, messageId }` | `VerifyView` as today |
 | `GET /sql/catalogue` | — | `{ columns: { name, type, systems, pushdown, description }[], functions: { name, signature, description }[], keywords: string[], wildcards: { system, rule, example }[], examples: { title, query, systems }[] }` |
 | `POST /sql/fields` | `{ from: string, clusterIds: string[] \| null, kind: 'HEADER'\|'PROPERTY'\|'JSON_PATH'\|'VALUE', field: string \| null, prefix: string }` | `{ items: { label, detail, masked: boolean }[], sampled: number, clusters: number }`; at most 50 items |
