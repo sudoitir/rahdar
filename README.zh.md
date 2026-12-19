@@ -67,6 +67,8 @@ docker run -p 8080:8080 \
 
 | | |
 |---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="一个 Artemis 集群的概览，其中一个节点宕机：集群结论与待处理项显示为两个标记，需要关注的告警与配置审查发现，从 7 个节点中的 5 个读取并标为下限的关键数字，以及系统自身的数字。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="一个健康 Kafka 集群的概览，布局相同：没有需要关注的事项，Kafka 不报告的数字注明了原因，以及 Kafka 数字、近期变更与三个 broker。"></picture> |
+| 每个集群都从它的概览打开：健康状况、待处理项、关键数字、近期活动与节点。 | Kafka、RabbitMQ 与 ActiveMQ Classic 上是同一布局，系统不报告的数字会如实说明。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="“随时间变化”面板：最近 15 分钟每秒新增与确认的消息数以及积压，每张图都写明覆盖了几个集群、其余集群为何未计入。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="按系统分组的集群：需要关注的 Artemis 集群完整显示原因、节点、积压、在途消息、消费者、死信与告警，健康的 Kafka 与 RabbitMQ 集群以紧凑形式显示；下方是积压最多的订阅与停滞的订阅及其原因。"></picture> |
 | 所有集群的吞吐量与积压，并说明每张图覆盖了哪些集群。 | 按系统分组的集群，需要关注的在前，其后是积压最多的订阅与停滞的订阅。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="重置偏移量的预览：每个分区当前与新的偏移量、将跳过的记录数，以及写明分区数量的按住确认按钮。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="事务页面标出了一个挂起的事务，中止预览列出它将解除阻塞的分区，并说明生产者会被隔离（fenced）。"></picture> |

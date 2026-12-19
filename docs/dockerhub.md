@@ -42,6 +42,14 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 [![The Dashboard: a Needs attention table naming each cluster and its cause, tiles for clusters, nodes reachable, backlog marked as an estimate, messages in flight, consumers, dead letters and firing alerts, and the throughput and backlog charts below.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
 
+**Every cluster opens on its Overview: health, open items, key figures, recent activity and nodes.**
+
+[![The Overview of an Artemis cluster with one node down: the cluster's verdict and its open items as two markers, the alerts and setup-review findings that need attention, key figures read from 5 of 7 nodes and marked as floors, and the system's own figures.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)
+
+**The same layout on Kafka, RabbitMQ and ActiveMQ Classic, and what a system does not report says so.**
+
+[![The Overview of a healthy Kafka cluster in the same layout: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)
+
 **Throughput and backlog across every cluster, saying which clusters each covers.**
 
 [![The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)

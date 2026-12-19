@@ -6,6 +6,8 @@ description: "每个集群打开时的页面：健康状态、最先要处理的
 
 # 集群概览（Overview） {#cluster-overview}
 
+![一个 Artemis 集群的概览，其中一个节点宕机：集群结论与待处理项显示为两个标记，需要关注的告警与配置审查发现，从 7 个节点中的 5 个读取并标为下限的关键数字，以及系统自身的数字。](/img/readme/overview-light.webp)
+
 集群打开时显示它的 **Overview**，即 **Observe** 的第一项。在 Artemis、Kafka、RabbitMQ 和 ActiveMQ Classic
 上它的样子一致，从上到下回答五个问题：一切正常吗，我先处理什么，有多少消息在流动，刚刚发生了什么，是哪个节点。
 

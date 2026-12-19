@@ -6,6 +6,8 @@ description: "The page every cluster opens on: its health, what needs attention 
 
 # Cluster Overview
 
+![The Overview of an Artemis cluster with one node down: the cluster's verdict and its open items as two markers, the alerts and setup-review findings that need attention, key figures read from 5 of 7 nodes and marked as floors, and the system's own figures.](/img/readme/overview-light.webp)
+
 A cluster opens on its **Overview**, the first entry of **Observe**. It reads the same on Artemis, Kafka, RabbitMQ and
 ActiveMQ Classic, and answers five questions from top to bottom: is it all right, what needs me first, how much is
 moving, what just happened, and which node.

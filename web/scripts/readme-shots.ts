@@ -69,6 +69,11 @@ const SETS: Record<string, Shot[]> = {
       // The skeleton is not busy to `settle`: wait for the read's own time line.
       before: (page) => page.getByText('as of', { exact: false }).first().waitFor({ timeout: 30_000 }),
     },
+    {
+      id: 'overview-kafka',
+      route: 'overview-kafka',
+      before: (page) => page.getByText('as of', { exact: false }).first().waitFor({ timeout: 30_000 }),
+    },
     { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
     { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
