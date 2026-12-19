@@ -226,4 +226,25 @@ class FeatureLedgerTest {
         assertThat(one(def, artemis(Map.of(), List.of())).state()).isEqualTo(FeatureState.AVAILABLE);
         assertThat(one(def, kafka(Map.of(), List.of())).state()).isEqualTo(FeatureState.NOT_APPLICABLE);
     }
+
+    @Test
+    void aFeatureOfAnotherSystemNamesThatSystemInWordsNotByItsId() {
+        Facts kafka = new Facts(
+                "kafka",
+                "Apache Kafka",
+                true,
+                Set.of(),
+                Set.of(),
+                Set.of(),
+                Map.of(),
+                List.of(),
+                id -> "artemis".equals(id) ? "Apache ActiveMQ Artemis" : id);
+        ClusterFeatureDef def =
+                ClusterFeatureDef.write("x.y", "Do it", "g", new Requirement.MinVersion("artemis", "2.40.0"));
+
+        Entry e = one(def, kafka);
+
+        assertThat(e.state()).isEqualTo(FeatureState.NOT_APPLICABLE);
+        assertThat(e.reason()).isEqualTo("This belongs to Apache ActiveMQ Artemis. This cluster runs Apache Kafka.");
+    }
 }
