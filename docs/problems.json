@@ -991,6 +991,12 @@
     "statuses" : [ 429 ],
     "title" : "Too many searches are running"
   }, {
+    "description" : "The cursor to load the next rows was edited, was issued for another search or another user, or is not one this instance issued. Run the search again to get a new one.",
+    "module" : "feature.sql",
+    "slug" : "sql-cursor-invalid",
+    "statuses" : [ 400 ],
+    "title" : "The continuation cursor is not valid"
+  }, {
     "description" : "The caller already keeps as many saved searches as one operator may (rahdar.sql.max-saved-per-user). Delete one before saving another.",
     "module" : "feature.sql",
     "slug" : "sql-saved-limit",
