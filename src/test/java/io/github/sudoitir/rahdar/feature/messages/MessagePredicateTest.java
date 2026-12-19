@@ -374,4 +374,75 @@ class MessagePredicateTest {
         assertThat(predicate.matches(new Predicate.IsNull(col(Column.KEY), false), message("x"), keyless))
                 .isTrue();
     }
+
+    private static Predicate absent() {
+        return eq(new Term.PropertyTerm("missing"), new Literal.Str("x"));
+    }
+
+    @Test
+    void notOfAnUnknownComparisonIsStillUnknownSoTheRowIsNotSelected() {
+        assertThat(predicate.evaluate(absent(), message("x"), CONTEXT)).isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.matches(new Predicate.Not(absent()), message("x"), CONTEXT))
+                .isFalse();
+        assertThat(predicate.matches(
+                        new Predicate.Not(new Predicate.Or(List.of(absent(), absent()))), message("x"), CONTEXT))
+                .isFalse();
+    }
+
+    @Test
+    void unknownLosesToTheKnownThroughAndAndOr() {
+        Predicate yes = eq(new Term.PropertyTerm("tenant"), new Literal.Str("Acme"));
+        Predicate no = eq(new Term.PropertyTerm("tenant"), new Literal.Str("Other"));
+
+        assertThat(predicate.evaluate(new Predicate.And(List.of(no, absent())), message("x"), CONTEXT))
+                .isEqualTo(Truth.FALSE);
+        assertThat(predicate.evaluate(new Predicate.Or(List.of(yes, absent())), message("x"), CONTEXT))
+                .isEqualTo(Truth.TRUE);
+        assertThat(predicate.evaluate(new Predicate.Or(List.of(no, absent())), message("x"), CONTEXT))
+                .isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.matches(
+                        new Predicate.Not(new Predicate.And(List.of(no, absent()))), message("x"), CONTEXT))
+                .isTrue();
+    }
+
+    @Test
+    void anInThatCouldNotCompareAValueIsUnknownUnlessItHits() {
+        var in = new Predicate.In(
+                new Term.PropertyTerm("tenant"), List.of(new Literal.Num(1, true), new Literal.Str("Nope")), false);
+        var hit = new Predicate.In(
+                new Term.PropertyTerm("tenant"), List.of(new Literal.Num(1, true), new Literal.Str("Acme")), false);
+
+        assertThat(predicate.evaluate(in, message("x"), CONTEXT)).isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.evaluate(hit, message("x"), CONTEXT)).isEqualTo(Truth.TRUE);
+        assertThat(predicate.evaluate(new Predicate.In(hit.term(), hit.values(), true), message("x"), CONTEXT))
+                .isEqualTo(Truth.FALSE);
+    }
+
+    @Test
+    void betweenWithAnUncomparableBoundIsUnknown() {
+        var between =
+                new Predicate.Between(col(Column.PRIORITY), new Literal.Num(1, true), new Literal.Bool(true), false);
+
+        assertThat(predicate.evaluate(between, message("x"), CONTEXT)).isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.matches(
+                        new Predicate.Between(
+                                col(Column.PRIORITY), new Literal.Num(1, true), new Literal.Num(9, true), true),
+                        message("x"),
+                        CONTEXT))
+                .isFalse();
+    }
+
+    @Test
+    void clusterAndSystemAreReadFromTheContextAndAbsentWithoutOne() {
+        EvalContext inCluster = new EvalContext("o", "o", "n", NOW, null, null, "alpha", "kafka");
+
+        assertThat(predicate.matches(eq(col(Column.CLUSTER), new Literal.Str("alpha")), message("x"), inCluster))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.SYSTEM), new Literal.Str("artemis")), message("x"), inCluster))
+                .isFalse();
+        assertThat(predicate.matches(eq(col(Column.CLUSTER), new Literal.Str("alpha")), message("x"), CONTEXT))
+                .isFalse();
+        assertThat(predicate.matches(new Predicate.IsNull(col(Column.EXCHANGE), false), message("x"), CONTEXT))
+                .isTrue();
+    }
 }
