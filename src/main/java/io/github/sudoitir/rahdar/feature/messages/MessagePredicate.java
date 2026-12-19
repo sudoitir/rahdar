@@ -34,7 +34,20 @@ public class MessagePredicate {
      * read from, and the broker-time "now" a relative window resolves against.
      */
     public record EvalContext(
-            String subscription, String destination, String node, Instant now, String key, Integer partition) {
+            String subscription,
+            String destination,
+            String node,
+            Instant now,
+            String key,
+            Integer partition,
+            String cluster,
+            String system) {
+
+        /** A context for a log record that is read outside a search: it names no cluster. */
+        public EvalContext(
+                String subscription, String destination, String node, Instant now, String key, Integer partition) {
+            this(subscription, destination, node, now, key, partition, null, null);
+        }
 
         /** A context for a message that is not a log record: it has no key and no partition. */
         public EvalContext(String subscription, String destination, String node, Instant now) {
@@ -199,6 +212,10 @@ public class MessagePredicate {
             // An observation column has no meaning against a live broker; the planner
             // rejects the query before it gets here, so this is a backstop.
             case OBSERVED_AT, LAST_SEEN_AT, ORIGIN, ORIG_DESTINATION, SOURCE_MESSAGE_ID -> null;
+            case CLUSTER -> context.cluster();
+            case SYSTEM -> context.system();
+            // A system's own columns are filled in by that system's read; a row without one has no value.
+            case TIMESTAMP_TYPE, EXCHANGE, ROUTING_KEY -> null;
         };
     }
 

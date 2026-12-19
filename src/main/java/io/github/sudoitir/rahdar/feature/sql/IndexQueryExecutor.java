@@ -287,6 +287,12 @@ public class IndexQueryExecutor {
             case SOURCE_MESSAGE_ID -> "source_message_id";
             // The parser refuses these in a console query: they belong to a log's browse and follow.
             case KEY, PARTITION, OFFSET -> throw new IllegalStateException(column.sqlName() + " is not indexed");
+            // The planner resolves these over the cluster set; they never reach the index as text.
+            case CLUSTER, SYSTEM -> throw new IllegalStateException(column.sqlName() + " is resolved by the planner");
+            case TIMESTAMP_TYPE, EXCHANGE, ROUTING_KEY ->
+                throw new SqlSyntaxException(
+                        "'" + column.sqlName() + "' is a column of one system's messages; the index does not hold it.",
+                        column.sqlName());
         };
     }
 

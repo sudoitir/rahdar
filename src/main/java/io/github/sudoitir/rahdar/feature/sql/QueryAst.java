@@ -14,21 +14,66 @@ import java.util.List;
  * <p>Every {@link Term} here is a catalogue column, a named application property or
  * a JSON path into the body. There is no free-text term: by the time a query is a
  * {@code QueryAst} it has been checked against the whitelist.
+ *
+ * <p>{@code subscriptionPattern} is a wildcard pattern, or a regular expression when {@code patternKind} is
+ * {@link PatternKind#REGEX}. A {@link Statement#COUNT} query counts what it matched per {@code groupBy} key (an
+ * empty key counts them all) and returns no messages.
  */
 public record QueryAst(
         Source source,
         String subscriptionPattern,
+        PatternKind patternKind,
+        Statement statement,
         List<Column> projection,
         Predicate where,
+        List<Term> groupBy,
         List<Order> orderBy,
         Integer limit,
         String text) {
+
+    /** A query that returns messages and names its subscription by wildcard: the form before grouping existed. */
+    public QueryAst(
+            Source source,
+            String subscriptionPattern,
+            List<Column> projection,
+            Predicate where,
+            List<Order> orderBy,
+            Integer limit,
+            String text) {
+        this(
+                source,
+                subscriptionPattern,
+                PatternKind.WILDCARD,
+                Statement.MESSAGES,
+                projection,
+                where,
+                List.of(),
+                orderBy,
+                limit,
+                text);
+    }
+
+    public QueryAst {
+        groupBy = groupBy == null ? List.of() : List.copyOf(groupBy);
+    }
 
     /** Which backend answers. {@link #DEFAULT} lets the planner choose (ADR-0058 D3). */
     public enum Source {
         DEFAULT,
         BROKER,
         INDEX
+    }
+
+    /** How {@code FROM} names subscriptions: each system's wildcards, or {@code regex('…')}. */
+    public enum PatternKind {
+        WILDCARD,
+        REGEX
+    }
+
+    /** Whether the query returns messages or counts them. */
+    public enum Statement {
+        MESSAGES,
+        COUNT
     }
 
     public enum Direction {

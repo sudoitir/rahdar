@@ -98,6 +98,12 @@ public class QueryPlanner {
      * call is refused inside one. The reads of snapshots and nodes each carry their own.
      */
     public QueryPlan plan(UUID clusterId, QueryAst ast) {
+        // Parsed, but not yet read: a count or a regular expression must not run as the plain query it resembles.
+        if (ast.statement() == QueryAst.Statement.COUNT || ast.patternKind() == QueryAst.PatternKind.REGEX) {
+            throw new SqlSyntaxException(
+                    "COUNT(*) and regex() in FROM are not read by this planner yet.",
+                    ast.statement() == QueryAst.Statement.COUNT ? "COUNT" : "regex");
+        }
         if (ast.source() == Source.INDEX) {
             logs.requireIndexable(clusterId);
         }
