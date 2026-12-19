@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -303,8 +304,9 @@ class EstateQueryCoordinatorTest {
 
         verify(broker, times(1)).execute(any(), any(), any(), any(), anyInt(), any());
         assertThat(done.status()).isEqualTo(Status.STOPPED);
-        assertThat(events.finalOf(b.id()).state()).isEqualTo(ClusterState.NOT_SEARCHED);
-        assertThat(events.finalOf(c.id()).state()).isEqualTo(ClusterState.NOT_SEARCHED);
+        // Which cluster takes the first turn is the scheduler's choice, so only the count of the others is fixed.
+        assertThat(Stream.of(a, b, c).map(x -> events.finalOf(x.id()).state()))
+                .containsExactlyInAnyOrder(ClusterState.COMPLETE, ClusterState.NOT_SEARCHED, ClusterState.NOT_SEARCHED);
     }
 
     @Test
