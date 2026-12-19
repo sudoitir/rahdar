@@ -496,7 +496,7 @@ Its degraded and split-brain notices are not rendered on a page that shows `Heal
 
 ## Risks / Trade-offs
 
-- [The Overview takes one heavy topology read per paint] → the 5 s shared read serves Overview and Topology alike and across users; a counting fake in `ClusterOverviewServiceTest` asserts one source call for two Overviews and one Topology within 5 s.
+- [The Overview takes one heavy topology read per paint] → the 5 s shared read serves Overview and Topology alike and across users; `TopologyGraphServiceTest` counts the source reads of callers within 5 s with a fake, and the Overview reads through that service.
 - [Estate's `EstateOverviewService` is touched while 112 is planned] → one additive method; 112 has not started; the Dashboard's tests stay green.
 - [A source's thread outlives its budget] → its future is cancelled and its result dropped; sources never read a broker, so a stuck source holds only a virtual thread.
 - [A refresh every 15 s on many open tabs] → the digest and the topology read are shared caches; the Overview adds one audit query (indexed, limit 10) and three bounded store reads per request.
