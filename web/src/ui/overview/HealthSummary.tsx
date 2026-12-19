@@ -1,11 +1,11 @@
 import { IconClock } from '@tabler/icons-react';
 
-import { LoadingState } from '../LoadingState.tsx';
 import { Section } from '../Section.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
 import classes from './HealthSummary.module.css';
 import type { OverviewLink, OverviewTone } from './links.ts';
 import { OverviewAnchor } from './OverviewLink.tsx';
+import { Placeholder } from './Placeholder.tsx';
 
 export interface HealthSummaryProps {
   title?: string;
@@ -13,6 +13,11 @@ export interface HealthSummaryProps {
   /** The state in a word or two, such as "Degraded". */
   verdict: string;
   tone: OverviewTone;
+  /**
+   * What the attention list beside the card adds up to ("3 critical items need attention", from `attentionFact`), said
+   * first and in strong weight, so a verdict that reads as all-clear never sits above a list of critical items.
+   */
+  attention?: string | null;
   /** What the verdict rests on, already worded: "5 of 6 nodes answered", "degraded since 11:52 (first seen)". */
   facts: readonly string[];
   /** The reasons, at most five. */
@@ -36,6 +41,7 @@ export function HealthSummary({
   headingLevel = 2,
   verdict,
   tone,
+  attention,
   facts,
   notes,
   notesMore = 0,
@@ -47,7 +53,7 @@ export function HealthSummary({
     return (
       <div className={classes.frame}>
         <Section title={title} headingLevel={headingLevel} variant="card">
-          <LoadingState label="Loading the cluster's overview" blockSize="3.5rem" />
+          <Placeholder label="Loading the cluster's overview" lines={2} />
         </Section>
       </div>
     );
@@ -71,7 +77,14 @@ export function HealthSummary({
           <span aria-live="polite">
             <StatusBadge tone={tone}>{verdict}</StatusBadge>
           </span>
-          {facts.length > 0 ? <span>{facts.join(' · ')}</span> : null}
+          {/* One run of text, so a narrow card wraps it between words and never leaves a separator at a line's end. */}
+          {attention || facts.length > 0 ? (
+            <span>
+              {attention ? <strong className={classes.attention}>{attention}</strong> : null}
+              {attention && facts.length > 0 ? ' · ' : null}
+              {facts.join(' · ')}
+            </span>
+          ) : null}
         </div>
         {notes.length > 0 ? (
           <ul className={classes.notes} aria-label="Why">

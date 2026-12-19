@@ -94,4 +94,15 @@ describe('ActivityList', () => {
     expect(screen.getByRole('link', { name: 'All changes in Audit' })).toHaveAttribute('href', '/audit');
     expect(screen.getByRole('link', { name: 'All broker events' })).toHaveAttribute('href', '/events');
   });
+
+  it('says the list is incomplete, then why, instead of "No recent activity" when a source did not answer', () => {
+    renderWithProviders(
+      <ActivityList rows={[]} complete={false} notes={['Broker events could not be read.']} links={[]} />,
+    );
+    expect(screen.getByText('Recent activity is incomplete.')).toBeInTheDocument();
+    expect(screen.queryByText(/No recent activity/)).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Not included' })).getByText('Broker events could not be read.'),
+    ).toBeInTheDocument();
+  });
 });

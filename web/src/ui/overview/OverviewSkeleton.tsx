@@ -2,7 +2,7 @@ import { ActivityList } from './ActivityList.tsx';
 import { AttentionList } from './AttentionList.tsx';
 import { FigureBand, type Figure } from './FigureBand.tsx';
 import { HealthSummary } from './HealthSummary.tsx';
-import { LoadingState } from '../LoadingState.tsx';
+import { Placeholder } from './Placeholder.tsx';
 import { Section } from '../Section.tsx';
 import classes from './OverviewSkeleton.module.css';
 
@@ -17,7 +17,7 @@ const PLACEHOLDERS: readonly Figure[] = Array.from({ length: 7 }, (_, i) => ({
 
 /**
  * The Overview while it first loads: each region of the page at its final size, so nothing shifts when the figures
- * arrive. Each region's frame is a loading state that fades in after a short wait, never a bare spinner.
+ * arrive. Every region loads in one form, bars where its lines will be, never a spinner beside a placeholder.
  */
 export function OverviewSkeleton() {
   return (
@@ -30,7 +30,7 @@ export function OverviewSkeleton() {
       <div className={classes.columns}>
         <ActivityList rows={[]} notes={[]} links={[]} loading />
         <Section title="Nodes">
-          <LoadingState label="Loading the cluster's overview" blockSize="calc(var(--as-row-h) * 5)" />
+          <Placeholder label="Loading the cluster's overview" rows={5} />
         </Section>
       </div>
     </div>

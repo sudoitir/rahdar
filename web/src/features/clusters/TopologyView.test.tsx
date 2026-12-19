@@ -175,7 +175,8 @@ describe('TopologyView', () => {
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('button', { name: /^broker-3\s*Not reached\s*Broker/ })).toBeInTheDocument();
     const strip = screen.getByRole('region', { name: 'Health' });
-    expect(within(strip).getByText('5 of 6 nodes answered')).toBeInTheDocument();
+    // What the attention list adds up to comes first, then the count of nodes that answered.
+    expect(strip).toHaveTextContent(/1 critical and 2 warning items need attention · 5 of 6 nodes answered/);
     expect(within(strip).getByText('Critical')).toBeInTheDocument();
     expect(within(strip).queryByText('Healthy')).toBeNull();
     expect(within(screen.getByRole('region', { name: /figures$/ })).getByText('at least 3')).toBeInTheDocument();

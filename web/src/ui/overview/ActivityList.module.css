@@ -15,6 +15,7 @@
 }
 
 .row {
+  position: relative;
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
@@ -30,9 +31,36 @@
   border-block-end: 0;
 }
 
+/* A row with somewhere to go is one target: the sentence's link is stretched over the row. The pointer gets the hover
+   fill and the sentence's underline; the keyboard gets the focus ring round the row. A row with nowhere to go does
+   not answer the pointer. */
+.words > a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.words > a:focus-visible {
+  outline: none;
+}
+
+.row[data-link]:has(a:focus-visible) {
+  outline: var(--as-focus-ring);
+  outline-offset: calc(-1 * var(--as-border-w-strong));
+}
+
+.row[data-link]:has(a:focus-visible) .words > a {
+  text-decoration-line: underline;
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .row:hover {
+  .row[data-link]:hover {
     background: var(--as-row-hover);
+  }
+
+  .row[data-link]:hover .words > a {
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
   }
 }
 

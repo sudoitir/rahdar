@@ -68,4 +68,16 @@ describe('HealthSummary', () => {
     renderWithProviders(<HealthSummary {...base} title="Review" headingLevel={3} />);
     expect(screen.getByRole('heading', { level: 3, name: 'Review' })).toBeInTheDocument();
   });
+
+  it('says what the attention list adds up to before the facts, so a healthy verdict never reads as all-clear', () => {
+    renderWithProviders(
+      <HealthSummary {...base} verdict="Healthy" tone="neutral" attention="3 critical items need attention" />,
+    );
+    const region = screen.getByRole('region', { name: 'Health' });
+    const fact = within(region).getByText('3 critical items need attention');
+    expect(fact.tagName).toBe('STRONG');
+    expect(fact.parentElement).toHaveTextContent(
+      /^3 critical items need attention · 5 of 6 nodes answered · degraded since 11:52/,
+    );
+  });
 });

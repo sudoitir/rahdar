@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { VisuallyHidden } from '@mantine/core';
 
-import { LoadingState } from '../LoadingState.tsx';
 import { Section } from '../Section.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
 import classes from './ActivityList.module.css';
 import type { OverviewLink, OverviewTone } from './links.ts';
 import { OverviewAnchor } from './OverviewLink.tsx';
+import { Placeholder } from './Placeholder.tsx';
 
 export interface ActivityRow {
   id: string;
@@ -18,7 +18,7 @@ export interface ActivityRow {
   kind: string;
   words: string;
   actor?: string | null;
-  /** "Failed" (danger), "Partly done" (warning), "Succeeded" (neutral). */
+  /** "Failed" (danger), "Partly done" (warning), "Pending" (neutral); none for a success, which is the usual end. */
   outcome?: { words: string; tone: OverviewTone } | null;
   open?: OverviewLink | null;
 }
@@ -27,6 +27,8 @@ export interface ActivityListProps {
   title?: string;
   headingLevel?: 2 | 3;
   rows: readonly ActivityRow[];
+  /** Every source answered, so an empty list means nothing happened; otherwise the list says it is incomplete. */
+  complete?: boolean;
   /** What could not be included, one sentence each. */
   notes: readonly string[];
   /** Where the whole history is: "All changes in Audit", "All broker events". */
@@ -56,14 +58,15 @@ function useCut(ref: RefObject<HTMLElement | null>, text: string) {
 
 /**
  * One event on one line, in columns every row shares: when, what kind, the sentence (cut with an ellipsis, whole in its
- * title and to assistive technology), who, and how it ended. A failure or a partly done change takes a badge; a
- * success is only the word.
+ * title and to assistive technology), who, and how it ended when that is not plain success. A failure or a partly done
+ * change takes a badge. A row with somewhere to go is that link as a whole: the sentence is the one tab stop, and its
+ * target is stretched over the row.
  */
 function Row({ row }: Readonly<{ row: ActivityRow }>) {
   const ref = useRef<HTMLSpanElement>(null);
   const truncated = useCut(ref, row.words);
   return (
-    <li className={classes.row}>
+    <li className={classes.row} data-link={row.open ? true : undefined}>
       <span className={classes.at}>
         <span aria-hidden="true" title={row.atTitle}>
           {row.at}
@@ -72,7 +75,13 @@ function Row({ row }: Readonly<{ row: ActivityRow }>) {
       </span>
       <span className={classes.kind}>{row.kind}</span>
       <span ref={ref} className={classes.words} title={truncated ? row.words : undefined}>
-        {row.open ? <OverviewAnchor link={row.open}>{row.words}</OverviewAnchor> : row.words}
+        {row.open ? (
+          <OverviewAnchor link={row.open} quiet>
+            {row.words}
+          </OverviewAnchor>
+        ) : (
+          row.words
+        )}
       </span>
       <span className={classes.actor}>{row.actor ? `by ${row.actor}` : null}</span>
       <span className={classes.outcome}>
@@ -87,12 +96,14 @@ function Row({ row }: Readonly<{ row: ActivityRow }>) {
 
 /**
  * Recent events of a view, newest first, each a sentence with its time, kind and who did it. A failure or a partly done
- * change takes a badge; a success is only the word. An empty list says what would appear in it.
+ * change takes a badge; a success says nothing. An empty list says what would appear in it, and only when every source
+ * answered; otherwise it says the list is incomplete, then why, so a missing source never reads as a quiet cluster.
  */
 export function ActivityList({
   title = 'Recent activity',
   headingLevel = 2,
   rows,
+  complete = true,
   notes,
   links,
   loading = false,
@@ -100,7 +111,7 @@ export function ActivityList({
   if (loading) {
     return (
       <Section title={title} headingLevel={headingLevel}>
-        <LoadingState label="Loading the cluster's overview" blockSize="calc(var(--as-row-h) * 5)" />
+        <Placeholder label="Loading the cluster's overview" rows={5} />
       </Section>
     );
   }
@@ -116,7 +127,11 @@ export function ActivityList({
         </div>
       ) : (
         <p className={classes.empty}>
-          No recent activity. Console changes, alert firings and broker events on this cluster appear here.
+          {complete
+            ? 'No recent activity. Console changes, alert firings and broker events on this cluster appear here.'
+            : notes.length > 0
+              ? 'Recent activity is incomplete.'
+              : 'Recent activity is incomplete: not every source answered.'}
         </p>
       )}
       {notes.length > 0 ? (

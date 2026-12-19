@@ -18,6 +18,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.attention {
+  font-weight: var(--as-font-weight-strong);
+}
+
 .notes {
   display: flex;
   flex-direction: column;

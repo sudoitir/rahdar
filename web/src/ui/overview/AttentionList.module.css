@@ -1,17 +1,24 @@
-/* Rows of what needs the operator: one grid, so every column lines up. Only the badge carries tone. */
+/* Rows of what needs the operator: one grid whose tracks every row shares (a subgrid), so every column lines up, a row
+   with no time or no Open included. Only the badge carries tone. */
+
+.frame {
+  container-type: inline-size;
+}
 
 .list {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(9rem, 1.2fr) 6.5rem minmax(0, 2fr) 7.5rem max-content;
+  column-gap: var(--mantine-spacing-sm);
   margin: 0;
   padding: 0;
   list-style: none;
-  container-type: inline-size;
 }
 
 .row {
   display: grid;
-  grid-template-columns: 6.5rem minmax(9rem, 1.2fr) 6.5rem minmax(0, 2fr) 7.5rem auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  column-gap: var(--mantine-spacing-sm);
   min-block-size: var(--as-row-h);
   padding-block: var(--mantine-spacing-xxs);
   border-block-end: var(--as-border-w) solid var(--as-border);
@@ -21,8 +28,11 @@
 
 /* Too narrow for six columns: the words take a line of their own, so a row never scrolls the page sideways. */
 @container (max-width: 56rem) {
+  .list {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+
   .row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     row-gap: var(--mantine-spacing-xxs);
   }
 

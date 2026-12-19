@@ -1,6 +1,7 @@
 import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
 import type { ActivityRow } from '../../ui/overview/ActivityList.tsx';
 import type { AttentionRow } from '../../ui/overview/AttentionList.tsx';
+import { attentionFact } from '../../ui/overview/attentionFact.ts';
 import type { Figure } from '../../ui/overview/FigureBand.tsx';
 import type { HealthSummaryProps } from '../../ui/overview/HealthSummary.tsx';
 import type { OverviewLink, OverviewTone } from '../../ui/overview/links.ts';
@@ -38,8 +39,16 @@ export function clusterLink(clusterId: string, label: string, path: string): Ove
 
 const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? one : many);
 
-/** The health card's props: the verdict in words, the facts, the notes and the one next step. */
-export function healthProps(clusterId: string, health: OverviewHealth): HealthSummaryProps {
+/**
+ * The health card's props: the verdict in words, what the attention list adds up to, the facts, the notes and the one
+ * next step. The attention fact is said only of a list every source answered or that already holds items, so the card
+ * never claims a count it did not see.
+ */
+export function healthProps(
+  clusterId: string,
+  health: OverviewHealth,
+  attention?: { rows: readonly AttentionRow[]; more: number },
+): HealthSummaryProps {
   const verdict = VERDICT[health.verdict];
   const facts = [`${health.nodes.answered} of ${health.nodes.total} ${plural(health.nodes.total, 'node')} answered`];
   if (health.since && health.verdict !== 'HEALTHY') {
@@ -55,6 +64,7 @@ export function healthProps(clusterId: string, health: OverviewHealth): HealthSu
   return {
     verdict: verdict.words,
     tone: verdict.tone,
+    attention: attention ? attentionFact(attention.rows, attention.more) : null,
     facts,
     notes: health.notes,
     notesMore: health.notesTruncated > 0 ? health.notesTruncated : undefined,
@@ -202,7 +212,6 @@ const KIND = {
 } as const;
 
 const OUTCOME = {
-  SUCCEEDED: { words: 'Succeeded', tone: 'neutral' },
   FAILED: { words: 'Failed', tone: 'danger' },
   PARTIAL: { words: 'Partly done', tone: 'warning' },
   PENDING: { words: 'Pending', tone: 'neutral' },
@@ -216,7 +225,8 @@ export function activityRows(clusterId: string, items: readonly OverviewActivity
     kind: KIND[item.kind],
     words: item.words,
     actor: item.actor ?? null,
-    outcome: item.outcome ? OUTCOME[item.outcome] : null,
+    // Success is the usual end of a change: only another outcome is worth a word in the row.
+    outcome: item.outcome && item.outcome !== 'SUCCEEDED' ? OUTCOME[item.outcome] : null,
     open: item.path ? clusterLink(clusterId, 'Open', item.path) : null,
   }));
 }

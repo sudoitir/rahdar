@@ -41,16 +41,10 @@ const NODES_SHOWN = 10;
 /** The nodes: a table, or the sentence that says why there is none. A missing list is never an empty one. */
 function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
   const { clusterId, health, nodes } = overview;
-  const settings = clusterLink(clusterId, 'Check the connection settings', 'settings?tab=clusters-connection');
   let body;
   if (health.verdict === 'NOT_CONTACTED') {
     body = (
-      <EmptyState
-        kind="empty"
-        title="No nodes yet"
-        description="Nodes are discovered from the seed once it answers."
-        action={<OverviewAnchor link={settings} />}
-      />
+      <EmptyState kind="empty" title="No nodes yet" description="Nodes are discovered from the seed once it answers." />
     );
   } else if (health.verdict === 'UNREACHABLE' && nodes.items.length > 0) {
     body = (
@@ -63,8 +57,9 @@ function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
     );
   } else if (nodes.items.length === 0 && nodes.state !== 'OK') {
     body = (
-      <Notice tone={nodes.state === 'WITHHELD' ? 'neutral' : 'warning'} title="Nodes not shown">
+      <Notice tone="neutral" title="Nodes not shown">
         {nodes.reason ?? 'The nodes could not be read.'}
+        {nodes.state === 'WITHHELD' ? null : ' It is read again with the next refresh.'}
       </Notice>
     );
   } else {
@@ -106,26 +101,29 @@ function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
 function Loaded({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
   const { clusterId, attention, activity, system } = overview;
   const own = systemFigures(overview);
+  const shared = sharedFigures(overview);
+  const rows = attentionRows(clusterId, attention.items);
   return (
     <div className={classes.root}>
-      <HealthSummary {...healthProps(clusterId, overview.health)} />
+      <HealthSummary {...healthProps(clusterId, overview.health, { rows, more: attention.truncated })} />
       <AttentionList
-        rows={attentionRows(clusterId, attention.items)}
+        rows={rows}
         more={attention.truncated}
         complete={attention.state === 'OK'}
         notes={sourceNotes(attention.sources)}
       />
       <Section title="Key figures">
-        <FigureBand label="Key figures" figures={sharedFigures(overview)} />
+        <FigureBand label="Key figures" figures={shared} />
         {own.length > 0 ? (
           <Section title={`${system.name} figures`} headingLevel={3}>
-            <FigureBand label={`${system.name} figures`} figures={own} />
+            <FigureBand label={`${system.name} figures`} figures={own} alignWith={shared} />
           </Section>
         ) : null}
       </Section>
       <div className={classes.columns}>
         <ActivityList
           rows={activityRows(clusterId, activity.items)}
+          complete={activity.state === 'OK'}
           notes={sourceNotes(activity.sources)}
           links={activityLinks(clusterId, activity.sources)}
         />

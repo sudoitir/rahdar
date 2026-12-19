@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { VisuallyHidden } from '@mantine/core';
 
-import { LoadingState } from '../LoadingState.tsx';
 import { Section } from '../Section.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
 import { useTruncated } from '../useTruncated.ts';
 import classes from './AttentionList.module.css';
 import type { OverviewLink } from './links.ts';
 import { OverviewAnchor } from './OverviewLink.tsx';
+import { Placeholder } from './Placeholder.tsx';
 
 export interface AttentionRow {
   id: string;
@@ -43,6 +43,7 @@ const SEVERITY = {
 
 function Row({ row }: Readonly<{ row: AttentionRow }>) {
   const { ref, truncated } = useTruncated<HTMLSpanElement>(row.subject);
+  const words = useTruncated<HTMLSpanElement>(row.words);
   const { word, tone } = SEVERITY[row.severity];
   return (
     <li className={classes.row}>
@@ -53,7 +54,9 @@ function Row({ row }: Readonly<{ row: AttentionRow }>) {
         {row.subject}
       </span>
       <span className={classes.source}>{row.source}</span>
-      <span className={classes.words}>{row.words}</span>
+      <span ref={words.ref} className={classes.words} title={words.truncated ? row.words : undefined}>
+        {row.words}
+      </span>
       <span className={classes.since}>{row.since ?? ''}</span>
       <span className={classes.open}>
         {row.open ? <OverviewAnchor link={row.open} ariaLabel={`${row.open.label} ${row.subject}`} /> : null}
@@ -92,7 +95,7 @@ export function AttentionList({
   if (loading) {
     return (
       <Section title={title} headingLevel={headingLevel}>
-        <LoadingState label="Loading the cluster's overview" blockSize="calc(var(--as-row-h) * 3)" />
+        <Placeholder label="Loading the cluster's overview" rows={3} />
       </Section>
     );
   }
@@ -103,11 +106,13 @@ export function AttentionList({
     <Section title={title} headingLevel={headingLevel} description={description}>
       <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
       {rows.length > 0 ? (
-        <ul className={classes.list} aria-label={title}>
-          {rows.map((row) => (
-            <Row key={row.id} row={row} />
-          ))}
-        </ul>
+        <div className={classes.frame}>
+          <ul className={classes.list} aria-label={title}>
+            {rows.map((row) => (
+              <Row key={row.id} row={row} />
+            ))}
+          </ul>
+        </div>
       ) : (
         <p className={classes.empty}>
           {complete ? 'Nothing needs attention.' : 'Nothing reported needs attention, but this list is incomplete.'}
