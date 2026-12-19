@@ -875,6 +875,34 @@ exports:
       `onNodeAction(nodeId, actionId)`. A box's actions open from its "⋯", a right-click or
       Shift+F10. Give an action that does not apply a `disabledReason` rather than leaving it out.
 
+### Estate pages and the estate stream
+
+A page outside any cluster is listed in the estate sidebar with `estateNav`. It names `'plugins'` or
+`'messaging'` as its `group`: an entry under Messaging sits with the estate's own messaging pages, which
+suits a page about queues and topics across clusters. Any other heading is moved to Plugins. An
+estate entry is still gated by a global permission.
+
+A page can stay live without a connection of its own. Add `estateStreamTopics` to the plugin, a handler per
+stream topic the plugin declares in `plugin.json`:
+
+```ts
+// in definePlugin({ … }):
+estateStreamTopics: {
+  [ID]: ({ clusterId, invalidate }) => invalidate([ID, 'estate']),
+},
+```
+
+- **One stream per tab.** While an estate page is shown, the console opens one stream over the topics of every
+  enabled plugin, `GET /api/v1/estate/stream?topics=<csv>`, and closes it on entering a cluster. A frame comes
+  from any cluster the viewer may see, and `clusterId` names it. What the viewer may see of a frame is decided
+  per cluster when it is sent, as on a cluster's own stream, so a revoked grant applies to the next frame.
+- **Your topics only.** The stream carries topics that active plugins declare and none of Rahdar's own. A
+  request naming no such topic is refused with 400 and the problem type `stream-topics-unknown`. A user may
+  hold five estate streams per replica; a sixth ends the oldest.
+- **No replay.** After a gap (the server asked the client to reconnect, the connection dropped, or events were
+  lost) the console invalidates every query whose key starts with the plugin's id. Start the key of every
+  estate query with `ID`, as `[ID, 'estate']` does, and the page refetches by itself.
+
 ### What the browser allows a plugin's UI
 
 A plugin's UI runs in Rahdar's page, under the page's Content-Security-Policy. Beyond keeping scripts,
@@ -938,8 +966,9 @@ refuses a plugin built for contract 18, so rebuild it and set `<rahdar.contract>
   (`cluster`, `plugins`) and the estate's under `ESTATE_SETTINGS_GROUPS` (`rahdar`, `plugins`).
 - **The landing page.** The `home.estate` slot is now `estate.dashboard`.
 - **Estate pages.** A plugin may list a page under `p/<id>/` in the estate sidebar with `estateNav`
-  (`group`, `order`, `label`, `icon`, `path`, and optionally `access` and `Badge`). It is always
-  listed under Plugins and takes no keyboard letter:
+  (`group`, `order`, `label`, `icon`, `path`, and optionally `access` and `Badge`). It is listed under
+  Plugins, or under Messaging when it names that heading (see *Estate pages and the estate stream*), and takes
+  no keyboard letter:
 
 ```ts
 estateNav: [{ group: 'plugins', order: 10, label: 'Notes', icon: IconNotes, path: 'p/acme-notes/notes' }],

@@ -11,7 +11,9 @@ import io.github.sudoitir.rahdar.kernel.security.SessionIdChanged;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +22,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
@@ -43,6 +47,11 @@ import tools.jackson.databind.ObjectMapper;
  * subscriber, whose own virtual thread writes it ({@link Subscriber}). A client that stops reading
  * loses its queued frames to one {@link #RESYNC}, and one that keeps doing so is told to {@link #RECONNECT} and
  * closed (ADR-0197); it does not delay the others.
+ *
+ * <p>An estate stream ({@link #registerEstate}) is the one subscriber of a page outside any cluster: it receives
+ * the plugin topics it asked for from every cluster, and each frame is narrowed to the viewer's access to the
+ * cluster it came from, as on a cluster's own stream. Built-in topics never reach it, because their volume grows
+ * with the number of clusters.
  */
 @Component
 @PluginApi
@@ -65,6 +74,10 @@ public class SseHub {
     public static final String EVICTED = "evicted";
 
     private final Map<UUID, Set<Subscriber>> byCluster = new ConcurrentHashMap<>();
+    /** The estate streams, which receive plugin topics from every cluster. */
+    private final Set<Subscriber> estate = ConcurrentHashMap.newKeySet();
+    /** Each user's estate streams in the order they opened, oldest first. */
+    private final Map<UUID, Deque<Subscriber>> estateByUser = new ConcurrentHashMap<>();
     /** Topics whose last publish failed, so an outage is logged once per topic and not once per frame. */
     private final Set<String> unpublished = ConcurrentHashMap.newKeySet();
 
@@ -72,17 +85,35 @@ public class SseHub {
     private final ObjectMapper mapper;
     private final StreamAccess access;
     private final MeterRegistry meters;
+    private final Supplier<Set<String>> pluginTopics;
 
+    @Autowired
+    public SseHub(
+            RahdarBus bus, ObjectMapper mapper, StreamAccess access, MeterRegistry meters, StreamTopicRegistry topics) {
+        this(bus, mapper, access, meters, topics::pluginTopics);
+    }
+
+    /** A hub that knows no plugin topic, so its estate streams receive nothing. */
     public SseHub(RahdarBus bus, ObjectMapper mapper, StreamAccess access, MeterRegistry meters) {
+        this(bus, mapper, access, meters, Set::of);
+    }
+
+    SseHub(
+            RahdarBus bus,
+            ObjectMapper mapper,
+            StreamAccess access,
+            MeterRegistry meters,
+            Supplier<Set<String>> pluginTopics) {
         this.bus = bus;
         this.mapper = mapper;
         this.access = access;
         this.meters = meters;
+        this.pluginTopics = pluginTopics;
     }
 
     /** Whether {@code event} is a control event, sent to every subscriber, rather than a topic. */
     static boolean isControl(String event) {
-        return PING.equals(event) || RESYNC.equals(event) || RECONNECT.equals(event);
+        return PING.equals(event) || RESYNC.equals(event) || RECONNECT.equals(event) || EVICTED.equals(event);
     }
 
     public void register(UUID clusterId, Subscriber subscriber) {
@@ -107,9 +138,60 @@ public class SseHub {
     }
 
     private void unregister(UUID clusterId, Subscriber subscriber) {
-        Set<Subscriber> set = byCluster.get(clusterId);
+        Set<Subscriber> set = clusterId == null ? null : byCluster.get(clusterId);
         if (set != null) {
             set.remove(subscriber);
+        }
+    }
+
+    /**
+     * Adds an estate stream and starts its writer. A user who already holds {@link
+     * UserStreamHub#MAX_STREAMS_PER_USER} loses the oldest, which is told so ({@link #EVICTED}), as on the user
+     * stream. A subscriber with no principal is not counted against anyone.
+     */
+    public void registerEstate(Subscriber subscriber) {
+        estate.add(subscriber);
+        if (subscriber.principal() != null) {
+            Subscriber[] evicted = {null};
+            estateByUser.compute(subscriber.principal().userId(), (k, streams) -> {
+                Deque<Subscriber> held = streams == null ? new ArrayDeque<>() : streams;
+                if (held.size() >= UserStreamHub.MAX_STREAMS_PER_USER) {
+                    evicted[0] = held.pollFirst();
+                }
+                held.addLast(subscriber);
+                return held;
+            });
+            if (evicted[0] != null) {
+                estate.remove(evicted[0]);
+                evicted[0].evict();
+            }
+        }
+        subscriber.startDrain(
+                frame -> sendTo(frame.clusterId(), subscriber, frame, true),
+                () -> complete(subscriber),
+                new Subscriber.Listener(
+                        (reason, frames) -> meters.counter("rahdar.sse.dropped", "reason", reason)
+                                .increment(frames),
+                        () -> {
+                            unregisterEstate(subscriber);
+                            log.warn("An estate SSE client kept falling behind or stopped reading; its stream is"
+                                    + " closed and it reconnects");
+                        }));
+    }
+
+    /** Forget an estate stream that is over, and stop its writer. */
+    public void removeEstate(Subscriber subscriber) {
+        unregisterEstate(subscriber);
+        subscriber.stopDrain();
+    }
+
+    private void unregisterEstate(Subscriber subscriber) {
+        estate.remove(subscriber);
+        if (subscriber.principal() != null) {
+            estateByUser.computeIfPresent(subscriber.principal().userId(), (k, streams) -> {
+                streams.remove(subscriber);
+                return streams.isEmpty() ? null : streams;
+            });
         }
     }
 
@@ -210,14 +292,27 @@ public class SseHub {
 
     private void deliver(BusFrame frame) {
         Set<Subscriber> set = byCluster.get(frame.clusterId());
-        if (set == null || set.isEmpty()) {
+        boolean toEstate = !estate.isEmpty()
+                && !isControl(frame.topic())
+                && pluginTopics.get().contains(frame.topic());
+        if ((set == null || set.isEmpty()) && !toEstate) {
             return;
         }
         // What each subscriber may see is decided when its own writer sends the frame, off this thread.
-        Subscriber.Held held = new Subscriber.Held(frame.topic(), frame.data(), frame.id(), frame.about());
-        for (Subscriber s : set) {
-            if (s.wants(frame.topic())) {
-                warnIfBehind(s.deliver(held));
+        Subscriber.Held held =
+                new Subscriber.Held(frame.clusterId(), frame.topic(), frame.data(), frame.id(), frame.about());
+        if (set != null) {
+            for (Subscriber s : set) {
+                if (s.wants(frame.topic())) {
+                    warnIfBehind(s.deliver(held));
+                }
+            }
+        }
+        if (toEstate) {
+            for (Subscriber s : estate) {
+                if (s.wants(frame.topic())) {
+                    warnIfBehind(s.deliver(held));
+                }
             }
         }
     }
@@ -279,13 +374,26 @@ public class SseHub {
 
     /** What goes on the wire: the event's data, or for a signal the envelope naming the resources it is about. */
     private static Object payload(UUID clusterId, Subscriber.Held frame) {
-        if (frame.data() != null) {
+        return payload(clusterId, frame, false);
+    }
+
+    /**
+     * {@link #payload(UUID, Subscriber.Held)} for an estate stream when {@code estate}: its frames come from
+     * every cluster, so a frame with data is wrapped in the envelope with the data as a member, and
+     * says which cluster it is from. A control frame has no cluster and is sent as it is.
+     */
+    private static Object payload(UUID clusterId, Subscriber.Held frame, boolean estate) {
+        boolean wrap = estate && frame.data() != null && clusterId != null && !isControl(frame.topic());
+        if (frame.data() != null && !wrap) {
             return frame.data();
         }
         Map<String, Object> envelope = new LinkedHashMap<>();
         envelope.put("topic", frame.topic());
         envelope.put("clusterId", clusterId.toString());
         envelope.put("ts", Instant.now().toEpochMilli());
+        if (wrap) {
+            envelope.put("data", frame.data());
+        }
         if (frame.about() != null) {
             if (!frame.about().queues().isEmpty()) {
                 envelope.put("subscriptions", frame.about().queues());
@@ -317,10 +425,12 @@ public class SseHub {
 
     /** One named event, carrying the server's clock, to every subscriber, whatever it asked for. */
     private void toAll(String event) {
-        byCluster
-                .values()
-                .forEach(set -> set.forEach(s -> warnIfBehind(
-                        s.deliverNow(new Subscriber.Held(event, Instant.now().toEpochMilli(), null)))));
+        byCluster.values().forEach(set -> set.forEach(s -> toOne(s, event)));
+        estate.forEach(s -> toOne(s, event));
+    }
+
+    private void toOne(Subscriber s, String event) {
+        warnIfBehind(s.deliverNow(new Subscriber.Held(event, Instant.now().toEpochMilli(), null)));
     }
 
     /**
@@ -328,20 +438,26 @@ public class SseHub {
      * stream that cannot be written is dropped, and false stops its writer.
      */
     private boolean sendTo(UUID clusterId, Subscriber s, Subscriber.Held frame) {
+        return sendTo(clusterId, s, frame, false);
+    }
+
+    private boolean sendTo(UUID clusterId, Subscriber s, Subscriber.Held frame, boolean estateStream) {
         try {
             Subscriber.Held shown = access.narrow(s, clusterId, frame);
             if (shown == null) {
                 return true;
             }
             SseEmitter.SseEventBuilder builder =
-                    SseEmitter.event().name(shown.topic()).data(payload(clusterId, shown));
+                    SseEmitter.event().name(shown.topic()).data(payload(clusterId, shown, estateStream));
             if (shown.id() != null) {
                 builder.id(shown.id());
             }
             s.emitter().send(builder);
             return true;
         } catch (IOException | RuntimeException e) {
-            remove(clusterId, s);
+            unregister(clusterId, s);
+            unregisterEstate(s);
+            s.stopDrain();
             try {
                 s.emitter().completeWithError(e);
             } catch (RuntimeException _) {
@@ -380,6 +496,9 @@ public class SseHub {
                 .forEach(set -> set.stream()
                         .filter(s -> changed.oldId().equals(s.sessionId()))
                         .forEach(s -> s.followSession(changed.newId())));
+        estate.stream()
+                .filter(s -> changed.oldId().equals(s.sessionId()))
+                .forEach(s -> s.followSession(changed.newId()));
     }
 
     /**
@@ -407,6 +526,10 @@ public class SseHub {
             unregister(clusterId, s);
             s.discard();
         }));
+        estate.stream().filter(ended).forEach(s -> {
+            unregisterEstate(s);
+            s.discard();
+        });
     }
 
     /**
@@ -417,11 +540,19 @@ public class SseHub {
         toAll(RECONNECT);
         byCluster.values().forEach(set -> set.forEach(Subscriber::finish));
         byCluster.clear();
+        estate.forEach(Subscriber::finish);
+        estate.clear();
+        estateByUser.clear();
     }
 
     /** Open streams across every cluster. */
     public int clientCount() {
         return byCluster.values().stream().mapToInt(Set::size).sum();
+    }
+
+    /** Open estate streams. */
+    public int estateClientCount() {
+        return estate.size();
     }
 
     int subscriberCount(UUID clusterId) {

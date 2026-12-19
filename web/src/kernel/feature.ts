@@ -172,6 +172,13 @@ export interface RahdarFeature {
    * the topics of every enabled feature.
    */
   streamTopics?: Record<string, TopicHandler>;
+  /**
+   * A handler per stream topic, for pages outside any cluster. Frames come from every cluster the viewer may see;
+   * `clusterId` names each one's, and `data` is the payload as a cluster stream's handler gets it. Only topics the
+   * plugin's backend declares are carried. There is no replay: after a gap the stream invalidates every query whose
+   * key starts with the plugin's id, so an estate query key starts with it.
+   */
+  estateStreamTopics?: Record<string, TopicHandler>;
 }
 
 export function defineFeature<T extends RahdarFeature>(feature: T): T {

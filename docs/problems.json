@@ -991,6 +991,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "The estate stream carries only the topics that active plugins declare, and none of the topics asked for is one. The detail lists what was asked. Ask for a topic your plugin declares, or open a cluster's own stream for the built-in topics.",
+    "module" : "kernel.stream",
+    "slug" : "stream-topics-unknown",
+    "statuses" : [ 400 ],
+    "title" : "No topic this stream can carry"
+  }, {
     "description" : "A node the plan targets is no longer live. The cluster moved since the preview; preview again.",
     "module" : "feature.brokerconfig",
     "slug" : "target-not-live",

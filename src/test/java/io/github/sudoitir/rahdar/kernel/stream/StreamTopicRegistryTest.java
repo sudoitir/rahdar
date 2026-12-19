@@ -50,6 +50,26 @@ class StreamTopicRegistryTest {
     }
 
     @Test
+    void pluginTopicsAreThoseOfActivePluginsAndNeverAControlName() {
+        StreamTopicRegistry registry = new StreamTopicRegistry(BUILTIN_FEATURES, List.of());
+        assertThat(registry.pluginTopics()).isEmpty();
+
+        registry.addPlugin(
+                "acme-notes",
+                List.of("acme-notes", "acme-notes.runs", SseHub.PING, SseHub.RESYNC, SseHub.RECONNECT, SseHub.EVICTED),
+                List.of());
+
+        assertThat(registry.pluginTopics()).containsExactlyInAnyOrder("acme-notes", "acme-notes.runs");
+        // Built-in topics are never plugin topics.
+        assertThat(registry.pluginTopics()).doesNotContain("subscriptions");
+        assertThat(registry.pluginTopics()).isSameAs(registry.pluginTopics());
+
+        registry.removePlugin("acme-notes");
+
+        assertThat(registry.pluginTopics()).isEmpty();
+    }
+
+    @Test
     void removingAPluginThatNeverAttachedIsANoOp() {
         StreamTopicRegistry registry = new StreamTopicRegistry(BUILTIN_FEATURES, List.of());
         registry.removePlugin("never-attached");
