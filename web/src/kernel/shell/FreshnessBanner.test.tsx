@@ -120,6 +120,22 @@ describe('FreshnessBanner', () => {
     expect(said()).toBe('');
   });
 
+  it('does not call the server unreachable when a proxy fails one view and the page has answered since', async () => {
+    // The proxy's 502 comes first; the rest of the page then answers, so the server is plainly there.
+    const later = () => new Promise<string>((resolve) => setTimeout(() => resolve('ok'), 20));
+    harness(
+      <>
+        <Screen fetcher={later} />
+        <Screen id="view" fetcher={down} />
+      </>,
+    );
+    await screen.findByText('ok');
+
+    expect(await screen.findByRole('group', { name: 'Data polling' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByText(/cannot reach the server/)).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Retry now' })).toBeNull();
+  });
+
   it('says Offline when every request on the page fails, without claiming the server is unreachable', async () => {
     harness(<Screen fetcher={refusedByRahdar} />);
 

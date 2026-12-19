@@ -10,7 +10,10 @@ export interface Freshness {
   isFetching: boolean;
   /** How many of the observed queries are in error, a refusal (403, 404) aside. */
   failing: number;
-  /** At least one observed query failed because Rahdar itself gave no answer (`serverUnanswered`). */
+  /**
+   * Rahdar itself gave no answer (`serverUnanswered`) and nothing on the screen has succeeded since: a proxy's 503 for
+   * one endpoint while the others keep answering is that view's own failure, not an unreachable server.
+   */
   unreachable: boolean;
   /** How many queries the screen is observing. Zero means there is nothing to report. */
   observed: number;
@@ -75,7 +78,7 @@ export function useFreshness(): Freshness {
       let lastUpdatedAt: number | null = null;
       let isFetching = false;
       let failing = 0;
-      let unreachable = false;
+      let unansweredAt = 0;
       let observed = 0;
 
       for (const query of cache.getAll()) {
@@ -88,9 +91,10 @@ export function useFreshness(): Freshness {
         if (s.fetchStatus === 'fetching') isFetching = true;
         if (s.status === 'error' && !refused(s.error)) {
           failing += 1;
-          if (serverUnanswered(s.error)) unreachable = true;
+          if (serverUnanswered(s.error)) unansweredAt = Math.max(unansweredAt, s.errorUpdatedAt);
         }
       }
+      const unreachable = unansweredAt > 0 && (lastUpdatedAt === null || unansweredAt > lastUpdatedAt);
       return { lastUpdatedAt, isFetching, failing, unreachable, observed };
     };
 
