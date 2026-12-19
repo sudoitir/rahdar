@@ -2,6 +2,7 @@ import { IconClock } from '@tabler/icons-react';
 
 import { Section } from '../Section.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
+import { countWords, type AttentionCount } from './attentionFact.ts';
 import classes from './HealthSummary.module.css';
 import type { OverviewLink, OverviewTone } from './links.ts';
 import { OverviewAnchor } from './OverviewLink.tsx';
@@ -12,12 +13,18 @@ export interface HealthSummaryProps {
   headingLevel?: 2 | 3;
   /** The state in a word or two, such as "Degraded". */
   verdict: string;
+  /**
+   * What the verdict is the state of, shown as its term: "Cluster". Left out, the verdict stands alone (a review's
+   * own count of findings needs no term).
+   */
+  verdictLabel?: string;
   tone: OverviewTone;
   /**
-   * What the attention list beside the card adds up to ("3 critical items need attention", from `attentionFact`), said
-   * first and in strong weight, so a verdict that reads as all-clear never sits above a list of critical items.
+   * The open items of the attention list beside the card, by severity (`attentionCounts`), shown as their own
+   * marker in their own tone beside the verdict, so a verdict that reads as all-clear never stands alone over
+   * critical items. An empty list says "None"; `null` (the list is incomplete) shows nothing.
    */
-  attention?: string | null;
+  attention?: readonly AttentionCount[] | null;
   /** What the verdict rests on, already worded: "5 of 6 nodes answered", "degraded since 11:52 (first seen)". */
   facts: readonly string[];
   /** The reasons, at most five. */
@@ -31,15 +38,20 @@ export interface HealthSummaryProps {
   loading?: boolean;
 }
 
+const COUNT_TONE = { critical: 'danger', warning: 'warning' } as const;
+
 /**
- * One card that says whether a view is all right, and why not when it is not. The verdict is a word in a badge (colour
- * only emphasises it, and only for a fault); the card keeps it in a polite live region, so a change of verdict is
- * announced and a refresh that says the same thing is not.
+ * One card that says whether a view is all right, and why not when it is not. Two markers, each with its term: the
+ * verdict (the state of the cluster, as the header and the estate say it) and the open items by severity, each a word
+ * in a badge whose colour only emphasises it, and only for a fault. They never merge: a cluster the server calls
+ * Healthy with two critical alerts open reads "Cluster Healthy · Open items 2 critical". The card keeps the verdict in
+ * a polite live region, so a change of verdict is announced and a refresh that says the same thing is not.
  */
 export function HealthSummary({
   title = 'Health',
   headingLevel = 2,
   verdict,
+  verdictLabel,
   tone,
   attention,
   facts,
@@ -58,6 +70,11 @@ export function HealthSummary({
       </div>
     );
   }
+  const verdictBadge = (
+    <span aria-live="polite">
+      <StatusBadge tone={tone}>{verdict}</StatusBadge>
+    </span>
+  );
   return (
     <div className={classes.frame} data-tone={tone === 'neutral' ? undefined : tone}>
       <Section
@@ -74,17 +91,34 @@ export function HealthSummary({
         }
       >
         <div className={classes.line}>
-          <span aria-live="polite">
-            <StatusBadge tone={tone}>{verdict}</StatusBadge>
-          </span>
+          {verdictLabel || attention ? (
+            <dl className={classes.markers}>
+              <div className={classes.marker}>
+                {verdictLabel ? <dt className={classes.term}>{verdictLabel}</dt> : null}
+                <dd className={classes.badges}>{verdictBadge}</dd>
+              </div>
+              {attention ? (
+                <div className={classes.marker}>
+                  <dt className={classes.term}>Open items</dt>
+                  <dd className={classes.badges}>
+                    {attention.length === 0 ? (
+                      <StatusBadge tone="neutral">None</StatusBadge>
+                    ) : (
+                      attention.map((item) => (
+                        <StatusBadge key={item.severity} tone={COUNT_TONE[item.severity]}>
+                          {countWords(item)}
+                        </StatusBadge>
+                      ))
+                    )}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            verdictBadge
+          )}
           {/* One run of text, so a narrow card wraps it between words and never leaves a separator at a line's end. */}
-          {attention || facts.length > 0 ? (
-            <span>
-              {attention ? <strong className={classes.attention}>{attention}</strong> : null}
-              {attention && facts.length > 0 ? ' · ' : null}
-              {facts.join(' · ')}
-            </span>
-          ) : null}
+          {facts.length > 0 ? <span className={classes.facts}>{facts.join(' · ')}</span> : null}
         </div>
         {notes.length > 0 ? (
           <ul className={classes.notes} aria-label="Why">

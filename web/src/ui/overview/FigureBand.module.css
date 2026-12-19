@@ -37,36 +37,36 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xxs);
+  gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
-  min-block-size: calc(
-    2 * var(--mantine-spacing-sm) + 3 * var(--mantine-font-size-sm) * var(--mantine-line-height-sm) +
-      var(--mantine-font-size-xl) * var(--mantine-line-height-xl) + 2 * var(--mantine-spacing-xs)
-  );
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   background: var(--as-surface);
   transition: background-color var(--as-duration-fast) var(--as-ease-out);
 }
 
-/* A figure the system is known not to have: the word at the size of text, not of a number. */
+/* The name on one line, cut with an ellipsis; its title keeps it whole. */
+.label {
+  display: block;
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A figure that is not known: a mark or a word at the size of text, never as loud as a number. */
 .cell[data-quiet] dt + dd {
   font-size: var(--mantine-font-size-md);
   font-weight: var(--as-font-weight-regular);
   letter-spacing: normal;
 }
 
-/* The rule that says a figure is wrong: on the cell's inline start, inside the hairlines. */
-.cell[data-tone]::before {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: var(--as-border-w-strong);
-  background: var(--as-tone-warning-border);
-  content: '';
+/* A figure the server marks as wrong: the cell takes the tone's tint, and its word is in the label row. */
+.cell[data-tone='warn'] {
+  background: var(--as-tone-warning-bg);
 }
 
-.cell[data-tone='danger']::before {
-  background: var(--as-tone-danger-border);
+.cell[data-tone='danger'] {
+  background: var(--as-tone-danger-bg);
 }
 
 /* A cell with a link is one target: the name's link is stretched over the cell, so the pointer can land anywhere on
@@ -114,20 +114,21 @@
   text-decoration-color: currentColor;
 }
 
-/* A reason every figure that is not known shares, said once under the band. */
-.note {
+/* Why the figures that are not known are not known, each reason once, under the band. */
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
   margin: 0;
+  padding: 0;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-sm);
   line-height: var(--mantine-line-height-sm);
+  list-style: none;
 }
 
-/* The trend and its window on one line: the line takes what the words leave. */
-.trend {
-  display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-xs);
-  min-inline-size: 0;
+.noteLabels {
+  color: var(--as-text);
 }
 
 .detail {
@@ -140,7 +141,7 @@
   white-space: nowrap;
 }
 
-.trend .detail {
-  flex: none;
-  font-size: var(--mantine-font-size-xs);
+/* The word that says a figure is wrong, under it, so the tint is never the only sign. */
+.toneWord {
+  display: flex;
 }

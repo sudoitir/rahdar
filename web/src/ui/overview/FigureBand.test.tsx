@@ -40,7 +40,8 @@ describe('FigureBand', () => {
   ] as const)('says %s in words with its reason, never 0', (state, word) => {
     renderWithProviders(<FigureBand label="Key figures" figures={[fig({ state, value: null, reason: 'Why not.' })]} />);
     expect(within(tile('Messages waiting')).getByText(word)).toBeVisible();
-    expect(screen.getByRole('definition', { description: 'Why not.' })).toBeInTheDocument();
+    // Its reason is said under the band, after the figure's name, and describes the value.
+    expect(screen.getByRole('definition', { description: 'Messages waiting: Why not.' })).toBeInTheDocument();
     expect(screen.queryByText('0')).not.toBeInTheDocument();
   });
 
@@ -84,10 +85,11 @@ describe('FigureBand', () => {
       />,
     );
     expect(screen.getByText('Messages added').closest('div[data-wide]')).not.toBeNull();
-    expect(screen.getByText('last hour')).toBeVisible();
+    // The window, and how many of its samples there are when some are missing.
+    expect(screen.getByText('3 of 4 samples, last hour')).toBeVisible();
   });
 
-  it('says Fewer than two samples when a trend has too few, instead of drawing or showing a figure', () => {
+  it('keeps the figure and says there are not enough samples when a trend has too few, instead of drawing', () => {
     renderWithProviders(
       <FigureBand
         label="Key figures"
@@ -101,14 +103,16 @@ describe('FigureBand', () => {
         ]}
       />,
     );
-    expect(screen.getByText('Unavailable')).toBeVisible();
-    expect(screen.getByText('Fewer than two samples so far.')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeVisible();
+    expect(screen.getByText('Not enough samples for a trend')).toBeVisible();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('marks warn and danger tiles without changing their words', () => {
+  it('says in a word inside the cell that a figure is wrong, so the tint is never the only sign', () => {
     renderWithProviders(<FigureBand label="Key figures" figures={[fig({ tone: 'danger', value: '0 of 6' })]} />);
-    expect(screen.getByText('0 of 6').closest('div[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    const cell = screen.getByText('0 of 6').closest('div[data-tone]');
+    expect(cell).toHaveAttribute('data-tone', 'danger');
+    expect(within(cell as HTMLElement).getByText('Critical')).toBeVisible();
   });
 
   it('is busy while loading and shows no figure and no Unavailable', () => {
@@ -136,8 +140,21 @@ describe('packBand', () => {
     expect(packBand(seven, 6)).toEqual({ columns: 4, spans: [1, 1, 1, 1, 2, 1, 1] });
   });
 
+  it('never stretches one figure across the last row: the trend widens so the last row holds two', () => {
+    expect(packBand(seven, 3)).toEqual({ columns: 3, spans: [1, 1, 1, 1, 2, 1, 2] });
+  });
+
+  it('lays seven plain figures in rows of three as 3, 2, 2, never 3, 3, 1', () => {
+    expect(
+      packBand(
+        Array.from({ length: 7 }, () => false),
+        3,
+      ),
+    ).toEqual({ columns: 6, spans: [2, 2, 2, 3, 3, 3, 3] });
+  });
+
   it('gives the spare tracks to the last figure when the last row has no trend', () => {
-    expect(packBand(seven, 3)).toEqual({ columns: 3, spans: [1, 1, 1, 1, 1, 1, 3] });
+    expect(packBand([false, false, false, false, false], 4)).toEqual({ columns: 3, spans: [1, 1, 1, 1, 2] });
   });
 
   it('never leaves an orphan or a hole: every row adds up to the columns', () => {
@@ -145,8 +162,18 @@ describe('packBand', () => {
       for (let count = 1; count <= 9; count += 1) {
         const wide = Array.from({ length: count }, (_, i) => i === 2);
         const { columns, spans } = packBand(wide, max);
-        expect(columns).toBeLessThanOrEqual(Math.max(max, 1));
         expect(spans.reduce((a, b) => a + b, 0) % columns).toBe(0);
+        // Walk the rows: none holds more figures than fit, and none but a lone first row holds just one.
+        const rows: number[] = [];
+        let fill = 0;
+        for (const span of spans) {
+          if (fill === 0) rows.push(0);
+          rows[rows.length - 1] += 1;
+          fill = (fill + span) % columns;
+        }
+        for (const cells of rows) expect(cells).toBeLessThanOrEqual(Math.max(max, 1));
+        // A lone last figure only when the count leaves no other way (three in rows of two).
+        if (rows.length > 1 && count >= 2 * Math.ceil(count / max)) expect(rows.at(-1)).toBeGreaterThanOrEqual(2);
       }
     }
   });
@@ -163,11 +190,13 @@ describe('packBand', () => {
       />,
     );
     expect(screen.getAllByText(reason)).toHaveLength(1);
-    expect(screen.getByRole('region', { name: 'Key figures' })).toHaveAccessibleDescription(reason);
-    expect(screen.getAllByText('Unavailable')).toHaveLength(2);
+    // Each unavailable figure is a quiet mark that reads as "Unavailable", described by the one reason.
+    const values = screen.getAllByText('Unavailable');
+    expect(values).toHaveLength(2);
+    for (const value of values) expect(value.closest('dd')).toHaveAccessibleDescription(reason);
   });
 
-  it('keeps each reason in its cell when the unknown figures differ in why', () => {
+  it('names the figures before each reason under the band when the unknown figures differ in why', () => {
     renderWithProviders(
       <FigureBand
         label="Key figures"
@@ -177,8 +206,15 @@ describe('packBand', () => {
         ]}
       />,
     );
-    expect(within(tile('In flight')).getByText('No in-flight count.')).toBeInTheDocument();
-    expect(within(tile('Messages added')).getByText('No rate.')).toBeInTheDocument();
+    const reasons = screen.getByRole('list', { name: 'Why some key figures are not shown' });
+    expect(
+      within(reasons)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['In flight: No in-flight count.', 'Messages added: No rate.']);
+    expect(within(tile('In flight')).getByText('Not reported').closest('dd')).toHaveAccessibleDescription(
+      'In flight: No in-flight count.',
+    );
   });
 
   it('makes a linked figure one tab stop named by the figure', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { Sparkline } from './Sparkline.tsx';
@@ -34,8 +35,41 @@ describe('Sparkline', () => {
     expect(line).toBe('M0.00 12.00L50.00 12.00L100.00 12.00');
   });
 
-  it('draws nothing from fewer than two known samples', () => {
-    renderWithProviders(<Sparkline values={[null, 3, null]} description="d" />);
+  it('draws nothing from fewer than two known samples, and says so', () => {
+    renderWithProviders(<Sparkline values={[null, 3, null]} description="d" caption="last hour" />);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByText('Not enough samples for a trend')).toBeVisible();
+  });
+
+  it('runs a faint line along the floor under each stretch of missing samples', () => {
+    const { gaps } = sparkPaths([1, null, null, 3, null]);
+    expect(runs(gaps)).toBe(2);
+  });
+
+  it('says how many samples it has when some are missing', () => {
+    renderWithProviders(<Sparkline values={[1, null, 3, 4]} description="d" caption="last hour" />);
+    expect(screen.getByText('3 of 4 samples, last hour')).toBeVisible();
+  });
+
+  it('reads each interval with the arrow keys, from the latest, and announces it', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Sparkline
+        values={[1, null, 3]}
+        description="Messages added."
+        caption="last hour"
+        readouts={['11:00 · 1 msg/s', '11:02 · no sample', '11:04 · 3 msg/s']}
+      />,
+    );
+    await user.tab();
+    const plot = screen.getByRole('img', { name: 'Messages added. Use the arrow keys to read each interval.' });
+    expect(plot).toHaveFocus();
+    expect(screen.getAllByText('11:04 · 3 msg/s').length).toBeGreaterThan(0);
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getAllByText('11:02 · no sample').length).toBeGreaterThan(0);
+    await user.keyboard('{Home}');
+    expect(screen.getAllByText('11:00 · 1 msg/s').length).toBeGreaterThan(0);
+    await user.tab();
+    expect(screen.getByText('2 of 3 samples, last hour')).toBeVisible();
   });
 });

@@ -34,7 +34,7 @@ describe('ClusterOverview', () => {
       ['H2', 'Health'],
       ['H2', 'Needs attention'],
       ['H2', 'Key figures'],
-      ['H3', 'Artemis figures'],
+      ['H2', 'Artemis figures'],
       ['H2', 'Recent activity'],
       ['H2', 'Nodes'],
     ]);
@@ -193,11 +193,20 @@ describe('ClusterOverview', () => {
 
     expect(screen.getByText('Unreachable')).toBeInTheDocument();
     expect(screen.getByText(/0 of 2 nodes answered · last answered/)).toBeInTheDocument();
+    // Unavailable is a quiet mark that assistive technology reads as the word, with the reason said once under the band.
     expect(within(sharedTile('Messages waiting')).getByText('Unavailable')).toBeInTheDocument();
     expect(within(sharedTile('Consumers')).queryByText('0')).toBeNull();
-    expect(screen.getAllByText('No node has answered, so nothing current can be read.').length).toBeGreaterThan(0);
+    expect(screen.getByRole('list', { name: 'Why some key figures are not shown' })).toHaveTextContent(
+      /^No node has answered, so nothing current can be read\.$/,
+    );
+    expect(within(sharedTile('Consumers')).getByText('Unavailable').closest('dd')).toHaveAccessibleDescription(
+      'No node has answered, so nothing current can be read.',
+    );
+    // The nodes keep their table, each in the state "Did not answer".
     expect(screen.getByText('No node answered, so their state is not current.')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Nodes that could not be reached' })).toHaveTextContent('primary');
+    const nodes = screen.getByRole('table', { name: 'Nodes' });
+    expect(within(nodes).getAllByText('Did not answer')).toHaveLength(2);
+    expect(nodes).toHaveTextContent('primary');
   });
 
   it('says a cluster never reached has no nodes yet, and where to fix the connection', async () => {
@@ -224,7 +233,7 @@ describe('ClusterOverview', () => {
     expect(screen.getByText('Not contacted yet')).toBeInTheDocument();
     expect(screen.getByText('0 of 0 nodes answered')).toBeInTheDocument();
     expect(screen.getByText('No nodes yet')).toBeInTheDocument();
-    expect(screen.getByText('Nodes are discovered from the seed once it answers.')).toBeInTheDocument();
+    expect(screen.getByText('The nodes are listed here once Rahdar reaches the cluster.')).toBeInTheDocument();
     for (const link of screen.getAllByRole('link', { name: 'Check the connection settings' })) {
       expect(link).toHaveAttribute('href', '/clusters/c1/settings?tab=clusters-connection');
     }
@@ -288,8 +297,12 @@ describe('ClusterOverview', () => {
 
     expect(screen.getByText('Not shown: Alerts need alert:read on this cluster.')).toBeInTheDocument();
     const tile = sharedTile('Firing alerts');
-    expect(within(tile).getByText('Withheld')).toBeInTheDocument();
-    expect(within(tile).getByText('Needs alert:read on this cluster.')).toBeInTheDocument();
+    expect(within(tile).getByText('Withheld').closest('dd')).toHaveAccessibleDescription(
+      'Firing alerts: Needs alert:read on this cluster.',
+    );
+    expect(screen.getByRole('list', { name: 'Why some key figures are not shown' })).toHaveTextContent(
+      'Firing alerts: Needs alert:read on this cluster.',
+    );
   });
 
   it('says when the nodes could not be listed, and why', async () => {
@@ -392,7 +405,7 @@ describe('ClusterOverview', () => {
   ])('names the system whose own figures it shows: %s', async (name, system) => {
     await open(overviewOf({ system }));
 
-    expect(screen.getByRole('heading', { level: 3, name: `${name} figures` })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: `${name} figures` })).toBeInTheDocument();
     expect(screen.getByText(`${name} · as of`, { exact: false })).toBeInTheDocument();
   });
 

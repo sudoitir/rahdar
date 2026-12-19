@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { VisuallyHidden } from '@mantine/core';
+import { useId, useRef, useState } from 'react';
+import { Button, VisuallyHidden } from '@mantine/core';
 
 import { Section } from '../Section.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
+import { MiddleTruncate } from '../table/MiddleTruncate.tsx';
 import { useTruncated } from '../useTruncated.ts';
 import classes from './AttentionList.module.css';
 import type { OverviewLink } from './links.ts';
@@ -41,8 +42,27 @@ const SEVERITY = {
   info: { word: 'Info', tone: 'neutral' },
 } as const;
 
-function Row({ row }: Readonly<{ row: AttentionRow }>) {
-  const { ref, truncated } = useTruncated<HTMLSpanElement>(row.subject);
+/** How many rows show before "Show all": enough for the worst, few enough that the figures stay in view. */
+const ATTENTION_SHOWN = 7;
+
+/** Rows that say the same thing of the same subject, from the same source, shown once with how many there are. */
+interface Group {
+  row: AttentionRow;
+  count: number;
+}
+
+function groupRows(rows: readonly AttentionRow[]): Group[] {
+  const groups = new Map<string, Group>();
+  for (const row of rows) {
+    const key = [row.severity, row.subject, row.source, row.words].join('\u0000');
+    const group = groups.get(key);
+    if (group) group.count += 1;
+    else groups.set(key, { row, count: 1 });
+  }
+  return [...groups.values()];
+}
+
+function Row({ row, count }: Readonly<{ row: AttentionRow; count: number }>) {
   const words = useTruncated<HTMLSpanElement>(row.words);
   const { word, tone } = SEVERITY[row.severity];
   return (
@@ -50,8 +70,15 @@ function Row({ row }: Readonly<{ row: AttentionRow }>) {
       <span>
         <StatusBadge tone={tone}>{word}</StatusBadge>
       </span>
-      <span ref={ref} className={classes.subject} title={truncated ? row.subject : undefined}>
-        {row.subject}
+      {/* Shortened in the middle, so subjects that share a prefix keep the tail that tells them apart. */}
+      <span className={classes.subject} title={row.subject}>
+        <MiddleTruncate text={row.subject} />
+        {count > 1 ? (
+          <span className={classes.count}>
+            <span aria-hidden="true">×{count}</span>
+            <VisuallyHidden>, {count} items</VisuallyHidden>
+          </span>
+        ) : null}
       </span>
       <span className={classes.source}>{row.source}</span>
       <span ref={words.ref} className={classes.words} title={words.truncated ? row.words : undefined}>
@@ -59,7 +86,7 @@ function Row({ row }: Readonly<{ row: AttentionRow }>) {
       </span>
       <span className={classes.since}>{row.since ?? ''}</span>
       <span className={classes.open}>
-        {row.open ? <OverviewAnchor link={row.open} ariaLabel={`${row.open.label} ${row.subject}`} /> : null}
+        {row.open ? <OverviewAnchor link={row.open} ariaLabel={`Open ${row.subject}`} /> : null}
       </span>
     </li>
   );
@@ -84,6 +111,9 @@ export function AttentionList({
   const [lastKey, setLastKey] = useState(key);
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set(ids));
   const [announcement, setAnnouncement] = useState('');
+  const [all, setAll] = useState(false);
+  const listId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
   if (key !== lastKey) {
     const fresh = ids.filter((id) => !seen.has(id)).length;
     setLastKey(key);
@@ -100,6 +130,14 @@ export function AttentionList({
     );
   }
   const total = rows.length + more;
+  const groups = groupRows(rows);
+  const capped = groups.length > ATTENTION_SHOWN;
+  const shown = capped && !all ? groups.slice(0, ATTENTION_SHOWN) : groups;
+  const showFewer = () => {
+    setAll(false);
+    // The list shrinks above the button: keep the button, which keeps the focus, where the reader is.
+    requestAnimationFrame(() => toggle.current?.scrollIntoView({ block: 'nearest' }));
+  };
   let description: string | undefined;
   if (total > 0) description = total === 1 ? '1 item' : `${total} items, most severe first`;
   return (
@@ -107,9 +145,9 @@ export function AttentionList({
       <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
       {rows.length > 0 ? (
         <div className={classes.frame}>
-          <ul className={classes.list} aria-label={title}>
-            {rows.map((row) => (
-              <Row key={row.id} row={row} />
+          <ul id={listId} className={classes.list} aria-label={title}>
+            {shown.map((group) => (
+              <Row key={group.row.id} row={group.row} count={group.count} />
             ))}
           </ul>
         </div>
@@ -118,10 +156,26 @@ export function AttentionList({
           {complete ? 'Nothing needs attention.' : 'Nothing reported needs attention, but this list is incomplete.'}
         </p>
       )}
-      {more > 0 ? (
-        <p className={classes.quiet}>
-          and {more} more, not shown. The {rows.length} most severe are listed.
-        </p>
+      {capped || more > 0 ? (
+        <div className={classes.footer}>
+          {capped ? (
+            <Button
+              ref={toggle}
+              size="compact-sm"
+              variant="default"
+              aria-expanded={all}
+              aria-controls={listId}
+              onClick={all ? showFewer : () => setAll(true)}
+            >
+              {all ? `Show the ${ATTENTION_SHOWN} most severe` : `Show all ${groups.length}`}
+            </Button>
+          ) : null}
+          {more > 0 && (all || !capped) ? (
+            <p className={classes.quiet}>
+              and {more} more, not shown. The {rows.length} most severe are listed.
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {notes.length > 0 ? (
         <ul className={classes.notes} aria-label="Not included">

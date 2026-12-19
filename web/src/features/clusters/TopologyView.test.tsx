@@ -175,8 +175,15 @@ describe('TopologyView', () => {
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('button', { name: /^broker-3\s*Not reached\s*Broker/ })).toBeInTheDocument();
     const strip = screen.getByRole('region', { name: 'Health' });
-    // What the attention list adds up to comes first, then the count of nodes that answered.
-    expect(strip).toHaveTextContent(/1 critical and 2 warning items need attention · 5 of 6 nodes answered/);
+    // The verdict and the open items are two markers, each with its term, then the count of nodes that answered.
+    expect(
+      within(strip)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Cluster', 'Open items']);
+    expect(within(strip).getByText('1 critical')).toBeInTheDocument();
+    expect(within(strip).getByText('2 warning')).toBeInTheDocument();
+    expect(within(strip).getByText('5 of 6 nodes answered')).toBeInTheDocument();
     expect(within(strip).getByText('Critical')).toBeInTheDocument();
     expect(within(strip).queryByText('Healthy')).toBeNull();
     expect(within(screen.getByRole('region', { name: /figures$/ })).getByText('at least 3')).toBeInTheDocument();
@@ -224,7 +231,10 @@ describe('TopologyView', () => {
     expect(screen.getByText('Topic names are held back: you may not read destinations.')).toBeInTheDocument();
     const band = screen.getByRole('region', { name: /figures$/ });
     expect(within(band).getByText('Not reported')).toBeInTheDocument();
-    expect(within(band).getByText('ZooKeeper mode')).toBeInTheDocument();
+    // The figure's reason is said under the band, after its name.
+    expect(screen.getByRole('list', { name: /^Why some .* figures are not shown$/ })).toHaveTextContent(
+      /: ZooKeeper mode$/,
+    );
   });
 
   it('writes "Not reported" for the one figure a standby has, never zero', async () => {

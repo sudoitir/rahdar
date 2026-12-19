@@ -7,7 +7,8 @@
 
 .list {
   display: grid;
-  grid-template-columns: 6.5rem minmax(9rem, 1.2fr) 6.5rem minmax(0, 2fr) 7.5rem max-content;
+  /* The subject is what tells one row from the next: it has the first claim on the width, the message what is left. */
+  grid-template-columns: 6.5rem minmax(16rem, 1.4fr) 6.5rem minmax(14rem, 1.6fr) 7.5rem max-content;
   column-gap: var(--mantine-spacing-sm);
   margin: 0;
   padding: 0;
@@ -56,10 +57,10 @@
 }
 
 .subject {
+  display: flex;
   min-inline-size: 0;
   overflow: hidden;
   font-weight: var(--as-font-weight-strong);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -108,4 +109,21 @@
 .empty {
   margin: 0;
   color: var(--as-text);
+}
+
+/* Under the list: the toggle that shows every listed row, and the count the server left out. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+/* How many identical items a row stands for. */
+.count {
+  flex: none;
+  margin-inline-start: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+  font-variant-numeric: tabular-nums;
 }

@@ -69,15 +69,36 @@ describe('HealthSummary', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Review' })).toBeInTheDocument();
   });
 
-  it('says what the attention list adds up to before the facts, so a healthy verdict never reads as all-clear', () => {
+  it('shows the open items as their own marker beside the verdict, so a healthy verdict never reads as all-clear', () => {
     renderWithProviders(
-      <HealthSummary {...base} verdict="Healthy" tone="neutral" attention="3 critical items need attention" />,
+      <HealthSummary
+        {...base}
+        verdict="Healthy"
+        verdictLabel="Cluster"
+        tone="neutral"
+        attention={[
+          { severity: 'critical', count: 3, atLeast: false },
+          { severity: 'warning', count: 2, atLeast: true },
+        ]}
+      />,
     );
     const region = screen.getByRole('region', { name: 'Health' });
-    const fact = within(region).getByText('3 critical items need attention');
-    expect(fact.tagName).toBe('STRONG');
-    expect(fact.parentElement).toHaveTextContent(
-      /^3 critical items need attention · 5 of 6 nodes answered · degraded since 11:52/,
-    );
+    const terms = within(region)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    expect(terms).toEqual(['Cluster', 'Open items']);
+    const definitions = within(region)
+      .getAllByRole('definition')
+      .map((value) => value.textContent);
+    expect(definitions).toEqual(['Healthy', '3 criticalat least 2 warning']);
+    expect(within(region).getByText('3 critical')).toBeVisible();
+    expect(within(region).getByText('at least 2 warning')).toBeVisible();
+  });
+
+  it('says None for an empty list that is complete, and nothing for an incomplete one', () => {
+    const { rerender } = renderWithProviders(<HealthSummary {...base} verdictLabel="Cluster" attention={[]} />);
+    expect(screen.getByText('None')).toBeVisible();
+    rerender(<HealthSummary {...base} verdictLabel="Cluster" attention={null} />);
+    expect(screen.queryByText('Open items')).not.toBeInTheDocument();
   });
 });

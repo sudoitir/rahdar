@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { AttentionList, type AttentionRow } from './AttentionList.tsx';
@@ -94,5 +95,41 @@ describe('AttentionList', () => {
     renderWithProviders(<AttentionList rows={[]} complete loading notes={[]} />);
     expect(screen.getByText("Loading the cluster's overview")).toBeInTheDocument();
     expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
+  });
+
+  it('shows the seven most severe, and every listed row on "Show all", keeping the focus on the toggle', async () => {
+    const user = userEvent.setup();
+    const rows = Array.from({ length: 12 }, (_, i) => row({ id: String(i), subject: `orders.queue-${i}` }));
+    renderWithProviders(<AttentionList rows={rows} more={5} complete notes={[]} />);
+    const list = screen.getByRole('list', { name: 'Needs attention' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.queryByText(/and 5 more, not shown/)).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Show all 12' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(12);
+    expect(screen.getByText('and 5 more, not shown. The 12 most severe are listed.')).toBeVisible();
+    expect(toggle).toHaveAccessibleName('Show the 7 most severe');
+    expect(toggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7);
+  });
+
+  it('keeps the whole subject for assistive technology when it is shortened in the middle', () => {
+    const subject = 'orders.segment-01.segment-02.segment-03.queue-17';
+    renderWithProviders(<AttentionList rows={[row({ subject })]} complete notes={[]} />);
+    expect(screen.getByText(subject)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: `Open ${subject}` })).toBeInTheDocument();
+  });
+
+  it('shows items that say the same thing of the same subject once, with how many there are', () => {
+    const same = row({ subject: 'rule-6', source: 'Alerts', words: 'Firing, value 2' });
+    renderWithProviders(
+      <AttentionList rows={[same, { ...same, id: 'b' }, { ...same, id: 'c' }, row({ id: 'd' })]} complete notes={[]} />,
+    );
+    const list = screen.getByRole('list', { name: 'Needs attention' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText('×3')).toBeVisible();
+    expect(screen.getByText('4 items, most severe first')).toBeVisible();
   });
 });

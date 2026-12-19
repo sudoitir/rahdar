@@ -11,7 +11,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { AddManagementUrl } from './AddManagementUrl.tsx';
 import { useCluster, useTopologyGraph, type TopologyGraph } from './api.ts';
 import { factOf } from './graphFacts.ts';
-import { TopologyAttention, TopologyHealth } from './TopologyHealth.tsx';
+import { TopologyAttention, TopologyFigures, TopologyHealth } from './TopologyHealth.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
 import { TopologyGroups, type DiagramHandle } from './TopologyGroups.tsx';
 import { TopologyNotices } from './TopologyNotices.tsx';
@@ -235,12 +235,9 @@ function TopologyBody({
 
   return (
     <div className={styles.stack}>
-      <TopologyHealth
-        graph={graph}
-        clusterId={clusterId}
-        systemName={systemName}
-        credentialRejected={credentialRejected}
-      />
+      <TopologyHealth graph={graph} clusterId={clusterId} credentialRejected={credentialRejected} />
+      <TopologyAttention graph={graph} clusterId={clusterId} />
+      <TopologyFigures graph={graph} systemName={systemName} />
       <div className={styles.body}>
         <div className={styles.main}>
           {search.view === 'table' ? (
@@ -270,7 +267,6 @@ function TopologyBody({
         </aside>
       </div>
       <TopologyNotices graph={graph} />
-      <TopologyAttention graph={graph} clusterId={clusterId} />
       <AddManagementUrl
         clusterId={clusterId}
         endpoint={

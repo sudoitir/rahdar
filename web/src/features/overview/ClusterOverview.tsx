@@ -1,11 +1,14 @@
 import { Button, Text } from '@mantine/core';
 import { useParams } from '@tanstack/react-router';
 
+import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
 import { clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { followInApp } from '../../ui/inAppNavigation.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { overviewHref, type OverviewLink } from '../../ui/overview/links.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -32,6 +35,19 @@ import {
 
 const nodeKey = (node: OverviewNode) => node.id;
 
+const answeredState = (node: OverviewNode): OverviewNode =>
+  node.answered ? node : { ...node, state: 'Did not answer', tone: 'DANGER' };
+
+/** A next step of the error state: a button that is a link, so a modified click opens a new tab. */
+function ActionLink({ link }: Readonly<{ link: OverviewLink }>) {
+  const href = overviewHref(link);
+  return (
+    <Button component="a" href={href} variant="default" size="xs" onClick={(event) => followInApp(event, href)}>
+      {link.label}
+    </Button>
+  );
+}
+
 /**
  * The nodes the section lists beside Recent activity, worst first as the server sorts them; the rest are counted and
  * left to Topology, so a large cluster does not make the page a node list.
@@ -44,26 +60,25 @@ function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
   let body;
   if (health.verdict === 'NOT_CONTACTED') {
     body = (
-      <EmptyState kind="empty" title="No nodes yet" description="Nodes are discovered from the seed once it answers." />
-    );
-  } else if (health.verdict === 'UNREACHABLE' && nodes.items.length > 0) {
-    body = (
       <EmptyState
-        kind="unreachable"
-        title="No node answered"
-        description="No node answered, so their state is not current."
-        nodes={nodes.items.map((node) => node.name)}
+        kind="empty"
+        title="No nodes yet"
+        description="The nodes are listed here once Rahdar reaches the cluster."
       />
     );
   } else if (nodes.items.length === 0 && nodes.state !== 'OK') {
     body = (
-      <Notice tone="neutral" title="Nodes not shown">
-        {nodes.reason ?? 'The nodes could not be read.'}
-        {nodes.state === 'WITHHELD' ? null : ' It is read again with the next refresh.'}
-      </Notice>
+      <EmptyState
+        kind="empty"
+        title="Nodes not shown"
+        description={`${nodes.reason ?? 'The nodes could not be read.'}${
+          nodes.state === 'WITHHELD' ? '' : ' They are read again with the next refresh.'
+        }`}
+      />
     );
   } else {
-    const shown = nodes.items.slice(0, NODES_SHOWN);
+    // A node that did not answer is listed with that state, not with the last one it reported.
+    const shown = nodes.items.slice(0, NODES_SHOWN).map(answeredState);
     const more = nodes.truncated + nodes.items.length - shown.length;
     body = (
       <>
@@ -83,9 +98,9 @@ function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
             <OverviewAnchor link={clusterLink(clusterId, 'Topology', 'topology')}>Topology</OverviewAnchor>
           </Text>
         ) : null}
-        {nodes.reason ? (
+        {nodes.reason || health.verdict === 'UNREACHABLE' ? (
           <Text size="sm" c="dimmed" className={classes.more}>
-            {nodes.reason}
+            {nodes.reason ?? 'No node answered, so their state is not current.'}
           </Text>
         ) : null}
       </>
@@ -105,7 +120,13 @@ function Loaded({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
   const rows = attentionRows(clusterId, attention.items);
   return (
     <div className={classes.root}>
-      <HealthSummary {...healthProps(clusterId, overview.health, { rows, more: attention.truncated })} />
+      <HealthSummary
+        {...healthProps(clusterId, overview.health, {
+          rows,
+          more: attention.truncated,
+          complete: attention.state === 'OK',
+        })}
+      />
       <AttentionList
         rows={rows}
         more={attention.truncated}
@@ -114,12 +135,12 @@ function Loaded({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
       />
       <Section title="Key figures">
         <FigureBand label="Key figures" figures={shared} />
-        {own.length > 0 ? (
-          <Section title={`${system.name} figures`} headingLevel={3}>
-            <FigureBand label={`${system.name} figures`} figures={own} alignWith={shared} />
-          </Section>
-        ) : null}
       </Section>
+      {own.length > 0 ? (
+        <Section title={`${system.name} figures`}>
+          <FigureBand label={`${system.name} figures`} figures={own} alignWith={shared} />
+        </Section>
+      ) : null}
       <div className={classes.columns}>
         <ActivityList
           rows={activityRows(clusterId, activity.items)}
@@ -142,21 +163,34 @@ export function ClusterOverview() {
   // Times in the page are shown in the display zone, and repainted when it changes.
   useDisplayZone();
   const query = useClusterOverview(clusterId);
+  const systemName = useClusterKinds(clusterId)?.system?.name;
   const { data, error, isPending, isError, errorUpdatedAt, refetch, isFetching } = query;
 
   if (isPending) {
     return (
       <Page>
-        <PageHeader title="Overview" />
-        <OverviewSkeleton />
+        {/* The subtitle's line is held, so the page does not move when it arrives. */}
+        <PageHeader title="Overview" meta={'\u00a0'} />
+        <OverviewSkeleton systemName={systemName} />
       </Page>
     );
   }
   if (isError && !data) {
     return (
       <Page>
-        <PageHeader title="Overview" />
-        <ErrorState error={error} onRetry={() => void refetch()} />
+        <PageHeader title="Overview" meta={'\u00a0'} />
+        <ErrorState
+          error={error}
+          onRetry={() => void refetch()}
+          retryVariant="filled"
+          next="The cluster's overview could not be read. Topology and Alerts read the cluster on their own, so they may still answer."
+          actions={
+            <>
+              <ActionLink link={clusterLink(clusterId, 'Open Topology', 'topology')} />
+              <ActionLink link={clusterLink(clusterId, 'Open Alerts', 'alerts')} />
+            </>
+          }
+        />
       </Page>
     );
   }

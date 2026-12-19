@@ -2,7 +2,7 @@ import type { Figure } from '../../ui/overview/FigureBand.tsx';
 import { FigureBand } from '../../ui/overview/FigureBand.tsx';
 import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
 import { AttentionList, type AttentionRow } from '../../ui/overview/AttentionList.tsx';
-import { attentionFact } from '../../ui/overview/attentionFact.ts';
+import { attentionCounts, notesNotListed } from '../../ui/overview/attentionFact.ts';
 import type { OverviewLink, OverviewTone } from '../../ui/overview/links.ts';
 import type { GraphStripItem, TopologyGraph } from './api.ts';
 import { clusterTarget, NOT_REPORTED, toneWords, unitWords } from './graphFacts.ts';
@@ -53,10 +53,11 @@ function topologyAttentionRows(graph: TopologyGraph, clusterId: string): Attenti
 export function TopologyHealth({
   graph,
   clusterId,
-  systemName,
   credentialRejected,
-}: Readonly<{ graph: TopologyGraph; clusterId: string; systemName: string; credentialRejected: boolean }>) {
+}: Readonly<{ graph: TopologyGraph; clusterId: string; credentialRejected: boolean }>) {
   const { strip } = graph;
+  const rows = topologyAttentionRows(graph, clusterId);
+  const counts = attentionCounts(rows);
   const action: OverviewLink | null = credentialRejected
     ? {
         label: 'Open the connection settings',
@@ -65,20 +66,25 @@ export function TopologyHealth({
       }
     : null;
   return (
-    <>
-      <HealthSummary
-        verdict={toneWords(strip.tone)}
-        tone={HEALTH_TONE[strip.tone]}
-        attention={attentionFact(topologyAttentionRows(graph, clusterId))}
-        facts={[`${strip.answered} of ${strip.total} ${strip.total === 1 ? 'node' : 'nodes'} answered`]}
-        notes={graph.notes.filter((note) => note.trim() !== graph.incompleteReason?.trim())}
-        action={action}
-      />
-      {strip.items.length > 0 ? (
-        <FigureBand label={`${systemName} figures`} figures={strip.items.map(stripFigure)} />
-      ) : null}
-    </>
+    <HealthSummary
+      verdict={toneWords(strip.tone)}
+      verdictLabel="Cluster"
+      tone={HEALTH_TONE[strip.tone]}
+      attention={counts.length > 0 || !partialRead(graph) ? counts : null}
+      facts={[`${strip.answered} of ${strip.total} ${strip.total === 1 ? 'node' : 'nodes'} answered`]}
+      notes={notesNotListed(
+        graph.notes.filter((note) => note.trim() !== graph.incompleteReason?.trim()),
+        rows,
+      )}
+      action={action}
+    />
   );
+}
+
+/** The counts under the cluster's verdict, as a band of figures; nothing when the read reported none. */
+export function TopologyFigures({ graph, systemName }: Readonly<{ graph: TopologyGraph; systemName: string }>) {
+  if (graph.strip.items.length === 0) return null;
+  return <FigureBand label={`${systemName} figures`} figures={graph.strip.items.map(stripFigure)} />;
 }
 
 /**

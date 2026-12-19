@@ -11,15 +11,50 @@
 .line {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   color: var(--as-text);
   font-size: var(--mantine-font-size-md);
   font-variant-numeric: tabular-nums;
 }
 
-.attention {
-  font-weight: var(--as-font-weight-strong);
+/* The verdict and the open items: each a term and its badges, divided by a hairline, never one merged sentence. */
+.markers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) 0;
+  margin: 0;
+}
+
+.marker {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding-inline-end: var(--mantine-spacing-md);
+}
+
+.marker + .marker {
+  padding-inline-start: var(--mantine-spacing-md);
+  border-inline-start: var(--as-border-w) solid var(--as-border);
+}
+
+.term {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xxs);
+  margin: 0;
+}
+
+.facts {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .notes {

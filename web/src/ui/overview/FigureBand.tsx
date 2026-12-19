@@ -1,11 +1,12 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Stat } from '../Stat.tsx';
+import { StatusBadge } from '../StatusBadge.tsx';
+import { useTruncated } from '../useTruncated.ts';
 import classes from './FigureBand.module.css';
 import type { OverviewLink } from './links.ts';
 import { OverviewAnchor } from './OverviewLink.tsx';
 import { packBand } from './bandLayout.ts';
-import { knownSamples, MIN_SPARK_SAMPLES } from './samples.ts';
 import { Sparkline } from './Sparkline.tsx';
 
 export interface Figure {
@@ -23,7 +24,8 @@ export interface Figure {
   tone?: 'ok' | 'warn' | 'danger';
   /** A secondary line under a known value: a movement, "last hour". A figure that is not known shows its reason. */
   detail?: ReactNode;
-  spark?: { values: readonly (number | null)[]; description: string } | null;
+  /** A trend under the figure; `readouts` (one per value) let the pointer and the keyboard read each interval. */
+  spark?: { values: readonly (number | null)[]; description: string; readouts?: readonly string[] } | null;
   /** The label becomes this link. */
   link?: OverviewLink | null;
 }
@@ -77,33 +79,43 @@ const ABSENT_LABEL = {
   unavailable: 'Unavailable',
 } as const;
 
+/** The word a figure's tone puts in its cell, so the colour is never the only sign. */
+const TONE_WORD = { warn: 'Warning', danger: 'Critical' } as const;
+const TONE_BADGE = { warn: 'warning', danger: 'danger' } as const;
+
+const isKnown = (figure: Figure) => figure.state === 'exact' || figure.state === 'estimate';
+
+/** The figure's name on one line; cut, it keeps the whole name in its title. */
+function Label({ figure }: Readonly<{ figure: Figure }>) {
+  const { ref, truncated } = useTruncated<HTMLSpanElement>(figure.label);
+  return (
+    <span ref={ref} className={classes.label} title={truncated ? figure.label : undefined}>
+      {figure.link ? <OverviewAnchor link={figure.link}>{figure.label}</OverviewAnchor> : figure.label}
+    </span>
+  );
+}
+
 /**
- * A figure that is not known says so in a word, with its reason, and never reads as zero. A figure the system is known
- * not to have (Not reported) is said quietly, so a healthy page of a system without it stays calm. A cell with a link
- * is the link's target as a whole: the name is the one tab stop, and its target is stretched over the cell.
+ * A figure that is not known says so quietly at the size of text, never as zero: "—" when it is unavailable,
+ * "Withheld" or "Not reported" in a word. Its reason is said under the band (`reasonId`), once for every figure
+ * that shares it. A figure the server marks as wrong says so in a word under it, in its cell, which takes the tone's tint.
+ * A cell with a link is the link's target as a whole: the name is the one tab stop, stretched over the cell.
  */
 function Cell({
   figure,
   loading,
   span,
-  sharedReason,
-}: Readonly<{ figure: Figure; loading: boolean; span: number; sharedReason: string | null }>) {
+  reasonId,
+}: Readonly<{ figure: Figure; loading: boolean; span: number; reasonId: string | undefined }>) {
   const { spark } = figure;
-  const tooFewSamples = spark != null && knownSamples(spark.values) < MIN_SPARK_SAMPLES;
-  let state = figure.state;
-  let reason = figure.reason ?? undefined;
-  if (tooFewSamples) {
-    state = 'unavailable';
-    reason = 'Fewer than two samples so far.';
-  }
-  const known = state === 'exact' || state === 'estimate';
-  // The band says a reason every unknown figure shares once, under the cells, instead of once in each.
-  if (!known && sharedReason !== null && reason === sharedReason) reason = undefined;
+  const known = isKnown(figure);
   let value: string | null = null;
   if (known && figure.value !== null) value = figure.atLeast ? `at least ${figure.value}` : figure.value;
-  const label = figure.link ? <OverviewAnchor link={figure.link}>{figure.label}</OverviewAnchor> : figure.label;
-  const showTrend = spark != null && known && !loading && !tooFewSamples;
-  const showDetail = figure.detail != null && known && !loading;
+  const tone = !loading && known && (figure.tone === 'warn' || figure.tone === 'danger') ? figure.tone : undefined;
+  const label = <Label figure={figure} />;
+  // A trend's place is held while the figure loads, so the band does not grow when it arrives.
+  const showTrend = spark != null && (loading || known);
+  const showDetail = figure.detail != null && known && !loading && spark == null;
   const style = { gridColumn: `span ${span}` } as CSSProperties;
   return (
     <div
@@ -111,38 +123,51 @@ function Cell({
       style={style}
       data-wide={span > 1 || undefined}
       data-link={(figure.link != null && !loading) || undefined}
-      data-quiet={(!loading && state === 'not-reported') || undefined}
-      data-tone={figure.tone === 'warn' || figure.tone === 'danger' ? figure.tone : undefined}
+      data-quiet={(!loading && !known) || undefined}
+      data-tone={tone}
     >
       <Stat
         label={label}
         value={value}
         unit={figure.unit}
-        unavailableLabel={known ? undefined : ABSENT_LABEL[state as keyof typeof ABSENT_LABEL]}
-        unavailableReason={reason}
-        caveat={state === 'estimate' ? reason : undefined}
+        unavailableLabel={known ? undefined : ABSENT_LABEL[figure.state as keyof typeof ABSENT_LABEL]}
+        unavailableMark={figure.state === 'unavailable' ? '—' : undefined}
+        describedBy={known ? undefined : reasonId}
+        caveat={figure.state === 'estimate' ? (figure.reason ?? undefined) : undefined}
         clampReason
         loading={loading}
       />
       {showTrend ? (
-        <div className={classes.trend}>
-          <Sparkline values={spark.values} description={spark.description} />
-          {showDetail ? <span className={classes.detail}>{figure.detail}</span> : null}
+        <Sparkline
+          values={loading ? [] : spark.values}
+          description={spark.description}
+          caption={typeof figure.detail === 'string' ? figure.detail : undefined}
+          readouts={spark.readouts}
+          loading={loading}
+        />
+      ) : null}
+      {showDetail ? <div className={classes.detail}>{figure.detail}</div> : null}
+      {tone ? (
+        <div className={classes.toneWord}>
+          <StatusBadge tone={TONE_BADGE[tone]}>{TONE_WORD[tone]}</StatusBadge>
         </div>
       ) : null}
-      {!showTrend && showDetail ? <div className={classes.detail}>{figure.detail}</div> : null}
     </div>
   );
 }
 
-const isKnown = (figure: Figure) => figure.state === 'exact' || figure.state === 'estimate';
-
-/** The reason every figure that is not known shares, when two or more are not known and all for that one reason. */
-function sharedReasonOf(figures: readonly Figure[]): string | null {
+/**
+ * The reasons of the figures that are not known, each said once: the figures that share a reason are named before it,
+ * unless every unknown figure shares it, when it stands alone.
+ */
+function reasonsOf(figures: readonly Figure[]): { reason: string; labels: string[] }[] {
   const unknown = figures.filter((figure) => !isKnown(figure));
-  if (unknown.length < 2) return null;
-  const first = unknown[0].reason ?? null;
-  return first !== null && unknown.every((figure) => figure.reason === first) ? first : null;
+  const groups = new Map<string, string[]>();
+  for (const figure of unknown) {
+    const reason = figure.reason?.trim();
+    if (reason) groups.set(reason, [...(groups.get(reason) ?? []), figure.label]);
+  }
+  return [...groups].map(([reason, labels]) => ({ reason, labels }));
 }
 
 /**
@@ -164,10 +189,14 @@ export function FigureBand({ label, figures, alignWith, loading = false }: Reado
   const style: Record<string, string | number> = { '--band-columns': columns };
   let aligned = false;
   if (alignWith && alignWith.length > 0) {
-    const tracks = packBand(
-      alignWith.map((figure) => figure.spark != null),
+    // Tracks a row of the band above holds at most: an even layout may count more tracks than figures in a row.
+    const tracks = Math.min(
       max,
-    ).columns;
+      packBand(
+        alignWith.map((figure) => figure.spark != null),
+        max,
+      ).columns,
+    );
     if (figures.length > 0 && figures.length < tracks) {
       aligned = true;
       columns = figures.length;
@@ -176,13 +205,17 @@ export function FigureBand({ label, figures, alignWith, loading = false }: Reado
       style['--band-tracks'] = tracks;
     }
   }
-  const sharedReason = loading ? null : sharedReasonOf(figures);
+  const reasons = loading ? [] : reasonsOf(figures);
+  const unknownCount = loading ? 0 : figures.filter((figure) => !isKnown(figure)).length;
+  const reasonIdOf = (figure: Figure) => {
+    const index = reasons.findIndex((group) => group.labels.includes(figure.label));
+    return index < 0 ? undefined : `${noteId}-${index}`;
+  };
   return (
     <div className={classes.root}>
       <section
         ref={ref}
         aria-label={label}
-        aria-describedby={sharedReason ? noteId : undefined}
         className={classes.band}
         data-aligned={aligned || undefined}
         style={style as CSSProperties}
@@ -193,14 +226,23 @@ export function FigureBand({ label, figures, alignWith, loading = false }: Reado
             figure={figure}
             loading={loading}
             span={spans[index] ?? 1}
-            sharedReason={sharedReason}
+            reasonId={loading || isKnown(figure) ? undefined : reasonIdOf(figure)}
           />
         ))}
       </section>
-      {sharedReason ? (
-        <p id={noteId} className={classes.note}>
-          {sharedReason}
-        </p>
+      {reasons.length > 0 ? (
+        <ul className={classes.notes} aria-label={`Why some ${label.toLowerCase()} are not shown`}>
+          {reasons.map((group, index) => (
+            <li key={group.reason} id={`${noteId}-${index}`}>
+              {group.labels.length === unknownCount && unknownCount > 1 ? null : (
+                <>
+                  <span className={classes.noteLabels}>{group.labels.join(', ')}:</span>{' '}
+                </>
+              )}
+              {group.reason}
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

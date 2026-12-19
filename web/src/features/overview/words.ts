@@ -1,7 +1,7 @@
 import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
 import type { ActivityRow } from '../../ui/overview/ActivityList.tsx';
 import type { AttentionRow } from '../../ui/overview/AttentionList.tsx';
-import { attentionFact } from '../../ui/overview/attentionFact.ts';
+import { attentionCounts, notesNotListed } from '../../ui/overview/attentionFact.ts';
 import type { Figure } from '../../ui/overview/FigureBand.tsx';
 import type { HealthSummaryProps } from '../../ui/overview/HealthSummary.tsx';
 import type { OverviewLink, OverviewTone } from '../../ui/overview/links.ts';
@@ -40,6 +40,17 @@ export function clusterLink(clusterId: string, label: string, path: string): Ove
 const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? one : many);
 
 /**
+ * The open items for the health card: their counts by severity, "None" only of a list every source answered, and
+ * nothing of an incomplete list with nothing in it, so the card never claims a count it did not see.
+ */
+function attentionOf(attention?: { rows: readonly AttentionRow[]; more: number; complete: boolean }) {
+  if (!attention) return null;
+  const counts = attentionCounts(attention.rows, attention.more);
+  if (counts.length > 0 || attention.complete) return counts;
+  return null;
+}
+
+/**
  * The health card's props: the verdict in words, what the attention list adds up to, the facts, the notes and the one
  * next step. The attention fact is said only of a list every source answered or that already holds items, so the card
  * never claims a count it did not see.
@@ -47,7 +58,7 @@ const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? 
 export function healthProps(
   clusterId: string,
   health: OverviewHealth,
-  attention?: { rows: readonly AttentionRow[]; more: number },
+  attention?: { rows: readonly AttentionRow[]; more: number; complete: boolean },
 ): HealthSummaryProps {
   const verdict = VERDICT[health.verdict];
   const facts = [`${health.nodes.answered} of ${health.nodes.total} ${plural(health.nodes.total, 'node')} answered`];
@@ -63,10 +74,11 @@ export function healthProps(
   if (health.freshness?.state === 'UNAVAILABLE') freshness = health.freshness.reason ?? 'Figures could not be read.';
   return {
     verdict: verdict.words,
+    verdictLabel: 'Cluster',
     tone: verdict.tone,
-    attention: attention ? attentionFact(attention.rows, attention.more) : null,
+    attention: attentionOf(attention),
     facts,
-    notes: health.notes,
+    notes: attention ? notesNotListed(health.notes, attention.rows) : health.notes,
     notesMore: health.notesTruncated > 0 ? health.notesTruncated : undefined,
     freshness,
     action: health.action ? clusterLink(clusterId, health.action.label, health.action.path) : null,
@@ -143,7 +155,10 @@ function windowWords(seconds: number): string {
  * The rate's buckets placed on the window's grid: a bucket with no sample is a gap, never zero. The description says
  * the latest value, the direction and how many intervals are missing, because a line alone says none of it.
  */
-export function rateSpark(rate: Rate, asOf: string): { values: (number | null)[]; description: string } | null {
+export function rateSpark(
+  rate: Rate,
+  asOf: string,
+): { values: (number | null)[]; description: string; readouts?: string[] } | null {
   if (rate.state !== 'OK' || rate.points.length === 0 || rate.stepSeconds <= 0) return null;
   const slots = Math.max(1, Math.round(rate.windowSeconds / rate.stepSeconds));
   const end = Date.parse(asOf);
@@ -163,8 +178,13 @@ export function rateSpark(rate: Rate, asOf: string): { values: (number | null)[]
   const direction = latest > first * 1.1 ? 'rising' : latest < first * 0.9 ? 'falling' : 'steady';
   const missing = values.length - known.length;
   const gaps = missing > 0 ? ` ${missing} of ${values.length} intervals have no sample.` : '';
+  const readouts = values.map((value, slot) => {
+    const at = clockLabel(start + (slot + 1) * rate.stepSeconds * 1000);
+    return value === null ? `${at} · no sample` : `${at} · ${COUNT.format(value)} msg/s`;
+  });
   return {
     values,
+    readouts,
     description: `Messages added, ${windowWords(rate.windowSeconds)}: now ${COUNT.format(latest)} messages per second, ${direction}.${gaps}`,
   };
 }

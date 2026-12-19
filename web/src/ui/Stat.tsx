@@ -19,7 +19,9 @@ export function Stat({
   value,
   unit,
   unavailableLabel = 'Unavailable',
+  unavailableMark,
   unavailableReason,
+  describedBy,
   caveat,
   clampReason = false,
   loading = false,
@@ -32,8 +34,15 @@ export function Stat({
   unit?: string;
   /** The word shown in place of a figure that is not known. */
   unavailableLabel?: string;
+  /**
+   * A mark shown instead of `unavailableLabel` (which assistive technology still reads), for a band that says the
+   * reason once under its figures: "—".
+   */
+  unavailableMark?: string;
   /** Why the figure is not known; shown only when `value` is `null`. */
   unavailableReason?: string;
+  /** The id of a reason said elsewhere (under a band), named as the figure's description when it has none here. */
+  describedBy?: string;
   /** Why a known figure is only an estimate; shown only when `value` is not `null`. */
   caveat?: string;
   /** Keep the reason to two lines with an ellipsis (and a `title` when it is cut); it stays whole for assistive technology. */
@@ -53,7 +62,14 @@ export function Stat({
       </>
     );
   } else if (unavailable) {
-    figure = <span className={classes.unavailable}>{unavailableLabel}</span>;
+    figure = unavailableMark ? (
+      <span className={classes.unavailable}>
+        <span aria-hidden="true">{unavailableMark}</span>
+        <VisuallyHidden>{unavailableLabel}</VisuallyHidden>
+      </span>
+    ) : (
+      <span className={classes.unavailable}>{unavailableLabel}</span>
+    );
   } else {
     figure = (
       <>
@@ -65,7 +81,7 @@ export function Stat({
   return (
     <dl className={classes.root} aria-busy={loading || undefined}>
       <dt className={classes.label}>{label}</dt>
-      <dd className={classes.value} aria-describedby={reason ? reasonId : undefined}>
+      <dd className={classes.value} aria-describedby={reason ? reasonId : describedBy}>
         {figure}
       </dd>
       {reason ? <Reason id={reasonId} text={reason} clamp={clampReason} /> : null}
