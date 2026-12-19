@@ -108,6 +108,14 @@ function renderView(search = '') {
   return renderAppAt(`/clusters/${CLUSTER}/artemis/setup-review${search}`);
 }
 
+/** A finding's row, opened: its evidence, fix and actions show only once the row is expanded. */
+async function opened(name: RegExp) {
+  const card = await screen.findByRole('article', { name });
+  const toggle = within(card).queryByRole('button', { expanded: false });
+  if (toggle) await userEvent.click(toggle);
+  return card;
+}
+
 describe('Setup review', () => {
   beforeEach(() => shell(() => review()));
   afterEach(() => act(() => notifications.clean()));
@@ -124,7 +132,7 @@ describe('Setup review', () => {
   it('shows findings worst first, with severity in words, evidence and the fix', async () => {
     renderView();
 
-    const card = await screen.findByRole('article', { name: /single replication pair/ });
+    const card = await opened(/single replication pair/);
     expect(within(card).getByText('Critical')).toBeInTheDocument();
     expect(within(card).getByRole('table', { name: 'Evidence for HA_SINGLE_PAIR_QUORUM' })).toHaveTextContent(
       'Replication Primary w/quorum voting',
@@ -136,7 +144,7 @@ describe('Setup review', () => {
     const summary = screen.getByRole('region', { name: 'Review' });
     expect(within(summary).getByText('1 critical, 1 info open')).toBeInTheDocument();
     expect(within(summary).getByText(/reviewed .* · 2 of 2 nodes read · 22 rules checked/)).toBeInTheDocument();
-    const info = screen.getByRole('article', { name: /No expiry address/ });
+    const info = await opened(/No expiry address/);
     expect(within(info).getByRole('link', { name: 'Apply it in Broker configuration' })).toHaveAttribute(
       'href',
       `/clusters/${CLUSTER}/artemis/configuration`,
@@ -200,7 +208,7 @@ describe('Setup review', () => {
     const user = userEvent.setup();
     renderView();
 
-    const card = await screen.findByRole('article', { name: /single replication pair/ });
+    const card = await opened(/single replication pair/);
     const trigger = within(card).getByRole('button', { name: 'Accept as a known risk…' });
     await user.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Accept as a known risk' });
@@ -296,7 +304,7 @@ describe('Setup review', () => {
     );
     renderView();
 
-    const card = await screen.findByRole('article', { name: /single replication pair/ });
+    const card = await opened(/single replication pair/);
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Accept as a known risk…' })).toBeDisabled());
     expect(screen.getByText(/needs the alert:write permission on this cluster/)).toBeInTheDocument();
   });
@@ -310,7 +318,7 @@ describe('Setup review', () => {
     const user = userEvent.setup();
     renderView();
 
-    const card = await screen.findByRole('article', { name: /single replication pair/ });
+    const card = await opened(/single replication pair/);
     await user.click(within(card).getByRole('button', { name: 'Accept as a known risk…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Accept as a known risk' });
     await user.type(within(dialog).getByLabelText(/^Reason/), 'dev only');
@@ -336,6 +344,7 @@ describe('Setup review', () => {
     const user = userEvent.setup();
     renderView();
 
+    await opened(/single replication pair/);
     await user.click(await screen.findByRole('button', { name: 'Revoke acceptance' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not revoke the acceptance of HA_SINGLE_PAIR_QUORUM');
@@ -349,10 +358,27 @@ describe('Setup review', () => {
   it('is one page with one h1, its categories as h2 and the evidence of each finding in a table', async () => {
     renderView();
 
-    await screen.findByRole('article', { name: /single replication pair/ });
+    await opened(/single replication pair/);
+    await opened(/No expiry address/);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: 'High availability (1)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Message safety (1)' })).toBeInTheDocument();
     expect(screen.getAllByRole('table')).toHaveLength(2);
+  });
+
+  it('shows each finding as one row, closed, and opens it by keyboard to its evidence and actions', async () => {
+    const user = userEvent.setup();
+    renderView();
+    const card = await screen.findByRole('article', { name: /single replication pair/ });
+    const toggle = within(card).getByRole('button', { expanded: false });
+    expect(toggle).toHaveTextContent(/Critical.*single replication pair.*Whole cluster.*first seen/);
+    expect(within(card).queryByRole('table')).toBeNull();
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(card).getByRole('table', { name: 'Evidence for HA_SINGLE_PAIR_QUORUM' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Accept as a known risk…' })).toBeInTheDocument();
+    // A small evidence table offers no Columns menu.
+    expect(within(card).queryByRole('button', { name: /Columns/ })).toBeNull();
   });
 });

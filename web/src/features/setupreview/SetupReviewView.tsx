@@ -14,7 +14,6 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
 import { Section } from '../../ui/Section.tsx';
-import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { useRunSetupReview, useSetupReview, type SetupFindingView, type SetupReviewView as Review } from './api.ts';
 import { AcceptRiskDialog } from './AcceptRiskDialog.tsx';
@@ -28,7 +27,6 @@ import {
   SEVERITY_MEANING,
   SEVERITY_WORDS,
   plural,
-  severityTone,
 } from './words.ts';
 
 const RUN: ActionVerb = { verb: 'Run', past: 'Ran', progressive: 'Running' };
@@ -133,6 +131,8 @@ export function SetupReviewView() {
   const { can, loading: grantsLoading } = useCan();
   const canAccept = grantsLoading || can('alert:write', clusterId);
   const [accepting, setAccepting] = useState<SetupFindingView | null>(null);
+  // The rows the operator opened or closed, by finding; a row nobody touched follows its default.
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
 
   const setSearch = (next: Partial<SetupReviewSearch>) =>
     navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
@@ -206,15 +206,23 @@ export function SetupReviewView() {
   const byCategory = CATEGORY_ORDER.map((c) => ({ category: c, items: open.filter((f) => f.category === c) })).filter(
     (g) => g.items.length > 0,
   );
-  const card = (f: SetupFindingView) => (
-    <FindingCard
-      key={`${f.code}|${f.subject}`}
-      finding={f}
-      clusterId={clusterId}
-      canAccept={canAccept}
-      onAccept={() => setAccepting(f)}
-    />
-  );
+  // The one finding of a review opens by itself when it is critical: there is nothing else to choose from.
+  const onlyCritical = open.length === 1 && acceptedList.length === 0 && open[0].severity === 'CRITICAL';
+  const card = (f: SetupFindingView) => {
+    const key = `${f.code}|${f.subject}`;
+    const open = toggled.get(key) ?? onlyCritical;
+    return (
+      <FindingCard
+        key={key}
+        finding={f}
+        clusterId={clusterId}
+        canAccept={canAccept}
+        onAccept={() => setAccepting(f)}
+        open={open}
+        onToggle={() => setToggled((was) => new Map(was).set(key, !open))}
+      />
+    );
+  };
 
   return (
     <Page>
@@ -254,13 +262,6 @@ export function SetupReviewView() {
           </>
         }
       />
-      <ul className={classes.legend} aria-label="What each severity means">
-        {SEVERITY_FILTERS.map((s) => (
-          <li key={s}>
-            <StatusBadge tone={severityTone(s)}>{SEVERITY_WORDS[s]}</StatusBadge> {SEVERITY_MEANING[s]}
-          </li>
-        ))}
-      </ul>
       {canAccept ? null : (
         <Text size="sm">
           Accepting a risk silences its alert, so it needs the alert:write permission on this cluster.
@@ -280,14 +281,25 @@ export function SetupReviewView() {
               key={group.category}
               title={`${CATEGORY_LABELS[group.category] ?? group.category} (${group.items.length})`}
             >
-              {group.items.map(card)}
+              <div className={classes.findings}>{group.items.map(card)}</div>
             </Section>
           ))}
           {acceptedList.length > 0 ? (
-            <Section title={`Accepted as known risks (${acceptedList.length})`}>{acceptedList.map(card)}</Section>
+            <Section title={`Accepted as known risks (${acceptedList.length})`}>
+              <div className={classes.findings}>{acceptedList.map(card)}</div>
+            </Section>
           ) : null}
         </>
       )}
+
+      <dl className={classes.legend} aria-label="What each severity means">
+        {SEVERITY_FILTERS.map((s) => (
+          <div key={s}>
+            <dt>{SEVERITY_WORDS[s]}</dt>
+            <dd>{SEVERITY_MEANING[s]}</dd>
+          </div>
+        ))}
+      </dl>
 
       {v.notAssessed.length > 0 ? (
         <details>

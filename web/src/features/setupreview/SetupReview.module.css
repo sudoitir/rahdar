@@ -1,14 +1,99 @@
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+/* The findings of a category: one framed list, a row per finding, divided by hairlines. */
+.findings {
+  overflow: clip;
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface);
+}
+
+.finding + .finding {
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+/* The row: the disclosure, the severity, what is wrong, where, since when, and its state. Every row shares the
+   tracks, so the columns line up down the list. */
+.summary {
+  display: grid;
+  grid-template-columns: var(--as-icon-sm) 6.5rem minmax(0, 1fr) minmax(8rem, 14rem) 9rem minmax(0, max-content);
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  inline-size: 100%;
+  min-block-size: var(--as-row-h);
+  margin: 0;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border: 0;
+  background: transparent;
+  color: var(--as-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .summary:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.summary:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: calc(-1 * var(--as-border-w-strong));
+}
+
+.chevron {
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+  color: var(--as-text-dimmed);
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.finding[data-open] .chevron {
+  transform: rotate(90deg);
+}
+
+.finding[data-open] .chevron:dir(rtl) {
+  transform: rotate(-90deg);
+}
+
+.chevron:dir(rtl) {
+  transform: scaleX(-1);
 }
 
 .title {
-  flex: 1 1 16rem;
   min-inline-size: 0;
+  font-weight: var(--as-font-weight-strong);
   overflow-wrap: anywhere;
+}
+
+.where,
+.seen {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--as-text-dimmed);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seen {
+  font-variant-numeric: tabular-nums;
+}
+
+.state {
+  display: flex;
+  gap: var(--mantine-spacing-xxs);
+}
+
+/* The opened finding: indented under the title, so the row it belongs to stays clear. */
+.body {
+  padding-block: 0 var(--mantine-spacing-sm);
+  padding-inline: calc(var(--mantine-spacing-sm) * 2 + var(--as-icon-sm)) var(--mantine-spacing-sm);
+  transition: opacity var(--as-duration-fast) var(--as-ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .meta {
@@ -37,13 +122,26 @@
   overflow-wrap: anywhere;
 }
 
+/* What each severity means: a quiet key under the findings, apart from the filters, in plain words. */
 .legend {
-  margin: 0;
-  padding: 0;
-  list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  gap: var(--mantine-spacing-xxs) var(--mantine-spacing-lg);
+  margin: 0;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
+}
+
+.legend div {
+  display: flex;
+  gap: var(--mantine-spacing-xxs);
+}
+
+.legend dt {
+  color: var(--as-text);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.legend dd {
+  margin: 0;
 }
