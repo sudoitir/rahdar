@@ -154,6 +154,17 @@ describe('ClusterSwitcher', () => {
     expect(trigger).toHaveTextContent('2 nodes');
   });
 
+  it('names the open cluster with its environment, nodes and health, and what the button does', async () => {
+    mockApi();
+    renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Cluster prod-emea, Production, 2 nodes, Degraded. Switch cluster',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('holds the place of the cluster at its final size while the clusters load', async () => {
     mockApi(SMALL, { latency: 150 });
     renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
@@ -163,7 +174,7 @@ describe('ClusterSwitcher', () => {
     expect(faceClass).toBeTruthy();
 
     const trigger = await screen.findByRole('button', { name: /prod-emea/ });
-    // One class sets the box's size; the placeholder and the loaded face both carry it.
+    // One class sets the box's size; the placeholder and the loaded trigger both carry it.
     expect(trigger.className).toBe(faceClass);
   });
 
@@ -181,10 +192,12 @@ describe('ClusterSwitcher', () => {
     expect(groups).toEqual(['Production', 'Staging', 'No environment']);
 
     const emea = await option(/prod-emea/);
-    expect(emea).toHaveTextContent('Production');
+    expect(emea).toHaveTextContent('2 nodes');
     expect(emea).toHaveTextContent('Degraded');
     expect(emea).toHaveAttribute('aria-selected', 'true');
     const options = within(list).getAllByRole('option');
+    // The estate first, registration last.
+    expect(options[0]).toHaveTextContent('All clusters');
     expect(options.at(-1)).toHaveTextContent('Register cluster');
   });
 
@@ -211,7 +224,7 @@ describe('ClusterSwitcher', () => {
     const { router } = renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
     await user.click(await screen.findByRole('button', { name: /prod-emea/ }));
 
-    await user.click(await option('All clusters'));
+    await user.click(await option(/^All clusters/));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
@@ -277,7 +290,85 @@ describe('ClusterSwitcher', () => {
       target: { value: 'zzz' },
     });
 
-    expect(await screen.findByText('No cluster matches this search.')).toBeInTheDocument();
+    expect(await screen.findByText('No cluster matches "zzz".')).toBeInTheDocument();
+  });
+
+  it('says no cluster is registered yet when there is none, and offers the estate and registration', async () => {
+    mockApi([]);
+    const user = userEvent.setup();
+    renderAppAt('/inbox');
+    await user.click(await screen.findByRole('button', { name: /All clusters/ }));
+
+    expect(await screen.findByText('No clusters are registered yet.')).toBeInTheDocument();
+    expect(await option('Register cluster')).toBeEnabled();
+  });
+
+  it('lists registration disabled, with its reason, for someone without cluster:write', async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          id: 'u2',
+          username: 'reader',
+          mustChangePassword: false,
+          grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['cluster:read'] }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/inbox');
+    await user.click(await screen.findByRole('button', { name: /All clusters/ }));
+
+    const register = await option(/Register cluster/);
+    await waitFor(() => expect(register).toHaveAttribute('aria-disabled', 'true'));
+    expect(register).toHaveTextContent('Needs the cluster:write permission');
+  });
+
+  it('says why the list failed, keeps the estate in the trigger, and retries from the menu', async () => {
+    mockApi();
+    let failing = true;
+    server.use(
+      http.get('*/api/v1/clusters', () =>
+        failing
+          ? HttpResponse.json({ status: 500, title: 'Server error', detail: 'The database is down' }, { status: 500 })
+          : HttpResponse.json(paged(SMALL)),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/inbox');
+    await user.click(await screen.findByRole('button', { name: /clusters could not be loaded/ }));
+
+    expect(await screen.findByText(/Clusters could not be loaded\./)).toBeInTheDocument();
+    failing = false;
+    await user.click(await option('Try again'));
+
+    await user.click(await screen.findByRole('button', { name: 'All clusters. Switch cluster' }));
+    expect(await option(/prod-emea/)).toBeInTheDocument();
+  });
+
+  it('names a cluster the list does not hold as unknown', async () => {
+    mockApi();
+    renderAppAt('/clusters/gone/subscriptions', [QUEUES]);
+
+    expect(await screen.findByRole('button', { name: 'Unknown cluster. Switch cluster' })).toBeInTheDocument();
+  });
+
+  it('prefetches a cluster when the pointer reaches its option, so entering it paints at once', async () => {
+    mockApi();
+    const detail = vi.fn();
+    server.use(
+      http.get('*/api/v1/clusters/c3', () => {
+        detail();
+        return HttpResponse.json({ status: 404, title: 'Not found' }, { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/inbox');
+    await user.click(await screen.findByRole('button', { name: /All clusters/ }));
+
+    await user.hover(await option(/stage-eu/));
+
+    await waitFor(() => expect(detail).toHaveBeenCalled());
   });
 
   it('scales to dozens of clusters: all are listed, and the search narrows them', async () => {
@@ -308,16 +399,5 @@ describe('ClusterSwitcher', () => {
 
     expect(await screen.findByRole('heading', { name: 'Register a cluster', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('in the collapsed rail is the cluster monogram, named by the cluster and its environment', async () => {
-    window.localStorage.setItem('as:nav:collapsed', 'true');
-    mockApi();
-    renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
-
-    const trigger = await screen.findByRole('button', {
-      name: 'PR, Switch cluster, now prod-emea, Production, Degraded',
-    });
-    expect(trigger).toHaveTextContent(/^PR$/);
   });
 });

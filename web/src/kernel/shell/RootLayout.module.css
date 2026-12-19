@@ -32,12 +32,12 @@
 }
 
 /* The header is one line that never wraps, in three zones on one control height: the place (brand and the
-   context switcher), the command search, and the console's own status and controls. When the window is narrow
-   (or zoomed) the place side shrinks and truncates, so a word changing in the freshness state cannot reflow
-   the band. */
+   context switcher), the command search, and the console's own status and controls. Each track's width is set
+   by the grid, not its content, so nothing in one zone moves another. When the window is narrow (or zoomed) the
+   place side shrinks and truncates. */
 .header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 30rem) minmax(max-content, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 30rem) minmax(max-content, 1fr);
   align-items: center;
   gap: var(--mantine-spacing-md);
   block-size: 100%;
@@ -60,13 +60,24 @@
 
 .headerStart > * {
   flex: none;
-  min-inline-size: max-content;
   white-space: nowrap;
 }
 
+/* The brand's name gives way first (its mark stays), then the switcher's own text. */
 .headerStart > .brand {
   flex: 0 1 auto;
   min-inline-size: 0;
+}
+
+.headerStart > .context {
+  display: flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.headerStart > .placeDivider {
+  block-size: 1.25rem;
+  align-self: center;
 }
 
 /* The brand is the way to the last place: the product's mark and name, one link that looks like the text it is. */
@@ -162,7 +173,8 @@
     grid-template-columns: minmax(0, 1fr) auto max-content;
   }
 
-  .searchText {
+  .searchText,
+  .brandName {
     display: none;
   }
 }
@@ -178,7 +190,7 @@
   border-inline-end: var(--as-border-w) solid var(--as-border);
 }
 
-/* The sidebar's own control sits at its foot: centred on the rail, at the inline end when expanded. */
+/* The sidebar's own control sits at its foot. */
 .navFooter {
   display: flex;
   justify-content: flex-end;

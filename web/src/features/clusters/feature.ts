@@ -81,7 +81,7 @@ export const clustersFeature = defineFeature({
   estateNav: [{ group: 'overview', order: 10, label: 'Clusters', icon: IconServer2, path: 'clusters', hotkey: 'c' }],
   palette: ClusterPalette,
   slots: {
-    'shell.navbar': [{ id: 'clusters-switcher', order: 10, Component: ClusterSwitcher }],
+    'shell.context': [{ id: 'clusters-switcher', order: 10, Component: ClusterSwitcher }],
     'cluster.header': [{ id: 'clusters-header', order: 10, Component: ClusterHeader }],
     'settings.sections': [
       {

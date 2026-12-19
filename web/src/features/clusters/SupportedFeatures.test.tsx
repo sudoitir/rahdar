@@ -121,7 +121,8 @@ describe('SupportedFeatures', () => {
     const toggle = await screen.findByRole('button', { name: /Not on/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
-    expect(await screen.findByText('Kafka has no routing.')).toBeVisible();
+    // The disclosure opens over a transition: the text is in the page before it is shown.
+    await waitFor(() => expect(screen.getByText('Kafka has no routing.')).toBeVisible());
   });
 
   it('says when the list is from an earlier check, still being made, or withheld', async () => {

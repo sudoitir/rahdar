@@ -51,8 +51,8 @@ const PUBLIC_PATHS = new Set(['/login', '/change-password', '/enrol-second-facto
 
 /**
  * The desktop workspace chrome: a fixed header, the collapsible sidebar, and the routed detail column. The
- * sidebar is the level the address is on (ADR-0235): the cluster switcher, then the open cluster's views
- * (ADR-0034) or, on every other page, the estate's entries.
+ * header carries the place (the context switcher, ADR-0270) and the sidebar the views of the level the address is
+ * on (ADR-0235): the open cluster's views (ADR-0034) or, on every other page, the estate's entries.
  * Desktop-first: no phone or tablet layout (ADR-0164).
  *
  * The sidebar collapses to an icon rail rather than disappearing: `AppShell`'s
@@ -75,6 +75,7 @@ export function RootLayout() {
   // instead of pushing the page down when it arrives.
   const gate = useGateStatus({ enabled: !isPublicRoute });
   const header = useSlot('shell.header');
+  const context = useSlot('shell.context');
   const navbar = useSlot('shell.navbar');
 
   useEffect(() => {
@@ -174,15 +175,17 @@ export function RootLayout() {
           <div className={styles.headerStart}>
             <Link to="/" className={styles.brand}>
               <img src="/favicon.svg" alt="" width={24} height={24} />
-              <Text component="span" fw="strong" truncate>
+              <Text component="span" fw="strong" truncate className={styles.brandName}>
                 {branding.productName}
               </Text>
             </Link>
-            {header.map(({ id, Component }) => (
-              <Component key={id} />
-            ))}
-            {/* Beside the product it is about. The start column is as wide whether or not it shows, so nothing moves. */}
-            <UpdateChip />
+            {/* The place zone holds only where the operator is: the brand, then the context switcher. */}
+            <Divider orientation="vertical" className={styles.placeDivider} />
+            <div className={styles.context}>
+              {context.map(({ id, Component }) => (
+                <Component key={id} />
+              ))}
+            </div>
           </div>
           {/* A visible way into the palette: a shortcut nobody can see is one nobody finds. */}
           <div className={styles.headerCentre}>
@@ -200,6 +203,10 @@ export function RootLayout() {
           </div>
           <Tooltip.Group openDelay={500} closeDelay={80}>
             <div className={styles.headerEnd}>
+              {header.map(({ id, Component }) => (
+                <Component key={id} />
+              ))}
+              <UpdateChip />
               <FreshnessBar />
               {/* The data's state on the left of the rule, the console's own controls on the right. */}
               <Divider orientation="vertical" />
