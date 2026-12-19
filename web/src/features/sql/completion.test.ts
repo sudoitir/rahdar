@@ -41,6 +41,7 @@ function dataWith(overrides: Partial<CompletionData> = {}): CompletionData {
 describe('positionIn', () => {
   it('reads the context from the token before the cursor', () => {
     expect(positionIn('SELECT * FROM ord')).toEqual({ kind: 'from', prefix: 'ord' });
+    expect(positionIn('SELECT * FROM "ord')).toEqual({ kind: 'from', prefix: 'ord' });
     expect(positionIn("SELECT * FROM x WHERE cluster = 'pr")).toEqual({ kind: 'cluster', prefix: 'pr', quoted: true });
     expect(positionIn("SELECT * FROM x WHERE cluster IN ('a', ")).toEqual({
       kind: 'cluster',

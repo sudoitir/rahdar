@@ -40,7 +40,8 @@ export type Position =
   | { kind: 'value'; field: string; prefix: string; quoted: boolean }
   | { kind: 'general'; prefix: string };
 
-const FROM = /\bfrom\s+([\w.*#>$-]*)$/i;
+// The name may be opened with a double quote: a wildcard has to be quoted (`FROM "orders.*"`).
+const FROM = /\bfrom\s+"?([\w.*#>$-]*)$/i;
 const CLUSTER = /\bcluster\s*(?:=|<>|!=|(?:not\s+)?in\s*\((?:[^)]*,)?)\s*('?)([^',()]*)$/i;
 const SYSTEM = /\bsystem\s*(?:=|<>|!=|(?:not\s+)?in\s*\((?:[^)]*,)?)\s*('?)([^',()]*)$/i;
 const PROPS = /\bprops\.([\w.-]*)$/i;
