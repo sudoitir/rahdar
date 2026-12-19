@@ -142,7 +142,7 @@ Its text names no consumer.
 
 ## D. QA stack
 
-- [ ] D.1 `deploy/compose/dev/compose.isolated.yaml`: an `activemq` service (the ActiveMQ Classic image and version the
+- [x] D.1 `deploy/compose/dev/compose.isolated.yaml`: an `activemq` service (the ActiveMQ Classic image and version the
   driver's tests use), `useMirroredQueues="true"` and the policy entry of design 6.2 in a mounted `activemq.xml` under
   `deploy/compose/dev/activemq/`, Jolokia enabled, no published port beyond the QA project's; the QA seed registers it
   as a cluster. Verify: `just qa-up` then the cluster shows Healthy in the estate, then `just qa-down`
