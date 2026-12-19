@@ -65,7 +65,7 @@ export function ThroughputChart({
         { name: 'added', label: 'Added', color: 'var(--as-chart-1)', type: 'line' },
         { name: 'acked', label: 'Acked', color: 'var(--as-chart-2)', type: 'line' },
       ]}
-      gridAxis="y"
+      gridAxis="x"
     />
   );
 }

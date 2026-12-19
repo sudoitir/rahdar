@@ -269,11 +269,11 @@ export function MetricsView() {
         </Section>
       ) : null}
 
-      <WindowTable pending={isPending} failed={error !== null} metrics={windowMetrics} />
-
       {panels.map(({ id, Component }) => (
         <Component key={id} clusterId={clusterId} />
       ))}
+
+      <WindowTable pending={isPending} failed={error !== null} metrics={windowMetrics} />
     </Page>
   );
 }
