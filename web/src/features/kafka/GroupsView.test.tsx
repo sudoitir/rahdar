@@ -130,6 +130,6 @@ describe('the consumer groups', () => {
       ),
     );
     renderAppAt('/clusters/k1/kafka/groups');
-    expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
   });
 });

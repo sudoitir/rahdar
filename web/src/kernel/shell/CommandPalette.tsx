@@ -177,14 +177,14 @@ export function CommandPalette() {
             }),
             ...missing.map((item): SpotlightActionData => {
               const entry = featureStatus(ledger, item.feature).entry;
-              const kind = entry?.state === 'NOT_APPLICABLE' ? 'Not on this kind of cluster' : 'Not on this cluster';
               return {
                 id: `hidden-${item.path}`,
                 label: item.label,
                 description: entry?.reason ?? '',
                 keywords: item.feature,
                 leftSection: <item.icon size={ICON.md} stroke={1.5} aria-hidden />,
-                rightSection: <StatusBadge tone="neutral">{kind}</StatusBadge>,
+                // One phrase for a feature this cluster cannot do, whether its system lacks it or a change could add it.
+                rightSection: <StatusBadge tone="neutral">Not on this cluster</StatusBadge>,
                 // Not disabled: choosing it is how the operator learns why.
                 classNames: { actionLabel: styles.hiddenLabel },
                 onClick: () => navigate({ to: supportedFeaturesLink(clusterId, item.feature) }),

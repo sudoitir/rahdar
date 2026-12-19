@@ -319,7 +319,7 @@ describe('the Artemis-only screens on a cluster of another system', () => {
       );
       renderAppAt(`/clusters/c1/artemis/${screenName}`);
 
-      expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
+      expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
       // The sidebar does not offer them either.
       expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument();
     },

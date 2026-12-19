@@ -89,7 +89,7 @@ describe('the shovels and federation links', () => {
     });
     renderAppAt('/clusters/r1/rabbitmq/links');
 
-    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
     expect(screen.getByText('Neither plugin is enabled.')).toBeInTheDocument();
   });
 

@@ -48,7 +48,7 @@ describe('a view the cluster cannot do', () => {
     renderAppAt('/clusters/k1/kafka/schemas');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Schemas' })).toBeInTheDocument();
-    expect(screen.getByText('Not available on this cluster')).toBeInTheDocument();
+    expect(screen.getByText('Not on this cluster')).toBeInTheDocument();
     expect(screen.getByText('No schema registry is configured.')).toBeInTheDocument();
     expect(screen.getByText('Give Rahdar the registry address.')).toBeInTheDocument();
     const open = screen.getByRole('link', { name: 'Open Supported features' });
@@ -79,7 +79,7 @@ describe('a view the cluster cannot do', () => {
     kafka(SCHEMAS);
     renderAppAt('/clusters/k1/kafka/schemas');
 
-    await screen.findByText('Not available on this cluster');
+    await screen.findByText('Not on this cluster');
     expect(screen.queryByRole('link', { name: 'Schemas' })).not.toBeInTheDocument();
   });
 
@@ -88,13 +88,13 @@ describe('a view the cluster cannot do', () => {
     renderAppAt('/clusters/k1/kafka/schemas');
 
     expect(await screen.findByRole('link', { name: 'Schemas' })).toBeInTheDocument();
-    expect(screen.queryByText('Not available on this cluster')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not on this cluster')).not.toBeInTheDocument();
   });
 
   it('withholds the remedy from someone who may not see the connection', async () => {
     kafka(SCHEMAS, { redacted: true });
     renderAppAt('/clusters/k1/kafka/schemas');
 
-    expect(await screen.findByText('Not available on this cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
   });
 });

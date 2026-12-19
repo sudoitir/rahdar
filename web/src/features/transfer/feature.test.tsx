@@ -68,7 +68,7 @@ describe('the transfers view as a view the system declares (ADR-0244)', () => {
     renderAppAt('/clusters/k1/transfers/r1');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Transfers' })).toBeInTheDocument();
-    expect(screen.getByText('Not on this kind of cluster')).toBeInTheDocument();
+    expect(screen.getByText('Not on this cluster')).toBeInTheDocument();
   });
 
   it('offers the log copy beside a Kafka topic selection and a dead-letter topic, and the relay copy only on Artemis', () => {
