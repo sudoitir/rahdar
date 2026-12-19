@@ -532,3 +532,32 @@ None that block. A later issue may add an MCP `cluster_overview` tool over the s
 - **Metrics** keeps its movement line as the figure's `detail`, now beside the figure in `currentValues.tsx`; the figure's region is `Current values` (a region, no longer a group).
 - **Setup review** keeps the "not reviewed" and unreviewed-node sections as they were; the summary's notes are the server's notice, "Cluster-wide rules were not evaluated…" and the accepted-risk count.
 - **Node table columns** use the table's priorities `essential`, `high` and `low` (Name and State essential; Answered and Role high; Version low), not numbers.
+
+## UI pass decisions
+
+Taken by the `ui-designer` from the captures of every state (QA log `qa/overview.md`); each replaces the contract above
+where they differ.
+
+- **FigureBand is one strip, not a row of cards.** One framed surface with hairline dividers (the band's background
+  through a one-pixel gap), like the estate's KPI band. Cells are packed by `ui/overview/bandLayout.ts`: one row when
+  every cell fits at 9 rem; the trend cell takes two tracks only when that still fits one row; otherwise rows as even
+  as the count allows, and the last row's spare tracks go to its trend, or its last cell. No row ends in a hole or
+  an orphan (7 figures: one row at 1440 and 1920, 4 + 3 at 1280, 3 + 3 + 1 at 200%). A short band keeps cells of at
+  most 18 rem instead of stretching one figure across the page. The contract's `auto-fill` tiles and the trend's
+  fixed two-track span are gone.
+- **Every cell reserves label, figure and one line under it.** The line is the reason (a figure that is not known),
+  the trend with its window, or the detail (a known figure only). A figure that is not known no longer shows a
+  detail: Metrics' "no comparison in this window" under "Unavailable" was the second line that shifted the charts.
+- **Figure names are quiet links**: a hairline underline at rest, the full underline on hover and focus.
+- **The trend is a plain SVG path** (`ui/overview/sparkPaths.ts`), not `@mantine/charts`: same neutral stroke, a gap
+  for a missing interval, and a dot for a sample with no neighbour, which the chart library dropped, leaving the
+  degraded fixture's trend empty. It sits on the line under the figure, the window ("last hour") at its end.
+- **System figures that only matter when not zero** are dropped at zero (`QUIET_WHEN_ZERO`: Kafka's
+  `topicNamesOmitted`), on the Overview and in Topology. Zero problem counts stay.
+- **ActivityList rows are one line**, in subgrid columns (time, kind, sentence, who, outcome) every row shares; the
+  sentence ends in an ellipsis with a title when cut, and its link is a block one target tall (WCAG 2.5.8). Below
+  30 rem the sentence and who did it take a second line. The contract's two-line sentence is gone.
+- **Nodes**: four columns (Name, State, Role, Version, all shown) and no Columns control; Answered is dropped, since
+  the state and the section's "N of M answered" say it. At most ten nodes are listed, worst first as the server sorts
+  them, then "and N more in Topology". A node list withheld for a permission is a neutral notice.
+- **HealthSummary's action** sits at the end of the heading's line (`Section` actions), not on a line of its own.
