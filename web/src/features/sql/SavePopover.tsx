@@ -91,7 +91,7 @@ export function SavePopover({
         <form noValidate onSubmit={submit(editing)} className={classes.form}>
           <TextInput label="Name" required maxLength={NAME_LIMIT} data-autofocus {...form.getInputProps('name')} />
           <div>
-            <Text size="sm" fw={500} id="save-visibility" mb={4}>
+            <Text size="sm" fw="strong" id="save-visibility" mb="xs">
               Who can see it
             </Text>
             <SegmentedControl

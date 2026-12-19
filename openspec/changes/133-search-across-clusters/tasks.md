@@ -137,7 +137,7 @@ Its text names no consumer.
   (`features/resources/SubscriptionDetailDrawer.tsx`, `features/messages/MessagesView.tsx` header actions) to
   `/search#q=…` through a helper `searchHref(cluster, subscription)` exported from `features/sql/index.ts` (edge
   allowed in `web/eslint.config.js`). Verify: `SubscriptionDetailDrawer.test.tsx` (link href, nothing runs)
-- [ ] C.13 Gallery: any new shared part in `ui/` (none planned) gets its demo; `designSystem.guard.test.ts` passes for
+- [x] C.13 Gallery: any new shared part in `ui/` (none planned) gets its demo; `designSystem.guard.test.ts` passes for
   the new CSS modules. Verify: `npx vitest run src/designSystem.guard.test.ts`
 
 ## D. QA stack

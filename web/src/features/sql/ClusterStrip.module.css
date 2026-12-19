@@ -63,7 +63,7 @@
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
-  block-size: 2px;
+  block-size: var(--as-border-w-strong);
   background: var(--as-accent);
   transform: scaleX(var(--progress, 0));
   transform-origin: inline-start;

@@ -24,7 +24,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--mantine-spacing-xxs);
   min-inline-size: 0;
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-xs);
   border: 0;
@@ -45,7 +45,7 @@
   align-items: center;
   gap: var(--mantine-spacing-xs);
   font-size: var(--mantine-font-size-sm);
-  font-weight: 500;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .query {
@@ -93,7 +93,7 @@
 }
 
 .terms dt {
-  font-weight: 500;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .terms dd {
