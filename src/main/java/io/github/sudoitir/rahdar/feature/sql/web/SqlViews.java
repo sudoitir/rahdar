@@ -24,7 +24,13 @@ public final class SqlViews {
 
     @Schema(description = "A search to run, or to run and follow.")
     public record QueryRequest(
-            @Schema(description = "The search text.") String query,
+            @Schema(nullable = true, description = "The search text. Exactly one of query and savedId.")
+            String query,
+
+            @Schema(
+                    nullable = true,
+                    description = "A saved search to run: its stored text, under the caller's own permissions.")
+            UUID savedId,
 
             @Schema(description = "RUN reads once; TAIL reads, then follows what arrives.")
             String mode,
@@ -35,7 +41,12 @@ public final class SqlViews {
             List<UUID> only,
 
             @Schema(nullable = true, description = "The search these clusters were retried from.")
-            UUID parentId) {}
+            UUID parentId,
+
+            @Schema(
+                    nullable = true,
+                    description = "The cursor from done.more of the same search, to load the next rows.")
+            String after) {}
 
     @Schema(description = "A search that was accepted: open the stream with the ticket to read it.")
     public record QueryAcceptedView(

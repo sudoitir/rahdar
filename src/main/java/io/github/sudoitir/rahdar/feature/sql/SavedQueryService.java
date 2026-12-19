@@ -75,6 +75,20 @@ public class SavedQueryService {
                 .toList();
     }
 
+    /**
+     * The stored text of a saved search the caller may run: their own, or a shared one. Someone else's private search
+     * is not found. The text is run under the runner's own permissions, never the owner's.
+     */
+    @Transactional(readOnly = true)
+    public String textToRun(UUID id) {
+        UUID me = caller();
+        SavedQuery row = repository.findById(id).orElseThrow(() -> new NotFoundException("saved search", id));
+        if (!row.getOwnerId().equals(me) && row.visibility() == Visibility.PRIVATE) {
+            throw new NotFoundException("saved search", id);
+        }
+        return row.getQuery();
+    }
+
     @Transactional
     public Saved create(Draft draft) {
         UUID me = caller();

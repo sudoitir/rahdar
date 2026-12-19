@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.sql.web;
 
 import io.github.sudoitir.rahdar.feature.sql.CostRefusedException;
 import io.github.sudoitir.rahdar.feature.sql.GovernanceRefusedException;
+import io.github.sudoitir.rahdar.feature.sql.InvalidCursorException;
 import io.github.sudoitir.rahdar.feature.sql.InvalidSearchException;
 import io.github.sudoitir.rahdar.feature.sql.QueryMark;
 import io.github.sudoitir.rahdar.feature.sql.SqlProblems;
@@ -91,6 +92,11 @@ public class SqlProblemAdvice {
         problem.setProperty("reason", e.reason());
         problem.setProperty("fix", e.fix() == null ? null : mapper.toView(e.fix()));
         return problem;
+    }
+
+    @ExceptionHandler(InvalidCursorException.class)
+    public ProblemDetail onInvalidCursor(InvalidCursorException e) {
+        return Problems.of(SqlProblems.CURSOR_INVALID, e.getMessage());
     }
 
     /** More searches running than one operator may have. */

@@ -42,6 +42,23 @@ public final class QueryBudget {
     }
 
     /**
+     * The same budget for a continuation: the scan cap, the targets and the clock are the search's own, and the row
+     * cap grows by the rows the earlier run delivered, which are read again and not sent. A limit the operator wrote
+     * still bounds the total.
+     */
+    public static QueryBudget of(SqlProperties properties, int rows, long skip, Integer userLimit) {
+        long total = Math.min(Math.min(rows, properties.maxRows()) + skip, properties.scanCap());
+        if (userLimit != null) {
+            total = Math.min(total, userLimit);
+        }
+        return new QueryBudget(
+                properties.maxTargets(),
+                properties.scanCap(),
+                (int) Math.min(total, Integer.MAX_VALUE),
+                properties.timeout());
+    }
+
+    /**
      * Takes up to {@code wanted} messages from the scan cap and answers how many it took, which is zero once the cap
      * is spent. A read that gets fewer than it asked for reads only that many.
      */

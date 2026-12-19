@@ -4,6 +4,8 @@ import io.github.sudoitir.rahdar.feature.sql.EstatePlan;
 import io.github.sudoitir.rahdar.feature.sql.FieldSampler;
 import io.github.sudoitir.rahdar.feature.sql.MessageVerifier;
 import io.github.sudoitir.rahdar.feature.sql.RunningSearches;
+import io.github.sudoitir.rahdar.feature.sql.SavedQueryService;
+import io.github.sudoitir.rahdar.feature.sql.SearchCursors;
 import io.github.sudoitir.rahdar.feature.sql.SqlSearchService;
 import io.github.sudoitir.rahdar.feature.sql.SqlSyntaxException;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CatalogueView;
@@ -61,9 +63,12 @@ public class SqlController {
     private final FieldSampler sampler;
     private final RunningSearches running;
     private final StreamTickets tickets;
+    private final SavedQueryService saved;
+    private final SearchCursors cursors;
 
     /** What the stream needs to run the search again under the caller's own permissions. */
-    public record Ticketed(UUID queryId, String query, String mode, java.util.List<UUID> only, UUID parentId) {}
+    public record Ticketed(
+            UUID queryId, String query, String mode, java.util.List<UUID> only, UUID parentId, long skip) {}
 
     /** Parse, validate and cost a search without running it. Answers 200 for an invalid text too. */
     @PostMapping("/plan")
@@ -82,13 +87,35 @@ public class SqlController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public QueryAcceptedView query(@RequestBody QueryRequest request) {
         boolean tail = "TAIL".equals(mode(request));
-        EstatePlan plan = search.prepare(request.query(), tail);
+        String text = textOf(request);
+        long skip = skipOf(request, text, tail);
+        EstatePlan plan = search.prepare(text, tail);
         UUID queryId = UUID.randomUUID();
         String payload = JSON.writeValueAsString(
-                new Ticketed(queryId, request.query(), mode(request), request.only(), request.parentId()));
+                new Ticketed(queryId, text, mode(request), request.only(), request.parentId(), skip));
         UUID ticket = tickets.issue(ESTATE, tail ? KIND_TAIL : KIND_QUERY, payload, tickets.currentOwner());
         return new QueryAcceptedView(
                 queryId, ticket, Instant.now().plusSeconds(60).toString(), mapper.toPlanView(plan));
+    }
+
+    /** The text to run: the request's own, or a saved search's stored text, read under the caller's permissions. */
+    private String textOf(QueryRequest request) {
+        boolean hasText = request.query() != null && !request.query().isBlank();
+        if (hasText == (request.savedId() != null)) {
+            throw new SqlSyntaxException("Send exactly one of query and savedId.", request.query());
+        }
+        return hasText ? request.query() : saved.textToRun(request.savedId());
+    }
+
+    /** The rows an earlier run of this very search delivered; zero for a first run. A tail has no next page. */
+    private long skipOf(QueryRequest request, String text, boolean tail) {
+        if (request.after() == null || request.after().isBlank()) {
+            return 0;
+        }
+        if (tail) {
+            throw new SqlSyntaxException("A live tail has no next rows to load.", text);
+        }
+        return cursors.redeem(tickets.currentOwner(), text, request.after());
     }
 
     private static String mode(QueryRequest request) {

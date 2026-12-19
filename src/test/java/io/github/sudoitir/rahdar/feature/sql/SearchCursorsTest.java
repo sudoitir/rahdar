@@ -1,0 +1,61 @@
+package io.github.sudoitir.rahdar.feature.sql;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import io.github.sudoitir.rahdar.kernel.security.SecretVault;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import org.junit.jupiter.api.Test;
+
+class SearchCursorsTest {
+
+    private final SecretVault vault = mock(SecretVault.class);
+    private final SearchCursors cursors = new SearchCursors(vault);
+
+    /** A vault whose blob is the aad and the text together, so a different aad cannot open it. */
+    private void sealedWithItsAad() {
+        when(vault.seal(anyString(), anyString())).thenAnswer(call -> {
+            String aad = call.getArgument(0);
+            String text = call.getArgument(1);
+            return (aad + "|" + text).getBytes(StandardCharsets.UTF_8);
+        });
+        when(vault.open(anyString(), any())).thenAnswer(call -> {
+            String aad = call.getArgument(0);
+            String blob = new String((byte[]) call.getArgument(1), StandardCharsets.UTF_8);
+            if (!blob.startsWith(aad + "|")) {
+                throw mock(SecretVault.SecretDecryptException.class);
+            }
+            return blob.substring(aad.length() + 1);
+        });
+    }
+
+    @Test
+    void aCursorContinuesTheSameSearchForTheSameOperator() {
+        sealedWithItsAad();
+
+        String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
+
+        assertThat(cursors.redeem("ana", "SELECT * FROM q", cursor)).isEqualTo(2_000);
+    }
+
+    @Test
+    void aCursorIsRefusedForAnotherOperatorAnotherSearchOrAnEditedValue() {
+        sealedWithItsAad();
+        String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
+        String edited = Base64.getUrlEncoder().withoutPadding().encodeToString("x".getBytes(StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> cursors.redeem("bo", "SELECT * FROM q", cursor))
+                .isInstanceOf(InvalidCursorException.class);
+        assertThatThrownBy(() -> cursors.redeem("ana", "SELECT * FROM other", cursor))
+                .isInstanceOf(InvalidCursorException.class);
+        assertThatThrownBy(() -> cursors.redeem("ana", "SELECT * FROM q", edited))
+                .isInstanceOf(InvalidCursorException.class);
+        assertThatThrownBy(() -> cursors.redeem("ana", "SELECT * FROM q", "!!not base64!!"))
+                .isInstanceOf(InvalidCursorException.class);
+    }
+}

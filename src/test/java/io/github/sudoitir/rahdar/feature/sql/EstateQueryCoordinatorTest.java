@@ -353,4 +353,74 @@ class EstateQueryCoordinatorTest {
         verify(broker, never()).execute(eq(a.id()), any(), any(), any(), anyInt(), any());
         verify(broker, times(1)).execute(eq(b.id()), any(), any(), any(), anyInt(), any());
     }
+
+    /** A broker with more rows than any budget lets through: each row is paid for from the shared budget. */
+    private void brokerWithMoreThanTheCap(ScopedCluster cluster) {
+        when(broker.execute(eq(cluster.id()), any(), any(), any(), anyInt(), any()))
+                .thenAnswer(call -> {
+                    BrokerQueryExecutor.Sink sink = call.getArgument(2);
+                    QueryBudget budget = call.getArgument(5);
+                    long sent = 0;
+                    while (sent < 1_000 && budget.takeRow()) {
+                        sink.row(row("q"));
+                        sent++;
+                    }
+                    return answered(sent);
+                });
+    }
+
+    @Test
+    void aSearchThatStopsAtTheRowCapOffersTheNextRows() {
+        ScopedCluster a = cluster("a");
+        brokerWithMoreThanTheCap(a);
+        Recorder events = new Recorder();
+
+        var done = coordinator(4, Duration.ofSeconds(5))
+                .run(new Request(planOf("SELECT * FROM q", a), "u", null), events, new Token());
+
+        assertThat(done.status()).isEqualTo(EstateQueryCoordinator.Status.PARTIAL);
+        assertThat(done.bound()).isEqualTo(EstateQueryCoordinator.EndBound.ROW_CAP);
+        assertThat(done.more()).isTrue();
+        assertThat(done.matchedAtLeast()).isEqualTo(100);
+        assertThat(events.rowClusters).hasSize(100);
+    }
+
+    @Test
+    void loadingTheNextRowsSkipsWhatWasDeliveredAndSpendsOnTheSameBudget() {
+        ScopedCluster a = cluster("a");
+        brokerWithMoreThanTheCap(a);
+        Recorder events = new Recorder();
+
+        var done = coordinator(4, Duration.ofSeconds(5))
+                .run(new Request(planOf("SELECT * FROM q", a), "u", null, 100), events, new Token());
+
+        assertThat(events.rowClusters)
+                .as("only the hundred after the first hundred are sent")
+                .hasSize(100);
+        assertThat(done.matchedAtLeast()).as("the first 200 of at least 200").isEqualTo(200);
+        assertThat(done.more()).isTrue();
+    }
+
+    @Test
+    void aLimitTheOperatorWroteIsTheAnswerNotACapToContinuePast() {
+        ScopedCluster a = cluster("a");
+        brokerWithMoreThanTheCap(a);
+
+        var done = coordinator(4, Duration.ofSeconds(5))
+                .run(new Request(planOf("SELECT * FROM q LIMIT 100", a), "u", null), new Recorder(), new Token());
+
+        assertThat(done.more()).isFalse();
+    }
+
+    @Test
+    void aSearchThatEndedItselfHasNoNextRows() {
+        ScopedCluster a = cluster("a");
+        when(broker.execute(eq(a.id()), any(), any(), any(), anyInt(), any())).thenReturn(answered(0));
+
+        var done = coordinator(4, Duration.ofSeconds(5))
+                .run(new Request(planOf("SELECT * FROM q", a), "u", null), new Recorder(), new Token());
+
+        assertThat(done.more()).isFalse();
+        assertThat(done.status()).isEqualTo(EstateQueryCoordinator.Status.COMPLETE);
+    }
 }

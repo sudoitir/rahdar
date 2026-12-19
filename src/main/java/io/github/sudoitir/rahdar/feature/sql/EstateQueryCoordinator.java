@@ -120,7 +120,12 @@ public class EstateQueryCoordinator {
     }
 
     /** The last word on a search. */
-    public record Done(Status status, EndBound bound, long matchedAtLeast) {}
+    public record Done(Status status, EndBound bound, long matchedAtLeast, boolean more) {
+
+        public Done(Status status, EndBound bound, long matchedAtLeast) {
+            this(status, bound, matchedAtLeast, false);
+        }
+    }
 
     /**
      * Counts per group of a {@code COUNT(*)}, folded over every cluster.
@@ -162,18 +167,30 @@ public class EstateQueryCoordinator {
      * @param plan what to run
      * @param owner whom the search is counted against, as the caller's endpoint permit
      * @param only run only these clusters of the plan (a retry), or null for all
+     * @param skip rows an earlier run of the same search already delivered, read again and not sent (a continuation)
      */
-    public record Request(EstatePlan plan, String owner, Set<UUID> only) {}
+    public record Request(EstatePlan plan, String owner, Set<UUID> only, long skip) {
+
+        public Request(EstatePlan plan, String owner, Set<UUID> only) {
+            this(plan, owner, only, 0);
+        }
+    }
 
     /** Runs the search to its end. Never throws for a cluster's failure: that is the cluster's event. */
     public Done run(Request request, Events events, Token token) {
         EstatePlan plan = request.plan();
-        QueryBudget budget = QueryBudget.of(properties, effectiveRows(plan));
+        long skip = plan.ast().statement() == QueryAst.Statement.COUNT ? 0 : Math.max(0, request.skip());
+        QueryBudget budget = QueryBudget.of(properties, effectiveRows(plan), skip, userLimit(plan));
         HeavyRequests.Endpoint endpoint = new HeavyRequests.Endpoint(
                 "SQL queries", properties.maxConcurrentQueries(), properties.timeout(), properties.maxRows());
         try (HeavyRequests.Run ignored = heavy.open(endpoint, request.owner())) {
-            return new Execution(plan, request.only(), events, token, budget).run();
+            return new Execution(plan, request.only(), events, token, budget, skip).run();
         }
+    }
+
+    /** The row limit the operator wrote, or null: reaching it is the answer, not a cap to continue past. */
+    private static Integer userLimit(EstatePlan plan) {
+        return plan.ast().limit();
     }
 
     /** A count reads without returning rows, so the row cap is not what bounds it; the scan cap is. */
@@ -204,8 +221,12 @@ public class EstateQueryCoordinator {
         private boolean capped;
         private volatile long lastHistogram;
         private volatile boolean stoppedByUser;
+        private final long skip;
+        private final AtomicLong skipLeft;
 
-        Execution(EstatePlan plan, Set<UUID> only, Events events, Token token, QueryBudget budget) {
+        Execution(EstatePlan plan, Set<UUID> only, Events events, Token token, QueryBudget budget, long skip) {
+            this.skip = skip;
+            this.skipLeft = new AtomicLong(skip);
             this.plan = plan;
             this.only = only;
             this.events = events;
@@ -510,6 +531,9 @@ public class EstateQueryCoordinator {
         }
 
         private void accept(UUID clusterId, ScopedCluster cluster, Row row) {
+            if (!count && skipLeft.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                return;
+            }
             matched.incrementAndGet();
             if (count) {
                 fold(groupKey(row, cluster), 1);
@@ -742,7 +766,7 @@ public class EstateQueryCoordinator {
         }
 
         private Done finish() {
-            long total = matched.get();
+            long total = skip + matched.get();
             if (stoppedByUser) {
                 return new Done(Status.STOPPED, EndBound.USER, total);
             }
@@ -760,7 +784,11 @@ public class EstateQueryCoordinator {
                         case SCAN_CAP -> EndBound.SCAN_CAP;
                         case ROW_LIMIT, TARGET_CAP -> EndBound.ROW_CAP;
                     };
-            return new Done(Status.PARTIAL, end, total);
+            boolean more = !count
+                    && bound != null
+                    && bound.kind() == Bound.Kind.ROW_LIMIT
+                    && (userLimit(plan) == null || userLimit(plan) > total);
+            return new Done(Status.PARTIAL, end, total, more);
         }
     }
 }

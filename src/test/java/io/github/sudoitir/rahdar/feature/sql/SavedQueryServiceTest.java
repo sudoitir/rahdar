@@ -173,4 +173,24 @@ class SavedQueryServiceTest {
         assertThat(saved.visibility()).isEqualTo(Visibility.PRIVATE);
         assertThat(saved.mine()).isTrue();
     }
+
+    @Test
+    void runningASavedQueryUsesTheStoredTextOfTheCallersOwnOrASharedOne() {
+        UUID own = UUID.randomUUID();
+        UUID shared = UUID.randomUUID();
+        when(repository.findById(own))
+                .thenReturn(Optional.of(row(ME, "mine", "SELECT * FROM mine", Visibility.PRIVATE)));
+        when(repository.findById(shared)).thenReturn(Optional.of(row(OTHER, "theirs", SHARED_TEXT, Visibility.SHARED)));
+
+        assertThat(service.textToRun(own)).isEqualTo("SELECT * FROM mine");
+        assertThat(service.textToRun(shared)).isEqualTo(SHARED_TEXT);
+    }
+
+    @Test
+    void anotherOperatorsPrivateQueryCannotBeRunAndIsNotFound() {
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.of(row(OTHER, "theirs", "q", Visibility.PRIVATE)));
+
+        assertThatThrownBy(() -> service.textToRun(id)).isInstanceOf(NotFoundException.class);
+    }
 }

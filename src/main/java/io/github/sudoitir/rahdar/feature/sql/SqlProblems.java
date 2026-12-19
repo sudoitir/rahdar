@@ -61,6 +61,12 @@ public final class SqlProblems {
             "A live tail follows one cluster, or only what the message index captures, and this search reads more. The reason property says why and the fix property is the edit that makes it follow one cluster.",
             UNPROCESSABLE_ENTITY);
 
+    public static final ProblemType CURSOR_INVALID = ProblemType.define(
+            "sql-cursor-invalid",
+            "The continuation cursor is not valid",
+            "The cursor to load the next rows was edited, was issued for another search or another user, or is not one this instance issued. Run the search again to get a new one.",
+            BAD_REQUEST);
+
     public static final ProblemType BUSY = ProblemType.define(
             "sql-busy",
             "Too many searches are running",

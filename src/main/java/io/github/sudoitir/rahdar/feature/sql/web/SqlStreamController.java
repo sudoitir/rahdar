@@ -9,11 +9,13 @@ import io.github.sudoitir.rahdar.feature.sql.EstateQueryCoordinator.ClusterEvent
 import io.github.sudoitir.rahdar.feature.sql.EstateQueryCoordinator.ClusterState;
 import io.github.sudoitir.rahdar.feature.sql.EstateQueryCoordinator.Done;
 import io.github.sudoitir.rahdar.feature.sql.GovernanceRefusedException;
+import io.github.sudoitir.rahdar.feature.sql.InvalidCursorException;
 import io.github.sudoitir.rahdar.feature.sql.InvalidSearchException;
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult;
 import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.ScopedCluster;
 import io.github.sudoitir.rahdar.feature.sql.RunningSearches;
+import io.github.sudoitir.rahdar.feature.sql.SearchCursors;
 import io.github.sudoitir.rahdar.feature.sql.SqlGovernance;
 import io.github.sudoitir.rahdar.feature.sql.SqlProblems;
 import io.github.sudoitir.rahdar.feature.sql.SqlProperties;
@@ -24,6 +26,7 @@ import io.github.sudoitir.rahdar.feature.sql.TailTooWideException;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlController.Ticketed;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.DoneView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.EstimateView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.MoreView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RowView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RowsEventView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.StreamFrameView;
@@ -104,6 +107,7 @@ public class SqlStreamController {
     private final SseHub hub;
     private final SqlProblemAdvice problems;
     private final StreamTickets tickets;
+    private final SearchCursors cursors;
     private final SqlGovernance governance;
     private final ClearViewAudit clearViews;
     private final ActorResolver actors;
@@ -203,7 +207,10 @@ public class SqlStreamController {
         try {
             Done done = coordinator.run(
                     new EstateQueryCoordinator.Request(
-                            plan, session.owner(), asked.only() == null ? null : new HashSet<>(asked.only())),
+                            plan,
+                            session.owner(),
+                            asked.only() == null ? null : new HashSet<>(asked.only()),
+                            asked.skip()),
                     session,
                     token);
             session.flush();
@@ -258,6 +265,7 @@ public class SqlStreamController {
             case CostRefusedException refused -> problems.onCostRefused(refused);
             case GovernanceRefusedException refused -> problems.onGovernanceRefused(refused);
             case TailTooWideException wide -> problems.onTailTooWide(wide);
+            case InvalidCursorException cursor -> problems.onInvalidCursor(cursor);
             case HeavyLimitException busy -> problems.busy(busy);
             default -> {
                 log.debug("A search failed", e);
@@ -307,6 +315,11 @@ public class SqlStreamController {
             this.emitter = emitter;
             this.actor = actor;
             this.operator = operator;
+        }
+
+        /** The name a continuation cursor is bound to: the same one {@code /sql/query} sees as the caller. */
+        String cursorOwner() {
+            return actor == null ? "anonymous" : actor.username();
         }
 
         String owner() {
@@ -540,6 +553,13 @@ public class SqlStreamController {
             done.set(result);
             flush();
             DoneView view = mapper.toView(result);
+            if (result.more()) {
+                view = new DoneView(
+                        view.status(),
+                        view.bound(),
+                        view.matchedAtLeast(),
+                        new MoreView(cursors.issue(cursorOwner(), asked.query(), result.matchedAtLeast())));
+            }
             send(
                     "done",
                     boundOverride == null
