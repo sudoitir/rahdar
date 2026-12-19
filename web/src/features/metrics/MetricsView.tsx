@@ -175,9 +175,9 @@ export function MetricsView() {
   const scope = subject ? `subscription ${subject}` : 'this cluster';
 
   const figures: CurrentValue[] = [
-    { label: 'Depth', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
-    { label: 'Added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
-    { label: 'Acked', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
+    { label: 'Messages waiting', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
+    { label: 'Messages added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
+    { label: 'Messages acknowledged', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
     {
       label: 'Consumers',
       unit: 'connected',

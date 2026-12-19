@@ -66,9 +66,15 @@ describe('MetricsView', () => {
     const current = await screen.findByRole('region', { name: 'Current values' });
     expect(await within(current).findByText('4.2K')).toBeInTheDocument();
     // An unsampled metric is stated as unavailable, with why, and never rendered as zero.
-    // Added, acked and consumers were never sampled: three figures, each saying so.
+    // Added, acked and consumers were never sampled: three figures, each saying so, and the reason they share said
+    // once under the band, which the band names as its description.
     expect(within(current).getAllByText('Unavailable')).toHaveLength(3);
-    expect(within(current).getAllByText('Not sampled recently enough to state a value.')).toHaveLength(3);
+    expect(screen.getAllByText('Not sampled recently enough to state a value.')).toHaveLength(1);
+    expect(current).toHaveAccessibleDescription('Not sampled recently enough to state a value.');
+    // The figures carry the Overview's names for the same quantities.
+    for (const name of ['Messages waiting', 'Messages added', 'Messages acknowledged', 'Consumers']) {
+      expect(within(current).getByText(name)).toBeInTheDocument();
+    }
   });
 
   it('is one page with a single h1, and keeps the window table behind a disclosure that says so', async () => {
