@@ -991,6 +991,12 @@
     "statuses" : [ 429 ],
     "title" : "Too many searches are running"
   }, {
+    "description" : "The caller already keeps as many saved searches as one operator may (rahdar.sql.max-saved-per-user). Delete one before saving another.",
+    "module" : "feature.sql",
+    "slug" : "sql-saved-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many saved searches"
+  }, {
     "description" : "The caller already has a saved search with that name. Choose another name, or replace the existing one.",
     "module" : "feature.sql",
     "slug" : "sql-saved-name-taken",

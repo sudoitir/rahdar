@@ -73,5 +73,11 @@ public final class SqlProblems {
             "The caller already has a saved search with that name. Choose another name, or replace the existing one.",
             CONFLICT);
 
+    public static final ProblemType SAVED_LIMIT = ProblemType.define(
+            "sql-saved-limit",
+            "Too many saved searches",
+            "The caller already keeps as many saved searches as one operator may (rahdar.sql.max-saved-per-user). Delete one before saving another.",
+            CONFLICT);
+
     private SqlProblems() {}
 }

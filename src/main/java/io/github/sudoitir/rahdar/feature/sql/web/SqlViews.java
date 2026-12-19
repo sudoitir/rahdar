@@ -562,4 +562,49 @@ public final class SqlViews {
 
             @Schema(description = "Shown masked to this caller.")
             boolean masked) {}
+
+    @Schema(description = "A search to keep: its name, its text and who may read it.")
+    public record SavedQueryRequest(
+            String name,
+            String query,
+
+            @Schema(description = "PRIVATE or SHARED; PRIVATE when absent.")
+            String visibility) {}
+
+    public record OwnerView(UUID id, String name) {}
+
+    @Schema(description = "A saved search as the caller reads it.")
+    public record SavedQueryView(
+            UUID id,
+            String name,
+
+            @Schema(description = "Clusters the caller cannot see are shown as '(hidden cluster)'.")
+            String query,
+
+            String visibility,
+            OwnerView owner,
+            boolean mine,
+            String updatedAt,
+
+            @Schema(description = "How many clusters in the text the caller cannot see.")
+            int hiddenClusters) {}
+
+    public record HistoryItemView(
+            UUID id,
+            String ranAt,
+            String query,
+            int clusters,
+            long rows,
+
+            @Schema(description = "COMPLETE, PARTIAL, STOPPED, FAILED or REFUSED.")
+            String outcome,
+
+            @Schema(nullable = true) Long durationMs) {}
+
+    @Schema(description = "The caller's own history, newest first.")
+    public record HistoryView(
+            List<HistoryItemView> items,
+
+            @Schema(nullable = true, description = "Pass as before for the page that follows.")
+            String next) {}
 }
