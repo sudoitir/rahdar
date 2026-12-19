@@ -82,8 +82,7 @@ public class CaptureAddresses {
         Instant now = Instant.now();
         return snapshots.forCluster(clusterId).stream()
                 .filter(row -> row.kind() == null || !row.kind().endsWith(".stream"))
-                .filter(row -> QueueNamePattern.matches(pattern, row.queueName())
-                        || QueueNamePattern.matches(pattern, ownName(row.queueName())))
+                .filter(row -> QueueNamePattern.matchesQueue(pattern, row.queueName()))
                 .filter(row -> !isCaptureObject(row.queueName()))
                 .collect(Collectors.toMap(QueueSnapshot::queueName, row -> row, (a, b) -> a, LinkedHashMap::new))
                 .values()
@@ -91,10 +90,6 @@ public class CaptureAddresses {
                 .map(row -> new QueryPlan.Target(
                         row.nodeId(), "", row.queueName(), null, row.routingType(), row.messageCount(), now, true))
                 .toList();
-    }
-
-    private static String ownName(String queueName) {
-        return queueName.substring(queueName.lastIndexOf('/') + 1);
     }
 
     /** The address a target's messages are routed to, and so captured under. */

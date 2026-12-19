@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Clock;
 import java.time.Instant;
@@ -195,7 +196,8 @@ public class QueryPlanner {
 
     private List<Target> resolveTargets(UUID clusterId, QueryAst ast, Split split, List<Notice> notices) {
         if (logs.applies(clusterId)) {
-            return resolveLogs(clusterId, ast, split, notices);
+            List<Target> captured = capturedQueues(clusterId, ast);
+            return captured.isEmpty() ? resolveLogs(clusterId, ast, split, notices) : captured;
         }
         Map<UUID, ClusterNode> nodesById = new LinkedHashMap<>();
         nodes.nodes(clusterId).forEach(n -> nodesById.put(n.getId(), n));
@@ -258,6 +260,37 @@ public class QueryPlanner {
         noteUnmeasuredClocks(ast, filtered, notices);
         notices.addAll(windows.notices(clusterId, filtered));
         return filtered;
+    }
+
+    /**
+     * The queues of a cluster read as one that a capture holds the messages of: such a queue cannot be read from the
+     * broker without taking its messages, so a search of it reads the index, under the node that captures for the
+     * cluster. Empty when the pattern names no captured queue, and the cluster's logs are read instead.
+     */
+    private List<Target> capturedQueues(UUID clusterId, QueryAst ast) {
+        ClusterNode node = null;
+        Instant now = clock.instant();
+        List<Target> found = new ArrayList<>();
+        for (QueueSnapshot row : snapshots.forCluster(clusterId)) {
+            if ((row.kind() != null && row.kind().endsWith(".stream"))
+                    || !QueueNamePattern.matchesQueue(ast.subscriptionPattern(), row.queueName())) {
+                continue;
+            }
+            node = node == null ? logs.node(clusterId) : node;
+            Target target = new Target(
+                    node.getId(),
+                    node.getName(),
+                    row.queueName(),
+                    null,
+                    row.routingType(),
+                    row.messageCount(),
+                    now,
+                    true);
+            if (coverage.isCaptured(clusterId, List.of(target))) {
+                found.add(target);
+            }
+        }
+        return found.stream().sorted(Comparator.comparing(Target::subscription)).toList();
     }
 
     /**
@@ -337,7 +370,10 @@ public class QueryPlanner {
         }
         // Only capture active on every target's node makes the index the answer to the plain
         // query; a sampled index is read when the operator names it (ADR-0086).
-        return !logs.applies(clusterId) && coverage.isCaptured(clusterId, targets) ? Source.INDEX : Source.BROKER;
+        boolean readsQueues = targets.stream().noneMatch(Target::isLog);
+        return (!logs.applies(clusterId) || readsQueues) && coverage.isCaptured(clusterId, targets)
+                ? Source.INDEX
+                : Source.BROKER;
     }
 
     /**

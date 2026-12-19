@@ -110,6 +110,12 @@ public interface MessageTaps extends SystemExtension {
      */
     void install(UUID clusterId, UUID nodeId, TapSpec spec);
 
+    /**
+     * Bring an installed tap back in line with what it copies, where that can change after the install, such as the
+     * bindings of the queue a tap follows. The reconciler calls it each pass for a tap that is healthy.
+     */
+    default void follow(UUID clusterId, UUID nodeId, TapSpec spec) {}
+
     /** Remove the tap's objects; whatever is already gone is a success. */
     void remove(UUID clusterId, UUID nodeId, String name, String queue, boolean disconnectConsumers);
 

@@ -62,6 +62,16 @@ public class CaptureTap {
         return name;
     }
 
+    /** Bring a healthy tap in line with what it copies, for a system whose source changes under it. */
+    public void follow(UUID clusterId, UUID nodeId, String instanceId, Spec spec) {
+        String name = CaptureNames.of(instanceId, spec.address(), spec.subscriptionId());
+        taps(clusterId)
+                .follow(
+                        clusterId,
+                        nodeId,
+                        tapSpec(clusterId, instanceId, name, spec.address(), spec.filter(), spec.ringSize()));
+    }
+
     /**
      * Remove a tap, and the shared settings with it once this instance has no tap left
      * on the node. Idempotent: anything already gone is a success.

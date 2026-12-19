@@ -314,6 +314,8 @@ public class CaptureReconciler {
                     consumers.stop(node.getId(), d.name());
                 }
                 install(clusterId, node, d);
+            } else if (consumers.isDraining(node.getId(), d.name()) && actual.contains(d.name())) {
+                follow(clusterId, node, d);
             }
         }
 
@@ -400,6 +402,24 @@ public class CaptureReconciler {
         } catch (RuntimeException e) {
             state(desired, node, CaptureState.PENDING, reason(e), false);
             audit.fail(event, reason(e));
+        }
+    }
+
+    /** A tap that follows its source is brought in line each pass; a failure is retried on the next one. */
+    private void follow(UUID clusterId, ClusterNode node, Desired desired) {
+        try {
+            tap.follow(
+                    clusterId,
+                    node.getId(),
+                    instance.id(),
+                    new CaptureTap.Spec(
+                            desired.subscription().getId(),
+                            desired.address(),
+                            desired.subscription().getRingSize(),
+                            desired.subscription().getFilterString()));
+        } catch (RuntimeException e) {
+            log.warn(
+                    "Capture {} on {} could not follow its source: {}", desired.name(), node.getName(), e.getMessage());
         }
     }
 
@@ -515,15 +535,15 @@ public class CaptureReconciler {
                 all.stream().filter(n -> n.getLastError() == null).toList();
         // If nothing answered, fall back rather than reporting an empty desired state —
         // an empty desired state would look like "remove every tap".
-        List<ClusterNode> serving = ServingNodes.from(answering.isEmpty() ? all : answering);
-        if (!serving.isEmpty() && tap.clusterWide(clusterId)) {
+        List<ClusterNode> candidates = answering.isEmpty() ? all : answering;
+        if (!candidates.isEmpty() && tap.clusterWide(clusterId)) {
             // One holding object serves the cluster: tapping and draining it from every node would store each
-            // message once per node.
-            return List.of(serving.stream()
+            // message once per node. The cluster is read as one, so its nodes need no management URL of their own.
+            return List.of(candidates.stream()
                     .min(Comparator.comparing(ClusterNode::getName))
                     .orElseThrow());
         }
-        return serving;
+        return ServingNodes.from(candidates);
     }
 
     private static String reason(Exception e) {

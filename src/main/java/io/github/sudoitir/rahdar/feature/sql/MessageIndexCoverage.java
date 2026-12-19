@@ -62,7 +62,7 @@ public class MessageIndexCoverage {
                 .toList();
         return targets.stream()
                 .allMatch(target -> capturing.stream()
-                        .filter(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), target.subscription()))
+                        .filter(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), target.subscription()))
                         .anyMatch(s -> captureNodes
                                 .findBySubscriptionIdAndNodeId(s.getId(), target.nodeId())
                                 .map(MessageCaptureNodeEntity::getCaptureState)
@@ -81,8 +81,8 @@ public class MessageIndexCoverage {
         List<String> uncovered = targets.stream()
                 .map(Target::subscription)
                 .distinct()
-                .filter(queue ->
-                        enabled.stream().noneMatch(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), queue)))
+                .filter(queue -> enabled.stream()
+                        .noneMatch(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), queue)))
                 .toList();
         if (!uncovered.isEmpty()) {
             notices.add(new Notice(
@@ -147,7 +147,7 @@ public class MessageIndexCoverage {
         List<String> uncoveredNodes = new ArrayList<>();
         for (Target target : targets) {
             boolean covered = capturing.stream()
-                    .filter(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), target.subscription()))
+                    .filter(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), target.subscription()))
                     .anyMatch(s -> captureNodes
                             .findBySubscriptionIdAndNodeId(s.getId(), target.nodeId())
                             .map(MessageCaptureNodeEntity::getCaptureState)

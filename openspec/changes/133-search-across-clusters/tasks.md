@@ -79,7 +79,7 @@ Its text names no consumer.
 - [x] B.14 Capture neutral (6): `CaptureReconciler.java`, `CaptureCoverage.java`, `CaptureLoss.java`,
   `CaptureConsumer.java`, `MessageIndexService.java` lose Artemis assumptions; `changes/0004-capture-read-offset.sql`.
   Verify: `CaptureReconcilerTest`, `CaptureConsumerTest`, `CaptureLossTest`, `ChangesetLintTest`
-- [ ] B.15 RabbitMQ capture (6.1): new `system/rabbitmq/RabbitMqTaps.java` (stream, bindings mirror the queue's,
+- [x] B.15 RabbitMQ capture (6.1): new `system/rabbitmq/RabbitMqTaps.java` (stream, bindings mirror the queue's,
   permission refusal, offset reader, gap loss, `DEFAULT_EXCHANGE` coverage). Verify: new `RabbitMqTapsTest` and new
   `RabbitMqCaptureRealBrokerTest` (arm on a quorum queue bound to a topic exchange; publish via the exchange is
   captured and found by search; a default-exchange publish is not and coverage says so; a new binding is followed)
