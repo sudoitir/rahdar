@@ -96,16 +96,16 @@ Its text names no consumer.
 - [ ] C.1 `kernel/api/schema.d.ts` regenerated from B.9; `features/sql/api.ts` rewritten for design 1 (plan,
   query, stop, stream, catalogue, fields, saved, history hooks and keys). Verify: `npx tsc -p web --noEmit` and new
   `features/sql/api.test.ts` (no request URL contains the query text)
-- [ ] C.2 Route, nav and keys (2.1, 2.12): `features/sql/feature.ts` (estate route `/search`, `estateNav` entry
+- [x] C.2 Route, nav and keys (2.1, 2.12): `features/sql/feature.ts` (estate route `/search`, `estateNav` entry
   `w`, redirect `/clusters/$id/sql`, palette actions); `kernel/keyboard/useKeySequences.ts` (`SEARCH_KEY = 'w'`, global
   like `ESTATE_KEY`); `app/hotkeys.test.ts` (estate letters `c i l s w`; no cluster view takes `w`);
   `kernel/keyboard/ShortcutsHelp.tsx` group "Message search". Verify: `app/hotkeys.test.ts`,
   `features/sql/feature.test.ts` (redirect writes the name and does not run), `kernel/keyboard/keyboard.test.tsx`
   (`g w` from a cluster page)
-- [ ] C.3 Fragment state (2.1): new `features/sql/searchFragment.ts` (read once, `replaceState` debounced, `live`),
+- [x] C.3 Fragment state (2.1): new `features/sql/searchFragment.ts` (read once, `replaceState` debounced, `live`),
   and the console error reporter drops `location.hash` (ADR-0271 reporter file). Verify: new
   `features/sql/searchFragment.test.ts` and the reporter's test (no fragment reported)
-- [ ] C.4 Text edits (2.9): new `features/sql/queryEdits.ts`. Verify: new `queryEdits.test.ts` (append to WHERE before
+- [x] C.4 Text edits (2.9): new `features/sql/queryEdits.ts`. Verify: new `queryEdits.test.ts` (append to WHERE before
   GROUP BY; wrap a top-level OR; insert WHERE; replace scope and time clauses; quoting)
 - [ ] C.5 Scope bar and Add filter (2.3, 2.8): new `ScopeBar.tsx`, `AddFilterPopover.tsx` and CSS modules. Verify:
   new `ScopeBar.test.tsx` (labels per state; disabled cluster with reason; CUSTOM notice; time zone toggle stored;
