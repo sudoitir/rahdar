@@ -4,6 +4,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  container-type: inline-size;
 }
 
 .row {
@@ -16,6 +17,22 @@
   border-block-end: var(--as-border-w) solid var(--as-border);
   font-size: var(--mantine-font-size-sm);
   transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+/* Too narrow for six columns: the words take a line of their own, so a row never scrolls the page sideways. */
+@container (max-width: 56rem) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--mantine-spacing-xxs);
+  }
+
+  .words {
+    grid-column: 1 / -1;
+  }
+
+  .since {
+    grid-column: 1 / 3;
+  }
 }
 
 .row:last-child {
