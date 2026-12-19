@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.estate;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
@@ -154,6 +155,16 @@ public class EstateScope {
         return new Scope(all, shown, firing);
     }
 
+    /** One cluster's digest and the firing counts the caller may read, for the per-cluster read. */
+    record One(Digest digest, Firing firing) {}
+
+    /** The digest of one cluster, whether or not the caller may see it: the caller checks that first. */
+    One one(UUID clusterId) {
+        RegisteredCluster cluster =
+                directory.cluster(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
+        return new One(digests.of(cluster), firing());
+    }
+
     /** The standing of each cluster, read now when it was not read within {@link EstateDigests#TTL}. */
     private List<Light> standings(List<RegisteredCluster> visible) {
         long now = System.nanoTime();
@@ -249,7 +260,7 @@ public class EstateScope {
         }
     }
 
-    private Firing firing() {
+    Firing firing() {
         AlertService service = alerts.getIfAvailable();
         if (service == null) {
             return Firing.disabled();
