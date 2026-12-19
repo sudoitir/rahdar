@@ -74,7 +74,7 @@ Its text names no consumer.
 - [ ] B.12 History (1.5, 8): `changes/0003-query-history.sql`, `PartitionSpec` bean, entity, repository, write on
   every `done`, `ScheduledJob` `sql-history-retention`, delete one and all. Verify: new `QueryHistoryTest` (own
   entries only; retention drops partitions older than 30 days; cascade on user delete), `ChangesetLintTest`
-- [ ] B.13 Properties (4): `SqlProperties.java` new fields with defaults and Javadoc; `additional-spring-configuration-metadata.json`
+- [x] B.13 Properties (4): `SqlProperties.java` new fields with defaults and Javadoc; `additional-spring-configuration-metadata.json`
   descriptions for every `rahdar.sql.*`. Verify: new `SqlPropertiesTest` (defaults; tail interval floor kept)
 - [ ] B.14 Capture neutral (6): `CaptureReconciler.java`, `CaptureCoverage.java`, `CaptureLoss.java`,
   `CaptureConsumer.java`, `MessageIndexService.java` lose Artemis assumptions; `changes/0004-capture-read-offset.sql`.

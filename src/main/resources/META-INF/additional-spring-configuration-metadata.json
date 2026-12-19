@@ -1,0 +1,112 @@
+{
+  "properties": [
+    {
+      "name": "rahdar.sql.max-targets",
+      "type": "java.lang.Integer",
+      "description": "How many queues or logs one search may fan out to, across every cluster it reads. A search that matches more is refused at planning with the fixes that narrow it.",
+      "defaultValue": 50
+    },
+    {
+      "name": "rahdar.sql.scan-cap",
+      "type": "java.lang.Long",
+      "description": "How many messages one search may examine in total, across all clusters, before it stops and reports the bound. A broker page reserves its share before it reads, so no cluster overspends.",
+      "defaultValue": 50000
+    },
+    {
+      "name": "rahdar.sql.max-rows",
+      "type": "java.lang.Integer",
+      "description": "How many rows one search may return. Further rows are loaded with the continuation cursor.",
+      "defaultValue": 2000
+    },
+    {
+      "name": "rahdar.sql.cost-ceiling",
+      "type": "java.lang.Long",
+      "description": "The estimated number of messages examined above which a search is refused instead of started. An estimate that is not known never refuses.",
+      "defaultValue": 250000
+    },
+    {
+      "name": "rahdar.sql.timeout",
+      "type": "java.time.Duration",
+      "description": "Wall clock for one search, after which it returns what it has and reports the timeout.",
+      "defaultValue": "30s"
+    },
+    {
+      "name": "rahdar.sql.max-concurrent-queries",
+      "type": "java.lang.Integer",
+      "description": "How many searches one operator may have running at once, across all replicas.",
+      "defaultValue": 2
+    },
+    {
+      "name": "rahdar.sql.tail-interval",
+      "type": "java.time.Duration",
+      "description": "How often a live tail re-reads its targets. Never below min-tail-interval.",
+      "defaultValue": "5s"
+    },
+    {
+      "name": "rahdar.sql.min-tail-interval",
+      "type": "java.time.Duration",
+      "description": "The floor on tail-interval, so a tail cannot be turned into a load generator.",
+      "defaultValue": "1s"
+    },
+    {
+      "name": "rahdar.sql.clusters-at-once",
+      "type": "java.lang.Integer",
+      "description": "How many clusters one search reads side by side; the rest wait for a free turn.",
+      "defaultValue": 4
+    },
+    {
+      "name": "rahdar.sql.permits-per-cluster",
+      "type": "java.lang.Integer",
+      "description": "How many searches may read one cluster at once, across all replicas and operators. A cluster whose permits are taken is reported as busy and the other clusters still answer.",
+      "defaultValue": 3
+    },
+    {
+      "name": "rahdar.sql.max-groups",
+      "type": "java.lang.Integer",
+      "description": "How many distinct groups a COUNT(*) with GROUP BY keeps. After that new groups are not added and the answer says it is capped.",
+      "defaultValue": 1000
+    },
+    {
+      "name": "rahdar.sql.histogram-buckets",
+      "type": "java.lang.Integer",
+      "description": "The most buckets of the results histogram. The bucket step is chosen to fit the time window.",
+      "defaultValue": 120
+    },
+    {
+      "name": "rahdar.sql.tail-max-rate",
+      "type": "java.lang.Integer",
+      "description": "The most rows per second a live tail delivers. The excess is counted and reported as held, not delivered.",
+      "defaultValue": 50
+    },
+    {
+      "name": "rahdar.sql.tail-lifetime",
+      "type": "java.time.Duration",
+      "description": "How long a live tail runs before it ends and says so.",
+      "defaultValue": "30m"
+    },
+    {
+      "name": "rahdar.sql.history-retention",
+      "type": "java.time.Duration",
+      "description": "How long a search stays in its operator's history. Older history partitions are dropped.",
+      "defaultValue": "30d"
+    },
+    {
+      "name": "rahdar.sql.max-saved-per-user",
+      "type": "java.lang.Integer",
+      "description": "How many saved searches one operator may keep.",
+      "defaultValue": 200
+    },
+    {
+      "name": "rahdar.sql.sample-cache-entries",
+      "type": "java.lang.Integer",
+      "description": "How many field samples completion keeps per replica. Each holds at most 50 values of at most 256 characters, as raw values, so the worst case is about 25 MiB per replica. Every answer re-checks cluster access and masks values for the caller.",
+      "defaultValue": 2000
+    },
+    {
+      "name": "rahdar.sql.sample-ttl",
+      "type": "java.time.Duration",
+      "description": "How long a field sample is reused before the broker or index is read again.",
+      "defaultValue": "60s"
+    }
+  ]
+}

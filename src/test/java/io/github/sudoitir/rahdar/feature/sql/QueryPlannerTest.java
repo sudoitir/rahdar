@@ -85,7 +85,24 @@ class QueryPlannerTest {
 
     private SqlProperties defaults() {
         return new SqlProperties(
-                50, 50_000L, 2_000, 250_000L, Duration.ofSeconds(30), 2, Duration.ofSeconds(5), Duration.ofSeconds(1));
+                50,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60));
     }
 
     private QueryPlan plan(String sql) {
@@ -255,7 +272,24 @@ class QueryPlannerTest {
         }
         given(List.of(a), many);
         planner = newPlanner(new SqlProperties(
-                3, 50_000L, 2_000, 250_000L, Duration.ofSeconds(30), 2, Duration.ofSeconds(5), Duration.ofSeconds(1)));
+                3,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60)));
 
         assertThat(plan("SELECT * FROM \"Q.#\"").targets()).hasSize(3);
     }
@@ -419,7 +453,17 @@ class QueryPlannerTest {
                 Duration.ofSeconds(30),
                 2,
                 Duration.ofSeconds(5),
-                Duration.ofSeconds(1));
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60));
     }
 
     @Test
@@ -621,7 +665,24 @@ class QueryPlannerTest {
         }
         given(List.of(a), many);
         planner = newPlanner(new SqlProperties(
-                2, 50_000L, 2_000, 250_000L, Duration.ofSeconds(30), 2, Duration.ofSeconds(5), Duration.ofSeconds(1)));
+                2,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60)));
 
         QueryPlan plan = plan("SELECT * FROM \"Q.#\"");
 
