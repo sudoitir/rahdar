@@ -18,7 +18,8 @@ div.fresh {
 
 .pill {
   position: absolute;
-  inset-block-start: 3rem;
+  /* Below the grid's controls and its header row, over the first rows. */
+  inset-block-start: calc(3rem + var(--as-row-h) + 0.25rem);
   inset-inline: 0;
   z-index: var(--as-z-sticky, 1);
   margin-inline: auto;

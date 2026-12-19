@@ -18,6 +18,7 @@ import {
   clustersLabel,
   leftOutClusters,
   localZoneAbbreviation,
+  relativeInterval,
   SYSTEM_WORD,
   timeLabel,
   useSearchZone,
@@ -139,7 +140,7 @@ function ClustersPopover({
   };
 
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" trapFocus returnFocus>
+    <Popover width="22rem" opened={opened} onChange={setOpened} position="bottom-start" trapFocus returnFocus>
       <Popover.Target>
         <Button
           variant="default"
@@ -288,7 +289,7 @@ function TimePopover({
   const backwards = between ? between.end <= between.start : false;
 
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" trapFocus returnFocus>
+    <Popover width="20rem" opened={opened} onChange={setOpened} position="bottom-start" trapFocus returnFocus>
       <Popover.Target>
         <Button
           variant="default"
@@ -320,7 +321,7 @@ function TimePopover({
                 key={p.interval}
                 type="button"
                 className={classes.preset}
-                aria-current={plan.time.kind === 'RELATIVE' && plan.time.relative === p.interval}
+                aria-current={plan.time.kind === 'RELATIVE' && relativeInterval(plan.time.relative) === p.interval}
                 onClick={() => write(relativeTimePredicate(p.interval))}
               >
                 {p.label}

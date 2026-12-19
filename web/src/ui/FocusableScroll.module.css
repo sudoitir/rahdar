@@ -1,0 +1,6 @@
+/* The scroll area is for text that scrolls down. Mantine's content box is a table at its widest child, so a line that must
+   not wrap (a query, a code line) widened the whole drawer and scrolled it sideways; a block box keeps the width. */
+.content {
+  display: block !important;
+  min-inline-size: 0 !important;
+}

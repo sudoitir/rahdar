@@ -97,6 +97,20 @@ export function clustersLabel(plan: SearchPlan): string {
   return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
 }
 
+/** The words of a relative window the server wrote as an ISO duration ("PT1H" is "1 hour"); other text is kept as it is. */
+export function relativeInterval(relative: string | null | undefined): string | null {
+  if (!relative) return null;
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(relative);
+  if (!match || relative === 'P' || relative.endsWith('T')) return relative;
+  const [, d, h, m, s] = match;
+  const minutes = Number(d ?? 0) * 1440 + Number(h ?? 0) * 60 + Number(m ?? 0);
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (s && minutes === 0) return unit(Number(s), 'second');
+  if (minutes >= 2880 && minutes % 1440 === 0) return unit(minutes / 1440, 'day');
+  if (minutes % 60 === 0) return unit(minutes / 60, 'hour');
+  return unit(minutes, 'minute');
+}
+
 /** The label of the time trigger, from the plan's time window. */
 export function timeLabel(plan: SearchPlan, zone: SearchZone): string {
   if (unparsed(plan)) return UNKNOWN_SCOPE;
@@ -105,7 +119,7 @@ export function timeLabel(plan: SearchPlan, zone: SearchZone): string {
     case 'NONE':
       return 'Any time';
     case 'RELATIVE':
-      return `Last ${time.relative ?? 'window'}`;
+      return `Last ${relativeInterval(time.relative) ?? 'window'}`;
     case 'ABSOLUTE':
       return time.from && time.to ? formatAbsoluteRange(time.from, time.to, zone) : 'Custom (set in query)';
     case 'CUSTOM':

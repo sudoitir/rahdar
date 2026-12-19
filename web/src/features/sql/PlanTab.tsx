@@ -1,4 +1,4 @@
-import { Anchor } from '@mantine/core';
+import { Anchor, Stack } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
@@ -59,7 +59,7 @@ export function PlanTab({ plan }: Readonly<{ plan: SearchPlan | null }>) {
     );
   }
   return (
-    <div>
+    <Stack gap="lg">
       {plan.clusters.map((c) => (
         <Section key={c.cluster.id} headingLevel={3} title={`${c.cluster.name} ${SYSTEM_WORD[c.cluster.system]}`}>
           <DescriptionList
@@ -94,6 +94,6 @@ export function PlanTab({ plan }: Readonly<{ plan: SearchPlan | null }>) {
           ) : null}
         </Section>
       ))}
-    </div>
+    </Stack>
   );
 }
