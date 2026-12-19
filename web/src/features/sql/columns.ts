@@ -13,7 +13,7 @@ const number = new Intl.NumberFormat('en-US');
 
 /** An instant to the second in the search's zone, with the day: "19 Dec 10:00:05". */
 export function instantLabel(at: number | null | undefined, zone: SearchZone): string {
-  if (at === null || at === undefined) return '';
+  if (at === null || at === undefined) return '—';
   const date = new Date(at);
   const parts = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',

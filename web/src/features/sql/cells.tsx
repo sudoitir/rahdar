@@ -10,7 +10,7 @@ import { SYSTEM_WORD } from './scopeLabels.ts';
 /** The cluster a message came from, with its system in a dimmed word so two clusters with alike names stay apart. */
 export function ClusterCell({ row }: Readonly<{ row: SearchRow }>) {
   return (
-    <Group gap="xs" wrap="nowrap" style={{ minInlineSize: 0 }}>
+    <Group gap="xs" wrap="nowrap" style={{ minInlineSize: 0, blockSize: 'var(--as-row-h)' }}>
       <Text size="xs" truncate style={{ minInlineSize: 0 }}>
         {row.clusterName}
       </Text>
@@ -37,7 +37,7 @@ export function SearchSourceBadge({ row }: Readonly<{ row: SearchRow }>) {
 export function SummaryCell({ row, text }: Readonly<{ row: SearchRow; text: string }>) {
   const withheld = row.withheld ?? [];
   return (
-    <Group gap="xs" wrap="nowrap">
+    <Group gap="xs" wrap="nowrap" style={{ blockSize: 'var(--as-row-h)' }}>
       <Text size="xs" truncate>
         {text || (
           <Text span c="dimmed">

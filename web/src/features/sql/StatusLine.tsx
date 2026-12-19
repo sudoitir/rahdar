@@ -33,8 +33,10 @@ function failedCount(clusters: readonly SearchClusterEvent[]): number {
 function boundNote(done: SearchDoneEvent, shown: number): string {
   switch (done.bound) {
     case 'SCAN_CAP':
+      if (shown === 0) return `Scan cap reached at ${number.format(done.matchedAtLeast)} matched`;
       return `Scan cap reached: first ${number.format(shown)} of at least ${number.format(done.matchedAtLeast)} matched`;
     case 'ROW_CAP':
+      if (shown === 0) return `Row cap reached at ${number.format(done.matchedAtLeast)} matched`;
       return `Row cap reached: first ${number.format(shown)} of at least ${number.format(done.matchedAtLeast)} matched`;
     case 'TIMEOUT':
       return `Time limit reached with ${number.format(shown)} shown`;

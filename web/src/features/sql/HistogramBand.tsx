@@ -54,7 +54,7 @@ function tick(at: number, bucketMs: number, zone: SearchZone): string {
   const options: Intl.DateTimeFormatOptions =
     bucketMs >= 86_400_000
       ? { day: 'numeric', month: 'short' }
-      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(bucketMs < 60_000 ? { second: '2-digit' } : {}) };
   return new Intl.DateTimeFormat('en-GB', { ...options, ...(zone === 'utc' ? { timeZone: 'UTC' } : {}) }).format(at);
 }
 
@@ -86,7 +86,8 @@ export function HistogramBand({
   const shaped = useMemo(() => (histogram ? shapeHistogram(histogram, names) : null), [histogram, names]);
   // Nothing to draw yet: the band takes no room, so the grid is not pushed down when the first answer arrives.
   if (!histogram || !shaped) return null;
-  if (shaped.buckets.length === 0) {
+  const counted = shaped.buckets.some((b) => Object.entries(b).some(([key, value]) => key !== 'at' && value > 0));
+  if (!counted) {
     return (
       <div className={classes.band} data-empty>
         <p className={classes.none}>No matches in this window</p>
