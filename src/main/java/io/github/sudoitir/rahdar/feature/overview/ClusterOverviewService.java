@@ -42,6 +42,8 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService.Recent;
 import io.github.sudoitir.rahdar.kernel.audit.web.AuditViews.AuditEventView;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.HeavyLimitException;
+import io.github.sudoitir.rahdar.kernel.core.HeavyTimeoutException;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
@@ -76,6 +78,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -660,6 +663,12 @@ public class ClusterOverviewService {
         return new OverviewFigures(state, shared, systemFigures, rate);
     }
 
+    private static boolean operatorWords(Throwable error) {
+        return error instanceof ConflictException
+                || error instanceof HeavyLimitException
+                || error instanceof HeavyTimeoutException;
+    }
+
     private static String orElse(String value, String fallback) {
         return value == null ? fallback : value;
     }
@@ -1063,10 +1072,7 @@ public class ClusterOverviewService {
     }
 
     private static OverviewActivityItem change(AuditEventView e) {
-        String action = e.action().replace('.', ' ').replace('_', ' ').replace('-', ' ');
-        String words = Character.toUpperCase(action.charAt(0))
-                + action.substring(1)
-                + (e.targetName() == null ? "" : " " + e.targetName());
+        String words = changeWords(e.action(), e.targetName());
         return new OverviewActivityItem(
                 SOURCE_CHANGES + ":" + e.id(),
                 SOURCE_CHANGES,
@@ -1076,6 +1082,19 @@ public class ClusterOverviewService {
                 e.username(),
                 outcome(e.outcome()),
                 "audit?event=" + e.id());
+    }
+
+    /** An audit action such as {@code PAUSE_CONNECTOR} or {@code queue.purge} in sentence case, then its target. */
+    static String changeWords(String action, String target) {
+        String spaced = action == null
+                ? ""
+                : action.replace('.', ' ')
+                        .replace('_', ' ')
+                        .replace('-', ' ')
+                        .trim()
+                        .toLowerCase(Locale.ROOT);
+        String sentence = spaced.isEmpty() ? "Change" : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+        return target == null || target.isBlank() ? sentence : sentence + " " + target;
     }
 
     private static OverviewOutcome outcome(String outcome) {
@@ -1091,9 +1110,11 @@ public class ClusterOverviewService {
 
     private OverviewNodes nodes(Got<TopologyGraphView> graph, List<String> partial) {
         if (!graph.ok()) {
-            // The topology's own refusal (no topology on this system, too many reads) says why in its words.
-            String reason =
-                    graph.error() != null ? orElse(graph.error().getMessage(), graph.failure()) : graph.failure();
+            // A refusal written for the operator (no topology on this system, too many reads, too slow) says why in its
+            // words; any other failure's message may carry internals (an address, a driver's text) and is not shown.
+            String reason = operatorWords(graph.error())
+                    ? orElse(graph.error().getMessage(), graph.failure())
+                    : graph.failure();
             return new OverviewNodes(OverviewSectionState.UNAVAILABLE, reason, List.of(), 0);
         }
         TopologyGraphView g = graph.value();

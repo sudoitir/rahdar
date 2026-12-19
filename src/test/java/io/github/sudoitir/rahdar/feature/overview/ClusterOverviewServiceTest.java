@@ -33,6 +33,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService.Recent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService.RecentEvent;
 import io.github.sudoitir.rahdar.kernel.audit.web.AuditViews.AuditEventView;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff.Operator;
@@ -47,6 +48,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource.ClusterSignal;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource.SignalRead;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource.SignalSeverity;
+import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphService;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
@@ -368,6 +370,14 @@ class ClusterOverviewServiceTest {
     }
 
     @Test
+    void aChangeReadsAsASentenceWhateverTheActionsCase() {
+        assertThat(ClusterOverviewService.changeWords("PAUSE_CONNECTOR", "qa-hostname-paused"))
+                .isEqualTo("Pause connector qa-hostname-paused");
+        assertThat(ClusterOverviewService.changeWords("", null)).isEqualTo("Change");
+        assertThat(ClusterOverviewService.changeWords(null, "orders")).isEqualTo("Change orders");
+    }
+
+    @Test
     void activityMergesChangesAndSignalsNewestFirstAndMapsOutcomes() {
         AuditEventView change = new AuditEventView(
                 99121,
@@ -399,6 +409,7 @@ class ClusterOverviewServiceTest {
         assertThat(v.activity().items().get(1).outcome().name()).isEqualTo("FAILED");
         assertThat(v.activity().items().get(1).actor()).isEqualTo("maryam");
         assertThat(v.activity().items().get(1).path()).isEqualTo("audit?event=99121");
+        assertThat(v.activity().items().get(1).words()).isEqualTo("Queue purge orders.dlq");
         assertThat(v.activity().state()).isEqualTo(OverviewSectionState.OK);
     }
 
@@ -493,13 +504,25 @@ class ClusterOverviewServiceTest {
 
     @Test
     void aRefusedTopologyReadIsANodesSectionWithTheRefusalsWordsNotAFailedOverview() {
-        when(topology.graph(id)).thenThrow(new IllegalStateException("Too many topology reads are running."));
+        when(topology.graph(id))
+                .thenThrow(new ConflictException(
+                        ClustersProblems.FEATURE_UNAVAILABLE, "This cluster's system draws no topology."));
 
         ClusterOverviewView v = service().overview(id);
 
         assertThat(v.nodes().state()).isEqualTo(OverviewSectionState.UNAVAILABLE);
-        assertThat(v.nodes().reason()).isEqualTo("Too many topology reads are running.");
+        assertThat(v.nodes().reason()).isEqualTo("This cluster's system draws no topology.");
         assertThat(v.health().verdict()).isEqualTo(OverviewVerdict.HEALTHY);
+    }
+
+    @Test
+    void anUnexpectedTopologyFailureNeverShowsItsInternalMessage() {
+        when(topology.graph(id)).thenThrow(new IllegalStateException("connect to 10.0.0.7:8161 refused: user=admin"));
+
+        ClusterOverviewView v = service().overview(id);
+
+        assertThat(v.nodes().state()).isEqualTo(OverviewSectionState.UNAVAILABLE);
+        assertThat(v.nodes().reason()).isNotBlank().doesNotContain("10.0.0.7").doesNotContain("admin");
     }
 
     @Test
