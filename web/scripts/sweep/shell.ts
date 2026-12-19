@@ -413,6 +413,8 @@ export const SHELL_ROUTES: RouteSpec[] = [
             }),
           );
           await reopen(page);
+          // The shortcut is the app's once it has painted.
+          await page.getByRole('heading', { level: 1 }).waitFor();
           await openPalette(page, 'transfers');
         },
       },
