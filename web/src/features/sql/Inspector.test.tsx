@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
@@ -40,23 +40,26 @@ describe('Inspector', () => {
     expect(screen.queryByRole('region', { name: 'Body text, scrollable' })).toBeNull();
   });
 
+  // Picks one action and waits for the menu to close, so the next menu's items are never mixed with the last one's.
+  async function pick(field: string, action: string) {
+    await userEvent.click(screen.getByRole('button', { name: `Actions for ${field}` }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: action }));
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
+  }
+
   it('writes a value action for a property and adds it as a column', async () => {
     const { onAction, onAddColumn } = inspector(withProperties);
     await userEvent.click(screen.getByRole('tab', { name: 'Properties' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for tenant' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Only this' }));
+    await pick('tenant', 'Only this');
     expect(onAction).toHaveBeenCalledWith({ kind: 'only', field: 'props.tenant', literal: "'acme'" });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for attempts' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Exclude' }));
+    await pick('attempts', 'Exclude');
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'exclude', field: 'props.attempts', literal: '3' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for tenant' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Group by' }));
+    await pick('tenant', 'Group by');
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'groupBy', field: 'props.tenant' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for tenant' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Add as column' }));
+    await pick('tenant', 'Add as column');
     expect(onAddColumn).toHaveBeenCalledWith('tenant');
   });
 
