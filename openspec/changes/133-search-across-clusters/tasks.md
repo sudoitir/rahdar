@@ -22,7 +22,7 @@ Its text names no consumer.
 
 ## B. Backend (`src/main/java/io/github/sudoitir/rahdar/**`, `src/main/resources/**`, `src/test/java/**`)
 
-- [ ] B.0 `pom.xml`: `openbroker.version` 0.22.0 (after A.2; while building, a local `-SNAPSHOT` in `~/.m2`). Verify:
+- [x] B.0 `pom.xml`: `openbroker.version` 0.22.0 (after A.2; while building, a local `-SNAPSHOT` in `~/.m2`). Verify:
   `./mvnw -q -DskipTests compile`
 - [x] B.1 Grammar (design 3.1): `feature/sql/SqlQueryParser.java`, `QueryAst.java`, `feature/messages/ColumnCatalogue.java`,
   `feature/messages/MessageFilterParser.java`: boolean tree (OR, NOT, parentheses, BETWEEN, IS [NOT] NULL), `COUNT(*)` +
