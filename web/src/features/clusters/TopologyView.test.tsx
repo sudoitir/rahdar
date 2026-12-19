@@ -186,7 +186,11 @@ describe('TopologyView', () => {
     expect(within(strip).getByText('5 of 6 nodes answered')).toBeInTheDocument();
     expect(within(strip).getByText('Critical')).toBeInTheDocument();
     expect(within(strip).queryByText('Healthy')).toBeNull();
-    expect(within(screen.getByRole('region', { name: /figures$/ })).getByText('at least 3')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: /figures$/ })).getByText(
+        (_, el) => el?.tagName === 'DD' && el.textContent === 'at least 3',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText(/^broker-3 did not answer, so its copies could not be read/)).toBeInTheDocument();
   });
 
