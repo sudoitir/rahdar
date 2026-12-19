@@ -208,9 +208,11 @@ export function RootLayout() {
           </div>
           {/* A visible way into the palette: a shortcut nobody can see is one nobody finds. */}
           <div className={styles.headerCentre}>
+            {/* Named by what it does, not by its visible text: at 200% zoom the words are not drawn. */}
             <UnstyledButton
               className={styles.search}
               onClick={() => spotlight.open()}
+              aria-label="Search or jump to…"
               aria-keyshortcuts="Meta+K Control+K"
             >
               <IconSearch size={ICON.md} stroke={1.5} aria-hidden />

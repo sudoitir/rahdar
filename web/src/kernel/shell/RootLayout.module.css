@@ -170,10 +170,29 @@
 }
 
 /* 200% zoom is a 640px layout. The search field's minimum width then squeezes the brand and wraps the
-   firing count onto a second line, which pushes the page. The words go; the icon and the shortcut stay. */
+   firing count onto a second line, which pushes the page. The words go; the icon and the shortcut stay.
+   The header becomes one row of three blocks with the free space between the search and the status zone, so an
+   indicator arriving there (a firing count, a plugin's attention) takes from that space and moves nothing else:
+   the place and the search hold still, and only when the space is gone does the place zone truncate. */
 @media (max-width: 40rem) {
   .header {
-    grid-template-columns: minmax(0, 1fr) auto max-content;
+    display: flex;
+  }
+
+  .headerStart {
+    flex: 0 1 auto;
+  }
+
+  .headerCentre {
+    flex: none;
+  }
+
+  .search {
+    flex: none;
+  }
+
+  .headerEnd {
+    margin-inline-start: auto;
   }
 
   .searchText,
