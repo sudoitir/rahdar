@@ -1,24 +1,24 @@
 ## 1. Seam and decision
 
-- [ ] 1.1 Confirm the `ClusterOverviewView` records, enums and bounds of `design.md` "API contract" against the code as it stands (estate `ClusterRow`, `TopologyGraphView`, `HealthView`, `AuditQueryService.Recent`); any change goes back into `design.md` before code
+- [x] 1.1 Confirm the `ClusterOverviewView` records, enums and bounds of `design.md` "API contract" against the code as it stands (estate `ClusterRow`, `TopologyGraphView`, `HealthView`, `AuditQueryService.Recent`); any change goes back into `design.md` before code
 - [ ] 1.2 ADR-0271 "A cluster opens on one Overview assembled from neutral sources" (landing, anatomy, neutral figure item, `ClusterSignalSource`, partial and withheld semantics, budgets); a superseding note on ADR-0234's landing clause only; `docs/adr/README.md` index
 
 ## 2. Backend core: `feature/overview`
 
-- [ ] 2.1 `EstateOverviewService.cluster(UUID)` and `ClusterFigures` in `feature/estate` (reuses `see`); test: `EstateOverviewServiceTest` gains a per-cluster case (same row as the Dashboard's for the same caller; firing count null without alert:read)
-- [ ] 2.2 Module skeleton: `package-info.java` (allowed dependencies of D1), `OverviewModule`, `OverviewFeature`, registered in `app/RahdarFeatures`; test: `OverviewModuleTest` (`@ApplicationModuleTest`), `ModularityTest`, `BoundaryRulesTest`
-- [ ] 2.3 `web/OverviewViews` records and enums exactly as the contract; `web/ClusterOverviewController` `GET /api/v1/clusters/{clusterId}/overview` with `cluster:read`
-- [ ] 2.4 `ClusterOverviewService`: health (D5), shared figures (the figure rules table), system figures, system attention, withheld notes and nodes from `TopologyGraphService` (D4), stalled from `ClusterFigures`, audit recent, merge, sort and bound; the budgets of D6 with the caller carried to each source
-- [ ] 2.5 Tests: `ClusterOverviewServiceTest` (per-system fixtures for Artemis, Kafka, RabbitMQ and ActiveMQ Classic; unreachable; never contacted; each source timing out with a fake that sleeps; figures never zero; bounds at 300 nodes and 500 items; one topology source call for two Overviews and one Topology within 5 s, by a counting fake; topology permit refusal → nodes UNAVAILABLE); `ClusterOverviewControllerTest` (403/404 without cluster:read; no alert content without alert:read; topic names withheld without destination:read; response shape)
-- [ ] 2.6 Regenerate `web/src/kernel/api/schema.d.ts`; run `ProblemCatalogueTest` and confirm `docs/problems.json` is unchanged
+- [x] 2.1 `EstateOverviewService.cluster(UUID)` and `ClusterFigures` in `feature/estate` (reuses `see`); test: `EstateOverviewServiceTest` gains a per-cluster case (same row as the Dashboard's for the same caller; firing count null without alert:read)
+- [x] 2.2 Module skeleton: `package-info.java` (allowed dependencies of D1), `OverviewModule`, `OverviewFeature`, registered in `app/RahdarFeatures`; test: `OverviewModuleTest` (`@ApplicationModuleTest`), `ModularityTest`, `BoundaryRulesTest`
+- [x] 2.3 `web/OverviewViews` records and enums exactly as the contract; `web/ClusterOverviewController` `GET /api/v1/clusters/{clusterId}/overview` with `cluster:read`
+- [x] 2.4 `ClusterOverviewService`: health (D5), shared figures (the figure rules table), system figures, system attention, withheld notes and nodes from `TopologyGraphService` (D4), stalled from `ClusterFigures`, audit recent, merge, sort and bound; the budgets of D6 with the caller carried to each source
+- [x] 2.5 Tests: `ClusterOverviewServiceTest` (per-system fixtures for Artemis, Kafka, RabbitMQ and ActiveMQ Classic; unreachable; never contacted; each source timing out with a fake that sleeps; figures never zero; bounds at 300 nodes and 500 items; one topology source call for two Overviews and one Topology within 5 s, by a counting fake; topology permit refusal → nodes UNAVAILABLE); `ClusterOverviewControllerTest` (403/404 without cluster:read; no alert content without alert:read; topic names withheld without destination:read; response shape)
+- [x] 2.6 Regenerate `web/src/kernel/api/schema.d.ts`; run `ProblemCatalogueTest` and confirm `docs/problems.json` is unchanged
 
 ## 3. Signals: `ClusterSignalSource`
 
-- [ ] 3.1 `platform/clusters/ClusterSignalSource` (D3), with `SignalRead`, `ClusterSignal`, `SignalState`, `SignalSeverity`
-- [ ] 3.2 `feature/alerting/AlertClusterSignals`; test `AlertClusterSignalsTest` (firing as attention with severity; fired and resolved as activity; WITHHELD with no items or count without alert:read; subject keys filtered by the subscription permission)
-- [ ] 3.3 `feature/setupreview/SetupReviewSignals`; test `SetupReviewSignalsTest` (open critical and warning findings; accepted excluded; not applicable without `artemis.setup-review`; "has not run yet")
-- [ ] 3.4 `feature/events/BrokerEventSignals` and `platform.clusters` added to events' allowed dependencies; test `BrokerEventSignalsTest` (newest first, bounded; not applicable without `events.live`)
-- [ ] 3.5 `ClusterOverviewServiceTest` covers the merge of every source, the ordering (severity, then oldest first) and "Nothing needs attention" only when every source is OK; `ModularityTest` passes
+- [x] 3.1 `platform/clusters/ClusterSignalSource` (D3), with `SignalRead`, `ClusterSignal`, `SignalState`, `SignalSeverity`
+- [x] 3.2 `feature/alerting/AlertClusterSignals`; test `AlertClusterSignalsTest` (firing as attention with severity; fired and resolved as activity; WITHHELD with no items or count without alert:read; subject keys filtered by the subscription permission)
+- [x] 3.3 `feature/setupreview/SetupReviewSignals`; test `SetupReviewSignalsTest` (open critical and warning findings; accepted excluded; not applicable without `artemis.setup-review`; "has not run yet")
+- [x] 3.4 `feature/events/BrokerEventSignals` and `platform.clusters` added to events' allowed dependencies; test `BrokerEventSignalsTest` (newest first, bounded; not applicable without `events.live`)
+- [x] 3.5 `ClusterOverviewServiceTest` covers the merge of every source, the ordering (severity, then oldest first) and "Nothing needs attention" only when every source is OK; `ModularityTest` passes
 
 ## 4. Web shared parts: `web/src/ui/overview/`
 

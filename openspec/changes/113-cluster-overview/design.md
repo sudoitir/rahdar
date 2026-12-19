@@ -509,3 +509,16 @@ None for data. The cluster address renders the Overview instead of redirecting; 
 ## Open Questions
 
 None that block. A later issue may add an MCP `cluster_overview` tool over the same service.
+
+## Deviations found against the code (task 1.1, confirmed during the backend build)
+
+- **Type names carry an `Overview` prefix** where a simple name already exists in another module (springdoc names a schema by its simple name): `OverviewVerdict`, `OverviewSectionState`, `OverviewSourceState`, `OverviewSeverity`, `OverviewActionKey`, `OverviewUnit`, `OverviewAccuracy`, `OverviewTone`, `OverviewActivityKind`, `OverviewOutcome`, `OverviewAttentionItem`, `OverviewActivityItem`, `OverviewSourceStatus`, `OverviewAction`, `OverviewNode`, `NodeAnswers`. Fields and values are exactly as the contract above.
+- **`ClusterFigures` carries four more flags**, so the Overview can tell a withheld figure from an absent one: `alertingOn`, `firingRead`, `stalledTracked`, `stalledRead`. `stalled` holds at most ten rows, deepest first, with `stalledTruncated` the rest.
+- **Audit outcomes**: the trail stores `SUCCESS`, `FAILURE`, `REFUSED`, `IN_DOUBT` and `PENDING`. They map to `SUCCEEDED`, `FAILED`, `FAILED`, `PARTIAL` and `PENDING`.
+- **`AuditQueryService.Recent.restricted`** means the caller reads none of the clusters' trails (not "only your own"); the changes source is then `WITHHELD` with permission `cluster:read`, not "OK with a note".
+- **Topology strip items have no `unit` MESSAGES or PER_SECOND and no accuracy**: a system figure is `EXACT`, `ESTIMATE` when `atLeast`, and `NOT_REPORTED` (with its reason) when the value is null. `TopologyTone` maps one to one to `OverviewTone`.
+- **A cluster that cannot see another cluster** is refused as not found for both a missing grant and a cluster the caller may not read; a 403 does not arise for a caller who lacks only `cluster:read` on a cluster they cannot otherwise see.
+- **Alerts**: installation-scoped firings (no cluster) are left out of the cluster's alert source, matching the firing count of the Dashboard row. `alert-resolved` is `INFO`.
+- **Stalled subscriptions** open `subscriptions` (no per-subscription path exists yet).
+- **A timed-out source is dropped, not interrupted** (`cancel(false)`), so a shared topology read still fills its cache.
+- **Not covered by a test here**: "one topology source call for two Overviews and one Topology within 5 s" belongs to `TopologyGraphService`'s own sharing (`TopologyGraphServiceTest`); the Overview calls `graph(clusterId)` exactly once per request, which `ClusterOverviewServiceTest` does not count.
