@@ -24,6 +24,10 @@ description: "管理 ActiveMQ Classic broker 或共享存储的一对 broker：�
 
 Classic 做不到的功能不会显示，**Supported features** 会列出它们及原因：手动让消息过期、重置计数器、队列设置、tap、路由、request-reply、SQL Console、broker 配置和配置审查。
 
+## Message search 和 capture {#message-search-and-capture}
+
+Classic 的队列在 [Message search](/zh/guide/message-search) 中与整个 estate 一起搜索。Classic 用选择器过滤，看不到消息体，所以消息体条件是对 browse 所返回内容的扫描，每个队列最多 `maxBrowsePageSize` 条。Classic 上的 [capture](/zh/guide/message-capture) 需要 broker 把队列镜像到 topic：`useMirroredQueues="true"` 加上持有队列的策略条目。缺少镜像 topic 时 Rahdar 会拒绝，并显示要加入的 `activemq.xml`。
+
 ## 谁在服务 {#who-is-live}
 
 Rahdar 每次采集都询问每个节点是否持有锁，从不依赖注册时的信息。故障切换后，拓扑会显示待命节点开始服务。两个节点同时服务时，会触发严重级别的 **Split-brain** 告警。

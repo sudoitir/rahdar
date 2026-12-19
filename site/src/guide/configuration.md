@@ -127,6 +127,30 @@ while that one is on — Rahdar refuses to start and says which.
 
 `GET /api/v1/manifest` lists what this installation has enabled.
 
+## Message search
+
+Message search (`rahdar.sql.*`) takes its bounds from these properties, set on the deploy plane or as
+`RAHDAR_SQL_<NAME>`. The cost ceiling is an operator setting. A raised default is recorded with its
+measurement in [ADR-0272](/reference/adr/0272-message-search-spans-the-estate).
+
+| Property | Default | What it bounds |
+|---|---|---|
+| `rahdar.sql.max-targets` | 50 | Queues and topics one search reads, across all clusters |
+| `rahdar.sql.scan-cap` | 50000 | Messages one search examines, across all clusters |
+| `rahdar.sql.max-rows` | 2000 | Rows one search returns |
+| `rahdar.sql.timeout` | 30s | Wall clock of one search |
+| `rahdar.sql.max-concurrent-queries` | 2 | Searches one person runs at once |
+| `rahdar.sql.clusters-at-once` | 4 | Clusters one search reads in parallel |
+| `rahdar.sql.permits-per-cluster` | 3 | Searches that read one cluster at once, across people |
+| `rahdar.sql.max-groups` | 1000 | Groups a `GROUP BY` returns |
+| `rahdar.sql.histogram-buckets` | 120 | Bars of the histogram |
+| `rahdar.sql.tail-max-rate` | 50 | Rows a second a tail shows |
+| `rahdar.sql.tail-lifetime` | 30m | How long a tail runs |
+| `rahdar.sql.history-retention` | 30d | How long a person's history is kept |
+| `rahdar.sql.max-saved-per-user` | 200 | Saved queries one person keeps |
+| `rahdar.sql.sample-cache-entries` | 2000 | Field samples completion keeps per replica (about 25 MiB at most) |
+| `rahdar.sql.sample-ttl` | 60s | How long a field sample is reused |
+
 ## The two planes
 
 Configuration is deliberately split in two, and the split is about who changes a
@@ -134,7 +158,7 @@ value and when.
 
 **The operator plane** — `rahdar_setting` — holds what an operator tunes while
 Rahdar is running: poll cadences, retention windows, the bulk-operation cap, the
-SQL Console's cost ceiling. Changes take effect live, are audited, and need no
+message search's cost ceiling. Changes take effect live, are audited, and need no
 restart. Every settings-tunable schedule is a re-reading trigger, not a fixed
 annotation, which is why a cadence change is immediate.
 

@@ -113,7 +113,7 @@ topic 的行上有 **Partitions**。表格按 broker 报告的顺序保留每个
 
 ### 过滤 topic {#filtering-a-topic}
 
-过滤框的标题是 **Filter (SQL WHERE)**。它接受 [SQL 控制台](/zh/guide/sql-console)方言的条件，可用的列有：`key`、`partition`、`offset`、`body`（以及用 `body->>'path'` 访问 JSON 值）、`timestamp`、`size`、`messageId` 和 `props.<header>`，例如 `partition = 2 AND key LIKE 'eu-%'`。Kafka 无法在存放记录的地方筛选，所以 Rahdar 依次从每个分区读取记录，保留匹配的那些，直到页面满了，或者已经**扫描**了 5,000 条记录，这个上限由所有分区共享（`rahdar.messages.log-filter-scan-cap`）。页面会说明扫描了多少条记录，以及每个分区从哪个偏移量扫到哪个偏移量，**Next** 会从这些记录之后继续：如果扫描在上限处停下而页面没有填满，后面可能还有匹配的记录。一个永远匹配不到的过滤条件，每页都要读这么多记录，所以请用分区或起点缩小范围。从最新记录开始过滤时，会从日志末尾往回退一个扫描上限的位置，再从那里往后读。
+过滤框的标题是 **Filter (SQL WHERE)**。它接受 [SQL 控制台](/zh/guide/message-search)方言的条件，可用的列有：`key`、`partition`、`offset`、`body`（以及用 `body->>'path'` 访问 JSON 值）、`timestamp`、`size`、`messageId` 和 `props.<header>`，例如 `partition = 2 AND key LIKE 'eu-%'`。Kafka 无法在存放记录的地方筛选，所以 Rahdar 依次从每个分区读取记录，保留匹配的那些，直到页面满了，或者已经**扫描**了 5,000 条记录，这个上限由所有分区共享（`rahdar.messages.log-filter-scan-cap`）。页面会说明扫描了多少条记录，以及每个分区从哪个偏移量扫到哪个偏移量，**Next** 会从这些记录之后继续：如果扫描在上限处停下而页面没有填满，后面可能还有匹配的记录。一个永远匹配不到的过滤条件，每页都要读这么多记录，所以请用分区或起点缩小范围。从最新记录开始过滤时，会从日志末尾往回退一个扫描上限的位置，再从那里往后读。
 
 不属于该方言的过滤条件会被拒绝，并指出哪个关键字、运算符或列有问题以及位置；如果问题出在字面量上，则只给出位置，你在字符串里输入的内容不会被重复显示。如果过滤条件引用了内容规则会屏蔽的字段，而调用者没有 `message:clear` 权限，则在读取任何记录之前就会被拒绝，并指出这个字段；被规则归类的 key 会像 header 一样被屏蔽显示。
 

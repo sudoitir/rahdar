@@ -156,13 +156,13 @@ Its text names no consumer.
 
 ## F. Docs
 
-- [ ] F.1 `site/src/guide/sql-console.md` becomes `site/src/guide/message-search.md` (the page, the scope, the grammar
+- [x] F.1 `site/src/guide/sql-console.md` becomes `site/src/guide/message-search.md` (the page, the scope, the grammar
   per system, cost and budget, saved queries and history, capture per system with its snippet), with the old path
   redirected in the site config; `site/src/guide/keyboard.md` (`g w`), `configuration.md` (`rahdar.sql.*`),
   `teams-and-permissions.md` (message:read gates the page), `activemq.md` and the RabbitMQ guide (capture); the
   `zh` and `fa` pages that link to the old path get the new link. `docs/architecture.md` and `docs/sizing.md` name
   Message search. Verify: `cd site && npm run build`
-- [ ] F.2 ADR-0272 and the status lines on ADR-0058 and ADR-0086, README row (written with this change). Verify:
+- [x] F.2 ADR-0272 and the status lines on ADR-0058 and ADR-0086, README row (written with this change). Verify:
   `git diff --stat docs/adr` shows only 0058, 0086, 0272 and README
 
 ## G. Capture and review loop

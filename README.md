@@ -154,19 +154,19 @@ Details and what happens outside those ranges: [supported broker versions](https
   bridges and cluster hops into queues, and who consumes them, at what rate. Faults
   such as a backlog with no consumer are stated in words, and clients are sampled
   only while someone is watching.
-- **[SQL Console](https://rahdar.dev/guide/sql-console)** —
-  Artemis cannot tell you *where order 4471 went*. Its only server-side filter is a
-  JMS selector: headers only, never the body, one queue on one node at a time.
-  Rahdar can:
+- **[Message search](https://rahdar.dev/guide/message-search)** —
+  A broker cannot tell you *where order 4471 went*. Its only server-side filter is a
+  JMS selector (or none at all): headers only, never the body, one queue on one node at a time.
+  Rahdar can, across every cluster you may read:
 
   ```sql
-  SELECT * FROM "ORDER.*"
+  SELECT * FROM *
   WHERE body->>'orderId' = '4471'
   LIMIT 50
   ```
 
   The dialect is read-only `SELECT`, checked against a fixed column catalogue, so a
-  query cannot change anything. Header predicates become a JMS selector and cost
+  query cannot change anything. On Artemis and ActiveMQ Classic, header predicates become a selector and cost
   nothing; body predicates scan, and **the cost line under the editor tells you which before the
   query runs**. A query over the cost ceiling is refused with its estimate rather
   than quietly truncated. Add a live tail, or turn on
