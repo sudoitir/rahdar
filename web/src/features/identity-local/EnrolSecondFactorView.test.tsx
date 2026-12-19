@@ -283,9 +283,7 @@ describe('EnrolSecondFactorView', () => {
     renderWithProviders(<EnrolSecondFactorView />);
 
     const passkey = await screen.findByRole('radio', { name: 'Passkey' });
-    await waitFor(() =>
-      expect(passkey).toHaveAccessibleDescription(/Not available\. Rahdar's public address is not set/),
-    );
+    await waitFor(() => expect(passkey).toHaveAccessibleDescription(/^Passkeys are not set up on this installation\./));
     expect(passkey).toHaveAttribute('aria-disabled', 'true');
     await user.click(passkey);
     // The choice does not move.

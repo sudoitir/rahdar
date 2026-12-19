@@ -5,6 +5,7 @@ import type { ApiError } from '../../kernel/api/request.ts';
 import { needsReauthentication } from '../../kernel/auth/api.ts';
 import { describeClient } from '../../kernel/auth/clientLabel.ts';
 import { StepUpPrompt } from '../../kernel/auth/StepUp.tsx';
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { passkeyUnavailableReason } from '../../kernel/auth/webauthn.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
@@ -225,7 +226,7 @@ function TotpBlock({
 }
 
 function passkeysDetailOf(status: MfaStatusView, reason: string | null, blocked: string | null): string | undefined {
-  if (reason) return `Not available. ${reason}`;
+  if (reason) return reason;
   if (status.passkeys.length === 0) {
     return 'None yet. A passkey signs you in with your fingerprint, face or screen lock, or a security key.';
   }
@@ -238,7 +239,9 @@ function PasskeysBlock({
   now,
   onChange,
 }: Readonly<{ status: MfaStatusView; factors: number; now: number; onChange: (next: Pending) => void }>) {
-  const reason = passkeyUnavailableReason(status.webauthn);
+  // An administrator is also told which setting turns passkeys on; everyone else, who to ask.
+  const { can } = useCan();
+  const reason = passkeyUnavailableReason(status.webauthn, can('settings:write'));
   const blocked = removalBlock(factors, status);
   return (
     <Block

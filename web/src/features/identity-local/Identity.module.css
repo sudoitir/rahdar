@@ -95,3 +95,20 @@
   flex: 1 1 16rem;
   min-inline-size: 0;
 }
+
+/* A choice that cannot be made: drawn as disabled (a sunken, unfilled control and a dimmed label), still focusable. */
+.unavailable :global(.mantine-Radio-radio) {
+  background: var(--as-surface-sunken);
+  border-color: var(--as-border);
+  cursor: not-allowed;
+}
+
+.unavailable :global(.mantine-Radio-label) {
+  color: var(--as-text-dimmed);
+  cursor: not-allowed;
+}
+
+/* Why a disabled choice is unavailable: at the dimmed text colour (AA in both schemes), never at the disabled one. */
+.unavailableReason {
+  color: var(--as-text-dimmed);
+}
