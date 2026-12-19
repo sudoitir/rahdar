@@ -36,9 +36,9 @@ describe('the Message search feature', () => {
     const target = (thrown as { options: { to: string; hash: string; replace: boolean } }).options;
     expect(target).toMatchObject({ to: '/search', replace: true });
     expect(parseSearchFragment(target.hash).live).toBe(false);
-    expect(parseSearchFragment(target.hash).q).toBe('SELECT * FROM "*" WHERE cluster = \'o\'\'brien\'');
+    expect(parseSearchFragment(target.hash).q).toBe("SELECT * FROM \"*\" WHERE cluster = 'o''brien'");
     const query = clusterSearchQuery("o'brien");
-    expect(query).toBe('SELECT * FROM "*" WHERE cluster = \'o\'\'brien\'');
+    expect(query).toBe("SELECT * FROM \"*\" WHERE cluster = 'o''brien'");
     // The fragment carries the text and no live flag: opening it only fills the editor.
     expect(parseSearchFragment(`q=${encodeURIComponent(query)}`)).toEqual({ q: query, live: false });
   });

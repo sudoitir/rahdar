@@ -26,8 +26,10 @@ const FIXED: Record<string, string> = {
   INDEX_COVERAGE_GAP: 'The index cannot answer for part of the time window or the subscriptions asked for.',
   INDEX_ONLY_COLUMN: 'The query uses a column that only the index has, so the live broker cannot answer it.',
   CHANNEL_CHANGED: "A node's read changed channel during the search, so the rows are not all read the same way.",
-  DESTINATION_SCOPED_CAPTURE: 'Captured rows are what the destination routed; which queue received them is not recorded.',
-  CAPTURE_NODE_GAP: 'Capture is not running on every node this search read, so some nodes are complete and some sampled.',
+  DESTINATION_SCOPED_CAPTURE:
+    'Captured rows are what the destination routed; which queue received them is not recorded.',
+  CAPTURE_NODE_GAP:
+    'Capture is not running on every node this search read, so some nodes are complete and some sampled.',
   MASKED_AT_REST: 'The query compares a field the index stores masked, so it cannot find an original value.',
 };
 

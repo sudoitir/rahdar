@@ -109,6 +109,8 @@ export function AddFilterPopover({
             label="Field"
             placeholder="status, props.orderId, headers.type"
             data={fieldData}
+            // Tall enough for the usual list, so the dropdown is not a scroll region with nothing focusable in it.
+            maxDropdownHeight={360}
             data-autofocus
             required
             {...form.getInputProps('field')}
