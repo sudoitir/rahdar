@@ -22,8 +22,8 @@ const WORDS: Record<FreshnessState, string> = {
   paused: 'Paused',
 };
 
-/** The states a working screen moves between; the rare "Reconnecting" is not reserved for. */
-const EVERYDAY = (['live', 'polling', 'offline', 'paused'] as const).map((state) => WORDS[state]);
+/** Every word the mark can say: the cell is as wide as the widest, so no state moves what is beside it. */
+const EVERY_WORD = Object.values(WORDS);
 
 const LEAD: Record<Exclude<FreshnessState, 'offline' | 'paused'>, string> = {
   live: 'Updates arrive over the live stream.',
@@ -122,7 +122,7 @@ export function FreshnessMarkView({
             {/* The everyday words, drawn invisibly in the same cell from an attribute (so they are not text a
                 reader or a search finds), make it as wide as the widest of them in the font as rendered: the
                 controls beside it hold still on every transition. */}
-            {EVERYDAY.map((word) => (
+            {EVERY_WORD.map((word) => (
               <span key={word} className={styles.reserve} data-word={word} aria-hidden="true" />
             ))}
           </Text>

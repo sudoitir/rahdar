@@ -359,6 +359,8 @@ describe('RootLayout on an estate page', () => {
 
     await screen.findByRole('navigation', { name: 'Estate' });
     expect(screen.getByRole('banner').querySelector('a')).toHaveAttribute('href', '/');
+    // Named by the product itself, so it has a name at 200% zoom where the visible text is not drawn.
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Rahdar' })).toHaveAttribute('href', '/');
   });
 
   it("records an estate page for the palette's Recent group, apart from any cluster's", async () => {

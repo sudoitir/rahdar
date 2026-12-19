@@ -220,6 +220,14 @@ describe('FreshnessMark', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('reserves the width of every word it can say, Reconnecting included, so no state moves its neighbours', async () => {
+    const view = harness(<Screen fetcher={() => Promise.resolve('ok')} />);
+    await screen.findByText('ok');
+
+    const reserved = [...view.container.querySelectorAll('[data-word]')].map((el) => el.getAttribute('data-word'));
+    expect(reserved.sort()).toEqual(['Live', 'Offline', 'Paused', 'Polling', 'Reconnecting']);
+  });
+
   it('changes nothing in the header over five seconds of an unchanging screen', async () => {
     vi.useFakeTimers();
     try {

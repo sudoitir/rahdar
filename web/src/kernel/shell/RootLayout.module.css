@@ -37,7 +37,9 @@
    place side shrinks and truncates. */
 .header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 30rem) minmax(max-content, 1fr);
+  /* The two sides are equal and the search is fixed by the grid, not by its neighbours: an indicator arriving in the
+     status zone changes nothing of the search or the place zone. */
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 30rem) minmax(0, 1fr);
   align-items: center;
   gap: var(--mantine-spacing-md);
   block-size: 100%;
@@ -117,6 +119,7 @@
 .headerEnd {
   display: flex;
   flex: none;
+  justify-self: end;
   justify-content: flex-end;
   align-items: center;
   gap: var(--mantine-spacing-sm);

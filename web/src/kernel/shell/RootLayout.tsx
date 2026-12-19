@@ -191,7 +191,8 @@ export function RootLayout() {
       <AppShell.Header>
         <div className={styles.header}>
           <div className={styles.headerStart}>
-            <Link to="/" className={styles.brand}>
+            {/* Named by the product, not by its visible text: at 200% zoom the name is not drawn, and the mark has none. */}
+            <Link to="/" className={styles.brand} aria-label={branding.productName}>
               <img src="/favicon.svg" alt="" width={24} height={24} />
               <Text component="span" fw="strong" truncate className={styles.brandName}>
                 {branding.productName}

@@ -50,9 +50,9 @@
   }
 }
 
-/* The state word keeps the width of the widest everyday one, measured by the browser in the font
-   as rendered: every word sits in the same grid cell and only the current one is visible. The rare
-   "Reconnecting" may still push the controls; reserving for it left a gap after every "Live". */
+/* The state word keeps the width of the widest word it can say, Reconnecting included, measured by the browser in
+   the font as rendered: every word sits in the same grid cell and only the current one is visible, so the
+   header's status zone has one width whatever the state and the search never moves. */
 .state {
   display: inline-grid;
   white-space: nowrap;
