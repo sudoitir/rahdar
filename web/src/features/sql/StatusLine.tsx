@@ -74,7 +74,10 @@ function say(
       return {
         word: 'Partial',
         tone: 'warning',
-        note: failed > 0 ? `${failed} of ${clusters.length} clusters failed` : 'Some clusters answered in part',
+        note:
+          failed > 0
+            ? `${failed} of ${clusters.length} clusters failed`
+            : (done?.bound && boundNote(done, shown)) || 'Some clusters answered in part',
       };
     }
     case 'stopped': {
@@ -208,7 +211,7 @@ export function StatusLine({
             Retry failed
           </Button>
         ) : null}
-        {status === 'stopped' && done?.more ? (
+        {(status === 'partial' || status === 'stopped') && done?.more ? (
           <Button size="compact-xs" variant="default" onClick={onLoadMore}>
             {`Load next ${number.format(loadStep)}`}
           </Button>

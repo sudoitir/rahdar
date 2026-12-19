@@ -72,6 +72,16 @@ describe('StatusLine', () => {
     expect(onLoadMore).toHaveBeenCalled();
   });
 
+  it('offers the next rows after a row cap, which the server ends as partial', async () => {
+    const { onLoadMore } = line('partial', {
+      done: done({ status: 'PARTIAL', bound: 'ROW_CAP', matchedAtLeast: 2600, more: { cursor: 'c' } }),
+      shown: 2000,
+    });
+    expect(screen.getByText('Row cap reached: first 2,000 of at least 2,600 matched')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load next 2,000' }));
+    expect(onLoadMore).toHaveBeenCalled();
+  });
+
   it('offers Retry failed on a partial search and says how many clusters failed', async () => {
     const clusters: SearchClusterEvent[] = [
       clusterEventOf('a', { state: 'FAILED', retryable: true }),
