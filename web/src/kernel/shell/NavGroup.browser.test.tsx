@@ -36,7 +36,7 @@ const SECTIONS: SectionGroup[] = [
 function Sidebar({ collapsed = false }: Readonly<{ collapsed?: boolean }>) {
   return (
     <nav id="sidebar" aria-label="Views" className={layout.navbar} style={{ padding: 'var(--mantine-spacing-sm)' }}>
-      <NavGroup label="Observe" collapsed={collapsed}>
+      <NavGroup label="Observe" collapsed={collapsed} sticky>
         <NavItem to="/a" label="Topology" leading={<IconSitemap size={16} />} collapsed={collapsed} />
         <NavItem to="/b" label="Metrics" leading={<IconSitemap size={16} />} collapsed={collapsed} />
       </NavGroup>
@@ -108,6 +108,28 @@ describe.each(SCHEMES)('the sidebar in the %s scheme', (scheme) => {
     await screen.findByRole('navigation', { name: 'Views' });
     expect(await axeViolations(container)).toEqual([]);
   });
+});
+
+describe('the sidebar surface', () => {
+  it.each(SCHEMES)(
+    "paints a sticky heading on the sidebar's sunken surface, not the page's, in the %s scheme",
+    async (scheme) => {
+      mount(<Sidebar />, 264, '/a', scheme);
+      const nav = await screen.findByRole('navigation', { name: 'Views' });
+      const heading = within(nav).getByText('Observe');
+      const paint = (token: string) => {
+        const probe = document.createElement('div');
+        probe.style.background = `var(${token})`;
+        nav.append(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      };
+
+      expect(getComputedStyle(heading).backgroundColor).toBe(paint('--as-surface-sunken'));
+      expect(paint('--as-surface-sunken')).not.toBe(paint('--as-surface'));
+    },
+  );
 });
 
 describe('the sidebar footer toggle', () => {

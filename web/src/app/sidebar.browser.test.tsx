@@ -53,4 +53,28 @@ describe('the sidebar at 200% zoom', () => {
     expect(window.scrollY).toBe(0);
     expect(viewport.hasAttribute('data-fade-start') || viewport.hasAttribute('data-fade-end')).toBe(true);
   });
+
+  it.each(['light', 'dark'] as const)(
+    'is drawn on the sunken surface, as are its sticky headings, in the %s scheme',
+    async (scheme) => {
+      renderApp('/settings', seeded(), scheme);
+      const nav = await screen.findByRole('navigation', { name: /estate/i });
+      const navbar = nav.closest<HTMLElement>('#as-navbar')!;
+      const paint = (element: HTMLElement, token: string) => {
+        const probe = document.createElement('div');
+        probe.style.background = `var(${token})`;
+        element.append(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      };
+
+      // Not the page surface: Mantine's own navbar rule would draw that.
+      expect(getComputedStyle(navbar).backgroundColor).toBe(paint(navbar, '--as-surface-sunken'));
+      expect(paint(navbar, '--as-surface-sunken')).not.toBe(paint(navbar, '--as-surface'));
+      const heading = within(nav).getAllByRole('group')[0].firstElementChild as HTMLElement;
+      expect(heading).toHaveAttribute('data-sticky');
+      expect(getComputedStyle(heading).backgroundColor).toBe(paint(navbar, '--as-surface-sunken'));
+    },
+  );
 });

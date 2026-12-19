@@ -223,12 +223,16 @@
   border-block-end-width: var(--as-border-w);
 }
 
-/* The sidebar sits on the sunken surface, one step below the page, separated by a hairline. */
+/* The sidebar sits on the sunken surface, one step below the page, separated by a hairline. AppShell paints its navbar
+   from Mantine's body colour with a rule of the same weight as this one, so the surface is given through the variable
+   it reads, and the sticky group headings and the footer take the same one through --as-nav-surface. */
 .navbar {
   /* A group heading's text starts on the rows' labels, past the icon track they lead with. */
   --as-nav-heading-inset: calc(var(--as-nav-pad-inline) + var(--as-nav-icon-w) + var(--mantine-spacing-sm));
+  --as-nav-surface: var(--as-surface-sunken);
+  --mantine-color-body: var(--as-nav-surface);
 
-  background: var(--as-surface-sunken);
+  background: var(--as-nav-surface);
   border-inline-end: var(--as-border-w) solid var(--as-border);
 }
 

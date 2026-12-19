@@ -282,6 +282,19 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
     expect(below(vars, TEXT, all, TEXT_MIN)).toEqual([]);
   });
 
+  it(`keeps the sidebar's rows at ${TEXT_MIN}:1 on the sunken surface: resting, hovered (6% ink) and open (10% ink)`, () => {
+    // A row's fill is the text colour at 6% and 10% over the sidebar's surface (NavItem.module.css), so the words are
+    // measured on those composites, not on the bare surface.
+    const sunken = all.get('--as-surface-sunken') as Rgba;
+    const ink = parse(value(vars, '--as-text'));
+    const fills = new Map<string, Rgba>([
+      ['sunken', sunken],
+      ['hovered row on sunken', over([ink[0], ink[1], ink[2], 0.06], sunken)],
+      ['open row on sunken', over([ink[0], ink[1], ink[2], 0.1], sunken)],
+    ]);
+    expect(below(vars, ['--as-text', '--as-text-dimmed'], fills, TEXT_MIN)).toEqual([]);
+  });
+
   it(`gives every syntax colour ${TEXT_MIN}:1 on the surfaces the editor draws it on`, () => {
     const on = new Map(CODE_ON.map((name) => [name, all.get(name) as Rgba]));
     expect(below(vars, CODE_TEXT, on, TEXT_MIN)).toEqual([]);

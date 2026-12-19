@@ -22,7 +22,8 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background: var(--as-surface);
+  /* The surface the list is on: the page's, or the sidebar's sunken one (RootLayout.module.css sets it). */
+  background: var(--as-nav-surface, var(--as-surface));
 }
 
 /* The rail: the heading keeps its box, so the rows under it hold still, and draws a rule instead of its
