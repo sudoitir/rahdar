@@ -64,21 +64,33 @@
   color: var(--as-warning);
 }
 
-.word,
+.face,
 .reserve {
   grid-area: 1 / 1;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
 }
 
 .reserve {
   visibility: hidden;
 }
 
+/* The dot's room, so a reserved word is as wide as the dot and the word together. */
 .reserve::before {
+  content: '';
+  flex: none;
+  inline-size: 0.5rem;
+}
+
+.reserve::after {
   content: attr(data-word);
 }
 
+/* Wide enough that "Last update at" with its full time and age stays on one line. */
 .tip {
-  max-inline-size: 18rem;
+  max-inline-size: 22rem;
 }
 
 /* The paused control reads as held down: the selection fill inside an accent border, which a subtle

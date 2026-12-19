@@ -158,12 +158,16 @@ export function FreshnessMarkView({
           role="group"
           aria-label={`Data ${WORDS[state].toLowerCase()}`}
         >
-          <span className={styles.dot} data-state={state} aria-hidden="true" />
           <Text component="span" size="xs" c="dimmed" className={styles.state} data-state={state}>
-            <span className={styles.word}>{WORDS[state]}</span>
-            {/* The everyday words, drawn invisibly in the same cell from an attribute (so they are not text a
-                reader or a search finds), make it as wide as the widest of them in the font as rendered: the
-                controls beside it hold still on every transition. */}
+            <span className={styles.face}>
+              <span className={styles.dot} data-state={state} aria-hidden="true" />
+              {WORDS[state]}
+            </span>
+            {/* Every word the mark can say, with the dot's room, drawn invisibly in the same cell from an attribute
+                (so they are not text a reader or a search finds): the cell is as wide as the widest in the font as
+                rendered, and the dot and word sit at its end, against the pause control. A change of state moves
+                nothing beside the mark, and the spare room of a short word lies before it, not between it and its
+                control. */}
             {EVERY_WORD.map((word) => (
               <span key={word} className={styles.reserve} data-word={word} aria-hidden="true" />
             ))}

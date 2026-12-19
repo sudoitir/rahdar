@@ -31,4 +31,23 @@ describe('FreshnessMark in a real browser', () => {
 
     expect(new Set(widths.map((w) => w.toFixed(1))).size).toBe(1);
   });
+
+  it('keeps a short word against its pause control, with the spare room before the dot', async () => {
+    renderThemed(
+      <FreshnessMarkView
+        state="live"
+        updatedAt={new Date('2026-01-01T14:02:11Z')}
+        pending={false}
+        observed={1}
+        paused={false}
+        onTogglePause={() => undefined}
+      />,
+      'light',
+    );
+    const mark = await screen.findByRole('group', { name: 'Data live' });
+    const word = screen.getByText('Live');
+    await settle(() => String(mark.getBoundingClientRect().width));
+    expect(word.getBoundingClientRect().right).toBeCloseTo(mark.getBoundingClientRect().right, 0);
+    expect(word.getBoundingClientRect().left).toBeGreaterThan(mark.getBoundingClientRect().left + 8);
+  });
 });
