@@ -164,4 +164,23 @@ class HeavyRequestsIntegrationTest extends PostgresIntegrationTest {
             assertThat(run.reached()).isEqualTo(HeavyRequests.Bound.TIME);
         }
     }
+
+    @Test
+    void aKeyedPermitHoldsAcrossReplicasAndIsReleasedOnClose() {
+        HeavyRequests a = new HeavyRequests(jdbc, UNCAPPED);
+        HeavyRequests b = new HeavyRequests(jdbc, UNCAPPED);
+        String key = "sql:cluster:" + UUID.randomUUID();
+
+        var first = a.tryKeyed(key, 2, Duration.ofSeconds(30)).orElseThrow();
+        var second = b.tryKeyed(key, 2, Duration.ofSeconds(30)).orElseThrow();
+
+        assertThat(a.tryKeyed(key, 2, Duration.ofSeconds(30))).isEmpty();
+        assertThat(b.tryKeyed("sql:cluster:other", 2, Duration.ofSeconds(30))).isPresent();
+
+        first.close();
+        var third = a.tryKeyed(key, 2, Duration.ofSeconds(30));
+        assertThat(third).isPresent();
+        third.get().close();
+        second.close();
+    }
 }

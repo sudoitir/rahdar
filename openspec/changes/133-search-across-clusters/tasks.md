@@ -41,7 +41,7 @@ Its text names no consumer.
 - [x] B.5 Planner and budget (3, 4): `QueryPlanner.java`, `QueryPlan.java`, new `QueryBudget.java`; `PlanView` with
   `scope`, `time`, `clauses`, `tail`, `fixes`; over-budget fixes; unknown estimate never refuses. Verify:
   `QueryPlannerTest` (clause ranges; ALL/LIST/CUSTOM; over budget with fixes; unknown estimate allowed)
-- [ ] B.6 Coordinator (4): new `EstateQueryCoordinator.java`; `BrokerQueryExecutor.java` and `IndexQueryExecutor.java`
+- [x] B.6 Coordinator (4): new `EstateQueryCoordinator.java`; `BrokerQueryExecutor.java` and `IndexQueryExecutor.java`
   take a cluster and the shared budget; index path one `cluster_id = ANY(?)` statement; aggregates fold; histogram;
   per-cluster events; retry `only`; `after` cursor; per-cluster permits on `HeavyRequests` key `sql:cluster:<id>`
   (extend `kernel/core/HeavyRequests.java` with a keyed permit if it has none). Verify: new

@@ -33,7 +33,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
@@ -137,7 +136,27 @@ public class BrokerQueryExecutor {
      */
     public QueryResult execute(
             UUID clusterId, QueryPlan plan, Sink sink, Function<Target, String> extraSelector, int maxPagesPerTarget) {
-        return new Run(clusterId, plan, sink, extraSelector, maxPagesPerTarget).execute();
+        return execute(
+                clusterId,
+                plan,
+                sink,
+                extraSelector,
+                maxPagesPerTarget,
+                QueryBudget.of(properties, plan.effectiveLimit()));
+    }
+
+    /**
+     * As above, drawing on a {@link QueryBudget} the caller shares with the other clusters of the same search, so
+     * the messages examined, the rows and the wall clock are bounded for all of them together.
+     */
+    public QueryResult execute(
+            UUID clusterId,
+            QueryPlan plan,
+            Sink sink,
+            Function<Target, String> extraSelector,
+            int maxPagesPerTarget,
+            QueryBudget budget) {
+        return new Run(clusterId, plan, sink, extraSelector, maxPagesPerTarget, budget).execute();
     }
 
     /**
@@ -162,11 +181,17 @@ public class BrokerQueryExecutor {
         private final List<NodeOutcome> outcomes = Collections.synchronizedList(new ArrayList<>());
         private final List<Bound> bounds = Collections.synchronizedList(new ArrayList<>());
         private final List<Notice> notices;
-        private final AtomicLong examined = new AtomicLong();
         private final AtomicBoolean truncationSeen = new AtomicBoolean();
-        private final long deadline;
+        private final QueryBudget budget;
 
-        Run(UUID clusterId, QueryPlan plan, Sink sink, Function<Target, String> extraSelector, int maxPagesPerTarget) {
+        Run(
+                UUID clusterId,
+                QueryPlan plan,
+                Sink sink,
+                Function<Target, String> extraSelector,
+                int maxPagesPerTarget,
+                QueryBudget budget) {
+            this.budget = budget;
             this.clusterId = clusterId;
             this.plan = plan;
             this.sink = sink;
@@ -178,7 +203,6 @@ public class BrokerQueryExecutor {
             this.clearAccess = governance.clearAccess(clusterId, plan.ast().subscriptionPattern());
             nodes.nodes(clusterId).forEach(n -> nodesById.put(n.getId(), n));
             this.notices = new ArrayList<>(plan.notices());
-            this.deadline = System.nanoTime() + limits.timeout().toNanos();
         }
 
         QueryResult execute() {
@@ -212,9 +236,8 @@ public class BrokerQueryExecutor {
             // whenever the limit was actually reached — stopping at the limit and not
             // saying so is how a partial result gets read as a complete one.
             List<Row> capped = new ArrayList<>(rows);
-            if (capped.size() >= plan.effectiveLimit()) {
-                capped = capped.subList(0, plan.effectiveLimit());
-                recordBound(new Bound(Bound.Kind.ROW_LIMIT, plan.effectiveLimit()));
+            if (budget.rows() >= budget.maxRows()) {
+                recordBound(new Bound(Bound.Kind.ROW_LIMIT, budget.maxRows()));
             }
             return new QueryResult(
                     List.copyOf(capped), List.copyOf(outcomes), List.copyOf(bounds), List.copyOf(notices));
@@ -226,7 +249,7 @@ public class BrokerQueryExecutor {
                     future.get();
                 } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
-                    recordBound(new Bound(Bound.Kind.TIMEOUT, limits.timeout().toSeconds()));
+                    recordBound(new Bound(Bound.Kind.TIMEOUT, budget.timeout().toSeconds()));
                     return;
                 } catch (ExecutionException e) {
                     log.debug("SQL console fan-out task failed", e.getCause());
@@ -294,13 +317,15 @@ public class BrokerQueryExecutor {
                     recordBound(stop);
                     more = false;
                 } else {
+                    long granted = budget.reserve(PAGE_SIZE);
                     Fetched fetched = fetch(read, page);
                     if (fetched.failure() != null) {
+                        budget.refund(granted);
                         return fetched.failure();
                     }
                     List<BrowsedMessage> batch = fetched.page().messages();
-                    scan(read, batch);
-                    more = batch.size() >= PAGE_SIZE && rows.size() < plan.effectiveLimit() && page < maxPagesPerTarget;
+                    scan(read, batch, granted);
+                    more = batch.size() >= PAGE_SIZE && budget.rows() < budget.maxRows() && page < maxPagesPerTarget;
                     page++;
                 }
             }
@@ -366,18 +391,26 @@ public class BrokerQueryExecutor {
                             pages, read.outcome(NodeOutcome.Status.NOT_READ, "The query was abandoned."));
                 }
                 Bound stop = boundReached();
-                if (stop != null || pages >= maxPagesPerTarget || rows.size() >= plan.effectiveLimit()) {
+                if (stop != null || pages >= maxPagesPerTarget || budget.rows() >= budget.maxRows()) {
                     if (stop != null) {
                         recordBound(stop);
                     }
                     return new PartitionScan(pages, read.outcome(NodeOutcome.Status.ANSWERED, null));
                 }
-                LogPage page = logs.page(clusterId, source, partition.getKey(), offset, PAGE_SIZE);
+                long granted = budget.reserve(PAGE_SIZE);
+                LogPage page;
+                try {
+                    page = logs.page(clusterId, source, partition.getKey(), offset, PAGE_SIZE);
+                } catch (RuntimeException e) {
+                    budget.refund(granted);
+                    throw e;
+                }
                 scan(
                         read,
                         page.records().stream()
                                 .map(r -> stamped(r, partitioned, partition.getKey()))
-                                .toList());
+                                .toList(),
+                        granted);
                 pages++;
                 if (page.next() == null || page.records().isEmpty()) {
                     break;
@@ -429,10 +462,28 @@ public class BrokerQueryExecutor {
             }
         }
 
-        private void scan(TargetRead read, List<BrowsedMessage> messages) {
+        /**
+         * Examines the page, at most as many messages as the budget granted for it; what it did not examine is given
+         * back, so the scan cap is exact for every cluster that shares the budget.
+         */
+        private void scan(TargetRead read, List<BrowsedMessage> messages, long granted) {
+            long taken = 0;
+            try {
+                scanGranted(read, messages, granted);
+            } finally {
+                taken = read.examinedHere - read.examinedBefore;
+                budget.refund(granted - taken);
+                read.examinedBefore = read.examinedHere;
+            }
+        }
+
+        private void scanGranted(TargetRead read, List<BrowsedMessage> messages, long granted) {
             for (BrowsedMessage message : messages) {
+                if (read.examinedHere - read.examinedBefore >= granted) {
+                    recordBound(new Bound(Bound.Kind.SCAN_CAP, budget.scanCap()));
+                    break;
+                }
                 read.examinedHere++;
-                examined.incrementAndGet();
                 if (message.bodyTruncated()) {
                     truncationSeen.set(true);
                 }
@@ -441,11 +492,15 @@ public class BrokerQueryExecutor {
                         ? message
                         : governance.forEvaluation(clusterId, read.target.destination(), message);
                 if (read.residual.test(evaluated)) {
+                    if (!budget.takeRow()) {
+                        recordBound(new Bound(Bound.Kind.ROW_LIMIT, budget.maxRows()));
+                        break;
+                    }
                     read.matched++;
                     Row row = toRow(message, read.node, read.target);
                     rows.add(row);
                     sink.row(row);
-                    if (rows.size() >= plan.effectiveLimit()) {
+                    if (budget.rows() >= budget.maxRows()) {
                         break;
                     }
                 }
@@ -464,16 +519,7 @@ public class BrokerQueryExecutor {
         }
 
         private Bound boundReached() {
-            if (System.nanoTime() > deadline) {
-                return new Bound(Bound.Kind.TIMEOUT, limits.timeout().toSeconds());
-            }
-            if (examined.get() >= limits.scanCap()) {
-                return new Bound(Bound.Kind.SCAN_CAP, limits.scanCap());
-            }
-            if (rows.size() >= limits.maxRows()) {
-                return new Bound(Bound.Kind.ROW_LIMIT, limits.maxRows());
-            }
-            return null;
+            return budget.exhausted();
         }
 
         /** Both clauses, parenthesised, so operator precedence cannot change either one's meaning. */
@@ -544,6 +590,7 @@ public class BrokerQueryExecutor {
         private final Predicate<BrowsedMessage> residual;
         private long matched;
         private long examinedHere;
+        private long examinedBefore;
 
         TargetRead(ClusterNode node, Target target, String selector, Predicate<BrowsedMessage> residual) {
             this.node = node;
