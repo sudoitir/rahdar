@@ -4,7 +4,7 @@ import { useDebouncedValue, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { IconBookmarks, IconDownload, IconPencil } from '@tabler/icons-react';
 
-import { request } from '../../kernel/api/request.ts';
+import { ApiError, request } from '../../kernel/api/request.ts';
 import { resourceSearch } from '../../kernel/api/paging.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
@@ -504,17 +504,16 @@ function Workspace({
           onDetails={() => setTab('outcome')}
         />
         {status === 'disconnected' ? (
-          <Notice
-            tone="danger"
-            title="Connection lost"
-            action={
-              <Button variant="default" size="sm" onClick={() => execute(stream.mode)}>
+          <ErrorState
+            variant="inline"
+            error={new ApiError(0, {})}
+            next={`The connection to the search was lost after ${seconds(stream.progress?.elapsedMs ?? 0)}. The rows so far are kept.`}
+            actions={
+              <Button variant="default" size="xs" onClick={() => execute(stream.mode)}>
                 Run again
               </Button>
             }
-          >
-            {`The connection to the search was lost after ${seconds(stream.progress?.elapsedMs ?? 0)}. The rows so far are kept.`}
-          </Notice>
+          />
         ) : null}
         <div className={classes.zone} data-inspector={inspector ? 'open' : undefined}>
           <div className={classes.main}>
