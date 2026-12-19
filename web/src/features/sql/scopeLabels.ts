@@ -74,8 +74,17 @@ export function formatAbsoluteRange(from: string, to: string, zone: SearchZone):
   return `${head} – ${tail} ${zoneName(zone)}`;
 }
 
+const UNKNOWN_SCOPE = 'Unknown: query invalid';
+
+/** Whether the plan is for text that did not parse, so it says nothing about clusters or time. */
+function unparsed(plan: SearchPlan): boolean {
+  return plan.verdict === 'INVALID' && plan.clauses === null;
+}
+
 /** The label of the clusters trigger, from the plan's scope. */
 export function clustersLabel(plan: SearchPlan): string {
+  // A query that does not parse has no scope: its zero clusters are "unknown", not "none".
+  if (unparsed(plan)) return UNKNOWN_SCOPE;
   const { scope } = plan;
   if (scope.kind === 'CUSTOM') return 'Custom (set in query)';
   if (scope.kind === 'ALL') {
@@ -90,6 +99,7 @@ export function clustersLabel(plan: SearchPlan): string {
 
 /** The label of the time trigger, from the plan's time window. */
 export function timeLabel(plan: SearchPlan, zone: SearchZone): string {
+  if (unparsed(plan)) return UNKNOWN_SCOPE;
   const { time } = plan;
   switch (time.kind) {
     case 'NONE':
