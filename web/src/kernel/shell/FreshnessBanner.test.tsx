@@ -77,7 +77,7 @@ describe('FreshnessBanner', () => {
     expect(screen.getByText(/Rahdar cannot reach the server and keeps trying\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
     // Said once, in the region built for it, not in the banner.
-    expect(said()).toBe('Offline.');
+    await vi.waitFor(() => expect(said()).toBe('Offline.'));
   });
 
   it('says Reconnecting only after the stream has been down for three seconds', async () => {
@@ -145,7 +145,7 @@ describe('FreshnessBanner', () => {
 
     act(() => setPollingPaused(true));
     await lead('Paused.');
-    expect(said()).toBe('Paused.');
+    await vi.waitFor(() => expect(said()).toBe('Paused.'));
 
     act(() => setPollingPaused(false));
     // Polling: no stream is mounted in this screen.
@@ -176,6 +176,6 @@ describe('FreshnessBanner', () => {
 
     await act(async () => release('ok'));
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Retry now' })).toBeNull());
-    expect(said()).toBe('Data updating on an interval.');
+    await vi.waitFor(() => expect(said()).toBe('Data updating on an interval.'));
   });
 });
