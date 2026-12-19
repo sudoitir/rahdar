@@ -643,6 +643,7 @@ export const NON_VISUAL: Readonly<Record<string, string>> = {
   LoadingLabel: 'The loading caption of DataTable, shown by its loading state.',
   RefetchBar: 'The refetch bar of DataTable, shown through it.',
   StateSlot: 'The slot under DataTable rows, shown by its empty and error states.',
+  OverviewAnchor: 'The link of the Overview parts (health action, attention, figures, activity), shown through them.',
   Measurer: 'Measures column widths off screen; draws nothing.',
   MiddleTruncate: 'A cell and DescriptionList one-line value, shown through them.',
   FocusableScroll: 'A scroll area that takes focus for a dialog or drawer, shown inside the dialogs.',
