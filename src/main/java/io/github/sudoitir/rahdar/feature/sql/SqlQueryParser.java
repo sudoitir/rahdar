@@ -144,7 +144,8 @@ public class SqlQueryParser {
                 orderBy,
                 limit,
                 sql.trim(),
-                select.getWhere() == null ? List.of() : clusterNames(select.getWhere(), text));
+                select.getWhere() == null ? List.of() : clusterNames(select.getWhere(), text),
+                QueryLayouts.of(select, text, this::predicate));
     }
 
     /** The names a {@code cluster = '…'} or {@code cluster IN ('…')} comparison spells out, anywhere in the tree. */

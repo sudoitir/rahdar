@@ -82,6 +82,11 @@ final class QueryText {
      * is not there. Quotes are single (a string) and double (an identifier).
      */
     Range word(String word) {
+        return wordAfter(word, 0);
+    }
+
+    /** As {@link #word}, looking only from {@code start} on. */
+    Range wordAfter(String word, int start) {
         char quote = 0;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -89,7 +94,8 @@ final class QueryText {
                 quote = c == quote ? 0 : quote;
             } else if (c == '\'' || c == '"') {
                 quote = c;
-            } else if (text.regionMatches(true, i, word, 0, word.length())
+            } else if (i >= start
+                    && text.regionMatches(true, i, word, 0, word.length())
                     && (i == 0 || !isNameChar(text.charAt(i - 1)))
                     && (i + word.length() == text.length() || !isNameChar(text.charAt(i + word.length())))) {
                 return new Range(i, i + word.length());

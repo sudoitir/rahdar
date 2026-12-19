@@ -173,7 +173,7 @@ public class QueryScopeResolver {
     }
 
     /** {@code cluster = 'a'} or {@code cluster IN ('a', 'b')}: a list the operator spells out. */
-    private static boolean isNameList(Predicate p) {
+    static boolean isNameList(Predicate p) {
         return switch (p) {
             case Predicate.Compare compare ->
                 isClusterColumn(compare.term())
@@ -188,7 +188,7 @@ public class QueryScopeResolver {
         return term instanceof Term.ColumnTerm(var column) && column == ColumnCatalogue.Column.CLUSTER;
     }
 
-    private static boolean refersToCluster(Predicate p) {
+    static boolean refersToCluster(Predicate p) {
         return switch (p) {
             case Predicate.And(var parts) -> parts.stream().anyMatch(QueryScopeResolver::refersToCluster);
             case Predicate.Or(var parts) -> parts.stream().anyMatch(QueryScopeResolver::refersToCluster);

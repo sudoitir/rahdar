@@ -5,10 +5,16 @@ import io.github.sudoitir.rahdar.feature.messages.FilterAst;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import io.github.sudoitir.rahdar.feature.messages.PredicateText;
+import io.github.sudoitir.rahdar.feature.sql.EstatePlan.ClusterPlan;
 import io.github.sudoitir.rahdar.feature.sql.PredicateSplitter.Split;
+import io.github.sudoitir.rahdar.feature.sql.QueryAst.Clauses;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
+import io.github.sudoitir.rahdar.feature.sql.QueryMark.Fix;
+import io.github.sudoitir.rahdar.feature.sql.QueryMark.Range;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
+import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.ScopedCluster;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetRegistry.ClockOffset;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -98,11 +104,9 @@ public class QueryPlanner {
      * call is refused inside one. The reads of snapshots and nodes each carry their own.
      */
     public QueryPlan plan(UUID clusterId, QueryAst ast) {
-        // Parsed, but not yet read: a count or a regular expression must not run as the plain query it resembles.
-        if (ast.statement() == QueryAst.Statement.COUNT || ast.patternKind() == QueryAst.PatternKind.REGEX) {
-            throw new SqlSyntaxException(
-                    "COUNT(*) and regex() in FROM are not read by this planner yet.",
-                    ast.statement() == QueryAst.Statement.COUNT ? "COUNT" : "regex");
+        // Parsed, but not yet read: a regular expression must not run as the wildcard it resembles.
+        if (ast.patternKind() == QueryAst.PatternKind.REGEX) {
+            throw new SqlSyntaxException("regex() in FROM is not read by this planner yet.", "regex");
         }
         if (ast.source() == Source.INDEX) {
             logs.requireIndexable(clusterId);
@@ -458,6 +462,279 @@ public class QueryPlanner {
     /** Exposed for the executor: a selector rendered against one node's own clock. */
     public String selectorFor(Predicate pushdown, Instant brokerNow) {
         return pushdown == null ? null : selectors.render(pushdown, brokerNow);
+    }
+
+    // ---- the plan across clusters ----------------------------------------
+
+    /**
+     * Plans the query over the clusters a caller may read: each one is planned as before, and what they add up to is
+     * checked against the budget. A cluster that cannot answer (it can neither browse nor capture) is counted in
+     * {@code leftOut}; when none can, the reason is reported as the query's own error. An estimate that is not known
+     * never refuses the plan: only a known number above the ceiling does.
+     */
+    public EstatePlan planEstate(QueryAst ast, QueryScopeResolver.Scope scope) {
+        List<QueryMark> marks = new ArrayList<>(scope.marks());
+        List<ClusterPlan> clusters = new ArrayList<>();
+        int leftOut = 0;
+        SqlSyntaxException firstRefusal = null;
+        for (ScopedCluster cluster : scope.searched()) {
+            try {
+                clusters.add(clusterPlan(cluster, plan(cluster.id(), ast)));
+            } catch (SqlSyntaxException e) {
+                firstRefusal = firstRefusal == null ? e : firstRefusal;
+                leftOut++;
+            } catch (ConflictException e) {
+                leftOut++;
+            }
+        }
+        if (clusters.isEmpty() && firstRefusal != null && firstRefusal.mark() != null) {
+            marks.add(firstRefusal.mark());
+        }
+        EstatePlan.Estimate estimate = totalEstimate(clusters);
+        int targets = clusters.stream().mapToInt(c -> c.targets().size()).sum();
+        EstatePlan.Budget budget = new EstatePlan.Budget(
+                properties.maxTargets(),
+                properties.scanCap(),
+                properties.maxRows(),
+                properties.costCeiling(),
+                properties.timeout().toMillis(),
+                properties.clustersAtOnce());
+        boolean invalid = marks.stream().anyMatch(m -> m.severity() == QueryMark.Severity.ERROR);
+        boolean over = targets > properties.maxTargets()
+                || (estimate.messages() != null && estimate.messages() > properties.costCeiling());
+        EstatePlan.Verdict verdict =
+                invalid ? EstatePlan.Verdict.INVALID : over ? EstatePlan.Verdict.OVER_BUDGET : EstatePlan.Verdict.OK;
+        List<Fix> fixes = over && !invalid ? overBudgetFixes(ast, scope, clusters) : List.of();
+        if (over && !invalid) {
+            marks.add(new QueryMark(
+                    QueryMark.Severity.WARNING,
+                    OVER_BUDGET,
+                    overBudgetMessage(targets, estimate),
+                    ast.layout().clauses() == null
+                            ? null
+                            : ast.layout().clauses().from(),
+                    fixes));
+        }
+        return new EstatePlan(
+                ast,
+                verdict,
+                List.copyOf(marks),
+                new EstatePlan.Scope(
+                        scope.kind(),
+                        scope.kind() == QueryScopeResolver.Kind.LIST
+                                ? ast.layout().scopeClause()
+                                : null,
+                        scope.searched(),
+                        scope.notReadable(),
+                        leftOut,
+                        scope.hiddenNamed()),
+                ast.layout().time(),
+                List.copyOf(clusters),
+                estimate,
+                budget,
+                fixes,
+                tail(ast, scope, clusters),
+                ast.layout().clauses());
+    }
+
+    private static final String OVER_BUDGET = "OVER_BUDGET";
+    private static final String TAIL_TOO_WIDE = "TAIL_TOO_WIDE";
+
+    private String overBudgetMessage(int targets, EstatePlan.Estimate estimate) {
+        if (targets > properties.maxTargets()) {
+            return "This search reads " + targets + " queues; one search reads at most " + properties.maxTargets()
+                    + ".";
+        }
+        return "This search would examine about " + estimate.messages() + " messages on the brokers; one search may"
+                + " examine at most " + properties.costCeiling() + " before it is run.";
+    }
+
+    private ClusterPlan clusterPlan(ScopedCluster cluster, QueryPlan plan) {
+        EstatePlan.Source source =
+                plan.resolvedSource() == Source.INDEX ? EstatePlan.Source.INDEX : EstatePlan.Source.BROKER;
+        List<EstatePlan.TargetPlan> targets = plan.targets().stream()
+                .map(t -> new EstatePlan.TargetPlan(t.subscription(), source, targetEstimate(t, source, plan), null))
+                .toList();
+        EstatePlan.Estimate estimate =
+                source == EstatePlan.Source.INDEX ? EstatePlan.Estimate.of(0) : clusterEstimate(plan);
+        return new ClusterPlan(
+                cluster,
+                source,
+                targets,
+                plan.pushedDown(),
+                plan.scanned(),
+                timeBound(plan, source),
+                estimate,
+                plan.notices(),
+                plan);
+    }
+
+    private static EstatePlan.Estimate targetEstimate(Target target, EstatePlan.Source source, QueryPlan plan) {
+        if (source == EstatePlan.Source.INDEX) {
+            return EstatePlan.Estimate.unknown("The index answers from stored rows, not from the broker.");
+        }
+        if (target.messageCount() == null) {
+            return EstatePlan.Estimate.unknown("The broker has not reported this queue's depth.");
+        }
+        return EstatePlan.Estimate.of(
+                plan.requiresScan() ? target.messageCount() : Math.min(target.messageCount(), plan.effectiveLimit()));
+    }
+
+    /** The messages a cluster's brokers examine; known depths add up, and unknown ones are named, never zero. */
+    private static EstatePlan.Estimate clusterEstimate(QueryPlan plan) {
+        long unknown =
+                plan.targets().stream().filter(t -> t.messageCount() == null).count();
+        if (plan.targets().isEmpty()) {
+            return EstatePlan.Estimate.of(0);
+        }
+        if (unknown == plan.targets().size()) {
+            return EstatePlan.Estimate.unknown("No queue of this cluster has reported its depth.");
+        }
+        return unknown == 0
+                ? EstatePlan.Estimate.of(plan.estimatedMessagesExamined())
+                : new EstatePlan.Estimate(
+                        plan.estimatedMessagesExamined(),
+                        "At least this many: " + unknown + " of "
+                                + plan.targets().size() + " queues report no depth.");
+    }
+
+    private static EstatePlan.Estimate totalEstimate(List<ClusterPlan> clusters) {
+        List<ClusterPlan> broker = clusters.stream()
+                .filter(c -> c.source() == EstatePlan.Source.BROKER)
+                .toList();
+        long known = broker.stream()
+                .map(c -> c.estimate().messages())
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .sum();
+        long unknown =
+                broker.stream().filter(c -> c.estimate().messages() == null).count();
+        boolean partial = broker.stream().anyMatch(c -> c.estimate().unavailableReason() != null);
+        if (!partial) {
+            return EstatePlan.Estimate.of(known);
+        }
+        if (unknown == broker.size()) {
+            return EstatePlan.Estimate.unknown("No cluster has reported queue depths yet.");
+        }
+        return new EstatePlan.Estimate(known, "At least this many: some queues report no depth.");
+    }
+
+    private static EstatePlan.TimeBound timeBound(QueryPlan plan, EstatePlan.Source source) {
+        if (plan.ast().layout().time().kind() == QueryAst.TimeKind.NONE) {
+            return EstatePlan.TimeBound.NONE;
+        }
+        if (source == EstatePlan.Source.INDEX || plan.pushedDown().stream().anyMatch(QueryPlanner::mentionsTimestamp)) {
+            return EstatePlan.TimeBound.SELECTOR;
+        }
+        return EstatePlan.TimeBound.SCAN;
+    }
+
+    private static boolean mentionsTimestamp(String predicateText) {
+        return predicateText.startsWith("timestamp") || predicateText.contains(" timestamp ");
+    }
+
+    // ---- fixes and tail ------------------------------------------------------
+
+    /** Edits that narrow a search that is over budget: a time window, and one cluster, the largest. */
+    private List<Fix> overBudgetFixes(QueryAst ast, QueryScopeResolver.Scope scope, List<ClusterPlan> clusters) {
+        List<Fix> fixes = new ArrayList<>();
+        if (ast.layout().time().kind() == QueryAst.TimeKind.NONE) {
+            timeFix(ast).ifPresent(fixes::add);
+        }
+        if (clusters.size() > 1) {
+            ClusterPlan largest = clusters.stream()
+                    .max(Comparator.comparingLong(
+                                    (ClusterPlan c) -> c.estimate().messages() == null
+                                            ? 0
+                                            : c.estimate().messages())
+                            .thenComparingInt(c -> c.targets().size()))
+                    .orElseThrow();
+            onlyCluster(ast, scope.kind(), largest.cluster().name()).ifPresent(fixes::add);
+        }
+        return List.copyOf(fixes);
+    }
+
+    private static Optional<Fix> timeFix(QueryAst ast) {
+        Clauses clauses = ast.layout().clauses();
+        if (clauses == null) {
+            return Optional.empty();
+        }
+        String window = "timestamp >= now() - interval '1 hour'";
+        String label = "Add a time window: last 1 hour";
+        if (clauses.where() == null) {
+            return Optional.of(new Fix(
+                    label,
+                    List.of(new QueryMark.Edit(
+                            clauses.from().to(), clauses.from().to(), " WHERE " + window))));
+        }
+        if (ast.where() instanceof Predicate.Or) {
+            int conditionStart = clauses.where().from() + "WHERE".length();
+            return Optional.of(new Fix(
+                    label,
+                    List.of(
+                            new QueryMark.Edit(conditionStart, conditionStart, " ("),
+                            new QueryMark.Edit(
+                                    clauses.where().to(), clauses.where().to(), ") AND " + window))));
+        }
+        return Optional.of(new Fix(
+                label,
+                List.of(new QueryMark.Edit(clauses.where().to(), clauses.where().to(), " AND " + window))));
+    }
+
+    /** The edit that makes the search read one named cluster: replace the list, or add the condition. */
+    private static Optional<Fix> onlyCluster(QueryAst ast, QueryScopeResolver.Kind kind, String name) {
+        Clauses clauses = ast.layout().clauses();
+        if (clauses == null) {
+            return Optional.empty();
+        }
+        String condition = "cluster = '" + name.replace("'", "''") + "'";
+        String label = "Search only " + name;
+        Range replace = ast.layout().scopeClause();
+        if (kind == QueryScopeResolver.Kind.LIST && replace != null) {
+            return Optional.of(new Fix(label, List.of(new QueryMark.Edit(replace.from(), replace.to(), condition))));
+        }
+        if (kind == QueryScopeResolver.Kind.CUSTOM) {
+            return Optional.empty();
+        }
+        if (clauses.where() == null) {
+            return Optional.of(new Fix(
+                    label,
+                    List.of(new QueryMark.Edit(
+                            clauses.from().to(), clauses.from().to(), " WHERE " + condition))));
+        }
+        if (ast.where() instanceof Predicate.Or) {
+            int conditionStart = clauses.where().from() + "WHERE".length();
+            return Optional.of(new Fix(
+                    label,
+                    List.of(
+                            new QueryMark.Edit(conditionStart, conditionStart, " ("),
+                            new QueryMark.Edit(
+                                    clauses.where().to(), clauses.where().to(), ") AND " + condition))));
+        }
+        return Optional.of(new Fix(
+                label,
+                List.of(new QueryMark.Edit(clauses.where().to(), clauses.where().to(), " AND " + condition))));
+    }
+
+    /** A tail reads one cluster, or only what the index captured; anything wider is refused with the edit that fits. */
+    private EstatePlan.Tail tail(QueryAst ast, QueryScopeResolver.Scope scope, List<ClusterPlan> clusters) {
+        if (ast.statement() == QueryAst.Statement.COUNT) {
+            return new EstatePlan.Tail(false, "A count has no rows to follow.", null);
+        }
+        if (clusters.isEmpty()) {
+            return new EstatePlan.Tail(false, "No cluster is searched.", null);
+        }
+        boolean allIndexed = clusters.stream()
+                .allMatch(c -> c.source() == EstatePlan.Source.INDEX && c.plan().captured());
+        if (clusters.size() == 1 || allIndexed) {
+            return new EstatePlan.Tail(true, null, null);
+        }
+        ClusterPlan first = clusters.getFirst();
+        return new EstatePlan.Tail(
+                false,
+                "A live tail reads one cluster, or only what the index captures. This search reads " + clusters.size()
+                        + " clusters.",
+                onlyCluster(ast, scope.kind(), first.cluster().name()).orElse(null));
     }
 
     static String lower(String s) {

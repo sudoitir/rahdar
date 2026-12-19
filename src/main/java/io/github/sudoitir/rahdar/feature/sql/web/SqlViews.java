@@ -350,4 +350,150 @@ public final class SqlViews {
                             + " from this list is one capture has not reached, which is not the same as one"
                             + " that is capturing nothing.")
             List<CaptureNodeView> nodes) {}
+
+    // ---- the plan across clusters (design 1.2 of the message-search change) ----
+
+    @Schema(description = "A range of the query text: UTF-16 offsets, half-open.")
+    public record RangeView(int from, int to) {}
+
+    @Schema(description = "One replacement of part of the query text.")
+    public record EditView(int from, int to, String insert) {}
+
+    @Schema(description = "A labelled set of edits that fixes a finding.")
+    public record FixView(String label, List<EditView> edits) {}
+
+    @Schema(description = "A finding about the query text, with where it is and how to fix it.")
+    public record MarkView(
+            @Schema(description = "error, warning or info.") String severity,
+
+            @Schema(description = "A stable code such as UNKNOWN_COLUMN or OVER_BUDGET.")
+            String code,
+
+            String message,
+            @Schema(nullable = true) RangeView range,
+            List<FixView> fixes) {}
+
+    @Schema(description = "A cluster as a search names it.")
+    public record ClusterRefView(
+            UUID id,
+            String name,
+
+            @Schema(description = "kafka, artemis, activemq or rabbitmq.")
+            String system,
+
+            @Schema(nullable = true, description = "The cluster's environment, when it has one.")
+            String environment) {}
+
+    @Schema(description = "A number of messages, or why there is none. Null never means zero.")
+    public record EstimateView(
+            @Schema(nullable = true) Long messages,
+            @Schema(nullable = true) String unavailableReason) {}
+
+    @Schema(description = "An estimate over every cluster of the search.")
+    public record TotalEstimateView(
+            @Schema(nullable = true) Long messages,
+            @Schema(nullable = true) String unavailableReason,
+            int clusters,
+            int targets) {}
+
+    @Schema(description = "The clusters a search reads, and the ones it does not.")
+    public record ScopeView(
+            @Schema(description = "ALL, LIST or CUSTOM.") String kind,
+
+            @Schema(nullable = true, description = "The cluster conjunct the picker may replace.")
+            RangeView clause,
+
+            List<ClusterRefView> searched,
+            List<ClusterRefView> notReadable,
+
+            @Schema(description = "Readable clusters that can neither browse nor capture.")
+            int leftOut,
+
+            @Schema(description = "Names the caller cannot see; never the names.")
+            int hiddenNamed) {}
+
+    @Schema(description = "How the query bounds time.")
+    public record TimeView(
+            @Schema(description = "NONE, RELATIVE, ABSOLUTE or CUSTOM.")
+            String kind,
+
+            @Schema(nullable = true) RangeView clause,
+            @Schema(nullable = true) String from,
+            @Schema(nullable = true) String to,
+
+            @Schema(nullable = true, description = "How far back a relative window reaches, as an ISO-8601 duration.")
+            String relative) {}
+
+    @Schema(description = "One queue or log of a cluster.")
+    public record PlannedTargetView(
+            String subscription,
+            @Schema(description = "BROKER or INDEX.") String source,
+            EstimateView estimate,
+            @Schema(nullable = true) RefusalView refused) {}
+
+    @Schema(description = "A target the search will not read.")
+    public record RefusalView(
+            String code,
+            String message,
+            @Schema(nullable = true) String fix) {}
+
+    @Schema(description = "One cluster's part of a plan.")
+    public record ClusterPlanView(
+            ClusterRefView cluster,
+            @Schema(description = "BROKER, INDEX or MIXED.") String source,
+            List<PlannedTargetView> targets,
+
+            @Schema(description = "Predicates the broker or index evaluates.")
+            List<String> pushed,
+
+            @Schema(description = "Predicates Rahdar evaluates.")
+            List<String> scanned,
+
+            @Schema(description = "SEEK, SELECTOR, SCAN or NONE.")
+            String timeBound,
+
+            EstimateView estimate,
+            List<NoticeView> notices) {}
+
+    @Schema(description = "The bounds a search runs under.")
+    public record BudgetView(
+            int maxTargets, long scanCap, int maxRows, long costCeiling, long timeoutMs, int clustersAtOnce) {}
+
+    @Schema(description = "Whether the search may be followed live.")
+    public record TailPlanView(
+            boolean allowed,
+            @Schema(nullable = true) String reason,
+            @Schema(nullable = true) FixView fix) {}
+
+    @Schema(description = "The range of each clause of the query; null for a clause it does not have.")
+    public record ClausesView(
+            RangeView select,
+            RangeView from,
+            @Schema(nullable = true) RangeView where,
+            @Schema(nullable = true) RangeView groupBy,
+            @Schema(nullable = true) RangeView orderBy,
+            @Schema(nullable = true) RangeView limit) {}
+
+    @Schema(description = "What a search across clusters will do, worked out without contacting a broker.")
+    public record PlanView(
+            @Schema(description = "SHA-256 of the query text in hex; the client drops an answer for stale text.")
+            String queryHash,
+
+            @Schema(description = "MESSAGES or COUNT.") String statement,
+
+            @Schema(description = "OK, OVER_BUDGET or INVALID.")
+            String verdict,
+
+            List<MarkView> marks,
+            ScopeView scope,
+            TimeView time,
+            List<ClusterPlanView> clusters,
+            TotalEstimateView estimate,
+            BudgetView budget,
+
+            @Schema(description = "Non-empty when the verdict is OVER_BUDGET.")
+            List<FixView> fixes,
+
+            TailPlanView tail,
+            @Schema(nullable = true) ClausesView clauses) {}
 }

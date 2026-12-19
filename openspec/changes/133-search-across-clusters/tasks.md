@@ -38,7 +38,7 @@ Its text names no consumer.
 - [x] B.4 Bounded fan-out: new `kernel/core/BoundedFanOut.java` (virtual threads, semaphore, deadline, cancellation);
   `feature/estate/EstateScope.java` uses it. Verify: new `BoundedFanOutTest` (concurrency never above the limit;
   cancel stops new work; deadline) and the existing `EstateScope` test class
-- [ ] B.5 Planner and budget (3, 4): `QueryPlanner.java`, `QueryPlan.java`, new `QueryBudget.java`; `PlanView` with
+- [x] B.5 Planner and budget (3, 4): `QueryPlanner.java`, `QueryPlan.java`, new `QueryBudget.java`; `PlanView` with
   `scope`, `time`, `clauses`, `tail`, `fixes`; over-budget fixes; unknown estimate never refuses. Verify:
   `QueryPlannerTest` (clause ranges; ALL/LIST/CUSTOM; over budget with fixes; unknown estimate allowed)
 - [ ] B.6 Coordinator (4): new `EstateQueryCoordinator.java`; `BrokerQueryExecutor.java` and `IndexQueryExecutor.java`
