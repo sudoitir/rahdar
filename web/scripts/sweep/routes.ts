@@ -29,6 +29,7 @@ import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATIO
 import { KAFKA_CHANGE_ROUTES } from './kafkaChange.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
+import { OVERVIEW_FIXTURE_ROUTES, OVERVIEW_ROUTES } from './overview.ts';
 import { TOPOLOGY_FIXTURE_ROUTES, TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
 import { SHELL_ROUTES } from './shell.ts';
@@ -292,6 +293,9 @@ export const ROUTES: RouteSpec[] = [
   // The topology of every system's seeded cluster (topology.ts)
   ...TOPOLOGY_ROUTES,
   ...TOPOLOGY_FIXTURE_ROUTES,
+  // The cluster Overview (overview.ts)
+  ...OVERVIEW_ROUTES,
+  ...OVERVIEW_FIXTURE_ROUTES,
   listing('subscriptions', 'subscriptions', 'subscriptions'),
   listing('triage', 'consumer-health', 'consumer-health'),
   {
