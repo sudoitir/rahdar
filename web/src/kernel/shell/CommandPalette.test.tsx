@@ -1,7 +1,9 @@
-import { ARTEMIS_SYSTEM, subscriptionId, subscriptionIdentity } from '../../test/wire.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM, subscriptionId, subscriptionIdentity } from '../../test/wire.ts';
+import { ledger } from '../../test/features.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spotlight } from '@mantine/spotlight';
 import { http, HttpResponse } from 'msw';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
@@ -10,18 +12,40 @@ import { server } from '../../test/setup.ts';
 import { paged } from '../api/paging.ts';
 
 const navigate = vi.fn();
+/** Where the mocked router says the address is: a cluster's page unless a test moves it to the estate. */
+const place = vi.hoisted(() => ({ clusterId: 'c1' as string | undefined }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useNavigate: () => navigate,
-  useParams: () => ({ clusterId: 'c1' }),
-  useLocation: () => ({ pathname: '/clusters/c1/topology', search: {} }),
+  useParams: () => (place.clusterId ? { clusterId: place.clusterId } : {}),
+  useLocation: () => ({ pathname: place.clusterId ? '/clusters/c1/topology' : '/', search: {} }),
 }));
 
 // Imported after the mock is registered.
 const { CommandPalette } = await import('./CommandPalette.tsx');
 
 const subscriptionRequests: string[] = [];
+
+// The palette's open state is a module-level store, so a test that left it open would start the next one open.
+afterEach(() => spotlight.close());
+
+/** A Kafka cluster `c1` whose ledger says what it cannot do, as the cluster's own detail carries it. */
+function mockKafkaLedger(states: Parameters<typeof ledger>[0]) {
+  server.use(
+    http.get('*/api/v1/clusters/c1', () =>
+      HttpResponse.json({
+        id: 'c1',
+        name: 'prod-eu',
+        system: KAFKA_SYSTEM,
+        kinds: KAFKA_KINDS,
+        topology: { clusterId: 'c1', nodes: [] },
+        features: ledger(states, {}, 'kafka'),
+        health: { level: 'OK', splitBrain: 'NONE', notes: [], credentialRejections: [] },
+      }),
+    ),
+  );
+}
 
 function mockApi(permissions: string[] = ['*']) {
   subscriptionRequests.length = 0;
@@ -83,7 +107,7 @@ describe('CommandPalette', () => {
 
     await user.keyboard('{Control>}k{/Control}');
 
-    const search = await screen.findByPlaceholderText(/jump to a cluster/i);
+    const search = await screen.findByPlaceholderText(/jump to a view/i);
     await user.type(search, 'prod-eu');
 
     const action = await screen.findByRole('button', { name: /prod-eu/i });
@@ -104,7 +128,7 @@ describe('CommandPalette', () => {
     expect(subscriptionRequests).toEqual([]);
 
     await user.keyboard('{Control>}k{/Control}');
-    const search = await screen.findByPlaceholderText(/jump to a cluster/i);
+    const search = await screen.findByPlaceholderText(/jump to a view/i);
     await user.type(search, 'O');
     await new Promise((r) => setTimeout(r, 300));
     expect(subscriptionRequests).toEqual([]);
@@ -127,7 +151,7 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a cluster/i), '10.4.2');
+    await user.type(await screen.findByPlaceholderText(/jump to a view/i), '10.4.2');
     await user.click(await screen.findByRole('button', { name: /Search connections for "10.4.2"/ }));
     expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/connections', search: { q: '10.4.2' } });
   });
@@ -138,12 +162,118 @@ describe('CommandPalette', () => {
     renderWithProviders(<CommandPalette />);
 
     await user.keyboard('{Control>}k{/Control}');
-    await user.type(await screen.findByPlaceholderText(/jump to a cluster/i), 'Audit');
+    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'Audit');
     await screen.findByRole('button', { name: /Audit/ });
-    await user.clear(screen.getByPlaceholderText(/jump to a cluster/i));
-    await user.type(screen.getByPlaceholderText(/jump to a cluster/i), 'Transfers');
+    await user.clear(screen.getByPlaceholderText(/jump to a view/i));
+    await user.type(screen.getByPlaceholderText(/jump to a view/i), 'Transfers');
     const transfers = await screen.findByRole('button', { name: /Transfers/ });
     expect(transfers).toBeDisabled();
-    expect(transfers).toHaveTextContent(/needs the message:read permission/);
+    expect(transfers).toHaveTextContent('Needs the message:read permission on this cluster');
+  });
+
+  it('finds a feature the cluster cannot do in its sidebar group, marked and explained, and opens why', async () => {
+    navigate.mockClear();
+    mockApi();
+    mockKafkaLedger({
+      'kafka.schemas': { label: 'Schemas', state: 'UNAVAILABLE', reason: 'No schema registry is configured.' },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'sche');
+
+    const schemas = await screen.findByRole('button', { name: /Schemas/ });
+    expect(schemas).toHaveTextContent('Not on this cluster');
+    expect(schemas).toHaveTextContent('No schema registry is configured.');
+    // Not disabled: choosing it is how the operator learns why. It sits under the heading the sidebar would show it in.
+    expect(schemas).toBeEnabled();
+    // Mantine draws a group's heading from a custom property of its box.
+    expect(schemas.parentElement).toHaveAttribute('style', expect.stringContaining("'Configuration'"));
+
+    await user.keyboard('{Enter}');
+    expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/settings?tab=supported-features&feature=kafka.schemas' });
+  });
+
+  it('ranks a hidden feature beside the real views by the same match: both start with the query', async () => {
+    mockApi();
+    mockKafkaLedger({ 'kafka.transactions': { label: 'Transactions', state: 'UNAVAILABLE', reason: 'Not enabled.' } });
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'tra');
+
+    const transfers = await screen.findByRole('button', { name: /^Transfers/ });
+    const transactions = await screen.findByRole('button', { name: /^Transactions/ });
+    // A real view that starts with the query is not below the hidden one that starts with it too.
+    expect(transfers.compareDocumentPosition(transactions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lists no hidden feature for a one-character query, and asks for one more', async () => {
+    mockApi();
+    mockKafkaLedger({ 'kafka.schemas': { label: 'Schemas', state: 'UNAVAILABLE', reason: 'No schema registry.' } });
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 's');
+
+    expect(screen.queryByRole('button', { name: /Schemas/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Settings/ }).length).toBeGreaterThan(0);
+  });
+
+  it('shows the g shortcut of a view as two flat keys', async () => {
+    mockApi();
+    mockKafkaLedger({});
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+
+    await user.keyboard('{Control>}k{/Control}');
+
+    const topology = await screen.findByRole('button', { name: /Topology/ });
+    expect(within(topology).getByText('g')).toBeInTheDocument();
+    expect(within(topology).getByText('t')).toBeInTheDocument();
+  });
+
+  it('says nothing matches with the query in it', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette />);
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByPlaceholderText(/jump to a view/i), 'qqqqq');
+
+    expect(await screen.findByText(/Nothing matches "qqqqq"/)).toBeInTheDocument();
+  });
+});
+
+describe('CommandPalette on an estate page', () => {
+  it("lists the estate's pages under their headings, with the pages visited there as Recent", async () => {
+    place.clusterId = undefined;
+    try {
+      localStorage.setItem(
+        'as:recents:estate',
+        JSON.stringify([{ label: 'Inbox', to: '/inbox', search: {}, kind: 'Estate · Activity' }]),
+      );
+      localStorage.setItem(
+        'as:recents:c1',
+        JSON.stringify([{ label: 'Topology', to: '/clusters/c1/topology', search: {}, kind: 'View · Observe' }]),
+      );
+      mockApi();
+      const user = userEvent.setup();
+      renderWithProviders(<CommandPalette />);
+
+      await user.keyboard('{Control>}k{/Control}');
+
+      const recent = (await screen.findByText('Estate · Activity')).closest('button')!;
+      expect(recent).toHaveTextContent('Inbox');
+      expect(recent.parentElement).toHaveAttribute('style', expect.stringContaining("'Recent'"));
+      // The cluster's own recents are not the estate's, and no cluster view is offered here.
+      expect(screen.queryByRole('button', { name: /^Topology/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Dashboard/ })).toBeInTheDocument();
+    } finally {
+      place.clusterId = 'c1';
+    }
   });
 });

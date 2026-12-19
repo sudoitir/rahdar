@@ -1,0 +1,14 @@
+/* A shortcut, as two flat keys at the end of a row: a label, not a key cap. */
+.hint {
+  display: inline-flex;
+  gap: var(--mantine-spacing-xs);
+}
+
+.kbd {
+  border-block-end-width: var(--as-border-w);
+}
+
+/* A feature this cluster cannot do reads one step quieter than the views that open. */
+.hiddenLabel {
+  color: var(--as-text-dimmed);
+}

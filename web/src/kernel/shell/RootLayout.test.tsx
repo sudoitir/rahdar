@@ -361,6 +361,23 @@ describe('RootLayout on an estate page', () => {
     expect(screen.getByRole('banner').querySelector('a')).toHaveAttribute('href', '/');
   });
 
+  it("records an estate page for the palette's Recent group, apart from any cluster's", async () => {
+    localStorage.removeItem('as:recents:estate');
+    localStorage.removeItem('as:recents:c1');
+    outside('/inbox');
+    renderWithProviders(<RootLayout />);
+
+    await screen.findByRole('navigation', { name: 'Estate' });
+    await vi.waitFor(() => {
+      const recents = JSON.parse(localStorage.getItem('as:recents:estate') ?? '[]') as {
+        label: string;
+        kind: string;
+      }[];
+      expect(recents[0]).toMatchObject({ label: 'Inbox', kind: 'Estate · Activity' });
+    });
+    expect(localStorage.getItem('as:recents:c1')).toBeNull();
+  });
+
   it('says "All clusters" in the header, and the estate sidebar holds no switcher and starts with Overview', async () => {
     outside('/inbox');
     renderWithProviders(<RootLayout />);

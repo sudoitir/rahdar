@@ -126,6 +126,23 @@ export function RootLayout() {
     record();
   }, [recentCluster, recentItem, recentLabel, location.pathname]);
 
+  // The estate's own pages feed the palette's Recent group too, under their own scope: an estate page is not a place
+  // in any cluster, and a cluster's recents are not the estate's.
+  const estateItem = estate?.item;
+  const estateGroup = estate?.groupLabel;
+  const recordEstate = useEffectEvent(() => {
+    if (!estateItem) return;
+    recordRecent('estate', {
+      label: estateItem.label,
+      kind: `Estate · ${estateGroup ?? ''}`.replace(/ · $/, ''),
+      to: location.pathname,
+      search: (location.search ?? {}) as Record<string, unknown>,
+    });
+  });
+  useEffect(() => {
+    recordEstate();
+  }, [estateItem, location.pathname]);
+
   // The last place in a cluster is where choosing that cluster from the estate returns.
   const placeCluster = view?.clusterId;
   const placeName = titleParts.cluster;
