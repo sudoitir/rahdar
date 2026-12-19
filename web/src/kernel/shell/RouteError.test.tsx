@@ -42,19 +42,33 @@ describe('RouteError', () => {
     expect(again).toHaveBeenCalledOnce();
   });
 
-  it('shows the message of a view that crashed and offers to try again', async () => {
+  it('keeps the message of a view that crashed behind a disclosure, and retries as the primary action', async () => {
     const reset = vi.fn();
     renderWithProviders(<RouteError error={new Error('Cannot read properties of undefined.')} reset={reset} />);
-    expect(screen.getByRole('region')).toHaveTextContent(
-      'Cannot read properties of undefined. Try again; if it happens again, send this message to an administrator.',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Retry. If it happens again, send the technical details to an administrator.');
+    // The exception is for whoever diagnoses it: inside "Technical details", not the cause the operator reads.
+    const details = screen.getByText('Technical details').closest('details')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toHaveTextContent('Cannot read properties of undefined.');
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry).toHaveAttribute('data-variant', 'filled');
+    await userEvent.click(retry);
     expect(reset).toHaveBeenCalledOnce();
   });
 
   it('reads whatever was thrown, even a string', () => {
     renderWithProviders(<RouteError error="plain text" />);
-    expect(screen.getByRole('region')).toHaveTextContent('plain text');
+    expect(screen.getByText('Technical details').closest('details')).toHaveTextContent('plain text');
+  });
+
+  it('makes Retry the primary action of a failed request, beside the way out', () => {
+    renderWithProviders(
+      <RouteError error={new ApiError(503, { title: 'Unavailable', requestId: 'req-7f3a' })} reset={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveAttribute('data-variant', 'filled');
+    expect(screen.getByRole('link', { name: 'Go to the estate' })).toHaveAttribute('data-variant', 'default');
+    expect(screen.getByRole('alert')).toHaveTextContent('Request id: req-7f3a');
   });
 
   it('moves focus to the heading on arrival', () => {
@@ -76,7 +90,7 @@ describe('RouteError', () => {
 
     renderWithProviders(<RouteError error={new Error('boom')} reset={vi.fn()} />);
     // A defect with a way to try again: Try again leads, and the way out is the secondary one.
-    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute('data-variant', 'filled');
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveAttribute('data-variant', 'filled');
     expect(screen.getByRole('link', { name: 'Go to the estate' })).toHaveAttribute('data-variant', 'default');
   });
 });

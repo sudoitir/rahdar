@@ -35,6 +35,8 @@ export function ErrorState({
   actions,
   variant = 'block',
   blockSize,
+  retryVariant = 'default',
+  details,
 }: Readonly<{
   /** The thrown error, typically an `ApiError`; read structurally, so any value is safe. */
   error: unknown;
@@ -48,6 +50,10 @@ export function ErrorState({
   variant?: 'block' | 'inline';
   /** The least height to hold, as a CSS length such as `12rem`: the size of the loading frame this replaces. */
   blockSize?: string;
+  /** `filled` where Retry is the page's one primary action (a route that failed); `default` inside a page. */
+  retryVariant?: 'default' | 'filled';
+  /** What only someone diagnosing needs (an exception's own message), kept behind a disclosure. */
+  details?: string;
 }>) {
   const reading = readError(error);
   const held = heldOf(error);
@@ -86,10 +92,16 @@ export function ErrorState({
           Request id: {reading.requestId}
         </Text>
       ) : null}
+      {details ? (
+        <details className={classes.details}>
+          <summary className={classes.summary}>Technical details</summary>
+          <pre className={classes.requestId}>{details}</pre>
+        </details>
+      ) : null}
       {(reading.retry && onRetry) || actions ? (
         <div className={classes.actions}>
           {reading.retry && onRetry ? (
-            <Button variant="default" size="xs" onClick={onRetry}>
+            <Button variant={retryVariant} size="xs" onClick={onRetry}>
               Retry
             </Button>
           ) : null}
