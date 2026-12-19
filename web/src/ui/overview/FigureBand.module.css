@@ -1,38 +1,82 @@
-/* A band of key figures. Every tile holds the same minimum height, so a missing reason never changes the band. */
+/* A band of key figures: one framed strip whose cells are divided by hairlines (the band's own background showing
+   through a one-pixel gap). FigureBand.tsx packs the cells so no row ends in a hole. Every cell reserves its label,
+   its figure and one line under it, so the loading state, a late reason or a trend moves nothing. */
 
 .band {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: var(--mantine-spacing-sm);
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  min-inline-size: 0;
-  min-block-size: 5.5rem;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  grid-template-columns: repeat(var(--band-columns, 1), minmax(0, 1fr));
+  /* A short band keeps cells of a figure's width instead of stretching one number across the page. */
+  max-inline-size: calc(var(--band-columns, 1) * 18rem);
+  gap: var(--as-border-w);
+  overflow: clip;
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
+  background: var(--as-border);
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+  min-block-size: calc(
+    2 * var(--mantine-spacing-sm) + 2 * var(--mantine-font-size-sm) * var(--mantine-line-height-sm) +
+      var(--mantine-font-size-xl) * var(--mantine-line-height-xl) + 2 * var(--mantine-spacing-xs)
+  );
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   background: var(--as-surface);
 }
 
-.tile[data-wide] {
-  grid-column: span 2;
+/* The rule that says a figure is wrong: on the cell's inline start, inside the hairlines. */
+.cell[data-tone]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--as-border-w-strong);
+  background: var(--as-tone-warning-border);
+  content: '';
 }
 
-.tile[data-tone='warn'] {
-  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-warning-border);
+.cell[data-tone='danger']::before {
+  background: var(--as-tone-danger-border);
 }
 
-.tile[data-tone='danger'] {
-  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-danger-border);
+/* A figure's name is a quiet link: a hairline underline at rest, so a band of seven names is not seven shouts, and the
+   full underline under the pointer or the keyboard. */
+.cell dt a {
+  text-decoration-color: var(--as-border);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cell dt a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.cell dt a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+/* The trend and its window on one line: the line takes what the words leave. */
+.trend {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
 }
 
 .detail {
+  overflow: hidden;
+  min-inline-size: 0;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-sm);
   line-height: var(--mantine-line-height-sm);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trend .detail {
+  flex: none;
+  font-size: var(--mantine-font-size-xs);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 
 import { renderWithProviders } from '../../test/render.tsx';
+import { packBand } from './bandLayout.ts';
 import { FigureBand, type Figure } from './FigureBand.tsx';
 
 const fig = (over: Partial<Figure> = {}): Figure => ({
@@ -57,6 +58,17 @@ describe('FigureBand', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
+  it('drops the detail of a figure that is not known: its reason is the line under it', () => {
+    renderWithProviders(
+      <FigureBand
+        label="Current values"
+        figures={[fig({ state: 'unavailable', value: null, reason: 'Not sampled.', detail: 'no comparison' })]}
+      />,
+    );
+    expect(screen.getByText('Not sampled.')).toBeInTheDocument();
+    expect(screen.queryByText('no comparison')).not.toBeInTheDocument();
+  });
+
   it('spans two tracks when it carries a trend, with its reading in words and a detail line', () => {
     renderWithProviders(
       <FigureBand
@@ -106,5 +118,36 @@ describe('FigureBand', () => {
     expect(screen.getByText('Loading')).toBeInTheDocument();
     expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
     expect(screen.queryByText('Why.')).not.toBeInTheDocument();
+  });
+});
+
+describe('packBand', () => {
+  const seven = [false, false, false, false, true, false, false];
+
+  it('puts every figure in one row when they fit, the trend on two tracks', () => {
+    expect(packBand(seven, 11)).toEqual({ columns: 8, spans: [1, 1, 1, 1, 2, 1, 1] });
+  });
+
+  it("gives up the trend's second track before it wraps a row", () => {
+    expect(packBand(seven, 7)).toEqual({ columns: 7, spans: [1, 1, 1, 1, 1, 1, 1] });
+  });
+
+  it("wraps into even rows, and the last row's spare track goes to its trend", () => {
+    expect(packBand(seven, 6)).toEqual({ columns: 4, spans: [1, 1, 1, 1, 2, 1, 1] });
+  });
+
+  it('gives the spare tracks to the last figure when the last row has no trend', () => {
+    expect(packBand(seven, 3)).toEqual({ columns: 3, spans: [1, 1, 1, 1, 1, 1, 3] });
+  });
+
+  it('never leaves an orphan or a hole: every row adds up to the columns', () => {
+    for (let max = 1; max <= 12; max += 1) {
+      for (let count = 1; count <= 9; count += 1) {
+        const wide = Array.from({ length: count }, (_, i) => i === 2);
+        const { columns, spans } = packBand(wide, max);
+        expect(columns).toBeLessThanOrEqual(Math.max(max, 1));
+        expect(spans.reduce((a, b) => a + b, 0) % columns).toBe(0);
+      }
+    }
   });
 });
