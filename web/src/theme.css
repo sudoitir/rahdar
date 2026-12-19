@@ -312,6 +312,12 @@
   outline-offset: var(--as-focus-offset);
 }
 
+/* A heading that takes focus only by script (a page that replaced the view moves the reader to its h1, a form's
+   summary to its section) is not a control: the reader is told where they are, and no ring is drawn round a title. */
+:is(h1, h2, h3)[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* Fields. A labelled field keeps room under its input for one line of message, so a validation
    message appears without moving anything below or beside it; a longer one grows from there. The
    message is Mantine's error line (its own font size at line height 1.2) plus the gap Mantine opens

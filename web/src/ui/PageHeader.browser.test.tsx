@@ -21,6 +21,15 @@ describe('PageHeader', () => {
     });
   });
 
+  it('draws no ring round the title when a page moves focus to it', () => {
+    renderThemed(<Frame width={960}>{header()}</Frame>, 'light');
+    const title = screen.getByRole('heading', { level: 1 });
+    title.setAttribute('tabindex', '-1');
+    title.focus();
+    expect(title).toHaveFocus();
+    expect(getComputedStyle(title).outlineStyle).toBe('none');
+  });
+
   it('puts the title at the start and the actions at the end of one row', () => {
     const { container } = renderThemed(<Frame width={960}>{header()}</Frame>, 'light');
     const frame = frameOf(container).getBoundingClientRect();
