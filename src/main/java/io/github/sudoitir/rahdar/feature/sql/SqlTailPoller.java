@@ -10,9 +10,11 @@ import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -63,6 +65,7 @@ public class SqlTailPoller {
     private final IndexQueryExecutor indexExecutor;
     private final QueueSnapshots snapshots;
     private final LogTargets logs;
+    private final SqlProperties properties;
 
     /** Live tails. A tail is removed when its client goes away. */
     private final Set<Tail> tails = ConcurrentHashMap.newKeySet();
@@ -117,6 +120,12 @@ public class SqlTailPoller {
 
         /** True once the client has gone away, which is what stops the tail. */
         boolean isCancelled();
+
+        /** The caller may no longer read this cluster: its tail has stopped and nothing more arrives from it. */
+        default void revoked(UUID clusterId) {}
+
+        /** The tail ran for as long as a tail may and has stopped. */
+        default void lifetimeReached(UUID clusterId) {}
     }
 
     /**
@@ -137,7 +146,34 @@ public class SqlTailPoller {
             Instant lastPollAt,
             boolean everyMessageMatches,
             /** True while a tail started from the beginning is still walking the messages already on a queue. */
-            boolean backlogInProgress) {}
+            boolean backlogInProgress,
+            /** Rows the rate cap kept back from delivery since the tail started. */
+            long held) {
+
+        /** A status of a tail that held nothing back. */
+        public TailStatus(
+                long enqueued,
+                long shown,
+                long polls,
+                Instant lastPollAt,
+                boolean everyMessageMatches,
+                boolean backlogInProgress) {
+            this(enqueued, shown, polls, lastPollAt, everyMessageMatches, backlogInProgress, 0);
+        }
+    }
+
+    /**
+     * Whether the caller may still read a cluster. Asked again at every poll, because a grant can be taken away
+     * while a tail runs, and a tail that kept reading after that would show what the caller may no longer see.
+     */
+    @FunctionalInterface
+    public interface Access {
+
+        /** Every cluster is readable; for a tail that has no caller to check. */
+        Access UNCHECKED = _ -> true;
+
+        boolean mayRead(UUID clusterId);
+    }
 
     /**
      * Pages of one queue a tail that starts from the beginning reads per tick. Its first
@@ -162,6 +198,14 @@ public class SqlTailPoller {
         private final QueryPlan plan;
         private final Listener listener;
         private final boolean everyMessageMatches;
+        private final Access access;
+        private final Instant endsAt;
+
+        /** The rate cap: rows delivered in the current second, and the rows kept back since the tail started. */
+        private final AtomicLong heldBack = new AtomicLong();
+
+        private long windowStart;
+        private int windowRows;
 
         /**
          * The soonest this tail may be polled again. A capture subscription sets its
@@ -196,7 +240,15 @@ public class SqlTailPoller {
          */
         private volatile Instant indexSince = Instant.now().minus(INDEX_TAIL_OVERLAP);
 
-        private Tail(UUID clusterId, QueryPlan plan, Listener listener, Duration minInterval, boolean fromBeginning) {
+        private Tail(
+                UUID clusterId,
+                QueryPlan plan,
+                Listener listener,
+                Duration minInterval,
+                boolean fromBeginning,
+                Access access) {
+            this.access = access;
+            this.endsAt = Instant.now().plus(properties.tailLifetime());
             this.clusterId = clusterId;
             this.plan = plan;
             this.listener = listener;
@@ -233,6 +285,21 @@ public class SqlTailPoller {
 
         private boolean cancelled() {
             return stopped || listener.isCancelled();
+        }
+
+        /** Whether one more row fits under the rate cap; a row that does not is counted, not delivered. */
+        private synchronized boolean admit() {
+            long second = System.currentTimeMillis() / 1000;
+            if (second != windowStart) {
+                windowStart = second;
+                windowRows = 0;
+            }
+            if (windowRows >= properties.tailMaxRate()) {
+                heldBack.incrementAndGet();
+                return false;
+            }
+            windowRows++;
+            return true;
         }
 
         /** Only what arrived after the mark, evaluated by the broker rather than here. */
@@ -307,13 +374,47 @@ public class SqlTailPoller {
      * runs at the console's cadence; a tail that is not due is skipped.
      */
     public Tail start(UUID clusterId, QueryPlan plan, Listener listener, Duration minInterval, boolean fromBeginning) {
+        return start(clusterId, plan, listener, minInterval, fromBeginning, Access.UNCHECKED);
+    }
+
+    /**
+     * Starts the tails of a search across clusters, one per cluster it reads, after the scope rule: a tail follows
+     * one cluster, or only what the index captures. A wider search is refused with the reason and the edit that
+     * fits. Every poll asks {@code access} first, so a cluster the caller loses drops out and the rest go on.
+     *
+     * @throws TailTooWideException when the search cannot be followed
+     */
+    public List<Tail> start(EstatePlan estate, Listener listener, Access access) {
+        if (!estate.tail().allowed()) {
+            throw new TailTooWideException(estate.tail());
+        }
+        List<Tail> started = new ArrayList<>();
+        for (EstatePlan.ClusterPlan cluster : estate.clusters()) {
+            UUID id = cluster.cluster().id();
+            if (!access.mayRead(id)) {
+                listener.revoked(id);
+            } else {
+                started.add(start(id, cluster.plan(), listener, Duration.ZERO, false, access));
+            }
+        }
+        return started;
+    }
+
+    /** As above, asking {@code access} before every poll whether the caller may still read the cluster. */
+    public Tail start(
+            UUID clusterId,
+            QueryPlan plan,
+            Listener listener,
+            Duration minInterval,
+            boolean fromBeginning,
+            Access access) {
         if (logs.applies(clusterId)) {
             throw new ConflictException(
                     BrokerProblems.UNSUPPORTED_ON_SYSTEM,
                     "A live tail follows a queue's enqueue counter, which this cluster's system does not keep."
                             + " Run the query again to read the log as it is now.");
         }
-        Tail tail = new Tail(clusterId, plan, listener, minInterval, fromBeginning);
+        Tail tail = new Tail(clusterId, plan, listener, minInterval, fromBeginning, access);
         tails.add(tail);
         return tail;
     }
@@ -332,6 +433,9 @@ public class SqlTailPoller {
         for (Tail tail : tails) {
             if (tail.cancelled()) {
                 tails.remove(tail);
+            } else if (Instant.now().isAfter(tail.endsAt)) {
+                tail.stop();
+                tail.listener.lifetimeReached(tail.clusterId);
             } else if (due(tail)) {
                 polls.get().execute(() -> {
                     try {
@@ -356,6 +460,11 @@ public class SqlTailPoller {
         if (tail.cancelled()) {
             return;
         }
+        if (!tail.access.mayRead(tail.clusterId)) {
+            tail.stop();
+            tail.listener.revoked(tail.clusterId);
+            return;
+        }
         boolean fromIndex = tail.plan.resolvedSource() == QueryAst.Source.INDEX;
         QueryResult result = fromIndex
                 ? indexExecutor.execute(tail.clusterId, tail.plan, new TailSink(tail), tail.indexSince)
@@ -377,7 +486,8 @@ public class SqlTailPoller {
                 tail.pollCount.get(),
                 Instant.now(),
                 tail.everyMessageMatches,
-                tail.backlogInProgress));
+                tail.backlogInProgress,
+                tail.heldBack.get()));
     }
 
     /**
@@ -444,8 +554,10 @@ public class SqlTailPoller {
                 return;
             }
             tail.advance(key(row.nodeId(), row.subscription()), row);
-            tail.shown.incrementAndGet();
-            tail.listener.row(row);
+            if (tail.admit()) {
+                tail.shown.incrementAndGet();
+                tail.listener.row(row);
+            }
         }
 
         @Override

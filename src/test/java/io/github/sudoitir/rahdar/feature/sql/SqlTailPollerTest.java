@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -311,6 +313,63 @@ class SqlTailPollerTest {
         assertThat(listener.statuses.getLast().backlogInProgress()).isFalse();
     }
 
+    @Test
+    void aTailOverSeveralClustersTheIndexDoesNotCaptureIsRefusedWithTheEditThatFits() {
+        QueryMark.Fix fix = new QueryMark.Fix("Search only orders-eu", List.of());
+        EstatePlan wide = new EstatePlan(
+                null,
+                EstatePlan.Verdict.OK,
+                List.of(),
+                null,
+                null,
+                List.of(),
+                null,
+                null,
+                List.of(),
+                new EstatePlan.Tail(false, "A live tail reads one cluster. This search reads 3 clusters.", fix),
+                null);
+
+        assertThatThrownBy(() -> poller().start(wide, new CollectingListener(), SqlTailPoller.Access.UNCHECKED))
+                .isInstanceOfSatisfying(TailTooWideException.class, e -> {
+                    assertThat(e.reason()).contains("reads one cluster");
+                    assertThat(e.fix()).isSameAs(fix);
+                });
+    }
+
+    @Test
+    void aClusterTheCallerNoLongerMayReadDropsOutOfTheTailAndIsReported() {
+        RecordingTransport recording = new RecordingTransport(3);
+        CollectingListener listener = new CollectingListener();
+        SqlTailPoller poller = poller();
+        AtomicBoolean allowed = new AtomicBoolean(true);
+        transport = recording;
+        poller.start(CLUSTER, plan("SELECT * FROM \"ORDER.IN\""), listener, Duration.ZERO, false, _ -> allowed.get());
+
+        poller.tick();
+        await(() -> listener.statuses.size() == 1);
+        int readsBefore = recording.filters.size();
+        allowed.set(false);
+        poller.tick();
+        await(() -> listener.revoked.contains(CLUSTER));
+
+        assertThat(poller.activeTails()).isZero();
+        assertThat(recording.filters).hasSize(readsBefore);
+    }
+
+    @Test
+    void rowsOverTheRateCapAreCountedAsHeldInsteadOfDelivered() {
+        CollectingListener listener = new CollectingListener();
+        SqlTailPoller poller = poller();
+        start(poller, plan("SELECT * FROM \"ORDER.IN\""), new RecordingTransport(80), listener);
+
+        poller.tick();
+        await(() -> !listener.statuses.isEmpty());
+
+        SqlTailPoller.TailStatus status = listener.statuses.getLast();
+        assertThat(listener.rows).hasSize(50);
+        assertThat(status.held()).isEqualTo(30);
+    }
+
     // ---- harness --------------------------------------------------------
 
     /** One browse of a queue, as the broker serves it to the tail. */
@@ -398,7 +457,8 @@ class SqlTailPollerTest {
                         Mockito.mock(LogTargets.class)),
                 indexExecutor,
                 snapshots,
-                Mockito.mock(LogTargets.class));
+                Mockito.mock(LogTargets.class),
+                properties);
     }
 
     private QueryPlan plan(String sql) {
@@ -448,7 +508,13 @@ class SqlTailPollerTest {
         final List<Row> rows = new CopyOnWriteArrayList<>();
         final List<NodeOutcome> outcomes = new CopyOnWriteArrayList<>();
         final List<SqlTailPoller.TailStatus> statuses = new CopyOnWriteArrayList<>();
+        final List<UUID> revoked = new CopyOnWriteArrayList<>();
         volatile boolean cancelled;
+
+        @Override
+        public void revoked(UUID clusterId) {
+            revoked.add(clusterId);
+        }
 
         @Override
         public void row(Row row) {

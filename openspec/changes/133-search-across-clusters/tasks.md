@@ -54,7 +54,7 @@ Its text names no consumer.
   examines only records after the seek), `RabbitMqSqlRealBrokerTest` (routing key column; classic queue refused by
   name), new `system/activemq/ActiveMqSqlRealBrokerTest` (selector pushdown; a queue of 600 messages reports the
   browse window of 400 with the capture fix)
-- [ ] B.8 Tail (4): `SqlTailPoller.java`: scope rule, rate cap, lifetime, permission re-check per poll. Verify:
+- [x] B.8 Tail (4): `SqlTailPoller.java`: scope rule, rate cap, lifetime, permission re-check per poll. Verify:
   `SqlTailPollerTest` (wide tail refused with the fix; revoked cluster drops out; held count)
 - [ ] B.9 API (1): `feature/sql/web/SqlController.java` (`/sql/plan`, `/sql/query`, `/sql/queries/{id}/stop`,
   `/sql/verify`, `/sql/catalogue`, `/sql/fields`), `SqlStreamController.java` (`/sql/stream`, events of 1.4),
