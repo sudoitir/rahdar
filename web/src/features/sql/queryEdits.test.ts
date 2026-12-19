@@ -8,6 +8,7 @@ import {
   quoteIdentifier,
   quoteLiteral,
   relativeTimePredicate,
+  removeClause,
   replaceClause,
   scopePredicate,
   type QueryClauses,
@@ -125,5 +126,38 @@ describe('quoting and predicates', () => {
     expect(betweenTimePredicate(new Date('2026-12-19T10:00:00.000Z'), new Date('2026-12-19T11:30:00.000Z'))).toBe(
       "timestamp BETWEEN '2026-12-19T10:00:00Z' AND '2026-12-19T11:30:00Z'",
     );
+  });
+
+  describe('removeClause', () => {
+    const rangeOf = (text: string, part: string): TextRange => ({
+      from: text.indexOf(part),
+      to: text.indexOf(part) + part.length,
+    });
+
+    it('drops the WHERE with its only condition', () => {
+      const text = "SELECT * FROM t WHERE cluster = 'a' LIMIT 5";
+      const out = applyEdits(text, removeClause(text, clausesOf(text), rangeOf(text, "cluster = 'a'")));
+      expect(out).toBe('SELECT * FROM t LIMIT 5');
+    });
+
+    it('takes the following AND with the first conjunct', () => {
+      const text = "SELECT * FROM t WHERE cluster = 'a' AND status = 'X'";
+      const out = applyEdits(text, removeClause(text, clausesOf(text), rangeOf(text, "cluster = 'a'")));
+      expect(out).toBe("SELECT * FROM t WHERE status = 'X'");
+    });
+
+    it('takes the preceding AND with the last conjunct', () => {
+      const text = "SELECT * FROM t WHERE status = 'X' AND timestamp >= now() - INTERVAL '1 hour'";
+      const out = applyEdits(
+        text,
+        removeClause(text, clausesOf(text), rangeOf(text, "timestamp >= now() - INTERVAL '1 hour'")),
+      );
+      expect(out).toBe("SELECT * FROM t WHERE status = 'X'");
+    });
+
+    it('does nothing for a clause the plan did not find', () => {
+      const text = 'SELECT * FROM t';
+      expect(removeClause(text, clausesOf(text), null)).toEqual([]);
+    });
   });
 });

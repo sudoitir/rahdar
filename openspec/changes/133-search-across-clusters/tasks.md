@@ -107,7 +107,7 @@ Its text names no consumer.
   `features/sql/searchFragment.test.ts` and the reporter's test (no fragment reported)
 - [x] C.4 Text edits (2.9): new `features/sql/queryEdits.ts`. Verify: new `queryEdits.test.ts` (append to WHERE before
   GROUP BY; wrap a top-level OR; insert WHERE; replace scope and time clauses; quoting)
-- [ ] C.5 Scope bar and Add filter (2.3, 2.8): new `ScopeBar.tsx`, `AddFilterPopover.tsx` and CSS modules. Verify:
+- [x] C.5 Scope bar and Add filter (2.3, 2.8): new `ScopeBar.tsx`, `AddFilterPopover.tsx` and CSS modules. Verify:
   new `ScopeBar.test.tsx` (labels per state; disabled cluster with reason; CUSTOM notice; time zone toggle stored;
   preset writes the clause) and `AddFilterPopover.test.tsx`
 - [ ] C.6 Editor (2.4): `QueryEditor.tsx` (lint from plan marks, completion source, fold, Escape order, Tab escape,

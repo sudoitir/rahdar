@@ -158,6 +158,34 @@ export function replaceClause(
   return [{ from: clause.from, to: trimmedEnd(text, clause), insert: predicate }];
 }
 
+/**
+ * Removes the scope or time clause the plan located, with the `AND` that joined it to its neighbour; when it was the
+ * whole condition, the `WHERE` goes too. A clause the plan did not find leaves the text as it is.
+ */
+export function removeClause(text: string, clauses: QueryClauses, clause: TextRange | null): TextEdit[] {
+  if (!clause) return [];
+  const end = trimmedEnd(text, clause);
+  const { where } = clauses;
+  if (where) {
+    const start = conditionStart(text, where);
+    const whereEnd = trimmedEnd(text, where);
+    if (clause.from <= start && end >= whereEnd) {
+      let from = where.from;
+      if (start === where.from) {
+        const keyword = /\bwhere\s*$/i.exec(text.slice(0, where.from));
+        if (keyword) from = keyword.index;
+      }
+      while (from > 0 && /\s/.test(text.charAt(from - 1))) from -= 1;
+      return [{ from, to: whereEnd, insert: '' }];
+    }
+  }
+  const after = /^\s+AND\s+/i.exec(text.slice(end));
+  if (after) return [{ from: clause.from, to: end + after[0].length, insert: '' }];
+  const before = /\s+AND\s+$/i.exec(text.slice(0, clause.from));
+  if (before) return [{ from: clause.from - before[0].length, to: end, insert: '' }];
+  return [{ from: clause.from, to: end, insert: '' }];
+}
+
 /** `cluster = 'a'`, or `cluster IN ('a', 'b')` for several; the picker writes names, never ids. */
 export function scopePredicate(clusterNames: readonly string[]): string {
   const [only] = clusterNames;

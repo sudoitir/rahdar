@@ -1,0 +1,112 @@
+import { useLocalStorage } from '@mantine/hooks';
+
+import type { SearchClusterRef, SearchPlan, SearchSystem } from './api.ts';
+
+/** The words for a system, as the scope list and the cluster strip say them. */
+export const SYSTEM_WORD: Record<SearchSystem, string> = {
+  kafka: 'Kafka',
+  artemis: 'Artemis',
+  activemq: 'ActiveMQ',
+  rabbitmq: 'RabbitMQ',
+};
+
+/** The browser-storage key of the zone the time pickers and the absolute label show (design 2.3). */
+export const SEARCH_TZ_KEY = 'as:search-tz';
+
+export type SearchZone = 'utc' | 'local';
+
+function parseZone(raw: string | undefined): SearchZone {
+  try {
+    return JSON.parse(raw ?? 'null') === 'local' ? 'local' : 'utc';
+  } catch {
+    return 'utc';
+  }
+}
+
+/** The zone times are shown in; the query text always carries UTC. A per-browser preference, UTC by default. */
+export function useSearchZone(): [SearchZone, (zone: SearchZone) => void] {
+  return useLocalStorage<SearchZone>({
+    key: SEARCH_TZ_KEY,
+    defaultValue: 'utc',
+    getInitialValueInEffect: false,
+    deserialize: parseZone,
+  });
+}
+
+/** The browser's short name for its own zone, such as "CET". */
+export function localZoneAbbreviation(): string {
+  const part = new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' })
+    .formatToParts(new Date())
+    .find((p) => p.type === 'timeZoneName');
+  return part?.value ?? 'local';
+}
+
+function zoneName(zone: SearchZone): string {
+  return zone === 'utc' ? 'UTC' : localZoneAbbreviation();
+}
+
+function dayPart(date: Date, zone: SearchZone): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(zone === 'utc' ? { timeZone: 'UTC' } : {}),
+  }).format(date);
+}
+
+function clockPart(date: Date, zone: SearchZone): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    ...(zone === 'utc' ? { timeZone: 'UTC' } : {}),
+  }).format(date);
+}
+
+/** "19 Dec 10:00 – 11:30 UTC", or with both days when the range crosses midnight. */
+export function formatAbsoluteRange(from: string, to: string, zone: SearchZone): string {
+  const start = new Date(from);
+  const end = new Date(to);
+  const startDay = dayPart(start, zone);
+  const endDay = dayPart(end, zone);
+  const head = `${startDay} ${clockPart(start, zone)}`;
+  const tail = startDay === endDay ? clockPart(end, zone) : `${endDay} ${clockPart(end, zone)}`;
+  return `${head} – ${tail} ${zoneName(zone)}`;
+}
+
+/** The label of the clusters trigger, from the plan's scope. */
+export function clustersLabel(plan: SearchPlan): string {
+  const { scope } = plan;
+  if (scope.kind === 'CUSTOM') return 'Custom (set in query)';
+  if (scope.kind === 'ALL') {
+    const n = scope.searched.length;
+    return `All ${n} cluster${n === 1 ? '' : 's'}`;
+  }
+  const names = scope.searched.map((c) => c.name);
+  if (names.length === 0) return 'No cluster you can read';
+  if (names.length <= 2) return names.join(', ');
+  return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
+}
+
+/** The label of the time trigger, from the plan's time window. */
+export function timeLabel(plan: SearchPlan, zone: SearchZone): string {
+  const { time } = plan;
+  switch (time.kind) {
+    case 'NONE':
+      return 'Any time';
+    case 'RELATIVE':
+      return `Last ${time.relative ?? 'window'}`;
+    case 'ABSOLUTE':
+      return time.from && time.to ? formatAbsoluteRange(time.from, time.to, zone) : 'Custom (set in query)';
+    case 'CUSTOM':
+      return 'Custom (set in query)';
+  }
+}
+
+/** The visible clusters the plan neither searches nor refuses for permission: readable, but they cannot browse or capture. */
+export function leftOutClusters(plan: SearchPlan, visible: readonly SearchClusterRef[]): SearchClusterRef[] {
+  // The plan reports a count only. With no cluster clause the difference names them; under a list it cannot.
+  if (plan.scope.kind !== 'ALL') return [];
+  const named = new Set([...plan.scope.searched, ...plan.scope.notReadable].map((c) => c.id));
+  const rest = visible.filter((c) => !named.has(c.id));
+  return rest.length === plan.scope.leftOut ? rest : [];
+}

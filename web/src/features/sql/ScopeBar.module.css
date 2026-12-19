@@ -1,0 +1,152 @@
+/* The scope bar: two triggers that say what will be searched, then Add filter. The popovers hold their own lists. */
+
+.trigger {
+  /* The label is the state ("All 12 clusters"), so it truncates on its own line instead of wrapping. */
+  max-inline-size: 22rem;
+}
+
+.trigger :global(.mantine-Button-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: var(--as-text-dimmed);
+}
+
+.clusters {
+  inline-size: 22rem;
+  max-inline-size: calc(100vw - 2 * var(--mantine-spacing-md));
+}
+
+.time {
+  inline-size: 20rem;
+  max-inline-size: calc(100vw - 2 * var(--mantine-spacing-md));
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(60dvh, 24rem);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+
+.heading {
+  margin-block-start: var(--mantine-spacing-xs);
+  padding-inline: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-sm);
+  min-block-size: var(--as-control-h-xs);
+  padding-inline: var(--mantine-spacing-xs);
+  border-radius: var(--as-radius-control);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.system {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.reason {
+  grid-column: 1 / -1;
+  padding-inline-start: calc(var(--mantine-spacing-md) + var(--mantine-spacing-sm));
+  padding-block-end: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  padding-block-start: var(--mantine-spacing-sm);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--as-text-dimmed);
+}
+
+.footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.presets {
+  display: flex;
+  flex-direction: column;
+}
+
+.preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--as-control-h-xs);
+  padding-inline: var(--mantine-spacing-xs);
+  border: 0;
+  border-radius: var(--as-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.preset:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .preset:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.preset:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: calc(-1 * var(--as-focus-offset));
+}
+
+.preset[aria-current='true'] {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.note {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.between {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--mantine-spacing-sm);
+}
