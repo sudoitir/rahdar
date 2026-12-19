@@ -11,6 +11,7 @@ import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { Row, Rows } from '../../ui/ListRows.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import {
@@ -100,16 +101,18 @@ function TwoStep({ status }: Readonly<{ status: MfaStatusView }>) {
             Revoking…
           </Text>
         ) : null}
-        {!devices.busy && outcome ? (
-          <Text
-            size="sm"
-            c={outcome.failed ? undefined : 'dimmed'}
-            className={outcome.failed ? classes.failure : undefined}
-          >
+        {!devices.busy && outcome && !outcome.failed ? (
+          <Text size="sm" c="dimmed">
             {outcome.text}
           </Text>
         ) : null}
       </div>
+      {/* A refusal is a danger notice, which is its own alert: outside the polite region, so it is said once. */}
+      {!devices.busy && outcome?.failed ? (
+        <Notice tone="danger" title="Not revoked">
+          {outcome.text}
+        </Notice>
+      ) : null}
 
       <EnrolModal
         pending={pending}

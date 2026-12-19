@@ -13,6 +13,7 @@ import { createPasskey, passkeyFailure, passkeyUnavailableReason } from '../../k
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { fetchPasskeyCreationOptions, useConfirmTotp, useMfaStatus, useRegisterPasskey, useStartTotp } from './api.ts';
 import classes from './Identity.module.css';
 import { QrCode } from './QrCode.tsx';
@@ -284,9 +285,9 @@ function PasskeySetup({ onEnrolled }: Readonly<{ onEnrolled: (result: Enrolled) 
       </div>
       {refused && problem ? <ErrorState variant="inline" error={problem} onRetry={() => setFailure(null)} /> : null}
       {refused && !problem ? (
-        <Text size="sm" role="alert" className={classes.failure}>
-          Passkey not created. {passkeyFailure(failure)}
-        </Text>
+        <Notice tone="danger" title="Passkey not created">
+          {passkeyFailure(failure)}
+        </Notice>
       ) : null}
     </Stack>
   );

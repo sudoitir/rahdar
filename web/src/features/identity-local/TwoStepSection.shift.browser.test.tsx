@@ -26,8 +26,14 @@ const STATUS = {
 
 let answer: () => Response;
 beforeEach(() => {
-  vi.stubGlobal('fetch', async () => {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     await new Promise((resolve) => setTimeout(resolve, 150));
+    // The section asks who is signed in (an administrator also reads the server's passkey setting): a user with no grants.
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes('/auth/me')) {
+      return Response.json({ id: 'u1', username: 'alice', mustChangePassword: false, grants: [] });
+    }
+    if (url.includes('/access')) return Response.json({ permissions: [], teams: [] });
     return answer();
   });
 });

@@ -73,14 +73,6 @@
   max-inline-size: 26rem;
 }
 
-/* A refusal in words, with the danger token on the edge only (the same edge ErrorState uses). */
-.failure {
-  border-inline-start: 0.25rem solid var(--as-danger);
-  padding-block: var(--mantine-spacing-xs);
-  padding-inline: var(--mantine-spacing-md) 0;
-  overflow-wrap: anywhere;
-}
-
 /* A block of the account's two-step section: what it is and its state, with its controls at the inline end,
    wrapping under the text when there is no room. */
 .block {
