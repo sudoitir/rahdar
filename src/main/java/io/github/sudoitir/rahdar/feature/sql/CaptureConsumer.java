@@ -7,14 +7,20 @@ import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.messaging.Disposition;
 import io.github.sudoitir.openbroker.messaging.Guarantee;
 import io.github.sudoitir.openbroker.messaging.Message;
+import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.messaging.Receiver;
 import io.github.sudoitir.openbroker.messaging.ReceiverOptions;
+import io.github.sudoitir.openbroker.model.PartitionId;
+import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.openbroker.model.Shard;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
 import io.github.sudoitir.rahdar.platform.broker.BodyEncoding;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessages;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps.Reading;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -76,6 +82,7 @@ public class CaptureConsumer {
     private final BrokerMessages messages;
     private final CaptureBus bus;
     private final MessageIndexWriter writer;
+    private final MessageCaptureNodeRepository captureNodes;
 
     /**
      * Running drains, by node and tap name.
@@ -104,20 +111,60 @@ public class CaptureConsumer {
             String captureQueue,
             String sourceAddress,
             int bodyCapBytes,
-            int maxRate) {}
+            int maxRate,
+            /** How the capture queue is read. */
+            Reading reading,
+            /** The holding log, for a {@link Reading#STREAM} drain. */
+            ResourceId holding,
+            /** The offset of the last message stored, or null when none was. */
+            Long readOffset) {
+
+        /** A queue drained by consuming it. */
+        public Spec(
+                UUID clusterId,
+                UUID nodeId,
+                String nodeName,
+                UUID subscriptionId,
+                String name,
+                String captureQueue,
+                String sourceAddress,
+                int bodyCapBytes,
+                int maxRate) {
+            this(
+                    clusterId,
+                    nodeId,
+                    nodeName,
+                    subscriptionId,
+                    name,
+                    captureQueue,
+                    sourceAddress,
+                    bodyCapBytes,
+                    maxRate,
+                    Reading.CONSUME,
+                    null,
+                    null);
+        }
+    }
 
     /**
      * Why a node's capture recorded less than it drained since this was last taken: the
      * cause half of the loss figure, which {@link CaptureLoss} measures from counters.
      *
      * @param storeFailure the last store error, or null when every store since succeeded
+     * @param gap messages a stream dropped before the drain read them, counted from the offsets it skipped
      */
-    public record Shortfall(long unreadable, String storeFailure) {
-        static final Shortfall NONE = new Shortfall(0, null);
+    public record Shortfall(long unreadable, String storeFailure, long gap) {
+        static final Shortfall NONE = new Shortfall(0, null, 0);
+
+        Shortfall(long unreadable, String storeFailure) {
+            this(unreadable, storeFailure, 0);
+        }
 
         Shortfall plus(Shortfall other) {
             return new Shortfall(
-                    unreadable + other.unreadable, other.storeFailure != null ? other.storeFailure : storeFailure);
+                    unreadable + other.unreadable,
+                    other.storeFailure != null ? other.storeFailure : storeFailure,
+                    gap + other.gap);
         }
     }
 
@@ -157,13 +204,15 @@ public class CaptureConsumer {
         if (running.containsKey(key)) {
             return;
         }
-        Receiver receiver = messages.receiver(
-                spec.clusterId(),
-                spec.nodeId(),
-                spec.captureQueue(),
-                ReceiverOptions.consume().withGuarantee(Guarantee.TRANSACTED),
-                "capture " + spec.name());
-        Drain drain = new Drain(spec, receiver);
+        Feed source = spec.reading() == Reading.STREAM
+                ? new Cursor(spec)
+                : new Consuming(messages.receiver(
+                        spec.clusterId(),
+                        spec.nodeId(),
+                        spec.captureQueue(),
+                        ReceiverOptions.consume().withGuarantee(Guarantee.TRANSACTED),
+                        "capture " + spec.name()));
+        Drain drain = new Drain(spec, source);
         running.put(key, drain);
         drain.thread.set(Thread.ofVirtual().name("capture-" + spec.name()).start(drain::run));
         log.info("Draining capture queue {} for {} on {}", spec.captureQueue(), spec.sourceAddress(), spec.nodeName());
@@ -242,7 +291,7 @@ public class CaptureConsumer {
     final class Drain {
 
         private final Spec spec;
-        private final Receiver receiver;
+        private final Feed receiver;
         private final AtomicReference<Thread> thread = new AtomicReference<>();
 
         /** Rows received and accepted since the last commit. */
@@ -261,8 +310,12 @@ public class CaptureConsumer {
         private volatile boolean closed;
 
         Drain(Spec spec, Receiver receiver) {
+            this(spec, new Consuming(receiver));
+        }
+
+        Drain(Spec spec, Feed source) {
             this.spec = spec;
-            this.receiver = receiver;
+            this.receiver = source;
         }
 
         /**
@@ -276,6 +329,9 @@ public class CaptureConsumer {
             try {
                 while (!closed) {
                     List<Message> received = receiver.receive(ACK_BATCH - batch.size(), POLL);
+                    if (received.isEmpty() && receiver.waitsWhenEmpty()) {
+                        waitUnlessClosed(POLL.toMillis());
+                    }
                     for (Message message : received) {
                         if (closed) {
                             break;
@@ -320,7 +376,7 @@ public class CaptureConsumer {
                 }
             }
             try {
-                receiver.settle(message, Disposition.accept());
+                receiver.accept(message);
             } catch (BrokerException e) {
                 if (!ErrorReasons.DELIVERY_STALE.equals(e.reason())) {
                     throw e;
@@ -420,7 +476,7 @@ public class CaptureConsumer {
                     id,
                     readFailures,
                     e.getMessage());
-            receiver.settle(message, Disposition.accept());
+            receiver.accept(message);
             if (commit()) {
                 unreadable.incrementAndGet();
                 failingMessageId = null;
@@ -466,7 +522,7 @@ public class CaptureConsumer {
         }
 
         synchronized Shortfall takeShortfall() {
-            Shortfall taken = new Shortfall(unreadable.getAndSet(0), storeFailure);
+            Shortfall taken = new Shortfall(unreadable.getAndSet(0), storeFailure, receiver.takeGap());
             storeFailure = null;
             return taken;
         }
@@ -495,7 +551,7 @@ public class CaptureConsumer {
                     spec.nodeName(),
                     spec.sourceAddress(),
                     spec.sourceAddress(),
-                    Long.parseLong(message.messageId()),
+                    numericId(message.messageId()),
                     message.type(),
                     message.durable(),
                     message.priority(),
@@ -539,6 +595,164 @@ public class CaptureConsumer {
             } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
             }
+        }
+    }
+
+    /**
+     * The id as a number. Artemis and RabbitMQ streams number their messages; ActiveMQ Classic's are JMS ids such as
+     * {@code ID:host-1:1:1:1:7}, which becomes a stable positive hash, used only to tell one message from another.
+     */
+    static long numericId(String id) {
+        try {
+            return Long.parseLong(id);
+        } catch (NumberFormatException e) {
+            if (id == null || !id.startsWith("ID:")) {
+                throw e;
+            }
+            long hash = 0xcbf29ce484222325L;
+            for (int i = 0; i < id.length(); i++) {
+                hash = (hash ^ id.charAt(i)) * 0x100000001b3L;
+            }
+            return hash & Long.MAX_VALUE;
+        }
+    }
+
+    /** Where a drain reads from, and how it gives back what it did not keep. */
+    interface Feed {
+
+        List<Message> receive(int max, Duration timeout);
+
+        void accept(Message message);
+
+        void commit();
+
+        void rollback();
+
+        void close();
+
+        /** Whether an empty read returned at once, so the drain waits before asking again. */
+        default boolean waitsWhenEmpty() {
+            return false;
+        }
+
+        /** Messages the source skipped over since this was last taken. */
+        default long takeGap() {
+            return 0;
+        }
+    }
+
+    /** A queue taken from in transacted batches. */
+    private static final class Consuming implements Feed {
+
+        private final Receiver receiver;
+
+        Consuming(Receiver receiver) {
+            this.receiver = receiver;
+        }
+
+        @Override
+        public List<Message> receive(int max, Duration timeout) {
+            return receiver.receive(max, timeout);
+        }
+
+        @Override
+        public void accept(Message message) {
+            receiver.settle(message, Disposition.accept());
+        }
+
+        @Override
+        public void commit() {
+            receiver.commit();
+        }
+
+        @Override
+        public void rollback() {
+            receiver.rollback();
+        }
+
+        @Override
+        public void close() {
+            receiver.close();
+        }
+    }
+
+    /**
+     * A log read forward from the offset stored with the capture. What is stored is committed with the batch: after
+     * a crash the drain starts again from the last committed offset, and the writer's redelivery guard absorbs the
+     * messages read twice. A stream truncated past that offset is read again from its start, and the offsets
+     * skipped are the gap.
+     */
+    private final class Cursor implements Feed {
+
+        private static final Shard PARTITION = Shard.partition(PartitionId.of("0"));
+
+        private final Spec spec;
+        private Long committed;
+        private Long next;
+        private long last = -1;
+        private final AtomicLong gap = new AtomicLong();
+
+        Cursor(Spec spec) {
+            this.spec = spec;
+            this.committed = spec.readOffset();
+            this.next = committed == null ? null : committed + 1;
+        }
+
+        @Override
+        public List<Message> receive(int max, Duration timeout) {
+            Position at = next == null ? Position.earliest() : new Position.AtOffsets(Map.of(PARTITION, next));
+            List<Message> page;
+            try {
+                page = messages.browseStream(spec.clusterId(), spec.holding(), at, max);
+            } catch (BrokerMessages.OffsetGone _) {
+                long expected = next == null ? 0 : next;
+                page = messages.browseStream(spec.clusterId(), spec.holding(), Position.earliest(), max);
+                if (!page.isEmpty()) {
+                    gap.addAndGet(Math.max(0, offset(page.getFirst()) - expected));
+                }
+            }
+            if (!page.isEmpty() && next == null) {
+                next = offset(page.getFirst());
+            }
+            return page;
+        }
+
+        @Override
+        public void accept(Message message) {
+            last = offset(message);
+            next = last + 1;
+        }
+
+        @Override
+        public void commit() {
+            if (last >= 0) {
+                captureNodes.saveReadOffset(spec.subscriptionId(), spec.nodeId(), last);
+                committed = last;
+            }
+        }
+
+        @Override
+        public void rollback() {
+            next = committed == null ? null : committed + 1;
+        }
+
+        @Override
+        public void close() {
+            // Nothing is held open between reads.
+        }
+
+        @Override
+        public boolean waitsWhenEmpty() {
+            return true;
+        }
+
+        @Override
+        public long takeGap() {
+            return gap.getAndSet(0);
+        }
+
+        private static long offset(Message message) {
+            return Long.parseLong(message.ref().position());
         }
     }
 

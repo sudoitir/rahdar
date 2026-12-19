@@ -1,7 +1,13 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionEntity;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.RahdarNames;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +36,9 @@ public class CaptureAddresses {
 
     private final QueryPlanner planner;
     private final SqlQueryParser parser;
+    private final QueueSnapshots snapshots;
+    private final LogTargets logs;
+    private final SystemExtensions extensions;
 
     /**
      * Resolved through the same planner an operator's own query uses, so "which queues does
@@ -44,6 +53,10 @@ public class CaptureAddresses {
 
     /** The queues the pattern matches, Rahdar's own capture objects left out; empty when it does not resolve. */
     public List<QueryPlan.Target> targets(UUID clusterId, MessageIndexSubscriptionEntity subscription) {
+        if (logs.applies(clusterId)
+                && extensions.forCluster(clusterId, MessageTaps.class).isPresent()) {
+            return queueTargets(clusterId, subscription);
+        }
         QueryPlan plan;
         try {
             plan = planner.plan(
@@ -60,6 +73,30 @@ public class CaptureAddresses {
                 .toList();
     }
 
+    /**
+     * The queues of a cluster read as one that a pattern names, from the last scrape: a search of such a cluster reads
+     * logs and cannot name a queue that only capture can read. A queue is named by its path, or by its own name.
+     */
+    private List<QueryPlan.Target> queueTargets(UUID clusterId, MessageIndexSubscriptionEntity subscription) {
+        String pattern = subscription.getSubscriptionPattern();
+        Instant now = Instant.now();
+        return snapshots.forCluster(clusterId).stream()
+                .filter(row -> row.kind() == null || !row.kind().endsWith(".stream"))
+                .filter(row -> QueueNamePattern.matches(pattern, row.queueName())
+                        || QueueNamePattern.matches(pattern, ownName(row.queueName())))
+                .filter(row -> !isCaptureObject(row.queueName()))
+                .collect(Collectors.toMap(QueueSnapshot::queueName, row -> row, (a, b) -> a, LinkedHashMap::new))
+                .values()
+                .stream()
+                .map(row -> new QueryPlan.Target(
+                        row.nodeId(), "", row.queueName(), null, row.routingType(), row.messageCount(), now, true))
+                .toList();
+    }
+
+    private static String ownName(String queueName) {
+        return queueName.substring(queueName.lastIndexOf('/') + 1);
+    }
+
     /** The address a target's messages are routed to, and so captured under. */
     public static String addressOf(QueryPlan.Target target) {
         return target.destination() == null ? target.subscription() : target.destination();
@@ -67,7 +104,9 @@ public class CaptureAddresses {
 
     /** Whether a name belongs to Rahdar's own capture objects, which no capture may cover. */
     public static boolean isCaptureObject(String name) {
-        // A plugin's tap is Rahdar's own object too, and a capture of it would copy a copy.
-        return RahdarNames.isRahdarTap(name);
+        // A plugin's tap is Rahdar's own object too, and a capture of it would copy a copy. A namespaced queue is
+        // named by its path, with the namespace first.
+        return RahdarNames.isRahdarTap(name)
+                || (name != null && RahdarNames.isRahdarTap(name.substring(name.lastIndexOf('/') + 1)));
     }
 }

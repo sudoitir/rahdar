@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDutyReleased;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
@@ -18,6 +19,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.clusters.ServingNodes;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -360,10 +362,11 @@ public class CaptureReconciler {
         try {
             // Checked before anything is created: a tap nobody can drain copies production
             // payload into a queue that only fills.
-            if (node.getDataUrl() == null) {
+            if (tap.drainsOverNodeUrl(clusterId) && node.getDataUrl() == null) {
+                String protocol = tap.dataProtocol(clusterId);
                 throw new CaptureRefusedException(
-                        "This node has no Core URL registered, and capture is drained over the Core protocol. "
-                                + "Add one to the cluster's connection and capture starts on the next pass.",
+                        "This node has no " + protocol + " URL registered, and capture is drained over the " + protocol
+                                + " protocol. Add one to the cluster's connection and capture starts on the next pass.",
                         null);
             }
             tap.install(
@@ -418,16 +421,27 @@ public class CaptureReconciler {
     }
 
     private void startDraining(UUID clusterId, ClusterNode node, Desired desired) {
+        MessageTaps.Reading reading = tap.reading(clusterId);
+        boolean stream = reading == MessageTaps.Reading.STREAM;
         consumers.start(new CaptureConsumer.Spec(
                 clusterId,
                 node.getId(),
                 node.getName(),
                 desired.subscription().getId(),
                 desired.name(),
-                CaptureNames.queueOf(desired.name()),
+                tap.holdingQueue(clusterId, desired.name()),
                 desired.address(),
                 desired.subscription().getBodyCapBytes(),
-                desired.subscription().getMaxRate()));
+                desired.subscription().getMaxRate(),
+                reading,
+                stream ? tap.holdingLog(clusterId, desired.name()) : null,
+                stream
+                        ? captureNodes
+                                .findBySubscriptionIdAndNodeId(
+                                        desired.subscription().getId(), node.getId())
+                                .map(MessageCaptureNodeEntity::getReadOffset)
+                                .orElse(null)
+                        : null));
     }
 
     /** Whether the tap is gone from the node. A failure is audited and retried on the next pass. */
@@ -501,7 +515,15 @@ public class CaptureReconciler {
                 all.stream().filter(n -> n.getLastError() == null).toList();
         // If nothing answered, fall back rather than reporting an empty desired state —
         // an empty desired state would look like "remove every tap".
-        return ServingNodes.from(answering.isEmpty() ? all : answering);
+        List<ClusterNode> serving = ServingNodes.from(answering.isEmpty() ? all : answering);
+        if (!serving.isEmpty() && tap.clusterWide(clusterId)) {
+            // One holding object serves the cluster: tapping and draining it from every node would store each
+            // message once per node.
+            return List.of(serving.stream()
+                    .min(Comparator.comparing(ClusterNode::getName))
+                    .orElseThrow());
+        }
+        return serving;
     }
 
     private static String reason(Exception e) {

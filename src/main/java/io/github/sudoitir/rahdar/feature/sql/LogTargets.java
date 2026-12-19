@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds.Bounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
@@ -70,7 +71,8 @@ public class LogTargets {
      * @throws ConflictException when the cluster is read as one
      */
     public void requireIndexable(UUID clusterId) {
-        if (applies(clusterId)) {
+        if (applies(clusterId)
+                && extensions.forCluster(clusterId, MessageTaps.class).isEmpty()) {
             String system = kinds.systemName(clusterId);
             throw new ConflictException(
                     BrokerProblems.UNSUPPORTED_ON_SYSTEM,

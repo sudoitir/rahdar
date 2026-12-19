@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,9 +36,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MessageIndexCoverage {
 
+    /** The blind spot of a capture that is bound to a queue's exchanges. */
+    static final String DEFAULT_EXCHANGE = "DEFAULT_EXCHANGE";
+
     private final MessageIndexSubscriptionRepository subscriptions;
     private final MessageCaptureNodeRepository captureNodes;
     private final QueueSnapshots snapshots;
+    private final CaptureTap tap;
 
     /**
      * Whether every target is being captured on the node it sits on, which is what lets a query
@@ -169,6 +174,16 @@ public class MessageIndexCoverage {
                     Notice.Kind.DESTINATION_SCOPED_CAPTURE,
                     String.join(", ", fannedOut) + (fannedOut.size() == 1 ? " has" : " have")
                             + " more than one queue bound."));
+        }
+        for (String spot : tap.blindSpots(clusterId)) {
+            if (DEFAULT_EXCHANGE.equals(spot)) {
+                String queues =
+                        targets.stream().map(Target::subscription).distinct().collect(Collectors.joining(", "));
+                notices.add(new Notice(
+                        Notice.Kind.DEFAULT_EXCHANGE,
+                        queues,
+                        "Messages published to the default exchange straight to " + queues + " are not captured."));
+            }
         }
         return notices;
     }

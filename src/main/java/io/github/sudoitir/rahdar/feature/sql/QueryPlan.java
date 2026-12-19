@@ -141,6 +141,8 @@ public record QueryPlan(
              * live queue sees only the first window of it. Capture reads all of it.
              */
             BROWSE_WINDOW,
+            /** A capture on this system cannot copy what is published to the default exchange straight to a queue. */
+            DEFAULT_EXCHANGE,
             /** A stream seeks by whole seconds, so it was read from the second before the start time. */
             TIME_SECOND
         }

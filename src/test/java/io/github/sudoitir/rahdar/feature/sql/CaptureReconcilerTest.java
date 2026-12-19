@@ -18,10 +18,12 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -84,7 +86,12 @@ class CaptureReconcilerTest {
         when(subscriptions.findByEnabledTrue()).thenReturn(List.of(subscription));
         QueryPlan plan = plan();
         when(planner.plan(any(), any())).thenReturn(plan);
-        CaptureAddresses addresses = new CaptureAddresses(planner, new SqlQueryParser());
+        CaptureAddresses addresses = new CaptureAddresses(
+                planner,
+                new SqlQueryParser(),
+                mock(QueueSnapshots.class),
+                mock(LogTargets.class),
+                mock(SystemExtensions.class));
         when(audit.begin(any(), anyString(), anyString(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(auditEvent);
         when(captureNodes.findBySubscriptionIdAndNodeId(any(), any())).thenReturn(Optional.empty());
