@@ -1,4 +1,3 @@
-import { createElement } from 'react';
 import { Text, VisuallyHidden } from '@mantine/core';
 
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -22,11 +21,11 @@ export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
       id: 'name',
       header: 'Name',
       accessor: (node) => node.name,
-      cell: (node) =>
-        createElement(OverviewAnchor, {
-          link: { label: node.name, to: `/clusters/${clusterId}/topology`, search: { node: node.id } },
-          children: node.name,
-        }),
+      cell: (node) => (
+        <OverviewAnchor link={{ label: node.name, to: `/clusters/${clusterId}/topology`, search: { node: node.id } }}>
+          {node.name}
+        </OverviewAnchor>
+      ),
       kind: 'identifier',
       priority: 'essential',
     },
@@ -34,7 +33,7 @@ export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
       id: 'state',
       header: 'State',
       accessor: (node) => node.state,
-      cell: (node) => createElement(StatusBadge, { tone: BADGE_TONE[node.tone] }, node.state),
+      cell: (node) => <StatusBadge tone={BADGE_TONE[node.tone]}>{node.state}</StatusBadge>,
       kind: 'status',
       priority: 'essential',
       badge: true,
@@ -46,14 +45,14 @@ export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
       header: 'Version',
       accessor: (node) => node.version ?? NOT_REPORTED,
       cell: (node) =>
-        node.version
-          ? node.version
-          : createElement(
-              Text,
-              { span: true, size: 'sm', c: 'dimmed', title: node.versionReason ?? undefined },
-              NOT_REPORTED,
-              node.versionReason ? createElement(VisuallyHidden, null, `. ${node.versionReason}`) : null,
-            ),
+        node.version ? (
+          node.version
+        ) : (
+          <Text span size="sm" c="dimmed" title={node.versionReason ?? undefined}>
+            {NOT_REPORTED}
+            {node.versionReason ? <VisuallyHidden>{`. ${node.versionReason}`}</VisuallyHidden> : null}
+          </Text>
+        ),
       kind: 'text',
       priority: 'low',
       max: 20,

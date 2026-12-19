@@ -22,7 +22,7 @@ function stripFigure(item: GraphStripItem): Figure {
   return {
     key: item.key,
     label: item.label,
-    value: known ? unitWords(item.unit ?? 'count', item.value) : null,
+    value: item.value === null || item.value === undefined ? null : unitWords(item.unit ?? 'count', item.value),
     atLeast: item.atLeast,
     state: known ? (item.atLeast ? 'estimate' : 'exact') : 'not-reported',
     reason: known ? (item.reason ?? null) : (item.reason ?? NOT_REPORTED),

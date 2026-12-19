@@ -18,7 +18,7 @@ import { OverviewSkeleton } from '../../ui/overview/OverviewSkeleton.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusterOverview, type ClusterOverviewView, type OverviewNode } from './api.ts';
 import classes from './ClusterOverview.module.css';
-import { nodeColumns } from './nodeColumns.ts';
+import { nodeColumns } from './nodeColumns.tsx';
 import {
   activityLinks,
   activityRows,
