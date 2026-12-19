@@ -188,14 +188,6 @@ function FirstStep({
   }, [returned, showForm]);
   return (
     <>
-      {loadError ? (
-        <>
-          <ErrorState variant="inline" error={loadError} onRetry={onRetry} />
-          <Text size="sm">
-            Password sign-in is still offered. Every other way to sign in is missing until this loads.
-          </Text>
-        </>
-      ) : null}
       {showForm ? (
         <form noValidate onSubmit={onSubmit}>
           <Stack gap="sm">
@@ -227,6 +219,17 @@ function FirstStep({
             </Button>
           </Stack>
         </form>
+      ) : null}
+
+      {/* Under the form, not above it: the list's failure arrives after the form has painted, and grows the page
+          downwards instead of pushing the fields the person may already be typing in. */}
+      {loadError ? (
+        <>
+          <ErrorState variant="inline" error={loadError} onRetry={onRetry} />
+          <Text size="sm">
+            Password sign-in is still offered. Every other way to sign in is missing until this loads.
+          </Text>
+        </>
       ) : null}
 
       {redirect.length > 0 ? (
