@@ -73,17 +73,22 @@ function SubscriptionScope({ split }: Readonly<{ split: boolean }>) {
 dayjs.extend(duration);
 
 /** A bucket width as the console writes durations ("5m"), from the ISO-8601 step the server sends ("PT5M"). */
-function bucketLabel(step: string): string {
-  return elapsedLabel(dayjs.duration(step).asMilliseconds());
+/** A step in words, or null when the step is not an ISO-8601 duration the note can state. */
+function bucketLabel(step: string): string | null {
+  const ms = dayjs.duration(step).asMilliseconds();
+  return Number.isFinite(ms) && ms > 0 ? elapsedLabel(ms) : null;
 }
 
 function windowNote(pending: boolean, data: { truncated?: boolean; step?: string } | undefined): string {
   if (pending) return 'Reading the window…';
+  const bucket = data?.step ? bucketLabel(data.step) : null;
   if (data?.truncated) {
     // One line at desktop widths, so the toolbar keeps its height and the charts below do not move.
-    return `Window adjusted to ${bucketLabel(data.step ?? '')} buckets, the finest this cluster's retention allows.`;
+    return bucket
+      ? `Window adjusted to ${bucket} buckets, the finest this cluster's retention allows.`
+      : "Window adjusted to the finest buckets this cluster's retention allows.";
   }
-  return data?.step ? `Each point is a ${bucketLabel(data.step)} bucket.` : '';
+  return bucket ? `Each point is a ${bucket} bucket.` : '';
 }
 
 /** A table cell in the unit of its column: depth as a count, consumers exactly, the rest as rates. */
