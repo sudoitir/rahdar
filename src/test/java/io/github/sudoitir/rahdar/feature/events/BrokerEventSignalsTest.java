@@ -78,4 +78,12 @@ class BrokerEventSignalsTest {
     void thereIsNoAttention() {
         assertThat(signals.attention(cluster, 20).state()).isEqualTo(SignalState.NOT_APPLICABLE);
     }
+
+    @Test
+    void anEventTypeReadsAsWords() {
+        assertThat(BrokerEventSignals.eventWords("openbroker.client.disconnected"))
+                .isEqualTo("Client disconnected");
+        assertThat(BrokerEventSignals.eventWords("CONSUMER_CREATED")).isEqualTo("Consumer created");
+        assertThat(BrokerEventSignals.eventWords("")).isEqualTo("Broker event");
+    }
 }

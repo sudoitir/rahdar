@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -49,11 +50,24 @@ class BrokerEventSignals implements ClusterSignalSource {
                 page.stream().limit(limit).map(BrokerEventSignals::signal).toList(), 0);
     }
 
+    private static final String SDK_PREFIX = "openbroker.";
+
+    /** An event type such as {@code openbroker.client.disconnected} in words: "Client disconnected". */
+    static String eventWords(String type) {
+        String bare = type == null ? "" : type.trim();
+        if (bare.startsWith(SDK_PREFIX)) {
+            bare = bare.substring(SDK_PREFIX.length());
+        }
+        String spaced = bare.replace('.', ' ')
+                .replace('_', ' ')
+                .replace('-', ' ')
+                .trim()
+                .toLowerCase(Locale.ROOT);
+        return spaced.isEmpty() ? "Broker event" : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
     private static ClusterSignal signal(BrokerEventView e) {
-        String type = e.type().replace('_', ' ').toLowerCase();
-        String words = Character.toUpperCase(type.charAt(0))
-                + type.substring(1)
-                + (e.destination() == null ? "" : " " + e.destination());
+        String words = eventWords(e.type()) + (e.destination() == null ? "" : " " + e.destination());
         return new ClusterSignal(
                 String.valueOf(e.seq()),
                 "broker-event",
