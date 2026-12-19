@@ -1,0 +1,91 @@
+import type { Figure } from '../../ui/overview/FigureBand.tsx';
+import { FigureBand } from '../../ui/overview/FigureBand.tsx';
+import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
+import { AttentionList, type AttentionRow } from '../../ui/overview/AttentionList.tsx';
+import type { OverviewLink, OverviewTone } from '../../ui/overview/links.ts';
+import type { GraphStripItem, TopologyGraph } from './api.ts';
+import { clusterTarget, NOT_REPORTED, toneWords, unitWords } from './graphFacts.ts';
+import { partialRead, unreadRows } from './topologyView.ts';
+
+const HEALTH_TONE: Record<TopologyGraph['strip']['tone'], OverviewTone> = {
+  ok: 'neutral',
+  unknown: 'neutral',
+  warn: 'warning',
+  danger: 'danger',
+};
+
+const FIGURE_TONE = { ok: 'ok', unknown: undefined, warn: 'warn', danger: 'danger' } as const;
+
+/** A strip item as a figure: a floor says "at least", one the system did not report says so and why, never zero. */
+function stripFigure(item: GraphStripItem): Figure {
+  const known = item.value !== null && item.value !== undefined;
+  return {
+    key: item.key,
+    label: item.label,
+    value: known ? unitWords(item.unit ?? 'count', item.value) : null,
+    atLeast: item.atLeast,
+    state: known ? (item.atLeast ? 'estimate' : 'exact') : 'not-reported',
+    reason: known ? (item.reason ?? null) : (item.reason ?? NOT_REPORTED),
+    tone: FIGURE_TONE[item.tone],
+  };
+}
+
+/**
+ * The cluster's verdict in words, how many nodes answered, what the system notes, and the counts under it. The one
+ * next step is the connection settings, and only when a node's credentials were rejected: the diagram is right here.
+ */
+export function TopologyHealth({
+  graph,
+  clusterId,
+  systemName,
+  credentialRejected,
+}: Readonly<{ graph: TopologyGraph; clusterId: string; systemName: string; credentialRejected: boolean }>) {
+  const { strip } = graph;
+  const action: OverviewLink | null = credentialRejected
+    ? {
+        label: 'Open the connection settings',
+        to: `/clusters/${clusterId}/settings`,
+        search: { tab: 'clusters-connection' },
+      }
+    : null;
+  return (
+    <>
+      <HealthSummary
+        verdict={toneWords(strip.tone)}
+        tone={HEALTH_TONE[strip.tone]}
+        facts={[`${strip.answered} of ${strip.total} ${strip.total === 1 ? 'node' : 'nodes'} answered`]}
+        notes={graph.notes.filter((note) => note.trim() !== graph.incompleteReason?.trim())}
+        action={action}
+      />
+      {strip.items.length > 0 ? (
+        <FigureBand label={`${systemName} figures`} figures={strip.items.map(stripFigure)} />
+      ) : null}
+    </>
+  );
+}
+
+const SEVERITY = { danger: 'critical', warn: 'warning', unknown: 'info', ok: 'info' } as const;
+
+/**
+ * What needs attention, one row per finding. "Nothing needs attention" is said only of a read that was whole; of a
+ * partial read the list says it is incomplete, and why, because an empty list there is an absence, not a fact.
+ */
+export function TopologyAttention({ graph, clusterId }: Readonly<{ graph: TopologyGraph; clusterId: string }>) {
+  const partial = partialRead(graph);
+  const rows: AttentionRow[] = [...graph.attention, ...unreadRows(graph)].map((row) => ({
+    id: row.id,
+    severity: SEVERITY[row.tone],
+    subject: row.subject,
+    source: 'Topology',
+    words: row.words,
+    open: row.path ? { label: 'Open', ...clusterTarget(clusterId, row.path) } : null,
+  }));
+  const notes = [
+    ...(partial && rows.length > 0
+      ? ['The read is incomplete, so this list may be missing what the unread part would show.']
+      : []),
+    ...graph.withheld.map((w) => w.words),
+    ...(partial && graph.incompleteReason ? [graph.incompleteReason] : []),
+  ];
+  return <AttentionList rows={rows} complete={!partial} notes={notes} />;
+}

@@ -446,7 +446,8 @@ describe('Topology does not move, in a real browser', () => {
       ],
     };
     client.setQueryData(keys.topologyGraph('c1'), changed);
-    await screen.findByText('Partial read');
+    // The attention list names what the incomplete read could not cover.
+    await screen.findByText('3 brokers did not answer');
     await settled(client);
 
     const after = snapshot();
