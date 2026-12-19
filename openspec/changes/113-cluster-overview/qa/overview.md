@@ -87,3 +87,85 @@ console, CSP, foreign requests).
   ISO-8601 duration.
 - Fix: the fixture sends `PT15S`.
 - Status: fixed in the sweep; `MetricsView.windowNote` still prints NaN for a step it cannot parse (reported).
+
+## Second round (ux-reviewer findings)
+
+Before: `web/.sweep/after` and `web/.sweep/live-degraded`, with the reviewer's click-through shots. After: `web/.sweep/ui-pass-2` at 1440, 1280 and 200% zoom, light, dark
+and system: 476 captures, 365 passed; 76 failed with `ENOSPC` (the disk filled during the run) and were captured again
+in `web/.sweep/ui-pass-2-retry` (topology-rabbitmq and topology-fixture-artemis-24-split: 98 captures, 0 failed); 35
+are topology-kafka scenes, which wait for a broker box while the stack's Kafka is stopped (not captured this round).
+
+### overview-12 [S2 · design · base] Figure reasons cut at about 25 characters with no recovery (S2-1)
+- Where: `web/src/ui/Stat.tsx`, `Stat.module.css`, `web/src/ui/useTruncated.ts`, `web/src/ui/overview/FigureBand.tsx`
+- Evidence: before `after/overview/overview-kafka/1440-dark-default.png`: "Apache Kafka does no…"; `after/overview/overview-fixture-never-contacted/1440-light-default.png`: "No node has answere…" in seven cells.
+- Fix: reasons wrap to two lines with a title when still cut (the truncation check now sees a line clamp); a reason
+  every unknown figure shares is said once under the band, as its description; cells reserve two lines, loading too.
+- Status: fixed (`ui-pass-2/overview/overview-kafka/1440-dark-default.png`: "Apache Kafka does not report messages
+  added." whole; `overview-fixture-unreachable`: one sentence under the band; zoom 200 readable).
+
+### overview-13 [S2 · design · page] Health said Healthy over a list of critical items (S2-2)
+- Where: `web/src/ui/overview/attentionFact.ts`, `HealthSummary.tsx`, `features/overview/words.ts`, `features/clusters/TopologyHealth.tsx`
+- Evidence: before `live-degraded/overview/overview-kafka/1440-light-default.png`: Healthy badge, Critical rows below.
+- Fix: the card leads with "N critical and M warning items need attention" in strong weight, on the Overview and
+  Topology; "at least" when the list is cut.
+- Status: fixed (`ui-pass-2/overview/overview-fixture-long/1440-light-default.png`: "7 critical and at least 13 warning
+  items need attention"; `topology-fixture-kafka-30-urp`: "1 warning item needs attention").
+
+### overview-14 [S2 · design · base] Attention detail cut with no recovery; rows without time or Open misaligned (S2-3, S3-9)
+- Where: `web/src/ui/overview/AttentionList.tsx`, `AttentionList.module.css`
+- Evidence: reviewer `shots/focus24.png`: the two "Artemis" rows sit about 11 px right of the rest.
+- Fix: a subgrid with fixed since and Open tracks; the detail has a title when cut at two lines.
+- Status: fixed (live overview: every column on one line).
+
+### overview-15 [S2 · content · base] "No recent activity." when a source failed (S2-4)
+- Where: `web/src/ui/overview/ActivityList.tsx`, `features/overview/ClusterOverview.tsx`
+- Fix: "Recent activity is incomplete." then the reasons; "No recent activity" only when every source answered.
+- Status: fixed (`ui-pass-2/overview/overview-kafka/zoom200-light-default.png` with Kafka stopped).
+
+### overview-16 [S2 · content · page] Metrics named the same quantities differently (S2-5)
+- Where: `web/src/features/metrics/MetricsView.tsx`, `MetricsView.test.tsx`
+- Fix: Messages waiting, Messages added, Messages acknowledged, Consumers; chart titles unchanged.
+- Status: fixed (`ui-pass-2/metrics/metrics/1440-light-default.png`).
+
+### overview-17 [S3 · design · base] Not reported shown as a bold number (S3-7)
+- Where: `web/src/ui/overview/FigureBand.module.css`
+- Fix: the word at text size and weight; still shown with its reason.
+- Status: fixed (`ui-pass-2/overview/overview-kafka/1440-dark-default.png`).
+
+### overview-18 [S3 · interaction · base] Only the figure's name was a target; underlines everywhere (S3-8, S3-10)
+- Where: `FigureBand.module.css`, `ActivityList.module.css`, `web/src/ui/InlineLink.module.css`, `OverviewLink.tsx`, `nodeColumns.tsx`
+- Fix: stretched links over figure cells and activity rows (one tab stop each), hover fill and underline under the
+  pointer, a focus ring inside the cell or row; figure names, activity sentences and node names underlined only on
+  hover and focus; footer links, "Open" and running text keep theirs. axe passes in every capture.
+- Status: fixed (hover and focus checked in a browser, light and dark).
+
+### overview-19 [S3 · content · base] "Succeeded" on every activity row (S3-11)
+- Where: `features/overview/words.ts`
+- Fix: the outcome only when it is not Succeeded.
+- Status: fixed.
+
+### overview-20 [S3 · content · page] A refused topology read in Nodes was an amber notice (S3-14)
+- Where: `features/overview/ClusterOverview.tsx`
+- Fix: neutral, ending "It is read again with the next refresh."
+- Status: fixed (`ui-pass-2/overview/overview-kafka/zoom200-light-default.png`).
+
+### overview-21 [S4 · design · base] Lone system figure a 288 px card; mixed loading forms; duplicate next step (S4)
+- Where: `FigureBand.tsx` (`alignWith`), `ui/overview/Placeholder.tsx`, `OverviewSkeleton.tsx`, `ClusterOverview.tsx`
+- Fix: the system band follows the key figures' tracks; bars instead of spinners on the first load; "Check the
+  connection settings" only on the health card.
+- Status: fixed (`ui-pass-2/overview/overview-fixture-degraded`, `overview-kafka/*-loading`,
+  `overview-fixture-never-contacted`).
+
+### overview-22 [S4 · test data · sweep] Fixture contradictions (S4)
+- Where: `web/scripts/sweep/overview.ts`
+- Fix: the long fixture is 49 of 50 everywhere, names only broker-50 as not answering, sorts its attention items;
+  Classic is one broker everywhere.
+- Status: fixed.
+
+### overview-23 [S4 · a11y · shell] The freshness mark's focus looked invisible (S4)
+- Where: `web/src/kernel/shell/FreshnessMark.module.css`
+- Evidence: reviewer `shots/focus24.png`.
+- Finding: not reproduced. Reached by Tab and by Shift+Tab, on the QA image and on the dev server, in Live and
+  Polling, the mark draws the standard ring (`--as-focus-ring`, 2 px accent) round its dot and word; the shot shows its
+  tooltip fading in with focus elsewhere. No change.
+- Status: not a defect.

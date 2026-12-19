@@ -562,3 +562,37 @@ where they differ.
   the state and the section's "N of M answered" say it. At most ten nodes are listed, worst first as the server sorts
   them, then "and N more in Topology". A node list withheld for a permission is a neutral notice.
 - **HealthSummary's action** sits at the end of the heading's line (`Section` actions), not on a line of its own.
+
+### Second round (after the `ux-reviewer`)
+
+- **A figure's reason takes up to two lines** (`Stat` `clampReason`), with its whole text in a title when cut and
+  always whole to assistive technology (the value names it as its description). Every cell reserves label, figure and
+  two lines, in loading too, so a reason that wraps moves nothing.
+- **A reason every unknown figure shares is said once**, under the band, which names it as its description: an
+  unreachable cluster no longer repeats "No node answers now, …" seven times.
+- **Not reported is quiet.** A figure the system is known not to have keeps its cell and its reason, but its word is
+  at text size and weight, so a healthy page of a system without it stays calm. Unavailable and Withheld stay at the
+  figure's size: they are problems.
+- **A linked figure is one target**: the name's link is stretched over the cell (one tab stop), the cell takes the row
+  hover fill and the name's underline under the pointer and a focus ring inside its edge from the keyboard. Figure
+  names, activity sentences and node names are underlined only under the pointer or the keyboard
+  (`InlineLink` `quiet`); the hover fill, the stretched target and the focus ring are the cue. Links in running text,
+  "Open" and the footer links keep their underline (axe `link-in-text-block` holds).
+- **The system band follows the key figures' tracks** (`FigureBand` `alignWith`): when its figures fit one row of the
+  shared band's tracks, its cells take that cell width and the dividers line up; a lone system figure is one cell, not
+  an 18 rem card. Bands measure their container, so both pack alike.
+- **The health card says what the attention list adds up to** (`ui/overview/attentionFact.ts`), first and in strong
+  weight: "3 critical and 5 warning items need attention", "at least" for the severity a cut list ends in, nothing it
+  cannot count. The Overview and Topology both feed it, so a Healthy verdict reached on reachability never reads as
+  all-clear above critical items. The verdict itself stays the server's.
+- **Needs attention is a subgrid** (fixed time and Open tracks every row shares), so a row with no time or no Open
+  lines up; a detail cut at two lines has a title.
+- **Recent activity is honest about missing sources**: "Recent activity is incomplete." then the reasons, and "No
+  recent activity" only when every source answered. A row says its outcome only when it is not Succeeded. A row with
+  somewhere to go is one target, like a figure cell.
+- **One loading form**: bars where the lines will be (`ui/overview/Placeholder.tsx`) for the health card, the lists
+  and the nodes, beside the figures' skeleton cells; no spinner on the first load.
+- **Nodes**: a node list that could not be read is a neutral notice ending "It is read again with the next refresh.";
+  a never-contacted cluster's next step ("Check the connection settings") is only on the health card.
+- **Metrics' current values** carry the Overview's names (Messages waiting, Messages added, Messages acknowledged,
+  Consumers); the chart titles stay.
