@@ -531,7 +531,7 @@ None that block. A later issue may add an MCP `cluster_overview` tool over the s
 - **ClusterHeader** hides its degraded and split-brain notices (and with them the credential action) on the Overview and Topology; Topology's summary carries the credential action itself.
 - **Metrics** keeps its movement line as the figure's `detail`, now beside the figure in `currentValues.tsx`; the figure's region is `Current values` (a region, no longer a group).
 - **Setup review** keeps the "not reviewed" and unreviewed-node sections as they were; the summary's notes are the server's notice, "Cluster-wide rules were not evaluated…" and the accepted-risk count.
-- **Node table columns** use the table's priorities `essential`, `high` and `low` (Name and State essential; Answered and Role high; Version low), not numbers.
+- **Node table columns** use the table's priorities `essential` and `high`, not numbers. The UI pass below replaced the column set: Name and State essential; Role and Version high; no Answered column.
 
 ## UI pass decisions
 
@@ -552,8 +552,9 @@ where they differ.
 - **The trend is a plain SVG path** (`ui/overview/sparkPaths.ts`), not `@mantine/charts`: same neutral stroke, a gap
   for a missing interval, and a dot for a sample with no neighbour, which the chart library dropped, leaving the
   degraded fixture's trend empty. It sits on the line under the figure, the window ("last hour") at its end.
-- **System figures that only matter when not zero** are dropped at zero (`QUIET_WHEN_ZERO`: Kafka's
-  `topicNamesOmitted`), on the Overview and in Topology. Zero problem counts stay.
+- **System figures that only matter when not zero** are left out by the system that reports them: Kafka's
+  topology omits `topicNamesOmitted` when every topic was named, so the Overview and Topology need no per-key rule.
+  Zero problem counts stay.
 - **ActivityList rows are one line**, in subgrid columns (time, kind, sentence, who, outcome) every row shares; the
   sentence ends in an ellipsis with a title when cut, and its link is a block one target tall (WCAG 2.5.8). Below
   30 rem the sentence and who did it take a second line. The contract's two-line sentence is gone.
