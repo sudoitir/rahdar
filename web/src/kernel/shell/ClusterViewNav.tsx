@@ -1,7 +1,7 @@
 import { useCan } from '../auth/useCan.ts';
 import { useFeatures } from '../features.ts';
 import { navGroups } from '../registry.ts';
-import { useClusterKinds } from './useClusterSystem.ts';
+import { useClusterKindsQuery } from './useClusterSystem.ts';
 import { NavGroup } from './NavGroup.tsx';
 import { NavItem } from './NavItem.tsx';
 import styles from './ClusterViewNav.module.css';
@@ -17,15 +17,16 @@ import { ICON } from '../../ui/icons.ts';
  * active route.
  */
 export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: string; collapsed: boolean }>) {
-  const cluster = useClusterKinds(clusterId);
+  const { data: cluster, isPending } = useClusterKindsQuery(clusterId);
   const groups = navGroups(useFeatures(), cluster?.features);
   // While grants are still loading the entries are offered: refusing before the answer arrives
   // would claim something that has not been checked.
   const { canAnywhere, loading } = useCan();
 
   // Until the cluster says which system it runs, nothing is listed: the views of every system, replaced a moment later by
-  // the ones this system has, would be a list that jumps. Entries that arrive move nothing already on screen.
-  if (!cluster) return <nav aria-label="Cluster views" aria-busy="true" className={styles.nav} />;
+  // the ones this system has, would be a list that jumps. Entries that arrive move nothing already on screen. A cluster
+  // that could not be read leaves the list empty and is not busy: the page says why, and nothing is still loading.
+  if (!cluster) return <nav aria-label="Cluster views" aria-busy={isPending || undefined} className={styles.nav} />;
 
   return (
     <nav aria-label="Cluster views" className={styles.nav}>

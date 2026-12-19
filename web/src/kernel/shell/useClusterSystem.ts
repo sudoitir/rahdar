@@ -13,13 +13,17 @@ type ClusterDetail = components['schemas']['ClusterDetail'];
 export function useClusterKinds(
   clusterId: string | undefined,
 ): Pick<ClusterDetail, 'system' | 'kinds' | 'features'> | undefined {
-  const { data } = useQuery({
+  return useClusterKindsQuery(clusterId).data;
+}
+
+/** The same read with its status, for a screen that must tell a cluster still loading from one that failed to. */
+export function useClusterKindsQuery(clusterId: string | undefined) {
+  return useQuery({
     queryKey: clusterKey(clusterId ?? ''),
     queryFn: () => request<ClusterDetail>(`/clusters/${clusterId}`),
     enabled: Boolean(clusterId),
     select: ({ system, kinds, features }) => ({ system, kinds, features }),
   });
-  return data;
 }
 
 /** The id of the system the cluster runs (`artemis`), which decides whether a system-only view is offered. */

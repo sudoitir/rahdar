@@ -254,6 +254,21 @@ const STUB = defineFeature({
   },
 });
 
+describe('a cluster that could not be read', () => {
+  it('leaves the list empty and is not busy: nothing is still loading', async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json({ status: 500, title: 'Error' }, { status: 500 })),
+    );
+    renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
+
+    const nav = screen.getByRole('navigation', { name: 'Cluster views' });
+    expect(nav).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(nav).not.toHaveAttribute('aria-busy'));
+    expect(within(nav).queryAllByRole('link')).toHaveLength(0);
+  });
+});
+
 describe('entering a cluster', () => {
   function mockEntry(detail: () => Response | Promise<Response>) {
     window.localStorage.clear();

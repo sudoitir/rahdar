@@ -90,6 +90,11 @@ export interface RouteSpec {
    */
   expectedStatus?: number[];
   /**
+   * Console errors the route provokes on purpose, by a part of their text: the error boundary's log of a failure the
+   * route injected. They are not findings; any other console error still is.
+   */
+  expectedConsoleErrors?: string[];
+  /**
    * Waits for what the route draws once its data has arrived (a diagram, a grid), before a default capture or a scene,
    * for a view whose content is drawn after the shell stops reporting that it is busy.
    */

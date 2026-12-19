@@ -372,6 +372,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     const expectedUrls = new Set(failed.filter(expected).map((r) => r.url));
     result.consoleErrors = consoleErrors
       .filter((e) => !expectedUrls.has(e.url) && !answered.has(e.url))
+      .filter((e) => !(route.expectedConsoleErrors ?? []).some((text) => e.text.includes(text)))
       .map((e) => e.text.slice(0, 300));
     result.foreignRequests = [...foreign];
 

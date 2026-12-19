@@ -108,7 +108,9 @@ const ESTATE_SWITCHER: Scene[] = [
     id: 'enter-cluster',
     act: async (page) => {
       await openSwitcher(page);
-      await page.getByRole('option').nth(1).click();
+      // The search has focus and the cursor is on "All clusters": one step down is the first cluster.
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
       await page.waitForTimeout(1200);
     },
   },
@@ -206,16 +208,19 @@ const CLUSTER_NOTICES: Scene[] = [
 /** The sidebar and the page's section list. */
 const SIDEBAR: Scene[] = [
   {
+    // The sidebar's own toggle is named for what it does ("Collapse sidebar", "Expand sidebar", or, where the window
+    // forces the rail, why it does nothing): it is pressed only when it would collapse the sidebar.
     id: 'rail',
     act: async (page) => {
-      await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+      const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
+      if (await collapse.isVisible()) await collapse.click();
       await page.waitForTimeout(300);
     },
   },
   {
     id: 'toggle-focused',
     act: async (page) => {
-      await page.getByRole('button', { name: /sidebar/ }).focus();
+      await page.getByRole('button', { name: /(collapse|expand) sidebar|sidebar stays collapsed/i }).focus();
       await page.waitForTimeout(200);
     },
   },
@@ -412,6 +417,8 @@ export const SHELL_ROUTES: RouteSpec[] = [
     id: 'route-error-api',
     path: '/clusters/:cluster/topology',
     expectedStatus: [500],
+    // The router logs what its error boundary caught, which is the failure the scene puts there on purpose.
+    expectedConsoleErrors: ['ApiError: The cluster could not be read'],
     stub: async (page) => {
       await page.route(CLUSTER_DETAIL, (route) =>
         route.request().method() === 'GET'
@@ -424,6 +431,7 @@ export const SHELL_ROUTES: RouteSpec[] = [
     area: 'shell',
     id: 'route-error-defect',
     path: '/clusters/:cluster/topology',
+    expectedConsoleErrors: ['TypeError'],
     stub: async (page) => {
       // A body the page cannot read: the view stops, which is a defect and not a failed request.
       await page.route(CLUSTER_DETAIL, (route) =>
