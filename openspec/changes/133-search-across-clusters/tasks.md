@@ -24,39 +24,39 @@ Its text names no consumer.
 
 - [ ] B.0 `pom.xml`: `openbroker.version` 0.22.0 (after A.2; while building, a local `-SNAPSHOT` in `~/.m2`). Verify:
   `./mvnw -q -DskipTests compile`
-- [ ] B.1 Grammar (design 3.1): `feature/sql/SqlQueryParser.java`, `QueryAst.java`, `feature/messages/ColumnCatalogue.java`,
+- [x] B.1 Grammar (design 3.1): `feature/sql/SqlQueryParser.java`, `QueryAst.java`, `feature/messages/ColumnCatalogue.java`,
   `feature/messages/MessageFilterParser.java`: boolean tree (OR, NOT, parentheses, BETWEEN, IS [NOT] NULL), `COUNT(*)` +
   `GROUP BY`, `regex('…')` in FROM, columns `cluster`, `system`, `timestamp_type`, `exchange`, `routing_key`;
   `Mark` with range, code and fixes; near-miss over columns, functions, clusters, subscriptions. Verify:
   `SqlQueryParserTest` and `SqlQueryParserRulesTest` (new cases: each construct, positions on multi-line text with
   tabs, every code in design 1.1, `GROUP_BY_REQUIRED` fix)
-- [ ] B.2 Pushdown and evaluation (3.2): `PredicateSplitter.java`, `SelectorRenderer.java`, `TargetPredicateEvaluator.java`
+- [x] B.2 Pushdown and evaluation (3.2): `PredicateSplitter.java`, `SelectorRenderer.java`, `TargetPredicateEvaluator.java`
   (three-valued logic). Verify: `SelectorRendererTest`, `TargetPredicateEvaluatorTest` (OR never pushed; NULL semantics)
-- [ ] B.3 Scope and security (5): new `feature/sql/QueryScopeResolver.java` (visible / readable / not readable,
+- [x] B.3 Scope and security (5): new `feature/sql/QueryScopeResolver.java` (visible / readable / not readable,
   `UNKNOWN_CLUSTER` identical for unseen and nonexistent), `SqlGovernance.java` (whole tree, GROUP BY, per cluster).
   Verify: new `QueryScopeResolverTest`, `SqlGovernanceTest` (OR existence oracle, NOT, BETWEEN, IS NULL, GROUP BY)
-- [ ] B.4 Bounded fan-out: new `kernel/core/BoundedFanOut.java` (virtual threads, semaphore, deadline, cancellation);
+- [x] B.4 Bounded fan-out: new `kernel/core/BoundedFanOut.java` (virtual threads, semaphore, deadline, cancellation);
   `feature/estate/EstateScope.java` uses it. Verify: new `BoundedFanOutTest` (concurrency never above the limit;
   cancel stops new work; deadline) and the existing `EstateScope` test class
-- [ ] B.5 Planner and budget (3, 4): `QueryPlanner.java`, `QueryPlan.java`, new `QueryBudget.java`; `PlanView` with
+- [x] B.5 Planner and budget (3, 4): `QueryPlanner.java`, `QueryPlan.java`, new `QueryBudget.java`; `PlanView` with
   `scope`, `time`, `clauses`, `tail`, `fixes`; over-budget fixes; unknown estimate never refuses. Verify:
   `QueryPlannerTest` (clause ranges; ALL/LIST/CUSTOM; over budget with fixes; unknown estimate allowed)
-- [ ] B.6 Coordinator (4): new `EstateQueryCoordinator.java`; `BrokerQueryExecutor.java` and `IndexQueryExecutor.java`
+- [x] B.6 Coordinator (4): new `EstateQueryCoordinator.java`; `BrokerQueryExecutor.java` and `IndexQueryExecutor.java`
   take a cluster and the shared budget; index path one `cluster_id = ANY(?)` statement; aggregates fold; histogram;
   per-cluster events; retry `only`; `after` cursor; per-cluster permits on `HeavyRequests` key `sql:cluster:<id>`
   (extend `kernel/core/HeavyRequests.java` with a keyed permit if it has none). Verify: new
   `EstateQueryCoordinatorTest` (one cluster failing keeps others' rows and reads PARTIAL; budget shared; at most 4 at
   once; busy cluster NOT_SEARCHED/BUSY; stop issues no further read; permits released on completion, error, timeout),
   `BrokerQueryExecutorTest`, `IndexQueryExecutorTest`
-- [ ] B.7 Per-system reads (7): Kafka time seek and `timestamp_type` (`LogTargets.java`), RabbitMQ exchange and routing
+- [x] B.7 Per-system reads (7): Kafka time seek and `timestamp_type` (`LogTargets.java`), RabbitMQ exchange and routing
   key into `RowView.ext`, RabbitMQ refusal per queue kind with its fix (`LogTargets.java:101-107` replaced),
   Classic `BROWSE_WINDOW` with the page size. Verify: `LogQueryTest`, `KafkaSqlRealBrokerTest` (a 15-minute window
   examines only records after the seek), `RabbitMqSqlRealBrokerTest` (routing key column; classic queue refused by
   name), new `system/activemq/ActiveMqSqlRealBrokerTest` (selector pushdown; a queue of 600 messages reports the
   browse window of 400 with the capture fix)
-- [ ] B.8 Tail (4): `SqlTailPoller.java`: scope rule, rate cap, lifetime, permission re-check per poll. Verify:
+- [x] B.8 Tail (4): `SqlTailPoller.java`: scope rule, rate cap, lifetime, permission re-check per poll. Verify:
   `SqlTailPollerTest` (wide tail refused with the fix; revoked cluster drops out; held count)
-- [ ] B.9 API (1): `feature/sql/web/SqlController.java` (`/sql/plan`, `/sql/query`, `/sql/queries/{id}/stop`,
+- [x] B.9 API (1): `feature/sql/web/SqlController.java` (`/sql/plan`, `/sql/query`, `/sql/queries/{id}/stop`,
   `/sql/verify`, `/sql/catalogue`, `/sql/fields`), `SqlStreamController.java` (`/sql/stream`, events of 1.4),
   `SqlViews.java`, `SqlViewMapper.java`, `SqlProblemAdvice.java`, `SqlProblems.java` (`sql-tail-too-wide`,
   `sql-busy`, `sql-saved-name-taken`; `docs/problems.json` regenerated by `ProblemCatalogueTest`),
@@ -64,30 +64,30 @@ Its text names no consumer.
   Artemis, ActiveMQ and RabbitMQ), audit parent and child (5). Verify: new `SqlControllerTest` (WebMvc: each
   endpoint; query text never in a URL; a crafted request naming an unreadable cluster reports it NOT_SEARCHED and
   reads nothing; an unseen name gives the generic error), `ProblemCatalogueTest`, `SqlModuleTest`
-- [ ] B.10 Completion samples (5): new `feature/sql/FieldSampler.java` (bounded cache of raw values, governance per
+- [x] B.10 Completion samples (5): new `feature/sql/FieldSampler.java` (bounded cache of raw values, governance per
   request, one audit per sample read). Verify: new `FieldSamplerTest` (masked for a caller without clear access after
   another caller sampled in clear; access re-checked; eviction at the bound)
-- [ ] B.11 Saved queries (1.5, 8): `changes/0002-saved-query.sql` (included from `feature/sql/changelog.xml`), new
+- [x] B.11 Saved queries (1.5, 8): `changes/0002-saved-query.sql` (included from `feature/sql/changelog.xml`), new
   `SavedQuery` entity, repository, `SavedQueryService`, `SavedQueryController`; hidden-cluster rewrite; owner checks;
   `max-saved-per-user`. Verify: new `SavedQueryServiceTest` (non-owner 403; shared query run under the runner's
   permissions; hidden cluster counted, never named), `ChangesetLintTest`, `SchemaLintTest`
-- [ ] B.12 History (1.5, 8): `changes/0003-query-history.sql`, `PartitionSpec` bean, entity, repository, write on
+- [x] B.12 History (1.5, 8): `changes/0003-query-history.sql`, `PartitionSpec` bean, entity, repository, write on
   every `done`, `ScheduledJob` `sql-history-retention`, delete one and all. Verify: new `QueryHistoryTest` (own
   entries only; retention drops partitions older than 30 days; cascade on user delete), `ChangesetLintTest`
-- [ ] B.13 Properties (4): `SqlProperties.java` new fields with defaults and Javadoc; `additional-spring-configuration-metadata.json`
+- [x] B.13 Properties (4): `SqlProperties.java` new fields with defaults and Javadoc; `additional-spring-configuration-metadata.json`
   descriptions for every `rahdar.sql.*`. Verify: new `SqlPropertiesTest` (defaults; tail interval floor kept)
-- [ ] B.14 Capture neutral (6): `CaptureReconciler.java`, `CaptureCoverage.java`, `CaptureLoss.java`,
+- [x] B.14 Capture neutral (6): `CaptureReconciler.java`, `CaptureCoverage.java`, `CaptureLoss.java`,
   `CaptureConsumer.java`, `MessageIndexService.java` lose Artemis assumptions; `changes/0004-capture-read-offset.sql`.
   Verify: `CaptureReconcilerTest`, `CaptureConsumerTest`, `CaptureLossTest`, `ChangesetLintTest`
-- [ ] B.15 RabbitMQ capture (6.1): new `system/rabbitmq/RabbitMqTaps.java` (stream, bindings mirror the queue's,
+- [x] B.15 RabbitMQ capture (6.1): new `system/rabbitmq/RabbitMqTaps.java` (stream, bindings mirror the queue's,
   permission refusal, offset reader, gap loss, `DEFAULT_EXCHANGE` coverage). Verify: new `RabbitMqTapsTest` and new
   `RabbitMqCaptureRealBrokerTest` (arm on a quorum queue bound to a topic exchange; publish via the exchange is
   captured and found by search; a default-exchange publish is not and coverage says so; a new binding is followed)
-- [ ] B.16 Classic capture (6.2): new `system/activemq/ActiveMqTaps.java` (mirror precondition, consumer queue, flow
+- [x] B.16 Classic capture (6.2): new `system/activemq/ActiveMqTaps.java` (mirror precondition, consumer queue, flow
   control refusal, depth bound, snippet). Verify: new `ActiveMqTapsTest` and new `ActiveMqCaptureRealBrokerTest` (a
   broker with `useMirroredQueues` and the policy entry: captured messages consumed by the app are found by search; a
   broker without mirroring is refused with the snippet)
-- [ ] B.17 Remove the cluster SQL route's backend leftovers and every `/clusters/{clusterId}/sql/{plan,query,stream,verify}`
+- [x] B.17 Remove the cluster SQL route's backend leftovers and every `/clusters/{clusterId}/sql/{plan,query,stream,verify}`
   reference (`rg -n "clusters/\{clusterId\}/sql/(plan|query|stream|verify)" src` is empty). Verify: `ModularityTest`,
   `BoundaryRulesTest`
 
@@ -142,7 +142,7 @@ Its text names no consumer.
 
 ## D. QA stack
 
-- [ ] D.1 `deploy/compose/dev/compose.isolated.yaml`: an `activemq` service (the ActiveMQ Classic image and version the
+- [x] D.1 `deploy/compose/dev/compose.isolated.yaml`: an `activemq` service (the ActiveMQ Classic image and version the
   driver's tests use), `useMirroredQueues="true"` and the policy entry of design 6.2 in a mounted `activemq.xml` under
   `deploy/compose/dev/activemq/`, Jolokia enabled, no published port beyond the QA project's; the QA seed registers it
   as a cluster. Verify: `just qa-up` then the cluster shows Healthy in the estate, then `just qa-down`
@@ -156,13 +156,13 @@ Its text names no consumer.
 
 ## F. Docs
 
-- [ ] F.1 `site/src/guide/sql-console.md` becomes `site/src/guide/message-search.md` (the page, the scope, the grammar
+- [x] F.1 `site/src/guide/sql-console.md` becomes `site/src/guide/message-search.md` (the page, the scope, the grammar
   per system, cost and budget, saved queries and history, capture per system with its snippet), with the old path
   redirected in the site config; `site/src/guide/keyboard.md` (`g w`), `configuration.md` (`rahdar.sql.*`),
   `teams-and-permissions.md` (message:read gates the page), `activemq.md` and the RabbitMQ guide (capture); the
   `zh` and `fa` pages that link to the old path get the new link. `docs/architecture.md` and `docs/sizing.md` name
   Message search. Verify: `cd site && npm run build`
-- [ ] F.2 ADR-0272 and the status lines on ADR-0058 and ADR-0086, README row (written with this change). Verify:
+- [x] F.2 ADR-0272 and the status lines on ADR-0058 and ADR-0086, README row (written with this change). Verify:
   `git diff --stat docs/adr` shows only 0058, 0086, 0272 and README
 
 ## G. Capture and review loop

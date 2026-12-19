@@ -661,9 +661,12 @@ shape; the preview lists each system's objects (`NodeOutcomeSummary`, one row pe
 </destinationInterceptors>
 <!-- The holding queues never block producers, and only Rahdar reads them. -->
 <destinationPolicy><policyMap><policyEntries>
-  <policyEntry queue="Consumer.rahdar-*.VirtualTopic.Mirror.>" producerFlowControl="false" memoryLimit="64mb"/>
+  <!-- A wildcard matches a whole name segment (measured on 6.4.0: "Consumer.rahdar-*" never matched), so this covers
+       every virtual topic consumer queue on the mirror. -->
+  <policyEntry queue="Consumer.*.VirtualTopic.Mirror.>" producerFlowControl="false" memoryLimit="64mb"/>
 </policyEntries></policyMap></destinationPolicy>
-<authorizationEntry queue="Consumer.rahdar-*.VirtualTopic.Mirror.>" read="<rahdar-role>" write="admins" admin="<rahdar-role>"/>
+<!-- one entry per holding queue, named exactly -->
+<authorizationEntry queue="Consumer.rahdar-<instance>-<subscription>.VirtualTopic.Mirror.<queue>" read="<rahdar-role>" write="admins" admin="<rahdar-role>"/>
 ```
 
 - **Holding object**: queue `Consumer.rahdar-<tap>.VirtualTopic.Mirror.<queue>` (`Operation.Create`). After creating

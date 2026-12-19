@@ -20,10 +20,12 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds.Bounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -51,6 +54,9 @@ public class LogTargets {
     private final BrokerMessages messages;
     private final SystemExtensions extensions;
 
+    /** What to do about a queue that cannot be read. */
+    static final String NOT_BROWSABLE_FIX = "Use a stream, or turn on capture.";
+
     /** One log a query can read: its id, its name, and the offsets it holds when they could be read. */
     public record Log(ResourceId id, String name, Long messageCount) {}
 
@@ -65,7 +71,8 @@ public class LogTargets {
      * @throws ConflictException when the cluster is read as one
      */
     public void requireIndexable(UUID clusterId) {
-        if (applies(clusterId)) {
+        if (applies(clusterId)
+                && extensions.forCluster(clusterId, MessageTaps.class).isEmpty()) {
             String system = kinds.systemName(clusterId);
             throw new ConflictException(
                     BrokerProblems.UNSUPPORTED_ON_SYSTEM,
@@ -98,26 +105,41 @@ public class LogTargets {
         List<Resource> readable = matched.stream()
                 .filter(r -> !streams || logKinds.contains(r.id().kind()))
                 .toList();
-        List<String> refused = matched.stream()
-                .filter(r -> !readable.contains(r))
-                .map(r -> r.id().name())
-                .toList();
+        List<Resource> refused =
+                matched.stream().filter(r -> !readable.contains(r)).toList();
         if (!refused.isEmpty()) {
-            String reason = kinds.systemName(clusterId)
-                    + " can browse only streams; classic and quorum queues can only be consumed, which would take"
-                    + " the messages.";
             if (readable.isEmpty()) {
                 throw new ConflictException(
-                        SqlProblems.NOT_BROWSABLE, reason + " Not read: " + String.join(", ", refused) + ".");
+                        SqlProblems.NOT_BROWSABLE,
+                        refused.stream().map(r -> refusal(clusterId, r)).collect(Collectors.joining(" "))
+                                + " "
+                                + NOT_BROWSABLE_FIX);
             }
-            notices.add(
-                    new Notice(Notice.Kind.NOT_BROWSABLE, reason + " Skipped: " + String.join(", ", refused) + "."));
+            refused.forEach(
+                    r -> notices.add(new Notice(Notice.Kind.NOT_BROWSABLE, r.id().name(), refusal(clusterId, r))));
         }
         List<Log> logs = new ArrayList<>();
         for (Resource r : readable) {
             logs.add(new Log(r.id(), r.id().name(), count(clusterId, r.id())));
         }
         return logs;
+    }
+
+    /** What a refused queue is, and why a search does not read it. */
+    private String refusal(UUID clusterId, Resource queue) {
+        return queue.id().name() + " is a " + queueKind(queue.id().kind()) + " queue; "
+                + kinds.systemName(clusterId)
+                + " can read only streams without taking messages.";
+    }
+
+    /** {@code rabbitmq.classic_queue} reads as "classic". */
+    private static String queueKind(KindId kind) {
+        String value = kind.value();
+        String name = value.substring(value.lastIndexOf('.') + 1);
+        return name.replace("-queue", "")
+                .replace("_queue", "")
+                .replace('_', ' ')
+                .replace('-', ' ');
     }
 
     /** The partitions of a log with their bounds, by number. */
@@ -135,6 +157,11 @@ public class LogTargets {
         Position at =
                 new Position.AtOffsets(Map.of(Shard.partition(PartitionId.of(String.valueOf(partition))), offset));
         return messages.browseLog(clusterId, log, partition, at, size, null);
+    }
+
+    /** The first page of a partition from the first record at or after a time, unfiltered. */
+    public LogPage pageAtTime(UUID clusterId, ResourceId log, int partition, Instant time, int size) {
+        return messages.browseLog(clusterId, log, partition, new Position.AtTime(time), size, null);
     }
 
     private Long count(UUID clusterId, ResourceId log) {

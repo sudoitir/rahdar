@@ -18,10 +18,12 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -84,7 +86,12 @@ class CaptureReconcilerTest {
         when(subscriptions.findByEnabledTrue()).thenReturn(List.of(subscription));
         QueryPlan plan = plan();
         when(planner.plan(any(), any())).thenReturn(plan);
-        CaptureAddresses addresses = new CaptureAddresses(planner, new SqlQueryParser());
+        CaptureAddresses addresses = new CaptureAddresses(
+                planner,
+                new SqlQueryParser(),
+                mock(QueueSnapshots.class),
+                mock(LogTargets.class),
+                mock(SystemExtensions.class));
         when(audit.begin(any(), anyString(), anyString(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(auditEvent);
         when(captureNodes.findBySubscriptionIdAndNodeId(any(), any())).thenReturn(Optional.empty());
@@ -145,6 +152,25 @@ class CaptureReconcilerTest {
         verify(tap, never()).install(any(), any(), any(), any());
         verify(tap, never()).remove(any(), any(), any(), any());
         verify(consumers, never()).start(any());
+    }
+
+    @Test
+    void aHoldingQueueRemovedForOverflowStopsItsDrainAndReadsDegraded() {
+        when(tap.installedNames(any(), any(), eq(INSTANCE))).thenReturn(List.of(WANTED));
+        when(consumers.isDraining(NODE, WANTED)).thenReturn(true);
+        when(consumers.drainingOn(NODE)).thenReturn(Set.of(WANTED));
+        doAnswer(invocation -> {
+                    throw new io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapOverflow("removed");
+                })
+                .when(tap)
+                .follow(any(), any(), eq(INSTANCE), any());
+
+        reconciler.reconcile();
+
+        verify(consumers).stop(NODE, WANTED);
+        verify(captureNodes)
+                .save(Mockito.argThat(row ->
+                        row.getCaptureState() == CaptureState.DEGRADED && "removed".equals(row.getCaptureDetail())));
     }
 
     @Test

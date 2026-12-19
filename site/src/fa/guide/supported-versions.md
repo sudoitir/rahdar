@@ -15,7 +15,7 @@ Rahdar سه سیستم broker را مدیریت می‌کند. هر کدام ب�
 | قابلیت | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
 | --- | --- | --- | --- | --- |
 | مرور پیام‌ها | topicها | فقط streamها | صف‌ها | صف‌ها، به صورت پنجره |
-| SQL Console | topicها | فقط streamها | صف‌ها، با شاخص پیام اختیاری | خیر |
+| Message search | topicها | فقط streamها | صف‌ها، با شاخص پیام اختیاری | خیر |
 | ضبط پیام (Message capture) | خیر | خیر | بله | خیر |
 | انتقال پیام (Message transfer) | خیر | خیر | بله | بله، از Classic |
 | پیکربندی broker | خیر | خیر | بله | خیر |

@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.messages.FilterAst.Literal;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Operator;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.Truth;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import java.time.Instant;
 import java.util.List;
@@ -120,9 +121,92 @@ class TargetPredicateEvaluatorTest {
         assertThat(matches(new Predicate.Or(List.of(no, yes)))).isTrue();
         assertThat(matches(new Predicate.Or(List.of(no, no)))).isFalse();
         assertThat(matches(new Predicate.Not(no))).isTrue();
-        assertThat(matches(new Predicate.Between(
-                        col(Column.SUBSCRIPTION), new Literal.Str("a"), new Literal.Str("b"), false)))
-                .isTrue();
         assertThat(matches(new Predicate.Match("foo"))).isTrue();
+    }
+
+    @Test
+    void betweenComparesTheNameAndAMissingBoundExcludesNothing() {
+        var names = new Literal.Str("A");
+        var upTo = new Literal.Str("P");
+
+        assertThat(matches(new Predicate.Between(col(Column.SUBSCRIPTION), names, upTo, false)))
+                .isTrue();
+        assertThat(matches(new Predicate.Between(col(Column.SUBSCRIPTION), upTo, new Literal.Str("Z"), false)))
+                .isFalse();
+        assertThat(matches(new Predicate.Between(col(Column.SUBSCRIPTION), upTo, new Literal.Str("Z"), true)))
+                .isTrue();
+        assertThat(matches(new Predicate.Between(col(Column.SUBSCRIPTION), new Literal.Num(1, true), upTo, false)))
+                .isTrue();
+    }
+
+    private static final Predicate NOT_A_TARGET_TERM =
+            new Predicate.Compare(col(Column.PRIORITY), Operator.GT, new Literal.Num(4, true));
+
+    @Test
+    void aNegationDoesNotTurnCannotTellIntoNo() {
+        // priority is not something a target has: the answer is unknown, and NOT unknown is unknown
+        assertThat(matches(new Predicate.Not(NOT_A_TARGET_TERM))).isTrue();
+        assertThat(matches(new Predicate.Not(new Predicate.Or(List.of(NOT_A_TARGET_TERM, NOT_A_TARGET_TERM)))))
+                .isTrue();
+    }
+
+    @Test
+    void unknownLosesToTheKnownThroughAndOrOr() {
+        var no = new Predicate.Compare(col(Column.SUBSCRIPTION), Operator.EQ, new Literal.Str("X"));
+        var yes = new Predicate.Compare(col(Column.SUBSCRIPTION), Operator.EQ, new Literal.Str("ORDERS"));
+
+        // false AND unknown is false: the target is excluded
+        assertThat(matches(new Predicate.And(List.of(no, NOT_A_TARGET_TERM)))).isFalse();
+        // true OR unknown is true; false OR unknown is unknown, which keeps the target
+        assertThat(matches(new Predicate.Or(List.of(yes, NOT_A_TARGET_TERM)))).isTrue();
+        assertThat(matches(new Predicate.Or(List.of(no, NOT_A_TARGET_TERM)))).isTrue();
+        // NOT (false OR unknown) is unknown: kept; NOT (true OR unknown) is false: excluded
+        assertThat(matches(new Predicate.Not(new Predicate.Or(List.of(no, NOT_A_TARGET_TERM)))))
+                .isTrue();
+        assertThat(matches(new Predicate.Not(new Predicate.Or(List.of(yes, NOT_A_TARGET_TERM)))))
+                .isFalse();
+    }
+
+    @Test
+    void clusterAndSystemReadTheClusterWhenItIsKnown() {
+        var inA = new Predicate.Compare(col(Column.CLUSTER), Operator.EQ, new Literal.Str("alpha"));
+        var kafka = new Predicate.In(col(Column.SYSTEM), List.of(new Literal.Str("kafka")), false);
+
+        assertThat(TargetPredicateEvaluator.matches(inA, TARGET, "alpha", "artemis"))
+                .isTrue();
+        assertThat(TargetPredicateEvaluator.matches(inA, TARGET, "beta", "artemis"))
+                .isFalse();
+        assertThat(TargetPredicateEvaluator.matches(new Predicate.Not(inA), TARGET, "beta", "artemis"))
+                .isTrue();
+        assertThat(TargetPredicateEvaluator.matches(new Predicate.Or(List.of(inA, kafka)), TARGET, "beta", "kafka"))
+                .isTrue();
+        assertThat(TargetPredicateEvaluator.matches(new Predicate.Or(List.of(inA, kafka)), TARGET, "beta", "rabbitmq"))
+                .isFalse();
+    }
+
+    @Test
+    void aClusterNobodyToldTheEvaluatorAboutExcludesNothing() {
+        var inA = new Predicate.Compare(col(Column.CLUSTER), Operator.EQ, new Literal.Str("alpha"));
+
+        assertThat(matches(inA)).isTrue();
+        assertThat(matches(new Predicate.Not(inA))).isTrue();
+        assertThat(matches(new Predicate.IsNull(col(Column.CLUSTER), false))).isTrue();
+    }
+
+    @Test
+    void theClusterSetIsChosenByEvaluatingTheWholeTreeOverEachCluster() {
+        var a = new Predicate.Compare(col(Column.CLUSTER), Operator.EQ, new Literal.Str("alpha"));
+        var notKafka =
+                new Predicate.Not(new Predicate.Compare(col(Column.SYSTEM), Operator.EQ, new Literal.Str("kafka")));
+        Predicate tree = new Predicate.Or(List.of(a, notKafka));
+
+        assertThat(TargetPredicateEvaluator.evaluateCluster(tree, "alpha", "kafka"))
+                .isEqualTo(Truth.TRUE);
+        assertThat(TargetPredicateEvaluator.evaluateCluster(tree, "beta", "kafka"))
+                .isEqualTo(Truth.FALSE);
+        assertThat(TargetPredicateEvaluator.evaluateCluster(tree, "beta", "artemis"))
+                .isEqualTo(Truth.TRUE);
+        assertThat(TargetPredicateEvaluator.evaluateCluster(NOT_A_TARGET_TERM, "beta", "artemis"))
+                .isEqualTo(Truth.UNKNOWN);
     }
 }

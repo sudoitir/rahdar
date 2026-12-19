@@ -42,7 +42,7 @@ class MessageIndexCoverageTest {
         subscriptions = mock(MessageIndexSubscriptionRepository.class);
         captureNodes = mock(MessageCaptureNodeRepository.class);
         snapshots = mock(QueueSnapshots.class);
-        coverage = new MessageIndexCoverage(subscriptions, captureNodes, snapshots);
+        coverage = new MessageIndexCoverage(subscriptions, captureNodes, snapshots, mock(CaptureTap.class));
     }
 
     private MessageIndexSubscriptionEntity subscription(String pattern, Instant captureFrom, int retentionDays) {

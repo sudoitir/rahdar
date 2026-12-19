@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
 import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
 import io.github.sudoitir.rahdar.platform.governance.ContentSealer;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -27,6 +28,7 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -149,6 +151,219 @@ public class IndexQueryExecutor {
             sink.nodeFinished(outcome);
         }
         return new QueryResult(List.copyOf(rows), List.copyOf(outcomes), List.copyOf(bounds), plan.notices());
+    }
+
+    // ---- several clusters in one statement ------------------------------
+
+    /** One cluster of a search across clusters: the plan that names its targets, and how the query names it. */
+    public record ClusterQuery(UUID clusterId, String name, String system, QueryPlan plan) {}
+
+    /** Where a row of the index lands, with the cluster it belongs to. */
+    public interface ClusterRowSink {
+        void row(UUID clusterId, Row row);
+    }
+
+    /**
+     * What the index answered.
+     *
+     * @param outcomes per cluster, one outcome per target
+     * @param bounds the bounds the read reached
+     */
+    public record IndexAnswer(Map<UUID, List<NodeOutcome>> outcomes, List<Bound> bounds) {}
+
+    /** A list of ids bound as one {@code uuid[]}. */
+    private record UuidArray(List<UUID> ids) {}
+
+    /** The target pairs bound as two arrays and joined as {@code unnest(?, ?)}. */
+    private record TextArray(List<String> values) {}
+
+    /**
+     * Reads the index for every given cluster in one statement, {@code cluster_id = ANY(?)}, with the clusters' ids
+     * taken from the readable set the caller resolved and nothing else. Each cluster is limited to its own targets by
+     * pairing the cluster with its subscriptions, so a name that is a target on one cluster is not read on another
+     * where it is not. Rows draw on the shared budget.
+     */
+    @Transactional(readOnly = true)
+    public IndexAnswer executeAcross(
+            List<ClusterQuery> clusters, QueryAst ast, ClusterRowSink sink, QueryBudget budget) {
+        if (clusters.isEmpty()) {
+            return new IndexAnswer(Map.of(), List.of());
+        }
+        Map<UUID, ClusterQuery> byId = new LinkedHashMap<>();
+        clusters.forEach(c -> byId.put(c.clusterId(), c));
+        List<UUID> pairClusters = new ArrayList<>();
+        List<String> pairQueues = new ArrayList<>();
+        for (ClusterQuery cluster : clusters) {
+            for (String queue : cluster.plan().targets().stream()
+                    .map(Target::subscription)
+                    .distinct()
+                    .toList()) {
+                pairClusters.add(cluster.clusterId());
+                pairQueues.add(queue);
+            }
+        }
+        List<Object> binds = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
+                SELECT observed_at, last_seen_at, message_id, timestamp_ms, expiration_ms, size_bytes,
+                       priority, message_type, subscription, destination, node_name, correlation_id, group_id,
+                       user_id, reply_to, jms_type, body, props, cluster_id, node_id, durable,
+                       origin, orig_destination, source_message_id, body_truncated, body_base64, body_compression, sealed
+                  FROM message_index
+                 WHERE cluster_id = ANY(?)
+                """);
+        binds.add(new UuidArray(List.copyOf(byId.keySet())));
+        sql.append(" AND (cluster_id, subscription) IN (SELECT c, s FROM unnest(?, ?) AS t(c, s))");
+        binds.add(new UuidArray(pairClusters));
+        binds.add(new TextArray(pairQueues));
+        appendWhere(sql, binds, ast, byId.values());
+        Sql order = orderBy(ast.orderBy(), matchTerms(ast.where()));
+        sql.append(order.text());
+        binds.addAll(order.binds());
+        long room = Math.max(0, budget.maxRows() - budget.rows());
+        sql.append(" LIMIT ?");
+        binds.add(room + 1);
+
+        jdbc.execute(StatementTimeout.setLocal(budget.timeLeft()));
+        Map<UUID, Boolean> clear = new HashMap<>();
+        for (ClusterQuery cluster : clusters) {
+            clear.put(cluster.clusterId(), governance.clearAccess(cluster.clusterId(), ast.subscriptionPattern()));
+        }
+        List<Bound> bounds = new ArrayList<>();
+        Map<UUID, Map<String, Long>> matched = new HashMap<>();
+        List<Row> rows = new ArrayList<>();
+        List<UUID> owners = new ArrayList<>();
+        jdbc.query(creator(sql.toString(), binds), (rs, n) -> {
+            UUID cluster = rs.getObject("cluster_id", UUID.class);
+            owners.add(cluster);
+            rows.add(toRow(rs, cluster, clear.getOrDefault(cluster, false)));
+            return null;
+        });
+        for (int i = 0; i < rows.size(); i++) {
+            if (!budget.takeRow()) {
+                bounds.add(new Bound(Bound.Kind.ROW_LIMIT, budget.maxRows()));
+                break;
+            }
+            Row row = rows.get(i);
+            matched.computeIfAbsent(owners.get(i), k -> new HashMap<>()).merge(row.subscription(), 1L, Long::sum);
+            sink.row(owners.get(i), row);
+        }
+        Map<UUID, List<NodeOutcome>> outcomes = new LinkedHashMap<>();
+        for (ClusterQuery cluster : clusters) {
+            List<NodeOutcome> list = new ArrayList<>();
+            for (Target target : cluster.plan().targets()) {
+                long count =
+                        matched.getOrDefault(cluster.clusterId(), Map.of()).getOrDefault(target.subscription(), 0L);
+                list.add(new NodeOutcome(
+                        target.nodeId(),
+                        target.nodeName(),
+                        target.subscription(),
+                        NodeOutcome.Status.ANSWERED,
+                        count,
+                        count,
+                        null));
+            }
+            outcomes.put(cluster.clusterId(), list);
+        }
+        return new IndexAnswer(outcomes, bounds);
+    }
+
+    /**
+     * Counts what the query matched per group, over every given cluster, in one {@code GROUP BY} statement. Cluster
+     * and system are not columns of the index: they are read from the row's cluster, so a group keyed by them is
+     * resolved here and the statement groups by the rest and by the cluster.
+     *
+     * @return per cluster, the count of each group; a key is the value of each {@code GROUP BY} term in order, null for
+     *     a missing value
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Map<List<Object>, Long>> countAcross(
+            List<ClusterQuery> clusters, QueryAst ast, QueryBudget budget, int maxGroups) {
+        if (clusters.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, ClusterQuery> byId = new LinkedHashMap<>();
+        clusters.forEach(c -> byId.put(c.clusterId(), c));
+        List<UUID> pairClusters = new ArrayList<>();
+        List<String> pairQueues = new ArrayList<>();
+        for (ClusterQuery cluster : clusters) {
+            for (String queue : cluster.plan().targets().stream()
+                    .map(Target::subscription)
+                    .distinct()
+                    .toList()) {
+                pairClusters.add(cluster.clusterId());
+                pairQueues.add(queue);
+            }
+        }
+        List<Term> sqlTerms =
+                ast.groupBy().stream().filter(t -> !clusterLevel(t)).toList();
+        List<Object> binds = new ArrayList<>();
+        StringBuilder select = new StringBuilder("SELECT cluster_id");
+        StringBuilder groupBy = new StringBuilder("1");
+        int position = 1;
+        for (Term term : sqlTerms) {
+            Sql compiled = term(term);
+            select.append(", (").append(compiled.text()).append(")::text");
+            binds.addAll(compiled.binds());
+            groupBy.append(", ").append(++position);
+        }
+        select.append(", count(*) AS n FROM message_index WHERE cluster_id = ANY(?)");
+        binds.add(new UuidArray(List.copyOf(byId.keySet())));
+        select.append(" AND (cluster_id, subscription) IN (SELECT c, s FROM unnest(?, ?) AS t(c, s))");
+        binds.add(new UuidArray(pairClusters));
+        binds.add(new TextArray(pairQueues));
+        StringBuilder sql = new StringBuilder(select);
+        appendWhere(sql, binds, ast, byId.values());
+        sql.append(" GROUP BY ").append(groupBy).append(" LIMIT ?");
+        binds.add((long) maxGroups * Math.max(1, clusters.size()) + 1);
+
+        jdbc.execute(StatementTimeout.setLocal(budget.timeLeft()));
+        Map<UUID, Map<List<Object>, Long>> counts = new LinkedHashMap<>();
+        jdbc.query(creator(sql.toString(), binds), (rs, n) -> {
+            UUID cluster = rs.getObject("cluster_id", UUID.class);
+            ClusterQuery query = byId.get(cluster);
+            List<Object> key = new ArrayList<>();
+            int column = 2;
+            for (Term term : ast.groupBy()) {
+                key.add(clusterLevel(term) ? clusterValue(term, query) : rs.getString(column++));
+            }
+            counts.computeIfAbsent(cluster, k -> new LinkedHashMap<>()).merge(key, rs.getLong("n"), Long::sum);
+            return null;
+        });
+        return counts;
+    }
+
+    private static boolean clusterLevel(Term term) {
+        return term instanceof Term.ColumnTerm(var column) && ColumnCatalogue.isClusterLevel(column);
+    }
+
+    private static Object clusterValue(Term term, ClusterQuery cluster) {
+        return ((Term.ColumnTerm) term).column() == Column.CLUSTER ? cluster.name() : cluster.system();
+    }
+
+    private void appendWhere(
+            StringBuilder sql, List<Object> binds, QueryAst ast, java.util.Collection<ClusterQuery> clusters) {
+        if (ast.where() == null) {
+            return;
+        }
+        Sql where = predicate(ClusterPredicates.rewrite(ast.where(), clusters));
+        sql.append(" AND (").append(where.text()).append(')');
+        binds.addAll(where.binds());
+    }
+
+    private static PreparedStatementCreator creator(String sql, List<Object> binds) {
+        return con -> {
+            PreparedStatement ps = con.prepareStatement(sql);
+            int i = 1;
+            for (Object bind : binds) {
+                switch (bind) {
+                    case UuidArray(var ids) -> ps.setArray(i, con.createArrayOf("uuid", ids.toArray()));
+                    case TextArray(var values) -> ps.setArray(i, con.createArrayOf("text", values.toArray()));
+                    default -> ps.setObject(i, bind);
+                }
+                i++;
+            }
+            return ps;
+        };
     }
 
     // ---- predicate compilation -----------------------------------------
@@ -287,6 +502,14 @@ public class IndexQueryExecutor {
             case SOURCE_MESSAGE_ID -> "source_message_id";
             // The parser refuses these in a console query: they belong to a log's browse and follow.
             case KEY, PARTITION, OFFSET -> throw new IllegalStateException(column.sqlName() + " is not indexed");
+            // A cluster predicate becomes a list of cluster ids before it reaches here; the system one is resolved the
+            // same way.
+            case CLUSTER -> "cluster_id::text";
+            case SYSTEM -> throw new IllegalStateException(column.sqlName() + " is resolved by the planner");
+            case TIMESTAMP_TYPE, EXCHANGE, ROUTING_KEY ->
+                throw new SqlSyntaxException(
+                        "'" + column.sqlName() + "' is a column of one system's messages; the index does not hold it.",
+                        column.sqlName());
         };
     }
 

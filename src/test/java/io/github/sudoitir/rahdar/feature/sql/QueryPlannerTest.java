@@ -80,12 +80,30 @@ class QueryPlannerTest {
                 properties,
                 coverage,
                 mock(LogTargets.class),
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private SqlProperties defaults() {
         return new SqlProperties(
-                50, 50_000L, 2_000, 250_000L, Duration.ofSeconds(30), 2, Duration.ofSeconds(5), Duration.ofSeconds(1));
+                50,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60));
     }
 
     private QueryPlan plan(String sql) {
@@ -255,7 +273,24 @@ class QueryPlannerTest {
         }
         given(List.of(a), many);
         planner = newPlanner(new SqlProperties(
-                3, 50_000L, 2_000, 250_000L, Duration.ofSeconds(30), 2, Duration.ofSeconds(5), Duration.ofSeconds(1)));
+                3,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60)));
 
         assertThat(plan("SELECT * FROM \"Q.#\"").targets()).hasSize(3);
     }
@@ -419,7 +454,17 @@ class QueryPlannerTest {
                 Duration.ofSeconds(30),
                 2,
                 Duration.ofSeconds(5),
-                Duration.ofSeconds(1));
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60));
     }
 
     @Test
@@ -621,7 +666,24 @@ class QueryPlannerTest {
         }
         given(List.of(a), many);
         planner = newPlanner(new SqlProperties(
-                2, 50_000L, 2_000, 250_000L, Duration.ofSeconds(30), 2, Duration.ofSeconds(5), Duration.ofSeconds(1)));
+                2,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60)));
 
         QueryPlan plan = plan("SELECT * FROM \"Q.#\"");
 
@@ -708,7 +770,16 @@ class QueryPlannerTest {
     @Test
     void theInjectablePlannerUsesTheSystemClock() {
         QueryPlanner injected = new QueryPlanner(
-                snapshots, locator, nodes, splitter, renderer, clocks, defaults(), coverage, mock(LogTargets.class));
+                snapshots,
+                locator,
+                nodes,
+                splitter,
+                renderer,
+                clocks,
+                defaults(),
+                coverage,
+                mock(LogTargets.class),
+                mock(BrowseWindows.class));
         BrokerNodeEntity a = oneQueue(10);
         Instant before = Instant.now();
 
@@ -718,5 +789,223 @@ class QueryPlannerTest {
             assertThat(t.nodeId()).isEqualTo(a.getId());
             assertThat(t.brokerNow()).isAfterOrEqualTo(before.minusSeconds(1));
         });
+    }
+
+    // ---- the plan across clusters -----------------------------------------------
+
+    private static final UUID OTHER = UUID.randomUUID();
+
+    private QueryScopeResolver.ScopedCluster scoped(UUID id, String name) {
+        return new QueryScopeResolver.ScopedCluster(id, name, "artemis");
+    }
+
+    private QueryScopeResolver.Scope scopeOf(
+            QueryScopeResolver.Kind kind, QueryScopeResolver.ScopedCluster... searched) {
+        return new QueryScopeResolver.Scope(kind, List.of(searched), List.of(), 0, List.of());
+    }
+
+    private EstatePlan estate(String sql, QueryScopeResolver.Scope scope) {
+        return planner.planEstate(parser.parse(sql), scope);
+    }
+
+    /** A second cluster holding one queue of the given depth. */
+    private void otherCluster(String queue, long depth) {
+        BrokerNodeEntity n = instantiate(BrokerNodeEntity.class);
+        set(n, "id", UUID.randomUUID());
+        set(n, "name", "other-1");
+        set(n, "nativeNodeId", "node-o");
+        set(n, "clusterId", OTHER);
+        QueueSnapshot s = new QueueSnapshot(
+                OTHER,
+                n.getId(),
+                queue,
+                queue,
+                "ANYCAST",
+                false,
+                false,
+                null,
+                depth,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "artemis.queue",
+                Map.of());
+        when(nodes.nodes(OTHER)).thenReturn(new ArrayList<>(List.of(n)));
+        when(snapshots.forCluster(OTHER)).thenReturn(new ArrayList<>(List.of(s)));
+    }
+
+    @Test
+    void theClausesAndTheScopeClauseHaveTheirRangesInTheText() {
+        oneQueue(10);
+        String sql = "SELECT * FROM \"ORDER.IN\" WHERE cluster = 'a' AND priority > 4 ORDER BY timestamp LIMIT 5";
+
+        EstatePlan plan = estate(sql, scopeOf(QueryScopeResolver.Kind.LIST, scoped(CLUSTER, "a")));
+
+        var c = plan.clauses();
+        assertThat(sql.substring(c.select().from(), c.select().to())).isEqualTo("SELECT *");
+        assertThat(sql.substring(c.from().from(), c.from().to())).isEqualTo("FROM \"ORDER.IN\"");
+        assertThat(sql.substring(c.where().from(), c.where().to())).isEqualTo("WHERE cluster = 'a' AND priority > 4");
+        assertThat(sql.substring(c.orderBy().from(), c.orderBy().to())).isEqualTo("ORDER BY timestamp");
+        assertThat(sql.substring(c.limit().from(), c.limit().to())).isEqualTo("LIMIT 5");
+        assertThat(c.groupBy()).isNull();
+        assertThat(sql.substring(
+                        plan.scope().clause().from(), plan.scope().clause().to()))
+                .isEqualTo("cluster = 'a'");
+    }
+
+    @Test
+    void theScopeIsAllListOrCustom() {
+        oneQueue(10);
+        var a = scoped(CLUSTER, "a");
+
+        assertThat(estate("SELECT * FROM \"ORDER.IN\"", scopeOf(QueryScopeResolver.Kind.ALL, a))
+                        .scope()
+                        .clause())
+                .isNull();
+        assertThat(estate(
+                                "SELECT * FROM \"ORDER.IN\" WHERE cluster IN ('a', 'b')",
+                                scopeOf(QueryScopeResolver.Kind.LIST, a))
+                        .scope()
+                        .clause())
+                .isNotNull();
+        EstatePlan custom = estate(
+                "SELECT * FROM \"ORDER.IN\" WHERE cluster = 'a' OR priority > 4",
+                scopeOf(QueryScopeResolver.Kind.CUSTOM, a));
+        assertThat(custom.scope().kind()).isEqualTo(QueryScopeResolver.Kind.CUSTOM);
+        assertThat(custom.scope().clause()).isNull();
+    }
+
+    @Test
+    void theTimeWindowIsReadFromTheTopLevelConjuncts() {
+        oneQueue(10);
+        var a = scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a"));
+
+        assertThat(estate("SELECT * FROM \"ORDER.IN\"", a).time().kind()).isEqualTo(QueryAst.TimeKind.NONE);
+        var relative = estate("SELECT * FROM \"ORDER.IN\" WHERE timestamp > now() - interval '2 hours'", a)
+                .time();
+        assertThat(relative.kind()).isEqualTo(QueryAst.TimeKind.RELATIVE);
+        assertThat(relative.relative()).isEqualTo(Duration.ofHours(2));
+        var absolute = estate(
+                        "SELECT * FROM \"ORDER.IN\" WHERE timestamp >= '2026-01-01T00:00:00Z' AND timestamp < '2026-01-02T00:00:00Z'",
+                        a)
+                .time();
+        assertThat(absolute.kind()).isEqualTo(QueryAst.TimeKind.ABSOLUTE);
+        assertThat(absolute.from()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
+        assertThat(absolute.to()).isEqualTo(Instant.parse("2026-01-02T00:00:00Z"));
+        assertThat(estate("SELECT * FROM \"ORDER.IN\" WHERE timestamp > now() - interval '2 hours' OR priority > 4", a)
+                        .time()
+                        .kind())
+                .isEqualTo(QueryAst.TimeKind.CUSTOM);
+    }
+
+    @Test
+    void aPlanOverTheCostCeilingIsOverBudgetAndOffersEditsThatNarrowIt() {
+        oneQueue(300_000);
+        otherCluster("ORDER.IN", 10);
+        String sql = "SELECT * FROM \"ORDER.IN\" WHERE body LIKE '%x%'";
+
+        EstatePlan plan =
+                estate(sql, scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "big"), scoped(OTHER, "small")));
+
+        assertThat(plan.verdict()).isEqualTo(EstatePlan.Verdict.OVER_BUDGET);
+        assertThat(plan.estimate().messages()).isEqualTo(300_010L);
+        assertThat(plan.fixes())
+                .extracting(QueryMark.Fix::label)
+                .containsExactly("Add a time window: last 1 hour", "Search only big");
+        assertThat(plan.marks()).anySatisfy(m -> {
+            assertThat(m.code()).isEqualTo("OVER_BUDGET");
+            assertThat(m.fixes()).hasSize(2);
+        });
+        QueryMark.Edit window = plan.fixes().getFirst().edits().getFirst();
+        assertThat(new StringBuilder(sql).insert(window.from(), window.insert()).toString())
+                .isEqualTo(sql + " AND timestamp >= now() - interval '1 hour'");
+    }
+
+    @Test
+    void aWindowFixOnAnOrWrapsTheConditionAndAnUnconditionalQueryGetsAWhere() {
+        oneQueue(300_000);
+        var scope = scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a"));
+
+        EstatePlan withOr = estate("SELECT * FROM \"ORDER.IN\" WHERE body LIKE '%x%' OR priority > 4", scope);
+        planner = newPlanner(ceiling(100));
+        EstatePlan none = estate("SELECT * FROM \"ORDER.IN\"", scope);
+
+        assertThat(withOr.fixes().getFirst().edits()).hasSize(2);
+        assertThat(none.fixes().getFirst().edits().getFirst().insert()).startsWith(" WHERE timestamp");
+        assertThat(none.fixes().getFirst().edits().getFirst().from()).isEqualTo("SELECT * FROM \"ORDER.IN\"".length());
+    }
+
+    @Test
+    void anEstimateThatIsNotKnownNeverRefuses() {
+        BrokerNodeEntity a = node("broker-1", "node-a");
+        when(nodes.nodes(CLUSTER)).thenReturn(new ArrayList<>(List.of(a)));
+        when(snapshots.forCluster(CLUSTER)).thenReturn(new ArrayList<>());
+        when(locator.locate(CLUSTER, "ORDER.IN"))
+                .thenReturn(List.of(new QueueLocation(a.getId(), "ORDER.IN", "ORDER.IN", "ANYCAST", null)));
+
+        EstatePlan plan = estate(
+                "SELECT * FROM \"ORDER.IN\" WHERE body LIKE '%x%'",
+                scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a")));
+
+        assertThat(plan.verdict()).isEqualTo(EstatePlan.Verdict.OK);
+        assertThat(plan.estimate().messages()).isNull();
+        assertThat(plan.estimate().unavailableReason()).isNotBlank();
+        assertThat(plan.fixes()).isEmpty();
+    }
+
+    @Test
+    void moreTargetsThanOneSearchMayReadIsOverBudgetEvenWhenEveryDepthIsSmall() {
+        BrokerNodeEntity a = node("broker-1", "node-a");
+        List<QueueSnapshot> many = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            many.add(snapshot(a, "Q." + i, 1));
+        }
+        given(List.of(a), many);
+        otherCluster("Q.9", 1);
+        planner = newPlanner(new SqlProperties(
+                3,
+                50_000L,
+                2_000,
+                250_000L,
+                Duration.ofSeconds(30),
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60)));
+
+        EstatePlan plan = estate(
+                "SELECT * FROM \"Q.#\"",
+                scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a"), scoped(OTHER, "b")));
+
+        assertThat(plan.verdict()).isEqualTo(EstatePlan.Verdict.OVER_BUDGET);
+        assertThat(plan.marks()).anySatisfy(m -> assertThat(m.message()).contains("4 queues"));
+    }
+
+    @Test
+    void aTailIsAllowedOnOneClusterAndRefusedOnSeveralWithTheEditThatAllowsIt() {
+        oneQueue(10);
+        otherCluster("ORDER.IN", 10);
+        String sql = "SELECT * FROM \"ORDER.IN\"";
+
+        EstatePlan one = estate(sql, scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a")));
+        EstatePlan two = estate(sql, scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a"), scoped(OTHER, "b")));
+
+        assertThat(one.tail().allowed()).isTrue();
+        assertThat(two.tail().allowed()).isFalse();
+        assertThat(two.tail().reason()).contains("2 clusters");
+        assertThat(two.tail().fix().label()).isEqualTo("Search only a");
+        assertThat(two.tail().fix().edits().getFirst().insert()).isEqualTo(" WHERE cluster = 'a'");
     }
 }

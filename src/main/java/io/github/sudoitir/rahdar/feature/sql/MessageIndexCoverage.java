@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,9 +36,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MessageIndexCoverage {
 
+    /** The blind spot of a capture that is bound to a queue's exchanges. */
+    static final String DEFAULT_EXCHANGE = "DEFAULT_EXCHANGE";
+
     private final MessageIndexSubscriptionRepository subscriptions;
     private final MessageCaptureNodeRepository captureNodes;
     private final QueueSnapshots snapshots;
+    private final CaptureTap tap;
 
     /**
      * Whether every target is being captured on the node it sits on, which is what lets a query
@@ -57,7 +62,7 @@ public class MessageIndexCoverage {
                 .toList();
         return targets.stream()
                 .allMatch(target -> capturing.stream()
-                        .filter(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), target.subscription()))
+                        .filter(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), target.subscription()))
                         .anyMatch(s -> captureNodes
                                 .findBySubscriptionIdAndNodeId(s.getId(), target.nodeId())
                                 .map(MessageCaptureNodeEntity::getCaptureState)
@@ -76,8 +81,8 @@ public class MessageIndexCoverage {
         List<String> uncovered = targets.stream()
                 .map(Target::subscription)
                 .distinct()
-                .filter(queue ->
-                        enabled.stream().noneMatch(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), queue)))
+                .filter(queue -> enabled.stream()
+                        .noneMatch(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), queue)))
                 .toList();
         if (!uncovered.isEmpty()) {
             notices.add(new Notice(
@@ -142,7 +147,7 @@ public class MessageIndexCoverage {
         List<String> uncoveredNodes = new ArrayList<>();
         for (Target target : targets) {
             boolean covered = capturing.stream()
-                    .filter(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), target.subscription()))
+                    .filter(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), target.subscription()))
                     .anyMatch(s -> captureNodes
                             .findBySubscriptionIdAndNodeId(s.getId(), target.nodeId())
                             .map(MessageCaptureNodeEntity::getCaptureState)
@@ -169,6 +174,16 @@ public class MessageIndexCoverage {
                     Notice.Kind.DESTINATION_SCOPED_CAPTURE,
                     String.join(", ", fannedOut) + (fannedOut.size() == 1 ? " has" : " have")
                             + " more than one queue bound."));
+        }
+        for (String spot : tap.blindSpots(clusterId)) {
+            if (DEFAULT_EXCHANGE.equals(spot)) {
+                String queues =
+                        targets.stream().map(Target::subscription).distinct().collect(Collectors.joining(", "));
+                notices.add(new Notice(
+                        Notice.Kind.DEFAULT_EXCHANGE,
+                        queues,
+                        "Messages published to the default exchange straight to " + queues + " are not captured."));
+            }
         }
         return notices;
     }

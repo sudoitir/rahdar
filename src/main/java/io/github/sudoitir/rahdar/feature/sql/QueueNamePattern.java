@@ -34,6 +34,11 @@ public final class QueueNamePattern {
         return Pattern.compile(regex.toString());
     }
 
+    /** Whether a pattern names a queue, by its path (`vhost/name`, where a system has namespaces) or by its own name. */
+    public static boolean matchesQueue(String pattern, String queueName) {
+        return matches(pattern, queueName) || matches(pattern, queueName.substring(queueName.lastIndexOf('/') + 1));
+    }
+
     public static boolean matches(String pattern, String queueName) {
         if (!isPattern(pattern)) {
             return pattern.equals(queueName);

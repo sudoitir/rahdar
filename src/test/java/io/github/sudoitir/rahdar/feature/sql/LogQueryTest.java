@@ -91,7 +91,17 @@ class LogQueryTest {
                 Duration.ofSeconds(30),
                 2,
                 Duration.ofSeconds(5),
-                Duration.ofSeconds(1));
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60));
     }
 
     private QueryPlanner planner(SqlProperties properties) {
@@ -105,6 +115,7 @@ class LogQueryTest {
                 properties,
                 mock(MessageIndexCoverage.class),
                 logs,
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -175,6 +186,65 @@ class LogQueryTest {
         assertThat(result.rows()).extracting(Row::body).containsExactly("paid 0", "paid 1", "paid 3", "paid 5");
         assertThat(result.nodes().getFirst().examined()).isEqualTo(6);
         verify(messages, never()).browse(any(), any(), any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void aTimeBoundSeeksEachPartitionInsteadOfReadingFromTheStart() {
+        givenTopic();
+        when(logs.partitioned(CLUSTER)).thenReturn(true);
+        Instant seek = NOW.minus(Duration.ofMinutes(15));
+        when(logs.pageAtTime(eq(CLUSTER), eq(TOPIC), anyInt(), eq(seek), anyInt()))
+                .thenReturn(new LogPage(List.of(record(2, "late 2")), null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+        QueryPlan plan = planner.plan(
+                CLUSTER, parser.parse("SELECT * FROM orders WHERE timestamp >= now() - interval '15 minutes'"));
+
+        QueryResult result = executor.execute(CLUSTER, plan, new BrokerQueryExecutorTest.CountingSink());
+
+        // Only what follows the seek is examined: one record per partition, none read from the start.
+        assertThat(result.nodes().getFirst().examined()).isEqualTo(2);
+        verify(logs, never()).page(any(), any(), anyInt(), anyLong(), anyInt());
+    }
+
+    @Test
+    void aSystemsOwnColumnIsSearchableAndComesBackOnTheRow() {
+        givenTopic();
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                withExt(record(0, "a"), Map.of("timestamp_type", "log_append_time")),
+                                withExt(record(1, "b"), Map.of("timestamp_type", "create_time"))),
+                        null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+        QueryPlan plan =
+                planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE timestamp_type = 'create_time'"));
+
+        QueryResult result = executor.execute(CLUSTER, plan, new BrokerQueryExecutorTest.CountingSink());
+
+        assertThat(result.rows()).extracting(Row::body).containsExactly("b");
+        assertThat(result.rows().getFirst().properties()).containsEntry("timestamp_type", "create_time");
+    }
+
+    private static LogRecord withExt(LogRecord record, Map<String, String> ext) {
+        return new LogRecord(record.message(), record.tombstone(), record.key(), record.keyEncoding(), ext);
     }
 
     @Test

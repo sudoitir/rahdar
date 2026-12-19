@@ -6447,6 +6447,492 @@
         }
       }
     },
+    "/api/v1/sql/verify" : {
+      "post" : {
+        "tags" : [ "sql-controller" ],
+        "operationId" : "verify",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerifyView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql/query" : {
+      "post" : {
+        "tags" : [ "sql-controller" ],
+        "operationId" : "query",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QueryAcceptedView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql/queries/{queryId}/stop" : {
+      "post" : {
+        "tags" : [ "sql-controller" ],
+        "operationId" : "stop",
+        "parameters" : [ {
+          "name" : "queryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql/plan" : {
+      "post" : {
+        "tags" : [ "sql-controller" ],
+        "operationId" : "plan",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlanView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql/fields" : {
+      "post" : {
+        "tags" : [ "sql-controller" ],
+        "operationId" : "fields",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FieldsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FieldsView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settings/secrets/rotations" : {
       "post" : {
         "tags" : [ "secrets-controller" ],
@@ -8506,7 +8992,7 @@
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}/stop" : {
       "post" : {
         "tags" : [ "transfer-controller" ],
-        "operationId" : "stop",
+        "operationId" : "stop_1",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -9300,327 +9786,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LifecycleOutcomeView"
-                }
-              }
-            }
-          },
-          "4XX" : {
-            "description" : "Client error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Server error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "429" : {
-            "description" : "Too many requests. Wait for Retry-After seconds.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Limit" : {
-                "description" : "Requests allowed in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Remaining" : {
-                "description" : "Requests left in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Reset" : {
-                "description" : "Seconds until the window resets (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            },
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/clusters/{clusterId}/sql/verify" : {
-      "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "verify",
-        "parameters" : [ {
-          "name" : "clusterId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "Idempotency-Key",
-          "in" : "header",
-          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "maxLength" : 255,
-            "minLength" : 1
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/VerifyRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/VerifyView"
-                }
-              }
-            }
-          },
-          "4XX" : {
-            "description" : "Client error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Server error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "429" : {
-            "description" : "Too many requests. Wait for Retry-After seconds.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Limit" : {
-                "description" : "Requests allowed in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Remaining" : {
-                "description" : "Requests left in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Reset" : {
-                "description" : "Seconds until the window resets (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            },
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/clusters/{clusterId}/sql/query" : {
-      "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "query",
-        "parameters" : [ {
-          "name" : "clusterId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "Idempotency-Key",
-          "in" : "header",
-          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "maxLength" : 255,
-            "minLength" : 1
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SqlExecuteRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/SqlQueryTicketView"
-                }
-              }
-            }
-          },
-          "4XX" : {
-            "description" : "Client error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Server error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "429" : {
-            "description" : "Too many requests. Wait for Retry-After seconds.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Limit" : {
-                "description" : "Requests allowed in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Remaining" : {
-                "description" : "Requests left in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Reset" : {
-                "description" : "Seconds until the window resets (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            },
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/clusters/{clusterId}/sql/plan" : {
-      "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "plan",
-        "parameters" : [ {
-          "name" : "clusterId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "Idempotency-Key",
-          "in" : "header",
-          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "maxLength" : 255,
-            "minLength" : 1
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SqlQueryRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/QueryPlanView"
                 }
               }
             }
@@ -18366,7 +18531,7 @@
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}/stop" : {
       "post" : {
         "tags" : [ "bulk-controller" ],
-        "operationId" : "stop_1",
+        "operationId" : "stop_2",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -26153,6 +26318,171 @@
         }
       }
     },
+    "/api/v1/sql/stream" : {
+      "get" : {
+        "tags" : [ "sql-stream-controller" ],
+        "operationId" : "stream_1",
+        "parameters" : [ {
+          "name" : "ticket",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "A stream of cluster, rows, progress, histogram, groups, tail, done and error frames.",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StreamFrameView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sql/catalogue" : {
+      "get" : {
+        "tags" : [ "sql-controller" ],
+        "operationId" : "catalogue",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CatalogueView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settings" : {
       "get" : {
         "tags" : [ "settings-controller" ],
@@ -26407,7 +26737,7 @@
     "/api/v1/me/stream" : {
       "get" : {
         "tags" : [ "user-stream-controller" ],
-        "operationId" : "stream_1",
+        "operationId" : "stream_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -27570,7 +27900,7 @@
     "/api/v1/estate/stream" : {
       "get" : {
         "tags" : [ "estate-stream-controller" ],
-        "operationId" : "stream_2",
+        "operationId" : "stream_3",
         "parameters" : [ {
           "name" : "topics",
           "in" : "query",
@@ -28793,101 +29123,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Breakdown"
-                }
-              }
-            }
-          },
-          "4XX" : {
-            "description" : "Client error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Server error",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "429" : {
-            "description" : "Too many requests. Wait for Retry-After seconds.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Limit" : {
-                "description" : "Requests allowed in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Remaining" : {
-                "description" : "Requests left in the window (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              },
-              "RateLimit-Reset" : {
-                "description" : "Seconds until the window resets (API tokens).",
-                "schema" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                }
-              }
-            },
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/clusters/{clusterId}/sql/stream" : {
-      "get" : {
-        "tags" : [ "sql-stream-controller" ],
-        "operationId" : "stream_3",
-        "parameters" : [ {
-          "name" : "clusterId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "queryId",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "default" : ""
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "A stream of row, node, done, tail and failed frames.",
-            "content" : {
-              "text/event-stream" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/StreamFrameView"
                 }
               }
             }
@@ -35020,7 +35255,7 @@
     "/api/v1/clusters/{clusterId}/artemis/config/catalogue" : {
       "get" : {
         "tags" : [ "broker-config-controller" ],
-        "operationId" : "catalogue",
+        "operationId" : "catalogue_1",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -41637,6 +41872,614 @@
         },
         "required" : [ "principalType", "roleId" ]
       },
+      "VerifyRequest" : {
+        "type" : "object",
+        "description" : "Which indexed row to look for on the live broker.",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nodeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "subscription" : {
+            "type" : "string"
+          },
+          "messageId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "timestamp" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "messageId", "timestamp" ]
+      },
+      "VerifyView" : {
+        "type" : "object",
+        "description" : "Whether an indexed row is still on the broker.",
+        "properties" : {
+          "presence" : {
+            "type" : "string",
+            "description" : "PRESENT, GONE or UNKNOWN. UNKNOWN is not GONE: a read that could not settle the question is never reported as an absence."
+          },
+          "detail" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QueryRequest" : {
+        "type" : "object",
+        "description" : "A search to run, or to run and follow.",
+        "properties" : {
+          "query" : {
+            "type" : "string",
+            "description" : "The search text."
+          },
+          "mode" : {
+            "type" : "string",
+            "description" : "RUN reads once; TAIL reads, then follows what arrives."
+          },
+          "only" : {
+            "type" : [ "array", "null" ],
+            "description" : "Clusters of an earlier search to read again; the others are not read.",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "parentId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The search these clusters were retried from."
+          }
+        }
+      },
+      "BudgetView" : {
+        "type" : "object",
+        "description" : "The bounds a search runs under.",
+        "properties" : {
+          "maxTargets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scanCap" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maxRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "costCeiling" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "timeoutMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clustersAtOnce" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clustersAtOnce", "costCeiling", "maxRows", "maxTargets", "scanCap", "timeoutMs" ]
+      },
+      "ClausesView" : {
+        "type" : "object",
+        "description" : "The range of each clause of the query; null for a clause it does not have.",
+        "properties" : {
+          "select" : {
+            "$ref" : "#/components/schemas/RangeView"
+          },
+          "from" : {
+            "$ref" : "#/components/schemas/RangeView"
+          },
+          "where" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "groupBy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "orderBy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "limit" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "ClusterPlanView" : {
+        "type" : "object",
+        "description" : "One cluster's part of a plan.",
+        "properties" : {
+          "cluster" : {
+            "$ref" : "#/components/schemas/ClusterRefView"
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "BROKER, INDEX or MIXED."
+          },
+          "targets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlannedTargetView"
+            }
+          },
+          "pushed" : {
+            "type" : "array",
+            "description" : "Predicates the broker or index evaluates.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "scanned" : {
+            "type" : "array",
+            "description" : "Predicates Rahdar evaluates.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "timeBound" : {
+            "type" : "string",
+            "description" : "SEEK, SELECTOR, SCAN or NONE."
+          },
+          "estimate" : {
+            "$ref" : "#/components/schemas/EstimateView"
+          },
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NoticeView"
+            }
+          }
+        }
+      },
+      "ClusterRefView" : {
+        "type" : "object",
+        "description" : "A cluster as a search names it.",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "system" : {
+            "type" : "string",
+            "description" : "kafka, artemis, activemq or rabbitmq."
+          },
+          "environment" : {
+            "type" : [ "string", "null" ],
+            "description" : "The cluster's environment, when it has one."
+          }
+        }
+      },
+      "EditView" : {
+        "type" : "object",
+        "description" : "One replacement of part of the query text.",
+        "properties" : {
+          "from" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "insert" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "from", "to" ]
+      },
+      "EstimateView" : {
+        "type" : "object",
+        "description" : "A number of messages, or why there is none. Null never means zero.",
+        "properties" : {
+          "messages" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "unavailableReason" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "FixView" : {
+        "type" : "object",
+        "description" : "A labelled set of edits that fixes a finding.",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "edits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EditView"
+            }
+          }
+        }
+      },
+      "MarkView" : {
+        "type" : "object",
+        "description" : "A finding about the query text, with where it is and how to fix it.",
+        "properties" : {
+          "severity" : {
+            "type" : "string",
+            "description" : "error, warning or info."
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "A stable code such as UNKNOWN_COLUMN or OVER_BUDGET."
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "range" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "fixes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FixView"
+            }
+          }
+        }
+      },
+      "NoticeView" : {
+        "type" : "object",
+        "description" : "Something true about a plan or result that changes how it should be read.",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PlanView" : {
+        "type" : "object",
+        "description" : "What a search across clusters will do, worked out without contacting a broker.",
+        "properties" : {
+          "queryHash" : {
+            "type" : "string",
+            "description" : "SHA-256 of the query text in hex; the client drops an answer for stale text."
+          },
+          "statement" : {
+            "type" : "string",
+            "description" : "MESSAGES or COUNT."
+          },
+          "verdict" : {
+            "type" : "string",
+            "description" : "OK, OVER_BUDGET or INVALID."
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkView"
+            }
+          },
+          "scope" : {
+            "$ref" : "#/components/schemas/ScopeView"
+          },
+          "time" : {
+            "$ref" : "#/components/schemas/TimeView"
+          },
+          "clusters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClusterPlanView"
+            }
+          },
+          "estimate" : {
+            "$ref" : "#/components/schemas/TotalEstimateView"
+          },
+          "budget" : {
+            "$ref" : "#/components/schemas/BudgetView"
+          },
+          "fixes" : {
+            "type" : "array",
+            "description" : "Non-empty when the verdict is OVER_BUDGET.",
+            "items" : {
+              "$ref" : "#/components/schemas/FixView"
+            }
+          },
+          "tail" : {
+            "$ref" : "#/components/schemas/TailPlanView"
+          },
+          "clauses" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ClausesView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "PlannedTargetView" : {
+        "type" : "object",
+        "description" : "One queue or log of a cluster.",
+        "properties" : {
+          "subscription" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "BROKER or INDEX."
+          },
+          "estimate" : {
+            "$ref" : "#/components/schemas/EstimateView"
+          },
+          "refused" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RefusalView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "QueryAcceptedView" : {
+        "type" : "object",
+        "description" : "A search that was accepted: open the stream with the ticket to read it.",
+        "properties" : {
+          "queryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ticket" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Single use, valid for a minute, bound to the caller."
+          },
+          "expiresAt" : {
+            "type" : "string"
+          },
+          "plan" : {
+            "$ref" : "#/components/schemas/PlanView"
+          }
+        }
+      },
+      "RangeView" : {
+        "type" : "object",
+        "description" : "A range of the query text: UTF-16 offsets, half-open.",
+        "properties" : {
+          "from" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "RefusalView" : {
+        "type" : "object",
+        "description" : "A target the search will not read.",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "fix" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "ScopeView" : {
+        "type" : "object",
+        "description" : "The clusters a search reads, and the ones it does not.",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "description" : "ALL, LIST or CUSTOM."
+          },
+          "clause" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The cluster conjunct the picker may replace."
+          },
+          "searched" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClusterRefView"
+            }
+          },
+          "notReadable" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClusterRefView"
+            }
+          },
+          "leftOut" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Readable clusters that can neither browse nor capture."
+          },
+          "hiddenNamed" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Names the caller cannot see; never the names."
+          }
+        },
+        "required" : [ "hiddenNamed", "leftOut" ]
+      },
+      "TailPlanView" : {
+        "type" : "object",
+        "description" : "Whether the search may be followed live.",
+        "properties" : {
+          "allowed" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "fix" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FixView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "allowed" ]
+      },
+      "TimeView" : {
+        "type" : "object",
+        "description" : "How the query bounds time.",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "description" : "NONE, RELATIVE, ABSOLUTE or CUSTOM."
+          },
+          "clause" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RangeView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "from" : {
+            "type" : [ "string", "null" ]
+          },
+          "to" : {
+            "type" : [ "string", "null" ]
+          },
+          "relative" : {
+            "type" : [ "string", "null" ],
+            "description" : "How far back a relative window reaches, as an ISO-8601 duration."
+          }
+        }
+      },
+      "TotalEstimateView" : {
+        "type" : "object",
+        "description" : "An estimate over every cluster of the search.",
+        "properties" : {
+          "messages" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "unavailableReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "targets" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clusters", "targets" ]
+      },
+      "PlanRequest" : {
+        "type" : "object",
+        "description" : "A search to plan: its text, in the body so it never appears in a URL.",
+        "properties" : {
+          "query" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FieldsRequest" : {
+        "type" : "object",
+        "description" : "What to complete, and what has been typed of it.",
+        "properties" : {
+          "from" : {
+            "type" : "string"
+          },
+          "clusterIds" : {
+            "type" : [ "array", "null" ],
+            "description" : "Clusters to sample; null for every one the caller may read.",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "kind" : {
+            "type" : "string",
+            "description" : "HEADER, PROPERTY, JSON_PATH or VALUE."
+          },
+          "field" : {
+            "type" : [ "string", "null" ],
+            "description" : "For VALUE, the field whose values are wanted."
+          },
+          "prefix" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FieldItemView" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : [ "string", "null" ]
+          },
+          "masked" : {
+            "type" : "boolean",
+            "description" : "Shown masked to this caller."
+          }
+        },
+        "required" : [ "masked" ]
+      },
+      "FieldsView" : {
+        "type" : "object",
+        "description" : "What to offer for the word being typed.",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldItemView"
+            }
+          },
+          "sampled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clusters" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clusters", "sampled" ]
+      },
       "RotationView" : {
         "type" : "object",
         "properties" : {
@@ -44055,173 +44898,6 @@
           }
         },
         "required" : [ "nodeName", "status" ]
-      },
-      "VerifyRequest" : {
-        "type" : "object",
-        "description" : "Which indexed row to look for on the live broker.",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "subscription" : {
-            "type" : "string"
-          },
-          "messageId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "timestamp" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        },
-        "required" : [ "messageId", "timestamp" ]
-      },
-      "VerifyView" : {
-        "type" : "object",
-        "description" : "Whether an indexed row is still on the broker.",
-        "properties" : {
-          "presence" : {
-            "type" : "string",
-            "description" : "PRESENT, GONE or UNKNOWN. UNKNOWN is not GONE: a read that could not settle the question is never reported as an absence."
-          },
-          "detail" : {
-            "type" : "string"
-          }
-        }
-      },
-      "SqlExecuteRequest" : {
-        "type" : "object",
-        "description" : "A query to execute, and whether to keep tailing after the first pass.",
-        "properties" : {
-          "sql" : {
-            "type" : "string"
-          },
-          "tail" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "SqlQueryTicketView" : {
-        "type" : "object",
-        "description" : "A short-lived, single-use reference to a query. The stream is opened by this reference so the query text never appears in a URL.",
-        "properties" : {
-          "queryId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "expiresAt" : {
-            "type" : "string"
-          }
-        }
-      },
-      "SqlQueryRequest" : {
-        "type" : "object",
-        "description" : "A query to plan or run.",
-        "properties" : {
-          "sql" : {
-            "type" : "string"
-          }
-        }
-      },
-      "NoticeView" : {
-        "type" : "object",
-        "description" : "Something true about a plan or result that changes how it should be read.",
-        "properties" : {
-          "kind" : {
-            "type" : "string"
-          },
-          "detail" : {
-            "type" : "string"
-          }
-        }
-      },
-      "QueryPlanView" : {
-        "type" : "object",
-        "description" : "What a query will do, worked out without contacting a broker.",
-        "properties" : {
-          "source" : {
-            "type" : "string",
-            "description" : "BROKER or INDEX — which backend will answer."
-          },
-          "targets" : {
-            "type" : "array",
-            "description" : "The queue-and-node pairs the query will read.",
-            "items" : {
-              "$ref" : "#/components/schemas/TargetView"
-            }
-          },
-          "selector" : {
-            "type" : [ "string", "null" ],
-            "description" : "The JMS selector the broker will evaluate, if any."
-          },
-          "requiresScan" : {
-            "type" : "boolean",
-            "description" : "Whether any predicate forces messages to be read and examined."
-          },
-          "pushedDown" : {
-            "type" : "array",
-            "description" : "The predicates the broker evaluates. These cost nothing.",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "scanned" : {
-            "type" : "array",
-            "description" : "The predicates Rahdar evaluates. These cost a scan.",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "estimatedMessagesExamined" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "How many messages the query is expected to examine."
-          },
-          "effectiveLimit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "The row limit that will actually apply, after the server cap."
-          },
-          "captured" : {
-            "type" : "boolean",
-            "description" : "True when every target of this query is captured on the node it is read from, which is what lets the console claim the result is everything the address routed rather than everything a poll happened to see."
-          },
-          "notices" : {
-            "type" : "array",
-            "description" : "Everything true about this plan the operator has to be told.",
-            "items" : {
-              "$ref" : "#/components/schemas/NoticeView"
-            }
-          }
-        },
-        "required" : [ "captured", "effectiveLimit", "estimatedMessagesExamined", "requiresScan" ]
-      },
-      "TargetView" : {
-        "type" : "object",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "nodeName" : {
-            "type" : "string"
-          },
-          "subscription" : {
-            "type" : "string",
-            "description" : "The subscription's id."
-          },
-          "destination" : {
-            "type" : "string",
-            "description" : "The id of the destination the subscription is bound to."
-          },
-          "messageCount" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Null when the node reported no depth: unknown, not empty."
-          }
-        }
       },
       "IndexSubscriptionRequest" : {
         "type" : "object",
@@ -48704,16 +49380,6 @@
         },
         "required" : [ "latestExpiry", "maxLifetime", "rotationOverlap" ]
       },
-      "TimeView" : {
-        "type" : "object",
-        "properties" : {
-          "nowMs" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        },
-        "required" : [ "nowMs" ]
-      },
       "PagedViewTeamSummary" : {
         "type" : "object",
         "properties" : {
@@ -49508,6 +50174,798 @@
           "timeout" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "CauseView" : {
+        "type" : "object",
+        "description" : "Why a cluster is partial or failed, and what to do next.",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "next" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ClusterEventView" : {
+        "type" : "object",
+        "description" : "A cluster's state in the search, sent at every change.",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "QUEUED, RUNNING, COMPLETE, PARTIAL, FAILED, NOT_SEARCHED or NOT_SUPPORTED."
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "PERMISSION, BUDGET, BUSY or REVOKED, when the state says why."
+          },
+          "source" : {
+            "type" : [ "string", "null" ],
+            "description" : "BROKER, INDEX or MIXED."
+          },
+          "examined" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matched" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cause" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/CauseView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "retryable" : {
+            "type" : "boolean"
+          },
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NoticeView"
+            }
+          }
+        },
+        "required" : [ "examined", "matched", "retryable" ]
+      },
+      "DecodedRecordView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "schemaId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "record" : { },
+          "reason" : {
+            "type" : "string"
+          },
+          "serialized" : {
+            "type" : "string"
+          },
+          "paths" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "DoneView" : {
+        "type" : "object",
+        "description" : "How the search ended.",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "description" : "COMPLETE, PARTIAL or STOPPED. Stopped is never complete."
+          },
+          "bound" : {
+            "type" : [ "string", "null" ],
+            "description" : "SCAN_CAP, ROW_CAP, TIMEOUT, USER or LIFETIME."
+          },
+          "matchedAtLeast" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "more" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/MoreView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Where to read on from when rows were left; null until then."
+          }
+        },
+        "required" : [ "matchedAtLeast" ]
+      },
+      "GroupView" : {
+        "type" : "object",
+        "description" : "One group and its count.",
+        "properties" : {
+          "key" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "count" ]
+      },
+      "GroupsView" : {
+        "type" : "object",
+        "description" : "Counts per group of a COUNT(*) search.",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupView"
+            }
+          },
+          "countedOver" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "capped" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "capped", "countedOver" ]
+      },
+      "HistogramView" : {
+        "type" : "object",
+        "description" : "Matches over time, per cluster.",
+        "properties" : {
+          "from" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bucketMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "series" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SeriesView"
+            }
+          },
+          "other" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "bucketMs", "from", "to" ]
+      },
+      "KafkaExtView" : {
+        "type" : "object",
+        "description" : "A Kafka record's own place and time.",
+        "properties" : {
+          "partition" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "key" : {
+            "type" : [ "string", "null" ]
+          },
+          "timestampType" : {
+            "type" : [ "string", "null" ],
+            "description" : "CreateTime or LogAppendTime."
+          }
+        },
+        "required" : [ "offset" ]
+      },
+      "MoreView" : {
+        "type" : "object",
+        "description" : "A cursor to read the next rows from.",
+        "properties" : {
+          "cursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ProblemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Quote it when reporting a server error."
+          },
+          "errors" : {
+            "type" : "array",
+            "description" : "Invalid request fields.",
+            "items" : {
+              "type" : "object",
+              "properties" : {
+                "field" : {
+                  "type" : "string"
+                },
+                "message" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "brokerErrorKind" : {
+            "type" : "string"
+          },
+          "system" : {
+            "type" : "string",
+            "description" : "Kafka, RabbitMQ or Artemis: the system a broker failure is of."
+          },
+          "account" : {
+            "type" : "string",
+            "description" : "MANAGEMENT or CORE: the account a broker rejected."
+          },
+          "refusalKind" : {
+            "type" : "string"
+          },
+          "affectedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cap" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "offending" : {
+            "type" : "string"
+          },
+          "suggestion" : {
+            "type" : "string"
+          },
+          "estimate" : {
+            "type" : "number"
+          },
+          "ceiling" : {
+            "type" : "number"
+          },
+          "hint" : {
+            "type" : "string"
+          },
+          "costCeiling" : {
+            "type" : "number"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "cluster" : {
+            "type" : "string"
+          },
+          "running" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "retryAfterSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "marks" : {
+            "type" : "array",
+            "description" : "Where in the search text each finding sits, with its fixes.",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkView"
+            }
+          },
+          "fixes" : {
+            "type" : "array",
+            "description" : "Edits of the search text that remove the refusal.",
+            "items" : {
+              "$ref" : "#/components/schemas/FixView"
+            }
+          },
+          "fix" : {
+            "$ref" : "#/components/schemas/FixView"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "retryAfter" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Seconds to wait."
+          },
+          "featureId" : {
+            "type" : "string"
+          },
+          "property" : {
+            "type" : "string"
+          },
+          "existingClusterId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The registered cluster that already holds the brokers."
+          },
+          "existingClusterName" : {
+            "type" : "string"
+          },
+          "overlappingNodes" : {
+            "type" : "array",
+            "description" : "That cluster's nodes the request names.",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ProgressView" : {
+        "type" : "object",
+        "description" : "How far the search has got.",
+        "properties" : {
+          "examined" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matched" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "elapsedMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clustersDone" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clustersTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clustersDone", "clustersTotal", "elapsedMs", "examined", "matched" ]
+      },
+      "RabbitMqExtView" : {
+        "type" : "object",
+        "description" : "Where a RabbitMQ message was published.",
+        "properties" : {
+          "exchange" : {
+            "type" : [ "string", "null" ]
+          },
+          "routingKey" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "RedactionView" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "dataClass" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "clear" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "action", "clear", "dataClass", "label", "location", "path" ]
+      },
+      "RowExtView" : {
+        "type" : "object",
+        "description" : "What only a message's own system knows.",
+        "properties" : {
+          "kafka" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/KafkaExtView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rabbitmq" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RabbitMqExtView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "RowView" : {
+        "type" : "object",
+        "description" : "A message, and where it came from.",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clusterName" : {
+            "type" : "string"
+          },
+          "system" : {
+            "type" : "string",
+            "description" : "kafka, artemis, activemq or rabbitmq."
+          },
+          "nodeId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The node holding the message. Identity is (cluster, node, subscription, messageId)."
+          },
+          "nodeName" : {
+            "type" : "string"
+          },
+          "subscription" : {
+            "type" : "string",
+            "description" : "The subscription's id."
+          },
+          "destination" : {
+            "type" : "string",
+            "description" : "The id of the destination the subscription is bound to."
+          },
+          "messageId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "messageType" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "durable" : {
+            "type" : "boolean"
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "timestamp" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "When the producer stamped it, epoch milliseconds; null when it carries no time."
+          },
+          "expiration" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "jmsType" : {
+            "type" : "string"
+          },
+          "correlationId" : {
+            "type" : "string"
+          },
+          "groupId" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string"
+          },
+          "replyTo" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "bodyTruncated" : {
+            "type" : "boolean",
+            "description" : "The management channel cut this body, so a body predicate may be a false negative."
+          },
+          "properties" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "BROKER or INDEX — an INDEX row may have been consumed since."
+          },
+          "observedAt" : {
+            "type" : "string",
+            "description" : "When the index observed it. Null for a live broker row."
+          },
+          "lastSeenAt" : {
+            "type" : "string",
+            "description" : "When the index last still saw it on its queue."
+          },
+          "origin" : {
+            "type" : "string",
+            "description" : "SAMPLED or CAPTURED for an indexed row, null for a live one. A sampled row says a poll saw this message; a captured one says the address routed it."
+          },
+          "sourceMessageId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible."
+          },
+          "redactions" : {
+            "type" : "array",
+            "description" : "Every sensitive value in this row, masked or shown in clear by grant.",
+            "items" : {
+              "$ref" : "#/components/schemas/RedactionView"
+            }
+          },
+          "withheld" : {
+            "type" : "array",
+            "description" : "Content of this row that was not shown, and why.",
+            "items" : {
+              "$ref" : "#/components/schemas/WithheldView"
+            }
+          },
+          "decoded" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DecodedRecordView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The record a schema id decoded to, or why it did not. Null when this row was not decoded."
+          },
+          "decodedKey" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DecodedRecordView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "The key decoded with the topic's key binding."
+          },
+          "ext" : {
+            "$ref" : "#/components/schemas/RowExtView",
+            "description" : "What the message's own system says that no header carries."
+          }
+        },
+        "required" : [ "bodyTruncated", "durable", "expiration", "messageId", "messageType", "priority", "size" ]
+      },
+      "RowsEventView" : {
+        "type" : "object",
+        "description" : "A batch of rows.",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RowView"
+            }
+          }
+        }
+      },
+      "SeriesView" : {
+        "type" : "object",
+        "description" : "One cluster's matches per bucket.",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "counts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "StreamFrameView" : {
+        "type" : "object",
+        "description" : "One frame on the search stream. The SSE event name says which field is set.",
+        "properties" : {
+          "cluster" : {
+            "$ref" : "#/components/schemas/ClusterEventView"
+          },
+          "rows" : {
+            "$ref" : "#/components/schemas/RowsEventView"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/ProgressView"
+          },
+          "histogram" : {
+            "$ref" : "#/components/schemas/HistogramView"
+          },
+          "groups" : {
+            "$ref" : "#/components/schemas/GroupsView"
+          },
+          "tail" : {
+            "$ref" : "#/components/schemas/TailEventView"
+          },
+          "done" : {
+            "$ref" : "#/components/schemas/DoneView"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ProblemDetail"
+          }
+        }
+      },
+      "TailEventView" : {
+        "type" : "object",
+        "description" : "What a live tail has held back and cannot have seen.",
+        "properties" : {
+          "held" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Rows the rate cap kept from delivery."
+          },
+          "gap" : {
+            "$ref" : "#/components/schemas/EstimateView"
+          }
+        },
+        "required" : [ "held" ]
+      },
+      "WithheldView" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "settingKey" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "location", "reason" ]
+      },
+      "CatalogueColumnView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "systems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "pushdown" : {
+            "type" : "boolean",
+            "description" : "Whether the broker's selector evaluates it, which costs nothing."
+          },
+          "description" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "pushdown" ]
+      },
+      "CatalogueFunctionView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "signature" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CatalogueView" : {
+        "type" : "object",
+        "description" : "What the dialect offers, for completion and help.",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogueColumnView"
+            }
+          },
+          "functions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogueFunctionView"
+            }
+          },
+          "keywords" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "wildcards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WildcardView"
+            }
+          },
+          "examples" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExampleView"
+            }
+          }
+        }
+      },
+      "ExampleView" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "systems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "WildcardView" : {
+        "type" : "object",
+        "properties" : {
+          "system" : {
+            "type" : "string"
+          },
+          "rule" : {
+            "type" : "string"
+          },
+          "example" : {
+            "type" : "string"
           }
         }
       },
@@ -51981,444 +53439,6 @@
             }
           }
         }
-      },
-      "BoundView" : {
-        "type" : "object",
-        "description" : "A limit the query ran into, which is why it stopped.",
-        "properties" : {
-          "kind" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        },
-        "required" : [ "value" ]
-      },
-      "DecodedRecordView" : {
-        "type" : "object",
-        "properties" : {
-          "type" : {
-            "type" : "string"
-          },
-          "schemaId" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "subject" : {
-            "type" : "string"
-          },
-          "record" : { },
-          "reason" : {
-            "type" : "string"
-          },
-          "serialized" : {
-            "type" : "string"
-          },
-          "paths" : {
-            "type" : "object",
-            "additionalProperties" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "ProblemDetail" : {
-        "type" : "object",
-        "properties" : {
-          "type" : {
-            "type" : "string",
-            "format" : "uri"
-          },
-          "title" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "detail" : {
-            "type" : "string"
-          },
-          "instance" : {
-            "type" : "string",
-            "format" : "uri"
-          },
-          "requestId" : {
-            "type" : "string",
-            "description" : "Quote it when reporting a server error."
-          },
-          "errors" : {
-            "type" : "array",
-            "description" : "Invalid request fields.",
-            "items" : {
-              "type" : "object",
-              "properties" : {
-                "field" : {
-                  "type" : "string"
-                },
-                "message" : {
-                  "type" : "string"
-                }
-              }
-            }
-          },
-          "brokerErrorKind" : {
-            "type" : "string"
-          },
-          "system" : {
-            "type" : "string",
-            "description" : "Kafka, RabbitMQ or Artemis: the system a broker failure is of."
-          },
-          "account" : {
-            "type" : "string",
-            "description" : "MANAGEMENT or CORE: the account a broker rejected."
-          },
-          "refusalKind" : {
-            "type" : "string"
-          },
-          "affectedCount" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "cap" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "missing" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "offending" : {
-            "type" : "string"
-          },
-          "suggestion" : {
-            "type" : "string"
-          },
-          "estimate" : {
-            "type" : "number"
-          },
-          "ceiling" : {
-            "type" : "number"
-          },
-          "hint" : {
-            "type" : "string"
-          },
-          "field" : {
-            "type" : "string"
-          },
-          "retryAfter" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Seconds to wait."
-          },
-          "featureId" : {
-            "type" : "string"
-          },
-          "property" : {
-            "type" : "string"
-          },
-          "existingClusterId" : {
-            "type" : "string",
-            "format" : "uuid",
-            "description" : "The registered cluster that already holds the brokers."
-          },
-          "existingClusterName" : {
-            "type" : "string"
-          },
-          "overlappingNodes" : {
-            "type" : "array",
-            "description" : "That cluster's nodes the request names.",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "RedactionView" : {
-        "type" : "object",
-        "properties" : {
-          "location" : {
-            "type" : "string"
-          },
-          "path" : {
-            "type" : "string"
-          },
-          "dataClass" : {
-            "type" : "string"
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "action" : {
-            "type" : "string"
-          },
-          "clear" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [ "action", "clear", "dataClass", "label", "location", "path" ]
-      },
-      "ResultView" : {
-        "type" : "object",
-        "description" : "A finished query, without its rows: those arrived as row frames.",
-        "properties" : {
-          "nodes" : {
-            "type" : "array",
-            "description" : "Every target's outcome, including the ones that did not answer.",
-            "items" : {
-              "$ref" : "#/components/schemas/SqlNodeOutcomeView"
-            }
-          },
-          "boundsReached" : {
-            "type" : "array",
-            "description" : "Empty when the query ran to completion.",
-            "items" : {
-              "$ref" : "#/components/schemas/BoundView"
-            }
-          },
-          "notices" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/NoticeView"
-            }
-          },
-          "partial" : {
-            "type" : "boolean",
-            "description" : "True when a bound was hit or a node did not answer."
-          },
-          "plan" : {
-            "$ref" : "#/components/schemas/QueryPlanView"
-          }
-        },
-        "required" : [ "partial" ]
-      },
-      "RowView" : {
-        "type" : "object",
-        "description" : "A message, and where it came from.",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid",
-            "description" : "The node holding the message. Identity is (node, subscription, messageId)."
-          },
-          "nodeName" : {
-            "type" : "string"
-          },
-          "subscription" : {
-            "type" : "string",
-            "description" : "The subscription's id."
-          },
-          "destination" : {
-            "type" : "string",
-            "description" : "The id of the destination the subscription is bound to."
-          },
-          "messageId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "messageType" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "durable" : {
-            "type" : "boolean"
-          },
-          "priority" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "timestamp" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "When the producer stamped it, epoch milliseconds; null when it carries no time."
-          },
-          "expiration" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "jmsType" : {
-            "type" : "string"
-          },
-          "correlationId" : {
-            "type" : "string"
-          },
-          "groupId" : {
-            "type" : "string"
-          },
-          "userId" : {
-            "type" : "string"
-          },
-          "replyTo" : {
-            "type" : "string"
-          },
-          "body" : {
-            "type" : "string"
-          },
-          "bodyTruncated" : {
-            "type" : "boolean",
-            "description" : "The management channel cut this body, so a body predicate may be a false negative."
-          },
-          "properties" : {
-            "type" : "object",
-            "additionalProperties" : { }
-          },
-          "source" : {
-            "type" : "string",
-            "description" : "BROKER or INDEX — an INDEX row may have been consumed since."
-          },
-          "observedAt" : {
-            "type" : "string",
-            "description" : "When the index observed it. Null for a live broker row."
-          },
-          "lastSeenAt" : {
-            "type" : "string",
-            "description" : "When the index last still saw it on its queue."
-          },
-          "origin" : {
-            "type" : "string",
-            "description" : "SAMPLED or CAPTURED for an indexed row, null for a live one. A sampled row says a poll saw this message; a captured one says the address routed it."
-          },
-          "sourceMessageId" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible."
-          },
-          "redactions" : {
-            "type" : "array",
-            "description" : "Every sensitive value in this row, masked or shown in clear by grant.",
-            "items" : {
-              "$ref" : "#/components/schemas/RedactionView"
-            }
-          },
-          "withheld" : {
-            "type" : "array",
-            "description" : "Content of this row that was not shown, and why.",
-            "items" : {
-              "$ref" : "#/components/schemas/WithheldView"
-            }
-          },
-          "decoded" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/DecodedRecordView"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "The record a schema id decoded to, or why it did not. Null when this row was not decoded."
-          },
-          "decodedKey" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/DecodedRecordView"
-            }, {
-              "type" : "null"
-            } ],
-            "description" : "The key decoded with the topic's key binding."
-          }
-        },
-        "required" : [ "bodyTruncated", "durable", "expiration", "messageId", "messageType", "priority", "size" ]
-      },
-      "SqlNodeOutcomeView" : {
-        "type" : "object",
-        "description" : "What one node contributed, including nothing and why.",
-        "properties" : {
-          "nodeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "nodeName" : {
-            "type" : "string"
-          },
-          "subscription" : {
-            "type" : "string",
-            "description" : "The subscription's id."
-          },
-          "status" : {
-            "type" : "string",
-            "description" : "ANSWERED, FAILED or NOT_READ."
-          },
-          "examined" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "matched" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "detail" : {
-            "type" : "string"
-          }
-        }
-      },
-      "StreamFrameView" : {
-        "type" : "object",
-        "description" : "One frame on the query stream. The SSE event name says which field is set.",
-        "properties" : {
-          "row" : {
-            "$ref" : "#/components/schemas/RowView"
-          },
-          "node" : {
-            "$ref" : "#/components/schemas/SqlNodeOutcomeView"
-          },
-          "done" : {
-            "$ref" : "#/components/schemas/ResultView"
-          },
-          "tail" : {
-            "$ref" : "#/components/schemas/TailStatusView"
-          },
-          "error" : {
-            "$ref" : "#/components/schemas/ProblemDetail"
-          }
-        }
-      },
-      "TailStatusView" : {
-        "type" : "object",
-        "description" : "What a live tail has seen, and what it can prove it missed.",
-        "properties" : {
-          "enqueued" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Messages enqueued on the tailed queues since the tail started."
-          },
-          "shown" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Rows this tail has delivered."
-          },
-          "polls" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "lastPollAt" : {
-            "type" : "string"
-          },
-          "everyMessageMatches" : {
-            "type" : "boolean",
-            "description" : "True when the query has no predicate, so enqueued minus shown is exactly the number that passed through unobserved. When false the difference also holds messages that simply did not match."
-          }
-        },
-        "required" : [ "enqueued", "everyMessageMatches", "polls", "shown" ]
-      },
-      "WithheldView" : {
-        "type" : "object",
-        "properties" : {
-          "location" : {
-            "type" : "string"
-          },
-          "reason" : {
-            "type" : "string"
-          },
-          "settingKey" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "location", "reason" ]
       },
       "PagedViewIndexSubscriptionView" : {
         "type" : "object",

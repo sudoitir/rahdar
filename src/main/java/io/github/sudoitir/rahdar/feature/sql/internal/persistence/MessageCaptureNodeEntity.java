@@ -65,6 +65,10 @@ public class MessageCaptureNodeEntity {
     @Column(name = "held_bytes", nullable = false)
     private long heldBytes;
 
+    /** The offset of the last message a stream capture stored; null for a system that is drained by consuming. */
+    @Column(name = "read_offset")
+    private Long readOffset;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 

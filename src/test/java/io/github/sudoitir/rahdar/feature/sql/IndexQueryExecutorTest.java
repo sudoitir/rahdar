@@ -8,8 +8,10 @@ import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +31,7 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();
     private static final UUID NODE = UUID.randomUUID();
+    private static final UUID OTHER = UUID.randomUUID();
 
     @Autowired
     private IndexQueryExecutor executor;
@@ -64,7 +67,7 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void clear() {
-        jdbc.update("DELETE FROM message_index WHERE cluster_id = ?", CLUSTER);
+        jdbc.update("DELETE FROM message_index WHERE cluster_id IN (?, ?)", CLUSTER, OTHER);
     }
 
     private Row message(long id, String body, Map<String, Object> properties) {
@@ -514,5 +517,156 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
                         Assertions.tuple("ORDER.OUT", 1L, NodeOutcome.Status.ANSWERED),
                         Assertions.tuple("ORDER.EMPTY", 0L, NodeOutcome.Status.ANSWERED));
         assertThat(result.boundsReached()).isEmpty();
+    }
+
+    // ---- several clusters in one statement -----------------------------------------
+
+    private IndexQueryExecutor.ClusterQuery query(UUID id, String name, String sql, String... queues) {
+        QueryAst ast = parser.parse(sql);
+        List<Target> targets = new ArrayList<>();
+        for (String queue : queues) {
+            targets.add(new Target(NODE, "primary", queue, queue, "ANYCAST", 0L, Instant.now(), true));
+        }
+        QueryPlan plan =
+                new QueryPlan(ast, Source.INDEX, targets, null, false, List.of(), List.of(), 0, 100, false, List.of());
+        return new IndexQueryExecutor.ClusterQuery(id, name, "artemis", plan);
+    }
+
+    private Row messageOn(String queue, long id, String body) {
+        Row m = message(id, body, Map.of());
+        return new Row(
+                m.nodeId(),
+                m.nodeName(),
+                queue,
+                queue,
+                id,
+                3,
+                true,
+                4,
+                m.timestamp(),
+                0,
+                1,
+                null,
+                null,
+                null,
+                null,
+                null,
+                body,
+                false,
+                false,
+                null,
+                Map.of(),
+                Source.BROKER,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    private IndexQueryExecutor.IndexAnswer across(
+            String sql, List<IndexQueryExecutor.ClusterQuery> clusters, Map<UUID, List<Row>> into, QueryBudget budget) {
+        return executor.executeAcross(
+                clusters,
+                parser.parse(sql),
+                (id, row) -> into.computeIfAbsent(id, k -> new ArrayList<>()).add(row),
+                budget);
+    }
+
+    private static QueryBudget budget(int rows) {
+        return new QueryBudget(50, 50_000, rows, Duration.ofSeconds(30));
+    }
+
+    @Test
+    void severalClustersAreReadInOneStatementEachThroughItsOwnTargets() {
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "a-order"), Instant.now());
+        writer.observe(CLUSTER, messageOn("AUDIT.IN", 2, "a-audit"), Instant.now());
+        writer.observe(OTHER, messageOn("ORDER.IN", 3, "b-order"), Instant.now());
+        writer.observe(OTHER, messageOn("AUDIT.IN", 4, "b-audit"), Instant.now());
+        String sql = "SELECT * FROM index.\"ORDER.IN\"";
+        Map<UUID, List<Row>> rows = new HashMap<>();
+
+        // Cluster a is planned over ORDER.IN, cluster b over AUDIT.IN: a name that is a target of one is not read on
+        // the other.
+        IndexQueryExecutor.IndexAnswer answer = across(
+                sql,
+                List.of(query(CLUSTER, "a", sql, "ORDER.IN"), query(OTHER, "b", sql, "AUDIT.IN")),
+                rows,
+                budget(100));
+
+        assertThat(rows.get(CLUSTER)).extracting(Row::messageId).containsExactly(1L);
+        assertThat(rows.get(OTHER)).extracting(Row::messageId).containsExactly(4L);
+        assertThat(answer.bounds()).isEmpty();
+        assertThat(answer.outcomes().get(CLUSTER))
+                .singleElement()
+                .satisfies(o -> assertThat(o.matched()).isEqualTo(1));
+    }
+
+    @Test
+    void aConditionOnTheClusterNarrowsTheStatementToThoseClusters() {
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "a"), Instant.now());
+        writer.observe(OTHER, messageOn("ORDER.IN", 2, "b"), Instant.now());
+        String sql = "SELECT * FROM index.\"ORDER.IN\" WHERE cluster = 'b'";
+        Map<UUID, List<Row>> rows = new HashMap<>();
+
+        across(
+                sql,
+                List.of(query(CLUSTER, "a", sql, "ORDER.IN"), query(OTHER, "b", sql, "ORDER.IN")),
+                rows,
+                budget(100));
+
+        assertThat(rows).containsOnlyKeys(OTHER);
+    }
+
+    @Test
+    void aNegatedClusterConditionKeepsItsMeaning() {
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "a"), Instant.now());
+        writer.observe(OTHER, messageOn("ORDER.IN", 2, "b"), Instant.now());
+        String sql = "SELECT * FROM index.\"ORDER.IN\" WHERE NOT (cluster = 'b' OR priority > 9)";
+        Map<UUID, List<Row>> rows = new HashMap<>();
+
+        across(
+                sql,
+                List.of(query(CLUSTER, "a", sql, "ORDER.IN"), query(OTHER, "b", sql, "ORDER.IN")),
+                rows,
+                budget(100));
+
+        assertThat(rows).containsOnlyKeys(CLUSTER);
+    }
+
+    @Test
+    void theRowBudgetIsSharedAndReportedWhenTheCapIsHit() {
+        for (int i = 0; i < 3; i++) {
+            writer.observe(CLUSTER, messageOn("ORDER.IN", 10 + i, "a" + i), Instant.now());
+            writer.observe(OTHER, messageOn("ORDER.IN", 20 + i, "b" + i), Instant.now());
+        }
+        String sql = "SELECT * FROM index.\"ORDER.IN\"";
+        Map<UUID, List<Row>> rows = new HashMap<>();
+        QueryBudget budget = budget(4);
+
+        IndexQueryExecutor.IndexAnswer answer = across(
+                sql, List.of(query(CLUSTER, "a", sql, "ORDER.IN"), query(OTHER, "b", sql, "ORDER.IN")), rows, budget);
+
+        assertThat(rows.values().stream().mapToInt(List::size).sum()).isEqualTo(4);
+        assertThat(budget.rows()).isEqualTo(4);
+        assertThat(answer.bounds())
+                .singleElement()
+                .satisfies(b -> assertThat(b.kind()).isEqualTo(QueryResult.Bound.Kind.ROW_LIMIT));
+    }
+
+    @Test
+    void aCountGroupsInOneStatementAcrossClusters() {
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "x"), Instant.now());
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 2, "x"), Instant.now());
+        writer.observe(OTHER, messageOn("ORDER.IN", 3, "x"), Instant.now());
+        String sql = "SELECT cluster, priority, COUNT(*) FROM index.\"ORDER.IN\" GROUP BY cluster, priority";
+
+        Map<UUID, Map<List<Object>, Long>> counts = executor.countAcross(
+                List.of(query(CLUSTER, "a", sql, "ORDER.IN"), query(OTHER, "b", sql, "ORDER.IN")),
+                parser.parse(sql),
+                budget(100),
+                1_000);
+
+        assertThat(counts.get(CLUSTER)).containsEntry(List.of("a", "4"), 2L);
+        assertThat(counts.get(OTHER)).containsEntry(List.of("b", "4"), 1L);
     }
 }

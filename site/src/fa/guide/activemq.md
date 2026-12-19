@@ -24,6 +24,10 @@ destinationها و durable subscriptionها، مرور، ارسال، جابه�
 
 آنچه Classic نمی‌تواند نشان داده نمی‌شود و **Supported features** آن را با دلیلش فهرست می‌کند: منقضی کردن دستی پیام، صفر کردن شمارنده‌ها، تنظیمات صف، tapها، routing، request-reply، SQL Console، پیکربندی broker و setup review.
 
+## جست‌وجوی پیام و capture {#message-search-and-capture}
+
+صف‌های Classic در [Message search](/fa/guide/message-search) با بقیهٔ estate جست‌وجو می‌شوند. Classic با selector فیلتر می‌کند و بدنه را نمی‌بیند، پس شرط روی بدنه اسکن چیزی است که browse برمی‌گرداند، حداکثر `maxBrowsePageSize` پیام از هر صف. [Capture](/fa/guide/message-capture) در Classic نیاز دارد broker صف‌ها را به topic آینه کند: `useMirroredQueues="true"` و یک policy برای صف‌های نگهدارنده. اگر topic آینه نباشد Rahdar رد می‌کند و `activemq.xml` لازم را نشان می‌دهد.
+
 ## کدام گره سرویس می‌دهد {#who-is-live}
 
 Rahdar در هر نمونه‌برداری از همه‌ی گره‌ها می‌پرسد کدام قفل را دارد و هرگز به اطلاعات ثبت اعتماد نمی‌کند. پس از failover، topology گره‌ی آماده‌به‌کار را در حال سرویس نشان می‌دهد. اگر دو گره هم‌زمان سرویس بدهند، هشدار بحرانی **Split-brain** فعال می‌شود.

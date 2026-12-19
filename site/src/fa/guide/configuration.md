@@ -93,6 +93,28 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 `GET /api/v1/manifest` فهرست چیزهایی را که در این نصب روشن است برمی‌گرداند.
 
+## Message search {#message-search}
+
+حدهای Message search (`rahdar.sql.*`) از این propertyها می‌آیند که در لایهٔ استقرار یا به شکل `RAHDAR_SQL_<NAME>` تنظیم می‌شوند. معنی هر کدام و مقدار پیش‌فرضش در [ADR-0272](/reference/adr/0272-message-search-spans-the-estate) آمده است.
+
+| property | پیش‌فرض |
+|---|---|
+| `rahdar.sql.max-targets` | 50 |
+| `rahdar.sql.scan-cap` | 50000 |
+| `rahdar.sql.max-rows` | 2000 |
+| `rahdar.sql.timeout` | 30s |
+| `rahdar.sql.max-concurrent-queries` | 2 |
+| `rahdar.sql.clusters-at-once` | 4 |
+| `rahdar.sql.permits-per-cluster` | 3 |
+| `rahdar.sql.max-groups` | 1000 |
+| `rahdar.sql.histogram-buckets` | 120 |
+| `rahdar.sql.tail-max-rate` | 50 |
+| `rahdar.sql.tail-lifetime` | 30m |
+| `rahdar.sql.history-retention` | 30d |
+| `rahdar.sql.max-saved-per-user` | 200 |
+| `rahdar.sql.sample-cache-entries` | 2000 |
+| `rahdar.sql.sample-ttl` | 60s |
+
 ## دو لایه‌ی پیکربندی {#the-two-planes}
 
 پیکربندی عمداً دو بخش شده و مرز آن این است که چه کسی یک مقدار را عوض می‌کند و کِی.

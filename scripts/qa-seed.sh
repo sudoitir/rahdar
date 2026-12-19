@@ -14,6 +14,7 @@
 #     a little behind, a share group), ACLs, one transaction left open, and a group and topic with 200-character names;
 #   - the RabbitMQ cluster "rabbit" beside it (when demo-seed.sh has not already registered one), with the demo's
 #     queues and a queue name of 200 characters;
+#   - the ActiveMQ Classic cluster "activemq" (queue mirroring on, for message search) when the stack has the service;
 #   - the cluster the sweep opens, named "demo" (registered over the dev stack's two brokers when
 #     demo-seed.sh has not already registered the six-node one);
 #   - 60 queues: three with names past 120 characters, one on a 200-character address, anycast and
@@ -303,6 +304,27 @@ if [ -n "${COMPOSE:-}" ]; then
   api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name rabbit)\"}" -o /dev/null || true
 else
   echo "  COMPOSE is not set: no RabbitMQ cluster is registered or seeded" >&2
+fi
+
+# ActiveMQ Classic, for message search: compose.isolated.yaml's mirrored broker, reached on the compose network.
+# Not every stack has it (the demo-only overlays do not), so it is registered only when the service exists.
+if [ -n "${COMPOSE:-}" ] && grep -qx activemq <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
+  if [ -z "$(find_id /clusters name activemq)" ]; then
+    say "registering the ActiveMQ Classic cluster"
+    activemq_cluster=$(register_cluster activemq '{
+      "system": "activemq",
+      "name": "activemq",
+      "description": "ActiveMQ Classic with queue mirroring on, for message search",
+      "connection": {
+        "system": "activemq",
+        "nodes": [{"name": "primary", "openwireUrl": "tcp://activemq:61616", "jolokiaUrl": "http://activemq:8161/api/jolokia"}],
+        "credentials": {"username": "admin", "password": "admin"}
+      }
+    }') && echo "registered: $activemq_cluster" || failed=$((failed + 1))
+  else
+    echo "  the ActiveMQ Classic cluster is registered already"
+  fi
+  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name activemq)\"}" -o /dev/null || true
 fi
 
 if [ "$failed" -gt 0 ]; then

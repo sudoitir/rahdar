@@ -90,6 +90,28 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 `GET /api/v1/manifest` 会列出当前安装启用了哪些功能。
 
+## Message search {#message-search}
+
+Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层设置，或写成 `RAHDAR_SQL_<NAME>`。每项的含义和默认值见 [ADR-0272](/reference/adr/0272-message-search-spans-the-estate)。
+
+| 属性 | 默认值 |
+|---|---|
+| `rahdar.sql.max-targets` | 50 |
+| `rahdar.sql.scan-cap` | 50000 |
+| `rahdar.sql.max-rows` | 2000 |
+| `rahdar.sql.timeout` | 30s |
+| `rahdar.sql.max-concurrent-queries` | 2 |
+| `rahdar.sql.clusters-at-once` | 4 |
+| `rahdar.sql.permits-per-cluster` | 3 |
+| `rahdar.sql.max-groups` | 1000 |
+| `rahdar.sql.histogram-buckets` | 120 |
+| `rahdar.sql.tail-max-rate` | 50 |
+| `rahdar.sql.tail-lifetime` | 30m |
+| `rahdar.sql.history-retention` | 30d |
+| `rahdar.sql.max-saved-per-user` | 200 |
+| `rahdar.sql.sample-cache-entries` | 2000 |
+| `rahdar.sql.sample-ttl` | 60s |
+
 ## 两个配置平面 {#the-two-planes}
 
 配置被有意分成两部分，区别在于谁在什么时候修改一个值。

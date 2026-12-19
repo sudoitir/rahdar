@@ -53,7 +53,7 @@ Rahdar از JMX استفاده نمی‌کند. بستر مدیریت Jolokia ر
 
 اینها ویژگی‌های Artemis هستند یا بخشی مخصوص Artemis دارند. ماتریس [نسخه‌ها و قابلیت‌های پشتیبانی‌شده](/fa/guide/supported-versions#features-by-system) آن‌ها را در برابر همهٔ سیستم‌ها فهرست می‌کند.
 
-- **[SQL Console](/fa/guide/sql-console)** و index اختیاری پیام‌هایش، که فقط از queueهای Artemis می‌گیرد.
+- **[SQL Console](/fa/guide/message-search)** و index اختیاری پیام‌هایش، که فقط از queueهای Artemis می‌گیرد.
 - **[Message capture](/fa/guide/message-capture)** در یک queue متعلق به Rahdar که اندازه‌اش حلقه‌ای محدود است.
 - **[Message transfer](/fa/guide/message-transfer)** میان queueها و کلاسترها.
 - **[پیکربندی broker](/fa/guide/broker-configuration)**: address settingها، security settingها، divertها، addressها و queueهایی را که یک کلاستر باید اجرا کند اعلام کنید، اول روی canary اعمال کنید و drift هر نود را ببینید.

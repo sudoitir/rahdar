@@ -122,8 +122,8 @@ class ClusterFeatureInterceptorTest {
 
     @Test
     void theRouteTableNamesOneFeatureForOnePath() {
-        assertThat(ClusterFeatureRoutes.featureOf("POST", "/api/v1/clusters/" + CLUSTER + "/sql/query"))
-                .contains("sql");
+        assertThat(ClusterFeatureRoutes.featureOf("POST", "/api/v1/clusters/" + CLUSTER + "/sql/index/subscriptions"))
+                .contains("sql.index");
         assertThat(ClusterFeatureRoutes.featureOf("GET", "/api/v1/clusters/" + CLUSTER + "/sql/history"))
                 .isEmpty();
     }

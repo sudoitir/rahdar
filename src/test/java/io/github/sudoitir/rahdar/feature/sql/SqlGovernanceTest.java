@@ -74,6 +74,99 @@ class SqlGovernanceTest {
                         assertThat(((GovernanceRefusedException) e).field()).isEqualTo("props.customerEmail"));
     }
 
+    private static final Term SECRET = new Term.PropertyTerm("customerEmail");
+
+    private void refuses(Predicate predicate) {
+        assertThatThrownBy(() -> governance.guardPredicates(CLUSTER, where(predicate, List.of())))
+                .isInstanceOf(GovernanceRefusedException.class)
+                .satisfies(e ->
+                        assertThat(((GovernanceRefusedException) e).field()).isEqualTo("props.customerEmail"));
+    }
+
+    @Test
+    void aMaskedFieldIsRefusedInEveryShapeOfTheBooleanTree() {
+        Predicate open = eqStr(new Term.PropertyTerm("region"), "eu");
+
+        // an OR is an existence oracle: "region = eu OR secret = x" tells whether any such message exists
+        refuses(new Predicate.Or(List.of(open, eqStr(SECRET, "x"))));
+        refuses(new Predicate.Not(eqStr(SECRET, "x")));
+        refuses(new Predicate.And(List.of(
+                open, new Predicate.Not(new Predicate.Or(List.of(open, eqStr(SECRET, "x")))))));
+        refuses(new Predicate.Between(SECRET, new Literal.Str("a"), new Literal.Str("m"), false));
+        refuses(new Predicate.IsNull(SECRET, false));
+        refuses(new Predicate.IsNull(SECRET, true));
+        refuses(new Predicate.In(SECRET, List.of(new Literal.Str("a")), true));
+        refuses(new Predicate.Like(SECRET, "a%", null, false, false));
+    }
+
+    @Test
+    void groupingByAMaskedFieldIsRefusedBecauseTheCountsListTheValues() {
+        QueryAst ast = new QueryAst(
+                QueryAst.Source.DEFAULT,
+                "orders",
+                QueryAst.PatternKind.WILDCARD,
+                QueryAst.Statement.COUNT,
+                List.of(),
+                null,
+                List.of(SECRET),
+                List.of(),
+                null,
+                "SELECT ...",
+                List.of());
+
+        assertThatThrownBy(() -> governance.guardPredicates(CLUSTER, ast))
+                .isInstanceOf(GovernanceRefusedException.class)
+                .hasMessageContaining("props.customerEmail");
+        clear(true);
+        assertThatCode(() -> governance.guardPredicates(CLUSTER, ast)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void groupingByAnOpenFieldIsAllowed() {
+        QueryAst ast = new QueryAst(
+                QueryAst.Source.DEFAULT,
+                "orders",
+                QueryAst.PatternKind.WILDCARD,
+                QueryAst.Statement.COUNT,
+                List.of(),
+                null,
+                List.of(new Term.ColumnTerm(Column.CLUSTER), new Term.PropertyTerm("region")),
+                List.of(),
+                null,
+                "SELECT ...",
+                List.of());
+
+        assertThatCode(() -> governance.guardPredicates(CLUSTER, ast)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void clearAccessOnOneClusterDoesNotExcuseAMaskedFieldOnAnother() {
+        UUID other = UUID.randomUUID();
+        when(policy.mayClear(eq(other), anyString())).thenReturn(false);
+        clear(true);
+        QueryAst ast = where(eqStr(SECRET, "x"), List.of());
+        Map<UUID, String> clusters = new java.util.LinkedHashMap<>();
+        clusters.put(CLUSTER, "alpha");
+
+        assertThatCode(() -> governance.guardEach(clusters, ast)).doesNotThrowAnyException();
+
+        clusters.put(other, "beta");
+        assertThatThrownBy(() -> governance.guardEach(clusters, ast))
+                .isInstanceOf(GovernanceRefusedException.class)
+                .hasMessageContaining("props.customerEmail")
+                .hasMessageContaining("beta")
+                .satisfies(e ->
+                        assertThat(((GovernanceRefusedException) e).cluster()).isEqualTo("beta"));
+    }
+
+    @Test
+    void aQueryWithNoMaskedFieldNeedsNoClearAccessOnAnyCluster() {
+        QueryAst ast = where(eqStr(new Term.PropertyTerm("region"), "eu"), List.of());
+
+        assertThatCode(() -> governance.guardEach(Map.of(UUID.randomUUID(), "any"), ast))
+                .doesNotThrowAnyException();
+    }
+
     @Test
     void orderingByAMaskedHeaderIsRefused() {
         QueryAst ast = where(

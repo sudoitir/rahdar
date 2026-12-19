@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapRefusal;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps.TapSpec;
@@ -45,18 +46,30 @@ public class CaptureTap {
      *     than not capturing at all.
      */
     public String install(UUID clusterId, UUID nodeId, String instanceId, Spec spec) {
-        requireBrokerRole();
+        if (taps(clusterId).restrictsToBrokerRole()) {
+            requireBrokerRole();
+        }
         String name = CaptureNames.of(instanceId, spec.address(), spec.subscriptionId());
         try {
             taps(clusterId)
                     .install(
                             clusterId,
                             nodeId,
-                            tapSpec(instanceId, name, spec.address(), spec.filter(), spec.ringSize()));
+                            tapSpec(clusterId, instanceId, name, spec.address(), spec.filter(), spec.ringSize()));
         } catch (TapRefusal e) {
             throw new CaptureRefusedException(e.getMessage(), e.snippet());
         }
         return name;
+    }
+
+    /** Bring a healthy tap in line with what it copies, for a system whose source changes under it. */
+    public void follow(UUID clusterId, UUID nodeId, String instanceId, Spec spec) {
+        String name = CaptureNames.of(instanceId, spec.address(), spec.subscriptionId());
+        taps(clusterId)
+                .follow(
+                        clusterId,
+                        nodeId,
+                        tapSpec(clusterId, instanceId, name, spec.address(), spec.filter(), spec.ringSize()));
     }
 
     /**
@@ -65,7 +78,7 @@ public class CaptureTap {
      */
     public void remove(UUID clusterId, UUID nodeId, String instanceId, String name) {
         MessageTaps taps = taps(clusterId);
-        taps.remove(clusterId, nodeId, name, CaptureNames.queueOf(name), false);
+        taps.remove(clusterId, nodeId, name, taps.holdingQueue(name), false);
         if (installedNames(clusterId, nodeId, instanceId).isEmpty()) {
             // Only this instance's settings: another Rahdar's capture queues keep their DROP
             // policy and their restriction for as long as that Rahdar has taps (ADR-0079).
@@ -109,17 +122,56 @@ public class CaptureTap {
 
     /** The configuration an operator would add to make a refusal go away. */
     public String captureBrokerXml(UUID clusterId, String instanceId, long ringSize) {
-        return taps(clusterId).settingsSnippet(tapSpec(instanceId, null, null, null, ringSize));
+        return taps(clusterId).settingsSnippet(tapSpec(clusterId, instanceId, null, null, null, ringSize));
+    }
+
+    /** The holding queue of a tap on this cluster's system, under the name it is created and read by. */
+    public String holdingQueue(UUID clusterId, String name) {
+        return taps(clusterId).holdingQueue(name);
+    }
+
+    /** How the cluster's system reads its taps' holding queues. */
+    public MessageTaps.Reading reading(UUID clusterId) {
+        return taps(clusterId).reading();
+    }
+
+    /** The holding log of a tap, for a system whose taps are read as logs. */
+    public ResourceId holdingLog(UUID clusterId, String name) {
+        MessageTaps taps = taps(clusterId);
+        return taps.holdingLog(taps.holdingQueue(name));
+    }
+
+    /** Whether one node's tap serves the whole cluster, so only one node is tapped and drained. */
+    public boolean clusterWide(UUID clusterId) {
+        return taps(clusterId).clusterWide();
+    }
+
+    /** Whether nodes drain over a URL of their own, and the protocol it speaks. */
+    public boolean drainsOverNodeUrl(UUID clusterId) {
+        return taps(clusterId).drainsOverNodeUrl();
+    }
+
+    public String dataProtocol(UUID clusterId) {
+        return taps(clusterId).dataProtocol();
+    }
+
+    /** What the cluster's system cannot copy, by notice code. */
+    public List<String> blindSpots(UUID clusterId) {
+        return extensions
+                .forCluster(clusterId, MessageTaps.class)
+                .map(MessageTaps::blindSpots)
+                .orElse(List.of());
     }
 
     private MessageTaps taps(UUID clusterId) {
         return extensions.require(clusterId, MessageTaps.class);
     }
 
-    private TapSpec tapSpec(String instanceId, String name, String address, String filter, long ringSize) {
+    private TapSpec tapSpec(
+            UUID clusterId, String instanceId, String name, String address, String filter, long ringSize) {
         return new TapSpec(
                 name,
-                name == null ? null : CaptureNames.queueOf(name),
+                name == null ? null : taps(clusterId).holdingQueue(name),
                 CaptureNames.matchFor(instanceId),
                 address,
                 filter,

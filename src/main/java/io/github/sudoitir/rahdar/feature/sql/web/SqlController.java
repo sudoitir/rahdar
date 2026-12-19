@@ -1,92 +1,143 @@
 package io.github.sudoitir.rahdar.feature.sql.web;
 
-import io.github.sudoitir.rahdar.feature.messages.web.MessageController;
+import io.github.sudoitir.rahdar.feature.sql.EstatePlan;
+import io.github.sudoitir.rahdar.feature.sql.FieldSampler;
 import io.github.sudoitir.rahdar.feature.sql.MessageVerifier;
-import io.github.sudoitir.rahdar.feature.sql.QueryPlan;
-import io.github.sudoitir.rahdar.feature.sql.SqlConsoleService;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryPlanView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SqlExecuteRequest;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SqlQueryRequest;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SqlQueryTicketView;
+import io.github.sudoitir.rahdar.feature.sql.RunningSearches;
+import io.github.sudoitir.rahdar.feature.sql.SqlSearchService;
+import io.github.sudoitir.rahdar.feature.sql.SqlSyntaxException;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CatalogueView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FieldsRequest;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FieldsView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlanRequest;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlanView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryAcceptedView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyView;
-import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.stream.StreamTickets;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The SQL Console's read surface (ADR-0058). {@code SELECT} only — the dialect can
- * express no mutation, and acting on a result row goes back through
- * {@link MessageController}, which already carries the dry run, the bulk cap and the
- * audit record.
+ * Message search across the estate (ADR-0272), read only: the dialect can express no mutation, and acting on a result
+ * row goes back through the message operations, which already carry the dry run, the bulk cap and the audit record.
  *
- * <p>{@code /plan} contacts nothing and is safe to call while the operator types.
- * {@code /query} is the one that costs a broker something, so it is the one the cost
- * ceiling refuses and the audit log records.
+ * <p>{@code /plan} contacts no broker and is safe to call while the operator types. {@code /query} is the one that
+ * costs a broker something, so it refuses before anything is read; the text is in its body, never in a URL.
  */
 @RestController
-@RequestMapping("/clusters/{clusterId}/sql")
+@RequestMapping("/sql")
 @RequiredArgsConstructor
 public class SqlController {
 
-    /** What a ticket from {@code /sql/query} stands for: a query to run once, or to run and follow. */
-    static final String KIND_QUERY = "sql.query";
+    /** What a ticket from {@code /sql/query} stands for: a search to run once, or to run and follow. */
+    public static final String KIND_QUERY = "sql.query";
 
-    static final String KIND_TAIL = "sql.tail";
+    public static final String KIND_TAIL = "sql.tail";
 
-    private final SqlConsoleService console;
-    private final MessageVerifier verifier;
+    /** A ticket of the estate belongs to no cluster; the store wants one, so it holds this. */
+    public static final UUID ESTATE = new UUID(0L, 0L);
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final SqlSearchService search;
     private final SqlViewMapper mapper;
-    private final ResourceIdTexts ids;
+    private final MessageVerifier verifier;
+    private final FieldSampler sampler;
+    private final RunningSearches running;
     private final StreamTickets tickets;
 
-    /** Parse, validate and cost a query without running it. */
+    /** What the stream needs to run the search again under the caller's own permissions. */
+    public record Ticketed(UUID queryId, String query, String mode, java.util.List<UUID> only, UUID parentId) {}
+
+    /** Parse, validate and cost a search without running it. Answers 200 for an invalid text too. */
     @PostMapping("/plan")
-    public QueryPlanView plan(@PathVariable UUID clusterId, @RequestBody SqlQueryRequest request) {
-        QueryPlan plan = console.plan(clusterId, request.sql());
-        return mapper.toView(ids.of(clusterId), plan);
+    public PlanView plan(@RequestBody PlanRequest request) {
+        return switch (search.plan(request.query())) {
+            case SqlSearchService.Planned.Valid valid -> mapper.toPlanView(valid.plan());
+            case SqlSearchService.Planned.Invalid invalid -> mapper.toPlanView(invalid);
+        };
     }
 
     /**
-     * Hand back a reference to a query, to be opened as a stream (ADR-0064).
-     *
-     * <p>The query is not run here and nothing is contacted: this exists so the text
-     * travels in a request body rather than in the URL an {@code EventSource} is
-     * limited to. It is validated first, so a malformed query is refused with the same
-     * syntax error the console already renders instead of failing inside a stream.
+     * Accept a search and hand back a reference to open as a stream (ADR-0064). Every refusal is made here, before
+     * anything is read, as a problem the editor can render.
      */
     @PostMapping("/query")
-    public SqlQueryTicketView query(@PathVariable UUID clusterId, @RequestBody SqlExecuteRequest request) {
-        console.plan(clusterId, request.sql());
-        UUID id = tickets.issue(
-                clusterId,
-                Boolean.TRUE.equals(request.tail()) ? KIND_TAIL : KIND_QUERY,
-                request.sql(),
-                tickets.currentOwner());
-        return new SqlQueryTicketView(id, Instant.now().plusSeconds(60).toString());
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public QueryAcceptedView query(@RequestBody QueryRequest request) {
+        boolean tail = "TAIL".equals(mode(request));
+        EstatePlan plan = search.prepare(request.query(), tail);
+        UUID queryId = UUID.randomUUID();
+        String payload = JSON.writeValueAsString(
+                new Ticketed(queryId, request.query(), mode(request), request.only(), request.parentId()));
+        UUID ticket = tickets.issue(ESTATE, tail ? KIND_TAIL : KIND_QUERY, payload, tickets.currentOwner());
+        return new QueryAcceptedView(
+                queryId, ticket, Instant.now().plusSeconds(60).toString(), mapper.toPlanView(plan));
+    }
+
+    private static String mode(QueryRequest request) {
+        String mode = request.mode() == null ? "RUN" : request.mode().toUpperCase(Locale.ROOT);
+        if (!mode.equals("RUN") && !mode.equals("TAIL")) {
+            throw new SqlSyntaxException("The mode is RUN or TAIL.", request.mode());
+        }
+        return mode;
+    }
+
+    /** Stop a running search of the caller's. Another caller's, or one that has ended, is not found. */
+    @PostMapping("/queries/{queryId}/stop")
+    public ResponseEntity<Void> stop(@PathVariable UUID queryId) {
+        if (!running.stop(queryId, tickets.currentOwner())) {
+            throw new NotFoundException("search", queryId.toString());
+        }
+        return ResponseEntity.noContent().build();
     }
 
     /**
-     * Ask the broker whether one indexed message is still on its queue. The index can
-     * only say what it saw; this is the operation that asks the authority, and it
-     * answers UNKNOWN rather than GONE whenever the read could not settle it.
+     * Ask the broker whether one indexed message is still on its queue. The index can only say what it saw; this is
+     * the operation that asks the authority, and it answers UNKNOWN rather than GONE whenever the read could not
+     * settle it.
      */
     @PostMapping("/verify")
-    public VerifyView verify(@PathVariable UUID clusterId, @RequestBody VerifyRequest request) {
+    public VerifyView verify(@RequestBody VerifyRequest request) {
         MessageVerifier.Verdict verdict = verifier.verify(
-                clusterId,
+                request.clusterId(),
                 request.nodeId(),
                 ResourceIds.nameOf(request.subscription()),
                 request.messageId(),
                 request.timestamp());
         return new VerifyView(verdict.presence().name(), verdict.detail());
+    }
+
+    /** What the dialect offers, for completion and help. */
+    @GetMapping("/catalogue")
+    public CatalogueView catalogue() {
+        return SqlCatalogueViews.CATALOGUE;
+    }
+
+    /** Offers for the word being typed, from a small sample of the clusters the caller may read. */
+    @PostMapping("/fields")
+    public FieldsView fields(@RequestBody FieldsRequest request) {
+        return mapper.toView(sampler.complete(new FieldSampler.Request(
+                request.from(),
+                request.clusterIds(),
+                FieldSampler.Kind.valueOf(request.kind().toUpperCase(Locale.ROOT)),
+                request.field(),
+                request.prefix())));
     }
 }

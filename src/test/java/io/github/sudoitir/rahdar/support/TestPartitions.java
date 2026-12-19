@@ -18,7 +18,8 @@ public final class TestPartitions {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
     private static final DateTimeFormatter BOUND = DateTimeFormatter.ofPattern("yyyy-MM-dd '00:00:00+00'");
-    private static final List<String> DAILY = List.of("metric_sample", "message_index", "broker_event", "rr_event");
+    private static final List<String> DAILY =
+            List.of("metric_sample", "message_index", "broker_event", "rr_event", "sql_query_history");
 
     /** How far back the shared base class keeps daily partitions in place. */
     private static final int DAYS_BACK = 14;

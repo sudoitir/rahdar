@@ -17,16 +17,16 @@ or says why.
 | Feature | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
 | --- | --- | --- | --- | --- |
 | Browse messages | Topics | Streams only | Queues | Queues, as a window |
-| SQL Console | Topics | Streams only | Queues, with an optional message index | No |
-| Message capture | No | No | Yes | No |
+| Message search | Topics | Streams, and queues with capture | Queues, with an optional message index | Queues, with an optional message index |
+| Message capture | No | Yes, on queues with a binding other than the default exchange | Yes | Yes, with queue mirroring on |
 | Message transfer | No | No | Yes | Yes, out of Classic |
 | Broker configuration | No | No | Yes | No |
 | Setup review | No | No | Yes | No |
 | Offset reset | Yes | No | No | No |
 | Transactions | Yes | No | No | No |
 
-Classic and quorum queues on RabbitMQ cannot be browsed or queried: RabbitMQ can only hand their messages to a
-consumer.
+Classic and quorum queues on RabbitMQ cannot be browsed or queried until capture is on for them: RabbitMQ can only hand
+their messages to a consumer.
 ## Apache Kafka
 
 | | Kafka release |

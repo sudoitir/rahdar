@@ -68,7 +68,7 @@ Create teams under **Settings → Access → Teams**. A team has:
   permission and whom to ask. Target pickers offer only destinations they may send to; creating a
   subscription shows the names they may create under.
 - Moving or transferring messages needs the right on both ends.
-- Live updates, the audit trail, metrics, alerts, the SQL console, captures, API tokens and the MCP
+- Live updates, the audit trail, metrics, alerts, Message search (which needs `message:read` on each cluster it reads), captures, API tokens and the MCP
   tools follow the same rules.
 
 ## Explaining access

@@ -165,6 +165,34 @@ final class RabbitMqBrokers implements AutoCloseable {
         }
     }
 
+    /** Publishes through an exchange with a routing key, and returns once the broker has confirmed every message. */
+    void publishTo(String vhost, String exchange, String routingKey, int count)
+            throws IOException, TimeoutException, InterruptedException {
+        try (Connection connection = connect(vhost);
+                var channel = connection.createChannel()) {
+            channel.confirmSelect();
+            for (int i = 0; i < count; i++) {
+                channel.basicPublish(exchange, routingKey, null, ("routed-" + i).getBytes(StandardCharsets.UTF_8));
+            }
+            channel.waitForConfirmsOrDie(30_000);
+        }
+    }
+
+    /** Grants a user the permissions on a virtual host: the regular expressions for configure, write and read. */
+    void permit(String vhost, String user, String configure, String write, String read) {
+        require(
+                call(
+                        "PUT",
+                        "/api/permissions/" + encode(vhost) + "/" + encode(user),
+                        "{\"configure\":\"" + configure + "\",\"write\":\"" + write + "\",\"read\":\""
+                                + read.replace("\\", "\\\\") + "\"}"),
+                "grant " + user + " on " + vhost);
+    }
+
+    void user(String name) {
+        require(call("PUT", "/api/users/" + encode(name), "{\"password\":\"x\",\"tags\":\"\"}"), "create user " + name);
+    }
+
     /** The messages ready in the queue, counted by the broker on a passive declare: exact, and at once. */
     int messageCount(String vhost, String queue) throws IOException, TimeoutException {
         try (Connection connection = connect(vhost);
