@@ -87,7 +87,7 @@ Its text names no consumer.
   control refusal, depth bound, snippet). Verify: new `ActiveMqTapsTest` and new `ActiveMqCaptureRealBrokerTest` (a
   broker with `useMirroredQueues` and the policy entry: captured messages consumed by the app are found by search; a
   broker without mirroring is refused with the snippet)
-- [ ] B.17 Remove the cluster SQL route's backend leftovers and every `/clusters/{clusterId}/sql/{plan,query,stream,verify}`
+- [x] B.17 Remove the cluster SQL route's backend leftovers and every `/clusters/{clusterId}/sql/{plan,query,stream,verify}`
   reference (`rg -n "clusters/\{clusterId\}/sql/(plan|query|stream|verify)" src` is empty). Verify: `ModularityTest`,
   `BoundaryRulesTest`
 

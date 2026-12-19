@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.sudoitir.rahdar.feature.sql.BrokerQueryExecutor;
+import io.github.sudoitir.rahdar.feature.sql.IndexQueryExecutor;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan;
+import io.github.sudoitir.rahdar.feature.sql.QueryPlanner;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
-import io.github.sudoitir.rahdar.feature.sql.SqlConsoleService;
+import io.github.sudoitir.rahdar.feature.sql.SqlQueryParser;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -19,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
+import io.github.sudoitir.rahdar.support.ClusterSearch;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import jakarta.jms.Connection;
 import jakarta.jms.MessageProducer;
@@ -65,7 +68,16 @@ class ActiveMqSqlRealBrokerTest extends PostgresIntegrationTest {
     QueueSnapshotUpsert snapshots;
 
     @Autowired
-    SqlConsoleService console;
+    SqlQueryParser parser;
+
+    @Autowired
+    QueryPlanner planner;
+
+    @Autowired
+    BrokerQueryExecutor brokers;
+
+    @Autowired
+    IndexQueryExecutor indexes;
 
     private final String run = "amq-sql-" + UUID.randomUUID().toString().substring(0, 8);
     private UUID cluster;
@@ -156,8 +168,8 @@ class ActiveMqSqlRealBrokerTest extends PostgresIntegrationTest {
                 Map.of())));
     }
 
-    private SqlConsoleService.Executed run(String sql, List<Row> rows) {
-        return console.run(cluster, sql, new BrokerQueryExecutor.Sink() {
+    private ClusterSearch.Executed run(String sql, List<Row> rows) {
+        return search().run(cluster, sql, new BrokerQueryExecutor.Sink() {
             @Override
             public void row(Row row) {
                 rows.add(row);
@@ -183,7 +195,7 @@ class ActiveMqSqlRealBrokerTest extends PostgresIntegrationTest {
         scraped(queue, 10);
 
         List<Row> rows = new CopyOnWriteArrayList<>();
-        SqlConsoleService.Executed executed = await().pollInSameThread()
+        ClusterSearch.Executed executed = await().pollInSameThread()
                 .atMost(Duration.ofSeconds(60))
                 .pollInterval(Duration.ofMillis(500))
                 .ignoreExceptions()
@@ -209,7 +221,7 @@ class ActiveMqSqlRealBrokerTest extends PostgresIntegrationTest {
         scraped(queue, 600);
 
         List<Row> rows = new CopyOnWriteArrayList<>();
-        SqlConsoleService.Executed executed = await().pollInSameThread()
+        ClusterSearch.Executed executed = await().pollInSameThread()
                 .atMost(Duration.ofSeconds(90))
                 .pollInterval(Duration.ofSeconds(1))
                 .ignoreExceptions()
@@ -229,5 +241,9 @@ class ActiveMqSqlRealBrokerTest extends PostgresIntegrationTest {
                         .contains(queue + " holds more than the broker returns to a browse")
                         .contains("maxBrowsePageSize 400")
                         .contains("Turn on capture"));
+    }
+
+    private ClusterSearch search() {
+        return new ClusterSearch(parser, planner, brokers, indexes);
     }
 }

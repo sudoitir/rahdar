@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.sudoitir.rahdar.feature.sql.BrokerQueryExecutor;
+import io.github.sudoitir.rahdar.feature.sql.IndexQueryExecutor;
+import io.github.sudoitir.rahdar.feature.sql.QueryPlanner;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
-import io.github.sudoitir.rahdar.feature.sql.SqlConsoleService;
+import io.github.sudoitir.rahdar.feature.sql.SqlQueryParser;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -14,6 +16,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
+import io.github.sudoitir.rahdar.support.ClusterSearch;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Duration;
 import java.util.List;
@@ -51,7 +54,16 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
     ClusterRepository clusters;
 
     @Autowired
-    SqlConsoleService console;
+    SqlQueryParser parser;
+
+    @Autowired
+    QueryPlanner planner;
+
+    @Autowired
+    BrokerQueryExecutor brokers;
+
+    @Autowired
+    IndexQueryExecutor indexes;
 
     private final String run = "kafka-sql-" + UUID.randomUUID().toString().substring(0, 8);
     private UUID cluster;
@@ -75,7 +87,7 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
 
     private List<Row> query(String sql) {
         List<Row> rows = new CopyOnWriteArrayList<>();
-        console.run(cluster, sql, new BrokerQueryExecutor.Sink() {
+        search().run(cluster, sql, new BrokerQueryExecutor.Sink() {
             @Override
             public void row(Row row) {
                 rows.add(row);
@@ -186,5 +198,9 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
         assertThat(rows).extracting(Row::body).containsExactlyInAnyOrder("paid-1", "paid-3");
         assertThat(rows).extracting(Row::messageId).containsExactlyInAnyOrder(0L, 1L);
         assertThat(rows).allSatisfy(row -> assertThat(row.properties()).containsEntry("partition", 1L));
+    }
+
+    private ClusterSearch search() {
+        return new ClusterSearch(parser, planner, brokers, indexes);
     }
 }

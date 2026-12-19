@@ -8,12 +8,15 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.feature.sql.BrokerQueryExecutor;
+import io.github.sudoitir.rahdar.feature.sql.IndexQueryExecutor;
+import io.github.sudoitir.rahdar.feature.sql.QueryPlanner;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
-import io.github.sudoitir.rahdar.feature.sql.SqlConsoleService;
+import io.github.sudoitir.rahdar.feature.sql.SqlQueryParser;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
+import io.github.sudoitir.rahdar.support.ClusterSearch;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.util.List;
 import java.util.UUID;
@@ -44,7 +47,16 @@ class RabbitMqSqlRealBrokerTest extends PostgresIntegrationTest {
     ClusterRepository clusters;
 
     @Autowired
-    SqlConsoleService console;
+    SqlQueryParser parser;
+
+    @Autowired
+    QueryPlanner planner;
+
+    @Autowired
+    BrokerQueryExecutor brokers;
+
+    @Autowired
+    IndexQueryExecutor indexes;
 
     private UUID cluster;
     private final String run = UUID.randomUUID().toString().substring(0, 8);
@@ -93,7 +105,7 @@ class RabbitMqSqlRealBrokerTest extends PostgresIntegrationTest {
 
     private List<Row> query(String sql) {
         List<Row> rows = new CopyOnWriteArrayList<>();
-        console.run(cluster, sql, new BrokerQueryExecutor.Sink() {
+        search().run(cluster, sql, new BrokerQueryExecutor.Sink() {
             @Override
             public void row(Row row) {
                 rows.add(row);
@@ -136,5 +148,9 @@ class RabbitMqSqlRealBrokerTest extends PostgresIntegrationTest {
                 .hasMessageContaining("Use a stream, or turn on capture.");
 
         assertThat(rabbit.messageCount(vhost, classic)).isEqualTo(3);
+    }
+
+    private ClusterSearch search() {
+        return new ClusterSearch(parser, planner, brokers, indexes);
     }
 }

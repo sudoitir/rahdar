@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetai
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.ArtemisIntegrationTest;
+import io.github.sudoitir.rahdar.support.ClusterSearch;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.Registrations;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
@@ -62,7 +63,16 @@ import org.springframework.test.context.TestPropertySource;
 class CaptureTailRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
-    SqlConsoleService console;
+    SqlQueryParser parser;
+
+    @Autowired
+    QueryPlanner planner;
+
+    @Autowired
+    BrokerQueryExecutor brokers;
+
+    @Autowired
+    IndexQueryExecutor indexExecutor;
 
     @Autowired
     SqlTailPoller tailPoller;
@@ -196,7 +206,7 @@ class CaptureTailRealBrokerTest extends PostgresIntegrationTest {
         reconciler.reconcileNow(clusterId);
 
         Collecting collecting = new Collecting();
-        SqlConsoleService.Executed executed = console.run(clusterId, "SELECT * FROM \"" + address + "\"", collecting);
+        ClusterSearch.Executed executed = search().run(clusterId, "SELECT * FROM \"" + address + "\"", collecting);
         assertThat(executed.plan().resolvedSource())
                 .as("a captured queue plans onto the index")
                 .isEqualTo(QueryAst.Source.INDEX);
@@ -265,5 +275,9 @@ class CaptureTailRealBrokerTest extends PostgresIntegrationTest {
     @FunctionalInterface
     private interface ThrowingRunnable {
         void run() throws Exception;
+    }
+
+    private ClusterSearch search() {
+        return new ClusterSearch(parser, planner, brokers, indexExecutor);
     }
 }
