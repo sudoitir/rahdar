@@ -1,6 +1,6 @@
 # ADR-0086: An unqualified query reads the index only where capture covers it
 
-- **Status**: accepted
+- **Status**: accepted; superseded in part by [ADR-0272](0272-message-search-spans-the-estate.md) (the source is chosen per target in every cluster the query covers)
 - **Date**: 2026-09-19
 - **Deciders**: Artemis Studio maintainers
 - **Extends**: [ADR-0058](0058-sql-console-query-model.md) D3 (the source qualifier). It
