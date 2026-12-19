@@ -63,7 +63,7 @@ describe('MetricsView', () => {
     renderWithProviders(<MetricsView />);
 
     // 4,200 messages, compacted — the digits do not fit an axis tick or a tile.
-    const current = await screen.findByRole('group', { name: 'Current values' });
+    const current = await screen.findByRole('region', { name: 'Current values' });
     expect(await within(current).findByText('4.2K')).toBeInTheDocument();
     // An unsampled metric is stated as unavailable, with why, and never rendered as zero.
     // Added, acked and consumers were never sampled: three figures, each saying so.

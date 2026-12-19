@@ -16,10 +16,11 @@ import { ThroughputChart } from './ThroughputChart.tsx';
 import { ConsumersChart } from './ConsumersChart.tsx';
 import { MetricsTable, type WindowMetric } from './MetricsTable.tsx';
 import { NodeSplitCharts } from './NodeSplitPanels.tsx';
-import { StatRow, type Figure } from './StatRow.tsx';
+import { currentFigures, type CurrentValue } from './currentValues.tsx';
 import { earliest, formatCount, formatExact, formatRate, latest } from '../../kernel/metrics/axis.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { FigureBand } from '../../ui/overview/FigureBand.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -168,7 +169,7 @@ export function MetricsView() {
   const empty = (s: MetricSeries | undefined) => !error && !isPending && !s?.points?.length;
   const scope = subject ? `subscription ${subject}` : 'this cluster';
 
-  const figures: Figure[] = [
+  const figures: CurrentValue[] = [
     { label: 'Depth', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
     { label: 'Added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
     { label: 'Acked', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
@@ -219,7 +220,7 @@ export function MetricsView() {
         }
       />
 
-      <StatRow figures={figures} loading={isPending} />
+      <FigureBand label="Current values" figures={currentFigures(figures)} loading={isPending} />
 
       <ChartPanel
         title="Depth"
