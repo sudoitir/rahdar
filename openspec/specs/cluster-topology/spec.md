@@ -252,7 +252,7 @@ management account changes.
 
 ### Requirement: Every system's cluster is one topology screen
 
-The system SHALL show the topology of an Artemis, a Kafka and a RabbitMQ cluster on one screen, opened from Observe → Topology, with a health strip in words, a diagram of grouped tiles, a panel for the chosen node, a table that states the same facts, and a list of what needs attention. The diagram, the panel, the table and the MCP tool SHALL read one derivation, so they state the same facts. Nothing on the screen SHALL write.
+The system SHALL show the topology of an Artemis, a Kafka and a RabbitMQ cluster on one screen, opened from Observe → Topology, with a health summary in words, a diagram of grouped tiles, a panel for the chosen node, a table that states the same facts, and a list of what needs attention. The diagram, the panel, the table and the MCP tool SHALL read one derivation, so they state the same facts. Nothing on the screen SHALL write.
 
 #### Scenario: Kafka brokers by rack
 
@@ -267,7 +267,7 @@ The system SHALL show the topology of an Artemis, a Kafka and a RabbitMQ cluster
 #### Scenario: RabbitMQ network split
 
 - **WHEN** two RabbitMQ nodes report that they are partitioned from each other
-- **THEN** a broken link between them says so in words, each node's state names the nodes it is partitioned from, and the health strip counts the split
+- **THEN** a broken link between them says so in words, each node's state names the nodes it is partitioned from, and the health summary counts the split
 
 #### Scenario: RabbitMQ federation and shovels
 
@@ -455,3 +455,17 @@ At 100 nodes in a real browser, the diagram SHALL be ready within 400 ms of moun
 
 - **WHEN** the browser test mounts the diagram with 100 nodes
 - **THEN** the readiness, selection and expand times and the element count are within the budgets, and no long task over 50 ms occurs while it scrolls
+
+### Requirement: Topology reads health, figures and attention through the Overview's parts and is not the landing
+
+Topology's health summary, the system's figures and the list of what needs attention SHALL be the same shared parts the cluster's Overview uses, so each reads the same on both. Topology SHALL NOT be the cluster's landing page.
+
+#### Scenario: Topology is not the landing
+
+- **WHEN** an operator opens a cluster's address
+- **THEN** the cluster's Overview is shown, and Topology opens only from its own entry, its shortcut or a link
+
+#### Scenario: The same figures as the Overview
+
+- **WHEN** an operator reads the Kafka figures on a cluster's Overview and on its Topology
+- **THEN** each figure has the same label, value, floor wording and reason on both

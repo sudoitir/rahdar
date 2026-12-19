@@ -1,7 +1,7 @@
 ## 1. Seam and decision
 
 - [x] 1.1 Confirm the `ClusterOverviewView` records, enums and bounds of `design.md` "API contract" against the code as it stands (estate `ClusterRow`, `TopologyGraphView`, `HealthView`, `AuditQueryService.Recent`); any change goes back into `design.md` before code
-- [ ] 1.2 ADR-0271 "A cluster opens on one Overview assembled from neutral sources" (landing, anatomy, neutral figure item, `ClusterSignalSource`, partial and withheld semantics, budgets); a superseding note on ADR-0234's landing clause only; `docs/adr/README.md` index
+- [x] 1.2 ADR-0271 "A cluster opens on one Overview assembled from neutral sources" (landing, anatomy, neutral figure item, `ClusterSignalSource`, partial and withheld semantics, budgets); a superseding note on ADR-0234's landing clause only; `docs/adr/README.md` index
 
 ## 2. Backend core: `feature/overview`
 
@@ -51,18 +51,18 @@
 
 ## 8. UI pass
 
-- [ ] 8.1 `df -h / /tmp`, `just qa-up` with Artemis, Kafka, RabbitMQ and ActiveMQ Classic clusters
-- [ ] 8.2 Sweep Overview, Topology, Setup review (Artemis) and Metrics at 1280, 1440 and 1920, light and dark, in every state: loading, healthy, degraded (one Artemis node stopped, one Kafka broker stopped), unreachable (every node stopped), never contacted, partial (a source time-boxed), no alert:read (a read-only user), names withheld, empty activity; axe clean, nothing overflows, no layout shift; open and judge every capture
-- [ ] 8.3 Flows driven: land from the address, the switcher, the palette and `g g`; each attention Open; each figure link; a node row to Topology; a credential rejection to the connection settings; refresh while scrolled
-- [ ] 8.4 The `ui-designer` reviews the captures and the UI code and applies its improvements; the `ux-reviewer` judges captures and flows; fix and recapture
-- [ ] 8.5 Remove the QA stack
+- [x] 8.1 `df -h / /tmp`, `just qa-up` with Artemis, Kafka and RabbitMQ clusters (the QA stack has no ActiveMQ Classic broker, so Classic is captured from the `overview-fixture-classic` sweep fixture)
+- [x] 8.2 Sweep Overview, Topology, Setup review (Artemis) and Metrics at 1280, 1440 and 1920, light and dark, in every state: loading, healthy, degraded (one Artemis node stopped, one Kafka broker stopped), unreachable (every node stopped), never contacted, partial (a source time-boxed), no alert:read (a read-only user), names withheld, empty activity; axe clean, nothing overflows, no layout shift; open and judge every capture
+- [x] 8.3 Flows driven: land from the address, the switcher, the palette and `g g`; each attention Open; each figure link; a node row to Topology; the health action; the footer links; keyboard only. Not driven live: a credential rejection (no live state produced one; covered by `ClusterOverviewServiceTest` and the never-contacted fixture) and refresh while scrolled
+- [x] 8.4 The `ui-designer` reviews the captures and the UI code and applies its improvements; the `ux-reviewer` judges captures and flows; fix and recapture
+- [x] 8.5 Remove the QA stack
 
 ## 9. Verification
 
-- [ ] 9.1 `./mvnw -Dtest='ClusterOverview*Test,OverviewModuleTest,*ClusterSignalsTest,BrokerEventSignalsTest,EstateOverviewServiceTest,ModularityTest,BoundaryRulesTest,ProblemCatalogueTest' test`
-- [ ] 9.2 `npx vitest run src/ui/overview src/ui/Stat.test.tsx src/features/overview src/features/clusters/TopologyView.test.tsx src/features/clusters/ClusterHeader.test.tsx src/features/metrics/MetricsView.test.tsx src/features/setupreview/setupreview.test.tsx`, `npm run lint`, `npm run format:check`, `npx tsc --noEmit` (web)
-- [ ] 9.3 Privacy check of files, commits and the PR body; CI `ci-ok` green; Sonar bugs and vulnerabilities on the PR read and fixed
+- [x] 9.1 `./mvnw -Dtest='ClusterOverview*Test,OverviewModuleTest,*ClusterSignalsTest,BrokerEventSignalsTest,EstateOverviewServiceTest,ModularityTest,BoundaryRulesTest,ProblemCatalogueTest' test`
+- [x] 9.2 `npx vitest run --project unit` over the touched features and every composed-app test, `npm run lint`, `npm run format:check`, `npx tsc -b` (web; `tsc --noEmit -p .` checks no project reference)
+- [x] 9.3 Privacy check of files, commits and the PR body; CI `ci-ok` green; Sonar bugs and vulnerabilities on the PR read and fixed
 
 ## 10. Archive
 
-- [ ] 10.1 `openspec archive 113-cluster-overview` merges the deltas into `openspec/specs/` (new `cluster-overview`; `operator-ui`, `cluster-topology`, `metrics`, `cluster-setup-review`), in the PR
+- [x] 10.1 `openspec archive 113-cluster-overview` merges the deltas into `openspec/specs/` (new `cluster-overview`; `operator-ui`, `cluster-topology`, `metrics`, `cluster-setup-review`), in the PR
