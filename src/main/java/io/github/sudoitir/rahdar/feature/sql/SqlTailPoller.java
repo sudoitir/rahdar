@@ -10,11 +10,9 @@ import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -384,17 +382,19 @@ public class SqlTailPoller {
      *
      * @throws TailTooWideException when the search cannot be followed
      */
-    public List<Tail> start(EstatePlan estate, Listener listener, Access access) {
+    public Map<UUID, Tail> start(
+            EstatePlan estate, java.util.function.Function<UUID, Listener> listeners, Access access) {
         if (!estate.tail().allowed()) {
             throw new TailTooWideException(estate.tail());
         }
-        List<Tail> started = new ArrayList<>();
+        Map<UUID, Tail> started = new LinkedHashMap<>();
         for (EstatePlan.ClusterPlan cluster : estate.clusters()) {
             UUID id = cluster.cluster().id();
+            Listener listener = listeners.apply(id);
             if (!access.mayRead(id)) {
                 listener.revoked(id);
             } else {
-                started.add(start(id, cluster.plan(), listener, Duration.ZERO, false, access));
+                started.put(id, start(id, cluster.plan(), listener, Duration.ZERO, false, access));
             }
         }
         return started;

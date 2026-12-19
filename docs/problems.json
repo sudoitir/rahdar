@@ -985,11 +985,29 @@
     "statuses" : [ 401 ],
     "title" : "Sign-in timed out"
   }, {
+    "description" : "The caller already has as many searches running as one operator may. The running property says how many, and the Retry-After header how long to wait before trying again.",
+    "module" : "feature.sql",
+    "slug" : "sql-busy",
+    "statuses" : [ 429 ],
+    "title" : "Too many searches are running"
+  }, {
+    "description" : "The caller already has a saved search with that name. Choose another name, or replace the existing one.",
+    "module" : "feature.sql",
+    "slug" : "sql-saved-name-taken",
+    "statuses" : [ 409 ],
+    "title" : "That saved search name is taken"
+  }, {
     "description" : "The query is not in the console's SQL dialect. The offending and suggestion properties point at the part to change.",
     "module" : "feature.sql",
     "slug" : "sql-syntax",
     "statuses" : [ 400 ],
     "title" : "That is not the console's dialect"
+  }, {
+    "description" : "A live tail follows one cluster, or only what the message index captures, and this search reads more. The reason property says why and the fix property is the edit that makes it follow one cluster.",
+    "module" : "feature.sql",
+    "slug" : "sql-tail-too-wide",
+    "statuses" : [ 422 ],
+    "title" : "A live tail cannot follow this search"
   }, {
     "description" : "What the preview showed no longer matches the cluster, so nothing was changed. Preview again and confirm the new numbers.",
     "module" : "kernel.core",

@@ -329,7 +329,7 @@ class SqlTailPollerTest {
                 new EstatePlan.Tail(false, "A live tail reads one cluster. This search reads 3 clusters.", fix),
                 null);
 
-        assertThatThrownBy(() -> poller().start(wide, new CollectingListener(), SqlTailPoller.Access.UNCHECKED))
+        assertThatThrownBy(() -> poller().start(wide, _ -> new CollectingListener(), SqlTailPoller.Access.UNCHECKED))
                 .isInstanceOfSatisfying(TailTooWideException.class, e -> {
                     assertThat(e.reason()).contains("reads one cluster");
                     assertThat(e.fix()).isSameAs(fix);

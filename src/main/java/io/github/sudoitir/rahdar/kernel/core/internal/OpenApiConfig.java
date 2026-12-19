@@ -289,6 +289,22 @@ class OpenApiConfig {
         problem.addProperty("estimate", new NumberSchema());
         problem.addProperty("ceiling", new NumberSchema());
         problem.addProperty("hint", new StringSchema());
+        problem.addProperty("costCeiling", new NumberSchema());
+        problem.addProperty("reason", new StringSchema());
+        problem.addProperty("cluster", new StringSchema());
+        problem.addProperty("running", new IntegerSchema().format("int32"));
+        problem.addProperty("retryAfterSeconds", new IntegerSchema().format("int32"));
+        problem.addProperty(
+                "marks",
+                new ArraySchema()
+                        .items(new Schema<>().$ref("#/components/schemas/MarkView"))
+                        .description("Where in the search text each finding sits, with its fixes."));
+        problem.addProperty(
+                "fixes",
+                new ArraySchema()
+                        .items(new Schema<>().$ref("#/components/schemas/FixView"))
+                        .description("Edits of the search text that remove the refusal."));
+        problem.addProperty("fix", new Schema<>().$ref("#/components/schemas/FixView"));
         problem.addProperty("field", new StringSchema());
         problem.addProperty("retryAfter", new IntegerSchema().format("int32").description("Seconds to wait."));
         problem.addProperty("featureId", new StringSchema());

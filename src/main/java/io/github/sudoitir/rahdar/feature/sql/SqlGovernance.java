@@ -44,6 +44,11 @@ public class SqlGovernance {
         return policy.mayClear(clusterId, subscriptionPattern);
     }
 
+    /** The query text with the values a masking rule covers masked, for the audit record. */
+    public String maskedText(String text) {
+        return policy.governText(text);
+    }
+
     /** A result row as the caller may see it. */
     public GovernedMessage govern(UUID clusterId, boolean clearAccess, Row row) {
         return policy.govern(new GovernContext(clusterId, row.destination(), clearAccess), content(row));

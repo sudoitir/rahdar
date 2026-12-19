@@ -90,6 +90,10 @@ class ResourceCheckCoverageTest {
      */
     private static final Map<String, String> EXEMPT = Map.ofEntries(
             Map.entry(
+                    "feature.sql.SqlGovernance.governContent",
+                    "governs one sampled value; FieldSampler samples only clusters where QueryScopeResolver found"
+                            + " message:read on the whole FROM pattern"),
+            Map.entry(
                     "feature.messages.MessageService.actionRequest",
                     "writes a request body from names for the MCP tool; execute checks the queues it names"),
             Map.entry(

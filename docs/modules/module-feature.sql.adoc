@@ -7,6 +7,7 @@
 
 * `i.g.s.r.f.s.MessageIndexService`
 * `i.g.s.r.f.s.SqlConsoleService`
+* `i.g.s.r.f.s.SqlSearchService`
 
 _Event listeners_
 
@@ -21,12 +22,15 @@ _Configuration properties_
 _Others_
 
 * `i.g.s.r.f.s.BrokerQueryExecutor`
+* `i.g.s.r.f.s.BrowseWindows`
 * `i.g.s.r.f.s.CaptureAddresses`
 * `i.g.s.r.f.s.CaptureBus`
 * `i.g.s.r.f.s.CaptureConsumer`
 * `i.g.s.r.f.s.CaptureCoverage`
 * `i.g.s.r.f.s.CaptureLoss`
 * `i.g.s.r.f.s.CaptureTap`
+* `i.g.s.r.f.s.EstateQueryCoordinator`
+* `i.g.s.r.f.s.FieldSampler`
 * `i.g.s.r.f.s.IndexQueryExecutor`
 * `i.g.s.r.f.s.LogTargets`
 * `i.g.s.r.f.s.MessageIndexCoverage`
@@ -36,6 +40,8 @@ _Others_
 * `i.g.s.r.f.s.MessageVerifier`
 * `i.g.s.r.f.s.PredicateSplitter`
 * `i.g.s.r.f.s.QueryPlanner`
+* `i.g.s.r.f.s.QueryScopeResolver`
+* `i.g.s.r.f.s.RunningSearches`
 * `i.g.s.r.f.s.SelectorRenderer`
 * `i.g.s.r.f.s.SqlFeature`
 * `i.g.s.r.f.s.SqlGovernance`
@@ -44,6 +50,8 @@ _Others_
 |Bean references
 |* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.BrokerMessages` (in Broker connectivity)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
+* `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.b.BrokerConnections` (in Broker connectivity)
 * `i.g.s.r.p.c.ClusterLock` (in Clusters)
@@ -51,22 +59,21 @@ _Others_
 * `i.g.s.r.k.s.RahdarInstance` (in Settings)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
+* `i.g.s.r.k.c.HeavyRequests` (in Core)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.p.g.ContentSealer` (in Data governance)
-* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
-* `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
 * `i.g.s.r.k.l.LifecycleRegistry` (in Data lifecycle)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
-* `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.l.partition.PartitionDrops` (in Data lifecycle)
 * `i.g.s.r.k.c.PartitionProvisioner` (in Core)
 * `i.g.s.r.p.s.QueueLocator` (in Scraping)
 * `i.g.s.r.p.b.ClockOffsetService` (in Broker connectivity)
-* `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.p.g.ContentPolicy` (in Data governance)
-* `i.g.s.r.k.s.ResourceIdTexts` (in Security)
 * `i.g.s.r.k.s.StreamTickets` (in Event stream)
+* `i.g.s.r.k.s.ResourceIdTexts` (in Security)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.p.g.ClearViewAudit` (in Data governance)
+* `i.g.s.r.k.s.OperatorHandoff` (in Security)
 |Events listened to
 |* `i.g.s.r.p.c.ClusterDutyReleased` 
 * `org.springframework.boot.context.event.ApplicationReadyEvent` 

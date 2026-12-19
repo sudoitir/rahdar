@@ -19,69 +19,46 @@ public final class SqlViews {
 
     private SqlViews() {}
 
-    @Schema(description = "A query to plan or run.")
-    public record SqlQueryRequest(String sql) {}
+    @Schema(description = "A search to plan: its text, in the body so it never appears in a URL.")
+    public record PlanRequest(String query) {}
 
-    @Schema(description = "A query to execute, and whether to keep tailing after the first pass.")
-    public record SqlExecuteRequest(String sql, Boolean tail) {}
+    @Schema(description = "A search to run, or to run and follow.")
+    public record QueryRequest(
+            @Schema(description = "The search text.") String query,
 
-    @Schema(
-            description = "A short-lived, single-use reference to a query. The stream is opened by this"
-                    + " reference so the query text never appears in a URL.")
-    public record SqlQueryTicketView(UUID queryId, String expiresAt) {}
-
-    @Schema(description = "What a query will do, worked out without contacting a broker.")
-    public record QueryPlanView(
-            @Schema(description = "BROKER or INDEX — which backend will answer.")
-            String source,
-
-            @Schema(description = "The queue-and-node pairs the query will read.")
-            List<TargetView> targets,
-
-            @Schema(description = "The JMS selector the broker will evaluate, if any.", nullable = true)
-            String selector,
-
-            @Schema(description = "Whether any predicate forces messages to be read and examined.")
-            boolean requiresScan,
-
-            @Schema(description = "The predicates the broker evaluates. These cost nothing.")
-            List<String> pushedDown,
-
-            @Schema(description = "The predicates Rahdar evaluates. These cost a scan.")
-            List<String> scanned,
-
-            @Schema(description = "How many messages the query is expected to examine.")
-            long estimatedMessagesExamined,
-
-            @Schema(description = "The row limit that will actually apply, after the server cap.")
-            int effectiveLimit,
+            @Schema(description = "RUN reads once; TAIL reads, then follows what arrives.")
+            String mode,
 
             @Schema(
-                    description = "True when every target of this query is captured on the node it is read"
-                            + " from, which is what lets the console claim the result is everything the"
-                            + " address routed rather than everything a poll happened to see.")
-            boolean captured,
+                    nullable = true,
+                    description = "Clusters of an earlier search to read again; the others are not read.")
+            List<UUID> only,
 
-            @Schema(description = "Everything true about this plan the operator has to be told.")
-            List<NoticeView> notices) {}
+            @Schema(nullable = true, description = "The search these clusters were retried from.")
+            UUID parentId) {}
 
-    public record TargetView(
-            UUID nodeId,
-            String nodeName,
-            @Schema(description = "The subscription's id.") String subscription,
+    @Schema(description = "A search that was accepted: open the stream with the ticket to read it.")
+    public record QueryAcceptedView(
+            UUID queryId,
 
-            @Schema(description = "The id of the destination the subscription is bound to.")
-            String destination,
+            @Schema(description = "Single use, valid for a minute, bound to the caller.")
+            UUID ticket,
 
-            @Schema(nullable = true, description = "Null when the node reported no depth: unknown, not empty.")
-            Long messageCount) {}
+            String expiresAt,
+            PlanView plan) {}
 
     @Schema(description = "Something true about a plan or result that changes how it should be read.")
-    public record NoticeView(String kind, String detail) {}
+    public record NoticeView(String code, String message) {}
 
     @Schema(description = "A message, and where it came from.")
     public record RowView(
-            @Schema(description = "The node holding the message. Identity is (node, subscription, messageId).")
+            UUID clusterId,
+            String clusterName,
+
+            @Schema(description = "kafka, artemis, activemq or rabbitmq.")
+            String system,
+
+            @Schema(description = "The node holding the message. Identity is (cluster, node, subscription, messageId).")
             UUID nodeId,
 
             String nodeName,
@@ -147,74 +124,112 @@ public final class SqlViews {
             DecodedRecordView decoded,
 
             @Schema(nullable = true, description = "The key decoded with the topic's key binding.")
-            DecodedRecordView decodedKey) {}
+            DecodedRecordView decodedKey,
 
-    @Schema(description = "What one node contributed, including nothing and why.")
-    public record SqlNodeOutcomeView(
-            UUID nodeId,
-            String nodeName,
-            @Schema(description = "The subscription's id.") String subscription,
+            @Schema(description = "What the message's own system says that no header carries.")
+            RowExtView ext) {}
 
-            @Schema(description = "ANSWERED, FAILED or NOT_READ.")
-            String status,
+    @Schema(description = "What only a message's own system knows.")
+    public record RowExtView(
+            @Schema(nullable = true) KafkaExtView kafka,
+            @Schema(nullable = true) RabbitMqExtView rabbitmq) {}
+
+    @Schema(description = "A Kafka record's own place and time.")
+    public record KafkaExtView(
+            @Schema(nullable = true) Long partition,
+            long offset,
+            @Schema(nullable = true) String key,
+
+            @Schema(nullable = true, description = "CreateTime or LogAppendTime.")
+            String timestampType) {}
+
+    @Schema(description = "Where a RabbitMQ message was published.")
+    public record RabbitMqExtView(
+            @Schema(nullable = true) String exchange,
+            @Schema(nullable = true) String routingKey) {}
+
+    @Schema(description = "A cluster's state in the search, sent at every change.")
+    public record ClusterEventView(
+            UUID clusterId,
+
+            @Schema(description = "QUEUED, RUNNING, COMPLETE, PARTIAL, FAILED, NOT_SEARCHED or NOT_SUPPORTED.")
+            String state,
+
+            @Schema(nullable = true, description = "PERMISSION, BUDGET, BUSY or REVOKED, when the state says why.")
+            String reason,
+
+            @Schema(nullable = true, description = "BROKER, INDEX or MIXED.")
+            String source,
 
             long examined,
             long matched,
+            @Schema(nullable = true) CauseView cause,
+            boolean retryable,
+            List<NoticeView> notices) {}
 
-            String detail) {}
+    @Schema(description = "Why a cluster is partial or failed, and what to do next.")
+    public record CauseView(String code, String message, String next) {}
 
-    @Schema(description = "A limit the query ran into, which is why it stopped.")
-    public record BoundView(String kind, long value) {}
+    @Schema(description = "A batch of rows.")
+    public record RowsEventView(List<RowView> rows) {}
 
-    @Schema(description = "A finished query, without its rows: those arrived as row frames.")
-    public record ResultView(
-            @Schema(description = "Every target's outcome, including the ones that did not answer.")
-            List<SqlNodeOutcomeView> nodes,
+    @Schema(description = "How far the search has got.")
+    public record ProgressView(long examined, long matched, long elapsedMs, int clustersDone, int clustersTotal) {}
 
-            @Schema(description = "Empty when the query ran to completion.")
-            List<BoundView> boundsReached,
+    @Schema(description = "Matches over time, per cluster.")
+    public record HistogramView(long from, long to, long bucketMs, List<SeriesView> series, List<Long> other) {}
 
-            List<NoticeView> notices,
+    @Schema(description = "One cluster's matches per bucket.")
+    public record SeriesView(UUID clusterId, List<Long> counts) {}
 
-            @Schema(description = "True when a bound was hit or a node did not answer.")
-            boolean partial,
+    @Schema(description = "Counts per group of a COUNT(*) search.")
+    public record GroupsView(List<String> columns, List<GroupView> groups, long countedOver, boolean capped) {}
 
-            QueryPlanView plan) {}
+    @Schema(description = "One group and its count.")
+    public record GroupView(List<String> key, long count) {}
 
-    @Schema(description = "What a live tail has seen, and what it can prove it missed.")
-    public record TailStatusView(
-            @Schema(description = "Messages enqueued on the tailed queues since the tail started.")
-            long enqueued,
+    @Schema(description = "What a live tail has held back and cannot have seen.")
+    public record TailEventView(
+            @Schema(description = "Rows the rate cap kept from delivery.")
+            long held,
 
-            @Schema(description = "Rows this tail has delivered.")
-            long shown,
+            EstimateView gap) {}
 
-            long polls,
+    @Schema(description = "How the search ended.")
+    public record DoneView(
+            @Schema(description = "COMPLETE, PARTIAL or STOPPED. Stopped is never complete.")
+            String status,
 
-            String lastPollAt,
+            @Schema(nullable = true, description = "SCAN_CAP, ROW_CAP, TIMEOUT, USER or LIFETIME.")
+            String bound,
 
-            @Schema(
-                    description = "True when the query has no predicate, so enqueued minus shown is"
-                            + " exactly the number that passed through unobserved. When false the"
-                            + " difference also holds messages that simply did not match.")
-            boolean everyMessageMatches) {}
+            long matchedAtLeast,
+
+            @Schema(nullable = true, description = "Where to read on from when rows were left; null until then.")
+            MoreView more) {}
+
+    @Schema(description = "A cursor to read the next rows from.")
+    public record MoreView(String cursor) {}
 
     /**
-     * One frame on the query stream. Exactly one field is set, and the SSE event name
-     * says which: {@code row}, {@code node}, {@code done}, {@code tail} or
-     * {@code failed}. The failure frame is not named {@code error}: an
-     * {@code EventSource} dispatches its own connection failures under that name, and
-     * a client cannot then tell a refusal from a dropped socket. Declared as one record so every frame shape reaches the generated
-     * client, which cannot describe a stream any other way. The plan is not a frame:
-     * the console already has it from {@code /plan}, and the one that actually ran
-     * comes back inside {@code done}.
+     * One frame on the search stream. Exactly one field is set, and the SSE event name says which: {@code cluster},
+     * {@code rows}, {@code progress}, {@code histogram}, {@code groups}, {@code tail}, {@code done} or {@code error}.
+     * Declared as one record so every frame shape reaches the generated client, which cannot describe a stream any
+     * other way.
      */
-    @Schema(description = "One frame on the query stream. The SSE event name says which field is set.")
+    @Schema(description = "One frame on the search stream. The SSE event name says which field is set.")
     public record StreamFrameView(
-            RowView row, SqlNodeOutcomeView node, ResultView done, TailStatusView tail, ProblemDetail error) {}
+            ClusterEventView cluster,
+            RowsEventView rows,
+            ProgressView progress,
+            HistogramView histogram,
+            GroupsView groups,
+            TailEventView tail,
+            DoneView done,
+            ProblemDetail error) {}
 
     @Schema(description = "Which indexed row to look for on the live broker.")
-    public record VerifyRequest(UUID nodeId, String subscription, long messageId, long timestamp) {}
+    public record VerifyRequest(UUID clusterId, UUID nodeId, String subscription, long messageId, long timestamp) {}
 
     @Schema(description = "Whether an indexed row is still on the broker.")
     public record VerifyView(
@@ -496,4 +511,55 @@ public final class SqlViews {
 
             TailPlanView tail,
             @Schema(nullable = true) ClausesView clauses) {}
+
+    // ---- the catalogue and completion ----------------------------------------
+
+    @Schema(description = "What the dialect offers, for completion and help.")
+    public record CatalogueView(
+            List<CatalogueColumnView> columns,
+            List<CatalogueFunctionView> functions,
+            List<String> keywords,
+            List<WildcardView> wildcards,
+            List<ExampleView> examples) {}
+
+    public record CatalogueColumnView(
+            String name,
+            String type,
+            List<String> systems,
+
+            @Schema(description = "Whether the broker's selector evaluates it, which costs nothing.")
+            boolean pushdown,
+
+            String description) {}
+
+    public record CatalogueFunctionView(String name, String signature, String description) {}
+
+    public record WildcardView(String system, String rule, String example) {}
+
+    public record ExampleView(String title, String query, List<String> systems) {}
+
+    @Schema(description = "What to complete, and what has been typed of it.")
+    public record FieldsRequest(
+            String from,
+
+            @Schema(nullable = true, description = "Clusters to sample; null for every one the caller may read.")
+            List<UUID> clusterIds,
+
+            @Schema(description = "HEADER, PROPERTY, JSON_PATH or VALUE.")
+            String kind,
+
+            @Schema(nullable = true, description = "For VALUE, the field whose values are wanted.")
+            String field,
+
+            String prefix) {}
+
+    @Schema(description = "What to offer for the word being typed.")
+    public record FieldsView(List<FieldItemView> items, int sampled, int clusters) {}
+
+    public record FieldItemView(
+            String label,
+            @Schema(nullable = true) String detail,
+
+            @Schema(description = "Shown masked to this caller.")
+            boolean masked) {}
 }

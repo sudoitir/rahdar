@@ -1,33 +1,42 @@
 package io.github.sudoitir.rahdar.feature.sql.web;
 
 import io.github.sudoitir.rahdar.feature.sql.EstatePlan;
+import io.github.sudoitir.rahdar.feature.sql.EstateQueryCoordinator;
+import io.github.sudoitir.rahdar.feature.sql.FieldSampler;
 import io.github.sudoitir.rahdar.feature.sql.QueryMark;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult;
 import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver;
-import io.github.sudoitir.rahdar.feature.sql.SqlTailPoller;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.BoundView;
+import io.github.sudoitir.rahdar.feature.sql.SqlSearchService;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.BudgetView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CauseView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ClausesView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ClusterEventView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ClusterPlanView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ClusterRefView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.DoneView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.EditView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.EstimateView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FieldItemView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FieldsView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FixView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.GroupView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.GroupsView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.HistogramView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.KafkaExtView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.MarkView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.NoticeView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlanView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlannedTargetView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryPlanView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ProgressView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RabbitMqExtView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RangeView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RefusalView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ResultView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RowExtView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RowView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ScopeView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SqlNodeOutcomeView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SeriesView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TailPlanView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TailStatusView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TargetView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TimeView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TotalEstimateView;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts.Of;
@@ -36,55 +45,36 @@ import io.github.sudoitir.rahdar.platform.governance.GovernedMessage;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
- * Domain to wire for the SQL Console. Hand-written rather than generated: every
- * conversion here is an enum to a stable string the frontend switches on, and
- * writing them out is clearer than configuring them.
+ * Domain to wire for the search. Hand-written rather than generated: every conversion here is an enum to a stable
+ * string the frontend switches on, and writing them out is clearer than configuring them.
  */
 @Component
 public class SqlViewMapper {
 
-    public QueryPlanView toView(Of ids, QueryPlan plan) {
-        return new QueryPlanView(
-                plan.resolvedSource().name(),
-                plan.targets().stream()
-                        .map(t -> new TargetView(
-                                t.nodeId(),
-                                t.nodeName(),
-                                subscription(ids, t.log(), t.subscription()),
-                                destination(ids, t.log(), t.destination()),
-                                t.messageCount()))
-                        .toList(),
-                plan.selector(),
-                plan.requiresScan(),
-                plan.pushedDown(),
-                plan.scanned(),
-                plan.estimatedMessagesExamined(),
-                plan.effectiveLimit(),
-                plan.captured(),
-                notices(plan.notices()));
-    }
+    /** The ids a Kafka record's key, offset and partition appear under in a row's {@code ext}. */
+    private static final String TIMESTAMP_TYPE = "timestamp_type";
 
-    public ResultView toView(Of ids, QueryResult result, QueryPlan plan) {
-        return new ResultView(
-                result.nodes().stream().map(n -> toView(ids, n)).toList(),
-                result.boundsReached().stream()
-                        .map(b -> new BoundView(b.kind().name(), b.value()))
-                        .toList(),
-                notices(result.notices()),
-                result.isPartial(),
-                toView(ids, plan));
-    }
+    private static final String PARTITION = "partition";
 
-    /** A row as the caller may see it: every header, property and body value from the governed message. */
-    public RowView toView(Of ids, QueryResult.Row row, GovernedMessage governed) {
+    /**
+     * A row as the caller may see it: every header, property and body value from the governed message, with the
+     * cluster it came from and what only its own system knows.
+     */
+    public RowView toView(
+            Of ids, QueryScopeResolver.ScopedCluster cluster, QueryResult.Row row, GovernedMessage governed) {
+        Map<String, Object> shown = new java.util.LinkedHashMap<>(governed.properties());
+        RowExtView ext = ext(cluster.system(), row, shown);
         return new RowView(
+                cluster.id(),
+                cluster.name(),
+                cluster.system(),
                 row.nodeId(),
                 row.nodeName(),
                 subscription(ids, row.log(), row.subscription()),
@@ -103,7 +93,7 @@ public class SqlViewMapper {
                 governed.headers().get("replyTo"),
                 governed.body(),
                 row.bodyTruncated(),
-                governed.properties(),
+                shown,
                 row.source().name(),
                 text(row.observedAt()),
                 text(row.lastSeenAt()),
@@ -112,33 +102,110 @@ public class SqlViewMapper {
                 GovernanceViews.redactions(governed),
                 GovernanceViews.withheld(governed),
                 governed.decoded(),
-                governed.decodedKey());
-    }
-
-    public SqlNodeOutcomeView toView(Of ids, QueryResult.NodeOutcome outcome) {
-        return new SqlNodeOutcomeView(
-                outcome.nodeId(),
-                outcome.nodeName(),
-                subscription(ids, outcome.log(), outcome.subscription()),
-                outcome.status().name(),
-                outcome.examined(),
-                outcome.matched(),
-                outcome.detail());
-    }
-
-    public TailStatusView toView(SqlTailPoller.TailStatus status) {
-        return new TailStatusView(
-                status.enqueued(),
-                status.shown(),
-                status.polls(),
-                text(status.lastPollAt()),
-                status.everyMessageMatches());
+                governed.decodedKey(),
+                ext);
     }
 
     /**
-     * A log read as a target is its own resource, a Kafka topic or a RabbitMQ stream, so its id is the log's and
-     * not the name built under the first subscription kind of the system.
+     * What the system stamped on the row is taken out of the properties, where the read left it, so a message's own
+     * property of the same name is never mistaken for it.
      */
+    private static RowExtView ext(String system, QueryResult.Row row, Map<String, Object> properties) {
+        Object timestampType = properties.remove(TIMESTAMP_TYPE);
+        Object exchange = properties.remove("exchange");
+        Object routingKey = properties.remove("routing_key");
+        return switch (system) {
+            case "kafka" ->
+                new RowExtView(
+                        new KafkaExtView(
+                                properties.get(PARTITION) instanceof Number n ? n.longValue() : null,
+                                row.messageId(),
+                                null,
+                                kafkaTime(timestampType)),
+                        null);
+            case "rabbitmq" ->
+                new RowExtView(
+                        null,
+                        new RabbitMqExtView(
+                                exchange == null ? null : String.valueOf(exchange),
+                                routingKey == null ? null : String.valueOf(routingKey)));
+            default -> new RowExtView(null, null);
+        };
+    }
+
+    /** Kafka's {@code create_time} and {@code log_append_time}, as its own docs write them. */
+    private static String kafkaTime(Object type) {
+        if (type == null) {
+            return null;
+        }
+        return switch (String.valueOf(type)) {
+            case "create_time" -> "CreateTime";
+            case "log_append_time" -> "LogAppendTime";
+            default -> null;
+        };
+    }
+
+    // ---- the stream's events ---------------------------------------------------
+
+    public ClusterEventView toView(EstateQueryCoordinator.ClusterEvent event) {
+        return new ClusterEventView(
+                event.clusterId(),
+                event.state().name(),
+                event.reason() == null ? null : event.reason().name(),
+                event.source() == null ? null : event.source().name(),
+                event.examined(),
+                event.matched(),
+                event.cause() == null
+                        ? null
+                        : new CauseView(
+                                event.cause().code(),
+                                event.cause().message(),
+                                event.cause().next()),
+                event.retryable(),
+                notices(event.notices()));
+    }
+
+    public ProgressView toView(EstateQueryCoordinator.Progress progress, long elapsedMs) {
+        return new ProgressView(
+                progress.examined(), progress.matched(), elapsedMs, progress.clustersDone(), progress.clustersTotal());
+    }
+
+    public HistogramView toView(EstateQueryCoordinator.Histogram histogram) {
+        return new HistogramView(
+                histogram.from(),
+                histogram.to(),
+                histogram.bucketMs(),
+                histogram.series().stream()
+                        .map(s -> new SeriesView(s.clusterId(), s.counts()))
+                        .toList(),
+                histogram.other());
+    }
+
+    public GroupsView toView(EstateQueryCoordinator.Groups groups) {
+        return new GroupsView(
+                groups.columns(),
+                groups.groups().entrySet().stream()
+                        .map(e -> new GroupView(e.getKey(), e.getValue()))
+                        .toList(),
+                groups.countedOver(),
+                groups.capped());
+    }
+
+    public DoneView toView(EstateQueryCoordinator.Done done) {
+        return new DoneView(
+                done.status().name(), done.bound() == null ? null : done.bound().name(), done.matchedAtLeast(), null);
+    }
+
+    public FieldsView toView(FieldSampler.Answer answer) {
+        return new FieldsView(
+                answer.items().stream()
+                        .map(i -> new FieldItemView(i.label(), i.detail(), i.masked()))
+                        .toList(),
+                answer.sampled(),
+                answer.clusters());
+    }
+
+    /** A log read as a target is its own resource, a Kafka topic or a RabbitMQ stream, so its id is the log's. */
     private static String subscription(Of ids, String log, String name) {
         return log != null ? log : ids.subscription(name);
     }
@@ -153,8 +220,25 @@ public class SqlViewMapper {
                 .toList();
     }
 
-    private String text(Instant instant) {
+    private String text(java.time.Instant instant) {
         return instant == null ? null : instant.toString();
+    }
+
+    /** The plan of a text that does not parse: nothing but the findings. */
+    public PlanView toPlanView(SqlSearchService.Planned.Invalid invalid) {
+        return new PlanView(
+                sha256(invalid.text()),
+                "MESSAGES",
+                EstatePlan.Verdict.INVALID.name(),
+                invalid.marks().stream().map(this::toView).toList(),
+                new ScopeView("ALL", null, List.of(), List.of(), 0, 0),
+                new TimeView("NONE", null, null, null, null),
+                List.of(),
+                new TotalEstimateView(null, "The search does not parse.", 0, 0),
+                new BudgetView(0, 0, 0, 0, 0, 0),
+                List.of(),
+                new TailPlanView(false, "The search does not parse.", null),
+                null);
     }
 
     // ---- the plan across clusters --------------------------------------------
@@ -218,7 +302,7 @@ public class SqlViewMapper {
                 mark.fixes().stream().map(this::toView).toList());
     }
 
-    private FixView toView(QueryMark.Fix fix) {
+    public FixView toView(QueryMark.Fix fix) {
         return new FixView(
                 fix.label(),
                 fix.edits().stream()
