@@ -283,7 +283,13 @@ const UNREACHABLE = overviewOf({
     truncated: 0,
     sources: sources('system', 'alerts'),
   },
-  figures: UNAVAILABLE_FIGURES('No node has answered, so nothing current can be read.'),
+  figures: {
+    ...UNAVAILABLE_FIGURES('No node has answered, so nothing current can be read.'),
+    // How many nodes answered is known even when none did: 0 of 2, as the server sends it.
+    shared: UNAVAILABLE_FIGURES('No node has answered, so nothing current can be read.').shared.map((f) =>
+      f.key === 'nodes' ? { ...f, accuracy: 'EXACT', reason: null, tone: 'DANGER', value: 0, of: 2 } : f,
+    ),
+  },
   nodes: {
     state: 'UNAVAILABLE',
     reason: 'No node answered, so their state is not current.',
