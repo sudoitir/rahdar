@@ -113,7 +113,7 @@ Its text names no consumer.
 - [ ] C.6 Editor (2.4): `QueryEditor.tsx` (lint from plan marks, completion source, fold, Escape order, Tab escape,
   aria-live); new `completion.ts`. Verify: new `completion.test.ts` (context per position; sampled note row; masked
   values shown as returned) and `QueryEditor.markup.browser.test.tsx` (fold keeps edits; Escape then Tab leaves)
-- [ ] C.7 Action line (2.4): new `ActionLine.tsx` (cost slot states, Copy link, Save, Run/Tail/Stop). Verify: new
+- [x] C.7 Action line (2.4): new `ActionLine.tsx` (cost slot states, Copy link, Save, Run/Tail/Stop). Verify: new
   `ActionLine.test.tsx` (unknown estimate reads "Estimate unavailable", never 0; over budget shows fixes and disables
   Run with its reason; Stop keeps the width)
 - [ ] C.8 Results (2.5): new `ClusterStrip.tsx`, `StatusLine.tsx`, `HistogramBand.tsx`, `ResultTabs.tsx`,

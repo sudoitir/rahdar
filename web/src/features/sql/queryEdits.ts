@@ -207,3 +207,8 @@ export function betweenTimePredicate(from: Date, to: Date): string {
 function utc(date: Date): string {
   return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
+
+/** The column (1-based) of an offset in the text, counted from the last line break. */
+export function columnOf(query: string, offset: number): number {
+  return offset - (query.lastIndexOf('\n', offset - 1) + 1) + 1;
+}
