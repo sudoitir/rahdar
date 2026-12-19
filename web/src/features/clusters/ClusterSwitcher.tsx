@@ -313,7 +313,7 @@ export function ClusterSwitcher() {
       width="max-content"
       position="bottom-start"
       offset={4}
-      classNames={{ dropdown: styles.dropdown, search: styles.search, option: styles.row }}
+      classNames={{ dropdown: styles.dropdown, search: styles.search, option: styles.row, empty: styles.empty }}
     >
       {/* The target's own props would clear `aria-expanded`: it is given here, where they are merged last. */}
       <Combobox.Target targetType="button" {...{ 'aria-expanded': combobox.dropdownOpened }}>

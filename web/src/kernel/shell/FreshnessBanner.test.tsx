@@ -236,7 +236,7 @@ describe('FreshnessBanner', () => {
 
     await vi.waitFor(() => expect(calls).toBe(2));
     const busy = screen.getByRole('button', { name: /Retry now/ });
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
     expect(busy).toHaveAttribute('aria-busy', 'true');
     // The label stays beside the spinner.
     expect(busy).toHaveTextContent('Retry now');

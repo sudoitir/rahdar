@@ -189,13 +189,17 @@ export function FreshnessBannerView({
                 </Button>
               ) : (
                 // Busy keeps its words: a spinner alone in an empty box says nothing of what is happening.
+                // While it works it stays at full contrast and ignores a second press, rather than fading to the
+                // disabled colour that would make its words hard to read.
                 <Button
                   size="xs"
                   variant="default"
-                  disabled={busy}
+                  aria-disabled={busy || undefined}
                   aria-busy={busy || undefined}
                   leftSection={busy ? <Loader size={ICON.sm} aria-hidden /> : undefined}
-                  onClick={onRetry}
+                  onClick={() => {
+                    if (!busy) onRetry();
+                  }}
                 >
                   Retry now
                 </Button>

@@ -208,6 +208,12 @@ button.trigger:focus-visible {
   gap: var(--mantine-spacing-xs);
 }
 
+/* A message in the list reads from the start edge, as the options under it do. */
+.empty {
+  text-align: start;
+  padding-inline: var(--mantine-spacing-xs);
+}
+
 /* Retry reads as the action it is, not as one more line of the message above it. */
 .retry {
   display: flex;
