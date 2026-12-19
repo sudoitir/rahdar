@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ActionIcon, Button, Kbd, Menu, Tooltip } from '@mantine/core';
 import { IconChevronDown, IconInfoCircle, IconLink, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 
@@ -118,6 +118,7 @@ export function ActionLine({
   onTail,
   onStop,
   onSave,
+  saveWrap,
   onFix,
 }: Readonly<{
   /** The element id the editor's `aria-describedby` points at. */
@@ -133,6 +134,8 @@ export function ActionLine({
   onTail: () => void;
   onStop: () => void;
   onSave: () => void;
+  /** Wraps the Save button, so a popover can anchor to it. */
+  saveWrap?: (button: ReactNode) => ReactNode;
   /** Applies a fix's edits to the query text. */
   onFix: (fix: SearchFix) => void;
 }>) {
@@ -166,9 +169,11 @@ export function ActionLine({
         >
           Copy link
         </Button>
-        <Button variant="default" size="sm" onClick={onSave}>
-          Save
-        </Button>
+        {(saveWrap ?? ((button: ReactNode) => button))(
+          <Button variant="default" size="sm" onClick={onSave}>
+            Save
+          </Button>,
+        )}
         {running ? (
           <Button
             variant="default"
