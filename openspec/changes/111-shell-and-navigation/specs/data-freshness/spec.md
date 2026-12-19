@@ -22,7 +22,7 @@ Every authenticated screen SHALL show, in the same place in the header, a mark s
 
 #### Scenario: Never contradicts itself
 
-- **WHEN** the screen's queries are failing
+- **WHEN** the server does not answer the screen's requests
 - **THEN** the mark reads "Offline" and its tooltip says the data shown is from the last update's time, never that it updated just now
 
 ### Requirement: State changes are announced, elapsed time is not
@@ -54,8 +54,18 @@ While the data is unable to reach the server, attempting to reconnect for longer
 
 #### Scenario: Offline
 
-- **WHEN** the queries the screen depends on start failing
+- **WHEN** a request of the screen gets no response, or a proxy answers for it with a 502, 503 or 504
 - **THEN** a banner reads "Offline. Showing data from <time>. Rahdar cannot reach the server and keeps trying." with "Retry now"
+
+#### Scenario: Every request on the page fails
+
+- **WHEN** the server answers, but every request the screen depends on fails
+- **THEN** a banner reads "Offline" and says every request on this page is failing, without claiming the server cannot be reached
+
+#### Scenario: One view's own failure is not offline
+
+- **WHEN** one request of the screen fails with a problem from the server while the rest of the page is current
+- **THEN** no banner appears, nothing on the page moves, the failure is stated in that view's error state, and the mark keeps its state with a tooltip saying part of the page could not load
 
 #### Scenario: A brief reconnect shows nothing
 

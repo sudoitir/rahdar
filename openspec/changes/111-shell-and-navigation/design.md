@@ -199,7 +199,7 @@ transition (grow from the trigger, `motion.base` in, 100 ms out, zero under redu
 | live | filled `--as-live` | "Live" | "Updates arrive over the live stream." |
 | polling | ring `--as-stale` | "Polling" | "Refreshed on an interval; no live stream on this page." |
 | reconnecting | filled `--as-offline`, pulse (opacity 1 to 0.3, `--as-duration-slow` × 6, alternate) | "Reconnecting" | "Reconnecting to the live stream." |
-| offline | filled `--as-offline` | "Offline" | "Rahdar cannot reach the server. Showing data from <absolute>." (no second line) |
+| offline | filled `--as-offline` | "Offline" | "<Product> cannot reach the server." or "Every request on this page is failing.", then "Showing data from <absolute>." (no second line) |
 | paused | ring `--as-stale` | "Paused" | "Auto-refresh is paused." + " New data is available." when pending |
 
 - The dot and word are one `span` with `tabIndex={0}` and `aria-describedby` pointing at the tooltip, Mantine
@@ -239,8 +239,14 @@ table's sticky header); the mark in the header keeps stating the state.
   After either, focus moves to the mark (`preventScroll`), since the banner may leave.
 - **Grace:** reconnecting must hold for 3000 ms before the banner shows; a return to live inside it shows nothing.
   The stream's first `connecting` after a page load counts as reconnecting only after the grace too, so a normal
-  load never shows it. Offline needs a failed query, which the page's own `ErrorState` shows in the same commit, so
-  the banner is not a shift on a page that loads normally.
+  load never shows it.
+- **What Offline means:** "Offline" means the server does not answer: a request got no response, a proxy answered for it (a 502, 503 or
+  504 with no problem type, or a body that is not JSON), the live stream gave up, or every request on the page is
+  failing. One view's own failure while the rest of the page is current is not Offline: it stays in that view's
+  ErrorState, and the mark's tooltip adds that part of the page could not load. So the banner is
+  never a shift on a page that loads normally, and never claims the server is down when it answered.
+- **Time:** the banner shows a clock (`clockLabel`, the date only when it is another day); the full time with its
+  offset is in the mark's tooltip.
 - **Announcement:** one visually hidden `role="status"` (`aria-live="polite"`), always mounted in the banner
   host. On every transition it receives one sentence: the banner's bold lead ("Offline.", "Reconnecting to the live
   stream.", "Paused.", "Paused. New data is available.") or, on recovery, "Data live again." / "Data updating on an

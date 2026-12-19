@@ -1,6 +1,6 @@
 # ADR-0052: One global freshness indicator, and a stream that reconnects forever
 
-- **Status**: accepted (amended by [ADR-0118](0118-pause-is-enforced-at-the-query-client-and-refresh-is-removed.md) and [ADR-0270](0270-the-header-carries-the-place-the-sidebar-carries-the-views.md): the indicator is a header mark and a banner while not live)
+- **Status**: accepted (amended by [ADR-0118](0118-pause-is-enforced-at-the-query-client-and-refresh-is-removed.md) and [ADR-0270](0270-the-header-carries-the-place-the-sidebar-carries-the-views.md): the indicator is a header mark and a banner while not live, and Offline means the server does not answer rather than any query in error)
 - **Date**: 2026-09-06
 - **Deciders**: maintainer
 

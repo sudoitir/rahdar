@@ -33,7 +33,10 @@ typed its name saw the hit below everything else, or not at all once the list sc
 3. **Freshness is a quiet mark and a banner.** The header shows a dot and one word, with the time of the last update
    on its tooltip and no ticking text. While the data is Offline, Reconnecting (after a short grace period) or
    Paused, a banner under the header says so in words, with the one action that fits (Resume, Retry now), and is
-   announced once. The states and their derivation in ADR-0052 are unchanged.
+   announced once. The state names of ADR-0052 are kept, but Offline is narrowed: it means the server does not
+   answer (no response, a proxy's 502, 503 or 504, a stream that gave up), or every request on the page fails. One
+   view's own failure while the rest of the page is current stays in that view's error state, and the banner
+   then says nothing; ADR-0052's "any active query in error puts the indicator into Offline" no longer holds.
 4. **The palette ranks a hidden feature inline.** A feature the cluster cannot do that matches the query is ranked
    with the real results by the same match, marked "Not on this cluster" with its reason, and opens its row in
    Supported features. Recents cover estate pages as well as cluster views.
