@@ -24,12 +24,11 @@ const WORDS: Record<FreshnessState, string> = {
 };
 
 /**
- * The everyday words: the cell is as wide as the widest of them, so going between Live, Polling, Paused and Offline
- * moves nothing. Reconnecting is not reserved: holding its width on every screen left a hole in the header that said
- * nothing, and while it shows it widens the status zone leftwards only, into the space before it, never into the
- * search or the place (the header's grid holds those).
+ * Every word the mark can say: the cell is as wide as the widest, Reconnecting included, so no state moves the controls
+ * after it. The mark leads the header's controls, so a short word's spare room lies before it, in the free space
+ * between the indicators and the controls, where it shows as nothing.
  */
-const EVERY_WORD = [WORDS.live, WORDS.polling, WORDS.paused, WORDS.offline];
+const EVERY_WORD = Object.values(WORDS);
 
 const LEAD: Record<Exclude<FreshnessState, 'offline' | 'paused'>, string> = {
   live: 'Updates arrive over the live stream.',
@@ -74,7 +73,8 @@ function MarkTip({
   let lead: string = state === 'paused' ? 'Auto-refresh is paused.' : LEAD[state];
   if (state === 'paused' && pending) lead += ' New data is available.';
   let detail = 'Nothing on this page has loaded yet.';
-  if (observed > 0 && updatedAt && at) detail = `Last update at ${at} (${elapsedLabel(now - updatedAt.getTime())} ago)`;
+  if (observed > 0 && updatedAt && at)
+    detail = `Showing data from ${at} (${elapsedLabel(now - updatedAt.getTime())} ago).`;
   // A view whose own request failed says why where it is; the mark only says that part of the page is not current.
   const part = failing > 0 ? 'Part of this page could not load; it says why where it failed.' : null;
   return (
@@ -168,10 +168,9 @@ export function FreshnessMarkView({
               <span className={styles.dot} data-state={state} aria-hidden="true" />
               {WORDS[state]}
             </span>
-            {/* The everyday words, with the dot's room, drawn invisibly in the same cell from an attribute (so they
-                are not text a reader or a search finds): the cell is as wide as the widest in the font as rendered,
-                and the dot and word sit at its end, against the pause control, with a short word's spare room before
-                it rather than between it and its control. */}
+            {/* Every word, with the dot's room, drawn invisibly in the same cell from an attribute (so they are not
+                text a reader or a search finds): the cell is as wide as the widest in the font as rendered, and the
+                dot and word sit at its end, against the pause control. */}
             {EVERY_WORD.map((word) => (
               <span key={word} className={styles.reserve} data-word={word} aria-hidden="true" />
             ))}
@@ -180,7 +179,8 @@ export function FreshnessMarkView({
       </Tooltip>
       {/* Paused is carried three ways, none of them colour alone: the pressed fill and edge here, `aria-pressed`,
           and the word beside it. The edge is the accent, not a warning: paused is not an error. */}
-      <Tooltip label={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'} position="bottom">
+      {/* While paused, the banner under the header says so and holds Resume: a tooltip here would cover it. */}
+      <Tooltip label="Pause auto-refresh" position="bottom" disabled={paused}>
         <ActionIcon
           variant="subtle"
           className={paused ? `${styles.iconButton} ${styles.pressed}` : styles.iconButton}

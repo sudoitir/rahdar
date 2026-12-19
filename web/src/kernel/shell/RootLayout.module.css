@@ -118,11 +118,26 @@
 
 .headerEnd {
   display: flex;
-  flex: none;
-  justify-self: end;
-  justify-content: flex-end;
   align-items: center;
   gap: var(--mantine-spacing-sm);
+  min-inline-size: 0;
+}
+
+/* The indicators (a firing count, a plugin's attention, an update) lead the zone, next to the search. */
+.indicators {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-inline-size: 0;
+}
+
+/* The freshness mark and the console's controls end the zone, against the window's edge. */
+.controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  margin-inline-start: auto;
 }
 
 /* The palette's trigger reads as a search field, wide enough to be found, at the one control height of the
@@ -194,7 +209,7 @@
   }
 
   .headerEnd {
-    margin-inline-start: auto;
+    flex: 1 1 auto;
   }
 
   .searchText,

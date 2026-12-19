@@ -86,7 +86,7 @@ describe('FreshnessMark', () => {
 
     const tip = await screen.findByRole('tooltip');
     expect(tip).toHaveTextContent('Refreshed on an interval; no live stream on this page.');
-    expect(tip).toHaveTextContent(/Last update at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d.* \(\d+s ago\)/);
+    expect(tip).toHaveTextContent(/Showing data from \d{4}-\d\d-\d\d \d\d:\d\d:\d\d.* \(\d+s ago\)/);
   });
 
   it.each([
@@ -260,12 +260,12 @@ describe('FreshnessMark', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it('reserves the width of the everyday words, so going between them moves nothing beside it', async () => {
+  it('reserves the width of every word it can say, so no state moves the controls after it', async () => {
     const view = harness(<Screen fetcher={() => Promise.resolve('ok')} />);
     await screen.findByText('ok');
 
     const reserved = [...view.container.querySelectorAll('[data-word]')].map((el) => el.getAttribute('data-word'));
-    expect(reserved.sort()).toEqual(['Live', 'Offline', 'Paused', 'Polling']);
+    expect(reserved.sort()).toEqual(['Live', 'Offline', 'Paused', 'Polling', 'Reconnecting']);
   });
 
   it('changes nothing in the header over five seconds of an unchanging screen', async () => {

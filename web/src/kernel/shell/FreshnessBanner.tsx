@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Text, VisuallyHidden } from '@mantine/core';
+import { Button, Loader, Text, VisuallyHidden } from '@mantine/core';
 import { IconCloudOff, IconPlayerPause, IconRefresh } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -46,7 +46,7 @@ function restOf(shown: Shown, at: string | null, pending: boolean, cause: Offlin
         : ` ${branding.productName} cannot reach the server and keeps trying.`;
     return `${at ? ` Showing data from ${at}.` : ''}${why}`;
   }
-  if (shown === 'reconnecting') return at ? ` The data on this page was last updated at ${at}.` : '';
+  if (shown === 'reconnecting') return at ? ` Showing data from ${at}.` : '';
   return `${at ? ` Showing data from ${at}.` : ''}${pending ? '' : ' Auto-refresh is off until you resume.'}`;
 }
 
@@ -188,7 +188,15 @@ export function FreshnessBannerView({
                   Resume
                 </Button>
               ) : (
-                <Button size="xs" variant="default" loading={busy} onClick={onRetry}>
+                // Busy keeps its words: a spinner alone in an empty box says nothing of what is happening.
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  leftSection={busy ? <Loader size={ICON.sm} aria-hidden /> : undefined}
+                  onClick={onRetry}
+                >
                   Retry now
                 </Button>
               )}

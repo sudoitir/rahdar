@@ -224,16 +224,23 @@ export function RootLayout() {
           </div>
           <Tooltip.Group openDelay={500} closeDelay={80}>
             <div className={styles.headerEnd}>
-              {header.map(({ id, Component }) => (
-                <Component key={id} />
-              ))}
-              <UpdateChip />
-              <FreshnessMark />
-              {/* The data's state on the left of the rule, the console's own controls on the right. */}
-              <Divider orientation="vertical" />
-              <InboxBell />
-              <ShortcutsHelp />
-              <UserMenu me={me.data} />
+              {/* Indicators start the zone and grow into the space after them; the data's state and the console's
+                  own controls end it and grow into the space before them. An indicator arriving, or the freshness
+                  word changing, moves nothing else (ADR-0270). */}
+              <div className={styles.indicators}>
+                {header.map(({ id, Component }) => (
+                  <Component key={id} />
+                ))}
+                <UpdateChip />
+              </div>
+              <div className={styles.controls}>
+                <FreshnessMark />
+                {/* The data's state on the left of the rule, the console's own controls on the right. */}
+                <Divider orientation="vertical" />
+                <InboxBell />
+                <ShortcutsHelp />
+                <UserMenu me={me.data} />
+              </div>
             </div>
           </Tooltip.Group>
         </div>

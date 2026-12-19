@@ -43,6 +43,9 @@ function places() {
   return [
     at(screen.getByRole('link', { name: branding.productName })),
     at(screen.getByRole('button', { name: 'Search or jump to…' })),
+    // The freshness mark and the controls after it end the zone; an indicator arriving before them moves none of them.
+    at(screen.getByRole('group', { name: /^Data / })),
+    at(screen.getByRole('button', { name: 'Pause auto-refresh' })),
   ].join('|');
 }
 

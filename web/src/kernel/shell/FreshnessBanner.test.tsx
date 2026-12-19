@@ -157,7 +157,7 @@ describe('FreshnessBanner', () => {
 
     await advance(1);
     expect(screen.getByText('Reconnecting to the live stream.', { selector: 'strong' })).toBeInTheDocument();
-    expect(screen.getByText(/The data on this page was last updated at/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing data from \d\d:\d\d:\d\d\./)).toBeInTheDocument();
     expect(said()).toBe('Reconnecting to the live stream.');
   });
 
@@ -237,7 +237,9 @@ describe('FreshnessBanner', () => {
     await vi.waitFor(() => expect(calls).toBe(2));
     const busy = screen.getByRole('button', { name: /Retry now/ });
     expect(busy).toBeDisabled();
-    expect(busy).toHaveAttribute('data-loading', 'true');
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    // The label stays beside the spinner.
+    expect(busy).toHaveTextContent('Retry now');
 
     await act(async () => release('ok'));
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Retry now' })).toBeNull());
