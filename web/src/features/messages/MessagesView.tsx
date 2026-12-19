@@ -6,8 +6,8 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useCluster, useRoleIds } from '../clusters/index.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { FeatureUnavailable } from '../../kernel/shell/FeatureUnavailable.tsx';
-import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
-import { kindOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
+import { featureStatus, useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
+import { kindOf, nameOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { verbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { useMessages, type MessagePageView, type MessageSummaryView, type ScanView } from './api.ts';
@@ -44,6 +44,7 @@ import { MessageDetailPanel } from './MessageDetailPanel.tsx';
 import { MessageActions } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
 import { useSubscription } from '../resources/index.ts';
+import { searchLocation } from '../sql/index.ts';
 import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -452,6 +453,9 @@ function MessagesHeader({
   const text = description.refused
     ? 'This kind of queue cannot be read, only sent to and purged.'
     : messagesHeading(description.page, partitioned, description.partition, description.endpoints, description.logNoun);
+  const cluster = useCluster(clusterId);
+  // Message search is offered only where the cluster can read messages; the page itself checks the permission.
+  const searchable = useClusterFeature(clusterId, FEATURE.sql).visible;
   return (
     <PageHeader
       title="Messages"
@@ -466,6 +470,11 @@ function MessagesHeader({
       description={<span className={description.stable ? classes.stableHeading : undefined}>{text}</span>}
       actions={
         <>
+          {searchable && cluster.data ? (
+            <Button variant="default" component={Link} {...searchLocation(cluster.data.name, nameOf(subscriptionName))}>
+              Search messages
+            </Button>
+          ) : null}
           {produce
             ? produce.gate && (
                 <PermissionGate verdict={produce.gate} what="producing a record">

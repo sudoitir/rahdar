@@ -133,7 +133,7 @@ Its text names no consumer.
   `HistoryMenu.tsx`; `notices.ts` with design 2.11 copy and the unknown-code line; `exportRows.ts` formula guard.
   Verify: new `SearchView.test.tsx` (every state of 2.10 by role and name; page gate without readable cluster; a link
   restores and does not run), `exportRows.test.ts` (one case per leading character), `notices.test.ts`
-- [ ] C.12 Links from resources: "Search messages" on queue, topic and stream pages
+- [x] C.12 Links from resources: "Search messages" on queue, topic and stream pages
   (`features/resources/SubscriptionDetailDrawer.tsx`, `features/messages/MessagesView.tsx` header actions) to
   `/search#q=…` through a helper `searchHref(cluster, subscription)` exported from `features/sql/index.ts` (edge
   allowed in `web/eslint.config.js`). Verify: `SubscriptionDetailDrawer.test.tsx` (link href, nothing runs)
