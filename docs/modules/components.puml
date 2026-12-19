@@ -201,6 +201,8 @@ Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApp
 Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Datalifecycle, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Plugincontract, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Diagnostics, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Estate, RahdarApplication.RahdarApplication.Alerting, "depends on", $techn="", $tags="", $link="")

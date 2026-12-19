@@ -10,5 +10,7 @@ public enum ManagementUrlSource {
     /** Built from the cluster's management URL pattern and proved by the broker's NodeID. */
     DERIVED,
     /** The operator set it on the node. */
-    MANUAL
+    MANUAL,
+    /** The broker reported it about itself, through its driver; refreshed each time the driver reports again. */
+    DISCOVERED
 }

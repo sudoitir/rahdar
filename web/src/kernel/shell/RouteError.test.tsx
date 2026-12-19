@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ApiError } from '../api/request.ts';
+import * as report from '../errors/report.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 
 // A plain anchor: the router is not under test.
@@ -19,6 +20,24 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 const { RouteError } = await import('./RouteError.tsx');
 
 describe('RouteError', () => {
+  it('reports a defect of the view once, even when it renders again', () => {
+    const spy = vi.spyOn(report, 'reportConsoleError').mockImplementation(() => undefined);
+    const error = new Error('boom');
+    const { rerender } = renderWithProviders(<RouteError error={error} />);
+    rerender(<RouteError error={error} reset={vi.fn()} />);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy).toHaveBeenCalledWith('ROUTE', error);
+    spy.mockRestore();
+  });
+
+  it('does not send a failed request, which the server already logged', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ status: 202 });
+    vi.stubGlobal('fetch', fetchSpy);
+    renderWithProviders(<RouteError error={new ApiError(503, { title: 'Unavailable' })} />);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('is the page: one top-level heading naming the failure', () => {
     renderWithProviders(<RouteError error={new Error('boom')} />);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

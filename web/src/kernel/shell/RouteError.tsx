@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { ApiError } from '../api/request.ts';
+import { reportConsoleError } from '../errors/report.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { readError } from '../../ui/errorReading.tsx';
 import { Page } from '../../ui/Page.tsx';
@@ -19,6 +21,10 @@ import { FocusHeading } from './FocusHeading.tsx';
  * diagnoses it and sits behind a disclosure. Focus arrives on the heading.
  */
 export function RouteError({ error, reset }: Readonly<{ error: unknown; reset?: () => void }>) {
+  // A failed request was logged by the server; anything else is a defect of the view, reported once per error.
+  useEffect(() => {
+    reportConsoleError('ROUTE', error);
+  }, [error]);
   const api = error instanceof ApiError;
   const retries = Boolean(reset) && (api ? readError(error).retry : true);
   // The way out is the one filled action only when nothing else can help.
