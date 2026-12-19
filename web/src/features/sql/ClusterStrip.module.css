@@ -70,7 +70,10 @@
   transition: transform var(--as-duration-base) var(--as-ease-out);
 }
 
+/* The target is 24px however small the icon is (WCAG 2.5.8); Mantine draws size sm at 22px. */
 .more {
+  min-inline-size: calc(1.5rem * var(--mantine-scale));
+  min-block-size: calc(1.5rem * var(--mantine-scale));
   margin-inline-start: calc(-1 * var(--mantine-spacing-xs) / 2);
 }
 
