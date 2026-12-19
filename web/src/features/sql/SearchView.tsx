@@ -551,6 +551,7 @@ function Workspace({
                 <OutcomeTab
                   clusters={stream.clusters}
                   refs={outcomeRefs}
+                  rows={stream.rows}
                   tail={stream.tail}
                   tailing={status === 'tailing'}
                   onRetry={(id) => stream.retry([id])}

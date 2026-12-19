@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
-import { Button, Group } from '@mantine/core';
+import { useId, useMemo, useState } from 'react';
+import { Button, Group, Text } from '@mantine/core';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
+import { OutcomeSummary, type OutcomeRow } from '../../ui/NodeOutcomeSummary.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
-import type { SearchClusterEvent, SearchClusterRef, SearchTailEvent } from './api.ts';
+import type { SearchClusterEvent, SearchClusterRef, SearchRow, SearchTailEvent } from './api.ts';
 import { stateWords } from './ClusterStrip.tsx';
 import { noticeLine } from './notices.ts';
 import { SYSTEM_WORD } from './scopeLabels.ts';
@@ -52,22 +53,47 @@ function gapWords(tail: SearchTailEvent): string {
 }
 
 /**
+ * A cluster's nodes as far as the search can tell: the ones that delivered rows, each with how many. A node that
+ * answered with nothing matching is not listed, and the summary says so rather than implying every node answered.
+ */
+export function nodesOf(rows: readonly SearchRow[], clusterId: string): OutcomeRow[] {
+  const counts = new Map<string, { name: string; count: number }>();
+  for (const r of rows) {
+    if (r.clusterId !== clusterId) continue;
+    const seen = counts.get(r.nodeId) ?? { name: r.nodeName, count: 0 };
+    seen.count += 1;
+    counts.set(r.nodeId, seen);
+  }
+  return [...counts.entries()].map(([key, n]) => ({
+    key,
+    name: n.name,
+    count: number.format(n.count),
+    status: n.count === 1 ? '1 row read' : `${number.format(n.count)} rows read`,
+  }));
+}
+
+/**
  * One row per cluster: what it was, how it ended and why, in words (design 2.5). A failed row carries Retry; a cluster
  * that was not searched says its fix. A tail ends with an "Unobserved" row that states the gap the sample could not see.
  */
 export function OutcomeTab({
   clusters,
   refs,
+  rows: found,
   tail,
   tailing,
   onRetry,
 }: Readonly<{
   clusters: readonly SearchClusterEvent[];
+  /** The rows read so far: the only record of which nodes of a cluster answered. */
+  rows: readonly SearchRow[];
   refs: ReadonlyMap<string, SearchClusterRef>;
   tail: SearchTailEvent | null;
   tailing: boolean;
   onRetry: (clusterId: string) => void;
 }>) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const panelId = useId();
   const rows = useMemo<Row[]>(() => {
     const base = clusters.map<Row>((event) => {
       const ref = refs.get(event.clusterId);
@@ -122,6 +148,29 @@ export function OutcomeTab({
         priority: 'high',
       },
       {
+        id: 'nodes',
+        header: 'Nodes',
+        accessor: (r) => (r.event ? nodesOf(found, r.key).length : ''),
+        cell: (r) => {
+          if (!r.event) return null;
+          const open = openId === r.key;
+          return (
+            <Button
+              size="compact-xs"
+              variant={open ? 'light' : 'subtle'}
+              aria-expanded={open}
+              aria-controls={panelId}
+              aria-label={`Nodes of ${r.name}`}
+              onClick={() => setOpenId(open ? null : r.key)}
+            >
+              {open ? 'Hide' : 'Nodes'}
+            </Button>
+          );
+        },
+        kind: 'text',
+        priority: 'high',
+      },
+      {
         id: 'next',
         header: 'Next',
         accessor: (r) => (r.event ? (fixOf(r.event, r.name) ?? '') : ''),
@@ -142,24 +191,54 @@ export function OutcomeTab({
         priority: 'essential',
       },
     ],
-    [onRetry],
+    [onRetry, found, openId, panelId],
   );
 
+  const open = rows.find((r) => r.key === openId && r.event) ?? null;
+  const nodes = open ? nodesOf(found, open.key) : [];
   return (
-    <DataTable
-      variant="static"
-      label="Outcome per cluster"
-      storageKey="sql.outcome"
-      columns={columns}
-      data={rows}
-      rowKey={(r) => r.key}
-      empty={
-        <EmptyState
-          kind="empty"
-          title="No cluster answered yet"
-          description="Each cluster appears here once it starts."
-        />
-      }
-    />
+    <>
+      <DataTable
+        variant="static"
+        label="Outcome per cluster"
+        storageKey="sql.outcome"
+        columns={columns}
+        data={rows}
+        rowKey={(r) => r.key}
+        empty={
+          <EmptyState
+            kind="empty"
+            title="No cluster answered yet"
+            description="Each cluster appears here once it starts."
+          />
+        }
+      />
+      <div id={panelId}>
+        {open?.event ? (
+          <div>
+            <Text size="xs" fw={600} mb={4}>{`Nodes of ${open.name}`}</Text>
+            {nodes.length > 0 ? (
+              <OutcomeSummary
+                verdict={`${nodes.length} ${nodes.length === 1 ? 'node' : 'nodes'} delivered rows`}
+                rows={nodes}
+              />
+            ) : (
+              <Text size="sm" c="dimmed">
+                No node of this cluster has delivered a row. A node that answered with nothing matching is not listed.
+              </Text>
+            )}
+            {open.event.notices.length > 0 ? (
+              <ul>
+                {open.event.notices.map((n) => (
+                  <li key={n.code}>
+                    <Text size="xs">{noticeLine(n)}</Text>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
