@@ -23,8 +23,13 @@ const WORDS: Record<FreshnessState, string> = {
   paused: 'Paused',
 };
 
-/** Every word the mark can say: the cell is as wide as the widest, so no state moves what is beside it. */
-const EVERY_WORD = Object.values(WORDS);
+/**
+ * The everyday words: the cell is as wide as the widest of them, so going between Live, Polling, Paused and Offline
+ * moves nothing. Reconnecting is not reserved: holding its width on every screen left a hole in the header that said
+ * nothing, and while it shows it widens the status zone leftwards only, into the space before it, never into the
+ * search or the place (the header's grid holds those).
+ */
+const EVERY_WORD = [WORDS.live, WORDS.polling, WORDS.paused, WORDS.offline];
 
 const LEAD: Record<Exclude<FreshnessState, 'offline' | 'paused'>, string> = {
   live: 'Updates arrive over the live stream.',
@@ -163,11 +168,10 @@ export function FreshnessMarkView({
               <span className={styles.dot} data-state={state} aria-hidden="true" />
               {WORDS[state]}
             </span>
-            {/* Every word the mark can say, with the dot's room, drawn invisibly in the same cell from an attribute
-                (so they are not text a reader or a search finds): the cell is as wide as the widest in the font as
-                rendered, and the dot and word sit at its end, against the pause control. A change of state moves
-                nothing beside the mark, and the spare room of a short word lies before it, not between it and its
-                control. */}
+            {/* The everyday words, with the dot's room, drawn invisibly in the same cell from an attribute (so they
+                are not text a reader or a search finds): the cell is as wide as the widest in the font as rendered,
+                and the dot and word sit at its end, against the pause control, with a short word's spare room before
+                it rather than between it and its control. */}
             {EVERY_WORD.map((word) => (
               <span key={word} className={styles.reserve} data-word={word} aria-hidden="true" />
             ))}

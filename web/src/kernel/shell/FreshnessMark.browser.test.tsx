@@ -5,11 +5,12 @@ import { renderThemed, settle } from '../../test/browser.tsx';
 import { FreshnessMarkView } from './FreshnessMark.tsx';
 import type { FreshnessState } from './useFreshnessState.ts';
 
-const STATES: FreshnessState[] = ['live', 'polling', 'reconnecting', 'offline', 'paused'];
+/** The everyday states, whose words the mark reserves; Reconnecting widens it leftwards, into the space before it. */
+const STATES: FreshnessState[] = ['live', 'polling', 'offline', 'paused'];
 
 /** The mark's box as Chromium lays it out: it must be as wide in every state, or the header's controls beside it move. */
 describe('FreshnessMark in a real browser', () => {
-  it('is one width in every state', async () => {
+  it('is one width in every everyday state', async () => {
     const widths: number[] = [];
     for (const state of STATES) {
       const { unmount } = renderThemed(
