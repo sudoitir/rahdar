@@ -5,9 +5,9 @@ project through the same command). Tests query by role and accessible name. No f
 
 ## 1. Decisions, rule and skill (the session)
 
-- [ ] 1.1 ADR-0270 "The header carries the place; the sidebar carries the views" in `docs/adr/`, with the "superseded in part by" / "amended by" status lines on ADR-0235, ADR-0052, ADR-0109 and ADR-0163 and the README index row; verify `git diff --stat docs/adr` shows only those files
-- [ ] 1.2 `.claude/rules/20-frontend.md` (navigation, freshness, hidden-feature palette line) and `.claude/skills/rahdar-navigation-and-layout/SKILL.md` (the shell section, the heading edge in Geometry, the checklist) describe ADR-0270; verify by reading both against design.md sections 1 to 7
-- [ ] 1.3 `openspec validate 111-shell-and-navigation --strict` passes
+- [x] 1.1 ADR-0270 "The header carries the place; the sidebar carries the views" in `docs/adr/`, with the "superseded in part by" / "amended by" status lines on ADR-0235, ADR-0052, ADR-0109 and ADR-0163 and the README index row; verify `git diff --stat docs/adr` shows only those files
+- [x] 1.2 `.claude/rules/20-frontend.md` (navigation, freshness, hidden-feature palette line) and `.claude/skills/rahdar-navigation-and-layout/SKILL.md` (the shell section, the heading edge in Geometry, the checklist) describe ADR-0270; verify by reading both against design.md sections 1 to 7
+- [x] 1.3 `openspec validate 111-shell-and-navigation --strict` passes
 
 ## 2. The header carries the place
 
