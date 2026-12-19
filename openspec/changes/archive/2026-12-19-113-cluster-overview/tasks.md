@@ -1,7 +1,7 @@
 ## 1. Seam and decision
 
 - [x] 1.1 Confirm the `ClusterOverviewView` records, enums and bounds of `design.md` "API contract" against the code as it stands (estate `ClusterRow`, `TopologyGraphView`, `HealthView`, `AuditQueryService.Recent`); any change goes back into `design.md` before code
-- [x] 1.2 ADR-0271 "A cluster opens on one Overview assembled from neutral sources" (landing, anatomy, neutral figure item, `ClusterSignalSource`, partial and withheld semantics, budgets); a superseding note on ADR-0234's landing clause only; `docs/adr/README.md` index
+- [x] 1.2 ADR-0272 "A cluster opens on one Overview assembled from neutral sources" (landing, anatomy, neutral figure item, `ClusterSignalSource`, partial and withheld semantics, budgets); a superseding note on ADR-0234's landing clause only; `docs/adr/README.md` index
 
 ## 2. Backend core: `feature/overview`
 

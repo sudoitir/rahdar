@@ -171,7 +171,7 @@ The endpoint checks `cluster:read` with `access.requireCluster(clusterId, Permis
 
 The cluster index route renders `ClusterOverview`; `ClusterLanding` and its test are removed and `clusterIndexRoute` moves to `features/overview/feature.ts`. The parts in `web/src/ui/overview/` import nothing of the app (the ui rule); each feature maps its DTO to their props. They are not exported from the SDK. `ui/Stat` gains one optional prop, `unavailableLabel` (default "Unavailable"), so a figure can read "Not reported" or "Withheld": additive, default unchanged, so not breaking for plugins.
 
-### D9. ADR-0271
+### D9. ADR-0272
 
 "A cluster opens on one Overview assembled from neutral sources": the landing, the anatomy, the neutral figure item, `ClusterSignalSource`, partial and withheld semantics, the budgets. It amends ADR-0234's landing clause (a superseding note on that clause only) and refers to ADR-0215, ADR-0238, ADR-0245, ADR-0258, ADR-0268 and ADR-0270.
 

@@ -63,5 +63,5 @@ Overview خلاصه می‌کند؛ آن سه جای کار کردن‌اند.
 می‌گوید؛ در هر صفحه‌ی دیگر کلاستر می‌مانند.
 
 طراحی آن در
-[ADR-0271](/reference/adr/0271-a-cluster-opens-on-one-overview-assembled-from-neutral-sources)
+[ADR-0272](/reference/adr/0272-a-cluster-opens-on-one-overview-assembled-from-neutral-sources)
 ثبت شده است.

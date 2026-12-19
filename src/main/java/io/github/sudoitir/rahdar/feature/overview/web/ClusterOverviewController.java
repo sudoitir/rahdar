@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A cluster's Overview (ADR-0271). Needs {@code cluster:read} on the cluster. */
+/** A cluster's Overview (ADR-0272). Needs {@code cluster:read} on the cluster. */
 @RestController
 @RequestMapping("/clusters/{clusterId}/overview")
 @RequiredArgsConstructor

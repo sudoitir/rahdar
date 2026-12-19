@@ -4,7 +4,7 @@
 
 Defines a cluster's Overview, the page a cluster opens on: its health, what needs attention, its key figures, recent
 activity and nodes, with one layout on every system. It is served in one bounded, time-boxed read from neutral sources
-(ADR-0271), and every figure says whether it is exact, an estimate, not reported, withheld or unavailable.
+(ADR-0272), and every figure says whether it is exact, an estimate, not reported, withheld or unavailable.
 
 ## Requirements
 

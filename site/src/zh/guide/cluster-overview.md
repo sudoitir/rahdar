@@ -59,4 +59,4 @@ Overview 负责概括，另外三个是你动手处理的地方。
 在集群的其他视图上它们仍然保留。
 
 设计记录在
-[ADR-0271](/reference/adr/0271-a-cluster-opens-on-one-overview-assembled-from-neutral-sources)。
+[ADR-0272](/reference/adr/0272-a-cluster-opens-on-one-overview-assembled-from-neutral-sources)。

@@ -16,7 +16,7 @@ import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * The cluster Overview starts on its own (ADR-0069, ADR-0271): it owns no table, so what it reads from the estate, the
+ * The cluster Overview starts on its own (ADR-0069, ADR-0272): it owns no table, so what it reads from the estate, the
  * clusters and the audit trail is stood in for, and what is under test is that the module wires and its controller maps.
  */
 @ApplicationModuleTest(mode = BootstrapMode.STANDALONE)

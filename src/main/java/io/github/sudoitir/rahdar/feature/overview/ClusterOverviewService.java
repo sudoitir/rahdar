@@ -95,7 +95,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * A cluster's Overview (ADR-0271): every source starts at once and is given a budget from the request's start; one that
+ * A cluster's Overview (ADR-0272): every source starts at once and is given a budget from the request's start; one that
  * has not answered is dropped and named, so the response is bounded by the slowest budget and never fails for one
  * source. The caller is carried to each source, which checks its own permissions.
  */

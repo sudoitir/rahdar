@@ -74,7 +74,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** The Overview's assembly against fakes: each section, each source's failure, and the bounds (ADR-0271). */
+/** The Overview's assembly against fakes: each section, each source's failure, and the bounds (ADR-0272). */
 class ClusterOverviewServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-19T12:00:00Z");

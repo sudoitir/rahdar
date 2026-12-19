@@ -33,6 +33,6 @@ Each system grew its own way into a cluster. A cluster's address redirects to To
 - **Database:** none.
 - **Web:** new feature `features/overview`; `features/clusters` loses `ClusterLanding`, `HealthStrip` and `AttentionSection`; `features/metrics` loses `StatRow`; new `ui/overview/` parts with gallery demos.
 - **Not breaking** for the HTTP API or the plugin SDK (the new parts are not exported to plugins). The cluster address showing a page instead of redirecting is a `feat`.
-- **ADR-0271** "A cluster opens on one Overview assembled from neutral sources" (amends the landing clause of ADR-0234; refers to ADR-0215, ADR-0238, ADR-0245, ADR-0258, ADR-0268, ADR-0270).
+- **ADR-0272** "A cluster opens on one Overview assembled from neutral sources" (amends the landing clause of ADR-0234; refers to ADR-0215, ADR-0238, ADR-0245, ADR-0258, ADR-0268, ADR-0270).
 - **Docs:** a guide page `site/src/guide/cluster-overview.md` in en, fa and zh, the keyboard page's table in all three, glossary terms, `docs/architecture.md`'s module map.
 - No OpenBroker change, no release in between, no `Contract.VERSION` change expected.

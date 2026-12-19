@@ -64,4 +64,4 @@ The degraded and split-brain notices in the cluster header are not repeated on t
 Health card says the same; they stay on every other view of the cluster.
 
 The design is recorded in
-[ADR-0271](/reference/adr/0271-a-cluster-opens-on-one-overview-assembled-from-neutral-sources).
+[ADR-0272](/reference/adr/0272-a-cluster-opens-on-one-overview-assembled-from-neutral-sources).
