@@ -9,6 +9,7 @@ import {
   IconHelpCircle,
   IconLayoutList,
   IconPlus,
+  IconRefresh,
   IconSelector,
 } from '@tabler/icons-react';
 import { useNavigate } from '@tanstack/react-router';
@@ -54,13 +55,20 @@ const nodes = (count: number) => `${count} node${count === 1 ? '' : 's'}`;
 /** The environment's colour is the administrator's own mark; the name beside it carries the meaning. */
 const colourOf = (environment: EnvironmentView) => environment.colour ?? 'var(--as-border)';
 
-/** Icon and word; `compact` (the trigger) drops the word at 200% zoom and keeps the icon. */
-function Health({ level, compact = false }: Readonly<{ level: ClusterSummary['health']; compact?: boolean }>) {
+/**
+ * Icon and word. In the trigger at 200% zoom (`compact`) the word stays for every health but Healthy, which keeps its
+ * check: a fault is always said in words, and the calm default gives its room to the cluster's name.
+ */
+function Health({
+  level,
+  word: said,
+  compact = false,
+}: Readonly<{ level: ClusterSummary['health']; word?: string; compact?: boolean }>) {
   const { word, Icon, tone } = HEALTH[level];
   return (
     <span className={styles.health} data-tone={tone}>
       <Icon className={styles.icon} aria-hidden />
-      <span className={compact ? styles.secondary : undefined}>{word}</span>
+      <span className={compact && level === 'OK' ? styles.secondary : undefined}>{said ?? word}</span>
     </span>
   );
 }
@@ -108,15 +116,26 @@ interface Face {
   content: ReactNode;
 }
 
-function clusterFace({ cluster, environment }: Entry): Face {
-  const parts = [`Cluster ${cluster.name}`, environment?.name, nodes(cluster.nodeCount), HEALTH[cluster.health].word];
+/** An environment's name longer than this is not drawn in the trigger, whose swatch still marks it: a name is shown whole or not at all. */
+const ENVIRONMENT_WORDS = 16;
+
+/** The health the trigger says: the cluster's own read when there is one, so it agrees with the notices under it. */
+export interface FaceHealth {
+  level: ClusterSummary['health'];
+  word?: string;
+}
+
+function clusterFace({ cluster, environment }: Entry, health: FaceHealth): Face {
+  const word = health.word ?? HEALTH[health.level].word;
+  const parts = [`Cluster ${cluster.name}`, environment?.name, nodes(cluster.nodeCount), word];
+  const showEnvironment = environment !== null && environment.name.length <= ENVIRONMENT_WORDS;
   return {
     label: `${parts.filter(Boolean).join(', ')}. Switch cluster`,
     content: (
       <>
         {environment ? <Swatch environment={environment} /> : null}
         <Name text={cluster.name} />{' '}
-        {environment ? (
+        {environment && showEnvironment ? (
           <>
             <span className={`${styles.dim} ${styles.environmentName} ${styles.secondary}`}>{environment.name}</span>
             {/* Between the environment and the count only: with no environment nothing is left dangling. */}
@@ -126,7 +145,7 @@ function clusterFace({ cluster, environment }: Entry): Face {
           </>
         ) : null}
         <span className={`${styles.dim} ${styles.count} ${styles.secondary}`}>{nodes(cluster.nodeCount)}</span>{' '}
-        <Health level={cluster.health} compact />
+        <Health level={health.level} word={health.word} compact />
       </>
     ),
   };
@@ -154,8 +173,9 @@ export function ClusterSwitcher() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { can, loading: grantsLoading } = useCan();
-  // The list failing is the one time the cluster's own detail names the trigger.
-  const detail = useCluster(clusters.isError ? (view?.clusterId ?? null) : null);
+  // The open cluster's own read: the same one its notices and views read, so the trigger's health agrees with them,
+  // names the cluster while the list loads, and says the health is unknown when the read failed.
+  const detail = useCluster(view?.clusterId ?? null);
   const [search, setSearch] = useState('');
   const combobox = useCombobox({
     onDropdownOpen: () => {
@@ -170,16 +190,21 @@ export function ClusterSwitcher() {
     },
   });
 
-  // Enter chooses what the keyboard's cursor is on, so after the list narrows the cursor goes to its first match.
-  const { selectFirstOption } = combobox;
+  // Enter chooses what the keyboard's cursor is on, so after the list narrows the cursor goes to its first match. With no
+  // match it rests on nothing: Enter must not register a cluster because a search found none.
+  const matches = grouped(clusters.data ?? [], environments.data ?? [], search).length;
+  const { selectFirstOption, resetSelectedOption } = combobox;
   useEffect(() => {
-    selectFirstOption();
-  }, [search, selectFirstOption]);
+    if (search.trim() !== '' && matches === 0) resetSelectedOption();
+    else selectFirstOption();
+  }, [search, matches, selectFirstOption, resetSelectedOption]);
 
-  // The box is held while the list loads, at the size it has with a cluster in it.
+  // The box is held while the list loads, at the size it has with a cluster in it, and names the cluster already known.
   if (clusters.isPending) {
+    const known = view ? (detail.data?.name ?? titleParts.cluster) : undefined;
     return (
-      <div className={styles.trigger} data-loading>
+      <div className={styles.trigger} data-loading={known ? undefined : true} aria-busy="true">
+        {known ? <Name text={known} /> : null}
         <LoadingState label="Loading clusters" variant="inline" />
       </div>
     );
@@ -196,9 +221,22 @@ export function ClusterSwitcher() {
     environment: environments.data?.find((environment) => environment.id === current.environmentId) ?? null,
   };
 
-  let face: Face = { label: 'All clusters. Switch cluster', content: ESTATE_NAME };
+  // A split brain is the most severe health there is, whatever level the read gives.
+  const detailLevel = (): ClusterSummary['health'] | undefined => {
+    if (!detail.data) return undefined;
+    if (detail.data.health.splitBrain === 'CRITICAL') return 'CRITICAL';
+    const level = detail.data.health.level;
+    return level in HEALTH ? (level as ClusterSummary['health']) : undefined;
+  };
+  let health: FaceHealth | undefined;
   if (entry) {
-    face = clusterFace(entry);
+    if (detail.isError) health = { level: 'UNKNOWN', word: 'Health unknown' };
+    else health = { level: detailLevel() ?? entry.cluster.health };
+  }
+
+  let face: Face = { label: 'All clusters. Switch cluster', content: ESTATE_NAME };
+  if (entry && health) {
+    face = clusterFace(entry, health);
   } else if (clusters.isError && view) {
     const name = detail.data?.name ?? titleParts.cluster ?? 'Unknown cluster';
     face = {
@@ -262,7 +300,8 @@ export function ClusterSwitcher() {
     }, 0);
 
   let empty: string | null = null;
-  if (clusters.isError) empty = `Clusters could not be loaded. ${clusters.error.message}`;
+  // One sentence: the server's own cause when it gave one.
+  if (clusters.isError) empty = clusters.error.message.trim() || 'The clusters could not be loaded.';
   else if (all.length === 0) empty = 'No clusters are registered yet.';
   else if (groups.length === 0) empty = `No cluster matches "${search.trim()}".`;
   const denied = !grantsLoading && !can('cluster:write');
@@ -353,7 +392,12 @@ export function ClusterSwitcher() {
             </Combobox.Group>
           ))}
           {empty ? <Combobox.Empty>{empty}</Combobox.Empty> : null}
-          {clusters.isError ? <Combobox.Option value={RETRY}>Try again</Combobox.Option> : null}
+          {clusters.isError ? (
+            <Combobox.Option value={RETRY} className={styles.retry}>
+              <IconRefresh className={styles.icon} aria-hidden />
+              <span className={styles.name}>Try again</span>
+            </Combobox.Option>
+          ) : null}
           <Combobox.Option value={REGISTER} className={styles.register} disabled={denied}>
             <IconPlus className={styles.icon} aria-hidden />
             <span className={styles.option}>

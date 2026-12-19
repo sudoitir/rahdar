@@ -7,7 +7,8 @@
   box-sizing: border-box;
   block-size: var(--as-control-h-xs);
   min-inline-size: 11rem;
-  max-inline-size: 26rem;
+  /* Short of the search, with room between them, however long the cluster's name. */
+  max-inline-size: 24rem;
   padding-block: 0;
   padding-inline: var(--mantine-spacing-xs);
   border: var(--as-border-w) solid var(--as-border);
@@ -89,13 +90,9 @@ button.trigger:focus-visible {
   font-size: var(--mantine-font-size-xs);
 }
 
-/* The environment's name gives way first; the node count and the health never truncate. */
+/* The environment's name is whole or not drawn (the face leaves out a long one); the cluster's name gives way. */
 .environmentName {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  max-inline-size: 10ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
 }
 
 .count,
@@ -209,6 +206,26 @@ button.trigger:focus-visible {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
+}
+
+/* Retry reads as the action it is, not as one more line of the message above it. */
+.retry {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  font-weight: var(--as-font-weight-strong);
+}
+
+/* A disabled option keeps its words at the dimmed token's contrast (AA in both schemes): Mantine's fade would take
+   the reason it is disabled below it. */
+.row[data-combobox-disabled] {
+  opacity: 1;
+  color: var(--as-text-dimmed);
+  cursor: not-allowed;
+}
+
+.row[data-combobox-disabled] .name {
+  color: var(--as-text-dimmed);
 }
 
 .register {

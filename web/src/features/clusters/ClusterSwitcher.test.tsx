@@ -84,6 +84,29 @@ const SMALL = [
   cluster('c4', 'scratch'),
 ];
 
+/** The cluster's own read, agreeing with its summary unless a test says otherwise. */
+function detailOf(summary: ClusterSummary, health: Record<string, unknown> = {}) {
+  return {
+    id: summary.id,
+    name: summary.name,
+    description: null,
+    system: summary.system,
+    kinds: [],
+    topology: { clusterId: summary.id, nodes: [] },
+    features: { revision: 1, stale: false, pending: false, redacted: false, entries: [] },
+    health: {
+      clusterId: summary.id,
+      level: summary.health,
+      liveEndpointNames: [],
+      splitBrain: 'NONE',
+      replicationBehind: false,
+      notes: [],
+      credentialRejections: [],
+      ...health,
+    },
+  };
+}
+
 function mockApi(clusters: ClusterSummary[] = SMALL, { latency = 0 }: { latency?: number } = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
@@ -100,6 +123,13 @@ function mockApi(clusters: ClusterSummary[] = SMALL, { latency = 0 }: { latency?
     }),
     http.get('*/api/v1/environments', () => HttpResponse.json(paged(ENVIRONMENTS))),
     http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
+    // The open cluster's own read, which the trigger's health follows.
+    http.get('*/api/v1/clusters/:id', ({ params }) => {
+      const summary = clusters.find((c) => c.id === params.id);
+      return summary
+        ? HttpResponse.json(detailOf(summary))
+        : HttpResponse.json({ status: 404, title: 'Not found', detail: 'No such cluster' }, { status: 404 });
+    }),
     // Whatever a view of the open cluster asks for: the switcher is what is under test, not the view.
     http.all('*/api/v1/clusters/*', () =>
       HttpResponse.json({ status: 404, title: 'Not found', detail: 'Not stubbed' }, { status: 404 }),
@@ -363,12 +393,54 @@ describe('ClusterSwitcher', () => {
     renderAppAt('/inbox');
     await user.click(await screen.findByRole('button', { name: /clusters could not be loaded/ }));
 
-    expect(await screen.findByText(/Clusters could not be loaded\./)).toBeInTheDocument();
+    // One sentence, the server's own cause, and a retry that reads as one.
+    expect(await screen.findByText('The database is down')).toBeInTheDocument();
     failing = false;
     await user.click(await option('Try again'));
 
     await user.click(await screen.findByRole('button', { name: 'All clusters. Switch cluster' }));
     expect(await option(/prod-emea/)).toBeInTheDocument();
+  });
+
+  it("says the health the cluster's own read gives, so it agrees with the notices under it", async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json(detailOf(SMALL[0], { level: 'CRITICAL', splitBrain: 'CRITICAL' })),
+      ),
+    );
+    renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
+
+    expect(
+      await screen.findByRole('button', { name: 'Cluster prod-emea, Production, 2 nodes, Critical. Switch cluster' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says the health is unknown when the cluster could not be read', async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json({ status: 500, title: 'Server error', detail: 'Read failed' }, { status: 500 }),
+      ),
+    );
+    renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Cluster prod-emea, Production, 2 nodes, Health unknown. Switch cluster',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('rests the cursor on nothing when the search matches no cluster, so Enter registers nothing', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    renderAppAt('/inbox');
+    await user.click(await screen.findByRole('button', { name: /All clusters/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Search clusters' }), 'zz-nothing');
+
+    expect(await screen.findByText('No cluster matches "zz-nothing".')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Register cluster/ })).not.toHaveAttribute('data-combobox-selected');
   });
 
   it('names a cluster the list does not hold as unknown', async () => {

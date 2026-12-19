@@ -1,12 +1,13 @@
 import { Text } from '@mantine/core';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 
-import { timesInWords } from '../../kernel/time/time.ts';
+import { clockLabel, timesInWords } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
+import { branding } from '../../branding.ts';
 import { clusterOptions } from './api.ts';
 
 /**
@@ -26,6 +27,10 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   // The cluster's name, for the shell's title and breadcrumb (ADR-0109).
   useTitlePart('cluster', data.name);
 
+  // A link to the page the operator is already on leads nowhere: on Topology the notice says what is wrong, and the
+  // page under it shows where.
+  const onTopology = useLocation({ select: (location) => location.pathname }) === `/clusters/${clusterId}/topology`;
+
   const critical = data.health.splitBrain === 'CRITICAL';
   const notes = data.health.level !== 'OK' ? data.health.notes.map((n) => timesInWords(n)) : [];
   const degraded = !critical && (data.health.level === 'DEGRADED' || notes.length > 0);
@@ -35,7 +40,7 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
         <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
           Open the connection settings
         </Link>
-      ) : (
+      ) : onTopology ? undefined : (
         <Link to={`/clusters/${clusterId}/topology`} className={linkClasses.link}>
           Open Topology
         </Link>
@@ -57,8 +62,8 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
       {data.features.stale && data.features.assessedAt ? (
         <Notice title="This cluster's features are from its last check" tone="warning">
           <Text size="sm">
-            Rahdar could not reach the cluster at its last check, so what it can do is as of{' '}
-            {timesInWords(data.features.assessedAt)}.
+            {branding.productName} could not reach the cluster at its last check, so what it can do is as of{' '}
+            {clockLabel(data.features.assessedAt)}.
           </Text>
         </Notice>
       ) : null}

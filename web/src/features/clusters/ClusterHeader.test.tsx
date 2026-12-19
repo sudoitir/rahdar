@@ -9,10 +9,15 @@ import { holding } from '../../test/access.ts';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_SYSTEM } from '../../test/wire.ts';
 
-// A plain anchor: the router is not under test.
+/** The page the header is above, which decides whether a link to Topology leads anywhere. */
+const here = vi.hoisted(() => ({ pathname: '/clusters/c1/subscriptions' }));
+
+// A plain anchor and a fixed address: the router is not under test.
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useLocation: ({ select }: { select?: (location: { pathname: string }) => unknown } = {}) =>
+    select ? select(here) : here,
 }));
 
 const { ClusterHeader } = await import('./ClusterHeader.tsx');
@@ -105,6 +110,23 @@ describe('ClusterHeader', () => {
     expect(alert).toHaveTextContent('Two nodes are live in one pair');
     expect(alert).toHaveTextContent('Both nodes are serving');
     expect(screen.getByRole('link', { name: 'Open Topology' })).toBeInTheDocument();
+  });
+
+  it('offers no link to Topology on Topology itself, where it would lead nowhere', async () => {
+    here.pathname = '/clusters/c1/topology';
+    mockCluster({
+      health: {
+        level: 'CRITICAL',
+        splitBrain: 'CRITICAL',
+        notes: ['Both nodes are serving'],
+        credentialRejections: [],
+      },
+    });
+    await renderHeader();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Two nodes are live in one pair');
+    expect(screen.queryByRole('link', { name: 'Open Topology' })).toBeNull();
+    here.pathname = '/clusters/c1/subscriptions';
   });
 
   it('names the account the brokers rejected and links to the connection settings', async () => {
