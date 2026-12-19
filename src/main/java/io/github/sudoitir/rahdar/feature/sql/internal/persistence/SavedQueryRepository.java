@@ -1,4 +1,4 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.sql.internal.persistence;
 
 import java.util.Collection;
 import java.util.List;

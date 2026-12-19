@@ -1,10 +1,13 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.feature.sql.QueryMark.Range;
-import io.github.sudoitir.rahdar.feature.sql.SavedQuery.Visibility;
-import io.github.sudoitir.rahdar.feature.sql.SavedQueryRepository.OwnerName;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery.Visibility;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQueryRepository;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQueryRepository.OwnerName;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
@@ -19,7 +22,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -115,7 +117,8 @@ public class SavedQueryService {
         if (row.visibility() == Visibility.PRIVATE) {
             throw new NotFoundException("saved search", id);
         }
-        throw new AccessDeniedException("Only the owner of a saved search can change or delete it.");
+        throw new ResourceForbiddenException(
+                "owner", "saved search", row.getName(), "Only the owner of a saved search can change or delete it.");
     }
 
     private void requireFreeName(UUID owner, String name, UUID excluding) {
@@ -206,7 +209,8 @@ public class SavedQueryService {
     private UUID caller() {
         Actor actor = actors.resolve();
         if (actor.userId() == null) {
-            throw new AccessDeniedException("Saved searches belong to a signed-in user.");
+            throw new ResourceForbiddenException(
+                    "sign-in", "saved search", "own", "Saved searches belong to a signed-in user.");
         }
         return actor.userId();
     }

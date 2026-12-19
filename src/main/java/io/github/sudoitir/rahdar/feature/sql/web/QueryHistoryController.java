@@ -4,11 +4,11 @@ import io.github.sudoitir.rahdar.feature.sql.QueryHistory;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.HistoryItemView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.HistoryView;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,7 +61,8 @@ public class QueryHistoryController {
     private UUID caller() {
         UUID id = actors.resolve().userId();
         if (id == null) {
-            throw new AccessDeniedException("A search history belongs to a signed-in user.");
+            throw new ResourceForbiddenException(
+                    "sign-in", "search history", "own", "A search history belongs to a signed-in user.");
         }
         return id;
     }

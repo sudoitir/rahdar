@@ -1,4 +1,4 @@
-package io.github.sudoitir.rahdar.feature.sql;
+package io.github.sudoitir.rahdar.feature.sql.internal.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

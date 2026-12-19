@@ -9,9 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.sql.QueryMark.Range;
-import io.github.sudoitir.rahdar.feature.sql.SavedQuery.Visibility;
 import io.github.sudoitir.rahdar.feature.sql.SavedQueryService.Draft;
 import io.github.sudoitir.rahdar.feature.sql.SavedQueryService.Saved;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery.Visibility;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQueryRepository;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
