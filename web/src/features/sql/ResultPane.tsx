@@ -12,7 +12,7 @@ import { Notice } from '../../ui/Notice.tsx';
 import type { SqlResultView, SqlRowView } from './api.ts';
 import { toCsv, toJson } from './exportRows.ts';
 import { LiveTailBanner } from './LiveTailBanner.tsx';
-import { ResultGrid } from './ResultGrid.tsx';
+import { LegacyResultGrid } from './LegacyResultGrid.tsx';
 import { ResultMetaBar } from './ResultMetaBar.tsx';
 import type { SqlRun } from './useSqlTail.ts';
 import classes from './SqlConsoleView.module.css';
@@ -322,7 +322,7 @@ export function ResultPane({
             <OutcomeSummary verdict={`Running — ${rowWord(rows.length)} so far`} rows={outcomeRows(run.progress)} />
           )}
 
-          <ResultGrid
+          <LegacyResultGrid
             clusterId={clusterId}
             rows={rows}
             onOpen={onOpenRow}

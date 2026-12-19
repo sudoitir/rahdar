@@ -1,0 +1,67 @@
+/* One 28 px line that wraps at 200 % zoom. Figures are separated by spacing, never dots. */
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  min-block-size: 1.75rem;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* The tail's dot is a shape and the word beside it says Tailing; it only adds a pulse where motion is welcome. */
+.live {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--as-live);
+  animation: pulse 1.6s var(--as-ease-in-out) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    animation: none;
+  }
+}
+
+.figures {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  min-inline-size: 0;
+  color: var(--as-text-dimmed);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+  margin-inline-start: auto;
+}
+
+/* The view filter: a dashed outline, visibly unlike the query echo's solid one. */
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding-inline: var(--mantine-spacing-xs);
+  border: var(--as-border-w) dashed var(--as-border-strong);
+  border-radius: var(--as-radius-control);
+}

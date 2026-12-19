@@ -1,0 +1,87 @@
+/* One 32 px row of chips; it wraps rather than scrolls, so it holds at 200 % zoom. */
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-block-size: var(--as-control-h-xs);
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.chip {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--as-duration-fast) var(--as-ease-out),
+    background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.chip :global(.mantine-Button-label) {
+  gap: var(--mantine-spacing-xs);
+}
+
+/* Pressed is the view filter: the selected tint and an inset edge in the accent, never colour alone (the status line says it). */
+.chip[aria-pressed='true'] {
+  background: var(--as-selected);
+  box-shadow: inset var(--as-border-w-strong) 0 0 var(--as-accent);
+}
+
+.name {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.state {
+  color: var(--as-text-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip[data-tone='warning'] .state {
+  color: var(--as-tone-warning-fg);
+}
+
+.chip[data-tone='danger'] .state {
+  color: var(--as-tone-danger-fg);
+}
+
+.index {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The 2 px underline of a running cluster: transform only, so the redraw per event costs no layout. */
+.progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: var(--as-accent);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: inline-start;
+  transition: transform var(--as-duration-base) var(--as-ease-out);
+}
+
+.more {
+  margin-inline-start: calc(-1 * var(--mantine-spacing-xs) / 2);
+}
+
+.folded {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+  max-block-size: min(60dvh, 24rem);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}

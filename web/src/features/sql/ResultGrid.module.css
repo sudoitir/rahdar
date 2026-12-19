@@ -6,3 +6,35 @@
 div.fresh {
   --row-tint: var(--as-grid-row-fresh);
 }
+
+/* The grid and its "N new" pill share one box, so the pill sits on the grid's top edge. */
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.pill {
+  position: absolute;
+  inset-block-start: 3rem;
+  inset-inline: 0;
+  z-index: var(--as-z-sticky, 1);
+  margin-inline: auto;
+  inline-size: fit-content;
+  box-shadow: var(--as-elevation-2);
+  animation: arrive var(--as-duration-base) var(--as-ease-out);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+/* The row the inspector shows keeps the selected tint, so the eye finds it again after reading the message. */
+div.open {
+  --row-tint: var(--as-selected);
+}

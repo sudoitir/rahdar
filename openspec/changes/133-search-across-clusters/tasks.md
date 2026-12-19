@@ -116,7 +116,7 @@ Its text names no consumer.
 - [x] C.7 Action line (2.4): new `ActionLine.tsx` (cost slot states, Copy link, Save, Run/Tail/Stop). Verify: new
   `ActionLine.test.tsx` (unknown estimate reads "Estimate unavailable", never 0; over budget shows fixes and disables
   Run with its reason; Stop keeps the width)
-- [ ] C.8 Results (2.5): new `ClusterStrip.tsx`, `StatusLine.tsx`, `HistogramBand.tsx`, `ResultTabs.tsx`,
+- [x] C.8 Results (2.5): new `ClusterStrip.tsx`, `StatusLine.tsx`, `HistogramBand.tsx`, `ResultTabs.tsx`,
   `OutcomeTab.tsx`, `PlanTab.tsx`, `ChartTab.tsx`; `ResultGrid.tsx`, `resultColumns.ts`, `columns.ts`,
   `cells.tsx`; `useSqlStream.ts` (replaces `useSqlTail.ts`: events of 1.4, frozen order, N new). Verify: new
   `ClusterStrip.test.tsx` (order; collapse beyond 8; view filter mark), `StatusLine.test.tsx` (Stopped never

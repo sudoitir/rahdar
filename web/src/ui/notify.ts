@@ -214,6 +214,41 @@ export const notify = {
     });
   },
 
+  /**
+   * A change that was made and can be taken back: the toast says what changed and carries Undo. It closes itself after
+   * a while, like any success; the change stands unless Undo is pressed first.
+   */
+  undoable({ message, onUndo }: Readonly<{ message: string; onUndo: () => void }>) {
+    const id = notifications.show({
+      message: createElement(
+        'span',
+        null,
+        `${message} `,
+        createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: () => {
+              onUndo();
+              notifications.hide(id);
+            },
+            style: {
+              all: 'unset',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              fontSize: 'var(--mantine-font-size-sm)',
+            },
+          },
+          'Undo',
+        ),
+      ),
+      autoClose: SUCCEEDED_MS,
+      role: POLITE,
+      style: tone('--as-ok'),
+    });
+    return id;
+  },
+
   /** Closes a toast by the id one of the outcomes returned. */
   dismiss(id: string) {
     notifications.hide(id);

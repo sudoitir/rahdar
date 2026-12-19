@@ -41,7 +41,7 @@ export function localZoneAbbreviation(): string {
   return part?.value ?? 'local';
 }
 
-function zoneName(zone: SearchZone): string {
+export function zoneName(zone: SearchZone): string {
   return zone === 'utc' ? 'UTC' : localZoneAbbreviation();
 }
 
