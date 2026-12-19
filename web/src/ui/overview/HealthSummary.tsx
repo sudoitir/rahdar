@@ -54,7 +54,19 @@ export function HealthSummary({
   }
   return (
     <div className={classes.frame} data-tone={tone === 'neutral' ? undefined : tone}>
-      <Section title={title} headingLevel={headingLevel} variant="card">
+      <Section
+        title={title}
+        headingLevel={headingLevel}
+        variant="card"
+        actionsBeside
+        actions={
+          action ? (
+            <span className={classes.action}>
+              <OverviewAnchor link={action} />
+            </span>
+          ) : undefined
+        }
+      >
         <div className={classes.line}>
           <span aria-live="polite">
             <StatusBadge tone={tone}>{verdict}</StatusBadge>
@@ -74,11 +86,6 @@ export function HealthSummary({
             <IconClock className={classes.icon} aria-hidden="true" />
             {freshness}
           </p>
-        ) : null}
-        {action ? (
-          <div className={classes.action}>
-            <OverviewAnchor link={action} />
-          </div>
         ) : null}
       </Section>
     </div>

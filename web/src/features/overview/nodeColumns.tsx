@@ -9,10 +9,9 @@ const NOT_REPORTED = 'Not reported';
 
 const BADGE_TONE = { OK: 'neutral', UNKNOWN: 'neutral', WARN: 'warning', DANGER: 'danger' } as const;
 
-const answeredWords = (node: OverviewNode) => (node.answered == null ? 'Unknown' : node.answered ? 'Yes' : 'No');
-
 /**
- * The nodes of a cluster's overview. The name opens the node in Topology; the state is a word, coloured only when
+ * The nodes of a cluster's overview, four columns that fit half the page: whether a node answered is in its state
+ * ("Did not answer") and in the section's "5 of 6 answered", so it takes no column of its own. The name opens the node in Topology; the state is a word, coloured only when
  * something is wrong; a version the system does not report says so, with why on its title and to assistive technology.
  */
 export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
@@ -38,8 +37,7 @@ export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
       priority: 'essential',
       badge: true,
     },
-    { id: 'answered', header: 'Answered', accessor: answeredWords, kind: 'text', priority: 'high', max: 12 },
-    { id: 'role', header: 'Role', accessor: (node) => node.role, kind: 'text', priority: 'high', max: 20 },
+    { id: 'role', header: 'Role', accessor: (node) => node.role, kind: 'text', priority: 'high', max: 32 },
     {
       id: 'version',
       header: 'Version',
@@ -54,8 +52,8 @@ export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
           </Text>
         ),
       kind: 'text',
-      priority: 'low',
-      max: 20,
+      priority: 'high',
+      max: 16,
     },
   ];
 }

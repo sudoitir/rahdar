@@ -32,6 +32,12 @@ import {
 
 const nodeKey = (node: OverviewNode) => node.id;
 
+/**
+ * The nodes the section lists beside Recent activity, worst first as the server sorts them; the rest are counted and
+ * left to Topology, so a large cluster does not make the page a node list.
+ */
+const NODES_SHOWN = 10;
+
 /** The nodes: a table, or the sentence that says why there is none. A missing list is never an empty one. */
 function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
   const { clusterId, health, nodes } = overview;
@@ -57,25 +63,28 @@ function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
     );
   } else if (nodes.items.length === 0 && nodes.state !== 'OK') {
     body = (
-      <Notice tone="warning" title="Nodes not shown">
+      <Notice tone={nodes.state === 'WITHHELD' ? 'neutral' : 'warning'} title="Nodes not shown">
         {nodes.reason ?? 'The nodes could not be read.'}
       </Notice>
     );
   } else {
+    const shown = nodes.items.slice(0, NODES_SHOWN);
+    const more = nodes.truncated + nodes.items.length - shown.length;
     body = (
       <>
         <DataTable
           variant="static"
+          columnsMenu={false}
           label="Nodes"
           columns={nodeColumns(clusterId)}
-          data={nodes.items}
+          data={shown}
           rowKey={nodeKey}
-          height={{ maxRows: Math.max(1, nodes.items.length) }}
+          height={{ maxRows: Math.max(1, shown.length) }}
           empty={<EmptyState kind="empty" title="No nodes" description="This cluster has not reported a node yet." />}
         />
-        {nodes.truncated > 0 ? (
+        {more > 0 ? (
           <Text size="sm" c="dimmed" className={classes.more}>
-            and {nodes.truncated} more in{' '}
+            and {more} more in{' '}
             <OverviewAnchor link={clusterLink(clusterId, 'Topology', 'topology')}>Topology</OverviewAnchor>
           </Text>
         ) : null}

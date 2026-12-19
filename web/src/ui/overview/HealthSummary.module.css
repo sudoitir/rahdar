@@ -52,8 +52,8 @@
   block-size: var(--as-icon-sm);
 }
 
+/* The one next step sits on the heading's line, at its end, so the card spends no line of its own on it. */
 .action {
-  display: flex;
-  justify-content: flex-end;
   font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
 }
