@@ -22,6 +22,7 @@ import { readRecents } from './recents.ts';
 import { CONSOLE_GROUP, rankPalette } from './paletteRank.ts';
 import { ICON } from '../../ui/icons.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { PALETTE_CLASSES } from './paletteClasses.ts';
 import styles from './CommandPalette.module.css';
 
 /** The clusters feature's group: it lists every cluster whatever was typed, so it ranks by names, not as server-matched. */
@@ -300,6 +301,7 @@ export function CommandPalette() {
             : `Nothing matches "${query.trim()}". Subscriptions are searched by name; live resources are offered as searches.`
         }
         highlightQuery
+        classNames={PALETTE_CLASSES}
         // Opened by ⌘K all day: it is there at once, not animated in.
         transitionProps={{ duration: 0 }}
         scrollable
