@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { Stat } from '../../ui/Stat.tsx';
 import type { MetricRange } from '../../kernel/time/ranges.ts';
@@ -38,6 +38,7 @@ function Tile({
   unit,
   unavailableReason,
   lines = [],
+  reserve = 0,
   spark,
 }: Readonly<{
   label: string;
@@ -45,13 +46,15 @@ function Tile({
   unit?: string;
   unavailableReason?: string;
   lines?: (Line | null | undefined | false)[];
+  /** How many lines to hold room for, so a line that arrives later (the backlog's change) moves nothing. */
+  reserve?: number;
   spark?: ReactNode;
 }>) {
   const shown = lines.filter((l): l is Line => Boolean(l));
   return (
     <div className={classes.tile}>
       <Stat label={label} value={value} unit={unit} unavailableReason={unavailableReason} />
-      <div className={classes.lines}>
+      <div className={classes.lines} style={reserve ? ({ '--as-lines': reserve } as CSSProperties) : undefined}>
         {shown.map((l) => {
           const words = typeof l === 'string' ? l : l.words;
           return (
@@ -73,8 +76,15 @@ function MeasureTile({
   label,
   m,
   extra,
+  reserve,
   spark,
-}: Readonly<{ label: string; m: EstateMeasure; extra?: (Line | null | undefined | false)[]; spark?: ReactNode }>) {
+}: Readonly<{
+  label: string;
+  m: EstateMeasure;
+  extra?: (Line | null | undefined | false)[];
+  reserve?: number;
+  spark?: ReactNode;
+}>) {
   const shown = measure(m);
   const unknown = shown.accuracy === 'UNAVAILABLE';
   return (
@@ -87,6 +97,7 @@ function MeasureTile({
         !unknown && brief(shown.note ?? m.reason ?? ''),
         ...(extra ?? []),
       ]}
+      reserve={reserve}
       spark={spark}
     />
   );
@@ -169,7 +180,9 @@ export function KpiBand({
         unit={`of ${count(totals.nodes.total)}`}
         lines={[notReachable > 0 && `${count(notReachable)} not reachable`, totals.nodes.reason]}
       />
-      <MeasureTile label="Backlog" m={totals.backlog} extra={[change]} spark={spark} />
+      {/* Its note and the change against the previous window, which arrives with the history: room for both from the
+          start, so the band, and everything under it, holds still. */}
+      <MeasureTile label="Backlog" m={totals.backlog} extra={[change]} reserve={2} spark={spark} />
       <MeasureTile label="In flight" m={totals.inFlight} />
       <MeasureTile label="Consumers" m={totals.consumers} />
       <MeasureTile label="Dead letters" m={totals.deadLetters} />
