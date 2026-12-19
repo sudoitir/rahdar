@@ -118,8 +118,10 @@ function clusterFace({ cluster, environment }: Entry): Face {
         <Name text={cluster.name} />{' '}
         {environment ? (
           <>
-            <span className={`${styles.dim} ${styles.environmentName} ${styles.secondary}`}>
-              {environment.name}
+            <span className={`${styles.dim} ${styles.environmentName} ${styles.secondary}`}>{environment.name}</span>
+            {/* Between the environment and the count only: with no environment nothing is left dangling. */}
+            <span className={`${styles.dim} ${styles.secondary}`} aria-hidden>
+              ·
             </span>{' '}
           </>
         ) : null}

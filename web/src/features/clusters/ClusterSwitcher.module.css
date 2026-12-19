@@ -72,6 +72,12 @@ button.trigger:focus-visible {
   flex: 1;
 }
 
+/* In the trigger the name is as wide as its words, so the count follows it at the zone's gap; the box's own minimum
+   width and the header keep it from being squeezed to nothing. */
+.trigger .name {
+  min-inline-size: 0;
+}
+
 .ellipsis {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -104,12 +110,6 @@ button.trigger:focus-visible {
 
 .count {
   font-variant-numeric: tabular-nums;
-}
-
-/* The separator is drawn, not text, so the button's visible words are all in its accessible name. */
-.trigger .count::before {
-  content: '·';
-  margin-inline-end: var(--mantine-spacing-xs);
 }
 
 .health {
