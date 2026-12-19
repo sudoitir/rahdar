@@ -56,12 +56,12 @@ project through the same command). Tests query by role and accessible name. No f
 ## 9. Sweep, reviews and fixes
 
 - [x] 9.1 Sweep scenes for every row of design.md "Capture matrix" in `web/scripts/sweep/shell.ts`, registered in `web/scripts/sweep/routes.ts`; verify with `cd web && npx vitest run scripts/sweep/designSystem.test.ts` and `npm run sweep -- --list` naming the shell scenes
-- [ ] 9.2 On the isolated QA stack (`df -h / /tmp` first, `just qa-up` with its own name and port): sweep `--label before` on main and `--label after` on the branch, light and dark, 1920, 1440, 1280 and 200 % zoom; open the captures; every state axe clean, no overflow, CLS ≤ 0.01; drive the flows listed in design.md and record them for the PR
-- [ ] 9.3 `ui-designer` (Opus) reviews the captures and the code and applies its improvements (UI code only); recapture the changed states
-- [ ] 9.4 `ux-reviewer` judges the captures and flows; fix every finding in one round, recapture, and list the findings with their fixes for the PR
-- [ ] 9.5 Grep: no `.notice`, `.failure`, `Alert` or `Title order` left in `kernel/shell`, `kernel/auth` and `features/identity-local`; no `data-context-line` anywhere in `web/src`; `npm run lint` and `npm run format:check`; the SDK export check (raise `Contract.VERSION` and mark the commit `!` only if it flags `SlotProps`); `just qa-down`
+- [x] 9.2 On the isolated QA stack (`df -h / /tmp` first, `just qa-up` with its own name and port): sweep `--label before` on main and `--label after` on the branch, light and dark, 1920, 1440, 1280 and 200 % zoom; open the captures; every state axe clean, no overflow, CLS ≤ 0.01; drive the flows listed in design.md and record them for the PR
+- [x] 9.3 `ui-designer` (Opus) reviews the captures and the code and applies its improvements (UI code only); recapture the changed states
+- [x] 9.4 `ux-reviewer` judges the captures and flows; fix every finding in one round, recapture, and list the findings with their fixes for the PR
+- [x] 9.5 Grep: no `.notice`, `.failure`, `Alert` or `Title order` left in `kernel/shell`, `kernel/auth` and `features/identity-local`; no `data-context-line` anywhere in `web/src`; `npm run lint` and `npm run format:check`; the SDK export check (raise `Contract.VERSION` and mark the commit `!` only if it flags `SlotProps`); `just qa-down`
 
 ## 10. Archive
 
-- [ ] 10.1 Every box above is ticked and `openspec validate 111-shell-and-navigation --strict` passes
-- [ ] 10.2 `openspec archive 111-shell-and-navigation` merges the deltas into `openspec/specs/operator-ui`, `data-freshness` and `identity-and-sessions`; verify with `openspec validate --specs --strict` and that `openspec/changes/` no longer lists the change
+- [x] 10.1 Every box above is ticked and `openspec validate 111-shell-and-navigation --strict` passes
+- [x] 10.2 `openspec archive 111-shell-and-navigation` merges the deltas into `openspec/specs/operator-ui`, `data-freshness` and `identity-and-sessions`; verify with `openspec validate --specs --strict` and that `openspec/changes/` no longer lists the change
