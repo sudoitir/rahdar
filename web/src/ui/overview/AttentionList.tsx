@@ -139,7 +139,11 @@ export function AttentionList({
     requestAnimationFrame(() => toggle.current?.scrollIntoView({ block: 'nearest' }));
   };
   let description: string | undefined;
-  if (total > 0) description = total === 1 ? '1 item' : `${total} items, most severe first`;
+  // One total: when the server listed only the most severe, the header says how many of the total are listed.
+  if (total === 1) description = '1 item';
+  else if (total > 0)
+    description =
+      more > 0 ? `${total} items, the ${rows.length} most severe listed` : `${total} items, most severe first`;
   return (
     <Section title={title} headingLevel={headingLevel} description={description}>
       <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
@@ -167,7 +171,7 @@ export function AttentionList({
               aria-controls={listId}
               onClick={all ? showFewer : () => setAll(true)}
             >
-              {all ? `Show the ${ATTENTION_SHOWN} most severe` : `Show all ${groups.length}`}
+              {all ? `Show the ${ATTENTION_SHOWN} most severe` : `Show ${groups.length - ATTENTION_SHOWN} more`}
             </Button>
           ) : null}
           {more > 0 && (all || !capped) ? (

@@ -70,7 +70,8 @@ describe('AttentionList', () => {
   it('says how many are not shown', () => {
     renderWithProviders(<AttentionList rows={[row()]} more={3} complete notes={[]} />);
     expect(screen.getByText('and 3 more, not shown. The 1 most severe are listed.')).toBeVisible();
-    expect(screen.getByText('4 items, most severe first')).toBeVisible();
+    // One total: the header says how many of it are listed, never a second number.
+    expect(screen.getByText('4 items, the 1 most severe listed')).toBeVisible();
   });
 
   it('announces new items politely once, and not on a refresh that adds none', () => {
@@ -97,14 +98,15 @@ describe('AttentionList', () => {
     expect(screen.queryByText('Nothing needs attention.')).not.toBeInTheDocument();
   });
 
-  it('shows the seven most severe, and every listed row on "Show all", keeping the focus on the toggle', async () => {
+  it('shows the seven most severe, and every listed row on "Show 5 more", keeping the focus on the toggle', async () => {
     const user = userEvent.setup();
     const rows = Array.from({ length: 12 }, (_, i) => row({ id: String(i), subject: `orders.queue-${i}` }));
     renderWithProviders(<AttentionList rows={rows} more={5} complete notes={[]} />);
     const list = screen.getByRole('list', { name: 'Needs attention' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(7);
     expect(screen.queryByText(/and 5 more, not shown/)).toBeNull();
-    const toggle = screen.getByRole('button', { name: 'Show all 12' });
+    expect(screen.getByText('17 items, the 12 most severe listed')).toBeVisible();
+    const toggle = screen.getByRole('button', { name: 'Show 5 more' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
     expect(within(list).getAllByRole('listitem')).toHaveLength(12);

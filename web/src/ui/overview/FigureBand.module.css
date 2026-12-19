@@ -44,12 +44,21 @@
   transition: background-color var(--as-duration-fast) var(--as-ease-out);
 }
 
-/* The name on one line, cut with an ellipsis; its title keeps it whole. */
+/* The name on up to two lines ("Under-replicated partitions" whole), then cut; its title keeps it whole. */
 .label {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   min-inline-size: 0;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A number never breaks between its digits; a floor's "at least" may take its own line above it instead. */
+.cell dt + dd {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow-wrap: normal;
   white-space: nowrap;
 }
 

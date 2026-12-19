@@ -44,7 +44,8 @@ export interface FigureBandProps {
 }
 
 /** The narrowest a cell gets, in rem: "Not reported" at the figure's size fits, with the cell's padding. */
-const MIN_CELL_REM = 9;
+// Wide enough for a nine-character count ("1,125,171") at the figure size, so a number never breaks between digits.
+const MIN_CELL_REM = 10;
 
 /**
  * How many cells fit the width the band may take (its container's, so a band that follows another band is measured

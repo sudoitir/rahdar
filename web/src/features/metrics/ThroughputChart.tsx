@@ -58,7 +58,8 @@ export function ThroughputChart({
       composedChartProps={{ syncId }}
       valueFormatter={(v) => `${formatRate(v)} msg/s`}
       xAxisProps={timeAxisProps(range, from, to)}
-      yAxisProps={yAxisProps()}
+      // The ticks are plain numbers: the panel already says "msg/s", and a unit on every tick wrapped it to two lines.
+      yAxisProps={{ ...yAxisProps(), tickFormatter: (v: number) => formatRate(v) }}
       gridProps={gridProps()}
       tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}
       series={[
