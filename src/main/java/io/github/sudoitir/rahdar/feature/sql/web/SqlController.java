@@ -17,7 +17,6 @@ import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryAcceptedView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyView;
-import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.stream.StreamTickets;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import java.time.Instant;
@@ -126,13 +125,15 @@ public class SqlController {
         return mode;
     }
 
-    /** Stop a running search of the caller's. Another caller's, or one that has ended, is not found. */
+    /**
+     * Stop a running search of the caller's, on whichever replica holds it. The stop is sent and answered 202: the
+     * replica running the search ends it, and its stream says so with the {@code done} event. A search that has
+     * already ended, or is another caller's, ignores the stop.
+     */
     @PostMapping("/queries/{queryId}/stop")
     public ResponseEntity<Void> stop(@PathVariable UUID queryId) {
-        if (!running.stop(queryId, tickets.currentOwner())) {
-            throw new NotFoundException("search", queryId.toString());
-        }
-        return ResponseEntity.noContent().build();
+        running.stopAnywhere(queryId, tickets.currentOwner());
+        return ResponseEntity.accepted().build();
     }
 
     /**
