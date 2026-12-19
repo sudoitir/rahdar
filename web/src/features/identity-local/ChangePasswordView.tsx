@@ -1,16 +1,15 @@
-import { Button, Paper, PasswordInput, Stack } from '@mantine/core';
+import { Button, PasswordInput, Stack } from '@mantine/core';
 import { useRevalidatePairs } from '../../ui/formPairs.ts';
 import { useForm } from '@mantine/form';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { useChangePassword } from './api.ts';
-import classes from './Identity.module.css';
 import { useLogout, useMe } from '../../kernel/auth/api.ts';
+import { PublicLayout } from '../../kernel/auth/PublicLayout.tsx';
 
 const CHANGE: ActionVerb = { verb: 'Change', past: 'Changed', progressive: 'Changing' };
 
@@ -75,46 +74,47 @@ export function ChangePasswordView() {
   }, focusFirstInvalid(form.getInputNode));
 
   return (
-    <main className={classes.screen}>
-      <Paper p="xl" radius="md" withBorder className={classes.card}>
-        <Page>
-          <PageHeader
-            title="Change your password"
-            description={
-              forced
-                ? 'This account was just created and must set a new password before continuing.'
-                : 'Choose a new password for your account.'
-            }
+    <PublicLayout
+      title="Change your password"
+      description={
+        forced
+          ? 'This account was just created and must set a new password before continuing.'
+          : 'Choose a new password for your account.'
+      }
+      footer={
+        forced ? undefined : (
+          <Link to="/account" className={linkClasses.link}>
+            Back to your account
+          </Link>
+        )
+      }
+    >
+      <form noValidate onSubmit={onSubmit}>
+        <Stack gap="sm">
+          <PasswordInput
+            label="Current password"
+            {...form.getInputProps('currentPassword')}
+            autoComplete="current-password"
+            required
           />
-
-          <form noValidate onSubmit={onSubmit}>
-            <Stack gap="sm">
-              <PasswordInput
-                label="Current password"
-                {...form.getInputProps('currentPassword')}
-                autoComplete="current-password"
-                required
-              />
-              <PasswordInput
-                label="New password"
-                {...form.getInputProps('newPassword')}
-                autoComplete="new-password"
-                required
-              />
-              <PasswordInput
-                label="Confirm new password"
-                {...form.getInputProps('confirm')}
-                autoComplete="new-password"
-                required
-              />
-              {error && !beside ? <ErrorState variant="inline" error={error} /> : null}
-              <Button type="submit" loading={changePassword.isPending || logout.isPending} fullWidth>
-                Change password
-              </Button>
-            </Stack>
-          </form>
-        </Page>
-      </Paper>
-    </main>
+          <PasswordInput
+            label="New password"
+            {...form.getInputProps('newPassword')}
+            autoComplete="new-password"
+            required
+          />
+          <PasswordInput
+            label="Confirm new password"
+            {...form.getInputProps('confirm')}
+            autoComplete="new-password"
+            required
+          />
+          {error && !beside ? <ErrorState variant="inline" error={error} /> : null}
+          <Button type="submit" loading={changePassword.isPending || logout.isPending} fullWidth>
+            Change password
+          </Button>
+        </Stack>
+      </form>
+    </PublicLayout>
   );
 }
