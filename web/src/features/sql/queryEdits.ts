@@ -145,6 +145,28 @@ export function appendPredicate(text: string, clauses: QueryClauses, predicate: 
 }
 
 /**
+ * The edits that group the result by `field`: the projection becomes `field, COUNT(*)` and `GROUP BY field` follows the
+ * WHERE (or FROM). A query that already groups gets the field added to both lists.
+ */
+export function groupByEdits(text: string, clauses: QueryClauses, field: string): TextEdit[] {
+  // The select range runs from the SELECT keyword to the start of FROM, so the projection is what follows the keyword.
+  const keyword = /^\s*select\b/i.exec(text.slice(clauses.select.from, clauses.select.to));
+  const projection = { from: clauses.select.from + (keyword ? keyword[0].length : 0), to: clauses.select.to };
+  if (clauses.groupBy) {
+    const end = trimmedEnd(text, clauses.groupBy);
+    return [
+      { from: projection.from, to: projection.from, insert: ` ${field},` },
+      { from: end, to: end, insert: `, ${field}` },
+    ];
+  }
+  const end = trimmedEnd(text, clauses.where ?? clauses.from);
+  return [
+    { from: projection.from, to: projection.to, insert: ` ${field}, COUNT(*) ` },
+    { from: end, to: end, insert: ` GROUP BY ${field}` },
+  ];
+}
+
+/**
  * Replaces the scope or time clause the plan located (`scope.clause`, `time.clause`) with `predicate`; when the
  * query has none, appends it.
  */

@@ -125,10 +125,10 @@ Its text names no consumer.
 - [x] C.9 Inspector (2.6): new `Inspector.tsx` (reuses `BodyCode`, `HexDump` through `features/messages/index.ts`
   exports, adding them there if missing), value actions, `VerifyOnBroker.tsx` kept. Verify: new `Inspector.test.tsx`
   (masked value disables Only this/Exclude/Group by with the reason; j/k; Escape returns focus)
-- [ ] C.10 Queries drawer and saving (2.7): new `QueriesDrawer.tsx`, `SavePopover.tsx`; `useQueryHistory.ts`
+- [x] C.10 Queries drawer and saving (2.7): new `QueriesDrawer.tsx`, `SavePopover.tsx`; `useQueryHistory.ts`
   server-backed; `queryHistory.ts` removed and `rahdar.sql.history` cleared on load. Verify: new
   `QueriesDrawer.test.tsx` (load without run; delete held; owner-only menu; hidden cluster count; empty states)
-- [ ] C.11 Page (2.2, 2.10): new `SearchView.tsx` + `SearchView.module.css` replacing `SqlConsoleView.tsx`; remove
+- [x] C.11 Page (2.2, 2.10): new `SearchView.tsx` + `SearchView.module.css` replacing `SqlConsoleView.tsx`; remove
   `LiveTailBanner.*`, `ResultMetaBar.*`, `ExplainStrip.*`, `QueryPane.tsx`, `ResultPane.tsx`, `SyntaxHelp.tsx`,
   `HistoryMenu.tsx`; `notices.ts` with design 2.11 copy and the unknown-code line; `exportRows.ts` formula guard.
   Verify: new `SearchView.test.tsx` (every state of 2.10 by role and name; page gate without readable cluster; a link

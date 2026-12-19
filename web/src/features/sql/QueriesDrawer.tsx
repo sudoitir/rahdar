@@ -44,7 +44,12 @@ const number = new Intl.NumberFormat('en-US');
 
 /** The first line of a query, which is what a row shows of it. */
 export function firstLine(query: string): string {
-  return query.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
+  return (
+    query
+      .split('\n')
+      .find((line) => line.trim() !== '')
+      ?.trim() ?? ''
+  );
 }
 
 function dayOf(iso: string, zone: SearchZone, now = new Date()): string {
@@ -110,7 +115,11 @@ export function QueriesDrawer({
       size="26rem"
       title="Queries"
       scrollAreaComponent={FocusableScroll}
-      transitionProps={{ transition: 'slide-right', duration: instant ? 0 : undefined, timingFunction: 'var(--as-ease-out)' }}
+      transitionProps={{
+        transition: 'slide-right',
+        duration: instant ? 0 : undefined,
+        timingFunction: 'var(--as-ease-out)',
+      }}
     >
       <Tabs defaultValue="saved" keepMounted={false}>
         <Tabs.List aria-label="Queries">
@@ -312,7 +321,9 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
       />
     );
   }
-  const all = history.hasNextPage ? 'Delete all history entries' : `Delete ${items.length} history ${items.length === 1 ? 'entry' : 'entries'}`;
+  const all = history.hasNextPage
+    ? 'Delete all history entries'
+    : `Delete ${items.length} history ${items.length === 1 ? 'entry' : 'entries'}`;
   return (
     <>
       {groups.map((group) => (
@@ -342,7 +353,12 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
         </Section>
       ))}
       {history.hasNextPage ? (
-        <Button variant="default" size="compact-sm" loading={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
+        <Button
+          variant="default"
+          size="compact-sm"
+          loading={history.isFetchingNextPage}
+          onClick={() => void history.fetchNextPage()}
+        >
           Load older
         </Button>
       ) : null}
@@ -374,11 +390,15 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
   );
 }
 
+const NOTHING = (
+  <EmptyState kind="empty" title="Nothing to list" description="This version of Rahdar sent no entries." />
+);
+
 const WILDCARDS: Record<SearchSystem, string> = {
-  kafka: '* any characters, regex(\'…\')',
+  kafka: "* any characters, regex('…')",
   artemis: '* one word, # any words',
   activemq: '* one segment, > the rest',
-  rabbitmq: '* any characters, regex(\'…\')',
+  rabbitmq: "* any characters, regex('…')",
 };
 
 type CatalogueColumn = SearchCatalogue['columns'][number];
@@ -400,7 +420,14 @@ type CatalogueFunction = SearchCatalogue['functions'][number];
 
 const FUNCTION_COLUMNS: Column<CatalogueFunction>[] = [
   { id: 'signature', header: 'Function', accessor: (f) => f.signature, kind: 'code', priority: 'essential' },
-  { id: 'description', header: 'What it does', accessor: (f) => f.description, kind: 'text', priority: 'high', wrap: true },
+  {
+    id: 'description',
+    header: 'What it does',
+    accessor: (f) => f.description,
+    kind: 'text',
+    priority: 'high',
+    wrap: true,
+  },
 ];
 
 function ExamplesTab({
@@ -433,6 +460,7 @@ function ExamplesTab({
           label="Columns"
           storageKey="sql.catalogue.columns"
           columns={COLUMN_COLUMNS}
+          empty={NOTHING}
           data={columns}
           rowKey={(c) => c.name}
           height={{ maxRows: 8 }}
@@ -454,6 +482,7 @@ function ExamplesTab({
           label="Functions"
           storageKey="sql.catalogue.functions"
           columns={FUNCTION_COLUMNS}
+          empty={NOTHING}
           data={functions}
           rowKey={(f) => f.name}
           height={{ maxRows: 8 }}

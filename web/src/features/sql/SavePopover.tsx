@@ -89,13 +89,7 @@ export function SavePopover({
       <Popover.Target>{children}</Popover.Target>
       <Popover.Dropdown aria-label="Save this query">
         <form noValidate onSubmit={submit(editing)} className={classes.form}>
-          <TextInput
-            label="Name"
-            required
-            maxLength={NAME_LIMIT}
-            data-autofocus
-            {...form.getInputProps('name')}
-          />
+          <TextInput label="Name" required maxLength={NAME_LIMIT} data-autofocus {...form.getInputProps('name')} />
           <div>
             <Text size="sm" fw={500} id="save-visibility" mb={4}>
               Who can see it

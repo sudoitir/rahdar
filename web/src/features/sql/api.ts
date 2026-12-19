@@ -5,16 +5,10 @@ import type { components } from '../../kernel/api/schema.d.ts';
 
 type Schemas = components['schemas'];
 
-export type SqlBoundView = Schemas['BoundView'];
 export type SqlCapturePreviewView = Schemas['CapturePreviewView'];
 export type SqlIndexSubscriptionRequest = Schemas['IndexSubscriptionRequest'];
 export type SqlIndexSubscriptionView = Schemas['IndexSubscriptionView'];
-export type SqlNodeOutcomeView = Schemas['SqlNodeOutcomeView'];
-export type SqlNoticeView = Schemas['NoticeView'];
-export type SqlPlanView = Schemas['QueryPlanView'];
-export type SqlResultView = Schemas['ResultView'];
 export type SqlRowView = Schemas['RowView'];
-export type SqlTailStatusView = Schemas['TailStatusView'];
 export type SqlVerifyView = Schemas['VerifyView'];
 
 /*
@@ -251,31 +245,7 @@ export const keys = {
   searchSaved: ['sql', 'saved'] as const,
   searchHistory: ['sql', 'history'] as const,
   sqlIndex: (id: string) => clusterKey(id, 'sql', 'index'),
-  sqlPlan: (id: string, sql: string) => clusterKey(id, 'sql', 'plan', sql),
 };
-
-/**
- * Plan a query without running it. Contacts no broker, so it is safe to call
- * while the operator types — the caller debounces the text it passes in.
- *
- * <p>A rejected query is a 400 carrying the offending token, which is the whole
- * point of calling this: it is how the editor reports a syntax error inline. It
- * is never retried, because the same text will be rejected the same way.
- */
-export function useSqlPlan(clusterId: string, sql: string): UseQueryResult<SqlPlanView, ApiError> {
-  return useQuery({
-    queryKey: keys.sqlPlan(clusterId, sql),
-    queryFn: () =>
-      request<SqlPlanView>(`/clusters/${clusterId}/sql/plan`, {
-        method: 'POST',
-        body: JSON.stringify({ sql }),
-      }),
-    enabled: sql.trim().length > 0,
-    retry: false,
-    staleTime: 30_000,
-    placeholderData: (prev) => prev,
-  });
-}
 
 /**
  * Ask the broker whether one indexed row is still on its subscription.

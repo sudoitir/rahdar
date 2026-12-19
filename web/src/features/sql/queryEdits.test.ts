@@ -4,6 +4,7 @@ import {
   appendPredicate,
   applyEdits,
   betweenTimePredicate,
+  groupByEdits,
   hasTopLevelOr,
   quoteIdentifier,
   quoteLiteral,
@@ -159,5 +160,25 @@ describe('quoting and predicates', () => {
       const text = 'SELECT * FROM t';
       expect(removeClause(text, clausesOf(text), null)).toEqual([]);
     });
+  });
+});
+
+describe('groupByEdits', () => {
+  const group = (text: string, field: string): string => applyEdits(text, groupByEdits(text, clausesOf(text), field));
+
+  it('projects the field with a count and groups by it, after the WHERE and before ORDER BY', () => {
+    expect(group("SELECT * FROM t WHERE status = 'X' ORDER BY timestamp", 'props.tenant')).toBe(
+      "SELECT props.tenant, COUNT(*) FROM t WHERE status = 'X' GROUP BY props.tenant ORDER BY timestamp",
+    );
+  });
+
+  it('groups after FROM when there is no WHERE', () => {
+    expect(group('SELECT * FROM t LIMIT 5', 'status')).toBe('SELECT status, COUNT(*) FROM t GROUP BY status LIMIT 5');
+  });
+
+  it('adds the field to a query that already groups', () => {
+    expect(group('SELECT cluster, COUNT(*) FROM t GROUP BY cluster', 'status')).toBe(
+      'SELECT status, cluster, COUNT(*) FROM t GROUP BY cluster, status',
+    );
   });
 });

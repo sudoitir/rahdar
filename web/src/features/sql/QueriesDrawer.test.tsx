@@ -32,9 +32,7 @@ const theirs: SavedSearch = {
 };
 
 function open(onLoad = vi.fn()) {
-  renderWithProviders(
-    <QueriesDrawer opened onClose={vi.fn()} onLoad={onLoad} systems={new Set(['kafka'])} instant />,
-  );
+  renderWithProviders(<QueriesDrawer opened onClose={vi.fn()} onLoad={onLoad} systems={new Set(['kafka'])} instant />);
   return onLoad;
 }
 
@@ -54,7 +52,7 @@ describe('QueriesDrawer', () => {
     expect(ran).toBe(0);
   });
 
-  it('offers the menu on the caller\'s own rows only, and states the hidden clusters', async () => {
+  it("offers the menu on the caller's own rows only, and states the hidden clusters", async () => {
     server.use(http.get('/api/v1/sql/saved', () => HttpResponse.json([mine, theirs])));
     open();
     expect(await screen.findByRole('button', { name: 'Actions for "Failed orders"' })).toBeInTheDocument();

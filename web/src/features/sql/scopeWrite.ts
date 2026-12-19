@@ -2,6 +2,7 @@ import type { SearchPlan } from './api.ts';
 import {
   appendPredicate,
   applyEdits,
+  groupByEdits,
   removeClause,
   replaceClause,
   type QueryClauses,
@@ -48,4 +49,10 @@ export function writeClause(
 export function writeAppend(query: string, plan: SearchPlan, predicate: string): string | null {
   const t = target(query, plan);
   return t ? applyEdits(t.text, appendPredicate(t.text, t.clauses, predicate)) : null;
+}
+
+/** The text grouped by `field` with a count (design 2.6); null when the plan cannot locate the clauses. */
+export function writeGroupBy(query: string, plan: SearchPlan, field: string): string | null {
+  const t = target(query, plan);
+  return t ? applyEdits(t.text, groupByEdits(t.text, t.clauses, field)) : null;
 }

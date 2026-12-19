@@ -6,6 +6,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { SearchClusterEvent, SearchClusterRef, SearchTailEvent } from './api.ts';
 import { stateWords } from './ClusterStrip.tsx';
+import { noticeLine } from './notices.ts';
 import { SYSTEM_WORD } from './scopeLabels.ts';
 
 const number = new Intl.NumberFormat('en-US');
@@ -116,7 +117,7 @@ export function OutcomeTab({
       {
         id: 'cause',
         header: 'Cause',
-        accessor: (r) => r.gap ?? r.event?.cause?.message ?? r.event?.notices.map((n) => n.message).join(' ') ?? '',
+        accessor: (r) => r.gap ?? r.event?.cause?.message ?? r.event?.notices.map(noticeLine).join(' ') ?? '',
         kind: 'text',
         priority: 'high',
       },

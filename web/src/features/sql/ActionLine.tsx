@@ -109,6 +109,7 @@ function CostSlot({
  */
 export function ActionLine({
   id,
+  lead,
   plan,
   query,
   planning = false,
@@ -123,6 +124,8 @@ export function ActionLine({
 }: Readonly<{
   /** The element id the editor's `aria-describedby` points at. */
   id?: string;
+  /** Replaces the cost slot on the start side: the folded editor's line. */
+  lead?: ReactNode;
   plan: SearchPlan | undefined;
   query: string;
   /** A newer plan is being read; the previous words stay, dimmed. */
@@ -159,7 +162,7 @@ export function ActionLine({
 
   return (
     <div className={classes.line}>
-      <CostSlot id={id} plan={plan} query={query} planning={planning} onFix={onFix} />
+      {lead ?? <CostSlot id={id} plan={plan} query={query} planning={planning} onFix={onFix} />}
       <div className={classes.actions}>
         <Button
           variant="subtle"
