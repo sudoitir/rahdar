@@ -16,6 +16,13 @@ const HEALTH_TONE: Record<TopologyGraph['strip']['tone'], OverviewTone> = {
 
 const FIGURE_TONE = { ok: 'ok', unknown: undefined, warn: 'warn', danger: 'danger' } as const;
 
+/**
+ * Counts worth a cell only when they are not zero: how many topics the page could not name says nothing when every
+ * one was named. A zero problem count stays, since it is the news.
+ */
+const QUIET_WHEN_ZERO: ReadonlySet<string> = new Set(['topicNamesOmitted']);
+const shown = (item: GraphStripItem) => !(QUIET_WHEN_ZERO.has(item.key) && item.value === 0);
+
 /** A strip item as a figure: a floor says "at least", one the system did not report says so and why, never zero. */
 function stripFigure(item: GraphStripItem): Figure {
   const known = item.value !== null && item.value !== undefined;
@@ -57,8 +64,8 @@ export function TopologyHealth({
         notes={graph.notes.filter((note) => note.trim() !== graph.incompleteReason?.trim())}
         action={action}
       />
-      {strip.items.length > 0 ? (
-        <FigureBand label={`${systemName} figures`} figures={strip.items.map(stripFigure)} />
+      {strip.items.some(shown) ? (
+        <FigureBand label={`${systemName} figures`} figures={strip.items.filter(shown).map(stripFigure)} />
       ) : null}
     </>
   );
