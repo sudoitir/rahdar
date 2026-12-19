@@ -55,6 +55,8 @@ spanها، ویژگی‌ها و لاگ‌هایی که صادر می‌شوند 
 
 `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` را تنظیم کنید تا لاگ کنسول به یک شیء JSON با قالب [ECS](https://www.elastic.co/guide/en/ecs/current/) در هر خط تبدیل شود، آن هم پالایش‌شده. هر خطِ یک درخواست trace‌شده `traceId` و `spanId` دارد که با شناسه‌های trace صادرشده یکی است، پس از جست‌وجوی لاگ می‌شود از لاگ به trace رفت و از trace به لاگ بازگشت. قالب‌های دیگری که Spring Boot پشتیبانی می‌کند (`logstash` و `gelf`) به همین شکل کار می‌کنند. شناسه‌های trace حتی وقتی صادرکردن OTLP خاموش است هم در خط‌های لاگ می‌آیند.
 
+خطاهایی که کنسول در مرورگر به آن‌ها برمی‌خورد هم با logger `rahdar.console` لاگ و همراه بقیه خط‌های لاگ صادر می‌شوند ([عیب‌یابی](./diagnostics.md#errors-in-the-console)).
+
 ## متریک‌ها {#metrics}
 
 `/actuator/prometheus` این متریک‌ها را ارائه می‌دهد، و یک pipeline OTLP با تبدیل نام پیش‌فرض همین نام‌ها را می‌دهد. مقدار `node` همیشه `host:port` مربوط به broker است و هیچ‌وقت نشانی کامل آن نیست.

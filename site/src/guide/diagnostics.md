@@ -50,6 +50,48 @@ holds.
 A prepared bundle is kept for ten minutes, and only for the administrator who prepared it. After that, press
 **Prepare again**.
 
+## Errors in the console
+
+When a view in the console fails, you see it in the browser and the server's log records it as well, so you can
+diagnose a failure without asking for a screenshot. This covers a view that fails to load, an uncaught exception and
+an unhandled promise rejection. A failed API call is not reported, because the server already logged it.
+
+Each error is one `WARN` line from the logger `rahdar.console`, on the replica that received it:
+
+```text
+WARN … rahdar.console : Console error in /clusters/…/queues: TypeError: x is undefined (user 01a2…, build 2026.12.8, Firefox 140, 3 repeats)
+    at QueueTable (src/features/resources/QueueTable.tsx:88:14)
+```
+
+- **What it holds:**
+  - the message;
+  - the stack, mapped back to the console's source files;
+  - the page's path;
+  - the browser's build and the server's build, with a note when they differ (a tab left open across an upgrade);
+  - the browser and the time;
+  - the signed-in user's id.
+- **What it never holds:**
+  - the query string, where filters and search text live;
+  - the username;
+  - any form value or message content.
+
+  The message is logged as the browser wrote it, after the same redaction as every other log line.
+- **Where to find it:**
+  - the container log (`docker logs`), or your JSON logs, where the fields are separate keys;
+  - the OpenTelemetry log export, when it is on ([Observability](./observability.md));
+  - the support bundle's `logs.txt`.
+- **Limits.** These keep a flood of errors from filling the log:
+  - a report is at most 32 KB;
+  - each session sends at most 10 reports a minute, and each replica accepts at most 120, so twice that with two
+    replicas;
+  - the browser folds repeats of the same error into one report with a count;
+  - one page load sends at most 25 different errors;
+  - reports over the limit are dropped, and one line a minute says how many.
+- **Source maps** ship inside the image so the server can map stacks. They are never served to a browser. A frame
+  from another build or from a plugin is logged as the browser sent it, with the reason.
+
+Reports are not recorded in the audit log: they change nothing.
+
 ## What is never included
 
 - **Credentials.** Every section passes through the same redaction as Rahdar's logs and audit trail: values
