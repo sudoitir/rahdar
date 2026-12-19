@@ -148,7 +148,7 @@ export function RootLayout() {
   // The last place in a cluster is where choosing that cluster from the estate returns.
   const placeCluster = view?.clusterId;
   const placeName = titleParts.cluster;
-  const placeLabel = view?.item?.label ?? 'Topology';
+  const placeLabel = view?.item?.label ?? 'Overview';
   useEffect(() => {
     if (!placeCluster || !placeName) return;
     recordLastPlace({
