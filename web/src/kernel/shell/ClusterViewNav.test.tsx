@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createRoute } from '@tanstack/react-router';
 
 import { ARTEMIS_SYSTEM, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
@@ -10,7 +10,7 @@ import { ledger } from '../../test/features.ts';
 import { manifestHandler } from '../../test/manifest.ts';
 import { renderAppAt, renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import { paged } from '../api/paging.ts';
+import { paged, requestAll } from '../api/paging.ts';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { request } from '../api/request.ts';
 import { CONTRACT, defineFeature } from '../feature.ts';
@@ -254,8 +254,38 @@ const STUB = defineFeature({
   },
 });
 
+/** The clusters list, read as the header's switcher reads it, so it is in the cache beside the failed read. */
+function ClustersList() {
+  useQuery({ queryKey: ['clusters'], queryFn: () => requestAll('/clusters') });
+  return null;
+}
+
 describe('a cluster that could not be read', () => {
-  it('leaves the list empty and is not busy: nothing is still loading', async () => {
+  it('keeps its views, from what the clusters list says of it', async () => {
+    mockApi();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () => HttpResponse.json({ status: 500, title: 'Error' }, { status: 500 })),
+      http.get('*/api/v1/clusters', () =>
+        HttpResponse.json(
+          paged([
+            { id: 'c1', name: 'prod', health: 'OK', nodeCount: 2, system: ARTEMIS_SYSTEM, kinds: [], features: {} },
+          ]),
+        ),
+      ),
+    );
+    renderWithProviders(
+      <>
+        <ClustersList />
+        <ClusterViewNav clusterId="c1" collapsed={false} />
+      </>,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Cluster views' });
+    expect(await within(nav).findByRole('link', { name: 'Topology' })).toBeInTheDocument();
+    expect(nav).not.toHaveAttribute('aria-busy');
+  });
+
+  it('leaves the list empty and is not busy when the list does not hold it either', async () => {
     mockApi();
     server.use(
       http.get('*/api/v1/clusters/c1', () => HttpResponse.json({ status: 500, title: 'Error' }, { status: 500 })),
