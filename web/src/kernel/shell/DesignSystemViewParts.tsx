@@ -1,15 +1,21 @@
 import type { ReactNode } from 'react';
-import { Breadcrumbs, Button, Text } from '@mantine/core';
+import { Breadcrumbs, Button, PasswordInput, Text, TextInput } from '@mantine/core';
 import { IconInbox, IconServer } from '@tabler/icons-react';
 
 import { ICON } from '../../ui/icons.ts';
 import galleryClasses from '../../ui/gallery/gallery.module.css';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { PageTrail } from '../../ui/PageTrail.ts';
+import { Notice } from '../../ui/Notice.tsx';
+import { PublicCard } from '../auth/PublicLayout.tsx';
 import type { DemoSet } from '../../ui/gallery/demos.tsx';
 import breadcrumb from './Breadcrumb.module.css';
 import { NavGroup } from './NavGroup.tsx';
+import { FreshnessBannerView, type Shown } from './FreshnessBanner.tsx';
+import { FreshnessMarkView } from './FreshnessMark.tsx';
+import type { FreshnessState } from './useFreshnessState.ts';
 import { NavItem } from './NavItem.tsx';
+import layout from './RootLayout.module.css';
 import { SectionNav } from './SectionNav.tsx';
 
 /**
@@ -53,6 +59,38 @@ function Frame({ rail = false, children }: Readonly<{ rail?: boolean; children: 
     </div>
   );
 }
+
+/** A fixed moment, so the captures of the freshness parts are the same every time. */
+const AT = new Date('2026-01-01T14:02:11Z');
+const noop = () => undefined;
+
+const mark = (state: FreshnessState) => (
+  <div className={galleryClasses.markFrame}>
+    <FreshnessMarkView
+      state={state}
+      updatedAt={AT}
+      pending={false}
+      observed={1}
+      paused={state === 'paused'}
+      onTogglePause={noop}
+    />
+  </div>
+);
+
+const banner = (shown: Shown) => (
+  <div className={galleryClasses.bannerFrame}>
+    <FreshnessBannerView
+      shown={shown}
+      open
+      pending={false}
+      at="2026-01-01 14:02:11Z"
+      message=""
+      busy={false}
+      onRetry={noop}
+      onResume={noop}
+    />
+  </div>
+);
 
 export const SHELL_DEMOS = {
   'page-header-breadcrumb': {
@@ -109,6 +147,65 @@ export const SHELL_DEMOS = {
       <Frame rail>
         <Rows collapsed />
       </Frame>
+    ),
+    // The heading's text starts on the labels' edge, past the icons, as the sidebar sets it.
+    sidebar: () => (
+      <div className={`${galleryClasses.navFrame} ${layout.navbar} ${galleryClasses.sidebarFrame}`}>
+        <Rows />
+      </div>
+    ),
+  },
+  'freshness-mark': {
+    live: () => mark('live'),
+    polling: () => mark('polling'),
+    reconnecting: () => mark('reconnecting'),
+    offline: () => mark('offline'),
+    paused: () => mark('paused'),
+  },
+  'freshness-banner': {
+    offline: () => banner('offline'),
+    reconnecting: () => banner('reconnecting'),
+    paused: () => banner('paused'),
+  },
+  'public-layout': {
+    'sign-in': () => (
+      <div className={galleryClasses.publicFrame}>
+        <PublicCard title="Sign in" description="Sign in to continue.">
+          <TextInput label="Username" />
+          <PasswordInput label="Password" />
+          <Button fullWidth>Sign in</Button>
+        </PublicCard>
+      </div>
+    ),
+    'second-factor': () => (
+      <div className={galleryClasses.publicFrame}>
+        <PublicCard
+          title="Two-step verification"
+          description="Confirm it is you with a second step."
+          step={{ current: 2, total: 2 }}
+        >
+          <Notice tone="danger" title="Code not accepted">
+            That code was not accepted. Enter the current code from your app, or use a recovery code.
+          </Notice>
+          <TextInput
+            label="Code from your authenticator app"
+            description="6 digits. The code changes every 30 seconds."
+          />
+          <Button fullWidth>Verify</Button>
+        </PublicCard>
+      </div>
+    ),
+    wide: () => (
+      <div className={galleryClasses.publicFrame}>
+        <PublicCard
+          title="Set up two-step verification"
+          description="Your role requires a second step when you sign in."
+          width="wide"
+        >
+          <TextInput label="Code from your authenticator app" />
+          <Button fullWidth>Confirm</Button>
+        </PublicCard>
+      </div>
     ),
   },
   'section-nav': {

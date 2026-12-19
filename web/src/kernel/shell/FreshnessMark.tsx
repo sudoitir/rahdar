@@ -70,7 +70,6 @@ export function FreshnessMark() {
   const qc = useQueryClient();
   const freshness = useFreshnessState();
   const paused = usePollingPaused();
-  const { state } = freshness;
 
   // Resuming refetches the screen: the intervals pick up again on their own (ADR-0118), but the first thing an
   // operator needs after unpausing is current data, not data up to one interval old. It is here, on the one mark,
@@ -82,10 +81,29 @@ export function FreshnessMark() {
     if (resumed) void refreshActiveQueries(qc);
   }, [paused, qc]);
 
+  return <FreshnessMarkView {...freshness} paused={paused} onTogglePause={() => setPollingPaused(!paused)} />;
+}
+
+/** The mark as a pure view of what it is given, so the design-system page can show every state without a screen behind it. */
+export function FreshnessMarkView({
+  state,
+  updatedAt,
+  pending,
+  observed,
+  paused,
+  onTogglePause,
+}: Readonly<{
+  state: FreshnessState;
+  updatedAt: Date | null;
+  pending: boolean;
+  observed: number;
+  paused: boolean;
+  onTogglePause: () => void;
+}>) {
   return (
     <Group gap="xs" wrap="nowrap" className={styles.mark}>
       <Tooltip
-        label={<MarkTip {...freshness} />}
+        label={<MarkTip state={state} updatedAt={updatedAt} pending={pending} observed={observed} />}
         position="bottom-end"
         events={{ hover: true, focus: true, touch: false }}
         multiline
@@ -118,7 +136,7 @@ export function FreshnessMark() {
           className={paused ? `${styles.iconButton} ${styles.pressed}` : styles.iconButton}
           aria-label={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'}
           aria-pressed={paused}
-          onClick={() => setPollingPaused(!paused)}
+          onClick={onTogglePause}
         >
           {paused ? (
             <IconPlayerPlay size={ICON.lg} stroke={1.5} aria-hidden />

@@ -51,7 +51,7 @@ project through the same command). Tests query by role and accessible name. No f
 
 ## 8. Design-system page entries
 
-- [ ] 8.1 `web/src/kernel/shell/DesignSystemView.tsx` and `DesignSystemViewParts.tsx`: the freshness mark in its five states, the banner in its three states, the public layout, the sidebar heading edge; verify with `web/src/kernel/shell/DesignSystemView.test.tsx` (each entry's heading and states are listed) and `npm run lint` on the changed files
+- [x] 8.1 `web/src/kernel/shell/DesignSystemView.tsx` and `DesignSystemViewParts.tsx`: the freshness mark in its five states, the banner in its three states, the public layout, the sidebar heading edge; verify with `web/src/kernel/shell/DesignSystemView.test.tsx` (each entry's heading and states are listed) and `npm run lint` on the changed files
 
 ## 9. Sweep, reviews and fixes
 

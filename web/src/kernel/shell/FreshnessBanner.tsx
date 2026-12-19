@@ -19,7 +19,7 @@ const EXIT_MS = 400;
 /** How long the stream must stay down before the banner says so: a blip that mends itself shows nothing. */
 export const RECONNECT_GRACE_MS = 3_000;
 
-type Shown = 'offline' | 'reconnecting' | 'paused';
+export type Shown = 'offline' | 'reconnecting' | 'paused';
 
 const ICONS = { offline: IconCloudOff, reconnecting: IconRefresh, paused: IconPlayerPause } as const;
 
@@ -113,6 +113,46 @@ export function FreshnessBanner() {
     }
   }
 
+  return (
+    <FreshnessBannerView
+      shown={shown}
+      open={open}
+      pending={pending}
+      at={at}
+      message={message}
+      busy={busy}
+      onRetry={() => void retry()}
+      onResume={() => {
+        setPollingPaused(false);
+        focusMark();
+      }}
+    />
+  );
+}
+
+/** The banner as a pure view of what it is given, so the design-system page can show each state without a screen behind it. */
+export function FreshnessBannerView({
+  shown,
+  open,
+  pending,
+  at,
+  message,
+  busy,
+  onRetry,
+  onResume,
+}: Readonly<{
+  shown: Shown | null;
+  open: boolean;
+  pending: boolean;
+  /** The time of the data on the screen, in the display zone, or null before anything has loaded. */
+  at: string | null;
+  /** What the hidden status region says now. */
+  message: string;
+  busy: boolean;
+  onRetry: () => void;
+  onResume: () => void;
+}>) {
+  const lead = shown ? leadOf(shown, pending) : null;
   const Icon = shown ? ICONS[shown] : null;
   return (
     <div className={styles.host} data-open={open || undefined}>
@@ -129,18 +169,11 @@ export function FreshnessBanner() {
                 {restOf(shown, at, pending)}
               </Text>
               {shown === 'paused' ? (
-                <Button
-                  size="xs"
-                  variant="default"
-                  onClick={() => {
-                    setPollingPaused(false);
-                    focusMark();
-                  }}
-                >
+                <Button size="xs" variant="default" onClick={onResume}>
                   Resume
                 </Button>
               ) : (
-                <Button size="xs" variant="default" loading={busy} onClick={() => void retry()}>
+                <Button size="xs" variant="default" loading={busy} onClick={onRetry}>
                   Retry now
                 </Button>
               )}

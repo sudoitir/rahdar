@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import {
   createMemoryHistory,
@@ -69,6 +69,38 @@ describe('the design-system page', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Stat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'A real zero' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Stat' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it.each(['freshness-mark', 'freshness-banner', 'public-layout', 'nav-group'])(
+    'shows %s with its heading and every state listed',
+    async (id) => {
+      const part = GALLERY.find((candidate) => candidate.id === id)!;
+      await mount(DesignSystemView, `/design-system?part=${id}`);
+
+      expect(await screen.findByRole('heading', { level: 2, name: part.title })).toBeInTheDocument();
+      const states = screen.getByRole('navigation', { name: `States of ${part.title}` });
+      expect(
+        within(states)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(part.states.map((state) => state.label));
+    },
+  );
+
+  it('shows the freshness mark in each of its five states and the banner in each of its three', () => {
+    expect(GALLERY.find((part) => part.id === 'freshness-mark')?.states.map((state) => state.label)).toEqual([
+      'Live',
+      'Polling',
+      'Reconnecting',
+      'Offline',
+      'Paused',
+    ]);
+    expect(GALLERY.find((part) => part.id === 'freshness-banner')?.states.map((state) => state.label)).toEqual([
+      'Offline',
+      'Reconnecting',
+      'Paused',
+    ]);
+    expect(GALLERY.find((part) => part.id === 'nav-group')?.states.map((state) => state.id)).toContain('sidebar');
   });
 
   it('opens the first part and state for an unknown address', async () => {
