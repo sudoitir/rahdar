@@ -250,9 +250,9 @@ export function QueryEditor({
 
   return (
     <div className={classes.editor} hidden={folded}>
-      <VisuallyHidden id={labelId} component="label">
+      <label id={labelId} className={classes.label}>
         {label}
-      </VisuallyHidden>
+      </label>
       <div ref={host} className={classes.host} />
       <VisuallyHidden role="status" aria-live="polite">
         {announcement}

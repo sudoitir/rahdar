@@ -1,7 +1,8 @@
 import type { SearchMark } from './api.ts';
 import { columnOf } from './queryEdits.ts';
 
-export const EDITOR_PLACEHOLDER = "SELECT * FROM orders WHERE status = 'FAILED'";
+/** An example of the grammar, shown while the editor is empty; the visible label above the editor names the field. */
+export const EDITOR_PLACEHOLDER = "e.g. SELECT * FROM orders WHERE status = 'FAILED'";
 
 /** What the live region says of a plan's marks, once per answer: "1 error: Unknown column staus at column 34". */
 export function describeMarks(text: string, marks: readonly SearchMark[]): string {

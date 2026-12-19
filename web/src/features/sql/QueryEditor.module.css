@@ -8,6 +8,14 @@
   flex: 1 1 auto;
 }
 
+/* The visible label: the placeholder is an example of the grammar and goes away on the first keystroke. */
+.label {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  color: var(--as-text-dimmed);
+  margin-block-end: 0.25rem;
+}
+
 .host {
   flex: 1 1 auto;
   min-block-size: 4.5rem;
