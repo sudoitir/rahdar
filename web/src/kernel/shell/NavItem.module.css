@@ -120,6 +120,14 @@
   display: none;
 }
 
+/* "No access" and its lock: legible at the dimmed token's contrast, never faded. */
+.locked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+}
+
 /* The reason a row is unavailable: a readable measure beside the row. */
 .reasonTip {
   inline-size: 15rem;

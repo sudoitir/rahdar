@@ -1,0 +1,19 @@
+/* Where rows are hidden past an edge, the edge fades: the list says it goes on. The mask is alpha only; the colour
+   that draws it is any opaque token. */
+.viewport[data-fade-end] {
+  mask-image: linear-gradient(to bottom, var(--as-surface) calc(100% - 2.5rem), transparent);
+}
+
+.viewport[data-fade-start] {
+  mask-image: linear-gradient(to bottom, transparent, var(--as-surface) 1.5rem);
+}
+
+.viewport[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--as-surface) 1.5rem,
+    var(--as-surface) calc(100% - 2.5rem),
+    transparent
+  );
+}

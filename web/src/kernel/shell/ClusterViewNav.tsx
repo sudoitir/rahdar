@@ -35,7 +35,7 @@ export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: s
   return (
     <nav aria-label="Cluster views" className={styles.nav}>
       {groups.map((group) => (
-        <NavGroup key={group.id} label={group.label} collapsed={collapsed}>
+        <NavGroup key={group.id} label={group.label} collapsed={collapsed} sticky>
           {group.items.map((item) => (
             <NavItem
               key={item.path}

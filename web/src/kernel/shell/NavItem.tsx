@@ -89,10 +89,12 @@ export function NavItem({
           >
             {leadingNode}
             {labelNode}
-            {/* Unavailable is seen before it is hovered: a row that looks like the others promises a page. */}
+            {/* Unavailable is seen, in words, before it is hovered or focused: a row that looks like the others
+                promises a page. The full reason opens beside the row by pointer or keyboard. */}
             {collapsed ? null : (
-              <span className={styles.trailing} aria-hidden="true">
-                <IconLock size={ICON.sm} stroke={1.5} />
+              <span className={`${styles.trailing} ${styles.locked}`} aria-hidden="true">
+                No access
+                <IconLock size={ICON.md} stroke={1.5} />
               </span>
             )}
           </span>

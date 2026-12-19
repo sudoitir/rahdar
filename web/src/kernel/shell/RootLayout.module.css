@@ -228,6 +228,8 @@
   /* A group heading's text starts on the rows' labels, past the icon track they lead with. */
   --as-nav-heading-inset: calc(var(--as-nav-pad-inline) + var(--as-nav-icon-w) + var(--mantine-spacing-sm));
 
+  --as-nav-sticky-bg: var(--as-surface-sunken);
+
   background: var(--as-surface-sunken);
   border-inline-end: var(--as-border-w) solid var(--as-border);
 }

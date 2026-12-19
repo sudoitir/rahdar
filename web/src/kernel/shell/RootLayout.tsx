@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
-import { AppShell, Divider, Kbd, ScrollArea, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { AppShell, Divider, Kbd, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { spotlight } from '@mantine/spotlight';
 import { IconSearch } from '@tabler/icons-react';
 import { useDocumentTitle, useHotkeys } from '@mantine/hooks';
@@ -21,6 +21,7 @@ import { FreshnessMark } from './FreshnessMark.tsx';
 import { UpdateChip } from '../updates/UpdateChip.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { EstateNav } from './EstateNav.tsx';
+import { NavScroll } from './NavScroll.tsx';
 import { NavToggle } from './NavToggle.tsx';
 import { UserMenu } from './UserMenu.tsx';
 import { useNavCollapsed } from './useNavCollapsed.ts';
@@ -248,7 +249,7 @@ export function RootLayout() {
 
       <AppShell.Navbar id={NAVBAR_ID} p="sm" className={styles.navbar}>
         <Tooltip.Group openDelay={350} closeDelay={80}>
-          <AppShell.Section grow component={ScrollArea}>
+          <AppShell.Section grow component={NavScroll}>
             {navbar.map(({ id, Component }) => (
               <Component key={id} collapsed={collapsed} />
             ))}
