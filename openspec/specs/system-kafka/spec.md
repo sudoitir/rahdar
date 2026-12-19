@@ -98,15 +98,23 @@ An operator with the destination update permission SHALL change or remove an ove
 - **THEN** the preview shows the broker's validation message on that setting and nothing is applied
 
 ### Requirement: ACLs are listed and managed
-The ACLs screen SHALL list ACLs by principal, resource and operation, filtered by principal and resource, and SHALL let an operator with the access-rule write permission add or remove one after a preview. The preview SHALL compare each affected principal's effective access before and after, SHALL say when a removal leaves a principal unable to do what it did, and SHALL note where a deny rule wins. Where the cluster has no authorizer, the screen SHALL say ACLs are unavailable with the reason.
+The ACLs screen SHALL list ACLs by principal, resource and operation, filtered by principal and resource, and SHALL let an operator with the access-rule write permission add or remove one after a preview. The preview SHALL compare each affected principal's effective access before and after, SHALL say when a removal leaves a principal unable to do what it did, and SHALL note where a deny rule wins. Every apply SHALL be a held confirmation, including one that only adds ACLs, and SHALL go through the approval gate where it is on. A cluster with no authorizer SHALL show no ACLs entry, and Supported features SHALL list ACLs with the reason and the setting that turns an authorizer on; a request that reaches ACLs there anyway SHALL be answered with the acls-unavailable problem, not an empty page. An MCP tool SHALL preview ACL changes by default and apply one only with the preview's etag.
 
 #### Scenario: Removing an ACL
 - **WHEN** an operator previews removing the only read ACL of a principal on a topic
 - **THEN** the preview says that the principal will lose read access to that topic
 
+#### Scenario: An add-only change
+- **WHEN** an operator applies a preview that only adds an ACL
+- **THEN** the apply still needs a press-and-hold confirmation
+
 #### Scenario: No authorizer
-- **WHEN** an operator opens the ACLs screen of a cluster with no authorizer
-- **THEN** it explains that the cluster has no authorizer configured, so it enforces no ACLs, and offers no add action
+- **WHEN** the cluster has no authorizer configured
+- **THEN** there is no ACLs entry, and Supported features says the cluster has no authorizer and names the setting that turns one on
+
+#### Scenario: A stale ACL change after approval
+- **WHEN** an approver releases an ACL change after another change to the ACLs landed
+- **THEN** the release is refused as stale, no ACL is changed, and no audit event is begun
 
 ### Requirement: Hanging transactions can be aborted
 The transactions screen SHALL list open transactional ids with their state, age and timeout as information, saying that the coordinator aborts a transaction past its timeout by itself, and SHALL flag in words one still open after its timeout and the coordinator's cleanup, with the partitions it blocks. It SHALL let an operator with the transaction abort permission abort such a transaction, and no other (a refusal that says why), after a preview that says the producer is fenced and the blocked partitions are released. The abort SHALL be a held confirmation, go through the approval gate, and be audited.
@@ -426,3 +434,128 @@ The Kafka system SHALL declare the views `dead-letters` and `transfers` (from it
 
 - **WHEN** a record with duplicate and non-UTF-8 headers is copied
 - **THEN** the target record has the same headers in order, key, value and tombstone-ness
+
+### Requirement: Every Kafka change is a reviewed change
+Each change to an access rule, a client quota or a connector (or one of its tasks) SHALL have a preview that changes nothing and states its blast radius in words, SHALL be refused when the state changed since the preview, SHALL need a press-and-hold confirmation, SHALL be held by the approval gate where it is on, and SHALL write an audit event with the state before and after. An MCP tool SHALL use the same permission, preview and audit trail. A change released after approval SHALL check the preview's etag again and SHALL call nothing when it is stale.
+
+#### Scenario: A stale preview
+- **WHEN** an operator applies a change whose preview was taken before another change landed
+- **THEN** the apply is refused as stale, nothing is written, and the screen asks to review again
+
+#### Scenario: A read-only role
+- **WHEN** a user without the write permission requests a preview
+- **THEN** the preview is refused before any broker call, and the console shows the change controls visible and disabled with the reason
+
+### Requirement: A cluster shows only the Kafka features it can do
+A cluster with no authorizer SHALL show no ACLs entry, a cluster whose brokers do not serve the client-quota APIs SHALL show no quotas entry, and a cluster with no Connect endpoint registered or one that belongs to another cluster SHALL show no Connect entry. Each SHALL be listed under Supported features with its reason and remedy. A Connect endpoint that is registered but cannot be reached SHALL keep its entry and say so.
+
+#### Scenario: Connect unreachable
+- **WHEN** a Connect endpoint is registered and does not answer
+- **THEN** the connector list answers reachable false with the reason and when the endpoint was last seen, and is not an error
+
+### Requirement: Client quotas are listed and changed through a preview
+Quotas SHALL be listed by entity (user, client id, IP, or a default, or a user with a client id) with their limits under quota:read, and SHALL be changed under quota:write. The preview SHALL ask the broker to validate the change without applying it, and SHALL say in words which entities' effective limits change under Kafka's precedence. Where the change touches a default, the preview SHALL say that the entities it covers cannot be listed and SHALL NOT give a count. Lowering or removing a limit, or touching a default, SHALL be a destructive confirmation. The audit event SHALL carry the limits before, after and read back.
+
+#### Scenario: Lowering a default
+- **WHEN** an operator previews lowering the default producer rate for users
+- **THEN** the preview says it also covers every user without its own quota, which the cluster cannot list, and gives no count
+
+#### Scenario: A preview writes nothing
+- **WHEN** an operator previews a quota change
+- **THEN** the broker validates it and no quota is altered
+
+### Requirement: A Connect endpoint is registered under the endpoint policy
+A Connect endpoint SHALL be a per-cluster http or https URL with no user information and an optional sealed credential. The URL SHALL be checked against the endpoint policy at registration and again before every call, and a refused address SHALL be reported with the rule. The credential SHALL never be returned, audited or logged.
+
+#### Scenario: A metadata address
+- **WHEN** an operator registers a Connect URL that points at a link-local metadata address
+- **THEN** registration is refused naming the rule, and nothing is stored
+
+#### Scenario: A name that changes its address
+- **WHEN** a registered name later resolves to a denied address
+- **THEN** the call is refused before any request is sent
+
+### Requirement: Connectors and tasks are visible and controllable
+Connectors SHALL be listed with type, state, worker and task counts, failed ones first, with the first line of an error, under connector:read. A connector SHALL be created, changed, paused, resumed, restarted (all, or only the failed) and deleted under connector:write, through the reviewed change above, with a preview built from Connect's own validation. An update that does not name a secret SHALL keep it. Secret settings SHALL be masked everywhere: in the preview, the approval request, the audit event, MCP output and logs, and shown only as set, changed or unchanged.
+
+#### Scenario: A failed task
+- **WHEN** a connector has a failed task
+- **THEN** the list shows the connector first with the error and the detail shows the task with its trace
+
+#### Scenario: A secret setting
+- **WHEN** an operator changes a connector setting the plugin types as a password
+- **THEN** the preview, the approval request and the audit event show it as changed and never show its value
+
+#### Scenario: Deleting a connector
+- **WHEN** an operator previews deleting a connector
+- **THEN** the preview says it stops the connector and its tasks and removes its settings, and the apply needs a held confirmation
+
+### Requirement: A Kafka cluster shows exactly the features its brokers serve
+
+The system SHALL take every Kafka feature from the OpenBroker driver's assessment of the cluster, which holds a feature available only when every answering broker serves it, and SHALL NOT hold a Kafka release number in its own code. A menu item, row action, control, route or MCP tool for a feature the cluster lacks SHALL be absent, and the cluster's Supported features SHALL list it with the release, mode or setting that would provide it.
+
+#### Scenario: A Kafka 2.1 cluster
+
+- **WHEN** an operator opens a Kafka 2.1 cluster
+- **THEN** Client quotas, Transactions, preferred election, replica moves, topic and broker configuration changes and consumer group deletion are not offered, and Supported features lists each with the Kafka release it needs
+
+#### Scenario: A mixed cluster
+
+- **WHEN** a cluster has brokers on 2.3 and 2.4
+- **THEN** a write that needs 2.4 is unavailable until every broker is upgraded, and the entry names the release
+
+#### Scenario: A feature the cluster lacks is called directly
+
+- **WHEN** a client calls the endpoint or MCP tool of a feature the cluster lacks
+- **THEN** the call is refused with 409 `feature-unavailable`, and a caller without `cluster:read` gets no reason
+
+#### Scenario: A permission is missing on a cluster that has the feature
+
+- **WHEN** a user without `quota:write` opens client quotas on a cluster that serves them
+- **THEN** the control is visible and disabled with its reason
+
+### Requirement: Changing configuration and deleting a consumer group are features of their own
+
+The system SHALL declare Change topic and broker configuration and Delete consumer groups as write features that rest on the driver's assessment, and SHALL gate the controls, routes and MCP tools that use them.
+
+#### Scenario: A 2.2 cluster
+
+- **WHEN** a cluster serves incremental configuration changes from 2.3 and its brokers are 2.2
+- **THEN** a broker or topic configuration change is not offered and is listed under Supported features with release 2.3
+
+### Requirement: A background reader calls no API the cluster lacks
+
+The system SHALL NOT, in a scrape, health check or sampler, call a Kafka API the ledger says the cluster lacks.
+
+#### Scenario: A 2.1 cluster stays healthy
+
+- **WHEN** Rahdar scrapes a Kafka 2.1 cluster
+- **THEN** its health is not degraded by an unsupported call and its ledger is not stale
+
+### Requirement: An upgraded cluster lights up without being registered again
+
+The system SHALL have every replica read again what a cluster's brokers serve while a feature is missing for a release, at most once every ten minutes per cluster, and SHALL apply an upgrade to the ledger at once.
+
+#### Scenario: Brokers upgraded in place
+
+- **WHEN** every broker of a 2.3 cluster is upgraded to 2.4
+- **THEN** within one refresh the replica moves and consumer group deletion appear, with no registration
+
+#### Scenario: Nothing to light up
+
+- **WHEN** no feature is missing for a release
+- **THEN** the cluster's connection is not rebuilt for this purpose
+
+### Requirement: Rahdar holds no ZooKeeper connection
+
+The system SHALL hold no ZooKeeper client, dependency, endpoint or registration field, and a ZooKeeper-mode cluster SHALL register through its bootstrap brokers and state its mode.
+
+#### Scenario: A ZooKeeper-mode cluster
+
+- **WHEN** an operator registers a ZooKeeper-mode cluster by its bootstrap brokers
+- **THEN** it registers, its mode reads ZooKeeper, and the quorum is stated as unavailable for that reason
+
+#### Scenario: A dependency appears
+
+- **WHEN** a ZooKeeper client or a registration field for one is added
+- **THEN** `ZooKeeperModeTest` fails

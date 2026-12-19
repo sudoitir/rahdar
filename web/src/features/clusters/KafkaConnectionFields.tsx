@@ -36,6 +36,12 @@ function registryCredentialHint(editing: boolean): string {
   return 'Optional. Separate from the broker SASL credential, as user:password.';
 }
 
+function connectCredentialHint(editing: boolean, stored: boolean): string {
+  if (editing && stored)
+    return 'A credential is stored. Leave empty to keep it. Separate from the broker SASL credential.';
+  return 'Optional. Separate from the broker SASL credential, as user:password.';
+}
+
 function passwordComplete(editing: boolean): 'new-password' | 'off' {
   return editing ? 'new-password' : 'off';
 }
@@ -61,7 +67,7 @@ export function KafkaConnectionFields({
     <div className={classes.form}>
       <Textarea
         label="Bootstrap servers"
-        description="host:port, one or more, separated by commas, spaces or new lines. The port defaults to 9092. Rahdar finds the other brokers from them."
+        description="host:port, one or more, separated by commas, spaces or new lines. The port defaults to 9092. Rahdar finds the other brokers from them. Apache Kafka 2.1 and later is supported."
         autosize
         minRows={2}
         autoComplete="off"
@@ -164,6 +170,37 @@ export function KafkaConnectionFields({
             autoComplete="off"
             {...form.getInputProps('registryCredentials')}
           />
+        </>
+      ) : null}
+
+      <TextInput
+        label="Kafka Connect URL"
+        description="Optional. The REST API of a Connect worker, an http or https URL. For example: https://connect:8083. Empty means no Connect."
+        autoComplete="off"
+        spellCheck={false}
+        {...form.getInputProps('connectUrl')}
+      />
+      {f.connectUrl.trim() ? (
+        <>
+          <PasswordInput
+            label="Connect credential"
+            description={connectCredentialHint(editing, f.connectSecretStored)}
+            autoComplete="off"
+            {...form.getInputProps('connectCredentials')}
+          />
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            className={classes.start}
+            onClick={() => {
+              form.setFieldValue('connectUrl', '');
+              form.setFieldValue('connectCredentials', '');
+              form.clearFieldError('connectUrl');
+              form.clearFieldError('connectCredentials');
+            }}
+          >
+            Remove the Connect endpoint
+          </Button>
         </>
       ) : null}
 

@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Button, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Button, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { useCan } from '../../kernel/auth/useCan.ts';
 import { useUnsavedSection } from '../../kernel/shell/SectionNav.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
+import { permissionGate } from '../../ui/permissionGate.ts';
 import {
   useCheckConnectionEdit,
   useUpdateConnection,
@@ -27,6 +30,32 @@ interface Fields extends KafkaFields {
   description: string;
 }
 
+const yesNo = (v: boolean): string => (v ? 'Stored' : 'None');
+
+/** What a stored Kafka connection says, in words; a secret is only ever "Stored". */
+function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): DescriptionItem[] {
+  const f = kafkaFieldsOf(
+    stored,
+    cluster.connection?.kafka?.registrySecretStored ?? false,
+    cluster.connection?.kafka?.connectSecretStored ?? false,
+  );
+  const items: DescriptionItem[] = [
+    { term: 'Name', value: cluster.name },
+    { term: 'Description', value: cluster.description || 'None' },
+    { term: 'Bootstrap servers', value: f.bootstrap.replaceAll('\n', ', ') },
+    { term: 'Security protocol', value: f.securityProtocol },
+  ];
+  if (f.saslMechanism) items.push({ term: 'SASL mechanism', value: f.saslMechanism });
+  if (f.username) items.push({ term: 'User', value: f.username });
+  items.push({ term: 'TLS trust', value: f.tlsBundle || 'The system default' });
+  if (f.clientId) items.push({ term: 'Client id', value: f.clientId });
+  items.push({ term: 'Schema registry', value: f.registryKind === 'confluent' ? f.registryUrl : 'None' });
+  if (f.registryKind === 'confluent') items.push({ term: 'Registry credential', value: yesNo(f.registrySecretStored) });
+  items.push({ term: 'Kafka Connect', value: f.connectUrl || 'None' });
+  if (f.connectUrl) items.push({ term: 'Connect credential', value: yesNo(f.connectSecretStored) });
+  return items;
+}
+
 /**
  * The connection of a registered Kafka cluster, edited with the fields registration uses. A change is
  * checked first, broker by broker, with nothing saved; saving is offered once the check of exactly these
@@ -37,6 +66,10 @@ export function KafkaConnectionForm({
   cluster,
   stored,
 }: Readonly<{ cluster: ClusterDetail; stored: KafkaConnection }>) {
+  const { can, loading } = useCan();
+  // Changing a connection needs the right to; a reader sees the settings and cannot edit them.
+  const gate = permissionGate(can('cluster:write', cluster.id), 'Change the connection', { loading });
+  const readOnly = gate.kind === 'blocked';
   const check = useCheckConnectionEdit(cluster.id);
   const update = useUpdateConnection(cluster.id);
   const [checkedFor, setCheckedFor] = useState<string | null>(null);
@@ -44,7 +77,11 @@ export function KafkaConnectionForm({
 
   const form = useForm<Fields>({
     initialValues: {
-      ...kafkaFieldsOf(stored, cluster.connection?.kafka?.registrySecretStored ?? false),
+      ...kafkaFieldsOf(
+        stored,
+        cluster.connection?.kafka?.registrySecretStored ?? false,
+        cluster.connection?.kafka?.connectSecretStored ?? false,
+      ),
       name: cluster.name,
       description: cluster.description ?? '',
     },
@@ -73,9 +110,15 @@ export function KafkaConnectionForm({
       ...result,
       alreadyRegistered: result.alreadyRegistered?.id === cluster.id ? null : result.alreadyRegistered,
     });
-  const credentials = secretRequired(f, stored) || f.password !== '' || f.token !== '' || f.registryCredentials !== '';
+  const credentials =
+    secretRequired(f, stored) ||
+    f.password !== '' ||
+    f.token !== '' ||
+    f.registryCredentials !== '' ||
+    f.connectCredentials !== '';
 
   function reason(): string | null {
+    if (gate.kind === 'blocked') return gate.reason;
     if (passed) return null;
     if (check.isPending) return 'Checking the connection…';
     if (result && checkedThis) return 'The check did not pass. Fix what it reports above, then check again.';
@@ -97,6 +140,7 @@ export function KafkaConnectionForm({
         form.setFieldValue('password', '');
         form.setFieldValue('token', '');
         form.setFieldValue('registryCredentials', '');
+        form.setFieldValue('connectCredentials', '');
         form.resetDirty();
         check.reset();
         setCheckedFor(null);
@@ -105,13 +149,27 @@ export function KafkaConnectionForm({
     });
   }
 
+  // A reader is shown the connection as facts, not as disabled inputs: nothing in it is a control that cannot be used.
+  if (readOnly) {
+    return (
+      <div className={classes.settingsForm}>
+        <DescriptionList label="Connection" items={connectionFacts(cluster, stored)} />
+        <Text size="xs" c="dimmed" className={classes.reason}>
+          {gate.reason}
+        </Text>
+      </div>
+    );
+  }
+
   return (
     <form className={classes.settingsForm} noValidate onSubmit={runCheck}>
-      <div className={classes.formGroup}>
-        <TextInput label="Name" {...form.getInputProps('name')} size="sm" />
-        <TextInput label="Description" {...form.getInputProps('description')} size="sm" />
-        <KafkaConnectionFields form={form} editing />
-      </div>
+      <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0}>
+        <div className={classes.formGroup}>
+          <TextInput label="Name" {...form.getInputProps('name')} size="sm" />
+          <TextInput label="Description" {...form.getInputProps('description')} size="sm" />
+          <KafkaConnectionFields form={form} editing />
+        </div>
+      </Box>
 
       <div aria-live="polite" className={classes.form}>
         {check.isError ? <ErrorState variant="inline" error={check.error} /> : null}
@@ -125,12 +183,12 @@ export function KafkaConnectionForm({
             {blocked}
           </Text>
         ) : null}
-        <Button type="submit" size="sm" variant="default" loading={check.isPending}>
+        <Button type="submit" size="sm" variant="default" disabled={readOnly} loading={check.isPending}>
           Check connection
         </Button>
         <Button
           size="sm"
-          disabled={!passed}
+          disabled={!passed || readOnly}
           loading={update.isPending && !confirming}
           onClick={() => (credentials ? setConfirming(true) : save())}
         >

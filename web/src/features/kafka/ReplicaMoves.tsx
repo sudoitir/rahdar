@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Group, NumberInput, Stack, Text, TextInput } from '@mantine/core';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
@@ -52,15 +54,19 @@ function blockedMessage(previewError: unknown, applyError: unknown): string | un
   return undefined;
 }
 
-/** Election, reassignment and cancel all need destination:update. Offered until the grants are known. */
-function useReplicaGate(clusterId: string): GateVerdict {
+/**
+ * Election, reassignment and cancel all need destination:update, offered until the grants are known, and a cluster that
+ * can do the feature: `null` when it cannot, which is not offered at all.
+ */
+function useReplicaGate(clusterId: string, feature: string): GateVerdict | null {
   const { can, loading } = useCan();
+  const { known, visible, uncertain } = useClusterFeature(clusterId, feature);
+  const offered = !known || visible;
   const permitted = loading || can('destination:update', clusterId);
-  return useMemo(
-    () =>
-      permitted ? { kind: 'allowed' as const, uncertain: false } : { kind: 'blocked' as const, reason: UPDATE_REASON },
-    [permitted],
-  );
+  return useMemo(() => {
+    if (!offered) return null;
+    return permitted ? { kind: 'allowed' as const, uncertain } : { kind: 'blocked' as const, reason: UPDATE_REASON };
+  }, [offered, permitted, uncertain]);
 }
 
 function selectionReason(count: number, one: boolean): string | undefined {
@@ -107,34 +113,41 @@ function ActionControl({
 
 /** Elect and reassign, both shown when they cannot be used, with the reason beside them. */
 export function ReplicationActions({ clusterId, chosen }: Readonly<{ clusterId: string; chosen: PartitionRow[] }>) {
-  const gate = useReplicaGate(clusterId);
+  const electGate = useReplicaGate(clusterId, FEATURE.kafkaPreferredElection);
+  const moveGate = useReplicaGate(clusterId, FEATURE.kafkaReassignment);
   const [electing, setElecting] = useState<PartitionRow[] | null>(null);
   const [moving, setMoving] = useState<PartitionRow | null>(null);
-  const denied = gate.kind === 'blocked' ? gate.reason : undefined;
-  const electReason = denied ?? selectionReason(chosen.length, false);
-  const reassignReason = denied ?? selectionReason(chosen.length, true);
+  const electDenied = electGate?.kind === 'blocked' ? electGate.reason : undefined;
+  const moveDenied = moveGate?.kind === 'blocked' ? moveGate.reason : undefined;
+  const electReason = electDenied ?? selectionReason(chosen.length, false);
+  const reassignReason = moveDenied ?? selectionReason(chosen.length, true);
+  if (!electGate && !moveGate) return null;
   return (
     <>
       <Group align="flex-start" gap="lg">
-        <ActionControl
-          label="Elect preferred leaders"
-          what="electing preferred leaders"
-          gate={gate}
-          reason={electReason}
-          onClick={() => {
-            if (!electReason) setElecting([...chosen]);
-          }}
-        />
-        <ActionControl
-          label="Reassign partition"
-          what="reassigning a partition"
-          gate={gate}
-          reason={reassignReason}
-          onClick={() => {
-            const row = chosen[0];
-            if (!reassignReason && row) setMoving(row);
-          }}
-        />
+        {electGate ? (
+          <ActionControl
+            label="Elect preferred leaders"
+            what="electing preferred leaders"
+            gate={electGate}
+            reason={electReason}
+            onClick={() => {
+              if (!electReason) setElecting([...chosen]);
+            }}
+          />
+        ) : null}
+        {moveGate ? (
+          <ActionControl
+            label="Reassign partition"
+            what="reassigning a partition"
+            gate={moveGate}
+            reason={reassignReason}
+            onClick={() => {
+              const row = chosen[0];
+              if (!reassignReason && row) setMoving(row);
+            }}
+          />
+        ) : null}
       </Group>
       {electing ? <ElectDialog clusterId={clusterId} rows={electing} onClose={() => setElecting(null)} /> : null}
       {moving ? <ReassignDialog clusterId={clusterId} row={moving} onClose={() => setMoving(null)} /> : null}
@@ -436,12 +449,13 @@ function reassignmentColumns(gate: GateVerdict, onCancel: (row: ReassignmentRow)
 
 /** Moves the cluster still lists, or that this product is waiting to put a throttle back for. */
 export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
-  const gate = useReplicaGate(clusterId);
+  const gate = useReplicaGate(clusterId, FEATURE.kafkaReassignment);
   const { reach, loading } = useCan();
   const read = reach('destination:read', clusterId);
-  const query = useReassignments(clusterId, read !== 'none');
+  const query = useReassignments(clusterId, read !== 'none' && gate !== null);
   const [cancelling, setCancelling] = useState<ReassignmentRow | null>(null);
-  const columns = useMemo(() => reassignmentColumns(gate, setCancelling), [gate]);
+  const columns = useMemo(() => (gate ? reassignmentColumns(gate, setCancelling) : []), [gate]);
+  if (!gate) return null;
   let body;
   if (!loading && read === 'none') {
     body = <ErrorState error={new ApiError(403, { title: 'Forbidden', permission: 'destination:read' })} />;

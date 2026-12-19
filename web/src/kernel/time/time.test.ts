@@ -181,6 +181,23 @@ describe('absoluteLabel', () => {
   });
 });
 
+describe('clockLabel', () => {
+  beforeEach(() => window.localStorage.setItem('as:display:timezone', 'UTC'));
+  afterEach(() => window.localStorage.clear());
+
+  it('reads as a clock on the same day, and gives the date only when the day is another', async () => {
+    const { clockLabel } = await fresh();
+    const now = Date.parse('2026-12-19T05:31:00Z');
+    expect(clockLabel('2026-12-19T05:30:28.400Z', now)).toBe('05:30:28');
+    expect(clockLabel('2026-12-18T23:59:59Z', now)).toBe('2026-12-18 23:59:59');
+  });
+
+  it('says nothing rather than a time when there is none', async () => {
+    const { clockLabel } = await fresh();
+    expect(clockLabel(null)).toBe('—');
+  });
+});
+
 describe('timesInWords', () => {
   it('writes every instant in a sentence as the console writes a time, and leaves the rest alone', async () => {
     const { timesInWords, absoluteLabel } = await fresh();

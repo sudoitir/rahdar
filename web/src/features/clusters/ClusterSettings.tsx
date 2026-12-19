@@ -5,6 +5,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useCluster } from './api.ts';
 import { ActiveMqConnectionForm } from './ActiveMqConnectionSettings.tsx';
+import { ConnectionWriteGate } from './ConnectionWriteGate.tsx';
 import { ConnectionForm } from './ConnectionSettings.tsx';
 import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
 import { storedKafka } from './kafkaConnection.ts';
@@ -58,12 +59,25 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
           if (data.connection.kafka) {
             return <KafkaConnectionForm cluster={data} stored={storedKafka(data.connection.kafka)} />;
           }
-          if (data.connection.rabbitmq)
-            return <RabbitMqConnectionForm cluster={data} stored={data.connection.rabbitmq} />;
-          if (data.connection.activemq) {
-            return <ActiveMqConnectionForm cluster={data} stored={data.connection.activemq} />;
+          if (data.connection.rabbitmq) {
+            return (
+              <ConnectionWriteGate clusterId={data.id}>
+                <RabbitMqConnectionForm cluster={data} stored={data.connection.rabbitmq} />
+              </ConnectionWriteGate>
+            );
           }
-          return <ConnectionForm cluster={data} connection={data.connection} />;
+          if (data.connection.activemq) {
+            return (
+              <ConnectionWriteGate clusterId={data.id}>
+                <ActiveMqConnectionForm cluster={data} stored={data.connection.activemq} />
+              </ConnectionWriteGate>
+            );
+          }
+          return (
+            <ConnectionWriteGate clusterId={data.id}>
+              <ConnectionForm cluster={data} connection={data.connection} />
+            </ConnectionWriteGate>
+          );
         }}
       </SectionBody>
     </>

@@ -6,10 +6,12 @@ import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Requirement;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * Evaluates the features modules declare against what is known of one cluster (ADR-0258). A pure function of its
@@ -42,7 +44,14 @@ public final class FeatureLedger {
     }
 
     /** What to do to turn a feature on. */
-    public record Remedy(RemedyKind kind, String text, String snippet, String mediaType, String targetVersion) {}
+    public record Remedy(
+            RemedyKind kind, String text, String snippet, String mediaType, String targetVersion, String cause) {
+
+        /** A remedy with no cause of its own. */
+        public Remedy(RemedyKind kind, String text, String snippet, String mediaType, String targetVersion) {
+            this(kind, text, snippet, mediaType, targetVersion, null);
+        }
+    }
 
     /** One node's release against a feature that needs a release. */
     public record NodeSupport(UUID nodeId, String name, String version, boolean supported, boolean unknown) {}
@@ -57,6 +66,8 @@ public final class FeatureLedger {
      * What is known of one cluster.
      *
      * @param kindsKnown false until the cluster's resource kinds have been read
+     * @param systemNames the installed systems' names for messages to people, by system id; an id it does not know is
+     *     said as it is
      */
     public record Facts(
             String systemId,
@@ -66,7 +77,30 @@ public final class FeatureLedger {
             Set<String> kindVerbs,
             Set<String> extensions,
             Map<String, CapabilityFact> capabilities,
-            List<NodeFact> nodes) {
+            List<NodeFact> nodes,
+            UnaryOperator<String> systemNames) {
+
+        /** Facts that say another system by its id, for a caller with no names to give. */
+        public Facts(
+                String systemId,
+                String systemName,
+                boolean kindsKnown,
+                Set<String> resourceClasses,
+                Set<String> kindVerbs,
+                Set<String> extensions,
+                Map<String, CapabilityFact> capabilities,
+                List<NodeFact> nodes) {
+            this(
+                    systemId,
+                    systemName,
+                    kindsKnown,
+                    resourceClasses,
+                    kindVerbs,
+                    extensions,
+                    capabilities,
+                    nodes,
+                    UnaryOperator.identity());
+        }
 
         public Facts {
             resourceClasses = Set.copyOf(resourceClasses);
@@ -162,8 +196,8 @@ public final class FeatureLedger {
             case Requirement.OnSystem s ->
                 s.system().equals(facts.systemId())
                         ? Verdict.available()
-                        : notApplicable(
-                                "This belongs to " + s.system() + ". This cluster runs " + facts.systemName() + ".");
+                        : notApplicable("This belongs to " + facts.systemNames().apply(s.system())
+                                + ". This cluster runs " + facts.systemName() + ".");
             case Requirement.HasResourceClass c -> resourceClass(c, facts);
             case Requirement.HasKindVerb v -> kindVerb(v, facts);
             case Requirement.HasCapability c -> capability(c, facts);
@@ -184,7 +218,7 @@ public final class FeatureLedger {
         return facts.resourceClasses().contains(c.resourceClass())
                 ? Verdict.available()
                 : notApplicable(
-                        facts.systemName() + " has no " + c.resourceClass().toLowerCase(java.util.Locale.ROOT) + ".");
+                        facts.systemName() + " has no " + c.resourceClass().toLowerCase(Locale.ROOT) + ".");
     }
 
     private static Verdict kindVerb(Requirement.HasKindVerb v, Facts facts) {
@@ -210,7 +244,8 @@ public final class FeatureLedger {
 
     private static Verdict minVersion(Requirement.MinVersion m, Access access, Facts facts) {
         if (!m.system().equals(facts.systemId())) {
-            return notApplicable("This belongs to " + m.system() + ". This cluster runs " + facts.systemName() + ".");
+            return notApplicable("This belongs to " + facts.systemNames().apply(m.system()) + ". This cluster runs "
+                    + facts.systemName() + ".");
         }
         Optional<BrokerVersion> needed = BrokerVersion.parse(m.version());
         List<NodeFact> targets = commandTargets(facts.nodes());

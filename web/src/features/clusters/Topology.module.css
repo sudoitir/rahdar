@@ -1,8 +1,9 @@
-/* One height for everything that stands for the topology while the page is arranged: the loading
-   frame, the graph and the table share it, so switching views moves nothing below. */
-.body,
-.loading {
+/* One height for what stands for the topology while the page is arranged: the loading frame, the table and the
+   panel share it, so switching views moves nothing below. Every state of the page is inside this wrapper. */
+.frame {
   --topology-frame-block: clamp(30rem, 66vh, 52rem);
+
+  min-inline-size: 0;
 }
 
 .body {
@@ -19,11 +20,22 @@
 }
 
 .aside {
-  flex: 0 1 20rem;
+  flex: 0 1 clamp(22rem, 26vw, 28rem);
   min-inline-size: min(100%, 17.5rem);
-  /* The panel is as tall as the diagram at most and scrolls inside, so opening it moves nothing below. */
-  max-block-size: var(--topology-frame-block);
+  /* The panel is as tall as the diagram at most and scrolls inside, so opening it moves nothing below. It stays in view
+     while a tall diagram scrolls, so the node chosen at the foot of a hundred is read without scrolling back up. */
+  position: sticky;
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
+  max-block-size: min(
+    var(--topology-frame-block),
+    calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))
+  );
   overflow-y: auto;
+}
+
+/* More of the panel is below: its foot fades, so a cut row reads as "scroll for more", not as the end. */
+.aside[data-more] {
+  mask-image: linear-gradient(to bottom, var(--as-text) calc(100% - 3rem), transparent);
 }
 
 .tableFrame {
@@ -68,4 +80,23 @@
 /* A wrapper that only holds a reference: it lays out as if it were not there. */
 .contents {
   display: contents;
+}
+
+/* The chosen node's state: its glyph and its words side by side. */
+.panelState {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* An address or an id: monospace, breaking anywhere rather than widening the panel. */
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Room held for a control that is not offered yet: laid out, not drawn. */
+.held {
+  visibility: hidden;
 }

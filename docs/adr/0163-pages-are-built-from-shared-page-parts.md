@@ -1,6 +1,6 @@
 # ADR-0163: Pages are built from shared page parts
 
-- **Status**: accepted. Typed confirmation is superseded by [ADR-0186](0186-destructive-actions-are-confirmed-by-press-and-hold.md).
+- **Status**: accepted. Typed confirmation is superseded by [ADR-0186](0186-destructive-actions-are-confirmed-by-press-and-hold.md). The cluster context strip is amended by [ADR-0270](0270-the-header-carries-the-place-the-sidebar-carries-the-views.md).
 - **Date**: 2026-10-01
 - **Deciders**: Mahdi Amirabdollahi
 

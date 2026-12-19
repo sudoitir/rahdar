@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
@@ -91,7 +91,11 @@ describe('LoginView', () => {
     await user.type(screen.getByLabelText(/Password/), 'secret123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Wait a moment, then try again.');
+    // Throttled is not a failure of the credentials: a status, in its own words.
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Too many attempts');
+    expect(notice).toHaveTextContent('Wait a minute, then try again.');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('starts the page again after sign-in when it started on the sign-in page, so plugins load', async () => {
@@ -152,10 +156,31 @@ describe('LoginView', () => {
     await user.type(screen.getByLabelText(/Password/), 'wrong');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Invalid username or password. Check both and try again.',
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Sign-in failed');
+    expect(alert).toHaveTextContent('Invalid username or password. Check both and try again.');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('gives a wrong password and a locked account the same alert', async () => {
+    const words: string[] = [];
+    for (const status of [401, 423]) {
+      server.use(
+        http.post('*/api/v1/auth/login', () =>
+          HttpResponse.json({ title: status === 401 ? 'Authentication failed' : 'Locked' }, { status }),
+        ),
+      );
+      const user = userEvent.setup();
+      const { unmount } = renderWithProviders(<LoginView />);
+      await user.type(screen.getByLabelText(/Username/), 'alice');
+      await user.type(screen.getByLabelText(/Password/), 'wrong');
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      words.push((await screen.findByRole('alert')).textContent ?? '');
+      unmount();
+    }
+
+    expect(words[0]).toContain('Sign-in failed');
+    expect(words[1]).toBe(words[0]);
   });
 
   it('shows a sign-in action per redirect provider beside the form', async () => {
@@ -285,6 +310,8 @@ describe('LoginView second step', () => {
     expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     expect(code).toHaveAttribute('inputmode', 'numeric');
     expect(code).toHaveFocus();
+    expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Two-step verification' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Use a passkey' })).not.toBeInTheDocument();
@@ -308,7 +335,7 @@ describe('LoginView second step', () => {
     expect(screen.getByLabelText('Code from your authenticator app')).toHaveFocus();
   });
 
-  it('says a wrong code was not accepted, beside the field, and stays on the step', async () => {
+  it('says a wrong code was not accepted under its field, marks it, and stays on the step', async () => {
     server.use(
       secondStep(['TOTP', 'RECOVERY_CODE']),
       http.post('*/api/v1/auth/second-factor', () => problem('second-factor-invalid', 401)),
@@ -319,8 +346,11 @@ describe('LoginView second step', () => {
 
     await user.type(await screen.findByLabelText('Code from your authenticator app'), '654321{Enter}');
 
-    expect(await screen.findByText(/That code was not accepted\. Enter the current code/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Code from your authenticator app')).toBeInTheDocument();
+    const field = screen.getByLabelText('Code from your authenticator app');
+    await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+    // The message is the field's own description: read with the field, which takes focus.
+    expect(field).toHaveAccessibleDescription(/That code was not accepted\. Enter the current code/);
+    expect(field).toHaveFocus();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -481,9 +511,9 @@ describe('LoginView second step', () => {
 
     await user.type(await screen.findByLabelText('Code from your authenticator app'), '123456{Enter}');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Too many attempts. Wait a few minutes, then try again.',
-    );
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Too many attempts');
+    expect(notice).toHaveTextContent('Wait a few minutes, then try again.');
   });
 
   it('goes back to the password with Back', async () => {
@@ -495,6 +525,8 @@ describe('LoginView second step', () => {
     await user.click(await screen.findByRole('button', { name: 'Back' }));
 
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    // The username is right and stays; the password is what needs typing.
+    expect(screen.getByLabelText(/Username/)).toHaveValue('alice');
     expect(screen.getByLabelText(/Password/)).toHaveFocus();
   });
 

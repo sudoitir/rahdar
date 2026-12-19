@@ -266,10 +266,6 @@ public final class KafkaViews {
             @Schema(requiredMode = REQUIRED) String name) {}
 
     public record AclPage(
-            @Schema(requiredMode = REQUIRED, description = "False where the cluster has no authorizer.")
-            boolean available,
-
-            @Schema(nullable = true) String reason,
             @Schema(requiredMode = REQUIRED) List<Acl> items,
             @Schema(nullable = true) String next) {}
 
@@ -301,9 +297,36 @@ public final class KafkaViews {
             @Schema(requiredMode = REQUIRED) int removed,
             @Schema(requiredMode = REQUIRED) String etag) {}
 
+    /**
+     * What an apply did to each ACL it was asked to add or remove, in the order it ran them. A change that stops
+     * part way is `partial`: what was applied stays applied and the rest says why it was not.
+     */
     public record AclResult(
             @Schema(requiredMode = REQUIRED) int added,
-            @Schema(requiredMode = REQUIRED) int removed) {}
+            @Schema(requiredMode = REQUIRED) int removed,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"applied", "partial"})
+            String outcome,
+
+            @Schema(requiredMode = REQUIRED) List<AclBindingResult> bindings) {}
+
+    public record AclBindingResult(
+            @Schema(requiredMode = REQUIRED) Acl acl,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"add", "remove"})
+            String action,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    allowableValues = {"applied", "failed", "not-attempted"})
+            String outcome,
+
+            @Schema(nullable = true, description = "Why it failed, in the broker's words; never a secret.")
+            String cause) {}
 
     // ---- transactions -------------------------------------------------------------------------------------------
 

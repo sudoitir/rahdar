@@ -7,6 +7,7 @@ import io.github.sudoitir.openbroker.operation.Operation.Create;
 import io.github.sudoitir.openbroker.operation.Operation.Delete;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -14,10 +15,12 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclBindingResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclResult;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -31,6 +34,30 @@ public class KafkaAclChanges {
 
     /** The parameters of {@code access-rule.change}; the etag pins the ACLs the operator saw. */
     public record AclChangeParams(UUID clusterId, List<Acl> add, List<Acl> remove, String etag) {}
+
+    static final String ADD = "add";
+    static final String REMOVE = "remove";
+    static final String APPLIED = "applied";
+    static final String PARTIAL = "partial";
+    static final String FAILED = "failed";
+    static final String NOT_ATTEMPTED = "not-attempted";
+
+    /** An ACL change that stopped part way; what was applied stays applied. */
+    public static class AclPartialException extends IllegalStateException {
+
+        AclPartialException(AclResult result) {
+            super("Only part of the ACL change was applied: " + result.added() + " added and " + result.removed()
+                    + " removed before one failed. "
+                    + result.bindings().stream()
+                            .filter(b -> !APPLIED.equals(b.outcome()))
+                            .map(b -> b.action() + " " + b.acl().principal() + " "
+                                    + b.acl().operation() + " on "
+                                    + b.acl().resourceType() + " " + b.acl().name() + ": " + b.outcome()
+                                    + (b.cause() == null ? "" : " (" + b.cause() + ")"))
+                            .reduce((a, b) -> a + "; " + b)
+                            .orElse(""));
+        }
+    }
 
     private final KafkaAcls acls;
     private final BrokerGateway gateway;
@@ -54,8 +81,12 @@ public class KafkaAclChanges {
                 (long) preview.added() + preview.removed(), "ACLs", preview.etag(), String.join(" ", preview.losses()));
     }
 
+    /** A release after approval: a change that applied only in part is a failed operation, whose message says which. */
     public void replay(AclChangeParams p) {
-        run(p);
+        AclResult result = run(p);
+        if (PARTIAL.equals(result.outcome())) {
+            throw new AclPartialException(result);
+        }
     }
 
     @Gated("access-rule.change")
@@ -77,40 +108,56 @@ public class KafkaAclChanges {
                 false);
         List<Acl> added = new ArrayList<>();
         List<Acl> removed = new ArrayList<>();
+        List<AclBindingResult> bindings = new ArrayList<>();
+        RuntimeException failure = null;
         try {
             ClusterConnection connection = gateway.cluster(p.clusterId());
-            // Rules are added before others are removed, so a replacement never leaves a gap in access.
+            // Rules are added before others are removed, so a replacement never leaves a gap in access. The first
+            // failure stops the run: what was applied stays applied and the rest is reported as not attempted.
             for (Acl a : p.add()) {
-                KafkaFailures.call(() -> connection
-                        .operations()
-                        .execute(KafkaAcls.id(a), new Create(Attributes.empty()), Scope.whole())
-                        .orThrow());
-                added.add(a);
+                failure = attempt(
+                        failure,
+                        bindings,
+                        a,
+                        ADD,
+                        added,
+                        () -> connection
+                                .operations()
+                                .execute(KafkaAcls.id(a), new Create(Attributes.empty()), Scope.whole())
+                                .orThrow());
             }
             for (Acl a : p.remove()) {
-                KafkaFailures.call(() -> connection
-                        .operations()
-                        .execute(KafkaAcls.id(a), new Delete(false, false), Scope.whole())
-                        .orThrow());
-                removed.add(a);
+                failure = attempt(
+                        failure,
+                        bindings,
+                        a,
+                        REMOVE,
+                        removed,
+                        () -> connection
+                                .operations()
+                                .execute(KafkaAcls.id(a), new Delete(false, false), Scope.whole())
+                                .orThrow());
             }
         } catch (RuntimeException e) {
-            // Whatever was applied before the failure stays applied: the row says what, and what was left.
+            failure = e;
+        }
+        if (failure != null) {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("added", added);
+            detail.put("removed", removed);
+            detail.put("notAdded", without(p.add(), added));
+            detail.put("notRemoved", without(p.remove(), removed));
+            detail.put("bindings", bindings);
             audit.finish(
                     event,
                     true,
                     (long) added.size() + removed.size(),
-                    e.getMessage(),
-                    Map.of(
-                            "added",
-                            added,
-                            "removed",
-                            removed,
-                            "notAdded",
-                            without(p.add(), added),
-                            "notRemoved",
-                            without(p.remove(), removed)));
-            throw e;
+                    SecretRedactor.redact(failure.getMessage()),
+                    detail);
+            if (added.isEmpty() && removed.isEmpty()) {
+                throw failure;
+            }
+            return new AclResult(added.size(), removed.size(), PARTIAL, List.copyOf(bindings));
         }
         // The cluster is asked again for what it holds, so the row records the state and not only the calls made.
         List<Acl> now;
@@ -121,7 +168,8 @@ public class KafkaAclChanges {
                     event,
                     true,
                     (long) added.size() + removed.size(),
-                    "The ACLs were changed but the cluster could not be asked what it holds: " + e.getMessage(),
+                    "The ACLs were changed but the cluster could not be asked what it holds: "
+                            + SecretRedactor.redact(e.getMessage()),
                     Map.of("added", added, "removed", removed));
             throw e;
         }
@@ -134,7 +182,37 @@ public class KafkaAclChanges {
                 (long) preview.added() + preview.removed(),
                 confirmed ? null : "The cluster does not hold the ACLs as changed.",
                 Map.of("access", preview.access(), "aclsRead", now.size(), "missing", missing, "remaining", remaining));
-        return new AclResult(preview.added(), preview.removed());
+        return new AclResult(preview.added(), preview.removed(), APPLIED, List.copyOf(bindings));
+    }
+
+    /**
+     * One binding: skipped once an earlier one failed, otherwise run, and recorded as applied or failed with the
+     * broker's words. Returns the first failure, if any, so the caller stops asking the cluster for more.
+     */
+    private static RuntimeException attempt(
+            RuntimeException earlier,
+            List<AclBindingResult> bindings,
+            Acl acl,
+            String action,
+            List<Acl> done,
+            Runnable call) {
+        if (earlier != null) {
+            bindings.add(new AclBindingResult(acl, action, NOT_ATTEMPTED, null));
+            return earlier;
+        }
+        try {
+            KafkaFailures.call(() -> {
+                call.run();
+                return null;
+            });
+            done.add(acl);
+            bindings.add(new AclBindingResult(acl, action, APPLIED, null));
+            return null;
+        } catch (RuntimeException e) {
+            bindings.add(
+                    new AclBindingResult(acl, action, FAILED, SecretRedactor.redact(String.valueOf(e.getMessage()))));
+            return e;
+        }
     }
 
     private static List<Acl> concat(List<Acl> a, List<Acl> b) {

@@ -136,6 +136,18 @@ describe('the estate sidebar', () => {
     expect(await estate()).toBeInTheDocument();
   });
 
+  it("holds no switcher and starts with the Overview heading: the place is the header's", async () => {
+    signedIn(['*']);
+    renderAppAt('/');
+
+    const nav = await estate();
+    expect(within(nav).queryByRole('button', { name: /Switch cluster/ })).toBeNull();
+    expect(headings(nav)[0]).toBe('Overview');
+    expect(
+      await within(screen.getByRole('banner')).findByRole('button', { name: 'All clusters. Switch cluster' }),
+    ).toBeInTheDocument();
+  });
+
   it('opens an estate page with g and its letter on an estate page', async () => {
     signedIn(['*']);
     const user = userEvent.setup();

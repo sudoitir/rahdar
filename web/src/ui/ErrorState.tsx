@@ -22,8 +22,8 @@ import { Notice } from './Notice.tsx';
  * where the caller knows a better one for its screen, and `actions` adds controls beside Retry, such
  * as a link to the page that fixes it.
  *
- * <p>`blockSize` keeps the panel at least that tall, so it can take the place of a `LoadingState` of the
- * same size without pulling what follows up the page when the failure arrives.
+ * <p>`blockSize` holds at least that much height, so it can take the place of a `LoadingState` of the same size
+ * without pulling what follows up the page when the failure arrives. The panel itself stays as tall as its words.
  *
  * <p>An operation held for approval is not a failure, so it renders as a polite `Notice` that says it
  * was sent and links to the request, wherever a screen hands its mutation's error here.
@@ -35,6 +35,8 @@ export function ErrorState({
   actions,
   variant = 'block',
   blockSize,
+  retryVariant = 'default',
+  details,
 }: Readonly<{
   /** The thrown error, typically an `ApiError`; read structurally, so any value is safe. */
   error: unknown;
@@ -48,6 +50,10 @@ export function ErrorState({
   variant?: 'block' | 'inline';
   /** The least height to hold, as a CSS length such as `12rem`: the size of the loading frame this replaces. */
   blockSize?: string;
+  /** `filled` where Retry is the page's one primary action (a route that failed); `default` inside a page. */
+  retryVariant?: 'default' | 'filled';
+  /** What only someone diagnosing needs (an exception's own message), kept behind a disclosure. */
+  details?: string;
 }>) {
   const reading = readError(error);
   const held = heldOf(error);
@@ -58,8 +64,8 @@ export function ErrorState({
       </Notice>
     );
   }
-  return (
-    <div className={classes.root} role="alert" data-variant={variant} style={{ minBlockSize: blockSize }}>
+  const panel = (
+    <div className={classes.root} role="alert" data-variant={variant}>
       <div className={classes.title}>{reading.title}</div>
       <Text size="sm" component="div" className={classes.text}>
         {reading.cause}
@@ -86,10 +92,16 @@ export function ErrorState({
           Request id: {reading.requestId}
         </Text>
       ) : null}
+      {details ? (
+        <details className={classes.details}>
+          <summary className={classes.summary}>Technical details</summary>
+          <pre className={classes.requestId}>{details}</pre>
+        </details>
+      ) : null}
       {(reading.retry && onRetry) || actions ? (
         <div className={classes.actions}>
           {reading.retry && onRetry ? (
-            <Button variant="default" size="xs" onClick={onRetry}>
+            <Button variant={retryVariant} size="xs" onClick={onRetry}>
               Retry
             </Button>
           ) : null}
@@ -98,4 +110,7 @@ export function ErrorState({
       ) : null}
     </div>
   );
+  // The reserved height is held outside the panel: the tinted box is as tall as its words, and the space under it
+  // keeps what follows where the loading frame had it.
+  return blockSize ? <div style={{ minBlockSize: blockSize }}>{panel}</div> : panel;
 }

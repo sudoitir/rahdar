@@ -1,0 +1,45 @@
+/* A screen that stands alone, outside the console's frame: the card is anchored near the top, so if it grows it grows
+   downward only. Its width is a measure, not a breakpoint, so it holds at any window and at 200% zoom. */
+.screen {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--mantine-spacing-md);
+  min-block-size: 100dvh;
+  padding-block: max(var(--mantine-spacing-xl), 12dvh) var(--mantine-spacing-xl);
+  padding-inline: var(--mantine-spacing-lg);
+  background: var(--as-surface);
+}
+
+.card {
+  box-sizing: border-box;
+  inline-size: min(100%, 24rem);
+}
+
+.card[data-width='wide'] {
+  inline-size: min(100%, 36rem);
+}
+
+/* The product's mark and name, above the screen's own title. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  margin-block-end: var(--mantine-spacing-lg);
+  font-size: var(--mantine-font-size-md);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.brand > img {
+  flex: none;
+}
+
+.body {
+  margin-block-start: var(--mantine-spacing-md);
+}
+
+.footer {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  text-align: center;
+}

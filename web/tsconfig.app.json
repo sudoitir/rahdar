@@ -21,5 +21,8 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
+  // Loaded first, so jest-dom's matcher types merge before the copy @vitest/browser ships (string | number only);
+  // otherwise the order of the files under src decides which signature of toHaveTextContent a test sees.
+  "files": ["src/test/setup.ts"],
   "include": ["src"]
 }

@@ -640,7 +640,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
     area: 'kafka',
     id: 'acls',
     path: kafka('kafka/acls'),
-    data: [{ path: kafka('kafka/acls'), empty: { available: true, items: [], next: null } }],
+    data: [{ path: kafka('kafka/acls'), empty: { items: [], next: null } }],
     filter: '?principal=' + NO_MATCH,
     forbidden: true,
     scenes: [
@@ -664,16 +664,6 @@ export const KAFKA_ROUTES: RouteSpec[] = [
           await dialogOf(page).waitFor();
           await page.waitForTimeout(800);
         },
-      },
-      {
-        id: 'no-authorizer-stub',
-        act: (page) =>
-          stubGet(page, /\/api\/v1\/clusters\/[^/]+\/kafka\/acls$/, {
-            available: false,
-            reason: 'The cluster runs without an authorizer.',
-            items: [],
-            next: null,
-          }),
       },
     ],
   },

@@ -85,6 +85,11 @@ interface StaticVariantProps<T> extends DataTableBaseProps<T> {
    * nothing to hide, reorder or resize, such as a diff in a dialog. The grid always has it.
    */
   columnsMenu?: boolean;
+  /**
+   * `false` leaves the header in its row instead of pinning it, for a table in a dialog, where a pinned header covers the
+   * only row of a window that is short or zoomed. The default pins it.
+   */
+  stickyHeader?: boolean;
 }
 
 export type DataTableProps<T> = GridVariantProps<T> | StaticVariantProps<T>;
@@ -111,6 +116,7 @@ export interface TableModel<T> {
   widths: Record<string, number>;
   rowHeight: number;
   maxRows: number | undefined;
+  stickyHeader: boolean;
   loading: boolean;
   measurer: ReactNode;
   onWidth: (px: number) => void;
@@ -353,6 +359,7 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
     widths,
     rowHeight,
     maxRows: typeof height === 'object' ? height.maxRows : undefined,
+    stickyHeader: props.variant === 'static' ? props.stickyHeader !== false : true,
     loading,
     measurer: <Measurer {...measurerProps} />,
     onWidth: setInlineSize,

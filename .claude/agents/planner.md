@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Plans, designs and reasons through the hardest part of a task — architecture, an OpenSpec design, a root cause that resisted a first look. Use before code when the approach is not obvious. Returns a plan with the files it touches and the finish line; it does not edit code.
-model: opus
+model: sonnet
 effort: medium
 disallowedTools: Edit, Write, NotebookEdit
 ---

@@ -40,8 +40,9 @@ export default definePlugin({
       permission: `${ID}:read`,
     },
   ],
-  // In the estate sidebar, always under Plugins. Its gate must be a global permission: an estate page is about
-  // the whole installation, so Rahdar refuses an entry gated by a cluster's.
+  // In the estate sidebar, under Plugins; 'messaging' is allowed too, and any other heading is moved to Plugins.
+  // Its gate must be a global permission: an estate page is about the whole installation, so Rahdar refuses an
+  // entry gated by a cluster's.
   estateNav: [
     {
       group: 'plugins',
@@ -68,5 +69,10 @@ export default definePlugin({
   streamTopics: {
     // The backend publishes this topic on every change; open views refresh.
     [ID]: ({ clusterId, invalidate }) => invalidate(notesKey(clusterId)),
+  },
+  // The same topic on the estate page, from every cluster the viewer may see. An estate query key starts with the
+  // plugin's id, which is also what Rahdar invalidates after a gap, since nothing is replayed.
+  estateStreamTopics: {
+    [ID]: ({ invalidate }) => invalidate([ID, 'estate']),
   },
 });

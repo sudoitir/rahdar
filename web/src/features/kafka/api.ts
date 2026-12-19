@@ -187,6 +187,9 @@ export function usePreviewAcls(clusterId: string) {
   });
 }
 
+export type AclResult = Schemas['AclResult'];
+export type AclBindingResult = Schemas['AclBindingResult'];
+
 export function useApplyAcls(clusterId: string) {
   const qc = useQueryClient();
   return useMutation<Schemas['AclResult'], ApiError, AclChange & { etag: string }>({

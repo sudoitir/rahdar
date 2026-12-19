@@ -60,6 +60,15 @@ describe('ErrorState', () => {
     expect(screen.getByText('Ask an administrator to grant subscription:delete.')).toBeInTheDocument();
   });
 
+  it('names what the permission is needed on when the problem says it', () => {
+    renderWithProviders(
+      <ErrorState error={apiError(403, { permission: 'quota:read', resource: { kind: 'cluster', name: 'k1' } })} />,
+    );
+    expect(
+      screen.getByText('This needs quota:read on this cluster, which your roles do not grant.'),
+    ).toBeInTheDocument();
+  });
+
   it('still explains a 403 that names no permission', () => {
     renderWithProviders(<ErrorState error={apiError(403)} />);
     expect(screen.getByText('Your role does not allow it.')).toBeInTheDocument();

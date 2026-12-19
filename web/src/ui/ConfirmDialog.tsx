@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Button, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
 
 import { DialogActions } from './DialogActions.tsx';
 import { HoldToConfirm } from './HoldToConfirm.tsx';
@@ -38,6 +38,10 @@ export function ConfirmDialog({
   result,
   size = 'md',
   align = 'center',
+  scroll = 'body',
+  reviewAgain,
+  disarmed = false,
+  resultOnly = false,
   onConfirm,
 }: ConfirmDialogProps) {
   const theme = useMantineTheme();
@@ -47,7 +51,10 @@ export function ConfirmDialog({
   const done = result !== undefined && result !== null;
   // The confirm button that held focus is gone: the outcome takes it, so the keyboard stays in the dialog.
   useEffect(() => {
-    if (done) outcome.current?.focus();
+    if (done) {
+      outcome.current?.focus({ preventScroll: true });
+      outcome.current?.scrollIntoView?.({ block: 'start' });
+    }
   }, [done]);
   const cancelRef = useRef<HTMLButtonElement>(null);
   // Cancel is inert while the caller is busy, such as while the estimate the dialog states is taken, and an
@@ -70,11 +77,24 @@ export function ConfirmDialog({
       {done ? 'Close' : dismissLabel}
     </Button>
   );
-  const reason = blocked ? (
-    <Text id={reasonId} size="sm" className={classes.blocked}>
-      {blocked}
-    </Text>
-  ) : null;
+  let reason: ReactNode = null;
+  if (blocked && reviewAgain) {
+    // What was reviewed has changed: the way on is one press, beside the words, with no warning edge to stray.
+    reason = (
+      <Group id={reasonId} gap="sm" justify="space-between" wrap="nowrap" align="center">
+        <Text size="sm">{blocked}</Text>
+        <Button size="xs" variant="default" onClick={reviewAgain} style={{ flexShrink: 0 }}>
+          Review again
+        </Button>
+      </Group>
+    );
+  } else if (blocked) {
+    reason = (
+      <Text id={reasonId} size="sm" className={classes.blocked}>
+        {blocked}
+      </Text>
+    );
+  }
   let controls: ReactNode;
   if (done) {
     controls = (
@@ -92,8 +112,18 @@ export function ConfirmDialog({
         <HoldToConfirm
           label={confirmLabel}
           loading={pending}
-          disabled={Boolean(blocked)}
+          disabled={Boolean(blocked) || disarmed}
+          disabledHint={
+            blocked
+              ? reviewAgain
+                ? 'Review again to re-arm.'
+                : 'Resolve the reason above to arm this.'
+              : disarmed
+                ? ''
+                : undefined
+          }
           describedBy={blocked ? reasonId : undefined}
+          tone={tone}
           onConfirm={onConfirm}
         />
         <DialogActions>{cancel}</DialogActions>
@@ -108,7 +138,7 @@ export function ConfirmDialog({
           <Button
             color={color}
             loading={pending}
-            disabled={Boolean(blocked)}
+            disabled={Boolean(blocked) || disarmed}
             aria-describedby={blocked ? reasonId : undefined}
             onClick={onConfirm}
           >
@@ -130,16 +160,18 @@ export function ConfirmDialog({
       closeOnClickOutside={!pending}
     >
       <Stack gap="md" aria-busy={pending}>
-        <Text
-          component="div"
-          size="sm"
-          className={classes.consequence}
-          tabIndex={0}
-          role="region"
-          aria-label="What this will do"
-        >
-          {consequence}
-        </Text>
+        {done && resultOnly ? null : (
+          <Text
+            component="div"
+            size="sm"
+            className={scroll === 'dialog' ? `${classes.consequence} ${classes.whole}` : classes.consequence}
+            tabIndex={0}
+            role="region"
+            aria-label="What this will do"
+          >
+            {consequence}
+          </Text>
+        )}
         {controls}
       </Stack>
     </Modal>
@@ -159,6 +191,23 @@ export type ConfirmDialogProps = Readonly<{
   size?: 'md' | 'lg';
   /** `top` keeps the top edge where it opened, for a consequence that grows as it is read; the default centres it. */
   align?: 'center' | 'top';
+  /**
+   * What scrolls when the consequence is long: `body` (the default) the consequence in a box above the hold, which keeps the hold
+   * in view; `dialog` the whole dialog in the window, for a review of tables that must keep their natural height.
+   */
+  scroll?: 'body' | 'dialog';
+  /**
+   * With `blocked`, a "Review again" button beside the reason, for a review whose state changed: it asks for the review
+   * to be read afresh.
+   */
+  reviewAgain?: () => void;
+  /**
+   * The hold cannot be armed, and the dialog says why elsewhere (an outcome banner with its own Review again): no reason line
+   * and no hint, so the message is said once.
+   */
+  disarmed?: boolean;
+  /** With a `result`, drop the consequence: the outcome leads the dialog, and what was reviewed is no longer news. */
+  resultOnly?: boolean;
   /**
    * The button that dismisses without acting; defaults to "Cancel". Name what is kept, such as "Keep
    * request", when the action itself is a cancel, so the two buttons never both read "Cancel".

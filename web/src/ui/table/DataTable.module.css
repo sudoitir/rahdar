@@ -237,6 +237,12 @@
   font-weight: var(--as-font-weight-strong);
 }
 
+/* A column whose values wrap lets its header wrap too, so a long name is read whole in a narrow dialog. */
+.headCell[data-wrap] {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
 /* The figures' colour is for the figures: an end-aligned column's header keeps the header colour. */
 .headCell[data-end] {
   color: var(--as-table-header-text);
@@ -534,6 +540,13 @@
   scrollbar-gutter: stable;
 }
 
+/* A capped list cut by its frame says it goes on: the edge with rows hidden past it fades. The mask is alpha only; any
+   opaque token draws it. */
+.scroll[data-capped][data-fade-end],
+.staticFrame[data-capped][data-fade-end] {
+  mask-image: linear-gradient(to bottom, var(--as-surface) calc(100% - 2rem), transparent);
+}
+
 .staticFrame[role='region']:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);
@@ -562,6 +575,14 @@
 .staticWrapText {
   padding-block: var(--mantine-spacing-xs);
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Wraps after a separator, never inside a name: the column is as wide as its longest name needs. */
+.staticWrapSeparators {
+  padding-block: var(--mantine-spacing-xs);
+  overflow-wrap: normal;
+  word-break: normal;
   white-space: normal;
 }
 

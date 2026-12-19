@@ -1,11 +1,16 @@
 import { Fragment } from 'react';
 import { ActionIcon, Kbd, Popover, ScrollArea, Stack, Switch, Text, Tooltip } from '@mantine/core';
 import { IconKeyboard } from '@tabler/icons-react';
+import { Link, useParams } from '@tanstack/react-router';
 
 import { ICON } from '../../ui/icons.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { Section } from '../../ui/Section.tsx';
 import { useFeatures } from '../features.ts';
 import { NAV_GROUPS } from '../nav/groups.ts';
+import { offeredOn } from '../registry.ts';
+import { useClusterKinds } from '../shell/useClusterSystem.ts';
+import { featureStatus, supportedFeaturesLink } from '../shell/useClusterFeature.ts';
 import { setShortcutsHelpOpen, useShortcutsHelpOpen, useSingleKeyShortcuts } from './shortcuts.ts';
 import classes from './ShortcutsHelp.module.css';
 import { ESTATE_KEY, estateHotkeys, viewHotkeys } from './useKeySequences.ts';
@@ -63,11 +68,17 @@ function Shortcuts({ title, rows, note }: Readonly<{ title: string; rows: Row[];
  * Every keyboard shortcut, in one place (ADR-0109), with the switch that turns the single-key ones
  * off: a header button and the popover it opens, like the refresh control beside it. `?` opens the
  * same popover; the button keeps it reachable when the single-key shortcuts are off.
+ *
+ * It is grouped by level (ADR-0270): in a cluster, "This cluster · <heading>" lists only the views that cluster has,
+ * with one line saying how many it has not and where to read why; on an estate page, the estate's letters come first
+ * and the cluster's views follow as "In a cluster · <heading>", every one of them.
  */
 export function ShortcutsHelp() {
   const opened = useShortcutsHelpOpen();
   const [enabled, setEnabled] = useSingleKeyShortcuts();
   const features = useFeatures();
+  const { clusterId } = useParams({ strict: false }) as { clusterId?: string };
+  const ledger = useClusterKinds(clusterId)?.features;
   const hotkeys = viewHotkeys(features);
   const estateRows = [...estateHotkeys(features).entries()].map(([key, item]) => ({
     keys: [['g', key]],
@@ -76,14 +87,27 @@ export function ShortcutsHelp() {
   const byGroup = NAV_GROUPS.map((group) => ({
     group,
     rows: [...hotkeys.entries()]
-      .filter(([, item]) => item.group === group.id)
+      .filter(([, item]) => item.group === group.id && (!clusterId || offeredOn(item, ledger)))
       .sort((a, b) => a[1].order - b[1].order)
       .map(([key, item]) => ({
         keys: [['g', key]],
         what: `Go to ${item.label}`,
       })),
   })).filter((g) => g.rows.length > 0);
-
+  // Views this cluster has no letter for are not in the list above; how many there are, and where it says why.
+  const absent = clusterId
+    ? features
+        .flatMap((feature) => feature.nav ?? [])
+        .filter((item) => {
+          const status = featureStatus(ledger, item.feature);
+          return item.feature !== undefined && status.known && !status.visible;
+        }).length
+    : 0;
+  const viewsTitle = (label: string) => (clusterId ? `This cluster · ${label}` : `In a cluster · ${label}`);
+  const views = byGroup.map(({ group, rows }) => (
+    <Shortcuts key={group.id} title={viewsTitle(group.label)} rows={rows} />
+  ));
+  const estate = <Shortcuts title="Estate pages" rows={estateRows} />;
   return (
     <Popover
       opened={opened}
@@ -155,10 +179,30 @@ export function ShortcutsHelp() {
 
               {enabled ? (
                 <>
-                  <Shortcuts title="Go to — on estate pages" rows={estateRows} />
-                  {byGroup.map(({ group, rows }) => (
-                    <Shortcuts key={group.id} title={`Go to — ${group.label}`} rows={rows} />
-                  ))}
+                  {clusterId ? (
+                    <>
+                      {views}
+                      {absent > 0 ? (
+                        <Text size="sm" c="dimmed">
+                          {absent} {absent === 1 ? 'view is' : 'views are'} not on this cluster.{' '}
+                          <Link
+                            to={supportedFeaturesLink(clusterId)}
+                            className={linkClasses.link}
+                            onClick={() => setShortcutsHelpOpen(false)}
+                          >
+                            Supported features
+                          </Link>{' '}
+                          says why.
+                        </Text>
+                      ) : null}
+                      {estate}
+                    </>
+                  ) : (
+                    <>
+                      {estate}
+                      {views}
+                    </>
+                  )}
                 </>
               ) : (
                 <Text size="sm" c="dimmed">

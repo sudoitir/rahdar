@@ -162,6 +162,14 @@ class PluginValidatorTest {
         assertThat(has(validate(jar), "id-invalid")).isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"ping", "resync", "reconnect", "evicted"})
+    void aStreamControlEventNameIsNotAValidId(String id) throws Exception {
+        // Control frames skip the stream's access check, so a plugin topic may never be one. A topic is the id or
+        // namespaced under it, and an id needs two segments, so no plugin can declare such a topic.
+        assertThat(has(validate(validPlugin(id)), "id-invalid")).isTrue();
+    }
+
     @Test
     void reservedIdPrefix() throws Exception {
         var jar = validPlugin("identity-notes");

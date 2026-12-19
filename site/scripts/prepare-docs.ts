@@ -39,7 +39,10 @@ const REWRITES: Array<[RegExp, string]> = [
 /**
  * Changelog entries are commit bodies, and prose like "static <core> settings" is
  * parsed by VitePress as a Vue element that never closes, failing the build. Escape
- * a tag-like `<` outside fenced blocks and inline code; everything else is untouched.
+ * a tag-like `<` outside fenced blocks and inline code; everything else is untouched. A bare URL that holds a
+ * placeholder (`https://rahdar.dev/problems/<slug>`, at a line's start or after a space, so never a link target or an
+ * attribute) becomes inline code first: escaped, it would be linked up to the `<` and point at a page that does not
+ * exist.
  */
 function escapeBareTags(text: string): string {
   let fenced = false;
@@ -52,6 +55,7 @@ function escapeBareTags(text: string): string {
       }
       if (fenced) return line;
       return line
+        .replace(/(^|\s)(https?:\/\/[^\s`<>]*<[A-Za-z][\w-]*>(?:[^\s`]*[^\s`.,;:!?)])?)/g, '$1`$2`')
         .split(/(`[^`]*`)/)
         .map((part) => (part.startsWith('`') ? part : part.replace(/<(?=[A-Za-z/!])/g, '&lt;')))
         .join('');

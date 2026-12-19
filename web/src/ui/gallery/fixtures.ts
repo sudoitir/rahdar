@@ -1,6 +1,7 @@
 import type { DiagramEdge, DiagramNode } from '../diagram.ts';
 import type { GateVerdict } from '../permissionGate.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
+import type { Measure } from '../graph/measureWords.ts';
 
 /** Fixtures for the design-system page: plain data, so no part is shown with an API call behind it. */
 
@@ -81,3 +82,29 @@ export const DIAGRAM_EDGES: DiagramEdge[] = [
   { id: 'a-b', source: 'a', target: 'b' },
   { id: 'a-u', source: 'a', target: 'u', label: 'undo 1', dashed: true },
 ];
+
+type TopologyNode = components['schemas']['TopologyNode'];
+
+/** A figure of a node, with the fields a real read always has. */
+export function graphMeasure(over: Partial<Measure> & Pick<Measure, 'key' | 'label'>): Measure {
+  return { value: null, limit: null, limitKind: 'ceiling', unit: 'count', atLeast: false, reason: null, ...over };
+}
+
+/** A node of the topology, with the fields a real read always has. */
+export function graphNode(over: Partial<TopologyNode> & Pick<TopologyNode, 'id' | 'name'>): TopologyNode {
+  return {
+    kind: 'broker',
+    role: 'Broker',
+    groupIds: [],
+    mark: null,
+    tone: 'ok',
+    state: 'Serving',
+    reason: null,
+    measures: [graphMeasure({ key: 'disk', label: 'Disk used', value: 0.42, unit: 'ratio' })],
+    facts: [],
+    links: [],
+    actions: [],
+    endpointIds: [],
+    ...over,
+  };
+}

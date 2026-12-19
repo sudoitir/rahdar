@@ -131,6 +131,10 @@
   /* Navigation rows (the sidebar and every section list share them): one geometry, so a label and the
      heading above it start on the same edge. */
   --as-nav-pad-inline: 1rem;
+  /* The icon track a row leads with, and where a group heading's text starts: on a list of rows with no icon the
+     heading's inset is the rows' own padding; the sidebar sets it past the icon track to the labels' edge. */
+  --as-nav-icon-w: 1.125rem;
+  --as-nav-heading-inset: var(--as-nav-pad-inline);
   --as-nav-pad-block: 0.5rem;
   --as-nav-row-h: 2.375rem;
   --as-nav-group-gap: 1rem;
@@ -308,6 +312,12 @@
   outline-offset: var(--as-focus-offset);
 }
 
+/* A heading that takes focus only by script (a page that replaced the view moves the reader to its h1, a form's
+   summary to its section) is not a control: the reader is told where they are, and no ring is drawn round a title. */
+:is(h1, h2, h3)[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* Fields. A labelled field keeps room under its input for one line of message, so a validation
    message appears without moving anything below or beside it; a longer one grows from there. The
    message is Mantine's error line (its own font size at line height 1.2) plus the gap Mantine opens
@@ -409,11 +419,8 @@
   transform: scale(0.97);
 }
 
-/* Toasts sit under the header, not over its controls. AppShell sets the offset on the root; the sign-in
-   page has no header and none. */
-.mantine-Notifications-root[data-position^='top'] {
-  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
-}
+/* Toasts sit at the bottom-right, clear of the header, the breadcrumb and the page's own actions, which a top toast
+   covered at 200% zoom. */
 
 /* Mantine moves a toast on a curve that overshoots and writes it inline, which only `!important` outranks.
    The console's ease arrives without a bounce; max-height keeps its linear collapse. */

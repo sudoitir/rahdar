@@ -156,8 +156,8 @@ class KafkaTopologyGraphRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aZooKeeperClusterNamesTheQuorumItCannotRead() {
-        try (ZooKeeperCluster kafka = new ZooKeeperCluster(ZOOKEEPER_IMAGE).start()) {
+    void aPreKRaftClusterNamesTheQuorumItCannotRead() {
+        try (PreKRaftCluster kafka = new PreKRaftCluster(ZOOKEEPER_IMAGE).start()) {
             UUID cluster = register(List.of(kafka.bootstrapServers()));
             try {
                 TopologyGraphView view = read(cluster);

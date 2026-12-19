@@ -63,3 +63,12 @@ services:
 
   rabbitmq-3:
     ports: !reset []
+
+  # The Kafka Connect worker of compose.qa-connect.yaml (the justfile's qa-up always layers it) joins the demo's
+  # first broker: the single `kafka` of the dev stack is off here.
+  connect:
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+    environment:
+      CONNECT_BOOTSTRAP: kafka-1:9092

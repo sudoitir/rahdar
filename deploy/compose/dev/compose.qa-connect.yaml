@@ -1,0 +1,52 @@
+# Rahdar — QA overlay: one Kafka Connect worker beside the dev stack's Kafka.
+#
+#   docker compose -p rahdar-qa-<name> -f deploy/compose/dev/compose.dev.yaml \
+#                  -f deploy/compose/dev/compose.isolated.yaml \
+#                  -f deploy/compose/dev/compose.qa-registry.yaml \
+#                  -f deploy/compose/dev/compose.qa-connect.yaml up -d
+#
+# The Kafka image's own distributed worker, with the file and mirror connectors that ship in its libs, so the
+# connector screens have something to show. Its internal topics keep one replica, as the stack's one broker has.
+# QA only: the dev stack has no Connect worker, and `scripts/lib/kafka-seed.sh` registers the endpoint when this file is in.
+services:
+  connect:
+    image: apache/kafka:4.4.0
+    hostname: connect
+    depends_on:
+      kafka:
+        condition: service_healthy
+        # The demo overlay switches the single `kafka` off by a profile; compose.isolated-demo.yaml points Connect at kafka-1.
+        required: false
+    networks:
+      default:
+        aliases:
+          - kafka-connect
+    environment:
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/connect.properties <<EOF
+        bootstrap.servers=$${CONNECT_BOOTSTRAP:-kafka:9092}
+        group.id=qa-connect
+        key.converter=org.apache.kafka.connect.storage.StringConverter
+        value.converter=org.apache.kafka.connect.storage.StringConverter
+        offset.storage.topic=qa-connect-offsets
+        config.storage.topic=qa-connect-configs
+        status.storage.topic=qa-connect-status
+        offset.storage.replication.factor=1
+        config.storage.replication.factor=1
+        status.storage.replication.factor=1
+        listeners=http://0.0.0.0:8083
+        rest.advertised.host.name=connect
+        rest.advertised.port=8083
+        plugin.path=/opt/kafka/libs
+        EOF
+        exec /opt/kafka/bin/connect-distributed.sh /tmp/connect.properties
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/ >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s

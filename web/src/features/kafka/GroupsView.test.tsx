@@ -100,7 +100,8 @@ describe('the consumer groups', () => {
     renderAppAt('/clusters/k1/kafka/groups');
     expect(await screen.findByText(/The group coordinator is not available/)).toBeInTheDocument();
     failing = false;
-    await user.click(screen.getByRole('button', { name: /Try again|Retry/ }));
+    // The view's own Retry, named exactly: the banner under the header has a "Retry now" of its own when offline.
+    await user.click(screen.getByRole('button', { name: /^(Try again|Retry)$/ }));
     expect(await screen.findByRole('link', { name: 'billing' })).toBeInTheDocument();
   });
 
@@ -129,6 +130,6 @@ describe('the consumer groups', () => {
       ),
     );
     renderAppAt('/clusters/k1/kafka/groups');
-    expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
   });
 });

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
+import { changesWords } from './featureEffects.ts';
 import { Button, Collapse, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { NAV_GROUPS } from '../../kernel/nav/groups.ts';
 import type { FeatureEntry } from '../../kernel/shell/useClusterFeature.ts';
 import { timesInWords } from '../../kernel/time/time.ts';
+import { useDisplayZone } from '../../kernel/time/timezone.ts';
+import { whenWords } from '../../kernel/time/whenWords.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -18,6 +22,22 @@ import { expandable, isGap, partlyReported, stateWord } from './supportedFeature
 import classes from './SupportedFeatures.module.css';
 
 type Search = { filter?: string; q?: string; feature?: string };
+
+/** The cluster's metadata mode as a fact, for a Kafka cluster. */
+
+/**
+ * A remedy that names only its cause (the driver says a release is missing but not which) has nothing to show under
+ * "How to turn it on": the reason above it already says what is missing. A cause of mode is worded by the block itself.
+ */
+function givesNothingToDo(remedy: FeatureEntry['remedy'] | null | undefined, redacted: boolean): boolean {
+  return remedy != null && !redacted && remedy.cause !== 'mode' && !remedy.text && !remedy.snippet;
+}
+
+function modeWords(mode: string | null | undefined): string {
+  if (mode === 'KRaft') return 'This cluster runs in KRaft mode.';
+  if (mode === 'ZooKeeper') return 'This cluster runs in ZooKeeper mode. Rahdar reaches it through its brokers only.';
+  return "The cluster's mode is not known.";
+}
 
 const rowId = (id: string) => `feature-${id}`;
 
@@ -56,7 +76,7 @@ function FeatureRow({
       >
         <span className={classes.label}>
           {entry.label}
-          {entry.access === 'WRITE' ? <span className={classes.changes}> · changes the broker</span> : null}
+          {entry.access === 'WRITE' ? <span className={classes.changes}> · {changesWords(entry.id)}</span> : null}
         </span>
         <span className={classes.status} data-tone={word.tone}>
           {word.text}
@@ -77,9 +97,13 @@ function FeatureRow({
                 ))}
               </ul>
             ) : null}
-            {entry.state !== 'AVAILABLE' && entry.state !== 'NOT_APPLICABLE' ? (
+            {entry.state !== 'AVAILABLE' &&
+            entry.state !== 'NOT_APPLICABLE' &&
+            !givesNothingToDo(entry.remedy, redacted) ? (
               <>
-                <div className={classes.remedyTitle}>How to turn it on</div>
+                <div className={classes.remedyTitle}>
+                  {entry.remedy?.cause === 'mode' ? 'What it depends on' : 'How to turn it on'}
+                </div>
                 <RemedyBlock
                   remedy={entry.remedy}
                   redacted={redacted}
@@ -113,6 +137,8 @@ function FeatureRow({
  * explained. A link to one feature (`?tab=supported-features&feature=<id>`) opens it and scrolls to it.
  */
 export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>) {
+  // The times below are in the display zone, and repaint when it changes.
+  useDisplayZone();
   const cluster = useCluster(clusterId);
   const search = useSearch({ strict: false }) as Search;
   const navigate = useNavigate();
@@ -160,6 +186,10 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
       return next;
     });
   const system = cluster.data.system.name;
+
+  const mode = features.entries.some((e) => e.id === FEATURE.kafkaQuorum && e.state !== 'NOT_APPLICABLE')
+    ? modeWords(features.mode)
+    : null;
 
   let body;
   if (shown.length > 0) {
@@ -209,6 +239,11 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         What this cluster can do. A feature it cannot do is not offered anywhere else; here is why, and how to turn it
         on.
       </Text>
+      {mode ? (
+        <Text size="sm" mb="sm">
+          {mode}
+        </Text>
+      ) : null}
       {features.pending ? (
         <Notice tone="info" title="Rahdar is checking this cluster">
           Features show as unknown until it has finished.
@@ -216,7 +251,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
       ) : null}
       {features.stale && features.assessedAt ? (
         <Notice tone="warning" title="This list is from the last time Rahdar reached the cluster">
-          As of {timesInWords(features.assessedAt)}.
+          As of {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}.
         </Notice>
       ) : null}
       {features.redacted ? (
@@ -250,7 +285,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         end={
           features.assessedAt ? (
             <Text size="xs" c="dimmed">
-              Assessed {timesInWords(features.assessedAt)}
+              Assessed {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}
             </Text>
           ) : undefined
         }

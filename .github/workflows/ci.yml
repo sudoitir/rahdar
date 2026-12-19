@@ -170,12 +170,19 @@ jobs:
       - name: Pick shard ${{ matrix.shard }}
         env:
           SHARD: ${{ matrix.shard }}
+          KAFKA_IMAGE: ${{ matrix.kafka }}
         run: |
           find src/test/java -type f \
             \( -name '*Test.java' -o -name '*Tests.java' -o -name 'Test*.java' -o -name '*TestCase.java' \) \
             | sort > "$RUNNER_TEMP/tests.txt"
           xargs grep -l -e ArtemisIntegrationTest -e ArtemisBrokers < "$RUNNER_TEMP/tests.txt" > "$RUNNER_TEMP/artemis.txt" || true
           xargs grep -l -e KafkaContainer -e '"kafka.image"' -e 'confluentinc/cp-kafka' < "$RUNNER_TEMP/tests.txt" > "$RUNNER_TEMP/kafka.txt" || true
+          # The tests that start a pre-KRaft cluster bring their own images, so the matrix image does not change them: they
+          # run once, in the 3.9.2 entry (ADR-0267).
+          if [ "$SHARD" = kafka ] && [ "$KAFKA_IMAGE" != "apache/kafka:3.9.2" ]; then
+            xargs grep -L PreKRaftCluster < "$RUNNER_TEMP/kafka.txt" > "$RUNNER_TEMP/kafka.kraft.txt" || true
+            mv "$RUNNER_TEMP/kafka.kraft.txt" "$RUNNER_TEMP/kafka.txt"
+          fi
           xargs grep -l -e RabbitMqBrokers -e '"rabbitmq.image"' < "$RUNNER_TEMP/tests.txt" > "$RUNNER_TEMP/rabbitmq.txt" || true
           case "$SHARD" in
             artemis|kafka|rabbitmq) cp "$RUNNER_TEMP/$SHARD.txt" "$RUNNER_TEMP/picked.txt" ;;

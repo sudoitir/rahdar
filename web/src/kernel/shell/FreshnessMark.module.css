@@ -1,0 +1,116 @@
+.mark {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* The dot and the word are one focusable mark, whose tooltip says the rest. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+  white-space: nowrap;
+}
+
+/* The ring goes round what is drawn, the dot and the word, not round the room held for a longer word. */
+.status:focus-visible {
+  outline: none;
+}
+
+.status:focus-visible .face {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+  border-radius: var(--mantine-radius-sm);
+}
+
+/* The state, as a mark rather than a word-sized pill. Live is neutral on
+   purpose (theme.css): a working screen looks like every other working screen. */
+.dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  flex: none;
+  background: var(--as-live);
+}
+
+.dot[data-state='polling'],
+.dot[data-state='paused'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.125rem var(--as-stale);
+}
+
+.dot[data-state='reconnecting'] {
+  background: var(--as-offline);
+  /* Six slow durations, about 1.4s each way; reduced motion zeroes the duration, so the pulse stops. */
+  animation: as-freshness-pulse calc(var(--as-duration-slow) * 6) ease-in-out infinite alternate;
+}
+
+.dot[data-state='offline'] {
+  background: var(--as-offline);
+}
+
+@keyframes as-freshness-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* The state word keeps the width of the widest word it can say, Reconnecting included, measured by the browser in the
+   font as rendered: every word sits in the same grid cell and only the current one is visible, so the controls after
+   it never move. The mark leads the header's controls, so the spare room lies in the free space before them. */
+.state {
+  display: inline-grid;
+  white-space: nowrap;
+}
+
+/* Colour only repeats the word: a fault in the warning tone, everything else dimmed. */
+.state[data-state='reconnecting'],
+.state[data-state='offline'] {
+  color: var(--as-warning);
+}
+
+.face,
+.reserve {
+  grid-area: 1 / 1;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.reserve {
+  visibility: hidden;
+}
+
+/* The dot's room, so a reserved word is as wide as the dot and the word together. */
+.reserve::before {
+  content: '';
+  flex: none;
+  inline-size: 0.5rem;
+}
+
+.reserve::after {
+  content: attr(data-word);
+}
+
+/* Wide enough that "Last update at" with its full time and age stays on one line. */
+.tip {
+  max-inline-size: 22rem;
+}
+
+/* The paused control reads as held down: the selection fill inside an accent border, which a subtle
+   control otherwise never has. The accent, not a warning colour — paused is not an error. */
+/* Mantine sets the control's colours inline as variables, so the properties themselves are overridden. */
+.pressed,
+.pressed:hover {
+  background: var(--as-selected);
+  border-color: var(--as-accent);
+}
+
+/* A quiet icon control: the dimmed ink, a neutral hover step, no accent until it is pressed. */
+.iconButton {
+  --ai-color: var(--as-text-dimmed);
+  --ai-hover: var(--as-row-hover);
+  --ai-hover-color: var(--as-text);
+}

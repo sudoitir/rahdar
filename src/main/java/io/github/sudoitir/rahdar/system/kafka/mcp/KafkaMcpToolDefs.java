@@ -34,6 +34,8 @@ public final class KafkaMcpToolDefs {
 
     private static final String SUBJECT = "subject";
 
+    private static final String NAME = "name";
+
     public static final List<McpToolDef> ALL = List.of(
             read(
                     "kafka_list_groups",
@@ -83,6 +85,87 @@ public final class KafkaMcpToolDefs {
                     "A page of a Kafka cluster's ACLs, filtered by principal or resource.",
                     Param.note("principal", "Such as User:app."),
                     Param.note("resource", "Such as topic:orders.")),
+            mutate(
+                    "kafka_change_acls",
+                    "Add and remove a Kafka cluster's ACLs. Previews by default and shows who gains and loses access.",
+                    Param.shape(
+                            "add",
+                            "[ { \"principal\": \"User:app\", \"host\": \"*\", \"operation\": \"read\","
+                                    + " \"permission\": \"allow\", \"resourceType\": \"topic\","
+                                    + " \"pattern\": \"literal\", \"name\": \"orders\" } ]",
+                            "ACLs to add."),
+                    Param.shape("remove", "As add.", "ACLs to remove."),
+                    Param.note(
+                            DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag and the access that changes."),
+                    Param.note("etag", ETAG),
+                    Param.note(
+                            CONFIRM,
+                            "A real run needs confirm equal to acls. A change is held for approval where a policy says so.")),
+            read(
+                    "kafka_list_quotas",
+                    "A Kafka cluster's client quotas: who is limited, by user, client id or IP, and to what.",
+                    Param.values("type", List.of("user", "client-id", "ip"), "Omit for every type."),
+                    Param.note("name", "A user, client id or IP name; needs type.")),
+            mutate(
+                    "kafka_set_quota",
+                    "Set or remove client quota limits. Previews by default and says who is throttled differently.",
+                    Param.shape(
+                            "entity",
+                            "[ { \"type\": \"user\", \"name\": \"app\" }, { \"type\": \"client-id\" } ]",
+                            "One or two parts: user, client-id or ip. A part without a name is the default of its type;"
+                                    + " an ip part stands alone."),
+                    Param.shape(
+                            "set",
+                            "{ \"producer_byte_rate\": 1048576 }",
+                            "Limits to set, by Kafka's name: producer_byte_rate, consumer_byte_rate,"
+                                    + " request_percentage, controller_mutation_rate, connection_creation_rate."),
+                    Param.note("remove", "Comma-separated limits to remove."),
+                    Param.note(DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag and who is affected."),
+                    Param.note("etag", ETAG),
+                    Param.note(
+                            CONFIRM,
+                            "A real run needs confirm equal to the entity's label as the preview words it, such as"
+                                    + " user app. A change is held for approval where a policy says so.")),
+            read(
+                    "kafka_list_connectors",
+                    "A Kafka cluster's Connect connectors, failed ones first, with state and task counts.",
+                    Param.note("state", "A connector state, such as failed, running or paused."),
+                    Param.note("q", "Part of the connector's name."),
+                    Param.note("limit", "At most this many; default 200, most 500.")),
+            read(
+                    "kafka_describe_connector",
+                    "One connector: tasks, failure traces, settings with secrets masked, and its topics.",
+                    Param.note(NAME, "The connector's name, as kafka_list_connectors returns it.")),
+            mutate(
+                    "kafka_change_connector",
+                    "Create, change or delete a Connect connector. Previews by default and says what restarts.",
+                    Param.values("action", List.of("create", "update", "delete"), "What to do."),
+                    Param.note(NAME, "The connector's name."),
+                    Param.shape(
+                            "config",
+                            "{ \"connector.class\": \"...\", \"topics\": \"orders\" }",
+                            "With create: all the settings, secrets included. Secrets are masked in every answer."),
+                    Param.shape(
+                            "set",
+                            "{ \"tasks.max\": \"4\" }",
+                            "With update: settings to set. A secret not named here is kept as it is."),
+                    Param.note("remove", "With update: comma-separated settings to remove."),
+                    Param.note(DRY_RUN, McpToolDef.DRY_RUN + " The preview carries the etag."),
+                    Param.note("etag", ETAG),
+                    Param.note(
+                            CONFIRM,
+                            "A real run needs confirm equal to the connector's name. The change is held for"
+                                    + " approval where a policy says so.")),
+            mutate(
+                    "kafka_control_connector",
+                    "Pause, resume or restart a Connect connector.",
+                    Param.note(NAME, "The connector's name."),
+                    Param.values("action", List.of("pause", "resume", "restart"), "What to do."),
+                    Param.note("includeTasks", "With restart: restart its tasks too."),
+                    Param.note("onlyFailed", "With restart: only the failed connector or tasks."),
+                    Param.note(DRY_RUN, McpToolDef.DRY_RUN),
+                    Param.note("etag", ETAG),
+                    Param.note(CONFIRM, "A real run needs confirm equal to the connector's name.")),
             read(
                     "kafka_list_transactions",
                     "A Kafka cluster's open transactional ids, and with hangingOnly the hanging transactions on its"

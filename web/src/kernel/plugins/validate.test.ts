@@ -46,6 +46,14 @@ describe('checkPlugin', () => {
     expect(checked.feature.slots?.['admin.tabs']?.[0]?.group).toBe('governance');
   });
 
+  it('accepts a contribution to the sidebar, which a plugin may fill with its own panel', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({ slots: { 'shell.navbar': [{ id: 'acme-notes.panel', order: 0, Component: Panel }] } }),
+    );
+    expect(checked.ok).toBe(true);
+  });
+
   it.each([
     ['a newer contract', plugin({ contract: CONTRACT + 1 }), /extension contract/],
     ['an older contract', plugin({ contract: CONTRACT - 1 }), /extension contract/],
@@ -68,6 +76,11 @@ describe('checkPlugin', () => {
       'a contribution to a built-in link',
       plugin({ slots: { 'subscription.link': [{ id: 'acme-notes.link', order: 0, Component: Panel }] } }),
       /links to built-in resources are Rahdar's own/,
+    ],
+    [
+      "a contribution to the header's place",
+      plugin({ slots: { 'shell.context': [{ id: 'acme-notes.place', order: 0, Component: Panel }] } }),
+      /it contributes to shell\.context, and the place in the header is Rahdar's own/,
     ],
     [
       'a row action with no section',
@@ -119,6 +132,28 @@ describe('checkPlugin', () => {
     expect(nav?.group).toBe('plugins');
     expect(nav?.hotkey).toBeUndefined();
     expect(checked.feature.slots?.['estate.settings.sections']?.[0]?.group).toBe('plugins');
+  });
+
+  it('keeps a plugin estate entry under Messaging and moves one naming Overview to Plugins', () => {
+    const checked = checkPlugin(
+      entry,
+      plugin({
+        estateNav: [
+          { group: 'messaging', order: 1, label: 'Notes', icon: Panel, path: 'p/acme-notes/estate' },
+          { group: 'overview', order: 2, label: 'Summary', icon: Panel, path: 'p/acme-notes/summary' },
+        ],
+      }),
+    );
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+    expect(checked.feature.estateNav?.map((nav) => nav.group)).toEqual(['messaging', 'plugins']);
+  });
+
+  it('accepts an estate stream topic the plugin declared and refuses one it did not', () => {
+    expect(checkPlugin(entry, plugin({ estateStreamTopics: { 'acme-notes': () => {} } })).ok).toBe(true);
+
+    const checked = checkPlugin(entry, plugin({ estateStreamTopics: { topology: () => {} } }));
+    expect(checked).toEqual({ ok: false, reason: expect.stringMatching(/handles stream topic "topology"/) });
   });
 
   it('refuses an estate entry outside its namespace', () => {

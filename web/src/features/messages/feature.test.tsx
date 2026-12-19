@@ -108,7 +108,7 @@ describe('the dead-letter view as a view the system declares (ADR-0244)', () => 
     dlq();
     renderAppAt('/clusters/k1/dead-letters');
 
-    expect(await screen.findByText('Not on this kind of cluster')).toBeInTheDocument();
+    expect(await screen.findByText('Not on this cluster')).toBeInTheDocument();
     expect(within(document.body).queryByRole('link', { name: /Dead letters/ })).not.toBeInTheDocument();
   });
 });

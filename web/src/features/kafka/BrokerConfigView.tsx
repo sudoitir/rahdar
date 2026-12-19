@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react';
 import { Button, Stack, Text, TextInput } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
+import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { supportedFeaturesLink, useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
-import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -73,10 +76,10 @@ const overridden = (entry: BrokerConfigEntry, clusterDefault: boolean): boolean 
 
 function brokerColumns(
   edits: Record<string, Edit>,
-  gate: GateVerdict,
+  gate: GateVerdict | null,
   onEdit: (entry: BrokerConfigEntry) => void,
 ): Column<BrokerConfigEntry>[] {
-  return [
+  const columns: Column<BrokerConfigEntry>[] = [
     { id: 'name', header: 'Setting', accessor: (entry) => entry.name, kind: 'identifier', priority: 'essential' },
     {
       id: 'value',
@@ -98,7 +101,10 @@ function brokerColumns(
       badge: true,
       priority: 'high',
     },
-    {
+  ];
+  // A cluster that cannot alter configuration is shown the values only.
+  if (gate) {
+    columns.push({
       id: 'edit',
       header: 'Change',
       accessor: () => '',
@@ -123,8 +129,9 @@ function brokerColumns(
       kind: 'text',
       wrap: true,
       priority: 'essential',
-    },
-  ];
+    });
+  }
+  return columns;
 }
 
 /** Why applying is not offered: the review is stale. */
@@ -144,9 +151,15 @@ export function BrokerConfigView() {
   const { can, loading } = useCan();
   const clusterDefault = broker === CLUSTER_DEFAULT;
   const subject = clusterDefault ? 'the cluster default' : `broker ${broker}`;
-  const gate = useMemo<GateVerdict>(
-    () => permissionGate(can('destination:update', clusterId), 'Change broker configuration', { loading }),
-    [can, clusterId, loading],
+  const manage = useClusterFeature(clusterId, FEATURE.kafkaConfigManage);
+  const { known, visible, uncertain } = manage;
+  // A cluster that cannot alter configuration does not offer the controls; a missing permission leaves them disabled.
+  const gate = useMemo<GateVerdict | null>(
+    () =>
+      featureGate({ known, visible, uncertain }, can('destination:update', clusterId), 'Change broker configuration', {
+        loading,
+      }),
+    [can, clusterId, loading, known, visible, uncertain],
   );
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [editing, setEditing] = useState<BrokerConfigEntry | null>(null);
@@ -215,7 +228,20 @@ export function BrokerConfigView() {
             Topology
           </Link>
         }
-        description="Each setting with the value in force and where it comes from. Change as many as you need, then review them together."
+        description={
+          gate === null ? (
+            <>
+              Each setting with the value in force and where it comes from. Changing configuration is not available on
+              this cluster;{' '}
+              <Link to={supportedFeaturesLink(clusterId, FEATURE.kafkaConfigManage)} className={linkClasses.link}>
+                Supported features
+              </Link>{' '}
+              says why.
+            </>
+          ) : (
+            'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+          )
+        }
       />
       {config.data?.note ? (
         <Notice tone="info" title="Only what is set is listed">
@@ -227,36 +253,38 @@ export function BrokerConfigView() {
           {preview.error.message} Change or discard the setting, then review again.
         </Notice>
       ) : null}
-      <Toolbar
-        label="Pending changes"
-        end={
-          <>
-            <Text size="xs" c="dimmed" role="status">
-              {pendingWords(pending)}
-            </Text>
-            <PermissionGate verdict={gate} what="adding a setting">
-              <Button
-                size="xs"
-                variant="default"
-                disabled={gate.kind === 'blocked'}
-                onClick={() => {
-                  setDraft('');
-                  setDraftName('');
-                  setAdding(true);
-                }}
-              >
-                Add a setting
+      {gate ? (
+        <Toolbar
+          label="Pending changes"
+          end={
+            <>
+              <Text size="xs" c="dimmed" role="status">
+                {pendingWords(pending)}
+              </Text>
+              <PermissionGate verdict={gate} what="adding a setting">
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={gate.kind === 'blocked'}
+                  onClick={() => {
+                    setDraft('');
+                    setDraftName('');
+                    setAdding(true);
+                  }}
+                >
+                  Add a setting
+                </Button>
+              </PermissionGate>
+              <Button size="xs" variant="subtle" disabled={pending === 0} onClick={() => setEdits({})}>
+                Discard
               </Button>
-            </PermissionGate>
-            <Button size="xs" variant="subtle" disabled={pending === 0} onClick={() => setEdits({})}>
-              Discard
-            </Button>
-            <Button size="xs" disabled={pending === 0} loading={preview.isPending} onClick={review}>
-              Review changes
-            </Button>
-          </>
-        }
-      />
+              <Button size="xs" disabled={pending === 0} loading={preview.isPending} onClick={review}>
+                Review changes
+              </Button>
+            </>
+          }
+        />
+      ) : null}
       <DataTable
         label="Broker configuration"
         storageKey="kafka.broker-config"

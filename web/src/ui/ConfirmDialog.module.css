@@ -4,6 +4,14 @@
   max-block-size: calc(100dvh - 16rem);
 }
 
+/* A review that holds tables: the whole dialog scrolls inside the window instead, so its tables keep their natural height
+   at 200% zoom and the hold below them is reached by scrolling. */
+.whole {
+  overflow: visible;
+  max-block-size: none;
+  min-inline-size: 0;
+}
+
 /* Why the action cannot be armed: the words carry it, the warning edge repeats it. */
 .blocked {
   border-inline-start: 0.25rem solid var(--as-warning);
@@ -18,6 +26,8 @@
   margin: 0;
   padding: 0;
   border: 0;
+  /* Scrolled to below the sticky title bar, so the outcome's headline is not under it. */
+  scroll-margin-block-start: 5rem;
 }
 
 .outcome:focus-visible {

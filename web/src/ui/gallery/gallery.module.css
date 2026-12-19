@@ -248,3 +248,68 @@
 .railFrame {
   inline-size: var(--as-nav-rail-w);
 }
+
+/* The sidebar's own padding, so a heading's inset reads as it does there. */
+.sidebarFrame {
+  padding-inline: var(--mantine-spacing-sm);
+}
+
+/* The header's end zone, where the freshness mark sits. */
+.markFrame {
+  display: flex;
+  justify-content: flex-end;
+  padding-block: var(--mantine-spacing-xs);
+}
+
+/* The main column's own padding, which the banner takes back to reach the edges. */
+.bannerFrame {
+  padding-inline: var(--mantine-spacing-lg);
+  padding-block-start: var(--mantine-spacing-lg);
+}
+
+/* The card of the public layout, on the page's own surface. */
+.publicFrame {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--mantine-spacing-md);
+}
+
+/* The diagram parts: a row of glyphs with their words, tiles at the width of their tier, stacked headers. */
+.glyphRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+}
+
+.glyphItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.tileRow {
+  --tile-w: 13rem;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-w), 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+.tileRow[data-tier='compact'] {
+  --tile-w: 10rem;
+}
+
+.tileRow[data-tier='cell'] {
+  --tile-w: 7.5rem;
+}
+
+.headerStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  max-inline-size: 28rem;
+}
+
+.cellBox {
+  max-inline-size: 7.5rem;
+}

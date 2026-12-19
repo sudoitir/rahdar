@@ -62,7 +62,8 @@ class KafkaSchemaCredentialTest {
                 mock(KafkaConnectionRepository.class),
                 mock(ConnectionSettingsSource.class),
                 host -> true,
-                mock(KafkaRegistrySecrets.class));
+                mock(KafkaRegistrySecrets.class),
+                mock(KafkaConnectSecrets.class));
         Map<String, Object> audited = registrar.auditParams(connection);
 
         assertThat(audited.toString()).doesNotContain("registry-secret-value");

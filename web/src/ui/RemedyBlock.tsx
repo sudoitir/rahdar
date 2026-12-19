@@ -1,15 +1,44 @@
 import type { ReactNode } from 'react';
-import { Stack, Text } from '@mantine/core';
-import { CodeHighlight } from '@mantine/code-highlight';
+import { ActionIcon, CopyButton, Stack, Text, Tooltip } from '@mantine/core';
+import { IconCheck, IconCopy } from '@tabler/icons-react';
 
 import type { components } from '../kernel/api/schema.d.ts';
+import { breakable } from './breakable.tsx';
 import classes from './RemedyBlock.module.css';
 
 type Remedy = components['schemas']['FeatureRemedyView'];
 
-/** The language a snippet is shown in, from its media type. */
-function languageOf(mediaType: string | null | undefined): string {
-  return mediaType === 'application/xml' ? 'xml' : 'bash';
+/** A feature the cluster's mode rules out has nothing to turn on: the driver gives the cause and no text. */
+const MODE_WORDS = "This depends on the cluster's mode, not on its release or settings.";
+
+/**
+ * The text to copy, in a block of its own. The text wraps after a separator and scrolls sideways when one name is longer
+ * than the block; the block is a keyboard-reachable region, and the copy button has its own column outside the text.
+ */
+function Snippet({ code }: Readonly<{ code: string }>) {
+  return (
+    <div className={classes.snippet}>
+      <pre
+        className={classes.text}
+        role="textbox"
+        aria-readonly="true"
+        aria-multiline="true"
+        tabIndex={0}
+        aria-label="Snippet"
+      >
+        <code>{breakable(code)}</code>
+      </pre>
+      <CopyButton value={code}>
+        {({ copied, copy }) => (
+          <Tooltip label={copied ? 'Copied' : 'Copy'}>
+            <ActionIcon variant="subtle" onClick={copy} aria-label={copied ? 'Copied' : 'Copy'}>
+              {copied ? <IconCheck size="1rem" /> : <IconCopy size="1rem" />}
+            </ActionIcon>
+          </Tooltip>
+        )}
+      </CopyButton>
+    </div>
+  );
 }
 
 /**
@@ -34,7 +63,7 @@ export function RemedyBlock({
   if (!remedy) {
     return (
       <Text size="sm" c="dimmed">
-        Nothing on the broker turns this on.
+        The broker has no setting that turns this on.
       </Text>
     );
   }
@@ -45,18 +74,11 @@ export function RemedyBlock({
       </Text>
     );
   }
+  const text = remedy.cause === 'mode' && remedy.text === '' ? MODE_WORDS : remedy.text;
   return (
-    <Stack gap="xs">
-      <Text size="sm">{remedy.text}</Text>
-      {remedy.snippet ? (
-        <CodeHighlight
-          className={classes.snippet}
-          code={remedy.snippet.trimEnd()}
-          language={languageOf(remedy.mediaType)}
-          copyLabel="Copy"
-          copiedLabel="Copied"
-        />
-      ) : null}
+    <Stack gap="xs" miw={0} maw="100%">
+      {text ? <Text size="sm">{text}</Text> : null}
+      {remedy.snippet ? <Snippet code={remedy.snippet.trimEnd()} /> : null}
       {action}
     </Stack>
   );

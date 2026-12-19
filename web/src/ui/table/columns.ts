@@ -40,8 +40,11 @@ export interface Column<T> {
    * Measurer sizes it with them. Plain-word `status` columns (a type, "yes"/"no") are not badges.
    */
   badge?: boolean;
-  /** Static table only: wrap the value instead of shortening it. */
-  wrap?: boolean;
+  /**
+   * Static table only: wrap the value instead of shortening it. `'separators'` breaks only after a dot, slash, dash, comma,
+   * colon or equals sign, never inside a name, for a key or a class name that must be read whole.
+   */
+  wrap?: boolean | 'separators';
   /** The `sort` query value this column sorts by, if sortable. */
   sortKey?: string;
   description?: string;

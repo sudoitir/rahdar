@@ -25,6 +25,13 @@
   gap: 0.125rem;
 }
 
+/* Room for `--as-lines` lines of the small text, when a tile holds it for a line that arrives later. */
+.lines[style] {
+  min-block-size: calc(
+    var(--as-lines) * var(--mantine-font-size-xs) * var(--mantine-line-height) + (var(--as-lines) - 1) * 0.125rem
+  );
+}
+
 .line {
   margin: 0;
   color: var(--as-text-dimmed);

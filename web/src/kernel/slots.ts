@@ -34,11 +34,13 @@ export type MessageSelection = { kind: 'ids'; ids: string[] } | { kind: 'filter'
 export interface SlotProps {
   /** In the application header, after the product name: status across clusters that needs attention. */
   'shell.header': object;
-  /** In the sidebar, above the open cluster's views: how the operator moves between clusters. */
+  /** In the header's place zone, after the brand: where the operator is and the way to another place. Rahdar's own: a plugin's contribution is refused. */
+  'shell.context': object;
+  /** In the sidebar, above the level's views: a plugin's own panel. Nothing of Rahdar's is contributed here. */
   'shell.navbar': { collapsed: boolean };
   /** The estate's Dashboard, the landing page (ADR-0235). */
   'estate.dashboard': object;
-  /** Above every view of a cluster: what identifies it, and what needs saying about its state. */
+  /** Above every view of a cluster: notices that need a row of their own. Renders nothing when there is nothing to say. Each contribution takes a full row. */
   'cluster.header': { clusterId: string };
   /** Below a passing registration check: what the enabled features added to it, by feature id. */
   'cluster.registration.afterProbe': { contributions: Record<string, unknown> };

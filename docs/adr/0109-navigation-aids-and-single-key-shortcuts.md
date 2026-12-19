@@ -3,7 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-09-24
 - **Deciders**: Artemis Studio maintainers
-- **Amended by**: [ADR-0235](0235-an-estate-level-above-the-clusters-has-its-own-sidebar.md) (the breadcrumb starts at Estate, `g e` opens the estate, Events is `g v`)
+- **Amended by**: [ADR-0235](0235-an-estate-level-above-the-clusters-has-its-own-sidebar.md) (the breadcrumb starts at Estate, `g e` opens the estate, Events is `g v`); [ADR-0270](0270-the-header-carries-the-place-the-sidebar-carries-the-views.md) (item 3: hidden features ranked inline, recents cover the estate)
 
 ## Context
 

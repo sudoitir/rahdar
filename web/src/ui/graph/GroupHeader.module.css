@@ -1,0 +1,174 @@
+/* The header is its own container, so where the counts go depends on the group's width alone, never on what it says. */
+.header {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+/* Narrow (a pair): the title, the counts under it, then the words. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'line'
+    'aggregate'
+    'words';
+  row-gap: 0.125rem;
+  min-inline-size: 0;
+}
+
+/* Wide (a group across the row: a cluster, the quorum, the outside): the counts close the title line, like a stat in a
+   dashboard panel's header. A rack or a pair is narrower and keeps them on a line of their own, so no count is cut. */
+@container (min-width: 30rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'line aggregate'
+      'words words';
+    column-gap: var(--mantine-spacing-md);
+  }
+}
+
+/* The whole first line is the button, so the label is the thing to press; it takes no box of its own. */
+/* The button holds the chevron, the glyph and the label, so its name contains what it shows; the kind sits beside it. */
+.line {
+  grid-area: line;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.toggle {
+  all: unset;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  padding-block: 0.125rem;
+  border-radius: var(--as-radius-control);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--as-row-hover);
+}
+
+.toggle:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.chevron {
+  flex: none;
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+  color: var(--as-text-dimmed);
+  transition: transform var(--as-duration-fast) var(--as-ease);
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.label {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-strong);
+}
+
+/* The kind is one short word, never cut: the label gives way to it. */
+.kind {
+  flex: none;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.aggregate {
+  grid-area: aggregate;
+  align-self: center;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.aggregate > span + span {
+  margin-inline-start: 0.375rem;
+}
+
+.tone {
+  color: var(--as-text);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.tone[data-tone='warn'] {
+  color: var(--as-warning);
+}
+
+.tone[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+.quiet {
+  color: var(--as-text-dimmed);
+}
+
+/* Two lines at most, with room for both always reserved when the group might have words, so they appearing moves nothing. */
+.words {
+  grid-area: words;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--as-text);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+}
+
+/* With no words of its own the group's quiet facts take the same lines, one fact a line, each cut at its end. */
+.words[data-summary] {
+  display: flex;
+  flex-direction: column;
+  color: var(--as-text-dimmed);
+}
+
+.summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.words[data-reserved] {
+  min-block-size: calc(2 * 1lh);
+}
+
+/* A collapsed group, and every pair, keep one line for their words (a collapsed group shows them whole when opened; a
+   pair's are said whole by Needs attention and the panel). Only the operator opens or closes a group, and every pair
+   keeps one, so a refresh still moves nothing. */
+.words[data-lines='1'] {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.words[data-lines='1'][data-reserved] {
+  min-block-size: 1lh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

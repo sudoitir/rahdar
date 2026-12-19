@@ -96,7 +96,7 @@ class RabbitMqTopologyGraphTest {
             assertThat(group.id()).isEqualTo("cluster:nodes");
             assertThat(group.label()).isEqualTo("RabbitMQ cluster prod");
             assertThat(group.tone()).isEqualTo(TopologyTone.OK);
-            assertThat(group.words()).isEqualTo("2 of 2 nodes running");
+            assertThat(group.words()).isNull();
         });
         TopologyNode a = node(graph, "rabbitmq:broker:rabbit@a");
         assertThat(a.state()).isEqualTo("Running");
@@ -170,7 +170,7 @@ class RabbitMqTopologyGraphTest {
         assertThat(a.state()).isEqualTo("Not running");
         assertThat(a.mark()).isEqualTo(TopologyMark.DOWN);
         assertThat(a.tone()).isEqualTo(TopologyTone.DANGER);
-        assertThat(graph.groups().getFirst().words()).isEqualTo("0 of 1 node running");
+        assertThat(graph.groups().getFirst().words()).isEqualTo("rabbit@a: Not running");
         assertThat(graph.strip().answered()).isZero();
     }
 
@@ -426,7 +426,8 @@ class RabbitMqTopologyGraphTest {
                 cluster(), links(TopologyEdgeKind.SHOVEL, odd), none(TopologyEdgeKind.FEDERATION), NOW);
 
         assertThat(graph.edges()).isEmpty();
-        assertThat(graph.notes()).contains("1 link names no readable end, so no edge is drawn.");
+        assertThat(graph.notes())
+                .contains("1 link names no readable end, so it is not listed as a link between nodes.");
         assertThat(JsonMapper.builder().build().writeValueAsString(graph) + graph)
                 .doesNotContain("svcacct")
                 .doesNotContain("sekret");
@@ -447,7 +448,9 @@ class RabbitMqTopologyGraphTest {
                 cluster(), links(TopologyEdgeKind.SHOVEL, within), none(TopologyEdgeKind.FEDERATION), NOW);
 
         assertThat(graph.edges()).isEmpty();
-        assertThat(graph.notes()).contains("1 link joins queues or exchanges of this cluster, so no edge is drawn.");
+        assertThat(graph.notes())
+                .contains(
+                        "1 link joins queues or exchanges of this cluster, so it is not listed as a link between nodes.");
     }
 
     @Test
@@ -577,6 +580,64 @@ class RabbitMqTopologyGraphTest {
         assertThat(alarm.signature()).isNotEqualTo(ok.signature());
     }
 
+    @Test
+    void nodesOnDifferentVersionsMakeTheClusterWarnAndTheNoteNamesTheVersionsAndCounts() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.0.9", true, false, "", none),
+                node("rabbit@b", "4.1.0", true, false, "", none),
+                node("rabbit@c", "4.1.0", true, false, "", none)));
+
+        assertThat(graph.notes())
+                .containsExactly("Mixed versions: 4.0.9 on 1 node, 4.1.0 on 2 nodes. An upgrade may be in progress.");
+        assertThat(graph.groups()).singleElement().satisfies(group -> {
+            assertThat(group.words()).isEqualTo("Mixed versions: 4.0.9 and 4.1.0");
+            assertThat(group.tone()).isEqualTo(TopologyTone.WARN);
+        });
+    }
+
+    @Test
+    void threeVersionsAreListedInNaturalOrder() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.10.0", true, false, "", none),
+                node("rabbit@b", "4.9.0", true, false, "", none),
+                node("rabbit@c", "4.1.0", true, false, "", none)));
+
+        assertThat(graph.groups().getFirst().words()).endsWith("Mixed versions: 4.1.0, 4.9.0 and 4.10.0");
+    }
+
+    @Test
+    void equalVersionsAndANodeWithoutOneAddNoNote() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.4.0", true, false, "", none), node("rabbit@b", null, true, false, "", none)));
+
+        assertThat(graph.notes()).isEmpty();
+        assertThat(graph.groups().getFirst().words()).isNull();
+        assertThat(graph.groups().getFirst().tone()).isEqualTo(TopologyTone.OK);
+    }
+
+    @Test
+    void aNodeThatIsDownDoesNotCountItsVersion() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.0.9", true, false, "", none), node("rabbit@b", "4.1.0", false, false, "", none)));
+
+        assertThat(graph.notes()).noneMatch(note -> note.contains("Mixed versions"));
+        assertThat(graph.groups().getFirst().words()).isEqualTo("rabbit@b: Not running");
+    }
+
+    @Test
+    void aClusterAlreadyInDangerKeepsDangerWhenItsVersionsDiffer() {
+        Attributes none = Attributes.empty();
+        TopologyGraphView graph = build(List.of(
+                node("rabbit@a", "4.0.9", true, true, "", none), node("rabbit@b", "4.1.0", true, false, "", none)));
+
+        assertThat(graph.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
+        assertThat(graph.groups().getFirst().words()).contains("Mixed versions: 4.0.9 and 4.1.0");
+    }
+
     // ---- fixtures --------------------------------------------------------------------------------------------------
 
     private static TopologyGraphView build(List<NodeDescription> nodes) {
@@ -634,6 +695,11 @@ class RabbitMqTopologyGraphTest {
 
     private static NodeDescription node(
             String name, boolean running, boolean memoryAlarm, String split, Attributes load) {
+        return node(name, "4.4.0", running, memoryAlarm, split, load);
+    }
+
+    private static NodeDescription node(
+            String name, String version, boolean running, boolean memoryAlarm, String split, Attributes load) {
         return new NodeDescription(
                 NodeId.of(name),
                 name,
@@ -643,7 +709,7 @@ class RabbitMqTopologyGraphTest {
                         Endpoint.of(Plane.DATA, "amqp", "host:5672"),
                         Endpoint.of(Plane.DATA, "amqps", "host:5671"),
                         Endpoint.of(Plane.MANAGEMENT, "http", "http://host:15672")),
-                Optional.of("4.4.0"),
+                Optional.ofNullable(version),
                 List.of(
                         new Condition(
                                 ConditionTypes.FULL,

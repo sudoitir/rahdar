@@ -17,12 +17,24 @@ export function passkeysSupported(): boolean {
 /** Said where a passkey cannot be used, so the reason and the alternative are one sentence. */
 export const PASSKEYS_UNSUPPORTED = 'This browser cannot use passkeys. Update it, or use another browser.';
 
-/** Why passkeys cannot be used here, or null. Until the server has said (`undefined`), unknown is not unavailable. */
+/** What a person is told when the installation has not set passkeys up: what it means for them, and who can change it. */
+export const PASSKEYS_NOT_SET_UP = 'Passkeys are not set up on this installation.';
+
+/**
+ * Why passkeys cannot be used here, or null. Until the server has said (`undefined`), unknown is not unavailable.
+ * The server's own reason names the setting to change, which only an administrator can act on: `administrator` adds
+ * it, and everyone else is told what it means for them.
+ */
 export function passkeyUnavailableReason(
   webauthn: { available: boolean; reason?: string | null } | undefined,
+  administrator = false,
 ): string | null {
   if (!passkeysSupported()) return PASSKEYS_UNSUPPORTED;
-  if (webauthn && !webauthn.available) return webauthn.reason ?? 'Passkeys are not available on this installation.';
+  if (webauthn && !webauthn.available) {
+    return administrator && webauthn.reason
+      ? `${PASSKEYS_NOT_SET_UP} ${webauthn.reason}`
+      : `${PASSKEYS_NOT_SET_UP} Ask an administrator.`;
+  }
   return null;
 }
 

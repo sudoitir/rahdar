@@ -28,6 +28,32 @@ export function validateAclSearch(raw: Record<string, unknown>): AclSearch {
   return out;
 }
 
+export interface QuotasSearch {
+  type?: string;
+  name?: string;
+}
+
+/** The quotas address's filter: the kind of entity and a name to match. */
+export function validateQuotasSearch(raw: Record<string, unknown>): QuotasSearch {
+  const out: QuotasSearch = {};
+  if (raw.type === 'user' || raw.type === 'client-id' || raw.type === 'ip') out.type = raw.type;
+  if (typeof raw.name === 'string' && raw.name) out.name = raw.name;
+  return out;
+}
+
+export interface ConnectSearch {
+  state?: string;
+  q?: string;
+}
+
+/** The connectors address's filter: a state and a name to match. */
+export function validateConnectSearch(raw: Record<string, unknown>): ConnectSearch {
+  const out: ConnectSearch = {};
+  if (typeof raw.state === 'string' && raw.state) out.state = raw.state.toUpperCase();
+  if (typeof raw.q === 'string' && raw.q) out.q = raw.q;
+  return out;
+}
+
 export interface ReplicationSearch {
   topic?: string;
 }

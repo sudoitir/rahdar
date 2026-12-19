@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.Topolog
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdgeKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyFact;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyFactKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyGroup;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyGroupKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMark;
@@ -49,6 +50,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.Topolog
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyMeasureKey;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyNodeKind;
+import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyPriority;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyStripItem;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyTone;
 import java.time.Instant;
@@ -578,6 +580,31 @@ class KafkaTopologyGraphTest {
                             assertThat(f.hint()).isEqualTo("Kafka's administration API does not report them");
                         }));
         assertThat(graph.columns()).anyMatch(c -> c.key().equals("resources"));
+    }
+
+    @Test
+    void everyBrokerSaysKafkaReportsOneVersionForTheClusterAndNoNoteClaimsEitherWay() {
+        describe(kraft("1", true, "4.0.0"), kraft("2", false, "4.0.0"));
+
+        TopologyGraphView graph = read(NAMES);
+
+        assertThat(graph.nodes())
+                .filteredOn(n -> n.kind() != TopologyNodeKind.CONTROLLER)
+                .isNotEmpty()
+                .allSatisfy(node -> assertThat(node.facts())
+                        .filteredOn(f -> f.key().equals("version"))
+                        .singleElement()
+                        .satisfies(f -> {
+                            assertThat(f.label()).isEqualTo("Version");
+                            assertThat(f.kind()).isEqualTo(TopologyFactKind.STATUS);
+                            assertThat(f.value()).isNull();
+                            assertThat(f.hint()).isEqualTo("Kafka reports one version for the cluster, not per broker");
+                        }));
+        assertThat(graph.columns())
+                .filteredOn(c -> c.key().equals("version"))
+                .singleElement()
+                .satisfies(c -> assertThat(c.priority()).isEqualTo(TopologyPriority.NORMAL));
+        assertThat(graph.notes()).noneMatch(note -> note.contains("ersion"));
     }
 
     @Test

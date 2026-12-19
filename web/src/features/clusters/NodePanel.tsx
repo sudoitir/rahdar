@@ -1,39 +1,90 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button, Text } from '@mantine/core';
 
+import { useSlot } from '../../kernel/slots.ts';
+import { Ago } from '../../kernel/time/Ago.tsx';
+import { useServerNow } from '../../kernel/time/time.ts';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { LinkEntry } from '../../ui/graph/LinkEntry.tsx';
+import { LoadBar } from '../../ui/graph/LoadBar.tsx';
+import { StateGlyph } from '../../ui/graph/StateGlyph.tsx';
+import { stateKindOf } from '../../ui/graph/state.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
-import type { GraphNode, TopologyGraph } from './api.ts';
-import {
-  clusterTarget,
-  edgeSentence,
-  factWords,
-  isOwnFact,
-  otherGroups,
-  placingGroup,
-  toneBadge,
-} from './graphFacts.ts';
-import { MeasureRow } from './Measures.tsx';
-import canvas from './TopologyCanvas.module.css';
+import type { GraphFact, GraphNode, TopologyGraph } from './api.ts';
+import { clusterTarget, factWords, isOwnFact, otherGroups, placingGroup, toneBadge } from './graphFacts.ts';
 import classes from './Topology.module.css';
 
-function items(graph: TopologyGraph, node: GraphNode): DescriptionItem[] {
+/** A Kafka broker is named by its number: the panel says what it is. */
+export function panelTitle(graph: TopologyGraph, node: GraphNode): string {
+  if (graph.system === 'kafka' && /^\d+$/.test(node.name)) {
+    return (node.kind === 'controller' ? 'Controller ' : 'Broker ') + node.name;
+  }
+  return node.name;
+}
+
+/** What a fact says: an address or an id in monospace that wraps anywhere, a time as how long ago with the exact time on hover. */
+function factValue(fact: GraphFact, now: number): ReactNode {
+  if (fact.kind === 'time') {
+    const at = typeof fact.sort === 'number' ? fact.sort : Date.parse(fact.value ?? '');
+    return Number.isFinite(at) ? <Ago at={new Date(at).toISOString()} now={now} /> : factWords(fact);
+  }
+  if (fact.kind === 'code' || fact.kind === 'identifier')
+    return <span className={classes.mono}>{factWords(fact)}</span>;
+  return factWords(fact);
+}
+
+/** An address or an id: read last, after what the node is and how it is doing. */
+const isAddress = (f: GraphFact) => f.kind === 'code' || f.kind === 'identifier';
+
+function items(graph: TopologyGraph, node: GraphNode, now: number): DescriptionItem[] {
   const groups = [placingGroup(graph, node)?.label, ...otherGroups(graph, node)].filter((g): g is string => Boolean(g));
+  const facts = node.facts.filter((f) => !isOwnFact(f));
+  const item = (f: GraphFact) => ({
+    term: f.label,
+    value: factValue(f, now),
+    hint: f.hint && f.hint !== factWords(f) ? f.hint : undefined,
+  });
   return [
     { term: 'Role', value: node.role },
     ...(groups.length > 0 ? [{ term: 'Group', value: groups.join(', ') }] : []),
-    ...node.facts
-      .filter((f) => !isOwnFact(f))
-      .map((f) => ({
-        term: f.label,
-        value: factWords(f),
-        hint: f.hint && f.hint !== factWords(f) ? f.hint : undefined,
-      })),
+    ...facts.filter((f) => !isAddress(f)).map(item),
+    ...facts.filter(isAddress).map(item),
   ];
+}
+
+/**
+ * The load figures as the panel states them: each reported one as a bar, and the ones not reported for the same reason
+ * as one line ("Memory, Disk used and Connections: not reported. Standby: not serving"), not one line each.
+ */
+function LoadFigures({ measures }: Readonly<{ measures: GraphNode['measures'] }>) {
+  const unreported = new Map<string, string[]>();
+  for (const m of measures) {
+    if (m.value != null) continue;
+    const reason = m.reason ?? '';
+    unreported.set(reason, [...(unreported.get(reason) ?? []), m.label]);
+  }
+  const joined = (labels: string[]) =>
+    labels.length === 1 ? labels[0] : labels.slice(0, -1).join(', ') + ' and ' + labels.at(-1);
+  return (
+    <div className={classes.measures}>
+      {measures
+        .filter((m) => m.value != null || (unreported.get(m.reason ?? '')?.length ?? 0) < 2)
+        .map((m) => (
+          <LoadBar key={m.key} measure={m} />
+        ))}
+      {[...unreported]
+        .filter(([, labels]) => labels.length > 1)
+        .map(([reason, labels]) => (
+          <Text key={reason} size="sm" c="dimmed">
+            {joined(labels)}: not reported{reason ? '. ' + reason : ''}
+          </Text>
+        ))}
+    </div>
+  );
 }
 
 /** What the side panel says before a node is chosen: how to choose one, so the canvas never changes width. */
@@ -41,8 +92,8 @@ export function NodePanelPlaceholder() {
   return (
     <Section title="Node details" variant="card">
       <Text size="sm" c="dimmed">
-        Choose a node, in the graph or in the table, to read its state, every load figure with its limit, its facts and
-        where to go next.
+        Choose a node, in the diagram or in the table, to read its state, every load figure with its limit, its facts
+        and where to go next.
       </Text>
     </Section>
   );
@@ -88,7 +139,11 @@ export function NodePanel({
   onClose: () => void;
 }>) {
   const section = useRef<HTMLElement>(null);
-  // The lines that join this node to others, in full words: the diagram's chips are short.
+  // What the enabled features mark on a node, such as a firing alert, beside its state: read first, with the load.
+  const marks = useSlot('topology.node.marks');
+  // Every link of this node, in full words: the diagram lists only the ones in trouble.
+  const now = useServerNow(30_000);
+  const nameOf = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
   const lines = graph.edges.filter((e) => e.from === node.id || e.to === node.id);
   useEffect(() => {
     if (focusOnOpen) section.current?.focus({ preventScroll: true });
@@ -108,12 +163,16 @@ export function NodePanel({
     <Section
       ref={section}
       tabIndex={-1}
-      title={node.name}
+      title={panelTitle(graph, node)}
       variant="card"
+      actionsBeside
       description={
-        <span className={canvas.panelState}>
-          <span className={canvas.mark} data-kind={node.mark ?? 'none'} aria-hidden="true" />
+        <span className={classes.panelState}>
+          <StateGlyph kind={stateKindOf(node)} />
           <StatusBadge tone={toneBadge(node.tone)}>{node.state}</StatusBadge>
+          {marks.map(({ id, Component }) => (
+            <Component key={id} clusterId={clusterId} nodeIds={node.endpointIds} />
+          ))}
         </span>
       }
       actions={
@@ -123,21 +182,27 @@ export function NodePanel({
       }
     >
       {node.reason ? <Text size="sm">{node.reason}</Text> : null}
-      <DescriptionList items={items(graph, node)} label="Node facts" />
       {node.measures.length > 0 ? (
         <Section title="Load" headingLevel={3}>
-          <div className={classes.measures}>
-            {node.measures.map((m) => (
-              <MeasureRow key={m.key} measure={m} full />
-            ))}
-          </div>
+          <LoadFigures measures={node.measures} />
         </Section>
       ) : null}
+      <DescriptionList items={items(graph, node, now)} label="Node facts" stacked />
       {lines.length > 0 ? (
-        <Section title="Lines" headingLevel={3}>
+        <Section title="Links" headingLevel={3}>
           <ul className={classes.links}>
             {lines.map((line) => (
-              <li key={line.id}>{edgeSentence(graph, line)}</li>
+              <li key={line.id}>
+                <LinkEntry
+                  tone={line.tone}
+                  directed={line.directed}
+                  count={line.count}
+                  words={line.words}
+                  broken={line.broken}
+                  from={nameOf(line.from)}
+                  to={nameOf(line.to)}
+                />
+              </li>
             ))}
           </ul>
         </Section>

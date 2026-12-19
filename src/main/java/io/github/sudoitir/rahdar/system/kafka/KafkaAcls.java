@@ -37,6 +37,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaAcls {
 
+    /**
+     * What a cluster that lost its authorizer after the ledger last read it says. The ledger hides ACLs on a cluster
+     * with none (capability {@code kafka.authorizer}), so this is only the answer to a call that raced it.
+     */
     static final String NO_AUTHORIZER =
             "The cluster has no authorizer configured, so it enforces no ACLs and none can be added.";
 
@@ -59,7 +63,7 @@ public class KafkaAcls {
     private final ClusterAccessGuard access;
 
     public AclPage list(UUID clusterId, String principal, String resource, String cursor, Integer limit) {
-        access.requireCluster(clusterId, ResourcePermissions.ACCESS_RULE_READ);
+        access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_READ);
         Map<String, String> selector = new LinkedHashMap<>();
         if (principal != null && !principal.isBlank()) {
             selector.put(PRINCIPAL, principal);
@@ -76,13 +80,11 @@ public class KafkaAcls {
         try {
             ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
             return new AclPage(
-                    true,
-                    null,
                     page.items().stream().map(KafkaAcls::acl).toList(),
                     page.continueToken().orElse(null));
         } catch (RuntimeException e) {
             if (noAuthorizer(e)) {
-                return new AclPage(false, NO_AUTHORIZER, List.of(), null);
+                throw new ConflictException(KafkaProblems.ACLS_UNAVAILABLE, NO_AUTHORIZER);
             }
             throw e;
         }
@@ -140,7 +142,7 @@ public class KafkaAcls {
     }
 
     public AclPreview preview(UUID clusterId, AclChangeRequest request) {
-        access.requireCluster(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
+        access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_WRITE);
         List<Acl> add = normalised(request.add());
         List<Acl> remove = normalised(request.remove());
         Held held = held(clusterId, concat(add, remove));
@@ -232,6 +234,9 @@ public class KafkaAcls {
             for (String principal : principals(change, work.before(), work.after())) {
                 if (work.seen().add(principal + "|" + type + "|" + name)) {
                     accessOf(principal, type, name, work);
+                    if (work.before().contains(change) && !work.after().contains(change)) {
+                        work.notes().addAll(KafkaAclAccess.explainRemoval(change, work.after(), principal, type, name));
+                    }
                 }
             }
         }

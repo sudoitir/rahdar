@@ -32,7 +32,7 @@ export const hero = {
   caption: 'Made-up names. Real behaviour.',
   captionFull: 'The clusters, names and numbers in this story are made up. The behaviour is not.',
   support: [
-    'Apache Kafka® 2.8+',
+    'Apache Kafka® 2.1+',
     'RabbitMQ 3.13+',
     'Apache ActiveMQ® Classic 5.18+',
     'Apache ActiveMQ® Artemis 2.33.0+',
@@ -212,7 +212,7 @@ export const systems = {
   items: [
     {
       name: 'Apache Kafka®',
-      version: '2.8 and later, KRaft and ZooKeeper mode',
+      version: '2.1 and later, KRaft and ZooKeeper mode',
       body: 'Groups and lag per partition, offset reset with a preview, topic configuration with the source of each value, ACLs, transactions, brokers by rack.',
       links: [{ text: 'Kafka guide', href: '/guide/kafka' }, { text: 'Supported versions', href: '/guide/supported-versions' }],
     },

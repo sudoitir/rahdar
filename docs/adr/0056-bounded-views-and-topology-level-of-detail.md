@@ -1,6 +1,6 @@
 # ADR-0056: Every view is bounded, and the topology canvas degrades by level of detail
 
-- **Status**: accepted
+- **Status**: accepted; superseded for the topology diagram by [ADR-0268](0268-topology-is-grouped-tiles-in-document-flow.md)
 - **Date**: 2026-09-06
 - **Deciders**: maintainers
 

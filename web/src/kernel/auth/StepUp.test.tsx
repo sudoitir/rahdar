@@ -85,6 +85,7 @@ describe('StepUp', () => {
 
     await user.type(await screen.findByLabelText('Code from your authenticator app'), '000000{Enter}');
 
+    // A refused code is said under its field, in words, and the step-up stays where it is.
     expect(await screen.findByText(/That code was not accepted/)).toBeInTheDocument();
     expect(window.location.assign).not.toHaveBeenCalled();
   });

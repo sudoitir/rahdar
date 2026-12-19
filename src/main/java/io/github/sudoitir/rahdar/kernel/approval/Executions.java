@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
@@ -372,7 +373,8 @@ class Executions {
         });
     }
 
-    private void refuse(HeldRow row, String why) {
+    private void refuse(HeldRow row, String reason) {
+        String why = SecretRedactor.redact(reason);
         ScopedValue.where(AuditScope.PARENT, row.requestAuditId())
                 .run(() -> audit.refused(
                         Actor.ofSystem(),
@@ -386,7 +388,8 @@ class Executions {
         finish(row, HeldState.REFUSED, why);
     }
 
-    private void finish(HeldRow row, HeldState to, String detail) {
+    private void finish(HeldRow row, HeldState to, String text) {
+        String detail = SecretRedactor.redact(text);
         tx.executeWithoutResult(status -> store.end(row.id(), List.of(HeldState.EXECUTING), to, detail)
                 .ifPresent(ended -> {
                     store.event(ended.id(), kindOf(to), null, null, detail);

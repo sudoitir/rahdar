@@ -1,4 +1,5 @@
 import { Text } from '@mantine/core';
+import { changesWords } from '../featureEffects.ts';
 
 import { Section } from '../../../ui/Section.tsx';
 import { RemedyBlock } from '../../../ui/RemedyBlock.tsx';
@@ -15,7 +16,7 @@ function Row({ entry, explain }: Readonly<{ entry: FeatureEntryView; explain: Gr
       <div className={classes.row}>
         <span className={classes.label}>
           {entry.label}
-          {entry.access === 'WRITE' ? <span className={classes.changes}> · changes the broker</span> : null}
+          {entry.access === 'WRITE' ? <span className={classes.changes}> · {changesWords(entry.id)}</span> : null}
         </span>
         <span className={classes.status} data-tone={stateWord(entry).tone}>
           {stateWord(entry).text}

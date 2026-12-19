@@ -1,0 +1,42 @@
+.glyph {
+  flex: none;
+  inline-size: var(--as-icon-md);
+  block-size: var(--as-icon-md);
+  color: var(--as-text);
+}
+
+.glyph[data-scale='sm'] {
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+}
+
+.glyph[data-scale='lg'] {
+  inline-size: var(--as-icon-lg);
+  block-size: var(--as-icon-lg);
+}
+
+.fill {
+  fill: currentcolor;
+}
+
+.line {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+/* Colour is redundant emphasis, only for a fault; the shape and the words say it first. */
+.glyph[data-kind='standby'],
+.glyph[data-kind='unmanaged'],
+.glyph[data-kind='unknown'] {
+  color: var(--as-text-dimmed);
+}
+
+.glyph[data-kind='behind'] {
+  color: var(--as-warning);
+}
+
+.glyph[data-kind='down'],
+.glyph[data-kind='split'] {
+  color: var(--as-danger);
+}

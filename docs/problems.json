@@ -217,11 +217,41 @@
     "statuses" : [ 409 ],
     "title" : "Refused"
   }, {
+    "description" : "The Connect cluster is rebalancing, so it refused the request. Nothing was changed; retry in a moment.",
+    "module" : "system.kafka",
+    "slug" : "connect-rebalancing",
+    "statuses" : [ 409 ],
+    "title" : "Kafka Connect is rebalancing"
+  }, {
+    "description" : "The Kafka Connect endpoint registered for the cluster did not answer in time. Check that it is running, and the endpoint and its credential in the cluster's connection settings.",
+    "module" : "system.kafka",
+    "slug" : "connect-unreachable",
+    "statuses" : [ 503 ],
+    "title" : "Kafka Connect is unreachable"
+  }, {
     "description" : "The connection check against the brokers failed. The detail says why and what to do next.",
     "module" : "platform.clusters",
     "slug" : "connection-check-failed",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "Kafka Connect already has a connector of that name, so it was not created. Change the existing one instead.",
+    "module" : "system.kafka",
+    "slug" : "connector-exists",
+    "statuses" : [ 409 ],
+    "title" : "The connector already exists"
+  }, {
+    "description" : "The request to Kafka Connect timed out or failed after it was sent, so the change may or may not have happened. Read the connector again to see what is there before repeating it.",
+    "module" : "system.kafka",
+    "slug" : "connector-in-doubt",
+    "statuses" : [ 502 ],
+    "title" : "The connector change is in doubt"
+  }, {
+    "description" : "Kafka Connect has no connector of that name. It may have been deleted since the page was read.",
+    "module" : "system.kafka",
+    "slug" : "connector-not-found",
+    "statuses" : [ 404 ],
+    "title" : "The connector does not exist"
   }, {
     "description" : "The change conflicts with something that already exists. Look the existing item up, or choose another name.",
     "module" : "kernel.core",
@@ -445,6 +475,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "The connector plugin refused the settings, so nothing was applied. The detail names the setting and why.",
+    "module" : "system.kafka",
+    "slug" : "invalid-connector-config",
+    "statuses" : [ 422 ],
+    "title" : "The connector settings are not valid"
+  }, {
     "description" : "The username or password is wrong, or the account is disabled. The answer does not say which. Check them or ask an administrator.",
     "module" : "kernel.security",
     "slug" : "invalid-credentials",
@@ -462,6 +498,12 @@
     "slug" : "invalid-idempotency-key",
     "statuses" : [ 400 ],
     "title" : "Invalid Idempotency-Key"
+  }, {
+    "description" : "The broker refused the client-quota change, so nothing was applied. The detail names the limit and why.",
+    "module" : "system.kafka",
+    "slug" : "invalid-quota",
+    "statuses" : [ 422 ],
+    "title" : "The quota change is not valid"
   }, {
     "description" : "The record to produce does not fit the topic or its encoding. The field property names the part to fix; the content is never echoed.",
     "module" : "feature.messages",
@@ -805,6 +847,12 @@
     "statuses" : [ 400 ],
     "title" : "The query is too short"
   }, {
+    "description" : "The cluster does not serve the client-quota APIs, or the account may not use them. The detail gives the reason.",
+    "module" : "system.kafka",
+    "slug" : "quotas-unavailable",
+    "statuses" : [ 409 ],
+    "title" : "Client quotas are unavailable"
+  }, {
     "description" : "The time range in the request is not one the estate offers. The detail lists the ranges it does; use one of them.",
     "module" : "feature.estate",
     "slug" : "range-unknown",
@@ -942,6 +990,12 @@
     "slug" : "stale-revision",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "The estate stream carries only the topics that active plugins declare, and none of the topics asked for is one. The detail lists what was asked. Ask for a topic your plugin declares, or open a cluster's own stream for the built-in topics.",
+    "module" : "kernel.stream",
+    "slug" : "stream-topics-unknown",
+    "statuses" : [ 400 ],
+    "title" : "No topic this stream can carry"
   }, {
     "description" : "A node the plan targets is no longer live. The cluster moved since the preview; preview again.",
     "module" : "feature.brokerconfig",

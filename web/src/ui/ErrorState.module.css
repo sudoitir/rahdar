@@ -60,3 +60,25 @@
   align-items: center;
   gap: var(--mantine-spacing-xs);
 }
+
+/* The diagnostic text, one disclosure away: the cause and next step are what the operator reads first. */
+.details {
+  max-inline-size: 100%;
+}
+
+.summary {
+  cursor: pointer;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--as-text-dimmed);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.summary:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.details pre {
+  margin-block: var(--mantine-spacing-xs) 0;
+  white-space: pre-wrap;
+}

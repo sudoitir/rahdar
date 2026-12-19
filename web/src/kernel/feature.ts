@@ -86,7 +86,7 @@ export interface NavContribution {
   /**
    * The cluster feature the view needs (`FEATURE.kafkaSchemas`, ADR-0258). The navigation, the command palette and the
    * `g` letter offer the view only on a cluster whose ledger says it can do the feature, and the view's address
-   * answers with "Not available on this cluster" on one that cannot. Without it the view applies to every cluster.
+   * answers with "Not on this cluster" on one that cannot. Without it the view applies to every cluster.
    */
   feature?: string;
   /**
@@ -172,6 +172,13 @@ export interface RahdarFeature {
    * the topics of every enabled feature.
    */
   streamTopics?: Record<string, TopicHandler>;
+  /**
+   * A handler per stream topic, for pages outside any cluster. Frames come from every cluster the viewer may see;
+   * `clusterId` names each one's, and `data` is the payload as a cluster stream's handler gets it. Only topics the
+   * plugin's backend declares are carried. There is no replay: after a gap the stream invalidates every query whose
+   * key starts with the plugin's id, so an estate query key starts with it.
+   */
+  estateStreamTopics?: Record<string, TopicHandler>;
 }
 
 export function defineFeature<T extends RahdarFeature>(feature: T): T {

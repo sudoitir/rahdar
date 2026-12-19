@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityAssessment;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityStatus;
@@ -42,6 +43,16 @@ class FeatureFactsReader {
     private final SystemRegistration systemRegistration;
     private final CapabilityAssessments assessments;
     private final TopologyDiscovery topology;
+
+    /**
+     * Has the cluster's connection read its brokers again. Only Kafka's connection keeps what its brokers first
+     * answered (ADR-0267); the other systems read on every call.
+     */
+    void rereadBrokers(UUID clusterId) {
+        if (ClusterFeatureIds.KAFKA.equals(kinds.systemId(clusterId))) {
+            systemRegistration.rereadBrokers(clusterId);
+        }
+    }
 
     /** Asks the broker. Never throws for a broker that does not answer. */
     Read live(UUID clusterId) {
@@ -96,7 +107,8 @@ class FeatureFactsReader {
                 Set.of(),
                 kinds.extensionsOfSystem(systemId),
                 capabilities,
-                nodes);
+                nodes,
+                kinds::systemNameOf);
     }
 
     /** The kinds stored with the cluster; none when they cannot be read, which leaves what needs them unknown. */
@@ -128,7 +140,8 @@ class FeatureFactsReader {
                 verbs,
                 kinds.extensionsOf(clusterId),
                 capabilities,
-                nodes(clusterId));
+                nodes(clusterId),
+                kinds::systemNameOf);
     }
 
     private List<NodeFact> nodes(UUID clusterId) {
@@ -151,13 +164,23 @@ class FeatureFactsReader {
         Remedy remedy = null;
         if (f.remedy() != null) {
             remedy = new Remedy(
-                    remedyKind(f.capability()),
+                    remedyKind(f.capability(), f.cause()),
                     f.remedy().text(),
                     f.remedy().snippet(),
                     f.remedy().mediaType(),
-                    null);
+                    null,
+                    f.cause());
         } else if (f.snippet() != null && state != FeatureState.AVAILABLE) {
-            remedy = new Remedy(remedyKind(f.capability()), f.reason(), f.snippet(), mediaType(f.snippet()), null);
+            remedy = new Remedy(
+                    remedyKind(f.capability(), f.cause()),
+                    f.reason(),
+                    f.snippet(),
+                    mediaType(f.snippet()),
+                    null,
+                    f.cause());
+        } else if (f.cause() != null && state == FeatureState.UNAVAILABLE) {
+            // A cause with no remedy text still says what kind of gap it is.
+            remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null, f.cause());
         }
         return new CapabilityFact(state, f.reason(), remedy);
     }
@@ -191,6 +214,26 @@ class FeatureFactsReader {
 
     /** What kind of change closes a gap: the account's rights, a plugin on the broker, or a setting. */
     static RemedyKind remedyKind(String capability) {
+        return remedyKind(capability, null);
+    }
+
+    /** As {@link #remedyKind(String)}, but the driver's own word for the cause wins when it gave one. */
+    static RemedyKind remedyKind(String capability, String cause) {
+        if (cause != null) {
+            switch (cause) {
+                case "version" -> {
+                    return RemedyKind.VERSION;
+                }
+                case "mode", "configuration" -> {
+                    // A mode is not a kind of its own: the stored ledger is read by the previous release during a
+                    // rolling upgrade, which knows no other kinds. The cause travels beside the kind.
+                    return RemedyKind.CONFIGURATION;
+                }
+                default -> {
+                    // An unknown word falls through to the capability's own kind.
+                }
+            }
+        }
         if (FeatureLedger.MANAGEMENT_WRITE.equals(capability)) {
             return RemedyKind.CREDENTIALS;
         }

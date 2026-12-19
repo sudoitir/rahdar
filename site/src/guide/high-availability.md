@@ -124,20 +124,20 @@ Any HTTP load balancer works if it:
 
 Everything above is about Rahdar's own replicas. For the brokers Rahdar manages, **Topology** shows the
 high availability of each pair, with every state in words and colour only as emphasis. A pair shares one
-NodeID: its serving node sits above the axis and its backup below it.
+NodeID. The page draws it as one group named for its primary ("alpha pair"), with the two nodes in a fixed order and the replication state written between them.
 
 | The page says | Means |
 | --- | --- |
-| Live, serving | The node answers and reports itself active |
-| Backup, replicating, in sync | The backup is following its primary |
-| Backup, not caught up | Replication is behind; a failover now could lose messages |
+| Serving | The node answers and reports itself active |
+| Replicating, in sync | The backup is following its primary |
+| Not caught up | Replication is behind; a failover now could lose messages |
 | Standby | Passive, with no replication state reported |
-| Split brain | Two nodes in one pair are serving. This is critical: both draw a square mark and the pair's axis turns red |
+| Split brain | Two nodes in one pair are serving. This is critical: both tiles carry the split mark and the group's header turns to danger |
 | Stopped | The broker is not started |
 | Unreachable | Rahdar could not reach it; the error is shown beside the word |
 | Not polled | The node was found but has no management URL. Choose it and use **Add a management URL** |
 
 Choose a node to see its role, its pair, its version (with a note when the release is outside what Rahdar
 supports or has tested), its NodeID, its URLs, when it last answered and how Rahdar found it. **Show as**
-switches the graph for a table with the same facts. Above 24 pairs the graph draws one box per pair, in a
-grid eight wide, and says so; the table always lists every node.
+switches the diagram for a table with the same facts. Above 24 nodes the tiles are reduced and the page says so,
+and healthy pairs start collapsed; the table always lists every node.

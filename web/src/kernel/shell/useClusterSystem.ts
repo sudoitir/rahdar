@@ -1,9 +1,47 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { requestAll } from '../api/paging.ts';
 import { clusterKey, request } from '../api/request.ts';
 import type { components } from '../api/schema.d.ts';
 
 type ClusterDetail = components['schemas']['ClusterDetail'];
+type ClusterSummary = components['schemas']['ClusterSummary'];
+type ClusterFeatures = components['schemas']['ClusterFeaturesView'];
+
+/** The key the clusters list is kept under, which the header's switcher keeps fresh. */
+const CLUSTER_LIST_KEY = ['clusters'] as const;
+
+/**
+ * One cluster as the clusters list has it, read from the list already in the cache and never fetched for itself: what
+ * the shell still knows of a cluster whose own read failed (its name, and which features it has).
+ */
+export function useClusterSummary(clusterId: string | undefined): ClusterSummary | undefined {
+  return useQuery({
+    queryKey: CLUSTER_LIST_KEY,
+    queryFn: () => requestAll<ClusterSummary>('/clusters'),
+    enabled: false,
+    select: (list: ClusterSummary[]) => list.find((cluster) => cluster.id === clusterId),
+  }).data;
+}
+
+/** The ledger the list's feature states make: enough to list a cluster's views when its own read failed. */
+export function ledgerOfSummary(summary: ClusterSummary): ClusterFeatures {
+  return {
+    revision: 0,
+    stale: true,
+    pending: false,
+    redacted: true,
+    entries: Object.entries(summary.features).map(([id, state]) => ({
+      id,
+      state,
+      label: id,
+      group: '',
+      access: 'READ' as const,
+      reason: '',
+      nodes: [],
+    })),
+  };
+}
 
 /**
  * What the cluster says about its broker system: the system itself, the kinds it offers, each with the verbs
@@ -13,13 +51,17 @@ type ClusterDetail = components['schemas']['ClusterDetail'];
 export function useClusterKinds(
   clusterId: string | undefined,
 ): Pick<ClusterDetail, 'system' | 'kinds' | 'features'> | undefined {
-  const { data } = useQuery({
+  return useClusterKindsQuery(clusterId).data;
+}
+
+/** The same read with its status, for a screen that must tell a cluster still loading from one that failed to. */
+export function useClusterKindsQuery(clusterId: string | undefined) {
+  return useQuery({
     queryKey: clusterKey(clusterId ?? ''),
     queryFn: () => request<ClusterDetail>(`/clusters/${clusterId}`),
     enabled: Boolean(clusterId),
     select: ({ system, kinds, features }) => ({ system, kinds, features }),
   });
-  return data;
 }
 
 /** The id of the system the cluster runs (`artemis`), which decides whether a system-only view is offered. */

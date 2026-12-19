@@ -15,8 +15,10 @@ import {
   KAFKA_TROUBLE,
   NOTHING_ANSWERED,
   RABBIT_ALARM,
+  KAFKA_100,
   RABBIT_SPLIT,
   graph,
+  kafkaCluster,
 } from '../../test/topologyGraphs.ts';
 import type { TopologyGraph } from './api.ts';
 
@@ -47,9 +49,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   },
 }));
 
-// jsdom has no SVG text metrics, which React Flow reads to put an edge's words on a background.
-Object.defineProperty(SVGElement.prototype, 'getBBox', { value: () => ({ x: 0, y: 0, width: 10, height: 10 }) });
-
 const React = await import('react');
 const { TopologyView } = await import('./TopologyView.tsx');
 
@@ -78,12 +77,12 @@ beforeEach(() => {
 });
 
 describe('TopologyView', () => {
-  it('is one h1, a Graph and Table choice, a health strip, the boxes and what needs attention', async () => {
+  it('is one h1, a Graph and Table choice, a health strip, the tiles and what needs attention', async () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^alpha\s*Live, serving\s*Primary/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Graph' })).toBeChecked();
+    expect(await screen.findByRole('button', { name: /^alpha\s*Serving\s*Primary/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Diagram' })).toBeChecked();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
     expect(within(strip).getByText('Healthy')).toBeInTheDocument();
     expect(within(strip).getByText('4 of 4 nodes answered')).toBeInTheDocument();
@@ -92,7 +91,7 @@ describe('TopologyView', () => {
     expect(screen.queryByText('Partial read')).toBeNull();
   });
 
-  it('shows only a loading frame until the cluster has been read, so its header pushes nothing down', async () => {
+  it('shows its header and a loading frame, and no view switch, until the cluster has been read', async () => {
     serve(ARTEMIS_HEALTHY);
     server.use(
       http.get('*/api/v1/clusters/c1', async () => {
@@ -102,8 +101,10 @@ describe('TopologyView', () => {
     );
     renderWithProviders(<TopologyView />);
     expect(screen.getByText('Loading the topology')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
+    // The header is there from the start, so nothing arrives above the frame; the switch waits for something to switch.
+    expect(screen.getByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Show as' })).toBeNull();
+    expect(await screen.findByRole('radiogroup', { name: 'Show as' })).toBeInTheDocument();
   });
 
   it('holds the place of the graph while it loads, then settles', async () => {
@@ -129,6 +130,8 @@ describe('TopologyView', () => {
     expect(screen.getByText("This cluster's system does not provide a topology.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Cluster topology' })).toBeNull();
+    // Nothing to switch between: the Diagram and Table switch is not offered.
+    expect(screen.queryByRole('radiogroup', { name: 'Show as' })).toBeNull();
   });
 
   it('says no node answered, and why, with a retry that reads again, never an empty diagram', async () => {
@@ -171,7 +174,7 @@ describe('TopologyView', () => {
     expect(within(strip).queryByText('Healthy')).toBeNull();
     expect(within(strip).getByText('at least 3')).toBeInTheDocument();
     expect(screen.getByText('Partial read')).toBeInTheDocument();
-    expect(screen.getByText('broker-3 did not answer, so its copies could not be read')).toBeInTheDocument();
+    expect(screen.getByText(/^broker-3 did not answer, so its copies could not be read/)).toBeInTheDocument();
   });
 
   it('lists what needs attention with where to go, and never says "nothing" of a partial read', async () => {
@@ -190,14 +193,20 @@ describe('TopologyView', () => {
   it('says what could not be read instead of "nothing needs attention" when the list is empty and the read is not whole', async () => {
     serve({ ...KAFKA_TROUBLE, attention: [] });
     renderWithProviders(<TopologyView />);
-    expect(await screen.findByText(/but the read is incomplete: broker-3 did not answer/)).toBeInTheDocument();
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Needs attention' })).closest('section')!;
+    // The node that did not answer is listed, derived from its tile, and the list says the read is not whole.
+    expect(within(section).getByText('broker-3')).toBeInTheDocument();
+    expect(within(section).getByText(/^Not reached/)).toBeInTheDocument();
+    expect(within(section).getByText(/read is incomplete, so this list may be missing/)).toBeInTheDocument();
+    // The reason is said once, in the partial-read notice above the list.
+    expect(screen.getAllByText(/broker-3 did not answer, so its copies could not be read/)).toHaveLength(1);
     expect(screen.queryByText('Nothing needs attention.')).toBeNull();
   });
 
   it("says how many lines the cap left out, and notes the system's own limits", async () => {
     serve(KAFKA_CAPPED);
     renderWithProviders(<TopologyView />);
-    expect(await screen.findByText('34 lines not drawn')).toBeInTheDocument();
+    expect(await screen.findByText('34 links not listed')).toBeInTheDocument();
     expect(screen.getByText(/Capped: 200 of 234 broker pairs are drawn/)).toBeInTheDocument();
   });
 
@@ -213,11 +222,27 @@ describe('TopologyView', () => {
     expect(within(strip).getByText('(ZooKeeper mode)')).toBeInTheDocument();
   });
 
-  it('writes "Not reported" for a figure a standby does not report, never zero', async () => {
-    serve(ARTEMIS_HEALTHY);
+  it('writes "Not reported" for the one figure a standby has, never zero', async () => {
+    serve({
+      ...ARTEMIS_HEALTHY,
+      nodes: ARTEMIS_HEALTHY.nodes.map((n) => ({
+        ...n,
+        measures: n.mark === 'standby' ? n.measures.slice(0, 3) : n.measures,
+      })),
+    });
     renderWithProviders(<TopologyView />);
-    const box = await screen.findByRole('button', { name: /^alpha-backup\s/ });
-    expect(within(box).getAllByText('Not reported')).toHaveLength(3);
+    const tile = await screen.findByRole('button', { name: /^alpha-backup\s/ });
+    const figure = within(tile).getByText('Not reported');
+    expect(figure).toHaveAttribute('title', 'Standby: not serving');
+    expect(tile.textContent).not.toMatch(/\b0\b/);
+  });
+
+  it('states the one figure of a tile as a number: the first with a limit, past it as it is', async () => {
+    serve(RABBIT_ALARM);
+    renderWithProviders(<TopologyView />);
+    const tile = await screen.findByRole('button', { name: /^rabbit@r2\s/ });
+    expect(within(tile).getByText('3.5 GiB of 3.2 GiB')).toBeInTheDocument();
+    expect(within(tile).getByText('over its limit')).toBeInTheDocument();
   });
 
   it('puts the chosen node in the address by click, and the table, leaving the graph out of it', async () => {
@@ -255,26 +280,18 @@ describe('TopologyView', () => {
     expect(within(panel).getAllByText('Role')).toHaveLength(1);
   });
 
-  it('lists the lines that join a node in full words in its panel, since the chips are short', async () => {
+  it('lists every link of a node in full words in its panel, where the diagram lists only the ones in trouble', async () => {
     routerState.search = { node: 'kafka:broker:1' };
     serve(KAFKA_TROUBLE);
     renderWithProviders(<TopologyView />);
     const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
     const lines = within(await within(panel).findByRole('region', { name: 'broker-1' })).getByRole('heading', {
       level: 3,
-      name: 'Lines',
+      name: 'Links',
     });
     expect(lines).toBeInTheDocument();
     expect(within(panel).getByText('broker-1 and broker-2: out of sync (3)')).toBeInTheDocument();
     expect(within(panel).getByText('broker-1 and broker-3: offline (2), broken')).toBeInTheDocument();
-  });
-
-  it('writes a floor in its box as free space, with the minimum left to the panel', async () => {
-    serve(RABBIT_ALARM);
-    renderWithProviders(<TopologyView />);
-    const box = await screen.findByRole('button', { name: /^rabbit@r1\s/ });
-    expect(within(box).getByText('41 GiB free')).toBeInTheDocument();
-    expect(within(box).queryByText(/minimum/)).toBeNull();
   });
 
   it('states a figure the system does not report, with its reason, in the panel', async () => {
@@ -282,7 +299,11 @@ describe('TopologyView', () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
     const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
-    expect(await within(panel).findAllByText('Not reported: Standby: not serving')).toHaveLength(3);
+    // The figures not reported for one reason are one line, not one each, and come before the node's facts.
+    expect(
+      await within(panel).findByText('Memory, Disk used and Connections: not reported. Standby: not serving'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText('Not reported: Standby: not serving')).toBeNull();
   });
 
   it('links a node to where to go next, relative to its cluster', async () => {
@@ -343,7 +364,7 @@ describe('TopologyView', () => {
   });
 
   describe('by keyboard alone', () => {
-    it('moves focus into the panel on Enter, and back to the box on Escape', async () => {
+    it('moves focus into the panel on Enter, and back to the tile on Escape', async () => {
       followNavigation();
       serve(ARTEMIS_HEALTHY);
       const user = userEvent.setup();
@@ -354,7 +375,7 @@ describe('TopologyView', () => {
       const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
       const section = await within(panel).findByRole('region', { name: 'alpha-backup' });
       await waitFor(() => expect(section).toHaveFocus());
-      expect(within(panel).getByText('Standby, in sync')).toBeInTheDocument();
+      expect(within(panel).getByText('Replicating, in sync')).toBeInTheDocument();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.getByRole('button', { name: /^alpha-backup\s/ })).toHaveFocus());
       expect(await screen.findByRole('heading', { level: 2, name: 'Node details' })).toBeInTheDocument();
@@ -381,6 +402,27 @@ describe('TopologyView', () => {
       expect(screen.getByRole('button', { name: /^alpha\s/ })).toHaveFocus();
     });
 
+    it("puts the focus on the group's button when Close is pressed after the chosen node's group was collapsed", async () => {
+      routerState.search = { node: 'artemis:broker:a1' };
+      serve(ARTEMIS_HEALTHY);
+      const user = userEvent.setup();
+      renderWithProviders(<TopologyView />);
+      await user.click(await screen.findByRole('button', { name: 'Collapse alpha pair' }));
+      expect(screen.queryByRole('button', { name: /^alpha\s/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('button', { name: 'Show 2 nodes in alpha pair' })).toHaveFocus();
+    });
+
+    it('reads the load first in the panel, before what the node is and where it is', async () => {
+      routerState.search = { node: 'artemis:broker:a1' };
+      serve(ARTEMIS_HEALTHY);
+      renderWithProviders(<TopologyView />);
+      const panel = await screen.findByRole('complementary', { name: 'Chosen node' });
+      const load = within(panel).getByRole('heading', { name: 'Load' });
+      const facts = within(panel).getByText('Role');
+      expect(load.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('leaves focus where it is when a node is chosen with the pointer', async () => {
       followNavigation();
       serve(ARTEMIS_HEALTHY);
@@ -393,15 +435,13 @@ describe('TopologyView', () => {
     });
   });
 
-  it('is built from the one model: a RabbitMQ network split reads the same in the strip, the box and the list', async () => {
+  it('is built from the one model: a RabbitMQ network split reads the same in the strip, the tile and the links', async () => {
     serve(RABBIT_SPLIT);
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('button', { name: /Partitioned from rabbit@r3/ })).toBeInTheDocument();
     const strip = screen.getByRole('region', { name: 'Cluster health' });
     expect(within(strip).getByText('Network splits')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Links between nodes' })).toHaveTextContent(
-      'partitioned from each other, broken',
-    );
+    expect(screen.getByText('rabbit@r1 and rabbit@r3: partitioned from each other, broken')).toBeInTheDocument();
     expect(screen.getAllByText('Partitioned from rabbit@r3').length).toBeGreaterThan(0);
   });
 
@@ -409,5 +449,90 @@ describe('TopologyView', () => {
     serve(graph({ ...KAFKA_RACKS, system: 'kafka' }));
     renderWithProviders(<TopologyView />);
     expect(await screen.findByText('Nothing needs attention.')).toBeInTheDocument();
+  });
+
+  describe('the grouped tiles', () => {
+    it('names every state and every link tone in a legend that is always the same', async () => {
+      serve(ARTEMIS_HEALTHY);
+      renderWithProviders(<TopologyView />);
+      const legend = await screen.findByRole('list', { name: 'Legend' });
+      for (const words of [
+        'serving',
+        'standby',
+        'out of sync',
+        'split brain',
+        'down',
+        'unmanaged',
+        'in step',
+        'broken',
+      ]) {
+        expect(within(legend).getByText(words)).toBeInTheDocument();
+      }
+    });
+
+    it("states a pair's replication inside the pair, between its two tiles", async () => {
+      serve(ARTEMIS_BEHIND);
+      renderWithProviders(<TopologyView />);
+      const pair = await screen.findByRole('group', { name: /alpha pair/ });
+      expect(within(pair).getByRole('list', { name: 'Replication' })).toBeInTheDocument();
+      expect(within(pair).getAllByRole('button', { name: /alpha/ }).length).toBeGreaterThan(0);
+    });
+
+    it('opens a group on the node chosen in the address, and says how many nodes a collapsed group holds', async () => {
+      routerState.search = { node: 'kafka:broker:27' };
+      serve(KAFKA_100);
+      renderWithProviders(<TopologyView />);
+      expect(await screen.findByRole('button', { name: /^kafka-b07\s/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Show 20 nodes in Rack az-a' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+      expect(screen.getByRole('button', { name: 'Collapse Rack az-b' })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('opens the troubled racks of a hundred brokers first and keeps the healthy ones to their headers', async () => {
+      serve(KAFKA_100);
+      renderWithProviders(<TopologyView />);
+      await screen.findByRole('group', { name: 'Cluster topology' });
+      expect(screen.getAllByText('20 of 20 serving')).toHaveLength(3);
+      expect(screen.getAllByText('18 serving, 1 out of sync, 1 down')).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: /^kafka-a01\s/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^kafka-c01\s/ })).toBeInTheDocument();
+    });
+
+    it('says the tiles are reduced above 24 nodes and points to the panel and the table', async () => {
+      serve(kafkaCluster(1, 30));
+      renderWithProviders(<TopologyView />);
+      const notice = await screen.findByText('Reduced tiles.');
+      expect(notice.closest('output')).toHaveTextContent('The panel and the table carry the figures');
+      // The header's Diagram and Table switch is the one way to the table.
+      expect(screen.queryByRole('button', { name: 'Show as table' })).toBeNull();
+    });
+
+    it('opens every group on Open all and collapses the healthy ones on Collapse healthy', async () => {
+      serve(KAFKA_100);
+      const user = userEvent.setup();
+      renderWithProviders(<TopologyView />);
+      await user.click(await screen.findByRole('button', { name: 'Open all' }));
+      expect(screen.getByRole('button', { name: /^kafka-a01\s/ })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Collapse healthy' }));
+      expect(screen.queryByRole('button', { name: /^kafka-a01\s/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^kafka-c01\s/ })).toBeInTheDocument();
+    });
+
+    it('keeps one tab stop over the tiles and moves with the arrow keys, Home and End', async () => {
+      serve(ARTEMIS_HEALTHY);
+      const user = userEvent.setup();
+      renderWithProviders(<TopologyView />);
+      const tiles = await screen.findAllByRole('button', { name: /^(alpha|bravo)/ });
+      expect(tiles.filter((b) => b.getAttribute('tabindex') === '0')).toHaveLength(1);
+      tiles[0].focus();
+      await user.keyboard('{ArrowRight}');
+      expect(tiles[1]).toHaveFocus();
+      await user.keyboard('{End}');
+      expect(tiles[3]).toHaveFocus();
+      await user.keyboard('{Home}');
+      expect(tiles[0]).toHaveFocus();
+    });
   });
 });

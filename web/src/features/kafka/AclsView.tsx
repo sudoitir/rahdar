@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -10,8 +10,12 @@ import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { ChangeFailure, OutcomeBanner, StaleBanner, isStale } from './ChangeFailure.tsx';
+import { CauseText, causeOf } from './causeWords.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { heldOf } from '../../ui/held.ts';
+import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -19,7 +23,49 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { AclSearch } from './search.ts';
-import { useAcls, useApplyAcls, usePreviewAcls, type Acl, type AclChange, type AclPreview } from './api.ts';
+import {
+  useAcls,
+  useApplyAcls,
+  usePreviewAcls,
+  type Acl,
+  type AclBindingResult,
+  type AclChange,
+  type AclPreview,
+  type AclResult,
+} from './api.ts';
+
+type BindingResult = AclBindingResult;
+
+const OUTCOME_WORDS: Record<BindingResult['outcome'], string> = {
+  applied: 'Done',
+  failed: 'Failed',
+  'not-attempted': 'Not attempted',
+};
+
+/** What each binding of a partly applied change came to, so what to redo is read, not guessed. */
+const RESULT_COLUMNS: Column<BindingResult>[] = [
+  {
+    id: 'change',
+    header: 'Change',
+    accessor: (b) => (b.action === 'add' ? 'Add' : 'Remove'),
+    kind: 'status',
+    priority: 'essential',
+  },
+  { id: 'what', header: 'ACL', accessor: (b) => words(b.acl), kind: 'text', priority: 'essential', wrap: true },
+  { id: 'outcome', header: 'Result', accessor: (b) => OUTCOME_WORDS[b.outcome], kind: 'status', priority: 'essential' },
+  {
+    id: 'cause',
+    header: 'Why',
+    accessor: (b) => (b.outcome === 'failed' ? `Kafka refused: ${causeOf(b.cause ?? '').plain}` : ''),
+    cell: (b) => {
+      if (b.outcome === 'not-attempted') return 'Not run: an earlier change was refused.';
+      return b.outcome === 'failed' ? <CauseText raw={b.cause ?? 'No reason given.'} prefix="Kafka refused:" /> : '';
+    },
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
+];
 
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 
@@ -63,8 +109,16 @@ function permissionWord(acl: Acl): 'Deny' | 'Allow' {
   return acl.permission === 'deny' ? 'Deny' : 'Allow';
 }
 
+/** The principal, with what is pending for the rule beside it in words. */
+function principalWords(acl: Acl, removing: ReadonlySet<string>, held: ReadonlySet<string>): string {
+  if (removing.has(key(acl))) return `${acl.principal} (removing)`;
+  if (held.has(key(acl))) return `${acl.principal} (held)`;
+  return acl.principal;
+}
+
 function aclColumns(
   removing: ReadonlySet<string>,
+  held: ReadonlySet<string>,
   gate: GateVerdict,
   onKeep: (acl: Acl) => void,
   onRemove: (acl: Acl) => void,
@@ -73,7 +127,18 @@ function aclColumns(
     {
       id: 'principal',
       header: 'Principal',
-      accessor: (acl) => acl.principal,
+      accessor: (acl) => principalWords(acl, removing, held),
+      cell: (acl) =>
+        removing.has(key(acl)) ? (
+          <>
+            <Text span size="sm" td="line-through">
+              {acl.principal}
+            </Text>{' '}
+            (removing)
+          </>
+        ) : (
+          principalWords(acl, removing, held)
+        ),
       kind: 'identifier',
       priority: 'essential',
     },
@@ -81,14 +146,18 @@ function aclColumns(
       id: 'permission',
       header: 'Permission',
       accessor: permissionWord,
-      cell: (acl) => (
-        <StatusBadge tone={acl.permission === 'deny' ? 'warning' : 'neutral'}>{permissionWord(acl)}</StatusBadge>
-      ),
+      cell: (acl) => <StatusBadge tone="neutral">{permissionWord(acl)}</StatusBadge>,
       kind: 'status',
       badge: true,
       priority: 'essential',
     },
-    { id: 'operation', header: 'Operation', accessor: (acl) => acl.operation, kind: 'status', priority: 'essential' },
+    {
+      id: 'operation',
+      header: 'Operation',
+      accessor: (acl) => acl.operation.toUpperCase(),
+      kind: 'status',
+      priority: 'essential',
+    },
     {
       id: 'type',
       header: 'Resource',
@@ -102,11 +171,19 @@ function aclColumns(
     {
       id: 'remove',
       header: 'Change',
-      accessor: (acl) => (removing.has(key(acl)) ? 'Removing' : ''),
+      // What the cell shows, so the column is wide enough for "Undo".
+      accessor: (acl) => (removing.has(key(acl)) ? 'Undo' : 'Remove'),
       cell: (acl) =>
-        removing.has(key(acl)) ? (
-          <Button size="compact-xs" variant="subtle" aria-label={`Keep ${words(acl)}`} onClick={() => onKeep(acl)}>
-            Keep (removing)
+        held.has(key(acl)) ? (
+          <StatusBadge tone="info">Held</StatusBadge>
+        ) : removing.has(key(acl)) ? (
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            aria-label={`Undo removing ${words(acl)}`}
+            onClick={() => onKeep(acl)}
+          >
+            Undo
           </Button>
         ) : (
           <PermissionGate verdict={gate} what="removing an ACL">
@@ -139,21 +216,8 @@ function addsTitle(count: number): string {
   return `${count} ${noun} to add`;
 }
 
-/** The empty table: no authoriser, nothing matching the filter, or genuinely no ACLs. */
-function aclEmpty(
-  first: { available: boolean; reason?: string | null } | undefined,
-  filtered: boolean,
-  onClear: () => void,
-) {
-  if (first && !first.available) {
-    return (
-      <EmptyState
-        kind="empty"
-        title="ACLs are not available"
-        description={first.reason ?? 'The cluster has no authoriser.'}
-      />
-    );
-  }
+/** The empty table: nothing matching the filter, or genuinely no ACLs. */
+function aclEmpty(filtered: boolean, onClear: () => void) {
   if (filtered) {
     return (
       <EmptyState
@@ -195,6 +259,7 @@ function AddAclDialog({
   }, focusFirstInvalid(form.getInputNode));
   return (
     <ConfirmDialog
+      scroll="dialog"
       opened={opened}
       onClose={onClose}
       title="Add an ACL"
@@ -203,28 +268,37 @@ function AddAclDialog({
       consequence={
         <Stack gap="sm">
           <Text size="sm">Nothing is changed yet: the ACL joins the changes you review before applying.</Text>
-          <TextInput label="Principal" placeholder="User:app" data-autofocus {...form.getInputProps('principal')} />
-          <TextInput label="Host" {...form.getInputProps('host')} />
-          <Select
-            label="Permission"
-            data={['allow', 'deny']}
-            allowDeselect={false}
-            {...form.getInputProps('permission')}
-          />
-          <Select label="Operation" data={OPERATIONS} allowDeselect={false} {...form.getInputProps('operation')} />
           <Select
             label="Resource type"
             data={RESOURCE_TYPES}
             allowDeselect={false}
+            data-autofocus
             {...form.getInputProps('resourceType')}
           />
+          <TextInput label="Resource name" {...form.getInputProps('name')} />
           <Select
             label="Name match"
             data={['literal', 'prefixed']}
             allowDeselect={false}
             {...form.getInputProps('pattern')}
           />
-          <TextInput label="Resource name" {...form.getInputProps('name')} />
+          <TextInput label="Principal" placeholder="e.g. User:app" {...form.getInputProps('principal')} />
+          <TextInput label="Host" {...form.getInputProps('host')} />
+          <Select
+            label="Permission"
+            data={[
+              { value: 'allow', label: 'Allow' },
+              { value: 'deny', label: 'Deny' },
+            ]}
+            allowDeselect={false}
+            {...form.getInputProps('permission')}
+          />
+          <Select
+            label="Operation"
+            data={OPERATIONS.map((o) => ({ value: o, label: o.toUpperCase() }))}
+            allowDeselect={false}
+            {...form.getInputProps('operation')}
+          />
         </Stack>
       }
     />
@@ -232,7 +306,7 @@ function AddAclDialog({
 }
 
 /**
- * The ACLs of a Kafka cluster. A cluster with no authoriser says so, with its reason, instead of an empty list.
+ * The ACLs of a Kafka cluster. A cluster with no authoriser does not offer the page: the ledger hides the entry.
  * Additions and removals are collected, reviewed for the access each principal would gain and lose (a DENY
  * overrides an ALLOW and is noted), and applied against the state the review read.
  */
@@ -251,16 +325,26 @@ export function AclsView() {
   const [removes, setRemoves] = useState<Acl[]>([]);
   const [adding, setAdding] = useState(false);
   const [reviewed, setReviewed] = useState<AclPreview | null>(null);
+  const [waiting, setWaiting] = useState<string | null>(null);
+  // The result of an apply that reached only some of the bindings: kept in the dialog until it is read.
+  const [partial, setPartial] = useState<AclResult | null>(null);
+  // The rules whose removal waits for approval: marked in the list, and not offered a second time.
+  const [heldKeys, setHeldKeys] = useState<ReadonlySet<string>>(new Set());
+  const reviewButton = useRef<HTMLButtonElement>(null);
 
   const write = (patch: AclSearch) =>
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }) });
   const writePrincipal = useDebouncedCallback((v: string) => write({ principal: v || undefined }), 250);
   const writeResource = useDebouncedCallback((v: string) => write({ resource: v || undefined }), 250);
 
-  const first = acls.data?.pages[0];
   const rows = acls.data?.pages.flatMap((p) => p.items) ?? [];
   const removing = useMemo(() => new Set(removes.map(key)), [removes]);
   const pending = adds.length + removes.length;
+  const destructive = (reviewed?.losses.length ?? 0) > 0 || removes.length > 0;
+  const staged: StagedAcl[] = [
+    ...adds.map((acl) => ({ change: 'Adding' as const, acl })),
+    ...removes.map((acl) => ({ change: 'Removing' as const, acl })),
+  ];
   const change: AclChange = { add: adds, remove: removes };
   const filtered = Boolean(search.principal || search.resource);
 
@@ -268,44 +352,93 @@ export function AclsView() {
     () =>
       aclColumns(
         removing,
+        heldKeys,
         gate,
         (acl) => setRemoves(withoutAcl(acl)),
         (acl) => setRemoves((rows) => [...rows, acl]),
       ),
-    [removing, gate],
+    [removing, heldKeys, gate],
   );
+
+  const failure = applyAcls.error && !isStale(applyAcls.error) && !heldOf(applyAcls.error) ? applyAcls.error : null;
+  const stale = isStale(applyAcls.error);
 
   const review = () => previewAcls.mutate(change, { onSuccess: setReviewed });
   const close = () => {
+    // The button that opened the review was busy (so disabled) while it was read, and focus left it: it is given back.
+    window.setTimeout(() => reviewButton.current?.focus(), 0);
+    // After a partial apply what applied is gone from the drafts and what did not stays, ready to be reviewed again.
+    if (partial) keepUnapplied(partial);
     setReviewed(null);
+    setPartial(null);
     previewAcls.reset();
     applyAcls.reset();
+  };
+  const keepUnapplied = (outcome: AclResult) => {
+    const left = (action: 'add' | 'remove') =>
+      new Set(outcome.bindings.filter((b) => b.action === action && b.outcome !== 'applied').map((b) => key(b.acl)));
+    const addsLeft = left('add');
+    const removesLeft = left('remove');
+    setAdds((rows) => rows.filter((r) => addsLeft.has(key(r))));
+    setRemoves((rows) => rows.filter((r) => removesLeft.has(key(r))));
+  };
+  /** Reads what is left to change afresh, in the same dialog, after a failure or a partial apply. */
+  const reviewLeft = (outcome: AclResult | null) => {
+    const next: AclChange = outcome
+      ? {
+          add: adds.filter((r) =>
+            outcome.bindings.some((b) => b.action === 'add' && b.outcome !== 'applied' && key(b.acl) === key(r)),
+          ),
+          remove: removes.filter((r) =>
+            outcome.bindings.some((b) => b.action === 'remove' && b.outcome !== 'applied' && key(b.acl) === key(r)),
+          ),
+        }
+      : change;
+    if (outcome) keepUnapplied(outcome);
+    setPartial(null);
+    applyAcls.reset();
+    previewAcls.mutate(next, { onSuccess: setReviewed });
   };
   const run = () => {
     if (!reviewed) return;
     applyAcls.mutate(
       { ...change, etag: reviewed.etag },
       {
-        onSuccess: () => {
+        onSuccess: (outcome) => {
+          if (outcome.outcome === 'partial') {
+            // The drafts stay until the result is read, so the dialog keeps naming the change it was asked to apply.
+            setPartial(outcome);
+            return;
+          }
           notify.succeeded({ action: APPLY, subject: 'the ACL changes' });
           setAdds([]);
           setRemoves([]);
           close();
         },
         onError: (error) => {
-          if (error.status === 412) return;
-          notify.settle(error, {
-            action: APPLY,
-            subject: 'the ACL changes',
-            cause: error.message,
-            next: 'Check the audit log for what ran, then try again.',
-            onHeld: close,
-          });
+          if (isStale(error)) return;
+          const heldRequest = heldOf(error);
+          if (heldRequest) {
+            // The change waits elsewhere: the draft is cleared so it cannot be submitted a second time.
+            setWaiting(heldRequest.id);
+            setHeldKeys(new Set(removes.map(key)));
+            setAdds([]);
+            setRemoves([]);
+          }
+          // A failure is told in the dialog, beside what was asked: no toast over it. Only a held change leaves.
+          if (heldRequest) {
+            notify.settle(error, {
+              action: APPLY,
+              subject: 'the ACL changes',
+              cause: error.message,
+              next: 'Check the audit log for what ran, then try again.',
+              onHeld: close,
+            });
+          }
         },
       },
     );
   };
-  const destructive = (reviewed?.losses.length ?? 0) > 0 || removes.length > 0;
 
   return (
     <Page fill>
@@ -313,11 +446,6 @@ export function AclsView() {
         title="ACLs"
         description="Who may do what to which topic, group or the cluster. Collect additions and removals, then review the access they change."
       />
-      {first && !first.available ? (
-        <Notice tone="warning" title="This cluster has no authoriser to read">
-          {first.reason ?? 'ACLs cannot be listed on this cluster.'}
-        </Notice>
-      ) : null}
       <Toolbar
         label="ACL filters"
         start={
@@ -327,7 +455,7 @@ export function AclsView() {
               size="xs"
               w="13rem"
               value={principal}
-              placeholder="User:app"
+              placeholder="e.g. User:app"
               onChange={(e) => {
                 setPrincipal(e.currentTarget.value);
                 writePrincipal(e.currentTarget.value);
@@ -366,12 +494,23 @@ export function AclsView() {
             >
               Discard
             </Button>
-            <Button size="xs" disabled={pending === 0} loading={previewAcls.isPending} onClick={review}>
+            <Button
+              ref={reviewButton}
+              size="xs"
+              disabled={pending === 0}
+              loading={previewAcls.isPending}
+              onClick={review}
+            >
               Review changes
             </Button>
           </>
         }
       />
+      {waiting ? (
+        <Notice tone="info" title="Waiting for approval" action={<HeldRequestLink id={waiting} />}>
+          Your ACL change waits for a second person. Nothing is applied until it is approved.
+        </Notice>
+      ) : null}
       {adds.length > 0 ? (
         <Notice tone="info" title={addsTitle(adds.length)}>
           <Stack gap="xxs">
@@ -401,7 +540,7 @@ export function AclsView() {
         rowKey={key}
         loading={acls.isPending}
         error={acls.isError ? <ErrorState error={acls.error} onRetry={() => void acls.refetch()} /> : undefined}
-        empty={aclEmpty(first, filtered, () => {
+        empty={aclEmpty(filtered, () => {
           setPrincipal('');
           setResource('');
           write({ principal: undefined, resource: undefined });
@@ -420,20 +559,50 @@ export function AclsView() {
       />
 
       <ConfirmDialog
+        scroll="dialog"
         opened={reviewed !== null}
         onClose={close}
-        title={`Apply ${pending} ACL change${pending === 1 ? '' : 's'}`}
+        title={partial ? 'Result of the ACL change' : `Apply ${pending} ACL change${pending === 1 ? '' : 's'}`}
+        size="lg"
+        hold
         tone={destructive ? 'danger' : 'default'}
         confirmLabel={`Apply ${pending} change${pending === 1 ? '' : 's'}`}
-        blocked={
-          applyAcls.error?.status === 412
-            ? 'The ACLs changed since this review. Close it and review the changes again.'
-            : undefined
-        }
+        disarmed={stale || failure !== null}
         pending={applyAcls.isPending}
         onConfirm={run}
+        resultOnly
+        result={
+          partial ? (
+            <Stack gap="sm">
+              <OutcomeBanner
+                tone="warning"
+                title={`Applied ${partial.bindings.filter((b) => b.outcome === 'applied').length} of ${partial.bindings.length} ACL changes`}
+                onReviewAgain={() => reviewLeft(partial)}
+              >
+                {partial.added} added and {partial.removed} removed. The rest did not run: the cluster refused them or
+                they were not attempted.
+              </OutcomeBanner>
+              <DataTable
+                variant="static"
+                columnsMenu={false}
+                stickyHeader={false}
+                label="Result of each ACL change"
+                columns={RESULT_COLUMNS}
+                data={partial.bindings}
+                rowKey={(b) => `${b.action}/${key(b.acl)}`}
+                height={{ maxRows: 10 }}
+                empty={null}
+              />
+            </Stack>
+          ) : undefined
+        }
         consequence={
           <Stack gap="sm">
+            {stale ? <StaleBanner what="ACLs" onReviewAgain={() => reviewLeft(null)} /> : null}
+            {failure ? (
+              <ChangeFailure error={failure} sentTo="The Kafka cluster" onReviewAgain={() => reviewLeft(null)} />
+            ) : null}
+            {reviewed ? <Text size="sm">{aclCounts(reviewed)}</Text> : null}
             {reviewed && reviewed.losses.length > 0 ? (
               <Notice tone="warning" title="Access that would be lost">
                 <Stack gap="xxs">
@@ -452,14 +621,47 @@ export function AclsView() {
             ))}
             <DataTable
               variant="static"
-              label="Effective access before and after"
-              storageKey="kafka.acls.review"
-              columns={REVIEW_COLUMNS}
-              data={reviewed?.access ?? []}
-              rowKey={(e) => `${e.principal}/${e.resourceType}/${e.resource}`}
+              columnsMenu={false}
+              stickyHeader={false}
+              label="ACLs to change"
+              columns={STAGED_COLUMNS}
+              data={staged}
+              rowKey={(s) => `${s.change}/${key(s.acl)}`}
               height={{ maxRows: 10 }}
               empty={null}
             />
+            {removes
+              .filter((a) => a.permission === 'deny')
+              .map((a) => (
+                <Notice key={key(a)} tone="warning" title="Removing a Deny grants access">
+                  {a.principal} may {a.operation.toUpperCase()} on {a.resourceType} {a.name} once this Deny is gone,
+                  unless another rule denies it.
+                </Notice>
+              ))}
+            {reviewed &&
+            reviewed.access.length > 0 &&
+            reviewed.access.every((e) => e.before.join() === e.after.join()) ? (
+              <Text size="sm">
+                Effective access does not change: another rule still grants what these ACLs did, so the table below
+                shows the same access before and after.
+              </Text>
+            ) : null}
+            {reviewed && reviewed.access.length > 0 ? (
+              <DataTable
+                variant="static"
+                columnsMenu={false}
+                stickyHeader={false}
+                label="Effective access before and after"
+                storageKey="kafka.acls.review"
+                columns={REVIEW_COLUMNS}
+                data={reviewed.access}
+                rowKey={(e) => `${e.principal}/${e.resourceType}/${e.resource}`}
+                height={{ maxRows: 10 }}
+                empty={null}
+              />
+            ) : (
+              <Text size="sm">The review lists no change in effective access.</Text>
+            )}
           </Stack>
         }
       />
@@ -467,14 +669,66 @@ export function AclsView() {
   );
 }
 
+interface StagedAcl {
+  change: 'Adding' | 'Removing';
+  acl: Acl;
+}
+
+/** Every staged ACL in full, so a review names the rule and not only what it does to access. */
+const STAGED_COLUMNS: Column<StagedAcl>[] = [
+  { id: 'change', header: 'Change', accessor: (s) => s.change, kind: 'text', priority: 'essential', wrap: true },
+  {
+    id: 'access',
+    header: 'Access',
+    // The verdict and the operation read as one: "Allow DESCRIBE", "Deny WRITE".
+    accessor: (s) => `${permissionWord(s.acl)} ${s.acl.operation.toUpperCase()}`,
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
+  {
+    id: 'principal',
+    header: 'Principal',
+    accessor: (s) => s.acl.principal,
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
+  {
+    id: 'resource',
+    header: 'Resource',
+    // The name match is part of what the resource is: "orders (literal)", "orders (prefixed)".
+    accessor: (s) => `${s.acl.resourceType} ${s.acl.name} (${s.acl.pattern})`,
+    kind: 'text',
+    priority: 'essential',
+    wrap: true,
+  },
+  { id: 'host', header: 'Host', accessor: (s) => s.acl.host, kind: 'text', priority: 'essential', wrap: true },
+];
+
+/** What a review changes, as counts: the one line every ACL review starts with. */
+function aclCounts(review: AclPreview): string {
+  const adds = review.added === 1 ? '1 ACL' : `${review.added} ACLs`;
+  const removes = review.removed === 1 ? '1 ACL' : `${review.removed} ACLs`;
+  return `Adds ${adds} and removes ${removes}.`;
+}
+
 const REVIEW_COLUMNS: Column<AclPreview['access'][number]>[] = [
-  { id: 'principal', header: 'Principal', accessor: (e) => e.principal, kind: 'identifier', priority: 'essential' },
+  {
+    id: 'principal',
+    header: 'Principal',
+    accessor: (e) => e.principal,
+    kind: 'identifier',
+    priority: 'essential',
+    wrap: true,
+  },
   {
     id: 'resource',
     header: 'Resource',
     accessor: (e) => `${e.resourceType} ${e.resource}`,
     kind: 'identifier',
     priority: 'essential',
+    wrap: true,
   },
   {
     id: 'before',

@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { Button, Stack, Text } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 
+import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
-import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useDeleteGroup, usePreviewDeleteGroup, type GroupDetail, type TopicPreview } from './api.ts';
@@ -58,12 +61,15 @@ export function GroupDelete({
   unavailable?: boolean;
 }>) {
   const { can, loading } = useCan();
-  const permitted = permissionGate(can('subscription:delete', clusterId), 'Delete group', { loading });
-  const verdict = groupDeleteVerdict(permitted, group, unavailable);
+  const manage = useClusterFeature(clusterId, FEATURE.kafkaGroupsDelete);
+  // A cluster that cannot delete a group does not offer the control; a missing permission leaves it disabled.
+  const permitted = featureGate(manage, can('subscription:delete', clusterId), 'Delete group', { loading });
+  const verdict = groupDeleteVerdict(permitted ?? { kind: 'allowed', uncertain: false }, group, unavailable);
   const preview = usePreviewDeleteGroup(clusterId);
   const remove = useDeleteGroup(clusterId);
   const [open, setOpen] = useState(false);
   const [planned, setPlanned] = useState<TopicPreview | null>(null);
+  if (permitted === null) return null;
   let blocked: string | undefined;
   if (verdict.kind === 'blocked') {
     blocked = verdict.reason;

@@ -41,12 +41,12 @@ exchange and routing key.
 
 ### Requirement: A RabbitMQ topology draws nodes and links
 
-The Topology view of a RabbitMQ cluster SHALL draw each node with its state, its alarms, the nodes it is partitioned from and the load it reports, and SHALL draw each federation upstream and each shovel source and destination as an outside node with an arrow carrying the link's state. The address of an outside node SHALL carry no credential. Links beyond 500 SHALL be stated as omitted. The Nodes page SHALL NOT exist, and its facts SHALL be in the topology's table and panel.
+The Topology view of a RabbitMQ cluster SHALL show each node's state, alarms, the nodes it is partitioned from and its load, and each federation upstream and shovel end as an outside tile with a link entry stating its state and direction in words. An outside address SHALL carry no credential and links beyond 500 SHALL be stated as omitted. The Nodes page SHALL NOT exist, and its facts SHALL be in the topology's table and panel.
 
 #### Scenario: A memory alarm
 
 - **WHEN** a RabbitMQ node raises a memory alarm
-- **THEN** its box says so in words and its memory figure is shown as it is, even past its limit
+- **THEN** its tile says so in words and its memory figure is shown as it is, even past its limit
 
 #### Scenario: A link address carries a password
 

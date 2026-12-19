@@ -63,13 +63,50 @@ state the review read and needs `destination:update`.
 ## ACLs
 
 **Configuration → ACLs** lists the cluster's access control entries: principal, permission (allow or deny),
-operation, resource type, name and how the name matches. A cluster without an authoriser says so, with the
-broker's reason, instead of showing an empty list.
+operation, resource type, name and how the name matches. A cluster without an authoriser has no ACLs entry; the
+cluster's Supported features says so and names the broker setting (`authorizer.class.name`) that turns one on.
 
 Add entries (**Add an ACL**) and remove them (**Remove**), then **Review changes**: the review shows the
 effective access of each affected principal before and after, says in words what would be lost ("User:app loses
 READ on topic orders"), and notes that a DENY overrides an ALLOW. The apply is confirmed by pressing and
-holding when it removes access, and needs `access-rule:write`; reading needs `access-rule:read`.
+holding, whatever it changes (an apply that only adds entries is confirmed the same way) and, where the approval gate is
+on, held for approval. It needs `access-rule:write`; reading needs `access-rule:read`. A change released after
+the ACLs moved on is refused as stale and nothing is called.
+
+## Client quotas
+
+**Configuration → Client quotas** lists the limits that throttle clients: per user, per client id, per user and
+client id together, per IP address, or the default of each. A limit is shown with its unit (a byte rate as `1 MiB/s`).
+Set or remove limits, then **Review changes**: the broker validates the change without applying it, and the review
+says in words whose effective limit changes ("User app, client-id loader: producer byte rate goes from 1 MiB/s to
+512 KiB/s") and which rule each entity now takes its limit from. A **default** also covers every client without a
+quota of its own, and the cluster cannot list those, so the review says so and gives no count rather than a guess.
+Lowering or removing a limit, or changing a default, is a destructive confirmation. The apply runs against the review
+(a change released after the quotas moved on is refused as stale), is held where the approval gate is on, and the
+audit event keeps the limits before, after and read back. Reading needs `quota:read`, changing needs
+`quota:write`. A cluster whose brokers do not serve the quota APIs (before Kafka 2.6) has no such entry, and
+Supported features says why.
+
+## Kafka Connect
+
+Register a cluster's Kafka Connect REST API in its connection settings: a `http` or `https` URL with no account in it,
+and an optional credential as `user:password`, which is sealed and never shown again. Rahdar checks the URL against the
+[endpoint policy](/reference/adr/0262-rahdar-connects-only-to-broker-addresses-the-endpoint-policy-allows) when you
+save it and again before every request, so a name that later resolves to a refused address is refused before anything
+is sent. A Connect cluster that belongs to another Kafka cluster, or has no endpoint registered, gives no Connect entry.
+
+**Messaging → Kafka Connect** lists the connectors, failed ones first, with type, state, worker, task counts and the
+first line of a failure. If the endpoint does not answer, the page says it cannot be reached, with the reason and when
+it was last seen; it does not go blank. A connector's page shows its tasks and their failure traces, its settings and
+the topics it reads or writes.
+
+Create a connector, change its settings, pause, resume, restart (all, or only the failed) or delete it. Every change
+is previewed first, from Connect's own validation of the settings, and the review says what it does ("Restarts the
+connector's 3 tasks with the new settings. Changes 2 settings and 1 secret."). Secrets are masked everywhere:
+Connect returns them in clear, so Rahdar masks them on every read and shows a secret only as set, changed or
+unchanged, in the review, the approval request, the audit event and MCP answers. An update that does not name a secret
+keeps it. Updating, deleting and restarting read as destructive confirmations. Reading needs `connector:read` and
+changing needs `connector:write`.
 
 ## Transactions
 
@@ -84,14 +121,16 @@ records. The page header says which of the two a sentence is about.
 
 ## Topology
 
-**Observe → Topology** draws one Kafka cluster as a graph and states the same facts in words; every system uses
-this screen (see [Topology](/guide/index)). One box is a broker that serves clients, grouped by rack. One box is a
-controller that serves none, in the controller quorum group; a broker that also votes is one box in both. An edge
-joins two brokers that hold replicas of the same partition. Its label is how many partitions they share. It
-warns when at least one of those shared replicas is out of sync, and it is dashed in danger when a shared
-partition has no leader. The quorum leader is named in words, not
-by colour alone. Above 200 pairs the strongest 200 are drawn, and the page says how many pairs the graph does
-not show. The table lists every broker either way. **Graph** and **Table** live in the address.
+**Observe → Topology** shows one Kafka cluster as groups of tiles and states the same facts in words; every system uses
+this screen (see [Topology](/guide/index)). One tile is a broker that serves clients, grouped by rack. A controller
+that serves none is a tile in the controller quorum band, which names the leader and says whether there is a majority;
+a broker that also votes is a tile in both. A link joins two brokers that hold replicas of the same partition. It is
+listed in words, with how many partitions they share, under the rack that holds them when it is in trouble (a shared
+replica is out of sync, or a shared partition has no leader) and always under the chosen broker. The quorum leader is
+named in words, not by colour alone. Above 24 brokers the tiles shrink, and above 60 they become cells; on a large
+cluster the healthy racks start collapsed and the troubled ones open. Above 200 pairs the strongest 200 are kept, and
+the page says how many links it left out. The table lists every broker either way. **Diagram** and **Table** live in
+the address.
 
 The health strip above the graph states the brokers reached of the brokers known, the controllers, the topics, the partitions,
 the partitions that are under-replicated, the partitions with no leader, the partitions not led by their
@@ -99,18 +138,18 @@ preferred leader, and whether the controller quorum has a majority. Choose a bro
 address, whether the cluster reached it or why not, the partitions it leads, the replicas it holds and the
 replicas out of sync, and a link to that broker's configuration. A partition that needs attention is listed under **Needs attention**
 and links to **Observe → Replication**. Kafka reports no memory, disk or file descriptor figures for a node, so the
-box shows what the cluster itself says: leaders, replicas held, replicas out of sync and the quorum lag. Nothing on this screen writes: there is no action and no menu.
+tile shows what the cluster itself says: leaders, replicas held, replicas out of sync and the quorum lag. Nothing on this screen writes: there is no action and no menu.
 
 A figure the cluster does not know is **Unavailable**, with the reason, and never 0.
 
-**ZooKeeper.** The brokers and their edges are drawn. The quorum section stays on the page and says the
+**ZooKeeper.** The brokers and their links are shown. The quorum section stays on the page and says the
 controller is kept in ZooKeeper and cannot be read. It is not counted as healthy.
 
 **KRaft before 4.0.** The quorum is shown with its leader and voters. The page states that a fenced broker is
 not listed before Kafka 4.0, so a broker that is absent is not read as healthy.
 
-**Dedicated controllers.** A controller that serves no clients is drawn as its own box. It is not counted
-among the brokers, and it has no co-replication edge.
+**Dedicated controllers.** A controller that serves no clients is its own tile. It is not counted
+among the brokers, and it has no co-replication link.
 
 **More topics than one read describes.** The driver describes at most 2,000 topics at once. At 2,000 or more,
 the topics and the partitions are stated as **at least** their figures, and so are the counts of the partitions
@@ -256,6 +295,10 @@ and the API refuses them with the same reason. The same holds for any action the
 | `message:produce` | Produce a record to a topic. |
 | `access-rule:read` | List ACLs. |
 | `access-rule:write` | Add and remove ACLs. |
+| `quota:read` | List client quotas. |
+| `quota:write` | Set and remove client quotas (Administrator only by default). |
+| `connector:read` | List connectors, tasks, plugins and a connector's settings with secrets masked. |
+| `connector:write` | Create, change, pause, resume, restart and delete connectors. |
 | `transaction:read` | List transactions. |
 | `transaction:abort` | Abort a transaction. |
 

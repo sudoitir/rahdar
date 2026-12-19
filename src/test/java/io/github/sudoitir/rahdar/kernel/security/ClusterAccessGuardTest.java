@@ -178,6 +178,34 @@ class ClusterAccessGuardTest {
                 .hasMessage(new NotFoundException("cluster", cluster).getMessage());
     }
 
+    // ---- a cluster-wide permission ---------------------------------------------------------------
+
+    @Test
+    void aCallerWhoSeesTheClusterButLacksAPermissionIsForbiddenNamingIt() {
+        when(perm.canSeeCluster(cluster)).thenReturn(true);
+
+        assertThatThrownBy(() -> guard.requireClusterOrForbid(cluster, "quota:read"))
+                .isInstanceOfSatisfying(ResourceForbiddenException.class, e -> {
+                    assertThat(e.permission()).isEqualTo("quota:read");
+                    assertThat(e.getMessage()).contains("quota:read");
+                });
+        verify(events).publishEvent(ArgumentMatchers.any(AccessRefused.class));
+    }
+
+    @Test
+    void aCallerWhoCannotSeeTheClusterStillGetsTheClusterNotFound() {
+        assertThatThrownBy(() -> guard.requireClusterOrForbid(cluster, "quota:read"))
+                .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aCallerWhoHoldsThePermissionPasses() {
+        when(perm.can(cluster, "quota:read")).thenReturn(true);
+
+        assertThatCode(() -> guard.requireClusterOrForbid(cluster, "quota:read"))
+                .doesNotThrowAnyException();
+    }
+
     // ---- visibility ------------------------------------------------------------------------------
 
     @Test

@@ -2,13 +2,14 @@
   margin-block-start: var(--as-nav-group-gap);
 }
 
-/* On the same start edge as the rows under it: both use the nav's inline padding. The eyebrow style: quiet, small, medium weight, tracked, and
+/* On the same start edge as the labels of the rows under it: the inset is the rows' padding, plus their icon track
+   where they have one (the sidebar sets it). The eyebrow style: quiet, small, medium weight, tracked, and
    uppercase, so it reads as a label for the group and never as a row. */
 .heading {
   display: block;
   margin: 0;
   padding-block: var(--mantine-spacing-xs);
-  padding-inline: var(--as-nav-pad-inline);
+  padding-inline: var(--as-nav-heading-inset) var(--as-nav-pad-inline);
   font-size: var(--mantine-font-size-xs);
   font-weight: var(--as-font-weight-medium);
   letter-spacing: var(--as-tracking-label);
@@ -21,7 +22,8 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background: var(--as-surface);
+  /* The surface the list is on: the page's, or the sidebar's sunken one (RootLayout.module.css sets it). */
+  background: var(--as-nav-surface, var(--as-surface));
 }
 
 /* The rail: the heading keeps its box, so the rows under it hold still, and draws a rule instead of its

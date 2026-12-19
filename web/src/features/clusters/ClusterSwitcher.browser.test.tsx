@@ -33,10 +33,11 @@ const ENVIRONMENTS: EnvironmentView[] = [
 
 const HEALTHS: ClusterSummary['health'][] = ['OK', 'DEGRADED', 'CRITICAL', 'UNKNOWN'];
 
-function clusters(count: number): ClusterSummary[] {
+function clusters(count: number, short: boolean): ClusterSummary[] {
+  const first = short ? 'a' : 'prod-emea-with-a-name-long-enough-to-need-clipping';
   return Array.from({ length: count }, (_, i) => ({
     id: `c${i}`,
-    name: i === 0 ? 'prod-emea-with-a-name-long-enough-to-need-clipping' : `cluster-${String(i).padStart(2, '0')}`,
+    name: i === 0 ? first : `cluster-${String(i).padStart(2, '0')}`,
     health: HEALTHS[i % HEALTHS.length],
     reachability: 'REACHABLE',
     nodeCount: 2,
@@ -52,16 +53,17 @@ interface Options {
   /** How many clusters are registered; `null` leaves the request pending. */
   count: number | null;
   scheme?: Scheme;
-  collapsed?: boolean;
+  /** Name the open cluster `c0` shortly, so the box holds its minimum width and not its content's. */
+  short?: boolean;
   /** Where the address is: under cluster `c0`, or outside any cluster. */
   path?: string;
 }
 
-async function mount({ count, scheme = 'light', collapsed = false, path = '/clusters/c0/topology' }: Options) {
+async function mount({ count, scheme = 'light', short = false, path = '/clusters/c0/topology' }: Options) {
   const root = createRootRoute({
     component: () => (
-      <Frame width={collapsed ? 40 : 240}>
-        <ClusterSwitcher collapsed={collapsed} />
+      <Frame width={640}>
+        <ClusterSwitcher />
       </Frame>
     ),
   });
@@ -73,7 +75,7 @@ async function mount({ count, scheme = 'light', collapsed = false, path = '/clus
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (count !== null) {
-    client.setQueryData(keys.all, clusters(count));
+    client.setQueryData(keys.all, clusters(count, short));
     client.setQueryData(keys.environments, ENVIRONMENTS);
   }
   const view = render(
@@ -85,24 +87,25 @@ async function mount({ count, scheme = 'light', collapsed = false, path = '/clus
       </QueryClientProvider>
     </Themed>,
   );
-  const face = await (count === null ? screen.findByRole('status') : screen.findByRole('button'));
+  // While loading the box is the status's parent: the same box, drawn without a button.
+  const face = await (count === null
+    ? screen.findByRole('status').then((status) => status.parentElement!)
+    : screen.findByRole('button'));
   await settle(() => `${face.getBoundingClientRect().height}`);
   return { ...view, face };
 }
 
 const heightOf = (element: HTMLElement) => element.getBoundingClientRect().height;
+const widthOf = (element: HTMLElement) => element.getBoundingClientRect().width;
 
 describe('ClusterSwitcher', () => {
-  it.each([
-    ['expanded', false],
-    ['collapsed to the rail', true],
-  ])('is one height whether loading, outside a cluster, or showing 1 or 30 clusters, %s', async (_name, collapsed) => {
+  it('is one height whether loading, outside a cluster, or showing 1 or 30 clusters', async () => {
     const heights: Record<string, number> = {};
     for (const [name, options] of Object.entries<Options>({
-      loading: { count: null, collapsed },
-      outside: { count: 30, collapsed, path: '/' },
-      one: { count: 1, collapsed },
-      thirty: { count: 30, collapsed },
+      loading: { count: null },
+      outside: { count: 30, path: '/' },
+      one: { count: 1 },
+      thirty: { count: 30 },
     })) {
       const { face, unmount } = await mount(options);
       heights[name] = heightOf(face);
@@ -111,6 +114,25 @@ describe('ClusterSwitcher', () => {
 
     expect(heights.loading).toBeGreaterThan(0);
     expect(Object.values(heights).map((h) => h.toFixed(2))).toEqual(Array(4).fill(heights.loading.toFixed(2)));
+  });
+
+  it('does not change size between loading and loaded, so what is beside it never moves', async () => {
+    const loading = await mount({ count: null });
+    const held = { height: heightOf(loading.face), width: widthOf(loading.face) };
+    loading.unmount();
+
+    const loaded = await mount({ count: 3, short: true });
+
+    expect(heightOf(loaded.face)).toBeCloseTo(held.height, 1);
+    expect(widthOf(loaded.face)).toBeCloseTo(held.width, 1);
+  });
+
+  it('truncates a long name inside its largest width and shows it whole as a title', async () => {
+    const { face } = await mount({ count: 3 });
+
+    expect(widthOf(face)).toBeLessThanOrEqual(26 * 16 + 1);
+    const name = face.querySelector<HTMLElement>('span[title]');
+    expect(name?.getAttribute('title')).toBe('prod-emea-with-a-name-long-enough-to-need-clipping');
   });
 
   it('keeps its height, and a list that scrolls, when it opens on 30 clusters', async () => {
@@ -123,11 +145,11 @@ describe('ClusterSwitcher', () => {
 
     expect(heightOf(face)).toBeCloseTo(closed, 1);
     expect(screen.getAllByRole('option')).toHaveLength(32);
-    // The dropdown is bounded (24rem) and scrolls; 30 rows do not make it 30 rows tall.
+    // The dropdown is bounded (26rem) and scrolls; 30 rows do not make it 30 rows tall.
     let scroller = list.parentElement!;
     while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
-    expect(scroller.clientHeight).toBeLessThanOrEqual(24 * 16);
+    expect(scroller.clientHeight).toBeLessThanOrEqual(26 * 16);
     // The search takes the focus, and is inside the scrolling box.
     expect(screen.getByRole('textbox', { name: 'Search clusters' })).toHaveFocus();
     expect(scroller).toContainElement(screen.getByRole('textbox', { name: 'Search clusters' }));
@@ -149,7 +171,6 @@ describe('ClusterSwitcher', () => {
       ['loading', { count: null }],
       ['showing a cluster', { count: 30 }],
       ['outside a cluster', { count: 30, path: '/' }],
-      ['collapsed to the rail', { count: 30, collapsed: true }],
     ] as [string, Options][])('has no accessibility violations %s', async (_name, options) => {
       await mount({ ...options, scheme });
       expect(await axeViolations(document.body)).toEqual([]);

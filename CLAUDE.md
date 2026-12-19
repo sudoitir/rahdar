@@ -63,7 +63,7 @@ one is missing.
   checked by CI's frontend job (`npm run format:check`); `just fmt` applies it
   (ADR-0131).
 - **Frontend**: React 19 + Vite + TypeScript + **Mantine 9** (no Tailwind, no shadcn).
-  TanStack Router/Query/Table, `@mantine/charts`, `@xyflow/react` for topology.
+  TanStack Router/Query/Table, `@mantine/charts`, `@xyflow/react` for the flow and routing diagrams (ADR-0268: the topology is plain React).
   `typescript` is pinned to `5.9.3` for tool compatibility; bump to 7.x once the
   ESLint/Vite/TanStack toolchain all declare support.
 - **Broker access**: the OpenBroker SDK (`io.github.sudoitir:openbroker-*`, released versions

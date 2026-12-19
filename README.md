@@ -96,7 +96,7 @@ disabled, with the reason.
 
 | System | Supported | Guide |
 | --- | --- | --- |
-| Apache Kafka® | 2.8 and later, KRaft and ZooKeeper mode | [Kafka](https://rahdar.dev/guide/kafka) |
+| Apache Kafka® | 2.1 and later, KRaft and ZooKeeper mode | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | 3.13 and later (4.x tested) | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
 | Apache ActiveMQ® Classic | 5.18 and later (6.x tested) | [ActiveMQ Classic](https://rahdar.dev/guide/activemq) |
 | Apache ActiveMQ® Artemis | 2.33.0 and later | [Guide](https://rahdar.dev/guide/) |

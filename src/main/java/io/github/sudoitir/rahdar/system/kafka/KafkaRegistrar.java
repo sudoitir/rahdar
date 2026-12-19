@@ -134,6 +134,7 @@ class KafkaRegistrar implements ClusterRegistrar {
     private final ConnectionSettingsSource settings;
     private final BootstrapProbe bootstrapProbe;
     private final KafkaRegistrySecrets registrySecrets;
+    private final KafkaConnectSecrets connectSecrets;
 
     @Override
     public String system() {
@@ -188,6 +189,9 @@ class KafkaRegistrar implements ClusterRegistrar {
         if (kafka.registryUrl() != null && !kafka.registryUrl().isBlank()) {
             endpoints.put("registryUrl", kafka.registryUrl());
         }
+        if (kafka.connectUrl() != null && !kafka.connectUrl().isBlank()) {
+            endpoints.put("connectUrl", kafka.connectUrl());
+        }
         return endpoints;
     }
 
@@ -204,6 +208,8 @@ class KafkaRegistrar implements ClusterRegistrar {
         params.put("registryKind", kafka.registryKind());
         params.put("registryUrl", kafka.registryUrl());
         params.put("registrySecretStored", kafka.registryCredentials() != null);
+        params.put("connectUrl", kafka.connectUrl());
+        params.put("connectSecretStored", kafka.connectCredentials() != null);
         params.put(
                 "account",
                 kafka.credentials() == null ? null : kafka.credentials().username());
@@ -219,20 +225,34 @@ class KafkaRegistrar implements ClusterRegistrar {
         byte[] sealedOrEmpty = sealRegistry(clusterId, kafka);
         // The column stays null. An empty blob would be rewrapped as a credential.
         byte[] sealed = sealedOrEmpty.length == 0 ? null : sealedOrEmpty;
+        String connectUrl = blankToNull(kafka.connectUrl());
+        byte[] connectSealed = sealConnect(clusterId, kafka);
         connections
                 .findById(clusterId)
                 .ifPresentOrElse(
-                        existing -> existing.change(
-                                servers,
-                                kafka.securityProtocol(),
-                                kafka.saslMechanism(),
-                                clientId,
-                                kafka.registryKind(),
-                                kafka.registryUrl(),
-                                sealed),
+                        existing -> {
+                            existing.change(
+                                    servers,
+                                    kafka.securityProtocol(),
+                                    kafka.saslMechanism(),
+                                    clientId,
+                                    kafka.registryKind(),
+                                    kafka.registryUrl(),
+                                    sealed);
+                            existing.changeConnect(connectUrl, connectSealed);
+                        },
                         () -> connections.save(new KafkaConnectionEntity(
                                         clusterId, servers, kafka.securityProtocol(), kafka.saslMechanism(), clientId)
-                                .withRegistry(kafka.registryKind(), kafka.registryUrl(), sealed)));
+                                .withRegistry(kafka.registryKind(), kafka.registryUrl(), sealed)
+                                .withConnect(connectUrl, connectSealed)));
+    }
+
+    /** A blob only when there is both a URL and a credential; an empty blob would be rewrapped as a credential. */
+    private byte[] sealConnect(UUID clusterId, KafkaConnection kafka) {
+        if (blankToNull(kafka.connectUrl()) == null || blankToNull(kafka.connectCredentials()) == null) {
+            return null;
+        }
+        return connectSecrets.seal(clusterId, kafka.connectCredentials());
     }
 
     private byte[] sealRegistry(UUID clusterId, KafkaConnection kafka) {
@@ -258,7 +278,9 @@ class KafkaRegistrar implements ClusterRegistrar {
                 stored.getClientId(),
                 stored.getRegistryKind(),
                 stored.getRegistryUrl(),
-                stored.getRegistrySecret() != null);
+                stored.getRegistrySecret() != null,
+                stored.getConnectUrl(),
+                stored.getConnectSecret() != null);
     }
 
     @Override
@@ -279,6 +301,7 @@ class KafkaRegistrar implements ClusterRegistrar {
         String bundle = edit.tlsBundle() == null ? account.tlsBundle() : blankToNull(edit.tlsBundle());
         String clientId = edit.clientId() == null ? stored.getClientId() : blankToNull(edit.clientId());
         Registry resolvedRegistry = resolveRegistry(clusterId, edit, stored);
+        Connect resolvedConnect = resolveConnect(clusterId, edit, stored);
         ResolvedAccount resolved = resolveAccount(edit, stored, account, servers, protocol, mechanism);
         KafkaConnection connection = new KafkaConnection(
                 KafkaModule.SYSTEM,
@@ -290,11 +313,36 @@ class KafkaRegistrar implements ClusterRegistrar {
                 clientId,
                 resolvedRegistry.kind(),
                 resolvedRegistry.url(),
-                resolvedRegistry.credentials());
+                resolvedRegistry.credentials(),
+                resolvedConnect.url(),
+                resolvedConnect.credentials());
         return new Resolved(validated(connection), resolved.toStore());
     }
 
     private record Registry(String kind, String url, String credentials) {}
+
+    private record Connect(String url, String credentials) {}
+
+    /**
+     * An omitted URL keeps the stored one and an empty one clears it. A blank credential keeps the stored one;
+     * changing the URL requires it again, so a stored credential is never sent to a Connect cluster the cluster did
+     * not already use.
+     */
+    private Connect resolveConnect(UUID clusterId, KafkaConnectionUpdate edit, KafkaConnectionEntity stored) {
+        String url = edit.connectUrl() == null ? stored.getConnectUrl() : blankToNull(edit.connectUrl());
+        if (url == null) {
+            return new Connect(null, null);
+        }
+        String supplied = blankToNull(edit.connectCredentials());
+        if (supplied != null) {
+            return new Connect(url, supplied);
+        }
+        if (!Objects.equals(url, stored.getConnectUrl()) && stored.getConnectSecret() != null) {
+            throw new IllegalArgumentException(
+                    "Enter the Connect credential again: the stored one is never sent to a Connect cluster the cluster did not already use.");
+        }
+        return new Connect(url, connectSecrets.open(clusterId, stored.getConnectSecret()));
+    }
 
     /**
      * A blank credential keeps the stored one. Changing the registry itself requires it again, so a stored credential
@@ -552,7 +600,9 @@ class KafkaRegistrar implements ClusterRegistrar {
                 assessment
                         .remedy()
                         .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
-                        .orElse(null));
+                        .orElse(null),
+                true,
+                assessment.cause().map(c -> c.name().toLowerCase(Locale.ROOT)).orElse(null));
     }
 
     private static boolean isTrue(NodeDescription node, String attribute) {
@@ -808,6 +858,7 @@ class KafkaRegistrar implements ClusterRegistrar {
             options.put(KafkaOptions.CLIENT_ID, kafka.clientId());
         }
         KafkaRegistryConfig.put(options, kafka.registryKind(), kafka.registryUrl(), kafka.registryCredentials());
+        KafkaConnectEndpoint.put(options, blankToNull(kafka.connectUrl()), blankToNull(kafka.connectCredentials()));
         return options;
     }
 
@@ -856,6 +907,7 @@ class KafkaRegistrar implements ClusterRegistrar {
         }
         parse(kafka.bootstrapServers());
         KafkaRegistryConfig.require(kafka.registryKind(), kafka.registryUrl());
+        KafkaConnectEndpoint.require(kafka.connectUrl());
         return kafka;
     }
 

@@ -354,11 +354,27 @@ public interface ClusterViews {
                     requiredMode = REQUIRED,
                     description = "False when the feature cannot exist on this system, so it is shown as not"
                             + " applicable with its reason and never as unavailable.")
-            boolean applicable) {
+            boolean applicable,
 
-        /** A finding for a feature the system could offer: applicable. */
+            @Schema(
+                    nullable = true,
+                    description = "Why it is unavailable, when the driver says: version, mode or configuration.")
+            String cause) {
+
+        /** A finding for a feature the system could offer: applicable, with no cause given. */
         public AccessFinding(String capability, String status, String reason, String snippet, AccessRemedy remedy) {
-            this(capability, status, reason, snippet, remedy, true);
+            this(capability, status, reason, snippet, remedy, true, null);
+        }
+
+        /** A finding whose applicability is stated and which gives no cause. */
+        public AccessFinding(
+                String capability,
+                String status,
+                String reason,
+                String snippet,
+                AccessRemedy remedy,
+                boolean applicable) {
+            this(capability, status, reason, snippet, remedy, applicable, null);
         }
     }
 
@@ -518,7 +534,15 @@ public interface ClusterViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description = "Whether a registry credential is stored. The credential itself is never returned.")
-            boolean registrySecretStored)
+            boolean registrySecretStored,
+
+            @Schema(nullable = true, description = "The Kafka Connect REST API's base URL, when one is registered.")
+            String connectUrl,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether a Connect credential is stored. The credential itself is never returned.")
+            boolean connectSecretStored)
             implements SystemConnectionDetail {}
 
     /** One broker endpoint — a {@code broker_node} row, minus anything secret. */
@@ -641,6 +665,12 @@ public interface ClusterViews {
                     description = "Hosts, releases and configuration snippets are withheld from this caller.")
             boolean redacted,
 
+            @Schema(
+                    nullable = true,
+                    description = "The cluster's metadata mode, KRaft or ZooKeeper, when it can be read; null when"
+                            + " it is not known.")
+            String mode,
+
             @Schema(requiredMode = REQUIRED) List<FeatureEntryView> entries) {}
 
     /** One feature's verdict for one cluster. */
@@ -676,7 +706,12 @@ public interface ClusterViews {
             @Schema(nullable = true, description = "Such as application/xml or text/plain.")
             String mediaType,
 
-            @Schema(nullable = true) String targetVersion) {}
+            @Schema(nullable = true) String targetVersion,
+
+            @Schema(
+                    nullable = true,
+                    description = "Why the feature is missing, when the driver says: version, mode or configuration.")
+            String cause) {}
 
     /** One node's release against a feature that needs a release. */
     record FeatureNodeView(

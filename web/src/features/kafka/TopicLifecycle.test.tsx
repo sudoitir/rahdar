@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { holdButton } from '../../test/hold.ts';
+import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { GroupDelete } from './GroupDelete.tsx';
 import { DeleteTopic, IncreasePartitions } from './TopicLifecycleActions.tsx';
@@ -159,6 +160,8 @@ async function open(name: RegExp) {
 }
 
 beforeEach(() => {
+  // The shell around a Kafka cluster: the group delete asks the cluster's ledger whether it can delete a group.
+  mockKafkaCluster();
   gate.kind = 'allowed';
   auth.permitted = true;
   auth.loading = false;

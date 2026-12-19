@@ -26,10 +26,12 @@ import {
 } from './scenes.ts';
 import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
+import { KAFKA_CHANGE_ROUTES } from './kafkaChange.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
-import { TOPOLOGY_ROUTES } from './topology.ts';
+import { TOPOLOGY_FIXTURE_ROUTES, TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
+import { SHELL_ROUTES } from './shell.ts';
 
 export interface DataCall {
   path: string;
@@ -48,8 +50,15 @@ export interface Scene {
   act: (page: Page) => Promise<void>;
   /** The action leaves a request hanging on purpose, to capture a loading state, so the page is not expected to go idle. */
   loading?: boolean;
+  /** The action sends a request nothing answers, to capture a busy control: its failure to arrive is not a finding. */
+  unanswered?: boolean;
   /** Statuses the action provokes on purpose, such as a check that a broker refuses. */
   expectedStatus?: number[];
+  /**
+   * Why the action moves the page on purpose (a banner that arrives with the state it provokes). The layout-shift budget
+   * then holds the page to its first paint, up to the action; what the action moves is still recorded.
+   */
+  changesLayout?: string;
   /** Who acts, when not the route's account. */
   auth?: 'admin' | 'requester';
 }
@@ -66,7 +75,7 @@ export interface RouteSpec {
    * signed-out browser; `requester` for the held-request screens, as `sweep/approval-provider/install.sh` sets up;
    * `one` for the user `scripts/qa-seed.sh` granted one cluster of the three.
    */
-  auth?: 'admin' | 'requester' | 'one' | 'none';
+  auth?: 'admin' | 'reader' | 'requester' | 'one' | 'none';
   /**
    * The route shows a spinner, a skeleton or a busy control on purpose (a design-system state that demonstrates
    * loading): it is captured as a loading state is, without waiting for the page to stop being busy.
@@ -78,11 +87,18 @@ export interface RouteSpec {
   filter?: string;
   /** Also capture it as the read-only account, for the permission-denied state. */
   forbidden?: boolean;
+  /** In the forbidden state only a 403 is the denial: a 404 there is a screen that hides that the page exists, and a finding. */
+  strictForbidden?: boolean;
   /**
    * Statuses the route answers on purpose: a signed-out page probes the session and is refused, a
    * stale link asks for a run nothing has. The browser logs them, and they are not findings.
    */
   expectedStatus?: number[];
+  /**
+   * Console errors the route provokes on purpose, by a part of their text: the error boundary's log of a failure the
+   * route injected. They are not findings; any other console error still is.
+   */
+  expectedConsoleErrors?: string[];
   /**
    * Waits for what the route draws once its data has arrived (a diagram, a grid), before a default capture or a scene,
    * for a view whose content is drawn after the shell stops reporting that it is busy.
@@ -90,6 +106,12 @@ export interface RouteSpec {
   ready?: (page: Page) => Promise<void>;
   /** The states reached by acting on the page. */
   scenes?: Scene[];
+  /**
+   * Answers requests with a fixture instead of the stack, before the page is opened: for a state the stack cannot be put in
+   * (a hundred nodes, a split brain, a refusal). It is registered first, so the loading, error and empty states still
+   * take their requests over it.
+   */
+  stub?: (page: Page) => Promise<void>;
 }
 
 /** Every list answers in this envelope (ADR-0149). */
@@ -178,6 +200,8 @@ const heldList = (path: string): DataCall => ({ path, empty: { items: [], next: 
 export const ROUTES: RouteSpec[] = [
   // The design system's own page, one capture per shared part and state; it makes no API call (ADR-0249).
   ...designSystemRoutes(),
+  // The shell's header, sidebar, freshness, palette, missing pages and signed-out screens (ADR-0270)
+  ...SHELL_ROUTES,
   // The shell
   {
     area: 'shell',
@@ -259,6 +283,7 @@ export const ROUTES: RouteSpec[] = [
   // A Kafka cluster's own screens, and the shared ones on it (kafka.ts)
   ...KAFKA_ROUTES,
   ...KAFKA_COPY_ROUTES,
+  ...KAFKA_CHANGE_ROUTES,
 
   // A RabbitMQ cluster's own screens, and the shared ones on it (rabbitmq.ts)
   ...RABBITMQ_ROUTES,
@@ -266,6 +291,7 @@ export const ROUTES: RouteSpec[] = [
   // Cluster views
   // The topology of every system's seeded cluster (topology.ts)
   ...TOPOLOGY_ROUTES,
+  ...TOPOLOGY_FIXTURE_ROUTES,
   listing('subscriptions', 'subscriptions', 'subscriptions'),
   listing('triage', 'consumer-health', 'consumer-health'),
   {

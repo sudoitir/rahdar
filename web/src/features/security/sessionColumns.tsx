@@ -93,6 +93,8 @@ export function sessionColumns(controls: SessionControls): Column<AccountSession
       ),
       kind: 'status',
       priority: 'essential',
+      // Room for its longest words, "Sign out here", with the button's own padding: an action is never cut.
+      min: 16,
     },
   ];
 }

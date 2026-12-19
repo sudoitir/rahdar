@@ -8,5 +8,7 @@
     "rootDir": "./src",
     "tsBuildInfoFile": "../../node_modules/.tmp/client.tsbuildinfo"
   },
+  // The app's test setup is listed under files in tsconfig.app.json; a package builds only its own sources.
+  "files": [],
   "include": ["src/index.ts", "src/schema.d.ts"]
 }
