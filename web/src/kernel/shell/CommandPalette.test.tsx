@@ -269,6 +269,8 @@ describe('CommandPalette on an estate page', () => {
       const recent = (await screen.findByText('Estate · Activity')).closest('button')!;
       expect(recent).toHaveTextContent('Inbox');
       expect(recent.parentElement).toHaveAttribute('style', expect.stringContaining("'Recent'"));
+      // A recent row leads with an icon, as every other row does, so the labels share one start edge.
+      expect(recent.querySelector('[data-position="left"] svg, .mantine-Spotlight-actionSection svg')).not.toBeNull();
       // The cluster's own recents are not the estate's, and no cluster view is offered here.
       expect(screen.queryByRole('button', { name: /^Topology/ })).toBeNull();
       expect(screen.getByRole('button', { name: /^Dashboard/ })).toBeInTheDocument();

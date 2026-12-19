@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Kbd } from '@mantine/core';
 import { Spotlight, type SpotlightActionData, type SpotlightActionGroupData } from '@mantine/spotlight';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconSearch } from '@tabler/icons-react';
+import { IconHistory, IconSearch } from '@tabler/icons-react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 
 import { isPollingPaused, setPollingPaused, usePollingPaused } from '../api/polling.ts';
@@ -123,6 +123,8 @@ export function CommandPalette() {
           id: `recent-${r.label}`,
           label: r.label,
           description: r.kind,
+          // The same icon track as every other row, so the labels share one start edge.
+          leftSection: <IconHistory size={ICON.md} stroke={1.5} aria-hidden />,
           onClick: () => navigate({ to: r.to, search: r.search as never }),
         })),
       });
