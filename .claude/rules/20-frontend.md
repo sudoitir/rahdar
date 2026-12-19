@@ -36,8 +36,8 @@ test a system id, a resource class, a version or a probe result in a screen: nam
   connected cluster cannot do is not shown. A nav or slot entry names it with `feature`; a control uses
   `featureGate`, which returns `null` when the cluster cannot. The cluster's Supported features lists it with the
   reason and how to turn it on.
-- **Every way into a hidden feature explains itself.** Its address shows `FeatureUnavailable`; the palette lists it under
-  "Not on this cluster"; its `g` shortcut says why. None is a 404 or a silent nothing.
+- **Every way into a hidden feature explains itself.** Its address shows `FeatureUnavailable`; the palette ranks it among
+  the real results, marked "Not on this cluster" with its reason; its `g` shortcut says why. None is a 404 or a silent nothing.
 - **A missing permission is not hidden.** The control stays visible and disabled, with the reason. Gate on
   `kernel/auth/useCan.ts`, never a hand-rolled grant check; the server is the enforcement point.
 - **Unknown is not unavailable.** A feature that has not been established yet leaves the control shown and
@@ -79,9 +79,15 @@ Load the `rahdar-navigation-and-layout` skill before touching any of this.
   and group headings. A new row or heading CSS is a defect.
 - **A change of the page's own search never moves the scroll.** The router resets it unless told not to;
   `app/router.ts` keeps it for `to: '.'`. Never `scrollTo(0, 0)` or an unscoped `focus()` after one.
-- **The sidebar is for the level you are on** (ADR-0235). A cluster's pages show its views; every other page
-  shows the estate's entries (`estateNav`, `kernel/nav/estateGroups.ts`). An entry belongs to the estate or
-  to the open cluster, never both. The breadcrumb starts at Estate on every page.
+- **The header carries the place; the sidebar carries the views** (ADR-0235, ADR-0270). The context switcher
+  ("All clusters", or the cluster's name, environment, nodes and health) is in the header, through the
+  `shell.context` slot, and is the one way to pick a cluster. A cluster's pages show its views in the sidebar;
+  every other page shows the estate's entries (`estateNav`, `kernel/nav/estateGroups.ts`). An entry belongs to
+  the estate or to the open cluster, never both. Nothing sits above the views. The breadcrumb starts at Estate on
+  every page.
+- **Freshness is a mark and a banner** (ADR-0052, ADR-0270). The header shows a dot and one word, with no
+  ticking text; a banner under the header says Offline, Reconnecting or Paused in words, with the action that
+  fits, and never appears on a first paint that loads normally.
 
 ## Interaction safety
 
