@@ -15,6 +15,23 @@
   }
 }
 
+/* A name in a row or a cell that answers the pointer as a whole (a hover fill, a stretched target): no underline at
+   rest, so a column of names is not a column of rules; the underline under the pointer and the keyboard. */
+.quiet {
+  text-decoration-line: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quiet:hover {
+    text-decoration-line: underline;
+  }
+}
+
+.quiet:focus-visible {
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+}
+
 .link:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);

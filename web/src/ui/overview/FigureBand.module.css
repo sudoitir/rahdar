@@ -1,6 +1,13 @@
 /* A band of key figures: one framed strip whose cells are divided by hairlines (the band's own background showing
    through a one-pixel gap). FigureBand.tsx packs the cells so no row ends in a hole. Every cell reserves its label,
-   its figure and one line under it, so the loading state, a late reason or a trend moves nothing. */
+   its figure and two lines under it, so the loading state, a late reason or a trend moves nothing. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
 
 .band {
   display: grid;
@@ -14,6 +21,18 @@
   background: var(--as-border);
 }
 
+/* A short band under a longer one: cells of the longer band's width, so the dividers of both line up. The longer band
+   is as wide as the room, up to 18 rem a track; this one is its own cells' share of that. */
+.band[data-aligned] {
+  --band-room: min(100%, calc(var(--band-tracks) * 18rem));
+
+  max-inline-size: none;
+  inline-size: calc(
+    var(--band-columns) * (var(--band-room) - (var(--band-tracks) + 1) * var(--as-border-w)) / var(--band-tracks) +
+      (var(--band-columns) + 1) * var(--as-border-w)
+  );
+}
+
 .cell {
   position: relative;
   display: flex;
@@ -21,11 +40,19 @@
   gap: var(--mantine-spacing-xxs);
   min-inline-size: 0;
   min-block-size: calc(
-    2 * var(--mantine-spacing-sm) + 2 * var(--mantine-font-size-sm) * var(--mantine-line-height-sm) +
+    2 * var(--mantine-spacing-sm) + 3 * var(--mantine-font-size-sm) * var(--mantine-line-height-sm) +
       var(--mantine-font-size-xl) * var(--mantine-line-height-xl) + 2 * var(--mantine-spacing-xs)
   );
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   background: var(--as-surface);
+  transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+/* A figure the system is known not to have: the word at the size of text, not of a number. */
+.cell[data-quiet] dt + dd {
+  font-size: var(--mantine-font-size-md);
+  font-weight: var(--as-font-weight-regular);
+  letter-spacing: normal;
 }
 
 /* The rule that says a figure is wrong: on the cell's inline start, inside the hairlines. */
@@ -42,20 +69,57 @@
   background: var(--as-tone-danger-border);
 }
 
-/* A figure's name is a quiet link: a hairline underline at rest, so a band of seven names is not seven shouts, and the
-   full underline under the pointer or the keyboard. */
+/* A cell with a link is one target: the name's link is stretched over the cell, so the pointer can land anywhere on
+   it and the keyboard still has one stop. At rest the name is plain; the cell answers the pointer with the row hover
+   fill and the name's underline, and the keyboard with the focus ring round the whole cell. */
 .cell dt a {
-  text-decoration-color: var(--as-border);
+  text-decoration-line: none;
+}
+
+.cell dt a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cell dt a:focus-visible {
+  outline: none;
+}
+
+/* A cut reason keeps its title reachable by the pointer, above the stretched link. */
+.cell dd[title] {
+  position: relative;
+  z-index: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cell dt a:hover {
+  .cell[data-link]:hover {
+    background: var(--as-row-hover);
+  }
+
+  .cell[data-link]:hover dt a {
+    text-decoration-line: underline;
     text-decoration-color: currentColor;
   }
 }
 
-.cell dt a:focus-visible {
+.cell[data-link]:has(a:focus-visible) {
+  outline: var(--as-focus-ring);
+  /* Inside the cell: the band clips what lies outside it. */
+  outline-offset: calc(-1 * var(--as-border-w-strong));
+}
+
+.cell[data-link]:has(a:focus-visible) dt a {
+  text-decoration-line: underline;
   text-decoration-color: currentColor;
+}
+
+/* A reason every figure that is not known shares, said once under the band. */
+.note {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
 }
 
 /* The trend and its window on one line: the line takes what the words leave. */

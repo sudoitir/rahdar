@@ -21,7 +21,10 @@ export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
       header: 'Name',
       accessor: (node) => node.name,
       cell: (node) => (
-        <OverviewAnchor link={{ label: node.name, to: `/clusters/${clusterId}/topology`, search: { node: node.id } }}>
+        <OverviewAnchor
+          link={{ label: node.name, to: `/clusters/${clusterId}/topology`, search: { node: node.id } }}
+          quiet
+        >
           {node.name}
         </OverviewAnchor>
       ),

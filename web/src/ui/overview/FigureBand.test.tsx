@@ -150,4 +150,49 @@ describe('packBand', () => {
       }
     }
   });
+
+  it('says a reason every unknown figure shares once, under the band, as its description', () => {
+    const reason = 'No node answers now, so the last values read are not current.';
+    renderWithProviders(
+      <FigureBand
+        label="Key figures"
+        figures={[
+          fig({ key: 'a', label: 'Messages waiting', value: null, state: 'unavailable', reason }),
+          fig({ key: 'b', label: 'Consumers', value: null, state: 'unavailable', reason }),
+        ]}
+      />,
+    );
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Key figures' })).toHaveAccessibleDescription(reason);
+    expect(screen.getAllByText('Unavailable')).toHaveLength(2);
+  });
+
+  it('keeps each reason in its cell when the unknown figures differ in why', () => {
+    renderWithProviders(
+      <FigureBand
+        label="Key figures"
+        figures={[
+          fig({ key: 'a', label: 'In flight', value: null, state: 'not-reported', reason: 'No in-flight count.' }),
+          fig({ key: 'b', label: 'Messages added', value: null, state: 'not-reported', reason: 'No rate.' }),
+        ]}
+      />,
+    );
+    expect(within(tile('In flight')).getByText('No in-flight count.')).toBeInTheDocument();
+    expect(within(tile('Messages added')).getByText('No rate.')).toBeInTheDocument();
+  });
+
+  it('makes a linked figure one tab stop named by the figure', () => {
+    renderWithProviders(
+      <FigureBand
+        label="Key figures"
+        figures={[fig({ link: { label: 'Messages waiting', to: '/clusters/c1/subscriptions' } })]}
+      />,
+    );
+    const band = screen.getByRole('region', { name: 'Key figures' });
+    expect(within(band).getAllByRole('link')).toHaveLength(1);
+    expect(within(band).getByRole('link', { name: 'Messages waiting' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/subscriptions',
+    );
+  });
 });
