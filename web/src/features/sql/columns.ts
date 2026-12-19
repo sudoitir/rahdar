@@ -1,84 +1,182 @@
 import { createElement } from 'react';
 
-import { absoluteLabel } from '../../kernel/time/time.ts';
-import { AUTO, localZone } from '../../kernel/time/timezone.ts';
 import type { Column } from '../../ui/table/index.ts';
-import type { SqlRowView } from './api.ts';
-import { BodyCell, SourceBadge, VerifyCell } from './cells.tsx';
-import { nameOf } from '../../kernel/api/resourceId.ts';
-import { COLUMN_LABELS, sourceOf } from './resultColumns.ts';
+import type { SearchRow, SearchSystem } from './api.ts';
+import { ClusterCell, SearchSourceBadge, SummaryCell } from './cells.tsx';
+import { COLUMN_LABELS, searchSourceWord } from './resultColumns.ts';
+import { zoneName, type SearchZone } from './scopeLabels.ts';
+
+/** The prefix of a property column the inspector's "Add as column" adds: `props.<name>`. */
+export const PROPERTY_PREFIX = 'props.';
+
+const number = new Intl.NumberFormat('en-US');
+
+/** An instant to the second in the search's zone, with the day: "19 Dec 10:00:05". */
+export function instantLabel(at: number | null | undefined, zone: SearchZone): string {
+  if (at === null || at === undefined) return '';
+  const date = new Date(at);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    ...(zone === 'utc' ? { timeZone: 'UTC' } : {}),
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('day')} ${get('month')} ${get('hour')}:${get('minute')}:${get('second')}`;
+}
+
+/** The first line of a body, which is what the Summary column shows. */
+export function summaryOf(r: SearchRow): string {
+  if (r.decoded?.reason) return `Not decoded: ${r.decoded.reason}`;
+  return (r.body ?? '').split('\n', 1)[0] ?? '';
+}
+
+/** The columns every system adds on its own, shown only when every cluster in the result is that system. */
+function systemColumns(system: SearchSystem): Column<SearchRow>[] {
+  switch (system) {
+    case 'kafka':
+      return [
+        {
+          id: 'key',
+          header: COLUMN_LABELS.key,
+          accessor: (r) => r.ext?.kafka?.key ?? '',
+          kind: 'identifier',
+          priority: 'high',
+        },
+        {
+          id: 'partition',
+          header: COLUMN_LABELS.partition,
+          short: 'Part.',
+          accessor: (r) => r.ext?.kafka?.partition ?? '',
+          kind: 'number',
+          priority: 'low',
+        },
+        {
+          id: 'offset',
+          header: COLUMN_LABELS.offset,
+          accessor: (r) => (r.ext?.kafka ? number.format(r.ext.kafka.offset) : ''),
+          kind: 'number',
+          priority: 'low',
+        },
+      ];
+    case 'rabbitmq':
+      return [
+        {
+          id: 'routingKey',
+          header: COLUMN_LABELS.routingKey,
+          accessor: (r) => r.ext?.rabbitmq?.routingKey ?? '',
+          kind: 'identifier',
+          priority: 'high',
+        },
+        {
+          id: 'exchange',
+          header: COLUMN_LABELS.exchange,
+          accessor: (r) => r.ext?.rabbitmq?.exchange ?? '',
+          kind: 'identifier',
+          priority: 'low',
+        },
+      ];
+    case 'artemis':
+    case 'activemq':
+      return [
+        {
+          id: 'priority',
+          header: COLUMN_LABELS.priority,
+          accessor: (r) => r.priority ?? '',
+          kind: 'number',
+          priority: 'low',
+        },
+        {
+          id: 'type',
+          header: COLUMN_LABELS.type,
+          accessor: (r) => r.jmsType ?? '',
+          kind: 'text',
+          priority: 'low',
+          min: 8,
+        },
+      ];
+  }
+}
+
+/** A property the operator added as a column, read from the row's properties. */
+function propertyColumn(name: string): Column<SearchRow> {
+  return {
+    id: `${PROPERTY_PREFIX}${name}`,
+    header: name,
+    accessor: (r) => {
+      const value = r.properties?.[name];
+      if (value === undefined || value === null) return '';
+      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+    },
+    kind: 'text',
+    priority: 'high',
+  };
+}
 
 /**
- * Every column the result grid can show, in its default order. The message identifies the row and is its
- * row header; the subscription and the node it came from are never hidden either. Where it came from, when and what
- * it held go next, and the figures and the check on the broker are the first to be hidden when the table is
- * narrow. The time is written in the display zone `zone`, which the header states, so a view builds the
- * columns again when the zone changes.
+ * Every column the search grid can show, in its default order (design 2.5). Time and Cluster lead and are never
+ * hidden; the subscription and the summary of the body follow; a system's own columns appear only when every cluster
+ * in the result is that system; where the row came from is last, and the first to go when the inspector narrows the
+ * grid. The time is in the search's zone, which the header states, so a view builds the columns again when it changes.
+ *
+ * Priority 0 is `essential`, 1 and 2 are `high`, 3 is `low`.
  */
-export function resultColumns(clusterId: string, zone: string): Column<SqlRowView>[] {
+export function searchColumns({
+  zone,
+  systems,
+  added = [],
+}: Readonly<{
+  zone: SearchZone;
+  /** The systems of the clusters in the result. */
+  systems: ReadonlySet<SearchSystem>;
+  /** Property names added as columns. */
+  added?: readonly string[];
+}>): Column<SearchRow>[] {
+  const only = systems.size === 1 ? [...systems][0] : undefined;
   return [
     {
-      id: 'messageId',
-      header: COLUMN_LABELS.messageId,
-      accessor: (r) => r.messageId ?? '',
+      id: 'time',
+      header: COLUMN_LABELS.time,
+      accessor: (r) => instantLabel(r.timestamp, zone),
+      description: `When the message was enqueued, in ${zoneName(zone)}`,
+      kind: 'time',
+      priority: 'essential',
+    },
+    {
+      id: 'cluster',
+      header: COLUMN_LABELS.cluster,
+      accessor: (r) => r.clusterName,
+      cell: (r) => createElement(ClusterCell, { row: r }),
       kind: 'identifier',
       priority: 'essential',
     },
     {
       id: 'subscription',
       header: COLUMN_LABELS.subscription,
-      accessor: (r) => nameOf(r.subscription),
+      accessor: (r) => (r.subscription ?? '').replace(/^[^/]*\//, ''),
       kind: 'identifier',
-      priority: 'essential',
-    },
-    {
-      id: 'node',
-      header: COLUMN_LABELS.node,
-      accessor: (r) => r.nodeName ?? '',
-      kind: 'identifier',
-      priority: 'essential',
-    },
-    {
-      id: 'source',
-      header: COLUMN_LABELS.source,
-      accessor: (r) => sourceOf(r).word,
-      cell: (r) => createElement(SourceBadge, { row: r }),
-      kind: 'status',
-      badge: true,
       priority: 'high',
     },
     {
-      id: 'timestamp',
-      header: COLUMN_LABELS.timestamp,
-      accessor: (r) => absoluteLabel(r.timestamp),
-      description: `When the message was enqueued, in ${zone === AUTO ? localZone() : zone}`,
-      kind: 'time',
-      priority: 'high',
-    },
-    {
-      id: 'body',
-      header: COLUMN_LABELS.body,
-      accessor: (r) => r.body ?? '',
-      cell: (r) => createElement(BodyCell, { row: r }),
+      id: 'summary',
+      header: COLUMN_LABELS.summary,
+      accessor: summaryOf,
+      cell: (r) => createElement(SummaryCell, { row: r, text: summaryOf(r) }),
       kind: 'code',
       priority: 'high',
     },
+    ...(only ? systemColumns(only) : []),
+    ...added.map(propertyColumn),
     {
-      id: 'priority',
-      header: COLUMN_LABELS.priority,
-      accessor: (r) => r.priority ?? 0,
-      kind: 'number',
-      priority: 'low',
-    },
-    { id: 'size', header: COLUMN_LABELS.size, accessor: (r) => r.size ?? 0, kind: 'number', priority: 'low' },
-    {
-      id: 'verify',
-      header: COLUMN_LABELS.verify,
-      accessor: () => '',
-      cell: (r) => createElement(VerifyCell, { clusterId, row: r }),
+      id: 'source',
+      header: COLUMN_LABELS.source,
+      accessor: searchSourceWord,
+      cell: (r) => createElement(SearchSourceBadge, { row: r }),
       kind: 'status',
-      // The check's answers ("still there", the reason it could not ask) are wider than the header.
-      min: 14,
+      badge: true,
       priority: 'low',
     },
   ];

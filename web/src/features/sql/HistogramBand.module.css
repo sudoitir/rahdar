@@ -1,0 +1,79 @@
+/* The 88 px band under the tabs: legend and table toggle on top, the stacked bars below. */
+
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-block-size: 5.5rem;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 0 var(--mantine-spacing-xs);
+  border: 0;
+  border-radius: var(--as-radius-control);
+  background: transparent;
+  color: var(--as-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  cursor: pointer;
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.key:active {
+  transform: scale(0.97);
+}
+
+/* A hidden series reads as such in words (aria-pressed) and by a struck-through label. */
+.key[aria-pressed='false'] {
+  color: var(--as-text-dimmed);
+  text-decoration: line-through;
+}
+
+.swatch {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--mantine-radius-xs);
+}
+
+.brush {
+  position: relative;
+  block-size: 4rem;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.selection {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--from) * 100%);
+  inline-size: calc(var(--span) * 100%);
+  border-inline: var(--as-border-w-strong) solid var(--as-accent);
+  background: var(--as-selected);
+  pointer-events: none;
+}
+
+.none {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}

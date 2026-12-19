@@ -1,0 +1,170 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { act, renderHook } from '@testing-library/react';
+
+import { EventSourceStub, server } from '../../test/setup.ts';
+import type { SearchDoneEvent, SearchRequest } from './api.ts';
+import { clusterEventOf, planOf, searchRowOf } from './planFixture.ts';
+import { useSqlStream } from './useSqlStream.ts';
+
+const emit = (type: string, data: unknown, index?: number) => act(() => EventSourceStub.emit(type, data, index));
+
+let posted: SearchRequest[] = [];
+let stopped: string[] = [];
+
+beforeEach(() => {
+  posted = [];
+  stopped = [];
+  let n = 0;
+  server.use(
+    http.post('*/api/v1/sql/query', async ({ request }) => {
+      posted.push((await request.json()) as SearchRequest);
+      n += 1;
+      return HttpResponse.json(
+        { queryId: `q-${n}`, ticket: `t-${n}`, expiresAt: '2026-12-19T10:01:00Z', plan: planOf() },
+        { status: 202 },
+      );
+    }),
+    http.post('*/api/v1/sql/queries/:id/stop', ({ params }) => {
+      stopped.push(String(params.id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+});
+
+const done = (over: Partial<SearchDoneEvent> = {}): SearchDoneEvent => ({
+  status: 'COMPLETE',
+  bound: null,
+  matchedAtLeast: 0,
+  more: null,
+  ...over,
+});
+
+async function started(mode: 'RUN' | 'TAIL' = 'RUN', query = 'SELECT * FROM orders') {
+  const hook = renderHook(() => useSqlStream());
+  act(() => hook.result.current.start({ query }, mode));
+  await opened(1);
+  return hook;
+}
+
+/** Wait until the `count`th stream is open. */
+const opened = (count: number) => vi.waitFor(() => expect(EventSourceStub.instances).toHaveLength(count));
+
+describe('useSqlStream: events', () => {
+  it('opens the stream by the ticket, so the query text is in no URL', async () => {
+    await started('RUN', "SELECT * FROM orders WHERE body = 'secret'");
+    expect(posted[0]).toEqual({ query: "SELECT * FROM orders WHERE body = 'secret'", mode: 'RUN' });
+    expect(EventSourceStub.instances[0].url).toContain('ticket=t-1');
+    expect(EventSourceStub.instances[0].url).not.toContain('secret');
+  });
+
+  it('lists clusters in the order of their first event and updates one in place', async () => {
+    const hook = await started();
+    emit('cluster', clusterEventOf('b', { state: 'RUNNING' }));
+    emit('cluster', clusterEventOf('a', { state: 'RUNNING' }));
+    emit('cluster', clusterEventOf('b', { state: 'COMPLETE' }));
+    expect(hook.result.current.clusters.map((c) => [c.clusterId, c.state])).toEqual([
+      ['b', 'COMPLETE'],
+      ['a', 'RUNNING'],
+    ]);
+  });
+
+  it('ends as stopped, never complete, when the server says the operator stopped it, and keeps the rows', async () => {
+    const hook = await started();
+    emit('rows', { rows: [searchRowOf(1), searchRowOf(2)] });
+    act(() => hook.result.current.stop());
+    await vi.waitFor(() => expect(stopped).toEqual(['q-1']));
+    emit('done', done({ status: 'STOPPED', bound: 'USER' }));
+    expect(hook.result.current.status).toBe('stopped');
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2]);
+  });
+
+  it('says disconnected, and does not run again, when the stream drops before done', async () => {
+    const hook = await started();
+    emit('rows', { rows: [searchRowOf(1)] });
+    act(() => EventSourceStub.instances[0].onerror?.());
+    expect(hook.result.current.status).toBe('disconnected');
+    expect(posted).toHaveLength(1);
+    expect(hook.result.current.rows).toHaveLength(1);
+  });
+
+  it('fails with the server problem when the stream sends an error frame', async () => {
+    const hook = await started();
+    emit('error', { status: 503, title: 'Search unavailable' });
+    expect(hook.result.current.status).toBe('failed');
+    expect(hook.result.current.error?.status).toBe(503);
+  });
+});
+
+describe('useSqlStream: rows', () => {
+  it('merges rows from several clusters in arrival order and drops a row it already holds', async () => {
+    const hook = await started();
+    emit('rows', { rows: [searchRowOf(1), searchRowOf(2, { clusterId: 'c-us', clusterName: 'prod-us' })] });
+    emit('rows', { rows: [searchRowOf(2, { clusterId: 'c-us', clusterName: 'prod-us' }), searchRowOf(3)] });
+    expect(hook.result.current.rows.map((r) => `${r.clusterName}:${r.messageId}`)).toEqual([
+      'prod-eu:1',
+      'prod-us:2',
+      'prod-eu:3',
+    ]);
+  });
+
+  it('retries only the failed clusters, replacing their rows and keeping the others', async () => {
+    const hook = await started();
+    emit('cluster', clusterEventOf('c-eu', { state: 'COMPLETE' }));
+    emit('cluster', clusterEventOf('c-us', { state: 'FAILED', retryable: true }));
+    emit('rows', {
+      rows: [searchRowOf(1), searchRowOf(2, { clusterId: 'c-us', clusterName: 'prod-us' })],
+    });
+    emit('done', done({ status: 'PARTIAL' }));
+    expect(hook.result.current.status).toBe('partial');
+
+    act(() => hook.result.current.retry(['c-us']));
+    await opened(2);
+    expect(posted[1]).toEqual({
+      query: 'SELECT * FROM orders',
+      mode: 'RUN',
+      only: ['c-us'],
+      parentId: 'q-1',
+    });
+    // The failed cluster's old rows are gone, the other cluster's stay.
+    expect(hook.result.current.rows.map((r) => r.clusterId)).toEqual(['c-eu']);
+    emit('cluster', clusterEventOf('c-us', { state: 'COMPLETE' }), 1);
+    emit('rows', { rows: [searchRowOf(9, { clusterId: 'c-us', clusterName: 'prod-us' })] }, 1);
+    emit('done', done(), 1);
+    expect(hook.result.current.status).toBe('complete');
+    expect(hook.result.current.clusters.map((c) => [c.clusterId, c.state])).toEqual([
+      ['c-eu', 'COMPLETE'],
+      ['c-us', 'COMPLETE'],
+    ]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 9]);
+  });
+
+  it('loads the next rows from the cursor and keeps the order of the ones shown', async () => {
+    const hook = await started();
+    emit('rows', { rows: [searchRowOf(1), searchRowOf(2)] });
+    emit('done', done({ status: 'STOPPED', bound: 'SCAN_CAP', more: { cursor: 'cur-1' } }));
+    expect(hook.result.current.status).toBe('stopped');
+
+    act(() => hook.result.current.loadMore());
+    await opened(2);
+    expect(posted[1]).toEqual({ query: 'SELECT * FROM orders', mode: 'RUN', parentId: 'q-1', after: 'cur-1' });
+    expect(hook.result.current.status).toBe('running');
+    emit('rows', { rows: [searchRowOf(3), searchRowOf(4)] }, 1);
+    emit('done', done(), 1);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2, 3, 4]);
+    expect(hook.result.current.status).toBe('complete');
+  });
+
+  it("holds a tail's new rows back and counts them until they are merged, newest first", async () => {
+    const hook = await started('TAIL');
+    expect(hook.result.current.status).toBe('tailing');
+    emit('rows', { rows: [searchRowOf(1)] });
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1]);
+    emit('rows', { rows: [searchRowOf(2), searchRowOf(3)] });
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1]);
+    expect(hook.result.current.waiting).toHaveLength(2);
+    act(() => hook.result.current.showNew());
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([3, 2, 1]);
+    expect(hook.result.current.waiting).toHaveLength(0);
+  });
+});

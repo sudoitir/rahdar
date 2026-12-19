@@ -1,0 +1,74 @@
+/* One 40 px line: the cost on the start side, the actions on the end side. Both wrap, so the line holds at 200 % zoom. */
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  min-block-size: var(--as-control-h-xs);
+}
+
+.cost {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  min-inline-size: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The previous words stay while the plan is read again, dimmed: a spinner would flash on every keystroke. */
+.cost[data-planning='true'] {
+  color: var(--as-text-dimmed);
+}
+
+.figure {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  margin-inline-start: auto;
+}
+
+/* Run and Stop are the same width, so nothing beside them moves when the search starts or stops. */
+.primary {
+  min-inline-size: 6.5rem;
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.menu {
+  /* the chevron joins the Run button as one control */
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: var(--as-border-w) solid color-mix(in srgb, currentcolor 35%, transparent);
+}
+
+.group :global(.mantine-Button-root:first-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.kbd {
+  margin-inline-start: var(--mantine-spacing-md);
+}
+
+.reason {
+  max-inline-size: 18rem;
+  padding-inline: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}

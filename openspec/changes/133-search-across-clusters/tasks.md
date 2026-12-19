@@ -96,48 +96,48 @@ Its text names no consumer.
 - [ ] C.1 `kernel/api/schema.d.ts` regenerated from B.9; `features/sql/api.ts` rewritten for design 1 (plan,
   query, stop, stream, catalogue, fields, saved, history hooks and keys). Verify: `npx tsc -p web --noEmit` and new
   `features/sql/api.test.ts` (no request URL contains the query text)
-- [ ] C.2 Route, nav and keys (2.1, 2.12): `features/sql/feature.ts` (estate route `/search`, `estateNav` entry
+- [x] C.2 Route, nav and keys (2.1, 2.12): `features/sql/feature.ts` (estate route `/search`, `estateNav` entry
   `w`, redirect `/clusters/$id/sql`, palette actions); `kernel/keyboard/useKeySequences.ts` (`SEARCH_KEY = 'w'`, global
   like `ESTATE_KEY`); `app/hotkeys.test.ts` (estate letters `c i l s w`; no cluster view takes `w`);
   `kernel/keyboard/ShortcutsHelp.tsx` group "Message search". Verify: `app/hotkeys.test.ts`,
   `features/sql/feature.test.ts` (redirect writes the name and does not run), `kernel/keyboard/keyboard.test.tsx`
   (`g w` from a cluster page)
-- [ ] C.3 Fragment state (2.1): new `features/sql/searchFragment.ts` (read once, `replaceState` debounced, `live`),
+- [x] C.3 Fragment state (2.1): new `features/sql/searchFragment.ts` (read once, `replaceState` debounced, `live`),
   and the console error reporter drops `location.hash` (ADR-0271 reporter file). Verify: new
   `features/sql/searchFragment.test.ts` and the reporter's test (no fragment reported)
-- [ ] C.4 Text edits (2.9): new `features/sql/queryEdits.ts`. Verify: new `queryEdits.test.ts` (append to WHERE before
+- [x] C.4 Text edits (2.9): new `features/sql/queryEdits.ts`. Verify: new `queryEdits.test.ts` (append to WHERE before
   GROUP BY; wrap a top-level OR; insert WHERE; replace scope and time clauses; quoting)
-- [ ] C.5 Scope bar and Add filter (2.3, 2.8): new `ScopeBar.tsx`, `AddFilterPopover.tsx` and CSS modules. Verify:
+- [x] C.5 Scope bar and Add filter (2.3, 2.8): new `ScopeBar.tsx`, `AddFilterPopover.tsx` and CSS modules. Verify:
   new `ScopeBar.test.tsx` (labels per state; disabled cluster with reason; CUSTOM notice; time zone toggle stored;
   preset writes the clause) and `AddFilterPopover.test.tsx`
-- [ ] C.6 Editor (2.4): `QueryEditor.tsx` (lint from plan marks, completion source, fold, Escape order, Tab escape,
+- [x] C.6 Editor (2.4): `QueryEditor.tsx` (lint from plan marks, completion source, fold, Escape order, Tab escape,
   aria-live); new `completion.ts`. Verify: new `completion.test.ts` (context per position; sampled note row; masked
   values shown as returned) and `QueryEditor.markup.browser.test.tsx` (fold keeps edits; Escape then Tab leaves)
-- [ ] C.7 Action line (2.4): new `ActionLine.tsx` (cost slot states, Copy link, Save, Run/Tail/Stop). Verify: new
+- [x] C.7 Action line (2.4): new `ActionLine.tsx` (cost slot states, Copy link, Save, Run/Tail/Stop). Verify: new
   `ActionLine.test.tsx` (unknown estimate reads "Estimate unavailable", never 0; over budget shows fixes and disables
   Run with its reason; Stop keeps the width)
-- [ ] C.8 Results (2.5): new `ClusterStrip.tsx`, `StatusLine.tsx`, `HistogramBand.tsx`, `ResultTabs.tsx`,
+- [x] C.8 Results (2.5): new `ClusterStrip.tsx`, `StatusLine.tsx`, `HistogramBand.tsx`, `ResultTabs.tsx`,
   `OutcomeTab.tsx`, `PlanTab.tsx`, `ChartTab.tsx`; `ResultGrid.tsx`, `resultColumns.ts`, `columns.ts`,
   `cells.tsx`; `useSqlStream.ts` (replaces `useSqlTail.ts`: events of 1.4, frozen order, N new). Verify: new
   `ClusterStrip.test.tsx` (order; collapse beyond 8; view filter mark), `StatusLine.test.tsx` (Stopped never
   Complete; live region announces transitions only), `useSqlStream.test.ts` (merge, retry only failed, load next keeps
   order), `HistogramBand.test.tsx` (keyboard brush writes the time clause, does not run, Undo restores)
-- [ ] C.9 Inspector (2.6): new `Inspector.tsx` (reuses `BodyCode`, `HexDump` through `features/messages/index.ts`
+- [x] C.9 Inspector (2.6): new `Inspector.tsx` (reuses `BodyCode`, `HexDump` through `features/messages/index.ts`
   exports, adding them there if missing), value actions, `VerifyOnBroker.tsx` kept. Verify: new `Inspector.test.tsx`
   (masked value disables Only this/Exclude/Group by with the reason; j/k; Escape returns focus)
-- [ ] C.10 Queries drawer and saving (2.7): new `QueriesDrawer.tsx`, `SavePopover.tsx`; `useQueryHistory.ts`
+- [x] C.10 Queries drawer and saving (2.7): new `QueriesDrawer.tsx`, `SavePopover.tsx`; `useQueryHistory.ts`
   server-backed; `queryHistory.ts` removed and `rahdar.sql.history` cleared on load. Verify: new
   `QueriesDrawer.test.tsx` (load without run; delete held; owner-only menu; hidden cluster count; empty states)
-- [ ] C.11 Page (2.2, 2.10): new `SearchView.tsx` + `SearchView.module.css` replacing `SqlConsoleView.tsx`; remove
+- [x] C.11 Page (2.2, 2.10): new `SearchView.tsx` + `SearchView.module.css` replacing `SqlConsoleView.tsx`; remove
   `LiveTailBanner.*`, `ResultMetaBar.*`, `ExplainStrip.*`, `QueryPane.tsx`, `ResultPane.tsx`, `SyntaxHelp.tsx`,
   `HistoryMenu.tsx`; `notices.ts` with design 2.11 copy and the unknown-code line; `exportRows.ts` formula guard.
   Verify: new `SearchView.test.tsx` (every state of 2.10 by role and name; page gate without readable cluster; a link
   restores and does not run), `exportRows.test.ts` (one case per leading character), `notices.test.ts`
-- [ ] C.12 Links from resources: "Search messages" on queue, topic and stream pages
+- [x] C.12 Links from resources: "Search messages" on queue, topic and stream pages
   (`features/resources/SubscriptionDetailDrawer.tsx`, `features/messages/MessagesView.tsx` header actions) to
   `/search#q=…` through a helper `searchHref(cluster, subscription)` exported from `features/sql/index.ts` (edge
   allowed in `web/eslint.config.js`). Verify: `SubscriptionDetailDrawer.test.tsx` (link href, nothing runs)
-- [ ] C.13 Gallery: any new shared part in `ui/` (none planned) gets its demo; `designSystem.guard.test.ts` passes for
+- [x] C.13 Gallery: any new shared part in `ui/` (none planned) gets its demo; `designSystem.guard.test.ts` passes for
   the new CSS modules. Verify: `npx vitest run src/designSystem.guard.test.ts`
 
 ## D. QA stack
@@ -149,7 +149,7 @@ Its text names no consumer.
 
 ## E. Tests across the slice
 
-- [ ] E.1 `web/src/features/sql/sql.browser.test.tsx` rewritten for the page: run across two mocked clusters with one
+- [x] E.1 `web/src/features/sql/sql.browser.test.tsx` rewritten for the page: run across two mocked clusters with one
   failing (failed chip first, partial, Retry failed re-reads only it), fold and unfold, inspector open by keyboard
   without motion, histogram band inside its box at 1280 px. Verify: that file
 - [ ] E.2 The sweep: add `/search` and its states (2.10) to the sweep's route list. Verify: the sweep of that screen only

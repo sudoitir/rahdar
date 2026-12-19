@@ -60,14 +60,31 @@ function ignored(error: unknown): boolean {
   return name === 'AbortError' || (typeof message === 'string' && message.startsWith('ResizeObserver loop'));
 }
 
+/**
+ * The text without this page's address fragment, raw or decoded: Message search keeps the operator's query there,
+ * and an error that quotes `location.href` must not carry it to the log.
+ */
+function withoutFragment(text: string): string {
+  const { hash } = globalThis.location;
+  if (hash.length <= 1) return text;
+  let out = text.replaceAll(hash, '');
+  try {
+    const decoded = decodeURIComponent(hash);
+    if (decoded.length > 1) out = out.replaceAll(decoded, '');
+  } catch {
+    // A malformed escape has no decoded form to remove.
+  }
+  return out;
+}
+
 function describe(error: unknown): { message: string; stack: string | null } {
   if (error instanceof Error) {
     return {
-      message: cut(`${error.name}: ${error.message}`, MESSAGE_LIMIT),
-      stack: error.stack ? cut(error.stack, STACK_LIMIT) : null,
+      message: cut(withoutFragment(`${error.name}: ${error.message}`), MESSAGE_LIMIT),
+      stack: error.stack ? cut(withoutFragment(error.stack), STACK_LIMIT) : null,
     };
   }
-  return { message: cut(String(error), MESSAGE_LIMIT), stack: null };
+  return { message: cut(withoutFragment(String(error)), MESSAGE_LIMIT), stack: null };
 }
 
 function fingerprint(report: ConsoleErrorReport): string {

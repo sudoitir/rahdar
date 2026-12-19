@@ -20,3 +20,8 @@
 .host :global(.cm-scroller) {
   overflow: auto;
 }
+
+/* A folded editor is hidden, not removed: the author's display above would otherwise win over the attribute. */
+.editor[hidden] {
+  display: none;
+}

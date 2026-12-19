@@ -2,3 +2,4 @@
 export { useIndexSubscriptions, type SqlIndexSubscriptionView } from './api.ts';
 export { CaptureHint } from './CaptureHint.tsx';
 export { uncapturedDestinations } from './captureCoverage.ts';
+export { searchHref, searchLocation } from './searchHref.ts';

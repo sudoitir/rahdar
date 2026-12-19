@@ -1,0 +1,222 @@
+import { useMemo } from 'react';
+import { ActionIcon, Button } from '@mantine/core';
+import { IconX } from '@tabler/icons-react';
+
+import { ICON } from '../../ui/icons.ts';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import a11y from '../../ui/a11y.module.css';
+import type { SearchClusterEvent, SearchDoneEvent, SearchProgressEvent, SearchTailEvent } from './api.ts';
+import type { StreamStatus } from './useSqlStream.ts';
+import classes from './StatusLine.module.css';
+
+const number = new Intl.NumberFormat('en-US');
+
+/** Seconds with one decimal, in tabular figures: "4.2 s". */
+export function seconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+type Tone = 'neutral' | 'warning' | 'danger';
+
+interface Say {
+  /** The badge's word. */
+  word: string;
+  tone: Tone;
+  /** The sentence after the figures, when the state has one. */
+  note: string | null;
+}
+
+function failedCount(clusters: readonly SearchClusterEvent[]): number {
+  return clusters.filter((c) => c.state === 'FAILED').length;
+}
+
+function boundNote(done: SearchDoneEvent, shown: number): string {
+  switch (done.bound) {
+    case 'SCAN_CAP':
+      return `Scan cap reached: first ${number.format(shown)} of at least ${number.format(done.matchedAtLeast)} matched`;
+    case 'ROW_CAP':
+      return `Row cap reached: first ${number.format(shown)} of at least ${number.format(done.matchedAtLeast)} matched`;
+    case 'TIMEOUT':
+      return `Time limit reached with ${number.format(shown)} shown`;
+    case 'LIFETIME':
+      return `Search lifetime reached with ${number.format(shown)} shown`;
+    default:
+      return '';
+  }
+}
+
+function say(
+  status: StreamStatus,
+  clusters: readonly SearchClusterEvent[],
+  done: SearchDoneEvent | null,
+  progress: SearchProgressEvent | null,
+  shown: number,
+  captured: boolean,
+): Say {
+  switch (status) {
+    case 'idle':
+      return { word: '', tone: 'neutral', note: null };
+    case 'starting':
+    case 'running':
+      return { word: 'Running', tone: 'neutral', note: null };
+    case 'tailing':
+      return {
+        word: 'Tailing',
+        tone: 'neutral',
+        note: captured
+          ? 'Captured: every message routed while capture was active'
+          : 'Sample: messages consumed between reads are not shown',
+      };
+    case 'complete':
+      return { word: 'Complete', tone: 'neutral', note: null };
+    case 'partial': {
+      const failed = failedCount(clusters);
+      return {
+        word: 'Partial',
+        tone: 'warning',
+        note: failed > 0 ? `${failed} of ${clusters.length} clusters failed` : 'Some clusters answered in part',
+      };
+    }
+    case 'stopped': {
+      if (done?.bound === 'USER') {
+        return {
+          word: 'Stopped',
+          tone: 'neutral',
+          note: `You stopped it at ${seconds(progress?.elapsedMs ?? 0)}. The rows so far are kept.`,
+        };
+      }
+      return { word: 'Stopped', tone: 'warning', note: done ? boundNote(done, shown) : null };
+    }
+    case 'failed':
+      return { word: 'Failed', tone: 'danger', note: 'The search did not finish.' };
+    case 'disconnected':
+      return {
+        word: 'Disconnected',
+        tone: 'warning',
+        note: 'The connection dropped. The search was not run again; the rows so far are kept.',
+      };
+  }
+}
+
+/** What a screen reader hears when the status changes, and never when only the figures do. */
+function announcement(status: StreamStatus, done: SearchDoneEvent | null, failed: number): string {
+  switch (status) {
+    case 'starting':
+    case 'running':
+      return 'Search started';
+    case 'tailing':
+      return 'Tail started';
+    case 'complete':
+      return 'Search complete';
+    case 'partial':
+      return failed > 0 ? `Search finished with ${failed} cluster${failed === 1 ? '' : 's'} failed` : 'Search partial';
+    case 'stopped':
+      return done?.bound === 'USER' ? 'Search stopped' : 'Search stopped by a limit';
+    case 'failed':
+      return 'Search failed';
+    case 'disconnected':
+      return 'Connection dropped';
+    default:
+      return '';
+  }
+}
+
+/**
+ * The one line under the strip: the state in a word, then the figures, then what to do about it (design 2.5). Figures
+ * are separated by spacing, not dots, and tick in tabular figures. The line itself is not a live region, because a
+ * counter that changes twice a second would be read out all the time; a hidden live region says only that the search
+ * started, completed, was partial or was stopped.
+ */
+export function StatusLine({
+  status,
+  clusters,
+  progress,
+  done,
+  tail,
+  shown,
+  loadStep,
+  captured = false,
+  filterName,
+  onClearFilter,
+  onRetryFailed,
+  onLoadMore,
+  onDetails,
+}: Readonly<{
+  status: StreamStatus;
+  clusters: readonly SearchClusterEvent[];
+  progress: SearchProgressEvent | null;
+  done: SearchDoneEvent | null;
+  tail: SearchTailEvent | null;
+  /** Rows the grid holds. */
+  shown: number;
+  /** How many more "Load next" fetches, from the plan's row cap. */
+  loadStep: number;
+  /** A tail read from capture, not from a sample. */
+  captured?: boolean;
+  /** The cluster the grid is narrowed to, when it is. */
+  filterName?: string | null;
+  onClearFilter: () => void;
+  onRetryFailed: () => void;
+  onLoadMore: () => void;
+  onDetails: () => void;
+}>) {
+  const failed = failedCount(clusters);
+  const spoken = useMemo(() => announcement(status, done, failed), [status, done, failed]);
+  if (status === 'idle') return null;
+  const what = say(status, clusters, done, progress, shown, captured);
+  const retryable = clusters.filter((c) => c.state === 'FAILED' && c.retryable).length;
+  const rate = progress && progress.elapsedMs > 0 ? Math.round((progress.matched * 1000) / progress.elapsedMs) : null;
+  return (
+    <div className={classes.line}>
+      <div role="status" aria-live="polite" className={a11y.visuallyHidden}>
+        {spoken}
+      </div>
+      {filterName ? (
+        <span className={classes.filter}>
+          Showing {filterName} only
+          <ActionIcon
+            variant="subtle"
+            size="xs"
+            aria-label={`Show every cluster, not ${filterName} only`}
+            onClick={onClearFilter}
+          >
+            <IconX size={ICON.xs} aria-hidden />
+          </ActionIcon>
+        </span>
+      ) : null}
+      <span className={classes.state}>
+        <StatusBadge tone={what.tone}>{what.word}</StatusBadge>
+        {status === 'tailing' ? <span className={classes.live} aria-hidden /> : null}
+      </span>
+      <span className={classes.figures}>
+        {progress ? (
+          <>
+            <span>{number.format(progress.examined)} examined</span>
+            <span>{number.format(progress.matched)} matched</span>
+            <span>{seconds(progress.elapsedMs)}</span>
+          </>
+        ) : null}
+        {status === 'tailing' && rate !== null ? <span>{number.format(rate)} rows/s</span> : null}
+        {status === 'tailing' && tail && tail.held > 0 ? (
+          <span>{number.format(tail.held)} held back by the rate cap</span>
+        ) : null}
+      </span>
+      {what.note ? <span className={classes.note}>{what.note}</span> : null}
+      <span className={classes.actions}>
+        {status === 'partial' && retryable > 0 ? (
+          <Button size="compact-xs" variant="default" onClick={onRetryFailed}>
+            Retry failed
+          </Button>
+        ) : null}
+        {status === 'stopped' && done?.more ? (
+          <Button size="compact-xs" variant="default" onClick={onLoadMore}>
+            {`Load next ${number.format(loadStep)}`}
+          </Button>
+        ) : null}
+        <Button size="compact-xs" variant="subtle" onClick={onDetails}>
+          Details
+        </Button>
+      </span>
+    </div>
+  );
+}

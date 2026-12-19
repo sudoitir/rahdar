@@ -2,14 +2,18 @@ import { useMemo } from 'react';
 import { Button, Drawer, Group, Stack } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { subscriptionRef } from '../../kernel/api/resourceId.ts';
 import { destinationOf, routingTypeOf, type SubscriptionView } from './api.ts';
 import { OwnerChip } from '../../kernel/auth/OwnerChip.tsx';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { useSlot } from '../../kernel/slots.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { useCluster } from '../clusters/index.ts';
+import { searchLocation } from '../sql/index.ts';
 import { subscriptionNodeColumns } from './subscriptionColumns.ts';
 import { SubscriptionLifecycleActions } from './SubscriptionLifecycleActions.tsx';
 
@@ -34,6 +38,9 @@ export function SubscriptionDetailDrawer({
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const panels = useSlot('subscription.detail.panels');
   const nodeColumns = useMemo(subscriptionNodeColumns, []);
+  const cluster = useCluster(clusterId);
+  // Message search is offered only where the cluster can read messages; the page itself checks the permission.
+  const searchable = useClusterFeature(clusterId, FEATURE.sql).visible;
 
   return (
     <Drawer
@@ -67,15 +74,28 @@ export function SubscriptionDetailDrawer({
               <StatusBadge>{`${subscription.nodesPresent}/${subscription.nodesTotal} nodes`}</StatusBadge>
               <OwnerChip team={subscription.ownerTeam} />
             </Group>
-            <Button
-              size="xs"
-              variant="default"
-              component={Link}
-              to={`/clusters/${clusterId}/subscriptions/${encodeURIComponent(subscriptionRef(subscription))}/messages`}
-              onClick={onClose}
-            >
-              Browse messages
-            </Button>
+            <Group gap="xs">
+              <Button
+                size="xs"
+                variant="default"
+                component={Link}
+                to={`/clusters/${clusterId}/subscriptions/${encodeURIComponent(subscriptionRef(subscription))}/messages`}
+                onClick={onClose}
+              >
+                Browse messages
+              </Button>
+              {searchable && cluster.data ? (
+                <Button
+                  size="xs"
+                  variant="default"
+                  component={Link}
+                  {...searchLocation(cluster.data.name, subscription.name)}
+                  onClick={onClose}
+                >
+                  Search messages
+                </Button>
+              ) : null}
+            </Group>
           </Group>
 
           <SubscriptionLifecycleActions clusterId={clusterId} subscription={subscription} onClose={onClose} />
