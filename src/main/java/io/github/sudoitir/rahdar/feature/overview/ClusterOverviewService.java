@@ -1091,9 +1091,9 @@ public class ClusterOverviewService {
 
     private OverviewNodes nodes(Got<TopologyGraphView> graph, List<String> partial) {
         if (!graph.ok()) {
-            String reason = graph.error() instanceof ConflictException || graph.error() != null
-                    ? orElse(graph.error().getMessage(), graph.failure())
-                    : graph.failure();
+            // The topology's own refusal (no topology on this system, too many reads) says why in its words.
+            String reason =
+                    graph.error() != null ? orElse(graph.error().getMessage(), graph.failure()) : graph.failure();
             return new OverviewNodes(OverviewSectionState.UNAVAILABLE, reason, List.of(), 0);
         }
         TopologyGraphView g = graph.value();
