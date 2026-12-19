@@ -356,4 +356,29 @@ class LogQueryTest {
         assertThat(all.rows()).extracting(Row::body).containsExactly("", "");
         assertThat(marked.rows()).extracting(Row::messageId).containsExactly(0L);
     }
+
+    private List<QueryPlan.Notice> noticesOf(String sql, long records, long scanCap) {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", records)));
+        return planner(props(scanCap)).plan(CLUSTER, parser.parse(sql)).notices().stream()
+                .filter(n -> n.kind() == QueryPlan.Notice.Kind.SCAN_LARGE_TOPIC)
+                .toList();
+    }
+
+    @Test
+    void aTopicLargerThanTheScanCapReadWithNoTimeBoundSaysTheNewestRecordsMayNotBeReached() {
+        List<QueryPlan.Notice> notices = noticesOf("SELECT * FROM orders WHERE body LIKE 'paid%'", 80_000, 50_000);
+
+        assertThat(notices).hasSize(1);
+        assertThat(notices.getFirst().subject()).isEqualTo("orders");
+        assertThat(notices.getFirst().detail())
+                .isEqualTo("orders has more records in the window than the scan cap; narrow the time window.");
+    }
+
+    @Test
+    void aTimeBoundOrASmallTopicNeedsNoSuchNotice() {
+        assertThat(noticesOf("SELECT * FROM orders WHERE timestamp > now() - interval '15 minutes'", 80_000, 50_000))
+                .isEmpty();
+        assertThat(noticesOf("SELECT * FROM orders WHERE body LIKE 'paid%'", 40_000, 50_000))
+                .isEmpty();
+    }
 }

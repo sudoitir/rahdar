@@ -144,7 +144,9 @@ public record QueryPlan(
             /** A capture on this system cannot copy what is published to the default exchange straight to a queue. */
             DEFAULT_EXCHANGE,
             /** A stream seeks by whole seconds, so it was read from the second before the start time. */
-            TIME_SECOND
+            TIME_SECOND,
+            /** A topic with no time bound holds more records than the scan cap, so the newest may not be reached. */
+            SCAN_LARGE_TOPIC
         }
     }
 

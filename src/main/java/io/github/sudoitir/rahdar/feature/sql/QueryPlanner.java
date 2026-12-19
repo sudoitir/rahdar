@@ -330,9 +330,31 @@ public class QueryPlanner {
                     Notice.Kind.TARGET_CAPPED,
                     "The pattern matched " + targets.size() + " targets; only the first " + properties.maxTargets()
                             + " were read."));
-            return targets.subList(0, properties.maxTargets());
+            targets = targets.subList(0, properties.maxTargets());
         }
+        noteLargeTopics(split, targets, now, logs.partitioned(clusterId), notices);
         return targets;
+    }
+
+    /**
+     * A topic read with no lower bound on time is scanned from its first record, and the scan stops at the cap, so
+     * the newest records of a topic larger than the cap are never reached. Saying so beats an empty answer that reads
+     * as "nothing there".
+     */
+    private void noteLargeTopics(
+            Split split, List<Target> targets, Instant now, boolean partitioned, List<Notice> notices) {
+        if (!partitioned || TimeSeek.lowerBound(split.scan(), now) != null) {
+            return;
+        }
+        for (Target t : targets) {
+            if (t.messageCount() != null && t.messageCount() > properties.scanCap()) {
+                notices.add(new Notice(
+                        Notice.Kind.SCAN_LARGE_TOPIC,
+                        t.subscription(),
+                        t.subscription()
+                                + " has more records in the window than the scan cap; narrow the time window."));
+            }
+        }
     }
 
     /**
