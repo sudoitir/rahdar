@@ -48,7 +48,7 @@ Its text names no consumer.
   `EstateQueryCoordinatorTest` (one cluster failing keeps others' rows and reads PARTIAL; budget shared; at most 4 at
   once; busy cluster NOT_SEARCHED/BUSY; stop issues no further read; permits released on completion, error, timeout),
   `BrokerQueryExecutorTest`, `IndexQueryExecutorTest`
-- [ ] B.7 Per-system reads (7): Kafka time seek and `timestamp_type` (`LogTargets.java`), RabbitMQ exchange and routing
+- [x] B.7 Per-system reads (7): Kafka time seek and `timestamp_type` (`LogTargets.java`), RabbitMQ exchange and routing
   key into `RowView.ext`, RabbitMQ refusal per queue kind with its fix (`LogTargets.java:101-107` replaced),
   Classic `BROWSE_WINDOW` with the page size. Verify: `LogQueryTest`, `KafkaSqlRealBrokerTest` (a 15-minute window
   examines only records after the seek), `RabbitMqSqlRealBrokerTest` (routing key column; classic queue refused by

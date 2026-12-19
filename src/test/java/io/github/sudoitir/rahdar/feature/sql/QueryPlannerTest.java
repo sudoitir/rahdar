@@ -80,6 +80,7 @@ class QueryPlannerTest {
                 properties,
                 coverage,
                 mock(LogTargets.class),
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -769,7 +770,16 @@ class QueryPlannerTest {
     @Test
     void theInjectablePlannerUsesTheSystemClock() {
         QueryPlanner injected = new QueryPlanner(
-                snapshots, locator, nodes, splitter, renderer, clocks, defaults(), coverage, mock(LogTargets.class));
+                snapshots,
+                locator,
+                nodes,
+                splitter,
+                renderer,
+                clocks,
+                defaults(),
+                coverage,
+                mock(LogTargets.class),
+                mock(BrowseWindows.class));
         BrokerNodeEntity a = oneQueue(10);
         Instant before = Instant.now();
 

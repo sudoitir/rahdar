@@ -55,6 +55,7 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
 
     private final String run = "kafka-sql-" + UUID.randomUUID().toString().substring(0, 8);
     private UUID cluster;
+    private final List<NodeOutcome> outcomes = new CopyOnWriteArrayList<>();
 
     @BeforeAll
     static void startKafka() {
@@ -82,7 +83,7 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
 
             @Override
             public void nodeFinished(NodeOutcome outcome) {
-                // The rows are what this test reads.
+                outcomes.add(outcome);
             }
 
             @Override
@@ -93,8 +94,7 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
         return rows;
     }
 
-    @Test
-    void aTopicIsQueriedFromItsLogAndOnlyTheMatchingRecordsComeBackWithTheirOffsetAndPartition() throws Exception {
+    private void register() {
         cluster = ((Attempt.Ok<ClusterDetail>) service.register(new RegisterClusterRequest(
                         KafkaModule.SYSTEM,
                         run,
@@ -111,6 +111,53 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
                                 null))))
                 .value()
                 .id();
+    }
+
+    @Test
+    void aFifteenMinuteWindowExaminesOnlyTheRecordsAfterTheSeek() throws Exception {
+        register();
+        String topic = run + "-events";
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1))).all().get();
+        }
+        long now = System.currentTimeMillis();
+        try (KafkaProducer<byte[], byte[]> producer = new KafkaProducer<>(
+                Map.of("bootstrap.servers", kafka.getBootstrapServers()),
+                new ByteArraySerializer(),
+                new ByteArraySerializer())) {
+            for (int i = 0; i < 20; i++) {
+                long at = now - Duration.ofHours(2).toMillis() + i;
+                producer.send(new ProducerRecord<>(topic, 0, at, null, ("old-" + i).getBytes()))
+                        .get();
+            }
+            for (int i = 0; i < 3; i++) {
+                producer.send(new ProducerRecord<>(topic, 0, now - 1_000 + i, null, ("new-" + i).getBytes()))
+                        .get();
+            }
+        }
+
+        List<Row> rows = await().pollInSameThread()
+                .atMost(Duration.ofSeconds(60))
+                .pollInterval(Duration.ofMillis(300))
+                .ignoreExceptions()
+                .until(
+                        () -> {
+                            outcomes.clear();
+                            return query(
+                                    "SELECT * FROM \"" + topic + "\" WHERE timestamp >= now() - interval '15 minutes'");
+                        },
+                        found -> !found.isEmpty());
+
+        assertThat(rows).extracting(Row::body).containsExactly("new-0", "new-1", "new-2");
+        assertThat(outcomes)
+                .singleElement()
+                .satisfies(o -> assertThat(o.examined()).isEqualTo(3));
+        assertThat(rows).allSatisfy(row -> assertThat(row.properties()).containsEntry("timestamp_type", "create_time"));
+    }
+
+    @Test
+    void aTopicIsQueriedFromItsLogAndOnlyTheMatchingRecordsComeBackWithTheirOffsetAndPartition() throws Exception {
+        register();
         String topic = run + "-orders";
         try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
             admin.createTopics(List.of(new NewTopic(topic, 2, (short) 1))).all().get();

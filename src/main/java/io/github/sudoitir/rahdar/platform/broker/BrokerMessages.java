@@ -151,7 +151,8 @@ public class BrokerMessages {
                         browsed,
                         m.body().isTombstone(),
                         key == null ? null : key.text(),
-                        key == null ? null : key.encoding());
+                        key == null ? null : key.encoding(),
+                        systemColumns(m));
             });
             Long next = kept.truncated()
                     ? Long.valueOf(
@@ -159,6 +160,15 @@ public class BrokerMessages {
                     : afterLast(result);
             return new LogPage(kept.items(), next, kept.truncated());
         });
+    }
+
+    /** What a system says about a message that no header carries: the columns only that system has. */
+    private static Map<String, String> systemColumns(Message m) {
+        Map<String, String> ext = new LinkedHashMap<>();
+        m.extension("kafka").raw("timestamp_type").ifPresent(v -> ext.put("timestamp_type", String.valueOf(v)));
+        m.extension("rabbitmq").raw("exchange").ifPresent(v -> ext.put("exchange", String.valueOf(v)));
+        m.extension("rabbitmq").raw("routing_key").ifPresent(v -> ext.put("routing_key", String.valueOf(v)));
+        return ext;
     }
 
     /**

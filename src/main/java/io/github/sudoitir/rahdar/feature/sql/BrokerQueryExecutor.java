@@ -20,6 +20,8 @@ import io.github.sudoitir.rahdar.platform.broker.LogPage;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -385,7 +387,10 @@ public class BrokerQueryExecutor {
                 int pagesRead) {
             int pages = pagesRead;
             long offset = partition.getValue().start();
-            while (offset < partition.getValue().end()) {
+            Instant seek = seekFrom(read, partitioned);
+            // A time bound moves the start of the read to where the time is; later pages follow by offset.
+            boolean seeking = seek != null;
+            while (seeking || offset < partition.getValue().end()) {
                 if (sink.isCancelled()) {
                     return new PartitionScan(
                             pages, read.outcome(NodeOutcome.Status.NOT_READ, "The query was abandoned."));
@@ -400,7 +405,10 @@ public class BrokerQueryExecutor {
                 long granted = budget.reserve(PAGE_SIZE);
                 LogPage page;
                 try {
-                    page = logs.page(clusterId, source, partition.getKey(), offset, PAGE_SIZE);
+                    page = seeking
+                            ? logs.pageAtTime(clusterId, source, partition.getKey(), seek, PAGE_SIZE)
+                            : logs.page(clusterId, source, partition.getKey(), offset, PAGE_SIZE);
+                    seeking = false;
                 } catch (RuntimeException e) {
                     budget.refund(granted);
                     throw e;
@@ -426,6 +434,9 @@ public class BrokerQueryExecutor {
          */
         private static BrowsedMessage stamped(LogPage.LogRecord record, boolean partitioned, int partition) {
             BrowsedMessage message = record.message();
+            for (var column : record.ext().entrySet()) {
+                message = message.withStringProperty(column.getKey(), column.getValue());
+            }
             if (partitioned) {
                 message = message.withLongProperty("partition", partition);
             }
@@ -433,6 +444,16 @@ public class BrokerQueryExecutor {
                 message = message.withBooleanProperty("tombstone", true);
             }
             return message;
+        }
+
+        /**
+         * Where a read of a log starts when the query names the earliest time it can match; null to read from the
+         * start. A stream seeks by whole seconds, so it starts a second early and the predicate still decides.
+         */
+        private Instant seekFrom(TargetRead read, boolean partitioned) {
+            Instant now = read.target.brokerNow() == null ? Instant.now() : read.target.brokerNow();
+            Instant bound = TimeSeek.lowerBound(split.scan(), now);
+            return bound == null || partitioned ? bound : bound.minusSeconds(1);
         }
 
         /** A page of one target, or the outcome that ends the target because it could not be read. */
@@ -542,6 +563,20 @@ public class BrokerQueryExecutor {
             };
         }
 
+        /**
+         * A row's id is a number. Artemis and the logs have one; a JMS message id is text such as
+         * {@code ID:host-4242-1:1:1:1:7}, so it is given a stable number derived from the whole text.
+         */
+        private static long numericId(String id) {
+            try {
+                return Long.parseLong(id);
+            } catch (NumberFormatException _) {
+                return UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8))
+                                .getMostSignificantBits()
+                        & Long.MAX_VALUE;
+            }
+        }
+
         private Row toRow(BrowsedMessage message, ClusterNode node, Target target) {
             Map<String, Object> merged = new HashMap<>();
             merged.putAll(message.stringProperties());
@@ -554,7 +589,7 @@ public class BrokerQueryExecutor {
                     target.nodeName(),
                     target.subscription(),
                     target.destination(),
-                    Long.parseLong(message.messageId()),
+                    numericId(message.messageId()),
                     message.type(),
                     message.durable(),
                     message.priority(),

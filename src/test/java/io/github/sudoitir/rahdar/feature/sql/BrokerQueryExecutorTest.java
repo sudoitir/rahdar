@@ -113,6 +113,7 @@ class BrokerQueryExecutorTest {
                 properties,
                 coverage,
                 mock(LogTargets.class),
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

@@ -381,6 +381,7 @@ class SqlTailPollerTest {
                 properties,
                 coverage,
                 Mockito.mock(LogTargets.class),
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         BrokerMessages messages = mock(BrokerMessages.class);
         when(messages.browse(any(), any(), any(), anyInt(), anyInt(), any()))
@@ -430,6 +431,7 @@ class SqlTailPollerTest {
                 properties,
                 coverage,
                 Mockito.mock(LogTargets.class),
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         return planner.plan(CLUSTER, parser.parse(sql));
     }

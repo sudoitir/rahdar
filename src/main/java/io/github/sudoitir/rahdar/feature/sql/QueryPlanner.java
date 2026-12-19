@@ -59,6 +59,7 @@ public class QueryPlanner {
     private final SqlProperties properties;
     private final MessageIndexCoverage coverage;
     private final LogTargets logs;
+    private final BrowseWindows windows;
     private final Clock clock;
 
     /** Two constructors, so the container is told which one is the injectable one. */
@@ -72,8 +73,20 @@ public class QueryPlanner {
             ClockOffsetService clocks,
             SqlProperties properties,
             MessageIndexCoverage coverage,
-            LogTargets logs) {
-        this(snapshots, locator, nodes, splitter, selectors, clocks, properties, coverage, logs, Clock.systemUTC());
+            LogTargets logs,
+            BrowseWindows windows) {
+        this(
+                snapshots,
+                locator,
+                nodes,
+                splitter,
+                selectors,
+                clocks,
+                properties,
+                coverage,
+                logs,
+                windows,
+                Clock.systemUTC());
     }
 
     QueryPlanner(
@@ -86,6 +99,7 @@ public class QueryPlanner {
             SqlProperties properties,
             MessageIndexCoverage coverage,
             LogTargets logs,
+            BrowseWindows windows,
             Clock clock) {
         this.snapshots = snapshots;
         this.locator = locator;
@@ -96,6 +110,7 @@ public class QueryPlanner {
         this.properties = properties;
         this.coverage = coverage;
         this.logs = logs;
+        this.windows = windows;
         this.clock = clock;
     }
 
@@ -241,6 +256,7 @@ public class QueryPlanner {
                             + " were read."));
         }
         noteUnmeasuredClocks(ast, filtered, notices);
+        notices.addAll(windows.notices(clusterId, filtered));
         return filtered;
     }
 
@@ -258,6 +274,10 @@ public class QueryPlanner {
         }
         ClusterNode node = logs.node(clusterId);
         Instant now = clock.instant();
+        if (!logs.partitioned(clusterId) && TimeSeek.lowerBound(split.scan(), now) != null) {
+            notices.add(new Notice(
+                    Notice.Kind.TIME_SECOND, "The stream was read from the whole second before the start time."));
+        }
         List<Target> targets = matched.stream()
                 .map(l -> new Target(
                         node.getId(),
@@ -552,9 +572,17 @@ public class QueryPlanner {
     private ClusterPlan clusterPlan(ScopedCluster cluster, QueryPlan plan) {
         EstatePlan.Source source =
                 plan.resolvedSource() == Source.INDEX ? EstatePlan.Source.INDEX : EstatePlan.Source.BROKER;
-        List<EstatePlan.TargetPlan> targets = plan.targets().stream()
+        List<EstatePlan.TargetPlan> targets = new ArrayList<>(plan.targets().stream()
                 .map(t -> new EstatePlan.TargetPlan(t.subscription(), source, targetEstimate(t, source, plan), null))
-                .toList();
+                .toList());
+        plan.notices().stream()
+                .filter(n -> n.kind() == Notice.Kind.NOT_BROWSABLE && n.subject() != null)
+                .forEach(n -> targets.add(new EstatePlan.TargetPlan(
+                        n.subject(),
+                        source,
+                        EstatePlan.Estimate.unknown("Not read."),
+                        new EstatePlan.Refusal(
+                                Notice.Kind.NOT_BROWSABLE.name(), n.detail(), LogTargets.NOT_BROWSABLE_FIX))));
         EstatePlan.Estimate estimate =
                 source == EstatePlan.Source.INDEX ? EstatePlan.Estimate.of(0) : clusterEstimate(plan);
         return new ClusterPlan(
@@ -622,6 +650,11 @@ public class QueryPlanner {
     private static EstatePlan.TimeBound timeBound(QueryPlan plan, EstatePlan.Source source) {
         if (plan.ast().layout().time().kind() == QueryAst.TimeKind.NONE) {
             return EstatePlan.TimeBound.NONE;
+        }
+        if (source == EstatePlan.Source.BROKER
+                && plan.targets().stream().anyMatch(QueryPlan.Target::isLog)
+                && TimeSeek.lowerBound(plan.ast().where(), Instant.now()) != null) {
+            return EstatePlan.TimeBound.SEEK;
         }
         if (source == EstatePlan.Source.INDEX || plan.pushedDown().stream().anyMatch(QueryPlanner::mentionsTimestamp)) {
             return EstatePlan.TimeBound.SELECTOR;

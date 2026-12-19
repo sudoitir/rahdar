@@ -121,10 +121,19 @@ class RabbitMqSqlRealBrokerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theRoutingKeyAndTheExchangeAreColumnsOfAStreamMessage() {
+        List<Row> rows = query("SELECT * FROM \"" + stream + "\" WHERE routing_key = '" + stream + "'");
+
+        assertThat(rows).hasSize(5);
+        assertThat(rows).allSatisfy(row -> assertThat(row.properties()).containsEntry("routing_key", stream));
+    }
+
+    @Test
     void aClassicQueueIsRefusedBecauseReadingItWouldTakeItsMessages() throws Exception {
         assertThatThrownBy(() -> query("SELECT * FROM \"" + classic + "\""))
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("can browse only streams");
+                .hasMessageContaining(classic + " is a classic queue")
+                .hasMessageContaining("Use a stream, or turn on capture.");
 
         assertThat(rabbit.messageCount(vhost, classic)).isEqualTo(3);
     }

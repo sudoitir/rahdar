@@ -224,8 +224,9 @@ public class MessagePredicate {
             case OBSERVED_AT, LAST_SEEN_AT, ORIGIN, ORIG_DESTINATION, SOURCE_MESSAGE_ID -> null;
             case CLUSTER -> context.cluster();
             case SYSTEM -> context.system();
-            // A system's own columns are filled in by that system's read; a row without one has no value.
-            case TIMESTAMP_TYPE, EXCHANGE, ROUTING_KEY -> null;
+            // A system's own columns are stamped on the message by that system's read; a row without one has none.
+            case TIMESTAMP_TYPE, EXCHANGE, ROUTING_KEY ->
+                message.stringProperties().get(column.sqlName());
         };
     }
 
