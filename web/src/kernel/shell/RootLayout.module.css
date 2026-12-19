@@ -65,10 +65,10 @@
   white-space: nowrap;
 }
 
-/* The brand's name gives way first (its mark stays), then the switcher's own text. */
+/* The brand keeps its whole name: a clipped "Rah…" reads as broken. The switcher's own text gives way instead, and at
+   200% zoom the name is not drawn and the mark stands alone. */
 .headerStart > .brand {
-  flex: 0 1 auto;
-  min-inline-size: 0;
+  flex: none;
 }
 
 .headerStart > .context {
