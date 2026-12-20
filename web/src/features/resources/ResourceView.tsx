@@ -32,7 +32,9 @@ import type { ApiError } from '../../kernel/api/request.ts';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { inSentence, verbRefusal } from '../../kernel/auth/kindVerbs.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
@@ -251,10 +253,10 @@ function ResourceEmpty({
 }
 
 /** Whether the create button works: refused for the cluster, allowed by a permission, or blocked for want of one. */
-function createGateOf(refusal: string | undefined, allowed: boolean): GateVerdict {
+function createGateOf(refusal: string | undefined, allowed: boolean, noun: string): GateVerdict {
   if (refusal) return { kind: 'blocked', reason: refusal };
   if (allowed) return { kind: 'allowed', uncertain: false };
-  return { kind: 'blocked', reason: 'Creating a destination needs the destination:create permission.' };
+  return { kind: 'blocked', reason: `Creating a ${noun} needs the destination:create permission.` };
 }
 
 /** The remaining five cross-node views, all from one column-spec-driven grid (ADR-0017). */
@@ -314,9 +316,14 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
     cluster.data?.system && destinationKinds.length > 0 && !destinationKinds.some((k) => k.verbs.includes('create'))
       ? verbRefusal(cluster.data.system.name, destinationKinds[0].label, 'create')
       : undefined;
-  const offerCreate = kind === 'destinations' && (createSlot.length > 0 || createRefusal !== undefined);
+  // A cluster whose ledger says it cannot manage destinations is not offered the control (ADR-0258).
+  const manageStatus = featureStatus(cluster.data?.features, FEATURE.destinationsManage);
+  const offerCreate =
+    kind === 'destinations' &&
+    (manageStatus.visible || !manageStatus.known) &&
+    (createSlot.length > 0 || createRefusal !== undefined);
   const mayCreate = can('destination:create', clusterId) || (createPatterns(clusterId, 'destination')?.length ?? 0) > 0;
-  const createGate = createGateOf(createRefusal, mayCreate);
+  const createGate = createGateOf(createRefusal, mayCreate, noun);
 
   const fetchedAt = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null;
   const system = cluster.data?.system?.id;

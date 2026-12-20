@@ -1,4 +1,12 @@
-import { destinationIdentity, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import {
+  ARTEMIS_KINDS,
+  ARTEMIS_SYSTEM,
+  destinationIdentity,
+  KAFKA_KINDS,
+  KAFKA_SYSTEM,
+  RABBITMQ_KINDS,
+  RABBITMQ_SYSTEM,
+} from '../../test/wire.ts';
 import { ledger } from '../../test/features.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
@@ -62,7 +70,15 @@ function serve({
   permissions = ['*'],
   system,
   kinds,
-}: { consumers?: object[]; nodes?: object[]; permissions?: string[]; system?: object; kinds?: object[] } = {}) {
+  states = {},
+}: {
+  consumers?: object[];
+  nodes?: object[];
+  permissions?: string[];
+  system?: object;
+  kinds?: object[];
+  states?: Record<string, 'UNAVAILABLE'>;
+} = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
       HttpResponse.json({
@@ -80,7 +96,7 @@ function serve({
         kinds,
         topology: { nodes },
         features: ledger(
-          {},
+          states,
           {},
           ((system as { id?: string } | undefined)?.id ?? 'artemis') as 'artemis' | 'kafka' | 'rabbitmq',
         ),
@@ -283,6 +299,30 @@ describe('ResourceView page structure', () => {
       renderWithProviders(<ResourceView kind="destinations" />);
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'New destination' })).toBeDisabled());
+    });
+
+    it('names the destination kind in the reason when the caller may not create one', async () => {
+      serve({ system: ARTEMIS_SYSTEM, kinds: ARTEMIS_KINDS, permissions: ['destination:read'] });
+      const user = userEvent.setup();
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'New destination' })).toBeDisabled());
+      await user.click(screen.getByRole('button', { name: 'Why creating a destination is unavailable' }));
+      expect(
+        await screen.findByText('Creating a destination needs the destination:create permission.'),
+      ).toBeInTheDocument();
+    });
+
+    it('is not offered when the cluster cannot manage destinations', async () => {
+      serve({
+        system: ARTEMIS_SYSTEM,
+        kinds: ARTEMIS_KINDS,
+        states: { 'destinations.manage': 'UNAVAILABLE' },
+      });
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      await screen.findByRole('heading', { level: 1, name: 'Destinations' });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'New destination' })).not.toBeInTheDocument());
     });
 
     it('opens the Kafka topic form, and is not offered on the other views', async () => {

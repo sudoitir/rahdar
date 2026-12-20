@@ -42,6 +42,7 @@ import {
   SubscriptionLink,
 } from './SubscriptionActions.tsx';
 import { ResourcesPalette } from './ResourcesPalette.tsx';
+import { CreateDestinationForm } from './CreateDestinationForm.tsx';
 
 /** The subscriptions' own state, plus the one whose detail is open — a shareable address. */
 export interface SubscriptionsSearch extends ResourceSearch {
@@ -85,6 +86,20 @@ const resourceRoutes = KINDS.map(({ kind, feature }) =>
 );
 
 const resourceSlots: SlotContributions = {
+  'destinations.create': [
+    {
+      id: 'resources.destination.create.routed',
+      order: 10,
+      feature: FEATURE.systemArtemis,
+      Component: (p) => createElement(CreateDestinationForm, { ...p, routing: true }),
+    },
+    {
+      id: 'resources.destination.create.topic',
+      order: 10,
+      feature: FEATURE.systemActivemq,
+      Component: (p) => createElement(CreateDestinationForm, { ...p, routing: false }),
+    },
+  ],
   'subscription.actions': [
     { id: 'resources.subscription.open', order: 10, section: 'open', Component: OpenSubscription },
     { id: 'resources.subscription.copy-name', order: 10, section: 'copy', Component: CopySubscriptionName },

@@ -89,7 +89,7 @@ anything outside Rahdar.
   and `src/features/clusters/registration/RegisterClusterForm.test.tsx`.
 - [ ] 3.2 R4: `network` edges render with their words; topology fixture. Check:
   `npx vitest run src/features/clusters/Topology.test.tsx` (or the topology test that reads `test/topologyGraphs.ts`).
-- [ ] 3.3 R2, R11: `CreateDestinationForm`, the two slot entries, `offerCreate` hidden on `UNAVAILABLE`, `createGateOf` by
+- [x] 3.3 R2, R11: `CreateDestinationForm`, the two slot entries, `offerCreate` hidden on `UNAVAILABLE`, `createGateOf` by
   noun; `CreateSubscriptionForm` sends `autoCreateAddress`. Check: `npx vitest run
   src/features/resources/CreateDestinationForm.test.tsx` (new: Artemis, Classic, validation, no permission, unavailable,
   refusal, keyboard: focus on Name, Escape closes, focus returns to the button) and
