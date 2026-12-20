@@ -249,8 +249,23 @@ public class MessageFilterParser {
                     case Predicate.IsNull isNull -> isNull.term();
                     default -> null;
                 };
-        if (!(term instanceof Term.ColumnTerm(var column)) || !ColumnCatalogue.isClusterLevel(column)) {
+        // lower(cluster) and upper(system) would compare differently here and on the stored copy, so they are refused.
+        Term bare = term;
+        boolean folded = false;
+        while (bare instanceof Term.CaseFold(var inner, var ignored)) {
+            bare = inner;
+            folded = true;
+        }
+        if (!(bare instanceof Term.ColumnTerm(var column)) || !ColumnCatalogue.isClusterLevel(column)) {
             return;
+        }
+        if (folded) {
+            throw new FilterSyntaxException(
+                            "'" + column.sqlName() + "' names compare exactly: lower() and upper() do not apply to it."
+                                    + " Write the name as it is, as in " + column.sqlName() + " = 'name'.",
+                            column.sqlName(),
+                            column.sqlName())
+                    .withCode(NOT_IN_DIALECT);
         }
         boolean named = predicate instanceof Predicate.Compare compare
                 ? (compare.op() == Operator.EQ || compare.op() == Operator.NE) && compare.value() instanceof Literal.Str
