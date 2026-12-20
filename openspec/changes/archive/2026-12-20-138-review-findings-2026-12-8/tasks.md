@@ -145,12 +145,12 @@ anything outside Rahdar.
 - [x] 5.3 axe on each state in both schemes; check each page stays inside its box at 1280 and at 200% zoom.
 - [x] 5.4 Add the new screens and states to the sweep (Create destination steps, picker states, permission states, mode
   group).
-- [ ] 5.5 `ui-designer` (Opus) reviews the captures and code and applies its improvements; then `ux-reviewer` reviews
+- [x] 5.5 `ui-designer` (Opus) reviews the captures and code and applies its improvements; then `ux-reviewer` reviews
   captures and flows; fix its findings and recapture. Stop the QA stack and remove its volumes.
 
 ## 6. Review and finish (session)
 
-- [ ] 6.1 `reviewer` reviews the PR; fix every blocking finding, re-review the fix round.
-- [ ] 6.2 PR body lists the flows run, the captures reviewed, the `ux-reviewer` findings with fixes, and the repro
+- [x] 6.1 `reviewer` reviews the PR; fix every blocking finding, re-review the fix round.
+- [x] 6.2 PR body lists the flows run, the captures reviewed, the `ux-reviewer` findings with fixes, and the repro
   records of R16, R18, R19, R27. CI `ci-ok` green; no new Sonar bug or vulnerability.
-- [ ] 6.3 Merge, archive the change, release (`gh workflow run release.yml -f ref=main`).
+- [x] 6.3 Merge, archive the change, release (`gh workflow run release.yml -f ref=main`).
