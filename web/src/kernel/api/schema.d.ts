@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/dead-letters/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["switchRule"];
+        post?: never;
+        delete: operations["removeRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/dead-letters/mappings": {
         parameters: {
             query?: never;
@@ -303,6 +319,22 @@ export interface paths {
         put: operations["map"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/{clusterId}/dead-letters/exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exclusions"];
+        put: operations["exclude"];
+        post?: never;
+        delete: operations["include"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2004,6 +2036,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/dead-letters/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rules_1"];
+        put?: never;
+        post: operations["addRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}/stop": {
         parameters: {
             query?: never;
@@ -2187,7 +2235,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["rules_1"];
+        get: operations["rules_2"];
         put?: never;
         post: operations["createRule"];
         delete?: never;
@@ -4100,14 +4148,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/clusters/{clusterId}/dead-letters/mappings/suggestions": {
+    "/api/v1/clusters/{clusterId}/dead-letters/rules/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["suggestions"];
+        get: operations["preview_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5379,9 +5427,35 @@ export interface components {
             /** Format: uuid */
             environmentId?: string;
         };
+        DeadLetterRuleSwitch: {
+            enabled: boolean;
+        };
+        DeadLetterRule: {
+            /** @description builtin:<key> for a built-in rule, the row's id for a custom one. */
+            id: string;
+            /** @description Such as {origin}.dlq. */
+            pattern: string;
+            builtin: boolean;
+            enabled: boolean;
+            /** @description A built-in's convention: Common, Spring Kafka or Spring Cloud Stream. */
+            convention?: string | null;
+            /**
+             * Format: int32
+             * @description Topics the caller may read that this rule matches now, first match first; null when the topic names were never listed.
+             */
+            matches?: number | null;
+            /** @description A custom rule's author. */
+            createdBy?: string | null;
+            /**
+             * Format: date-time
+             * @description When a custom rule was added.
+             */
+            createdAt?: string | null;
+        };
         DeadLetterMappingRequest: {
             deadLetter: string;
-            origins: string[];
+            /** @description Optional: without origins a re-drive resolves records from their headers only. */
+            origins?: string[];
         };
         DeadLetterMapping: {
             /** Format: uuid */
@@ -5399,6 +5473,17 @@ export interface components {
             partition: number;
             /** Format: int64 */
             offset: number;
+        };
+        DeadLetterExclusionRequest: {
+            topic: string;
+        };
+        DeadLetterExclusion: {
+            /** @description The topic's canonical id. */
+            topic: string;
+            name: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @description One address-setting match; values are keyed by the catalogue's JSON names and hold only declared keys */
         ConfigAddressSettingView: {
@@ -6579,7 +6664,7 @@ export interface components {
             /** Format: int64 */
             count: number;
             /** @enum {string|null} */
-            resolution?: "HEADER" | "MAPPING" | null;
+            resolution?: "HEADER" | "MAPPING" | "NAME" | null;
         };
         LogTransferRunView: {
             /** Format: uuid */
@@ -7899,6 +7984,9 @@ export interface components {
             records?: number;
             groups?: components["schemas"]["GroupLoss"][];
             etag?: string;
+        };
+        DeadLetterRuleRequest: {
+            pattern: string;
         };
         BulkRunView: {
             /** Format: uuid */
@@ -11797,9 +11885,12 @@ export interface components {
             purpose: string;
             /** @description Empty on a log system, where the topic itself is the dead letters. */
             subscriptions: components["schemas"]["DeadLetterSubscription"][];
-            /** @description broker when the brokers declare it, operator when mapped. */
-            source: string;
-            /** @description The canonical ids of the topics it collects for. */
+            /**
+             * @description broker when the brokers declare it, operator when mapped, convention when a naming rule matches its name.
+             * @enum {string}
+             */
+            source: "broker" | "operator" | "convention";
+            /** @description The canonical ids of the topics it collects for: an operator's mapping, or for a naming rule's row the origin topics seen in record headers. Empty for a broker's. */
             origins: string[];
             /**
              * Format: int64
@@ -11813,6 +11904,31 @@ export interface components {
              * @description The operator's mapping, when there is one.
              */
             mappingId?: string | null;
+            /**
+             * @description A naming rule's row only: headers once a sampled record named an origin, name until then.
+             * @enum {string|null}
+             */
+            evidence?: "name" | "headers" | null;
+            /** @description A naming rule's row only: the pattern that matched, such as {origin}.dlq. */
+            rule?: string | null;
+            /** @description A naming rule's row only: the canonical id of the topic the rule reads from the name, when that topic exists; null when unknown. */
+            nameOrigin?: string | null;
+        };
+        DeadLetterNaming: {
+            /** @description False when discovery has never listed the cluster's topics. */
+            topicNamesListed: boolean;
+            /** @description Why the last listing of the topic names failed. */
+            topicNamesFailure?: string | null;
+            /**
+             * Format: int32
+             * @description Built-in rules switched on plus custom rules switched on.
+             */
+            enabledRules: number;
+            /**
+             * Format: int32
+             * @description Topics an operator excluded.
+             */
+            excluded: number;
         };
         DeadLetterSubscription: {
             /** @description The subscription's canonical id. */
@@ -11839,6 +11955,42 @@ export interface components {
         DeadLetterView: {
             destinations: components["schemas"]["DeadLetterDestination"][];
             settingsAvailable: boolean;
+            /** @description Null on a system without dead-letter topics. */
+            naming?: components["schemas"]["DeadLetterNaming"] | null;
+        };
+        PagedViewDeadLetterRule: {
+            data: components["schemas"]["DeadLetterRule"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
+        DeadLetterRuleMatch: {
+            /** @description The topic's canonical id. */
+            topic: string;
+            name: string;
+            /** @description The canonical id of the {origin} topic when it exists. */
+            origin?: string | null;
+            /**
+             * @description How the topic is shown today; null when it is not listed.
+             * @enum {string|null}
+             */
+            listedAs?: "broker" | "operator" | "convention" | "excluded" | null;
+        };
+        DeadLetterRulePreview: {
+            /** @description At most 20, by topic name. */
+            matches: components["schemas"]["DeadLetterRuleMatch"][];
+            /**
+             * Format: int32
+             * @description Every match the caller may read.
+             */
+            total: number;
         };
         PagedViewDeadLetterMapping: {
             data: components["schemas"]["DeadLetterMapping"][];
@@ -11853,14 +12005,8 @@ export interface components {
             count?: number | null;
             hasNext: boolean;
         };
-        DeadLetterSuggestion: {
-            deadLetter: string;
-            origins: string[];
-            /** @description The name pattern that made the suggestion. */
-            pattern: string;
-        };
-        PagedViewDeadLetterSuggestion: {
-            data: components["schemas"]["DeadLetterSuggestion"][];
+        PagedViewDeadLetterExclusion: {
+            data: components["schemas"]["DeadLetterExclusion"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -14893,6 +15039,130 @@ export interface operations {
             };
         };
     };
+    switchRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeadLetterRuleSwitch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadLetterRule"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    removeRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     mappings: {
         parameters: {
             query?: never;
@@ -14976,6 +15246,187 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DeadLetterMapping"];
                 };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    exclusions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewDeadLetterExclusion"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    exclude: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeadLetterExclusionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadLetterExclusion"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    include: {
+        parameters: {
+            query: {
+                topic: string;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
@@ -23432,6 +23883,127 @@ export interface operations {
             };
         };
     };
+    rules_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewDeadLetterRule"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    addRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeadLetterRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeadLetterRule"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     stop_1: {
         parameters: {
             query?: never;
@@ -24193,7 +24765,7 @@ export interface operations {
             };
         };
     };
-    rules_1: {
+    rules_2: {
         parameters: {
             query?: {
                 page?: number;
@@ -32316,9 +32888,11 @@ export interface operations {
             };
         };
     };
-    suggestions: {
+    preview_7: {
         parameters: {
-            query?: never;
+            query?: {
+                pattern?: string;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -32333,7 +32907,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PagedViewDeadLetterSuggestion"];
+                    "*/*": components["schemas"]["DeadLetterRulePreview"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

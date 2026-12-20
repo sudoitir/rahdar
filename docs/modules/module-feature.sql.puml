@@ -79,6 +79,7 @@ Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplic
 Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Datagovernance, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Eventstream, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messages, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")

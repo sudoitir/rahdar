@@ -1,6 +1,6 @@
 # ADR-0242: A dead-letter topic is declared by the broker or mapped by an operator, and a re-drive is a copy
 
-- **Status**: accepted
+- **Status**: accepted, amended by [ADR-0273](0273-kafka-dead-letter-topics-are-matched-by-naming-rules-and-confirmed-by-headers.md) (a dead-letter topic may also be matched by a naming rule, and a re-drive may use the name once acknowledged)
 - **Date**: 2026-12-05
 - **Deciders**: maintainers
 - **Change**: `openspec/changes/46-kafka-dead-letters-transfer-bulk-tail`
@@ -25,6 +25,6 @@ On Artemis the dead-letter address comes from the broker's own address settings 
 
 ## Alternatives considered
 
-- **Guess the dead-letter topics from their names.** A wrong guess re-drives records into the wrong topic.
+- **Guess the dead-letter topics from their names.** A wrong guess re-drives records into the wrong topic. Superseded by [ADR-0273](0273-kafka-dead-letter-topics-are-matched-by-naming-rules-and-confirmed-by-headers.md), which lists name matches as such and never re-drives by a name without an acknowledgement.
 - **Delete re-driven records.** A log cannot remove a record, and a watermark is honest about that.
 - **Only broker-declared topics.** Recent brokers only, and few installations use share groups.

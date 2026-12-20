@@ -9,7 +9,7 @@ import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
-/** The problem types of browsing, sending and tailing messages and of dead-letter mappings (ADR-0260). */
+/** The problem types of browsing, sending and tailing messages and of dead-letter mappings and rules (ADR-0260). */
 public final class MessagesProblems {
 
     public static final ProblemType INVALID_FILTER = ProblemType.define(
@@ -65,6 +65,19 @@ public final class MessagesProblems {
             "That dead-letter mapping cannot be saved",
             "The resource is not a log (a partitioned topic), or the cluster's system has no logs. Choose a topic.",
             BAD_REQUEST,
+            CONFLICT);
+
+    public static final ProblemType INVALID_DEAD_LETTER_RULE = ProblemType.define(
+            "invalid-dead-letter-rule",
+            "That naming rule cannot be saved",
+            "The pattern breaks the rule grammar (400, with field pattern), repeats an existing rule (409), exceeds the 50 custom rules a cluster keeps (409), or names a built-in rule to remove (409). The detail says which.",
+            BAD_REQUEST,
+            CONFLICT);
+
+    public static final ProblemType DEAD_LETTER_TOPIC_MAPPED = ProblemType.define(
+            "dead-letter-topic-mapped",
+            "That topic is mapped by an operator",
+            "A mapped dead-letter topic cannot be excluded. Remove the mapping first.",
             CONFLICT);
 
     private MessagesProblems() {}

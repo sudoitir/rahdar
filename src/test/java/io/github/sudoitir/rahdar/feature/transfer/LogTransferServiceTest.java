@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.FilterGovernance;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunEntity;
@@ -63,7 +64,8 @@ class LogTransferServiceTest {
             mock(ActorResolver.class),
             mock(SettingsService.class),
             mock(ReplicaRegistry.class),
-            JsonMapper.builder().build());
+            JsonMapper.builder().build(),
+            mock(DeadLetterConventions.class));
 
     private LogTransferPreviewRequest request(TransferMode mode) {
         return new LogTransferPreviewRequest(

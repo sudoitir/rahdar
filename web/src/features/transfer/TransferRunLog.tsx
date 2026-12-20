@@ -21,7 +21,7 @@ import { Stat } from '../../ui/Stat.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { useTransferCommand, type LogProgress, type LogTransferRunView as Run } from './api.ts';
 import classes from './TransferRunView.module.css';
-import { logStateWords, LOG_ACTIVE, PURPOSE, plural, toneColor } from './words.ts';
+import { logStateWords, LOG_ACTIVE, PURPOSE, plural, RESOLUTION_BASIS, toneColor } from './words.ts';
 
 const STOP: ActionVerb = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' };
 const RESUME: ActionVerb = { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
@@ -139,9 +139,11 @@ function Route({ run, clusterName }: Readonly<{ run: Run; clusterName: (id: stri
       items={[
         { term: 'From', value: `${nameOf(run.source.topic ?? '')} (${clusterName(run.source.clusterId)})` },
         ...run.targets.map((t) => ({
-          term: `To ${nameOf(t.topic)} (${clusterName(run.target.clusterId)})`,
+          // A re-drive may send records to one topic on two bases; the basis tells the two rows apart.
+          term: `To ${nameOf(t.topic)} (${clusterName(run.target.clusterId)})${
+            run.purpose === 'REDRIVE' ? ` · ${RESOLUTION_BASIS[t.resolution ?? 'MAPPING']}` : ''
+          }`,
           value: plural(t.count, 'record'),
-          hint: t.resolution === 'HEADER' ? "From the record's origin header" : "From the operator's mapping",
         })),
         ...(run.unresolved > 0
           ? [

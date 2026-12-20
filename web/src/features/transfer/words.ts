@@ -11,6 +11,15 @@ export type Tone = 'warning' | 'danger' | undefined;
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
+/** Where a re-driven record's target came from, as the qualifier of "To <topic> · …". A name is only a guess. */
+export const RESOLUTION_BASIS = {
+  HEADER: 'from origin header',
+  MAPPING: 'from your mapping',
+  NAME: "from the topic's name",
+} as const;
+
+export type Resolution = keyof typeof RESOLUTION_BASIS;
+
 export const MODE: Record<TransferMode, { verb: string; gerund: string; past: string }> = {
   MOVE: { verb: 'Move', gerund: 'moving', past: 'moved' },
   COPY: { verb: 'Copy', gerund: 'copying', past: 'copied' },

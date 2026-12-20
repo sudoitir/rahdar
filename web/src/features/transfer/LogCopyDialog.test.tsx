@@ -184,6 +184,36 @@ describe('LogCopyDialog destination', () => {
     expect(screen.queryByLabelText(/Target topic/)).not.toBeInTheDocument();
   });
 
+  it('lets a re-drive give up keeping partitions, which an origin with another partition count needs', async () => {
+    mockWorld();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          logRun({
+            purpose: 'REDRIVE',
+            state: 'PREVIEWED',
+            target: { clusterId: 'c1', clusterName: 'primary', topic: null },
+            targets: [{ topic: 'kafka.topic/payments', count: 90, resolution: 'HEADER' }],
+            estimate: 90,
+          }),
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    open('REDRIVE');
+    const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
+    const keep = within(d).getByRole('switch', { name: /Keep partitions/ });
+    expect(keep).toBeChecked();
+    await user.click(keep);
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    await within(d).findByText('90 records');
+    expect(bodies[0]).toMatchObject({ purpose: 'REDRIVE', keepPartitions: false });
+  });
+
   it('says why it cannot preview when the caller may not read the source', async () => {
     mockWorld(['message:produce']);
     const user = userEvent.setup();
@@ -305,6 +335,59 @@ describe('LogCopyDialog preview and confirmation', () => {
     expect(within(d).getByRole('button', { name: 'Re-drive 90 records' })).toBeInTheDocument();
   });
 
+  it('says which records go to the topic its name gives, and arms the run only once that warning is acknowledged', async () => {
+    mockWorld();
+    const executes: unknown[] = [];
+    const warning =
+      "40 records name no origin. They go to payments, read from this topic's name by the rule {origin}.dlq.";
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', () =>
+        HttpResponse.json(
+          logRun({
+            purpose: 'REDRIVE',
+            state: 'PREVIEWED',
+            target: { clusterId: 'c1', clusterName: 'primary', topic: null },
+            targets: [
+              { topic: 'kafka.topic/payments', count: 90, resolution: 'HEADER' },
+              { topic: 'kafka.topic/payments', count: 40, resolution: 'NAME' },
+            ],
+            findings: [finding('WARN', 'name-resolved-records', warning)],
+            estimate: 130,
+          }),
+          { status: 201 },
+        ),
+      ),
+      http.post('*/api/v1/clusters/c1/transfers/runs/r1/execute', async ({ request }) => {
+        executes.push(await request.json());
+        return HttpResponse.json(logRun({ state: 'RUNNING' }), { status: 202 });
+      }),
+    );
+    const user = userEvent.setup();
+    open('REDRIVE');
+    const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
+    expect(within(d).getByText(/else, once you acknowledge it, the one the topic's name gives/)).toBeInTheDocument();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    // One topic, two bases: the basis is in each term, and the guessed one is marked in words.
+    expect(await within(d).findByText("To payments · from the topic's name")).toBeInTheDocument();
+    expect(within(d).getByText('To payments · from origin header')).toBeInTheDocument();
+    expect(within(d).getByText('Guessed from the name')).toBeInTheDocument();
+    expect(within(d).getByText('Sent only once you acknowledge the warning below')).toBeInTheDocument();
+    expect(
+      within(d).getByText(
+        'Re-drive 130 records (4.1 KB) from orders back to the topics they came from, on primary. orders is unchanged; nothing is removed.',
+      ),
+    ).toBeInTheDocument();
+    const hold = within(d).getByRole('button', { name: 'Re-drive 130 records' });
+    expect(hold).toBeDisabled();
+    expect(within(d).getByText(/Acknowledge the warning above to run this/)).toBeInTheDocument();
+
+    await user.click(within(d).getByRole('checkbox', { name: warning }));
+    expect(hold).toBeEnabled();
+    await holdButton(hold);
+    await waitFor(() => expect(executes).toEqual([{ planHash: 'hash-1', acknowledged: ['name-resolved-records'] }]));
+  });
+
   it('does not call a cluster another cluster while the cluster list is still loading', async () => {
     mockWorld();
     server.use(
@@ -326,9 +409,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
     await user.click(within(d).getByRole('button', { name: 'Preview' }));
 
-    expect(
-      await within(d).findByText(/on the cluster to the topics they came from on the cluster/),
-    ).toBeInTheDocument();
+    expect(await within(d).findByText(/back to the topics they came from, on the cluster\./)).toBeInTheDocument();
     expect(within(d).queryByText(/another cluster/)).not.toBeInTheDocument();
   });
 
@@ -437,7 +518,7 @@ describe('the entry points', () => {
     await user.click(await screen.findByRole('button', { name: 'Re-drive orders.dlt' }));
 
     expect(await screen.findByRole('dialog', { name: 'Re-drive records from orders.dlt' })).toBeInTheDocument();
-    expect(screen.getByText('From the records not yet re-driven of orders.dlt.')).toBeInTheDocument();
+    expect(screen.getByText('Only records not yet re-driven.')).toBeInTheDocument();
   });
 
   it('copies the whole dead-letter topic from its row, and closes the dialog without starting anything', async () => {

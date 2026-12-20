@@ -98,6 +98,23 @@ class DestinationNamesTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void everyNameOfTheClusterIsReadInOneQueryAndTheListingStatusIsKept() {
+        assertThat(names.status(clusterId).listed()).isFalse();
+
+        names.replace(clusterId, List.of(topic("payments"), topic("orders")));
+
+        assertThat(names.ofCluster(clusterId)).extracting(Name::name).containsExactly("orders", "payments");
+        assertThat(names.ofCluster(UUID.randomUUID())).isEmpty();
+        assertThat(names.status(clusterId).listed()).isTrue();
+        assertThat(names.status(clusterId).failure()).isNull();
+
+        names.failed(clusterId, "broker down");
+
+        assertThat(names.status(clusterId).failure()).isEqualTo("broker down");
+        assertThat(names.status(clusterId).listed()).isTrue();
+    }
+
+    @Test
     void theLimitCapsTheRows() {
         names.replace(clusterId, List.of(topic("a1"), topic("a2"), topic("a3")));
 

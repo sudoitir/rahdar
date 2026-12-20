@@ -1,0 +1,83 @@
+/* A card whose body opens and closes under its heading. The frame is Section's card, so a closed one and an open one
+   sit in the page like every other panel. */
+.section {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+  box-shadow: var(--mantine-shadow-xs);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xxs) var(--mantine-spacing-md);
+}
+
+.title {
+  margin: 0;
+  letter-spacing: var(--as-tracking-tight);
+}
+
+.title:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+/* The whole heading is the control, so the target is the words and the chevron, not a small icon beside them. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  margin-inline-start: calc(var(--mantine-spacing-xxs) * -1);
+  padding: var(--mantine-spacing-xxs);
+  border: 0;
+  border-radius: var(--as-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--as-row-hover);
+}
+
+.toggle:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+/* Points at the body: along the heading while closed, down once open. Fast and ease-out, as every disclosure here. */
+.chevron {
+  flex: none;
+  color: var(--as-text-dimmed);
+  transform: rotate(-90deg);
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: none;
+}
+
+.summary {
+  color: var(--as-text-dimmed);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+.description {
+  color: var(--as-text-dimmed);
+  max-inline-size: 70ch;
+}

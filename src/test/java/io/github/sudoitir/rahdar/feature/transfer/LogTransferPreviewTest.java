@@ -11,10 +11,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.NameOrigin;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.Mapped;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogPurpose;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogSelection;
@@ -256,6 +258,69 @@ class LogTransferPreviewTest {
         assertThat(none.findings())
                 .extracting(Finding::code, Finding::kind)
                 .containsExactly(tuple("no-origin", FindingKind.REFUSE));
+    }
+
+    @Test
+    void aRecordThatNamesNoOriginGoesToTheTopicTheNameGivesAsItsOwnGroupWithAnAcknowledgedWarning() {
+        f.sourceHas(ends(0, 4));
+        f.withOrigins();
+        f.targetHas("kafka.topic/payments", ends(0, 1));
+        f.targetHas("kafka.topic/orders", ends(0, 1));
+        when(f.conventions.nameOrigin(f.source, TOPIC))
+                .thenReturn(Optional.of(new NameOrigin("kafka.topic/orders", "{origin}.dlt")));
+        when(f.link.read(eq(0), eq(0L), anyInt()))
+                .thenReturn(List.of(record(0, "payments"), record(1, null), record(2, "orders"), record(3, null)));
+
+        LogTransferRunView view = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        assertThat(view.targets())
+                .extracting(t -> t.topic() + "=" + t.count() + "/" + t.resolution())
+                .containsExactly(
+                        "kafka.topic/payments=1/" + Resolution.HEADER,
+                        "kafka.topic/orders=2/" + Resolution.NAME,
+                        "kafka.topic/orders=1/" + Resolution.HEADER);
+        assertThat(view.findings())
+                .extracting(Finding::code, Finding::kind, Finding::words)
+                .containsExactly(tuple(
+                        "name-resolved-records",
+                        FindingKind.WARN,
+                        "2 records name no origin. They go to orders, read from this topic's name by the rule"
+                                + " {origin}.dlt."));
+        assertThat(view.unresolved()).isZero();
+    }
+
+    @Test
+    void aMappingWithSeveralOriginsNeverFallsBackToTheName() {
+        f.sourceHas(ends(0, 2));
+        f.withOrigins();
+        f.targetHas("kafka.topic/payments", ends(0, 1));
+        Mapped mapping = new Mapped(TOPIC, List.of("kafka.topic/a", "kafka.topic/b"), Map.of());
+        when(f.mappings.mappingOf(f.source, TOPIC)).thenReturn(Optional.of(mapping));
+        when(f.link.read(eq(0), eq(0L), anyInt())).thenReturn(List.of(record(0, "payments"), record(1, null)));
+
+        LogTransferRunView view = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        verify(f.conventions, never()).nameOrigin(any(), any());
+        assertThat(view.unresolved()).isEqualTo(1);
+        assertThat(codes(view)).containsExactly("unresolved-records");
+    }
+
+    @Test
+    void aNameWhoseOriginDoesNotExistLeavesTheRecordsUnresolvedAndRefusesWhenNothingResolves() {
+        f.sourceHas(ends(0, 2));
+        f.withOrigins();
+        when(f.link.read(eq(0), eq(0L), anyInt())).thenReturn(List.of(record(0, null), record(1, null)));
+
+        LogTransferRunView view = f.service.preview(f.source, redrive(range(null, null, null)));
+
+        assertThat(view.findings())
+                .extracting(Finding::code, Finding::kind, Finding::words)
+                .containsExactly(
+                        tuple(
+                                "no-origin",
+                                FindingKind.REFUSE,
+                                "None of these records says where it came from, no mapping names a single origin topic,"
+                                        + " and the topic's name gives none that exists. Add the topic with its origin first."));
     }
 
     @Test
