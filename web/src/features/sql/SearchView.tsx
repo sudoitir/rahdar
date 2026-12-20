@@ -360,6 +360,26 @@ function Workspace({
     if (filter && rows.length > 0) {
       const asked = stream.clusters.find((c) => c.clusterId === filter);
       if (asked && (asked.state === 'NOT_SEARCHED' || asked.state === 'FAILED' || asked.state === 'NOT_SUPPORTED')) {
+        // The filtered cluster was asked and holds no subscription by that name: say so in the Outcome's words.
+        if (asked.reason === 'UNMATCHED') {
+          return (
+            <EmptyState
+              kind="empty"
+              title={`No subscription on ${filterName} matches ${sourceOf(query, stream.plan?.clauses?.from ?? plan?.clauses?.from)}`}
+              description="The query ran on this cluster and found no subscription by that name. The cause is in the Outcome tab."
+              action={
+                <>
+                  <Button variant="default" size="sm" onClick={() => setTab('outcome')}>
+                    See Outcome
+                  </Button>
+                  <Button variant="default" size="sm" onClick={clearFilter}>
+                    Show every cluster
+                  </Button>
+                </>
+              }
+            />
+          );
+        }
         // The filtered cluster was never read: not "searched, nothing found".
         return (
           <EmptyState
@@ -550,6 +570,12 @@ function Workspace({
     }
     const tail = status === 'tailing' || stream.mode === 'TAIL';
     const count = (stream.plan ?? plan)?.statement === 'COUNT';
+    const sampleOf = stream.progress?.matched ?? 0;
+    const sampled =
+      !count &&
+      !filter &&
+      (status === 'tailing' || status === 'stopped') &&
+      sampleOf > rows.length + stream.waiting.length;
     return (
       <div className={classes.results}>
         <ClusterStrip
@@ -567,7 +593,7 @@ function Workspace({
           done={stream.done}
           tail={stream.tail}
           shown={shown.length}
-          loaded={count ? null : rows.length}
+          loaded={count ? null : shown.length}
           loadStep={(stream.plan ?? plan)?.budget.maxRows ?? 0}
           captured={tail && stream.clusters.some((c) => c.source !== 'BROKER')}
           waiting={stream.waiting.length}
@@ -593,7 +619,8 @@ function Workspace({
           <div className={classes.main}>
             <ResultTabs
               count={count}
-              matched={rows.length}
+              matched={shown.length}
+              total={rows.length}
               clusters={stream.clusters}
               value={tab}
               onChange={setTab}
@@ -604,7 +631,13 @@ function Workspace({
                     names={names}
                     query={query}
                     plan={stream.plan ?? plan ?? null}
-                    untimed={rows.filter((r) => !r.timestamp).length}
+                    untimed={shown.filter((r) => !r.timestamp).length}
+                    onlyCluster={filter}
+                    caption={
+                      sampled
+                        ? `Bars count all ${sampleOf.toLocaleString('en-US')} matched. The grid holds a sample of ${rows.length.toLocaleString('en-US')}.`
+                        : null
+                    }
                     onQueryChange={edit}
                   />
                   <ResultGrid

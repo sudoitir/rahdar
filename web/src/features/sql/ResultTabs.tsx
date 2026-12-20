@@ -29,6 +29,7 @@ export function problemCount(clusters: readonly SearchClusterEvent[]): number {
 export function ResultTabs({
   count,
   matched,
+  total = null,
   clusters,
   value,
   onChange,
@@ -41,6 +42,8 @@ export function ResultTabs({
   count: boolean;
   /** The rows the grid holds, so the tab says what is on screen. */
   matched: number;
+  /** The rows before the view filter, when the grid shows fewer: the tab then says "0 of 200". */
+  total?: number | null;
   clusters: readonly SearchClusterEvent[];
   /** Controlled when the page wants to open a tab itself, as Details does. */
   value?: ResultTab;
@@ -70,7 +73,11 @@ export function ResultTabs({
         {count ? (
           <Tabs.Tab value="chart">Chart</Tabs.Tab>
         ) : (
-          <Tabs.Tab value="messages">{`Messages ${number.format(matched)}`}</Tabs.Tab>
+          <Tabs.Tab value="messages">
+            {total !== null && total !== matched
+              ? `Messages ${number.format(matched)} of ${number.format(total)}`
+              : `Messages ${number.format(matched)}`}
+          </Tabs.Tab>
         )}
         <Tabs.Tab
           value="outcome"

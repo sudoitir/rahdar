@@ -73,8 +73,14 @@ export function HistogramBand({
   query,
   plan,
   untimed = 0,
+  onlyCluster = null,
+  caption = null,
   onQueryChange,
 }: Readonly<{
+  /** The cluster the view is narrowed to: the bars show its matches only, never the whole result. */
+  onlyCluster?: string | null;
+  /** What the bars count that the grid does not, when the grid holds a sample. */
+  caption?: string | null;
   /** Rows with no timestamp: they have no place on the axis, so the band counts them in words instead. */
   untimed?: number;
   histogram: SearchHistogramEvent | null;
@@ -91,7 +97,13 @@ export function HistogramBand({
   const [caret, setCaret] = useState(0);
   const [dragging, setDragging] = useState(false);
 
-  const shaped = useMemo(() => (histogram ? shapeHistogram(histogram, names) : null), [histogram, names]);
+  const shaped = useMemo(() => {
+    if (!histogram) return null;
+    const scoped = onlyCluster
+      ? { ...histogram, series: histogram.series.filter((s) => s.clusterId === onlyCluster), other: [] }
+      : histogram;
+    return shapeHistogram(scoped, names);
+  }, [histogram, names, onlyCluster]);
   // Nothing to draw yet: the band takes no room, so the grid is not pushed down when the first answer arrives. No match
   // either: the grid's empty state says so once, with what to do, so the band does not repeat it in a second line.
   if (!histogram || !shaped) return null;
@@ -167,8 +179,9 @@ export function HistogramBand({
             </li>
           ))}
         </ul>
+        {caption ? <span className={classes.untimed}>{caption}</span> : null}
         {untimed > 0 ? (
-          <span className={classes.untimed}>
+          <span className={caption ? classes.aside : classes.untimed}>
             {untimed === 1
               ? '1 row has no time'
               : `${new Intl.NumberFormat('en-US').format(untimed)} rows have no time`}

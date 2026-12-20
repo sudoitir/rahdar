@@ -33,6 +33,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.aside {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .key {
   display: inline-flex;
   align-items: center;
