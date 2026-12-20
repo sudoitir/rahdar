@@ -67,9 +67,10 @@ export function LogCopySelection({
 }
 
 /**
- * "Re-drive…" and "Copy…" on a Kafka dead-letter topic's row (`dead-letters.actions`). A re-drive sends the records
+ * "Re-drive" and "Copy" on a Kafka dead-letter topic's row (`dead-letters.actions`). A re-drive sends the records
  * not yet re-driven back to the topics they came from; a copy sends the whole topic to a topic of the operator's
- * choice. Records are never removed from the dead-letter topic.
+ * choice. Records are never removed from the dead-letter topic. The words carry no "…": in a pill that narrow it reads as
+ * cut-off text, and neither button acts without the preview its dialog takes first.
  */
 export function LogCopyDeadLetter({ clusterId, destination }: Readonly<SlotProps['dead-letters.actions']>) {
   const [open, setOpen] = useState<LogPurpose | null>(null);
@@ -87,7 +88,7 @@ export function LogCopyDeadLetter({ clusterId, destination }: Readonly<SlotProps
           aria-label={`Re-drive ${destination.name}`}
           onClick={() => setOpen('REDRIVE')}
         >
-          Re-drive…
+          Re-drive
         </Button>
       </PermissionGate>
       <Button
@@ -97,7 +98,7 @@ export function LogCopyDeadLetter({ clusterId, destination }: Readonly<SlotProps
         aria-label={`Copy ${destination.name} to a topic`}
         onClick={() => setOpen('COPY')}
       >
-        Copy…
+        Copy
       </Button>
       {open ? (
         <LogCopyDialog
