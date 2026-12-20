@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,6 +15,8 @@ import io.github.sudoitir.rahdar.feature.sql.SavedQueryService.Saved;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery.Visibility;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQueryRepository;
+import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
+import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -40,6 +43,7 @@ class SavedQueryServiceTest {
     private final SqlQueryParser parser = mock(SqlQueryParser.class);
     private final QueryScopeResolver scopes = mock(QueryScopeResolver.class);
     private final ActorResolver actors = mock(ActorResolver.class);
+    private final AuditService audit = mock(AuditService.class);
     private SavedQueryService service;
 
     @BeforeEach
@@ -64,8 +68,8 @@ class SavedQueryServiceTest {
                 2000,
                 Duration.ofSeconds(60),
                 Duration.ofMinutes(15));
-        service =
-                new SavedQueryService(repository, properties, parser, scopes, actors, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new SavedQueryService(
+                repository, properties, parser, scopes, actors, audit, Clock.fixed(NOW, ZoneOffset.UTC));
         when(actors.resolve()).thenReturn(new Actor("me", null, null, ME));
         when(repository.saveAndFlush(any(SavedQuery.class))).thenAnswer(i -> i.getArgument(0));
         when(repository.ownerNames(any())).thenReturn(List.of());
@@ -193,5 +197,26 @@ class SavedQueryServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(row(OTHER, "theirs", "q", Visibility.PRIVATE)));
 
         assertThatThrownBy(() -> service.textToRun(id)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aWriteIsAuditedByNameAndVisibilityNeverByItsText() {
+        AuditEvent event = mock(AuditEvent.class);
+        when(audit.begin(any(), any(), any(), any(), any(), any(), any(), eq(false)))
+                .thenReturn(event);
+
+        service.create(new Draft("my search", "SELECT * FROM 'orders.*'", "SHARED"));
+
+        verify(audit)
+                .begin(
+                        any(),
+                        eq("sql.saved.create"),
+                        eq("saved-search"),
+                        eq("my search"),
+                        eq(null),
+                        eq(null),
+                        eq(java.util.Map.of("visibility", "SHARED")),
+                        eq(false));
+        verify(audit).succeed(event, 1);
     }
 }

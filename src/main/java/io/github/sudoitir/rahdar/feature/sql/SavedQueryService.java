@@ -5,6 +5,8 @@ import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQuery.Visibility;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQueryRepository;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.SavedQueryRepository.OwnerName;
+import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
+import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
@@ -19,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,12 +42,14 @@ public class SavedQueryService {
     static final String HIDDEN = "'(hidden cluster)'";
     static final int MAX_NAME = 120;
     static final int MAX_QUERY = 20_000;
+    private static final String TARGET = "saved-search";
 
     private final SavedQueryRepository repository;
     private final SqlProperties properties;
     private final SqlQueryParser parser;
     private final QueryScopeResolver scopes;
     private final ActorResolver actors;
+    private final AuditService audit;
     private final Clock clock;
 
     /** A saved search as one reader sees it. */
@@ -101,7 +106,7 @@ public class SavedQueryService {
         requireFreeName(me, checked.name(), null);
         SavedQuery row = new SavedQuery(
                 me, checked.name(), checked.query(), Visibility.valueOf(checked.visibility()), clock.instant());
-        return saveAndView(row, me);
+        return audited("sql.saved.create", checked, () -> saveAndView(row, me));
     }
 
     @Transactional
@@ -110,16 +115,46 @@ public class SavedQueryService {
         SavedQuery row = ownedBy(id, me);
         Draft checked = validate(draft);
         requireFreeName(me, checked.name(), id);
-        row.setName(checked.name());
-        row.setQuery(checked.query());
-        row.setVisibility(checked.visibility());
-        row.setUpdatedAt(clock.instant());
-        return saveAndView(row, me);
+        return audited("sql.saved.update", checked, () -> {
+            row.setName(checked.name());
+            row.setQuery(checked.query());
+            row.setVisibility(checked.visibility());
+            row.setUpdatedAt(clock.instant());
+            return saveAndView(row, me);
+        });
     }
 
     @Transactional
     public void delete(UUID id) {
-        repository.delete(ownedBy(id, caller()));
+        SavedQuery row = ownedBy(id, caller());
+        audited("sql.saved.delete", new Draft(row.getName(), null, row.getVisibility()), () -> {
+            repository.delete(row);
+            return null;
+        });
+    }
+
+    /**
+     * Records a write before it is made and its outcome after (ADR-0078). The text of the search is not recorded, only
+     * its name and who may read it: the text can hold values the audit trail should not keep.
+     */
+    private <T> T audited(String action, Draft draft, Supplier<T> write) {
+        AuditEvent event = audit.begin(
+                actors.resolve(),
+                action,
+                TARGET,
+                draft.name(),
+                null,
+                null,
+                Map.of("visibility", draft.visibility()),
+                false);
+        try {
+            T result = write.get();
+            audit.succeed(event, 1);
+            return result;
+        } catch (RuntimeException e) {
+            audit.fail(event, e.getMessage());
+            throw e;
+        }
     }
 
     /** The row if the caller owns it; a private one of someone else's is not found, a shared one is forbidden. */
