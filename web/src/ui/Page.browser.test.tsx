@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 
 import { axeViolations, Frame, frameOf, renderThemed, SCHEMES } from '../test/browser.tsx';
 import { Page } from './Page.tsx';
+import { Notice } from './Notice.tsx';
 import { PageHeader } from './PageHeader.tsx';
 import { Section } from './Section.tsx';
 
@@ -57,5 +58,21 @@ describe('Page', () => {
     const page = screen.getByText('The grid').parentElement!.getBoundingClientRect();
     expect(page.height).toBeCloseTo(600, 0);
     expect(last.bottom).toBeCloseTo(page.bottom, 0);
+  });
+
+  it('keeps a notice that stands in for the last part as tall as what it says', () => {
+    renderThemed(
+      <div style={{ display: 'flex', flexDirection: 'column', blockSize: 600, inlineSize: 960 }}>
+        <Page fill>
+          <PageHeader title="ACLs" />
+          <Notice tone="info" title="Kafka does not let this account list ACLs">
+            Grant it, or use an account that has it.
+          </Notice>
+        </Page>
+      </div>,
+      'light',
+    );
+    const notice = screen.getByRole('status').getBoundingClientRect();
+    expect(notice.height).toBeLessThan(150);
   });
 });

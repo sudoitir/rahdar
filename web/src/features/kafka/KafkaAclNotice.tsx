@@ -55,6 +55,8 @@ export function KafkaAclNotice({
           <Button
             variant="subtle"
             size="compact-xs"
+            // On the sentence's start edge, read as an inline disclosure of the notice and not as a button inside a panel.
+            px={0}
             aria-expanded={opened}
             aria-controls={id}
             leftSection={

@@ -39,11 +39,11 @@ export function Notice({
   );
   // A danger notice interrupts (alert); every other tone is a polite status, which is what <output> is.
   return tone === 'danger' ? (
-    <div role="alert" className={classes.notice} data-tone={tone}>
+    <div role="alert" className={classes.notice} data-tone={tone} data-notice="">
       {content}
     </div>
   ) : (
-    <output className={classes.notice} data-tone={tone}>
+    <output className={classes.notice} data-tone={tone} data-notice="">
       {content}
     </output>
   );
