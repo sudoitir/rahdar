@@ -14,16 +14,16 @@ import { useMessageAction, type MessageActionKind } from './api.ts';
 import { BulkActionPreview } from './BulkActionPreview.tsx';
 import { useActionGate } from './gates.ts';
 import { announceFailure, announceResult, destroys, messageCount, VERBS } from './outcomes.ts';
-import { DestinationPicker } from '../resources/index.ts';
+import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 
 const ACTIONS = ['move', 'retry', 'delete', 'expire'] as const;
 
 /** What an action does to the selected messages, stated before it can be confirmed. */
-function consequenceOf(action: MessageActionKind, count: number, subscriptionName: string): string {
+function consequenceOf(action: MessageActionKind, count: number, subscriptionName: string, node?: string): string {
   const selected = messageCount(count);
   switch (action) {
     case 'move':
-      return `Moves the ${selected} selected from ${subscriptionName} to the subscription you name, on the node they were read from.`;
+      return `Moves the ${selected} selected from ${subscriptionName} to the subscription you pick, on ${node ? `${node}, the node they were read from` : 'the node they were read from'}.`;
     case 'retry':
       return `Sends the ${selected} selected, dead-lettered, back to the subscription each came from.`;
     case 'delete':
@@ -97,6 +97,7 @@ export function MessageActions({
   // The action stays set while the dialog closes, so its text does not change during the exit.
   const [action, setAction] = useState<MessageActionKind>('move');
   const [opened, setOpened] = useState(false);
+  const [picked, setPicked] = useState<SubscriptionView | null>(null);
   const form = useForm({
     initialValues: { target: '' },
     validateInputOnBlur: true,
@@ -112,6 +113,7 @@ export function MessageActions({
   const open = (next: MessageActionKind) => {
     setAction(next);
     form.reset();
+    setPicked(null);
     setOpened(true);
   };
 
@@ -119,7 +121,10 @@ export function MessageActions({
     run.mutate(
       {
         action,
-        body: { positions: ids, target: action === 'move' ? roleIds.subscription(target) : undefined },
+        body: {
+          positions: ids,
+          target: action === 'move' ? targetIdOf(picked, target, roleIds.subscription) : undefined,
+        },
         node,
       },
       {
@@ -178,14 +183,19 @@ export function MessageActions({
         opened={opened}
         onClose={() => setOpened(false)}
         title={`${verb} ${messageCount(ids.length)}`}
+        size="lg"
         consequence={
           <Stack gap="sm">
-            <Text size="sm">{consequenceOf(action, ids.length, subscriptionName)}</Text>
+            <Text size="sm">{consequenceOf(action, ids.length, subscriptionName, node)}</Text>
             {action === 'move' ? (
               <DestinationPicker
                 clusterId={clusterId}
+                pick="subscription"
+                onPick={setPicked}
                 label="Target subscription"
-                description="The subscription receives the messages on the same node."
+                description={
+                  node ? `The messages arrive on ${node}.` : 'The messages arrive on the node they were read from.'
+                }
                 permission="message:send"
                 {...form.getInputProps('target')}
                 value={form.values.target}

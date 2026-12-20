@@ -1,5 +1,7 @@
 import { destinationId, destinationIdentity, subscriptionIdentity } from '../../test/wire.ts';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { Modal } from '@mantine/core';
+import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -74,10 +76,10 @@ describe('DestinationPicker', () => {
 
     await user.click(screen.getByRole('textbox', { name: /request destination/i }));
 
+    // The name is on one line, cut with an ellipsis by the style; its full text is in the option's name and in the
+    // tooltip that opens after a pause when it is cut.
     const option = await screen.findByRole('option', { name: new RegExp(`^${long},`) });
-    const name = option.querySelector(`[title="${long}"]`);
-    expect(name).not.toBeNull();
-    expect(name).toHaveTextContent(long);
+    expect(option).toHaveTextContent(long);
   });
 
   it('filters the suggestions by routing type', async () => {
@@ -213,5 +215,130 @@ describe('DestinationPicker', () => {
       expect(await screen.findByRole('option', { name: /^billing\.in,/ })).toBeInTheDocument();
       expect(screen.getByRole('option', { name: /^orders\.in,/ })).toBeInTheDocument();
     });
+  });
+});
+
+describe('DestinationPicker choosing a subscription', () => {
+  const archive = () =>
+    subscription({
+      ...subscriptionIdentity('ARCHIVE-Q', 'archive.address'),
+      allowedActions: ['message:send'],
+      nativeAttributes: { routingType: 'ANYCAST' },
+    });
+
+  function serve(rows: ReturnType<typeof subscription>[]) {
+    server.use(http.get('*/api/v1/clusters/c1/subscriptions', () => HttpResponse.json(page(rows))));
+  }
+
+  function Pick({ onPick = () => {}, permission }: { onPick?: (row: unknown) => void; permission?: string }) {
+    const [value, setValue] = useState('');
+    return (
+      <DestinationPicker
+        clusterId="c1"
+        pick="subscription"
+        value={value}
+        onChange={setValue}
+        onPick={onPick}
+        permission={permission}
+        label="Target subscription"
+      />
+    );
+  }
+
+  it('offers a subscription by its own name and reports the row it was picked from', async () => {
+    serve([archive()]);
+    const picked: unknown[] = [];
+    const user = userEvent.setup();
+    renderWithProviders(<Pick onPick={(row) => picked.push(row)} />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'ARCHIVE-Q, archive.address, anycast, 12 messages, on 3 of 3 nodes' }),
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Target subscription' })).toHaveValue('ARCHIVE-Q');
+    expect(picked.at(-1)).toMatchObject({ name: 'ARCHIVE-Q', id: expect.stringContaining('ARCHIVE-Q') });
+
+    await user.type(screen.getByRole('textbox', { name: 'Target subscription' }), 'x');
+    expect(picked.at(-1)).toBeNull();
+  });
+
+  it('names a subscription that has no destination by its own name', async () => {
+    serve([subscription({ ...subscriptionIdentity('ORDERS', ''), destination: null })]);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+
+    expect(await screen.findByRole('option', { name: /^ORDERS, / })).toBeInTheDocument();
+  });
+
+  it('offers the routing types only when a loaded row has one', async () => {
+    serve([subscription({ ...subscriptionIdentity('ORDERS', 'ORDERS'), nativeAttributes: {} })]);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+    await screen.findByRole('option', { name: /^ORDERS/ });
+
+    expect(screen.queryByRole('group', { name: 'Routing type' })).not.toBeInTheDocument();
+  });
+
+  it('says there is no subscription yet, with the next step, on an empty cluster', async () => {
+    serve([]);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+
+    expect(await screen.findByText('This cluster has no subscription yet.')).toBeInTheDocument();
+  });
+
+  it('says none of the subscriptions lets the caller send when permission hides them all', async () => {
+    serve([subscription({ ...subscriptionIdentity('ORDERS', 'ORDERS'), allowedActions: ['subscription:read'] })]);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick permission="message:send" />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+
+    expect(
+      await screen.findByText(
+        'None of the 1 subscriptions here lets you send: sending needs message:send on the target.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says no subscription has the chosen routing type, and clears it from the notice', async () => {
+    serve([archive()]);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+    await screen.findByRole('option', { name: /^ARCHIVE-Q/ });
+    await user.click(screen.getByRole('checkbox', { name: 'multicast' }));
+
+    expect(await screen.findByText(/No subscription with routing type multicast matches\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear the routing type' }));
+    expect(await screen.findByRole('option', { name: /^ARCHIVE-Q/ })).toBeInTheDocument();
+  });
+
+  it('closes the dropdown on the first Escape and leaves the dialog open', async () => {
+    serve([archive()]);
+    const closed = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Modal opened onClose={closed} title="Move">
+        <Pick />
+      </Modal>,
+    );
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+    await screen.findByRole('option', { name: /^ARCHIVE-Q/ });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('option', { name: /^ARCHIVE-Q/ })).not.toBeInTheDocument());
+    expect(closed).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 });

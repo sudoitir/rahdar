@@ -104,7 +104,7 @@ anything outside Rahdar.
   `npx vitest run src/kernel/metrics/axis.test.ts` and `src/features/estate/Trends.test.tsx`.
 - [x] 3.8 R12 inline actions: `Disclosure` as an `InlineLink` button with the chevron. Check: `npx vitest run
   src/features/estate/Trends.test.tsx` (the toggles keep `aria-expanded`).
-- [ ] 3.9 R14, R17, R20, R18: `DestinationPicker` (`pick`, `onPick`, portal, chips rule, option layout, tooltip, empty
+- [x] 3.9 R14, R17, R20, R18: `DestinationPicker` (`pick`, `onPick`, portal, chips rule, option layout, tooltip, empty
   states, motion), `destinationOf` fallback in `resources/api.ts`, `MessageActions` and `BulkActionPreview` send
   `row.id`, Move and Transfer dialogs `size="lg"` with the new copy. Check: `npx vitest run
   src/features/resources/DestinationPicker.test.tsx` and `src/features/messages/MessageMutations.test.tsx`.

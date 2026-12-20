@@ -27,8 +27,11 @@ export type SubscriptionConfiguration = Schemas['SubscriptionConfiguration'];
 export type SubscriptionView = Schemas['SubscriptionView'];
 export type UpdateResourceRequest = Schemas['UpdateResourceRequest'];
 
-/** The name of the destination a subscription is bound to. */
-export const destinationOf = (q: SubscriptionView): string => nameOf(q.destination);
+/**
+ * The name of the destination a subscription is bound to; the subscription's own name when it is bound to none (an
+ * ActiveMQ Classic queue), so nothing that lists destinations is ever nameless.
+ */
+export const destinationOf = (q: SubscriptionView): string => nameOf(q.destination) || q.name;
 
 /** The routing type the system reports for a subscription, in the case it reports it. */
 export const routingTypeOf = (q: SubscriptionView): string => q.nativeAttributes.routingType ?? '';

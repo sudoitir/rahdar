@@ -8,7 +8,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { useMessageAction, type DryRunView, type MessageActionKind } from './api.ts';
 import { announceFailure, announceResult, destroys, messageCount, VERBS } from './outcomes.ts';
-import { DestinationPicker } from '../resources/index.ts';
+import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 
 /**
  * By-selector action with a mandatory preview (ADR-0022). "Preview" runs `dryRun=true` and takes the
@@ -38,6 +38,7 @@ export function BulkActionPreview({
   const ids = useRoleIds(clusterId);
   const systemName = useClusterKinds(clusterId)?.system?.name ?? 'This system';
   const [preview, setPreview] = useState<DryRunView | null>(null);
+  const [picked, setPicked] = useState<SubscriptionView | null>(null);
   const form = useForm({
     initialValues: { filter: '', target: '' },
     validateInputOnBlur: true,
@@ -50,7 +51,7 @@ export function BulkActionPreview({
 
   const body = () => ({
     filter: form.values.filter,
-    target: action === 'move' ? ids.subscription(form.values.target) : undefined,
+    target: action === 'move' ? targetIdOf(picked, form.values.target, ids.subscription) : undefined,
   });
 
   const doPreview = form.onSubmit(
@@ -122,7 +123,12 @@ export function BulkActionPreview({
             {action === 'move' ? (
               <DestinationPicker
                 clusterId={clusterId}
+                pick="subscription"
+                onPick={setPicked}
                 label="Target subscription"
+                description={
+                  node ? `The messages arrive on ${node}.` : 'The messages arrive on the node they were read from.'
+                }
                 permission="message:send"
                 {...form.getInputProps('target')}
                 value={form.values.target}

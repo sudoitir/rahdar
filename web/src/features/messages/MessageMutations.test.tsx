@@ -8,7 +8,7 @@ import { Notifications, notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { holdButton } from '../../test/hold.ts';
-import { ARTEMIS_KINDS } from '../../test/wire.ts';
+import { ARTEMIS_KINDS, subscriptionIdentity } from '../../test/wire.ts';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -249,6 +249,50 @@ describe('MessageActions', () => {
     await user.type(target, 'ARCHIVE');
     await user.click(within(dialog).getByRole('button', { name: 'Move 2 messages' }));
     expect(await screen.findByText('Moved 2 messages in subscription "ORDERS"')).toBeInTheDocument();
+  });
+
+  it("moves to the picked subscription's own id, not one built from its address", async () => {
+    signedInWith(['*']);
+    const bodies: { target?: string }[] = [];
+    server.use(
+      http.get('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ...subscriptionIdentity('ARCHIVE-Q', 'archive.address'),
+              allowedActions: ['message:send'],
+              durable: true,
+              backlog: { value: 0, accuracy: 'EXACT', reason: null, breakdown: false },
+              totalConsumerCount: 0,
+              totalDeliveringCount: 0,
+              totalScheduledCount: 0,
+              nodesPresent: 1,
+              nodesTotal: 1,
+              nativeAttributes: { routingType: 'ANYCAST' },
+              perNode: [],
+            },
+          ],
+          count: 1,
+          page: 1,
+          pageSize: 300,
+        }),
+      ),
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:move', async ({ request }) => {
+        bodies.push((await request.json()) as { target?: string });
+        return HttpResponse.json({ affectedCount: 2, node: 'n1' });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move 2 messages' });
+    await user.click(within(dialog).getByLabelText('Target subscription'));
+    await user.click(await screen.findByRole('option', { name: /^ARCHIVE-Q,/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Move 2 messages' }));
+
+    expect(await screen.findByText('Moved 2 messages in subscription "ORDERS"')).toBeInTheDocument();
+    expect(bodies[0].target).toBe('artemis.queue/ARCHIVE-Q');
   });
 
   it('keeps every action visible but disabled, with the reason, for an operator who may only read', async () => {

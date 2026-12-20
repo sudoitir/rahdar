@@ -4,57 +4,80 @@
   position: relative;
 }
 
-/* Two lines, not two columns. Squeezed into one row the meta column is
-   `flex: none` and the destination is not, so inside a narrow field every option
-   collapsed to an ellipsis — exactly the destinations the picker exists to tell
-   apart. Stacked, the destination is never the thing that gives way. */
+/*
+ * Two lines on a grid: the name takes what the row leaves and is cut with an ellipsis, the backlog figure keeps its
+ * column at the end of the line, and the parts that tell two like names apart (the destination, the routing type, the
+ * nodes) read dimmed on the second. The name is never the thing that gives way to the figure.
+ */
 .option {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.125rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xxs) var(--mantine-spacing-md);
   min-inline-size: 0;
 }
 
 .name {
-  inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow: hidden;
   font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Depth and node coverage read as one dimmed line under the name. */
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mantine-spacing-xs);
-  color: var(--as-text-dimmed);
+.figure {
+  font-size: var(--mantine-font-size-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Wider than the field it hangs off: a request destination is long and the field is
-   one cell of a form row. `min-inline-size` beats the inline width floating-ui
-   writes for a target-width dropdown, so this widens it without a fixed prop. */
+.meta {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A request destination is long and the field is one cell of a form row, so the dropdown is never narrower than a
+   name needs; it is as wide as the field when that is wider. It fades in and does not scale: it opens tens of times
+   a day. */
 .dropdown {
-  min-inline-size: min(26rem, 90vw);
+  min-inline-size: 24rem;
+  animation: open var(--as-duration-fast) var(--as-ease-out);
 }
 
+@keyframes open {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The routing types stay at the top while the options scroll under them. */
 .filters {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
-  padding-block: 0.25rem;
+  padding-block: var(--mantine-spacing-xs);
   padding-inline: var(--mantine-spacing-xs);
   border-block-end: var(--as-border-w) solid var(--as-border);
+  background: var(--as-surface-raised);
 }
 
 /* A plain scroll container rather than a ScrollArea: the list is short, the
    native scrollbar is the accessible one, and it keeps the option rows in the
    accessibility tree where a virtualised viewport does not. */
 .options {
-  max-block-size: 16rem;
+  max-block-size: 18rem;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.notice {
+  font-size: var(--mantine-font-size-sm);
 }
 
 /* Out of flow on purpose. In flow it grows the field downward, which in a

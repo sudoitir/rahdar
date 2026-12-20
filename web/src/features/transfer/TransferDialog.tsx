@@ -8,7 +8,7 @@ import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useNavigate } from '@tanstack/react-router';
 
 import { useCluster, useClusters, useRoleIds } from '../clusters/index.ts';
-import { DestinationPicker } from '../resources/index.ts';
+import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
@@ -153,6 +153,7 @@ function DestinationForm({
   previewing,
   onCancel,
   onPreview,
+  onPick,
 }: Readonly<{
   subscriptionName: string;
   redistribute: boolean;
@@ -170,6 +171,8 @@ function DestinationForm({
   previewing: boolean;
   onCancel: () => void;
   onPreview: () => void;
+  /** The row the target subscription was picked from, or `null` once it is typed by hand. */
+  onPick: (row: SubscriptionView | null) => void;
 }>) {
   const { targetClusterId } = form.values;
   return (
@@ -238,6 +241,8 @@ function DestinationForm({
         {redistribute ? null : (
           <DestinationPicker
             clusterId={targetClusterId}
+            pick="subscription"
+            onPick={onPick}
             label="Target subscription"
             permission="message:send"
             description="The subscription on the target node. A subscription that does not exist is checked in the preview."
@@ -499,6 +504,7 @@ export function TransferDialog({
   });
   const { mode, targetClusterId, targetNodeId } = form.values;
   const [acked, setAcked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<SubscriptionView | null>(null);
 
   const target = useCluster(targetClusterId);
   const sourceIds = useRoleIds(clusterId);
@@ -512,6 +518,7 @@ export function TransferDialog({
     execute.reset();
     form.reset();
     setAcked(new Set());
+    setPicked(null);
     onClose();
   };
 
@@ -553,7 +560,9 @@ export function TransferDialog({
       selection: selectionRequest(selection),
       targetClusterId: redistribute ? clusterId : values.targetClusterId,
       targetNodeId: chosenNode,
-      target: targetIds.subscription(redistribute ? subscriptionName : values.targetSubscription.trim()),
+      target: redistribute
+        ? targetIds.subscription(subscriptionName)
+        : targetIdOf(picked, values.targetSubscription, targetIds.subscription),
     });
   }, focusFirstInvalid(form.getInputNode));
 
@@ -618,6 +627,7 @@ export function TransferDialog({
             previewing={preview.isPending}
             onCancel={close}
             onPreview={() => takePreview()}
+            onPick={setPicked}
           />
         ) : null}
 
