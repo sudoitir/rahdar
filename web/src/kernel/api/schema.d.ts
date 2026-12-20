@@ -7277,8 +7277,8 @@ export interface components {
             kind: string;
             /** @description The subscription's name. */
             name: string;
-            /** @description The id of the destination this subscription binds to. */
-            destination: string;
+            /** @description The id of the destination this subscription binds to. A system whose subscriptions have no parent destination, such as an ActiveMQ Classic queue, takes none. */
+            destination?: string;
             /** @description The system's properties of the subscription: routingType (ANYCAST or MULTICAST), durable (default true), autoCreateAddress (default true), filter, maxConsumers, purgeOnNoConsumers, exclusive, nonDestructive, ringSize. */
             attributes?: {
                 [key: string]: unknown;
@@ -12402,8 +12402,8 @@ export interface components {
             /** @description The kind's name for people, singular and plural. */
             kindLabel: components["schemas"]["KindName"];
             name: string;
-            /** @description The id of the destination it is bound to. */
-            destination: string;
+            /** @description The id of the destination it is bound to; null for a queue with no destination above it. */
+            destination?: string | null;
             /**
              * Format: int64
              * @description The depth over the nodes that reported one; null when none did.

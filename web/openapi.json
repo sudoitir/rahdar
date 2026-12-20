@@ -46299,8 +46299,7 @@
           },
           "destination" : {
             "type" : "string",
-            "description" : "The id of the destination this subscription binds to.",
-            "minLength" : 1
+            "description" : "The id of the destination this subscription binds to. A system whose subscriptions have no parent destination, such as an ActiveMQ Classic queue, takes none."
           },
           "attributes" : {
             "type" : "object",
@@ -46308,7 +46307,7 @@
             "description" : "The system's properties of the subscription: routingType (ANYCAST or MULTICAST), durable (default true), autoCreateAddress (default true), filter, maxConsumers, purgeOnNoConsumers, exclusive, nonDestructive, ringSize."
           }
         },
-        "required" : [ "destination", "kind", "name" ]
+        "required" : [ "kind", "name" ]
       },
       "LifecycleOutcomeView" : {
         "type" : "object",
@@ -58553,8 +58552,8 @@
             "type" : "string"
           },
           "destination" : {
-            "type" : "string",
-            "description" : "The id of the destination it is bound to."
+            "type" : [ "string", "null" ],
+            "description" : "The id of the destination it is bound to; null for a queue with no destination above it."
           },
           "totalDepth" : {
             "type" : [ "integer", "null" ],
@@ -58573,7 +58572,7 @@
             }
           }
         },
-        "required" : [ "destination", "id", "kind", "kindLabel", "name", "perNode", "unknownDepthNodes" ]
+        "required" : [ "id", "kind", "kindLabel", "name", "perNode", "unknownDepthNodes" ]
       },
       "DeadLetterView" : {
         "type" : "object",
