@@ -48,6 +48,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -293,7 +294,8 @@ public class QueueLifecycleService {
 
     private DeletePlan deletePlan(UUID clusterId, BrokerTarget node, ResolvedQueue queue) {
         NodeQueues state = QueueCalls.queues(node, queue.address(), queue.queueName());
-        if (!state.present()) {
+        if (!state.present() || queue.address() == null) {
+            // A queue with no address (ActiveMQ Classic's) has no diverts and no capture taps to sort.
             return new DeletePlan(queue, state, List.of(), List.of(), List.of(), List.of(), List.of());
         }
         List<DivertRoute> incoming = new ArrayList<>();
@@ -358,7 +360,8 @@ public class QueueLifecycleService {
         List<String> notes = new ArrayList<>();
         if (consumers > 0) {
             notes.add(counted + " will be disconnected. A client that reconnects can create the queue again if"
-                    + " auto-create is on for '" + queue.address() + "'.");
+                    + " auto-create is on for '" + (queue.address() == null ? queue.queueName() : queue.address())
+                    + "'.");
         }
         if (!plan.dependents().isEmpty()) {
             notes.add("Removed with the queue, because they forward into '" + queue.address()
@@ -620,7 +623,10 @@ public class QueueLifecycleService {
     // ---- queue resolution ------------------------------------------------
 
     /** A queue's address and routing type, which the queue MBean object name needs. */
-    record ResolvedQueue(String queueName, String address, String routingType) {}
+    record ResolvedQueue(
+            String queueName,
+            @Nullable String address,
+            @Nullable String routingType) {}
 
     /**
      * The address and routing type for a queue name — never from the client, exactly as the

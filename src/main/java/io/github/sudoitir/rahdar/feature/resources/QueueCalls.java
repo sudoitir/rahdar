@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the queue and address lifecycle asks of one node, in the broker SDK's terms: a queue is a
@@ -101,14 +102,20 @@ final class QueueCalls {
         return status(node.execute(queue(node.connection(), name), operation));
     }
 
-    /** The queue on the node and every queue bound to its address, read in one call. */
-    static NodeQueues queues(BrokerTarget node, String address, String name) {
+    /**
+     * The queue on the node and every queue bound to its address, read in one call. A queue with no address of
+     * its own (ActiveMQ Classic's) is read by its name alone: nothing else is bound to it.
+     */
+    static NodeQueues queues(BrokerTarget node, @Nullable String address, String name) {
         ClusterConnection c = node.connection();
-        ResourceQuery bound = ResourceQuery.of(ResourceClass.SUBSCRIPTION)
-                .where(Map.of(
-                        StandardAttributes.DESTINATION.name(),
-                        ResourceIds.of(c, ResourceClass.DESTINATION, address).toString()))
-                .in(node.scope());
+        ResourceQuery bound = address == null
+                ? ResourceQuery.of(ResourceClass.SUBSCRIPTION).named(name).in(node.scope())
+                : ResourceQuery.of(ResourceClass.SUBSCRIPTION)
+                        .where(Map.of(
+                                StandardAttributes.DESTINATION.name(),
+                                ResourceIds.of(c, ResourceClass.DESTINATION, address)
+                                        .toString()))
+                        .in(node.scope());
         List<Resource> rows = BrokerFailures.translated(
                 () -> c.resources().read(bound).orThrow().items());
         List<String> names = rows.stream().map(r -> r.id().name()).toList();
