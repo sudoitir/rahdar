@@ -1,0 +1,4 @@
+/* One matched topic per line of the bounded list. */
+.match {
+  padding-block: var(--mantine-spacing-xxs);
+}

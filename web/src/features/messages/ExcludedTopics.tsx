@@ -6,11 +6,11 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { notify } from '../../ui/notify.ts';
-import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { useDeadLetterExclusions, useIncludeDeadLetter, type DeadLetterExclusion } from './api.ts';
 import classes from './ExcludedTopics.module.css';
+import { ManageGate } from './ManageGate.tsx';
 
 const INCLUDE = { verb: 'Include', past: 'Included', progressive: 'Including' } as const;
 
@@ -38,7 +38,7 @@ function IncludeAgain({ clusterId, exclusion }: Readonly<{ clusterId: string; ex
     });
   };
   return (
-    <PermissionGate verdict={gate} what={`including ${exclusion.name} again`}>
+    <ManageGate verdict={gate} what={`including ${exclusion.name} again`}>
       <Button
         size="compact-xs"
         variant="default"
@@ -49,7 +49,7 @@ function IncludeAgain({ clusterId, exclusion }: Readonly<{ clusterId: string; ex
       >
         Include again
       </Button>
-    </PermissionGate>
+    </ManageGate>
   );
 }
 

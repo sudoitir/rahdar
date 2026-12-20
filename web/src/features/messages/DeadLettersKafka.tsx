@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Button, Group, SegmentedControl } from '@mantine/core';
 import { IconEyeOff, IconLinkOff, IconPencil } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -14,7 +14,6 @@ import { notify } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
-import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import {
   useDeadLetterMappings,
@@ -23,10 +22,12 @@ import {
   useUnmapDeadLetter,
   type DeadLetterDestination,
 } from './api.ts';
+import { DisclosureSection } from './DisclosureSection.tsx';
 import { ExcludedTopics } from './ExcludedTopics.tsx';
 import { kafkaDeadLetterColumns } from './kafkaDeadLetterColumns.tsx';
 import { originWords } from './kafkaDeadLetterWords.ts';
 import { MapDeadLetter, type MappingPreset } from './MapDeadLetter.tsx';
+import { ManageNoticeContext } from './manageNotice.ts';
 import { NamingRules } from './NamingRules.tsx';
 import { focusHeading, revealSection } from './revealSection.ts';
 
@@ -47,9 +48,10 @@ const rowKey = (d: DeadLetterDestination) => d.id;
 /** Why the grid has no rows when the view was read: what lists a topic here, and the two ways to add one. */
 function NoDeadLetters({
   enabledRules,
+  excluded,
   onReview,
   onAdd,
-}: Readonly<{ enabledRules: number | null; onReview: () => void; onAdd: () => void }>) {
+}: Readonly<{ enabledRules: number | null; excluded: number; onReview: () => void; onAdd: () => void }>) {
   return (
     <EmptyState
       kind="empty"
@@ -59,6 +61,9 @@ function NoDeadLetters({
           Kafka does not mark a topic as a dead-letter topic. Rahdar lists one when a share group declares it, when its
           name matches one of the {enabledRules ?? 'enabled'} enabled naming rules, such as orders.dlq or orders-dlt, or
           when you add it.
+          {excluded > 0
+            ? ` ${excluded === 1 ? 'One topic a rule matches is' : `${excluded.toLocaleString()} topics rules match are`} excluded: see Excluded topics below.`
+            : ''}
         </>
       }
       action={
@@ -96,6 +101,9 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
   const [removing, setRemoving] = useState<DeadLetterDestination | null>(null);
   const [excluding, setExcluding] = useState<DeadLetterDestination | null>(null);
   const [excludedFocus, setExcludedFocus] = useState(0);
+  const [addOpen, setAddOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const noticeId = useId();
   const addSection = useRef<HTMLElement>(null);
   const rulesSection = useRef<HTMLElement>(null);
 
@@ -114,6 +122,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
   const unavailable = dlq.data?.settingsAvailable === false;
 
   const fill = (next: Omit<MappingPreset, 'at'>) => {
+    setAddOpen(true);
     setPreset((previous) => ({ ...next, at: (previous?.at ?? 0) + 1 }));
     revealSection(addSection.current);
   };
@@ -190,7 +199,9 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
       source === 'all' ? (
         <NoDeadLetters
           enabledRules={naming?.enabledRules ?? null}
+          excluded={naming?.excluded ?? 0}
           onReview={() => {
+            setRulesOpen(true);
             revealSection(rulesSection.current);
             focusHeading(rulesSection.current);
           }}
@@ -205,140 +216,157 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
       );
   }
 
+  // Said once for the page: every change here needs the same permission, so a dozen "Why?" would say it a dozen times.
+  const readOnly = manage.kind === 'blocked';
+
   return (
-    <Page>
-      <PageHeader
-        title="Dead letters"
-        description="Topics that hold the records consumers could not handle: declared by the broker, added by an operator, or matched by a naming rule. Records are never removed from them: a re-drive and a copy only write."
-      />
+    <ManageNoticeContext.Provider value={readOnly ? noticeId : null}>
+      <Page>
+        <PageHeader
+          title="Dead letters"
+          description="Topics that hold the records consumers could not handle: declared by the broker, added by an operator, or matched by a naming rule. Records are never removed from them: a re-drive and a copy only write."
+        />
 
-      {notice}
-
-      <DataTable
-        label="Dead-letter topics"
-        storageKey="dead-letters.kafka"
-        height={{ maxRows: 12 }}
-        columns={columns}
-        data={rows}
-        rowKey={rowKey}
-        loading={dlq.isPending}
-        error={dlq.isError ? <ErrorState error={dlq.error} onRetry={() => void dlq.refetch()} /> : undefined}
-        toolbar={{
-          start: (
-            <SegmentedControl
-              size="xs"
-              aria-label="Named by"
-              value={source}
-              onChange={setSource}
-              data={[
-                { value: 'all', label: 'All' },
-                { value: 'broker', label: 'Broker' },
-                { value: 'operator', label: 'Operator' },
-                { value: 'rule', label: 'Naming rule' },
-              ]}
-            />
-          ),
-        }}
-        rowMenu={{
-          label: (d) => `dead-letter topic ${d.name}`,
-          render: (d) =>
-            d.source === 'operator' && d.mappingId ? (
-              <>
-                <ActionMenuItem
-                  label="Edit origins"
-                  icon={<IconPencil size="1rem" aria-hidden />}
-                  verdict={manage}
-                  onExplain={(verdict) => host.explain(verdict, 'editing this topic’s origins')}
-                  onSelect={() =>
-                    fill({ values: { deadLetter: d.id, origins: d.origins }, mode: 'edit', focus: 'origins' })
-                  }
-                />
-                <ActionMenuItem
-                  label="Remove mapping"
-                  icon={<IconLinkOff size="1rem" aria-hidden />}
-                  verdict={manage}
-                  onExplain={(verdict) => host.explain(verdict, 'removing this mapping')}
-                  onSelect={() => setRemoving(d)}
-                />
-              </>
-            ) : (
-              <>
-                <ActionMenuItem
-                  label="Map as an operator"
-                  icon={<IconPencil size="1rem" aria-hidden />}
-                  verdict={manage}
-                  onExplain={(verdict) => host.explain(verdict, 'mapping this topic')}
-                  onSelect={() => mapAsOperator(d)}
-                />
-                <ActionMenuItem
-                  label="Exclude from dead letters…"
-                  icon={<IconEyeOff size="1rem" aria-hidden />}
-                  verdict={manage}
-                  onExplain={(verdict) => host.explain(verdict, 'excluding this topic')}
-                  onSelect={() => setExcluding(d)}
-                />
-              </>
-            ),
-        }}
-        empty={empty}
-      />
-
-      <ExcludedTopics clusterId={clusterId} count={naming?.excluded ?? 0} focusAt={excludedFocus} />
-
-      <Section
-        title="Add a dead-letter topic"
-        variant="card"
-        ref={addSection}
-        description="Add any topic as a dead-letter topic, whatever its name. Origins are optional: without them, a re-drive sends each record to the topic its headers name and leaves a record without one where it is."
-      >
-        <MapDeadLetter clusterId={clusterId} preset={preset} />
-        {mappings.isError ? (
-          <ErrorState error={mappings.error} variant="inline" onRetry={() => void mappings.refetch()} />
+        {notice}
+        {readOnly ? (
+          <div id={noticeId}>
+            <Notice tone="neutral" title="View only">
+              You can see these topics and rules. Adding, mapping or excluding a topic and changing a naming rule need
+              Manage dead letters on this cluster; ask an administrator for it.
+            </Notice>
+          </div>
         ) : null}
-      </Section>
 
-      <NamingRules
-        clusterId={clusterId}
-        sectionRef={rulesSection}
-        topicNamesListed={naming?.topicNamesListed ?? true}
-      />
+        <DataTable
+          label="Dead-letter topics"
+          storageKey="dead-letters.kafka"
+          height={{ maxRows: 12 }}
+          columns={columns}
+          data={rows}
+          rowKey={rowKey}
+          loading={dlq.isPending}
+          error={dlq.isError ? <ErrorState error={dlq.error} onRetry={() => void dlq.refetch()} /> : undefined}
+          toolbar={{
+            start: (
+              <SegmentedControl
+                size="xs"
+                aria-label="Named by"
+                value={source}
+                onChange={setSource}
+                data={[
+                  { value: 'all', label: 'All' },
+                  { value: 'broker', label: 'Broker' },
+                  { value: 'operator', label: 'Operator' },
+                  { value: 'rule', label: 'Naming rule' },
+                ]}
+              />
+            ),
+          }}
+          rowMenu={{
+            label: (d) => `dead-letter topic ${d.name}`,
+            render: (d) =>
+              d.source === 'operator' && d.mappingId ? (
+                <>
+                  <ActionMenuItem
+                    label="Edit origins"
+                    icon={<IconPencil size="1rem" aria-hidden />}
+                    verdict={manage}
+                    onExplain={(verdict) => host.explain(verdict, 'editing this topic’s origins')}
+                    onSelect={() =>
+                      fill({ values: { deadLetter: d.id, origins: d.origins }, mode: 'edit', focus: 'origins' })
+                    }
+                  />
+                  <ActionMenuItem
+                    label="Remove mapping"
+                    icon={<IconLinkOff size="1rem" aria-hidden />}
+                    verdict={manage}
+                    onExplain={(verdict) => host.explain(verdict, 'removing this mapping')}
+                    onSelect={() => setRemoving(d)}
+                  />
+                </>
+              ) : (
+                <>
+                  <ActionMenuItem
+                    label="Map as an operator"
+                    icon={<IconPencil size="1rem" aria-hidden />}
+                    verdict={manage}
+                    onExplain={(verdict) => host.explain(verdict, 'mapping this topic')}
+                    onSelect={() => mapAsOperator(d)}
+                  />
+                  <ActionMenuItem
+                    label="Exclude from dead letters…"
+                    icon={<IconEyeOff size="1rem" aria-hidden />}
+                    verdict={manage}
+                    onExplain={(verdict) => host.explain(verdict, 'excluding this topic')}
+                    onSelect={() => setExcluding(d)}
+                  />
+                </>
+              ),
+          }}
+          empty={empty}
+        />
 
-      <ConfirmDialog
-        opened={removing !== null}
-        onClose={() => setRemoving(null)}
-        title="Remove this mapping?"
-        consequence={
-          removing ? (
-            <>
-              {removing.name} stops being listed as a dead-letter topic for {originWords(removing)}. It stays listed if
-              the broker declares it or a naming rule matches it. The topic and its records are not touched, and you can
-              map it again.
-            </>
-          ) : null
-        }
-        confirmLabel="Remove mapping"
-        pending={unmap.isPending}
-        onConfirm={remove}
-      />
+        <ExcludedTopics clusterId={clusterId} count={naming?.excluded ?? 0} focusAt={excludedFocus} />
 
-      <ConfirmDialog
-        opened={excluding !== null}
-        onClose={() => setExcluding(null)}
-        title={`Exclude ${excluding?.name ?? 'this topic'} from dead letters?`}
-        consequence={
-          excluding ? (
-            <>
-              {excluding.name} stops being listed here, and Rahdar stops reading its newest records to check their
-              headers. The topic and its records are not touched. A naming rule that matches it later does not bring it
-              back; Include again under Excluded topics does.
-              {excluding.source === 'broker' ? ' The broker still declares it; this only hides it here.' : ''}
-            </>
-          ) : null
-        }
-        confirmLabel="Exclude topic"
-        pending={exclude.isPending}
-        onConfirm={confirmExclude}
-      />
-    </Page>
+        <DisclosureSection
+          title="Add a dead-letter topic"
+          summary="Any topic, whatever its name"
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          sectionRef={addSection}
+          description="Origins are optional: without them, a re-drive sends each record to the topic its headers name and leaves a record without one where it is."
+        >
+          <MapDeadLetter clusterId={clusterId} preset={preset} />
+          {mappings.isError ? (
+            <ErrorState error={mappings.error} variant="inline" onRetry={() => void mappings.refetch()} />
+          ) : null}
+        </DisclosureSection>
+
+        <NamingRules
+          clusterId={clusterId}
+          sectionRef={rulesSection}
+          topicNamesListed={naming?.topicNamesListed ?? true}
+          open={rulesOpen}
+          onOpenChange={setRulesOpen}
+        />
+
+        <ConfirmDialog
+          opened={removing !== null}
+          onClose={() => setRemoving(null)}
+          title="Remove this mapping?"
+          consequence={
+            removing ? (
+              <>
+                {removing.name} stops being listed as a dead-letter topic for {originWords(removing)}. It stays listed
+                if the broker declares it or a naming rule matches it. The topic and its records are not touched, and
+                you can map it again.
+              </>
+            ) : null
+          }
+          confirmLabel="Remove mapping"
+          pending={unmap.isPending}
+          onConfirm={remove}
+        />
+
+        <ConfirmDialog
+          opened={excluding !== null}
+          onClose={() => setExcluding(null)}
+          title={`Exclude ${excluding?.name ?? 'this topic'} from dead letters?`}
+          consequence={
+            excluding ? (
+              <>
+                {excluding.name} stops being listed here, and Rahdar stops reading its newest records to check their
+                headers. The topic and its records are not touched. A naming rule that matches it later does not bring
+                it back; Include again under Excluded topics does.
+                {excluding.source === 'broker' ? ' The broker still declares it; this only hides it here.' : ''}
+              </>
+            ) : null
+          }
+          confirmLabel="Exclude topic"
+          pending={exclude.isPending}
+          onConfirm={confirmExclude}
+        />
+      </Page>
+    </ManageNoticeContext.Provider>
   );
 }

@@ -103,6 +103,13 @@ describe('the naming rules table', () => {
 
     const toggle = await within(await table()).findByRole('switch', { name: 'Use rule {origin}.dlq' });
     await user.click(toggle);
+    // It lists topics, so switching it off says how many stop being listed first.
+    const dialog = await screen.findByRole('dialog', { name: 'Switch off rule {origin}.dlq?' });
+    expect(
+      within(dialog).getByText(/The 2 topics it matches stop being listed as dead-letter topics, unless the broker/),
+    ).toBeInTheDocument();
+    expect(bodies).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Switch off' }));
 
     await waitFor(() => expect(toggle).toBeDisabled());
     expect(toggle).toHaveAttribute('aria-busy', 'true');
@@ -114,6 +121,27 @@ describe('the naming rules table', () => {
     expect(toggle).toBeEnabled();
     expect(bodies).toEqual([['builtin:{origin}.dlq', { enabled: false }]]);
     expect(await screen.findByText(/Switched off rule \{origin\}\.dlq/)).toBeInTheDocument();
+  });
+
+  it('switches off a rule that matches nothing at once, and asks nothing', async () => {
+    mockWorld();
+    const bodies: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/clusters/k1/dead-letters/rules', () =>
+        HttpResponse.json(paged([builtin('{origin}.dlq', { matches: 0 })])),
+      ),
+      http.put('*/api/v1/clusters/k1/dead-letters/rules/:id', async ({ request, params }) => {
+        bodies.push([params.id, await request.json()]);
+        return HttpResponse.json(builtin('{origin}.dlq', { matches: 0, enabled: false }));
+      }),
+    );
+    const user = userEvent.setup();
+    render();
+
+    await user.click(await within(await table()).findByRole('switch', { name: 'Use rule {origin}.dlq' }));
+
+    await waitFor(() => expect(bodies).toEqual([['builtin:{origin}.dlq', { enabled: false }]]));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('says a switch failed, and leaves it as it was', async () => {
@@ -131,6 +159,11 @@ describe('the naming rules table', () => {
 
     const toggle = await within(await table()).findByRole('switch', { name: 'Use rule {origin}.dlq' });
     await user.click(toggle);
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Switch off rule {origin}.dlq?' })).getByRole('button', {
+        name: 'Switch off',
+      }),
+    );
 
     expect(await screen.findByText(/The rule is as shown; try again\./)).toBeInTheDocument();
     expect(toggle).toBeChecked();
@@ -212,7 +245,7 @@ describe('the add-a-rule form', () => {
     expect(patterns).toEqual(['{origin}.failed']);
   });
 
-  it('marks a topic that is already listed or excluded, and counts what is cut', async () => {
+  it('marks a topic that is already listed or excluded, and says how many the list leaves out', async () => {
     mockWorld();
     server.use(
       http.get('*/api/v1/clusters/k1/dead-letters/rules/preview', () =>
@@ -231,10 +264,11 @@ describe('the add-a-rule form', () => {
 
     await user.type(within(f).getByLabelText('Pattern'), '{{origin}.failed');
 
-    expect(await within(f).findByText('Matches 22 topics:')).toBeInTheDocument();
-    expect(within(f).getByText('a.failed for a (already listed)')).toBeInTheDocument();
-    expect(within(f).getByText('b.failed, origin unknown (excluded)')).toBeInTheDocument();
-    expect(within(f).getByText('and 20 more')).toBeInTheDocument();
+    expect(await within(f).findByText('Matches 22 topics. The first 2, by name:')).toBeInTheDocument();
+    // Every name the server sent, in a scrollable list a keyboard can reach.
+    const list = within(f).getByRole('region', { name: 'Matching topics, scrollable' });
+    expect(within(list).getByText('a.failed for a (already listed)')).toBeInTheDocument();
+    expect(within(list).getByText('b.failed, origin unknown (excluded)')).toBeInTheDocument();
   });
 
   it('says when no topic matches yet', async () => {

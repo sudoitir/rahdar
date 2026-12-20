@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { ActionIcon, Button, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
@@ -13,7 +13,6 @@ import { serverFieldErrors } from '../../ui/formErrors.ts';
 import { Rows } from '../../ui/ListRows.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify } from '../../ui/notify.ts';
-import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
@@ -27,7 +26,10 @@ import {
   type DeadLetterRule,
   type DeadLetterRuleMatch,
 } from './api.ts';
+import { DisclosureSection } from './DisclosureSection.tsx';
+import { ManageGate } from './ManageGate.tsx';
 import { namingRuleProblem } from './namingRuleGrammar.ts';
+import classes from './NamingRules.module.css';
 
 const ADD = { verb: 'Add', past: 'Added', progressive: 'Adding' } as const;
 const REMOVE = { verb: 'Remove', past: 'Removed', progressive: 'Removing' } as const;
@@ -68,17 +70,47 @@ function RuleSwitch({
       },
     );
   };
+  // Switching a rule on only adds rows. Switching off one that lists topics (or may: its matches are not known) takes
+  // them off the page, so it says how many first; one that matches nothing just goes off.
+  const [confirmingOff, setConfirmingOff] = useState(false);
+  const request = (enabled: boolean) => {
+    if (!enabled && rule.matches !== 0) setConfirmingOff(true);
+    else toggle(enabled);
+  };
   return (
-    <PermissionGate verdict={gate} what={`switching rule ${rule.pattern}`}>
-      <Switch
-        size="sm"
-        aria-label={`Use rule ${rule.pattern}`}
-        aria-busy={change.isPending || undefined}
-        checked={rule.enabled}
-        disabled={change.isPending || gate.kind === 'blocked'}
-        onChange={(event) => toggle(event.currentTarget.checked)}
+    <>
+      <ManageGate verdict={gate} what={`switching rule ${rule.pattern}`}>
+        <Switch
+          size="sm"
+          aria-label={`Use rule ${rule.pattern}`}
+          aria-busy={change.isPending || undefined}
+          checked={rule.enabled}
+          disabled={change.isPending || gate.kind === 'blocked'}
+          onChange={(event) => request(event.currentTarget.checked)}
+        />
+      </ManageGate>
+      <ConfirmDialog
+        opened={confirmingOff}
+        onClose={() => setConfirmingOff(false)}
+        title={`Switch off rule ${rule.pattern}?`}
+        consequence={
+          <>
+            {rule.matches == null
+              ? 'The topics it matches stop being listed as dead-letter topics'
+              : `The ${matchesWords(rule.matches)} it matches stop${rule.matches === 1 ? 's' : ''} being listed as ${rule.matches === 1 ? 'a dead-letter topic' : 'dead-letter topics'}`}
+            {rule.matches === 1
+              ? ', unless the broker, another rule or a mapping names it. The topic and its records are not touched, and switching the rule on again lists it again.'
+              : ', unless the broker, another rule or a mapping names them. The topics and their records are not touched, and switching the rule on again lists them again.'}
+          </>
+        }
+        confirmLabel="Switch off"
+        pending={change.isPending}
+        onConfirm={() => {
+          toggle(false);
+          setConfirmingOff(false);
+        }}
       />
-    </PermissionGate>
+    </>
   );
 }
 
@@ -123,7 +155,7 @@ function ruleColumns(
             Built in
           </Text>
         ) : (
-          <PermissionGate verdict={gate} what={`removing rule ${r.pattern}`}>
+          <ManageGate verdict={gate} what={`removing rule ${r.pattern}`}>
             <ActionIcon
               variant="subtle"
               size={24}
@@ -133,7 +165,7 @@ function ruleColumns(
             >
               <IconTrash size="1rem" aria-hidden />
             </ActionIcon>
-          </PermissionGate>
+          </ManageGate>
         ),
       kind: 'status',
       min: 12,
@@ -159,48 +191,52 @@ function Preview({
   const ready = rested !== '' && rested === pattern && namingRuleProblem(rested) === null;
   const preview = useDeadLetterRulePreview(clusterId, rested, ready && topicNamesListed);
 
-  let body = null;
+  // The live region says only what changed (how many match); the names follow outside it, so a screen reader is told
+  // the count on each pause in typing, not twenty names again.
+  let status: ReactNode = null;
+  let list: ReactNode = null;
   if (ready) {
     if (!topicNamesListed) {
-      body = "Rahdar has not listed this cluster's topics yet, so it cannot show matches.";
+      status = "Rahdar has not listed this cluster's topics yet, so it cannot show matches.";
     } else if (preview.isPending) {
-      body = <LoadingState label="Looking for matching topics" blockSize="4.5rem" />;
+      status = <LoadingState label="Looking for matching topics" blockSize="4.5rem" />;
     } else if (preview.isError) {
-      body = <ErrorState error={preview.error} variant="inline" onRetry={() => void preview.refetch()} />;
+      status = <ErrorState error={preview.error} variant="inline" onRetry={() => void preview.refetch()} />;
     } else if (preview.data.total === 0) {
-      body = 'No topic on this cluster matches it yet.';
+      status = 'No topic on this cluster matches it yet.';
     } else {
       const { matches, total } = preview.data;
-      body = (
-        <Stack gap="xs">
-          <Text size="sm">
-            Matches {total.toLocaleString()} {total === 1 ? 'topic' : 'topics'}:
-          </Text>
-          <Rows label="Matching topics">
-            {matches.map((m) => (
-              <li key={m.topic}>
-                <Text size="sm" component="span">
-                  {matchLine(m)}
-                </Text>
-              </li>
-            ))}
-          </Rows>
-          {total > matches.length ? <Text size="sm">and {(total - matches.length).toLocaleString()} more</Text> : null}
-        </Stack>
+      const cut = total > matches.length;
+      status = cut
+        ? `Matches ${total.toLocaleString()} topics. The first ${matches.length.toLocaleString()}, by name:`
+        : `Matches ${total.toLocaleString()} ${total === 1 ? 'topic' : 'topics'}:`;
+      list = (
+        <Rows label="Matching topics" bounded>
+          {matches.map((m) => (
+            <li key={m.topic} className={classes.match}>
+              <Text size="sm" component="span">
+                {matchLine(m)}
+              </Text>
+            </li>
+          ))}
+        </Rows>
       );
     }
   }
   return (
-    <div aria-live="polite">
-      {body ? (
-        <Stack gap="xs">
-          <Text size="sm" fw={500}>
-            Topics this rule matches
-          </Text>
-          {typeof body === 'string' ? <Text size="sm">{body}</Text> : body}
-        </Stack>
-      ) : null}
-    </div>
+    <Stack gap="xs">
+      <div aria-live="polite">
+        {status ? (
+          <Stack gap="xxs">
+            <Text size="sm" fw={500}>
+              Topics this rule matches
+            </Text>
+            {typeof status === 'string' ? <Text size="sm">{status}</Text> : status}
+          </Stack>
+        ) : null}
+      </div>
+      {list}
+    </Stack>
   );
 }
 
@@ -242,17 +278,31 @@ function AddRule({
             placeholder="{origin}.failed"
             {...form.getInputProps('pattern')}
           />
-          <PermissionGate verdict={gate} what="adding a naming rule">
+          <ManageGate verdict={gate} what="adding a naming rule">
             <Button type="submit" size="xs" loading={add.isPending} disabled={gate.kind === 'blocked'}>
               Add rule
             </Button>
-          </PermissionGate>
+          </ManageGate>
         </FieldRow>
         {unplaced ? <ErrorState error={add.error} variant="inline" next="Nothing was added." /> : null}
         <Preview clusterId={clusterId} pattern={form.values.pattern.trim()} topicNamesListed={topicNamesListed} />
       </Stack>
     </form>
   );
+}
+
+const DESCRIPTION =
+  "Rahdar lists a topic whose name matches an enabled rule and checks a few of its newest records for headers that name the original topic. {origin} stands for the original topic's name, {group} for a consumer group's.";
+
+/** What the closed section says: how many rules are on, and how many topics they list between them. */
+function rulesSummary(rules: DeadLetterRule[] | undefined): string | null {
+  if (!rules) return null;
+  const on = rules.filter((r) => r.enabled);
+  const counts = on.map((r) => r.matches);
+  const words = `${on.length.toLocaleString()} of ${rules.length.toLocaleString()} on`;
+  if (counts.some((n) => n == null)) return `${words}, matches not known yet`;
+  const matched = counts.reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  return `${words}, matching ${matchesWords(matched)}`;
 }
 
 /**
@@ -264,7 +314,16 @@ export function NamingRules({
   clusterId,
   sectionRef,
   topicNamesListed = true,
-}: Readonly<{ clusterId: string; sectionRef?: Ref<HTMLElement>; topicNamesListed?: boolean }>) {
+  open,
+  onOpenChange,
+}: Readonly<{
+  clusterId: string;
+  sectionRef?: Ref<HTMLElement>;
+  topicNamesListed?: boolean;
+  /** With `onOpenChange`, the section is a disclosure the page opens and closes; without, it is always open. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}>) {
   const { canAnywhere, loading } = useCan();
   const rules = useDeadLetterRules(clusterId);
   const remove = useRemoveDeadLetterRule(clusterId);
@@ -290,32 +349,44 @@ export function NamingRules({
     });
   };
 
+  const body = (
+    <Stack gap="md">
+      <DataTable
+        variant="static"
+        label="Naming rules"
+        columns={columns}
+        data={rules.data ?? []}
+        rowKey={rowKey}
+        loading={rules.isPending}
+        error={
+          rules.isError ? (
+            <ErrorState error={rules.error} variant="inline" onRetry={() => void rules.refetch()} />
+          ) : undefined
+        }
+        empty={null}
+      />
+      <AddRule clusterId={clusterId} gate={gate} topicNamesListed={topicNamesListed} />
+    </Stack>
+  );
+
   return (
     <div id="naming-rules">
-      <Section
-        title="Naming rules"
-        variant="card"
-        ref={sectionRef}
-        description="Rahdar lists a topic whose name matches an enabled rule and checks a few of its newest records for headers that name the original topic. {origin} stands for the original topic's name, {group} for a consumer group's."
-      >
-        <Stack gap="md">
-          <DataTable
-            variant="static"
-            label="Naming rules"
-            columns={columns}
-            data={rules.data ?? []}
-            rowKey={rowKey}
-            loading={rules.isPending}
-            error={
-              rules.isError ? (
-                <ErrorState error={rules.error} variant="inline" onRetry={() => void rules.refetch()} />
-              ) : undefined
-            }
-            empty={null}
-          />
-          <AddRule clusterId={clusterId} gate={gate} topicNamesListed={topicNamesListed} />
-        </Stack>
-      </Section>
+      {onOpenChange ? (
+        <DisclosureSection
+          title="Naming rules"
+          summary={rulesSummary(rules.data)}
+          description={DESCRIPTION}
+          open={open ?? false}
+          onOpenChange={onOpenChange}
+          sectionRef={sectionRef}
+        >
+          {body}
+        </DisclosureSection>
+      ) : (
+        <Section title="Naming rules" variant="card" ref={sectionRef} description={DESCRIPTION}>
+          {body}
+        </Section>
+      )}
       <ConfirmDialog
         opened={removing !== null}
         onClose={() => setRemoving(null)}

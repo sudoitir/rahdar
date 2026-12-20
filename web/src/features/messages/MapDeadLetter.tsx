@@ -6,7 +6,6 @@ import { useForm } from '@mantine/form';
 import { ApiError } from '../../kernel/api/request.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
@@ -15,6 +14,7 @@ import { useRevalidatePairs } from '../../ui/formPairs.ts';
 import { notify } from '../../ui/notify.ts';
 import { useDestinationOptions } from '../resources/index.ts';
 import { useMapDeadLetter } from './api.ts';
+import { ManageGate } from './ManageGate.tsx';
 
 /** How many topics the pickers offer at once; the operator narrows by typing. */
 const TOPIC_LIMIT = 50;
@@ -97,10 +97,20 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
   }, [preset?.at]);
 
   // Focus follows the fill, once the values are in the inputs. The section was scrolled to; focus must not scroll again.
+  // A section that was closed is still opening: the field takes focus on the first frame it is shown.
   useEffect(() => {
-    if (!pendingFocus.current) return;
-    form.getInputNode(pendingFocus.current)?.focus({ preventScroll: true });
+    const field = pendingFocus.current;
+    if (!field) return;
     pendingFocus.current = null;
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      const node = form.getInputNode(field);
+      node?.focus({ preventScroll: true });
+      if (node && document.activeElement !== node && tries++ < 30) frame = requestAnimationFrame(attempt);
+    };
+    attempt();
+    return () => cancelAnimationFrame(frame);
   });
 
   const gate = permissionGate(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', { loading });
@@ -163,11 +173,11 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
         </FieldRow>
         {unplaced ? <ErrorState error={map.error} variant="inline" next="Nothing was added." /> : null}
         <Group>
-          <PermissionGate verdict={gate} what="adding a dead-letter topic">
+          <ManageGate verdict={gate} what="adding a dead-letter topic">
             <Button type="submit" size="xs" loading={map.isPending} disabled={gate.kind === 'blocked'}>
               {mode === 'edit' ? 'Save origins' : 'Add dead-letter topic'}
             </Button>
-          </PermissionGate>
+          </ManageGate>
         </Group>
       </Stack>
     </form>

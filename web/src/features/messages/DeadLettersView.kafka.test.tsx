@@ -258,8 +258,12 @@ describe('what the grid says when it has no rows', () => {
     expect(
       screen.getByText(/matches one of the 11 enabled naming rules, such as orders.dlq or orders-dlt/),
     ).toBeInTheDocument();
+    const toggle = within(screen.getByRole('heading', { level: 2, name: 'Naming rules' })).getByRole('button');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(screen.getByRole('button', { name: 'Review naming rules' }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Naming rules' })).toHaveFocus();
+    // The closed section opens, and its heading's control takes focus.
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveFocus();
   });
 
   it('focuses the form from Add a dead-letter topic', async () => {
@@ -267,7 +271,10 @@ describe('what the grid says when it has no rows', () => {
     const user = userEvent.setup();
     render();
 
-    await user.click(await screen.findByRole('button', { name: 'Add a dead-letter topic' }));
+    // The empty state's action, not the section's heading, which has the same name and opens the same form.
+    const empty = (await screen.findByText('No dead-letter topic found')).closest('section, div') as HTMLElement;
+    await user.click((await screen.findAllByRole('button', { name: 'Add a dead-letter topic' }))[0]);
+    expect(empty).toBeTruthy();
     const f = await form();
     await waitFor(() => expect(within(f).getByLabelText(/Dead-letter topic/)).toHaveFocus());
   });
@@ -441,10 +448,10 @@ describe('the Excluded topics disclosure', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Excluded topics (1)' }));
     const table = await screen.findByRole('table', { name: 'Excluded topics' });
-    expect(await within(table).findByRole('button', { name: 'Include lonely_dlq again' })).toBeDisabled();
-    expect(
-      within(table).getByRole('button', { name: 'Why including lonely_dlq again is unavailable' }),
-    ).toBeInTheDocument();
+    const include = await within(table).findByRole('button', { name: 'Include lonely_dlq again' });
+    await waitFor(() => expect(include).toBeDisabled());
+    // One notice for the page says why, instead of a "Why?" beside each control.
+    expect(include).toHaveAccessibleDescription(/need Manage dead letters on this cluster/);
   });
 });
 
@@ -516,12 +523,17 @@ describe('without the permission to manage dead letters', () => {
     const user = userEvent.setup();
     render();
 
+    expect(await screen.findByText('View only')).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('heading', { level: 2, name: 'Add a dead-letter topic' })).getByRole('button'),
+    );
     const f = await form();
-    // Offered while the grants load; disabled once they say no.
+    // Offered while the grants load; disabled once they say no, and described by the page's one notice.
     await waitFor(() => expect(within(f).getByRole('button', { name: 'Add dead-letter topic' })).toBeDisabled());
-    expect(
-      await within(f).findByRole('button', { name: 'Why adding a dead-letter topic is unavailable' }),
-    ).toBeInTheDocument();
+    expect(within(f).getByRole('button', { name: 'Add dead-letter topic' })).toHaveAccessibleDescription(
+      /need Manage dead letters on this cluster/,
+    );
+    expect(screen.queryByRole('button', { name: /^Why .* is unavailable$/ })).toBeNull();
 
     await menuOf(user, 'orders.dlq');
     expect(await screen.findByRole('menuitem', { name: /^Exclude from dead letters/ })).toHaveAttribute(
