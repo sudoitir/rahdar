@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -122,7 +123,8 @@ class TransferTargetAuthorisationTest {
         when(kafkaBroker.getNativeNodeId()).thenReturn("1");
         when(nodes.manageable(kafkaBroker)).thenReturn(true);
 
-        service.requireManaged(kafkaBroker);
+        assertThatCode(() -> service.requireManaged(kafkaBroker)).doesNotThrowAnyException();
+        verify(nodes).manageable(kafkaBroker);
     }
 
     @Test
