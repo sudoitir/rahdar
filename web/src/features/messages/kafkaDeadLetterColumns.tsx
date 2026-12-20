@@ -4,14 +4,7 @@ import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { DeadLetterDestination } from './api.ts';
-import { originWords, redrivenWords } from './kafkaDeadLetterWords.ts';
-
-const SOURCE_WORDS: Readonly<Record<string, string>> = {
-  broker: 'Declared by the broker',
-  operator: 'Mapped by an operator',
-};
-
-const sourceWords = (d: DeadLetterDestination) => SOURCE_WORDS[d.source] ?? d.source;
+import { originWords, redrivenWords, sourceWords } from './kafkaDeadLetterWords.ts';
 
 /** What other features offer on a dead-letter topic's row, such as re-driving it. */
 function RowActions({ clusterId, destination }: Readonly<{ clusterId: string; destination: DeadLetterDestination }>) {
@@ -20,7 +13,7 @@ function RowActions({ clusterId, destination }: Readonly<{ clusterId: string; de
 }
 
 /**
- * The Kafka dead-letter topics' columns: the topic, who named it, the topics whose records land on it, how many it holds
+ * The Kafka dead-letter topics' columns: the topic, who named it and by which naming rule, the topics whose records land on it, how many it holds
  * and how far a re-drive has gone. Everything the broker or an operator said is in words, and an unknown depth is
  * "Not known", never 0.
  */
@@ -35,6 +28,14 @@ export function kafkaDeadLetterColumns(clusterId: string): Column<DeadLetterDest
       kind: 'status',
       badge: true,
       priority: 'high',
+    },
+    {
+      id: 'rule',
+      header: 'Naming rule',
+      description: 'The pattern that matched the topic’s name',
+      accessor: (d) => d.rule ?? 'None',
+      kind: 'identifier',
+      priority: 'low',
     },
     {
       id: 'origins',

@@ -137,12 +137,12 @@ its first alternative only), `docs/adr/README.md`.
 
 Files: `web/src/features/messages/{api.ts,kafkaDeadLetterWords.ts,kafkaDeadLetterColumns.tsx,kafkaDeadLetterColumns.test.tsx}`.
 
-- [ ] 6.1 `api.ts`: export the new schema types; remove `useDeadLetterSuggestions` and `DeadLetterSuggestion`; add
+- [x] 6.1 `api.ts`: export the new schema types; remove `useDeadLetterSuggestions` and `DeadLetterSuggestion`; add
   `useDeadLetterRules`, `useAddDeadLetterRule`, `useSwitchDeadLetterRule`, `useRemoveDeadLetterRule`,
   `useDeadLetterRulePreview(pattern, enabled)`, `useDeadLetterExclusions(enabled)`, `useExcludeDeadLetter`,
   `useIncludeDeadLetter`; keys under `['clusters', id, 'dead-letters', …]`, every mutation invalidating
   `['clusters', id, 'dead-letters']`. Verify `(cd web && npx tsc -p tsconfig.app.json --noEmit)`.
-- [ ] 6.2 `kafkaDeadLetterWords.ts`: `sourceWords` (the four badges) and `originWords` (the five cases in
+- [x] 6.2 `kafkaDeadLetterWords.ts`: `sourceWords` (the four badges) and `originWords` (the five cases in
   design.md). `kafkaDeadLetterColumns.tsx`: the `source` badge from `sourceWords`, the new `rule` column
   (identifier, low, "None"), unchanged others. Verify `npx vitest run src/features/messages/kafkaDeadLetterColumns.test.tsx`
   with cases for each badge and each origin wording.
