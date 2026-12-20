@@ -723,13 +723,13 @@ public class EstateQueryCoordinator {
         // ---- ORDER BY across clusters --------------------------------------------
 
         /** One row with what the query orders by, read once. */
-        private record Ranked(UUID clusterId, Row row, Object[] keys, long arrival) {}
+        private record Ranked(UUID clusterId, Row row, List<Object> keys, long arrival) {}
 
         private void rank(UUID clusterId, ScopedCluster cluster, Row row, Double matchRank) {
             List<QueryAst.Order> orders = plan.ast().orderBy();
-            Object[] keys = new Object[orders.size()];
-            for (int i = 0; i < keys.length; i++) {
-                keys[i] = value(orders.get(i).term(), row, cluster, matchRank);
+            List<Object> keys = new ArrayList<>(orders.size());
+            for (QueryAst.Order order : orders) {
+                keys.add(value(order.term(), row, cluster, matchRank));
             }
             Integer limit = userLimit(plan);
             synchronized (ranked) {
@@ -747,7 +747,7 @@ public class EstateQueryCoordinator {
         private int byOrder(Ranked a, Ranked b) {
             List<QueryAst.Order> orders = plan.ast().orderBy();
             for (int i = 0; i < orders.size(); i++) {
-                int c = compareValues(a.keys()[i], b.keys()[i]);
+                int c = compareValues(a.keys().get(i), b.keys().get(i));
                 if (c != 0) {
                     return orders.get(i).direction() == QueryAst.Direction.DESC ? -c : c;
                 }
