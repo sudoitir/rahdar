@@ -117,6 +117,12 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("rr_expectation", "configuration"),
             Map.entry("message_capture_node", "current state: one row per capturing node"),
             Map.entry("message_index_subscription", "configuration"),
+            Map.entry(
+                    "sql_query_history",
+                    "bounded in time: its own daily pass drops whole partitions older than rahdar.sql.history-retention, and it goes with its user"),
+            Map.entry(
+                    "sql_saved_query",
+                    "configuration: capped at rahdar.sql.max-saved-per-user a person, and removed with its owner"),
             Map.entry("artemis_config_declaration", "configuration"),
             Map.entry("artemis_config_node_state", "current state: one row per node"),
             Map.entry("artemis_config_owned_item", "current state: what Rahdar created on the brokers"),
