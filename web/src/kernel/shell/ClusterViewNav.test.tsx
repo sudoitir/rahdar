@@ -65,7 +65,7 @@ describe('ClusterViewNav', () => {
       within(messaging)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Subscriptions', 'Dead letters', 'Transfers', 'SQL Console']);
+    ).toEqual(['Subscriptions', 'Dead letters', 'Transfers']);
   });
 
   it("leaves out a disabled feature's views, and a group left with none", async () => {
@@ -74,7 +74,6 @@ describe('ClusterViewNav', () => {
 
     expect(await screen.findByRole('link', { name: 'Subscriptions' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Activity' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: 'SQL Console' })).not.toBeInTheDocument();
   });
 
   it('lists nothing until the cluster says which system it runs, so the list does not jump', async () => {
@@ -171,7 +170,6 @@ describe('ClusterViewNav', () => {
       'Producers',
       'Consumer groups',
       'ACLs',
-      'SQL Console',
     ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
@@ -208,7 +206,6 @@ describe('ClusterViewNav', () => {
       'Consumers',
       'Channels',
       'Connections',
-      'SQL Console',
     ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
