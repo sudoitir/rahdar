@@ -638,6 +638,9 @@ where they differ.
   its size in every state, so hovering moves nothing. No animation: it is read many times a day.
 - **One heading size** (S3-9): the system's figures are their own h2 section after Key figures, not an h3 inside it.
   On Topology, Needs attention follows Health directly, then the figures, then the diagram.
+  *Reversed after the browser test of the cluster-topology spec ("the diagram follows the cluster without moving"):*
+  on Topology, Needs attention and the system's notes sit below the diagram, so a refresh that adds one moves no
+  tile; the health card above carries the open-items count. The Overview, which has no diagram, keeps attention first.
 - **Loading holds the page** (S3-10): the header's subtitle line is held with a no-break space, and the skeleton has
   the system figures' section (its heading uses the system's name from the cluster the shell already read) with one
   cell on the key figures' tracks.
