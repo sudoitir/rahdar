@@ -77,7 +77,7 @@ describe('useSqlStream: events', () => {
     await vi.waitFor(() => expect(stopped).toEqual(['q-1']));
     emit('done', done({ status: 'STOPPED', bound: 'USER' }));
     expect(hook.result.current.status).toBe('stopped');
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1', '2']);
   });
 
   it('drops a retry still starting when it is stopped, and never opens its stream', async () => {
@@ -152,7 +152,7 @@ describe('useSqlStream: rows', () => {
       ['c-eu', 'COMPLETE'],
       ['c-us', 'COMPLETE'],
     ]);
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 9]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1', '9']);
   });
 
   it('loads the next rows from the cursor and keeps the order of the ones shown', async () => {
@@ -167,7 +167,7 @@ describe('useSqlStream: rows', () => {
     expect(hook.result.current.status).toBe('running');
     emit('rows', { rows: [searchRowOf(3), searchRowOf(4)] }, 1);
     emit('done', done(), 1);
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2, 3, 4]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1', '2', '3', '4']);
     expect(hook.result.current.status).toBe('complete');
   });
 
@@ -176,9 +176,30 @@ describe('useSqlStream: rows', () => {
     const us = (id: number) => searchRowOf(id, { clusterId: 'c-us', clusterName: 'prod-us' });
     emit('rows', { rows: [searchRowOf(1), searchRowOf(2)] });
     emit('rows', { rows: [us(3), us(4)] });
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2, 3, 4]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1', '2', '3', '4']);
     emit('done', done({ order: [searchRowKey(us(4)), searchRowKey(searchRowOf(1)), searchRowKey(us(3))] }));
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([4, 1, 3]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['4', '1', '3']);
+  });
+
+  it('places ActiveMQ Classic rows, whose ids a JSON number cannot carry and whose node may be unknown', async () => {
+    const hook = await started('RUN', 'SELECT * FROM "shop.orders.*" ORDER BY timestamp DESC');
+    const classic = (id: string, over = {}) =>
+      searchRowOf(1, {
+        system: 'activemq',
+        clusterId: 'c-classic',
+        nodeId: undefined,
+        subscription: 'activemq.queue/shop.orders.us',
+        key: `c-classic/null/activemq.queue/shop.orders.us/${id}`,
+        messageId: id,
+        ...over,
+      });
+    const older = classic('1183285592690536949');
+    const newer = classic('5278469711064150473');
+    emit('rows', { rows: [older, newer] });
+    // What the server's done names, built from the exact ids; a double would have rounded both.
+    emit('done', done({ order: [newer.key, older.key] }));
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['5278469711064150473', '1183285592690536949']);
+    expect(hook.result.current.rows).toHaveLength(2);
   });
 
   it('keeps the rows where they are once the operator has scrolled, and removes only the ones outside the answer', async () => {
@@ -187,19 +208,19 @@ describe('useSqlStream: rows', () => {
     act(() => hook.result.current.freeze());
     emit('rows', { rows: [searchRowOf(3)] });
     emit('done', done({ order: [searchRowKey(searchRowOf(3)), searchRowKey(searchRowOf(1))] }));
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 3]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1', '3']);
   });
 
   it("holds a tail's new rows back and counts them until they are merged, newest first", async () => {
     const hook = await started('TAIL');
     expect(hook.result.current.status).toBe('tailing');
     emit('rows', { rows: [searchRowOf(1)] });
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1']);
     emit('rows', { rows: [searchRowOf(2), searchRowOf(3)] });
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['1']);
     expect(hook.result.current.waiting).toHaveLength(2);
     act(() => hook.result.current.showNew());
-    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([3, 2, 1]);
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual(['3', '2', '1']);
     expect(hook.result.current.waiting).toHaveLength(0);
   });
 });

@@ -6035,8 +6035,7 @@ export interface components {
             /** Format: uuid */
             nodeId?: string;
             subscription?: string;
-            /** Format: int64 */
-            messageId: number;
+            messageId?: string;
             /** Format: int64 */
             timestamp: number;
         };
@@ -9632,6 +9631,8 @@ export interface components {
         };
         /** @description A message, and where it came from. */
         RowView: {
+            /** @description This row's identity in a result, made by the server so the order a search answers with names the same rows. Opaque: compare it, do not parse it. */
+            key: string;
             /** Format: uuid */
             clusterId?: string;
             clusterName?: string;
@@ -9647,8 +9648,8 @@ export interface components {
             subscription?: string;
             /** @description The id of the destination the subscription is bound to. */
             destination?: string;
-            /** Format: int64 */
-            messageId: number;
+            /** @description The broker's id for the message, as text: an ActiveMQ Classic id is a 64-bit number a JSON number cannot carry exactly. */
+            messageId: string;
             /** Format: int32 */
             messageType: number;
             durable: boolean;
@@ -9682,11 +9683,8 @@ export interface components {
             lastSeenAt?: string;
             /** @description SAMPLED or CAPTURED for an indexed row, null for a live one. A sampled row says a poll saw this message; a captured one says the address routed it. */
             origin?: string;
-            /**
-             * Format: int64
-             * @description The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible.
-             */
-            sourceMessageId?: number;
+            /** @description The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible. Text, as messageId is. */
+            sourceMessageId?: string;
             /** @description Every sensitive value in this row, masked or shown in clear by grant. */
             redactions?: components["schemas"]["RedactionView"][];
             /** @description Content of this row that was not shown, and why. */

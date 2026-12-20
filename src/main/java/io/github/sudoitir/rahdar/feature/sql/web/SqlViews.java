@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sql.web;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import io.github.sudoitir.rahdar.kernel.core.DecodedRecordView;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.RedactionView;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.WithheldView;
@@ -63,6 +65,12 @@ public final class SqlViews {
 
     @Schema(description = "A message, and where it came from.")
     public record RowView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "This row's identity in a result, made by the server so the order a search answers"
+                            + " with names the same rows. Opaque: compare it, do not parse it.")
+            String key,
+
             UUID clusterId,
             String clusterName,
 
@@ -78,7 +86,12 @@ public final class SqlViews {
             @Schema(description = "The id of the destination the subscription is bound to.")
             String destination,
 
-            long messageId,
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The broker's id for the message, as text: an ActiveMQ Classic id is a 64-bit"
+                            + " number a JSON number cannot carry exactly.")
+            String messageId,
+
             int messageType,
             boolean durable,
             int priority,
@@ -119,8 +132,8 @@ public final class SqlViews {
             @Schema(
                     description = "The message's id on its source queue, for a captured row. Null when the"
                             + " broker did not record the message's origin id, which is what makes verifying it"
-                            + " against the live broker impossible.")
-            Long sourceMessageId,
+                            + " against the live broker impossible. Text, as messageId is.")
+            String sourceMessageId,
 
             @Schema(description = "Every sensitive value in this row, masked or shown in clear by grant.")
             List<RedactionView> redactions,
@@ -247,7 +260,7 @@ public final class SqlViews {
             ProblemDetail error) {}
 
     @Schema(description = "Which indexed row to look for on the live broker.")
-    public record VerifyRequest(UUID clusterId, UUID nodeId, String subscription, long messageId, long timestamp) {}
+    public record VerifyRequest(UUID clusterId, UUID nodeId, String subscription, String messageId, long timestamp) {}
 
     @Schema(description = "Whether an indexed row is still on the broker.")
     public record VerifyView(

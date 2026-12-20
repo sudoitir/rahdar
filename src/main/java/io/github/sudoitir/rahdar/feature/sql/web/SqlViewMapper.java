@@ -73,6 +73,7 @@ public class SqlViewMapper {
         Map<String, Object> shown = new java.util.LinkedHashMap<>(governed.properties());
         RowExtView ext = ext(cluster.system(), row, shown);
         return new RowView(
+                rowKey(ids, cluster.id(), row),
                 cluster.id(),
                 cluster.name(),
                 cluster.system(),
@@ -80,7 +81,7 @@ public class SqlViewMapper {
                 row.nodeName(),
                 subscription(ids, row.log(), row.subscription()),
                 destination(ids, row.log(), row.destination()),
-                row.messageId(),
+                Long.toString(row.messageId()),
                 row.messageType(),
                 row.durable(),
                 row.priority(),
@@ -99,7 +100,7 @@ public class SqlViewMapper {
                 text(row.observedAt()),
                 text(row.lastSeenAt()),
                 row.origin(),
-                row.sourceMessageId(),
+                row.sourceMessageId() == null ? null : Long.toString(row.sourceMessageId()),
                 GovernanceViews.redactions(governed),
                 GovernanceViews.withheld(governed),
                 governed.decoded(),
@@ -201,7 +202,10 @@ public class SqlViewMapper {
                 null);
     }
 
-    /** A row's identity on the client: the cluster, node, subscription as the row shows it, and the message id. */
+    /**
+     * A row's identity: the cluster, node, subscription as the row shows it, and the message id. The row and the
+     * search's {@code done} order both carry this text, so the browser never rebuilds it.
+     */
     public String rowKey(Of ids, UUID clusterId, QueryResult.Row row) {
         return clusterId + "/" + row.nodeId() + "/" + subscription(ids, row.log(), row.subscription()) + "/"
                 + row.messageId();

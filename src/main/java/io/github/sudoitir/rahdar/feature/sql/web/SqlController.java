@@ -140,6 +140,15 @@ public class SqlController {
         return cursors.redeem(tickets.currentOwner(), text, request.after());
     }
 
+    /** A message id travels as text, since an ActiveMQ Classic id is more than a JSON number holds exactly. */
+    private static long messageId(String text) {
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("messageId is not a message id: " + text, e);
+        }
+    }
+
     private static String mode(QueryRequest request) {
         String mode = request.mode() == null ? "RUN" : request.mode().toUpperCase(Locale.ROOT);
         if (!mode.equals("RUN") && !mode.equals("TAIL")) {
@@ -170,7 +179,7 @@ public class SqlController {
                 request.clusterId(),
                 request.nodeId(),
                 ResourceIds.nameOf(request.subscription()),
-                request.messageId(),
+                messageId(request.messageId()),
                 request.timestamp());
         return new VerifyView(verdict.presence().name(), verdict.detail());
     }

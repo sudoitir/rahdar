@@ -42586,15 +42586,14 @@
             "type" : "string"
           },
           "messageId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : "string"
           },
           "timestamp" : {
             "type" : "integer",
             "format" : "int64"
           }
         },
-        "required" : [ "messageId", "timestamp" ]
+        "required" : [ "timestamp" ]
       },
       "VerifyView" : {
         "type" : "object",
@@ -51349,6 +51348,10 @@
         "type" : "object",
         "description" : "A message, and where it came from.",
         "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "This row's identity in a result, made by the server so the order a search answers with names the same rows. Opaque: compare it, do not parse it."
+          },
           "clusterId" : {
             "type" : "string",
             "format" : "uuid"
@@ -51377,8 +51380,8 @@
             "description" : "The id of the destination the subscription is bound to."
           },
           "messageId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : "string",
+            "description" : "The broker's id for the message, as text: an ActiveMQ Classic id is a 64-bit number a JSON number cannot carry exactly."
           },
           "messageType" : {
             "type" : "integer",
@@ -51447,9 +51450,8 @@
             "description" : "SAMPLED or CAPTURED for an indexed row, null for a live one. A sampled row says a poll saw this message; a captured one says the address routed it."
           },
           "sourceMessageId" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible."
+            "type" : "string",
+            "description" : "The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible. Text, as messageId is."
           },
           "redactions" : {
             "type" : "array",
@@ -51486,7 +51488,7 @@
             "description" : "What the message's own system says that no header carries."
           }
         },
-        "required" : [ "bodyTruncated", "durable", "expiration", "messageId", "messageType", "priority", "size" ]
+        "required" : [ "bodyTruncated", "durable", "expiration", "key", "messageId", "messageType", "priority", "size" ]
       },
       "RowsEventView" : {
         "type" : "object",

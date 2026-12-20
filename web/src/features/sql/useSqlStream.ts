@@ -81,9 +81,12 @@ export const INITIAL_STREAM: StreamState = {
   placing: false,
 };
 
-/** A row's identity: ids are node-local, so the cluster, node and subscription are part of it. */
+/**
+ * A row's identity, made by the server so `done.order` names the same rows. It is never rebuilt here: ids are
+ * node-local and a Classic id is more than a number holds, and each system says what makes a row its own.
+ */
 export function searchRowKey(row: SearchRow): string {
-  return `${row.clusterId}/${row.nodeId ?? null}/${row.subscription}/${row.messageId}`;
+  return row.key;
 }
 
 type Begin = { kind: 'fresh' } | { kind: 'retry'; only: string[] } | { kind: 'more' };
