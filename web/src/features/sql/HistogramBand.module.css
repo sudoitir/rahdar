@@ -1,6 +1,8 @@
 /* The band under the tabs, about 120 px: legend and table toggle on top, the stacked bars below. */
 
+/* It keeps its height: the grid below takes what is left, so a long result never squeezes the bars. */
 .band {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
