@@ -141,6 +141,22 @@ class MessageControllerWholeClusterTest {
     }
 
     @Test
+    void aSendToADestinationOfAClusterNotReadAsOneGoesByIdLikeAQueueSend() throws Exception {
+        ResourceId topic = ResourceId.of("activemq.topic", "orders");
+        when(kinds.readAsOne(CLUSTER)).thenReturn(false);
+        when(targets.require(eq(CLUSTER), eq("activemq.topic"), eq("orders"), any(ResourceClass[].class)))
+                .thenReturn(new Target(topic, ResourceClass.DESTINATION));
+
+        mvc.perform(post(BASE + "activemq.topic/orders/messages")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"TEXT\",\"durable\":true,\"body\":\"hello\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.affectedCount").value(1));
+
+        verify(broker).sendById(eq(CLUSTER), eq(topic), eq(ResourceClass.DESTINATION), any(), any());
+    }
+
+    @Test
     void aSendToAKafkaTopicIsRefusedAndNamesProduce() throws Exception {
         when(kinds.partitioned(CLUSTER, "kafka.topic")).thenReturn(true);
 
