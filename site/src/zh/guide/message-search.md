@@ -47,7 +47,7 @@ SELECT * FROM * WHERE body->>'orderId' = '4471' LIMIT 50
 
 ### 列 {#columns}
 
-目标列（免费）：`cluster`、`system`、`subscription`、`destination`、`node`。在 Artemis 和 ActiveMQ Classic 上免费：`priority`、`durable`、`timestamp`、`expiration`、`size`、`jmsType`、`correlationId`、`groupId`、`userId`、`props.<name>`。仅 Kafka：`key`、`partition`、`offset`、`timestamp_type`。仅 RabbitMQ：`exchange`、`routing_key`。扫描：`body`、`body->>'path'`、`messageId`、`messageType`、`replyTo`。`cluster` 和 `system` 在到达 broker 之前就已解析。
+目标列（免费）：`cluster`、`system`、`subscription`、`destination`、`node`。在 Artemis 和 ActiveMQ Classic 上免费：`priority`、`durable`、`timestamp`、`expiration`、`size`、`jmsType`、`correlationId`、`groupId`、`userId`、`props.<name>`。仅 Kafka：`key`、`partition`、`timestamp_type`。Kafka 和 RabbitMQ stream：`offset`。`key`、`partition`、`offset` 可用于 `WHERE`、`SELECT` 和 `ORDER BY`；集群的消息没有该列时它为 `NULL`：`key = 'x'` 排除这些行，`key IS NULL` 保留它们。仅 RabbitMQ：`exchange`、`routing_key`。扫描：`body`、`body->>'path'`、`messageId`、`messageType`、`replyTo`。`cluster` 和 `system` 在到达 broker 之前就已解析。
 
 ## 运行前先看代价 {#what-a-query-costs-before-you-run-it}
 

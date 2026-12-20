@@ -99,9 +99,15 @@ The schema qualifier says where the query reads, in the text, so a query pasted 
 |---|---|
 | Target (free) | `cluster`, `system`, `subscription`, `destination`, `node` |
 | Free on Artemis and ActiveMQ Classic | `priority`, `durable`, `timestamp`, `expiration`, `size`, `jmsType`, `correlationId`, `groupId`, `userId`, `props.<name>` |
-| Kafka only | `key`, `partition`, `offset`, `timestamp_type`, `headers.<name>` |
+| Kafka only | `key`, `partition`, `timestamp_type`, `headers.<name>` |
+| Kafka and RabbitMQ streams | `offset` |
 | RabbitMQ only | `exchange`, `routing_key` |
 | Scan | `body`, `body->>'path'`, `messageId`, `messageType`, `replyTo`; on the index also `observedAt`, `lastSeenAt`, `origin`, `orig_destination`, `sourceMessageId` |
+
+`key`, `partition` and `offset` work in `WHERE`, `SELECT` and `ORDER BY`. Where a cluster's messages do not have the
+column (a queue, a stream's key and partition, the index) it is `NULL` there: `key = 'ORD-1'` leaves those rows out and
+`key IS NULL` keeps them, and the plan says which clusters lack it. A key is compared in Rahdar, not on the broker, and
+a key a masking rule covers is refused for anyone without clear access, like any masked field.
 
 `cluster` and `system` choose which clusters are read. They are resolved before anything reaches a broker and never
 become part of a selector.

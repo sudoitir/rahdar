@@ -47,7 +47,7 @@ SELECT * FROM * WHERE body->>'orderId' = '4471' LIMIT 50
 
 ### ستون‌ها {#columns}
 
-ستون‌های هدف (رایگان): `cluster`، `system`، `subscription`، `destination`، `node`. روی Artemis و ActiveMQ Classic رایگان: `priority`، `durable`، `timestamp`، `expiration`، `size`، `jmsType`، `correlationId`، `groupId`، `userId` و `props.<name>`. فقط Kafka: `key`، `partition`، `offset`، `timestamp_type`. فقط RabbitMQ: `exchange` و `routing_key`. اسکن: `body`، `body->>'path'`، `messageId`، `messageType` و `replyTo`. ستون‌های `cluster` و `system` پیش از رسیدن به broker حل می‌شوند.
+ستون‌های هدف (رایگان): `cluster`، `system`، `subscription`، `destination`، `node`. روی Artemis و ActiveMQ Classic رایگان: `priority`، `durable`، `timestamp`، `expiration`، `size`، `jmsType`، `correlationId`، `groupId`، `userId` و `props.<name>`. فقط Kafka: `key`، `partition`، `timestamp_type`. روی Kafka و streamهای RabbitMQ: `offset`. `key`، `partition` و `offset` در `WHERE`، `SELECT` و `ORDER BY` کار می‌کنند و جایی که پیام‌های یک کلاستر آن را ندارند `NULL` است؛ `key = 'x'` آن ردیف‌ها را کنار می‌گذارد و `key IS NULL` نگه‌شان می‌دارد. فقط RabbitMQ: `exchange` و `routing_key`. اسکن: `body`، `body->>'path'`، `messageId`، `messageType` و `replyTo`. ستون‌های `cluster` و `system` پیش از رسیدن به broker حل می‌شوند.
 
 ## هزینهٔ یک کوئری، پیش از اجرا {#what-a-query-costs-before-you-run-it}
 
