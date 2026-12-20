@@ -79,7 +79,7 @@ describe('HistogramBand', () => {
 
   it('writes the selected range into the time clause from the keyboard, without running, and Undo restores the text', async () => {
     const { onQueryChange } = band();
-    const group = screen.getByRole('group', { name: /Matches over time/ });
+    const group = screen.getByRole('slider', { name: /Matches over time/ });
     group.focus();
     await userEvent.keyboard('{ArrowRight}{Shift>}{ArrowRight}{ArrowRight}{/Shift}');
     expect(onQueryChange).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe('HistogramBand', () => {
 
   it('clears an unapplied selection with Escape and changes nothing', async () => {
     const { onQueryChange } = band();
-    screen.getByRole('group', { name: /Matches over time/ }).focus();
+    screen.getByRole('slider', { name: /Matches over time/ }).focus();
     await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}{Escape}{Enter}');
     expect(onQueryChange).not.toHaveBeenCalled();
   });
@@ -109,7 +109,7 @@ describe('the band when nothing matched', () => {
     const { container } = renderWithProviders(
       <HistogramBand histogram={empty} names={names} query={QUERY} plan={planOf()} onQueryChange={vi.fn()} />,
     );
-    expect(container.querySelector('[role="group"]')).toBeNull();
+    expect(container.querySelector('[role="slider"]')).toBeNull();
     expect(screen.queryByText(/No matches/)).toBeNull();
   });
 });

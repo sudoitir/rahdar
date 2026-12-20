@@ -128,6 +128,13 @@ export function HistogramBand({
     });
   };
 
+  // The slider's value is the bucket under the keyboard caret, spoken as its time, or as the range being selected.
+  const at = Math.min(caret, count - 1);
+  const stamp = (bucket: number) => new Date(histogram.from + bucket * histogram.bucketMs).toISOString();
+  const spoken = range
+    ? formatAbsoluteRange(stamp(low), stamp(high + 1), zone)
+    : formatAbsoluteRange(stamp(at), stamp(at + 1), zone);
+
   const bucketAt = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const ratio = box.width > 0 ? (e.clientX - box.left) / box.width : 0;
@@ -202,8 +209,13 @@ export function HistogramBand({
         <BucketTable shaped={shaped} bucketMs={histogram.bucketMs} zone={zone} span={span} />
       ) : (
         <div
-          role="group"
+          role="slider"
           tabIndex={0}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={count - 1}
+          aria-valuenow={at}
+          aria-valuetext={spoken}
           aria-label="Matches over time. Shift plus the arrow keys select a time range, Enter sets it on the query."
           className={classes.brush}
           data-dragging={dragging || undefined}
