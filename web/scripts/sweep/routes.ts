@@ -393,7 +393,23 @@ export const ROUTES: RouteSpec[] = [
     data: [{ path: cluster('transfers/runs/*') }],
     expectedStatus: [404],
   },
-  { area: 'sql', id: 'sql', path: cluster('sql'), data: [paged(cluster('sql/index'))] },
+  // Message search is an estate page (ADR-0273): the query lives in the address fragment, so a link opens a state.
+  ...[
+    { id: 'search', path: '/search' },
+    { id: 'search-query', path: '/search#q=SELECT%20*%20FROM%20*%20WHERE%20priority%20%3E%202%20LIMIT%2050' },
+    { id: 'search-count', path: '/search#q=SELECT%20cluster%2C%20COUNT(*)%20FROM%20*%20GROUP%20BY%20cluster' },
+    { id: 'search-invalid', path: '/search#q=SELECT%20*%20FROM%20*%20WHERE%20nothing%20%3D%201' },
+    { id: 'search-live', path: '/search#q=SELECT%20*%20FROM%20*&live=1' },
+  ].map(({ id, path }): RouteSpec => ({
+    area: 'sql',
+    id,
+    path,
+    data: [
+      { path: '/sql/catalogue' },
+      paged('/sql/saved'),
+      { path: '/sql/history?limit=50', empty: { items: [], next: null } },
+    ],
+  })),
   listing('resources', 'destinations', 'destinations'),
   listing('resources', 'consumers', 'consumers'),
   listing('resources', 'channels', 'channels'),
