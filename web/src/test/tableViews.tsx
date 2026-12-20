@@ -868,7 +868,7 @@ export const VIEWS: TableView_[] = [
     rows: (f) => ROWS.map((i) => sqlRow(f, i)),
     rowKey: (r) => `${r.clusterId}/${r.nodeId}/${r.messageId}`,
     identifiers: ['subscription'],
-    visible1280: ['time', 'cluster', 'subscription', 'summary', 'source'],
+    visible1280: ['time', 'cluster', 'subscription', 'summary', 'key', 'source'],
   }),
   view({
     name: 'bulk runs',
