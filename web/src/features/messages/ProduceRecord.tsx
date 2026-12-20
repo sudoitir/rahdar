@@ -530,14 +530,15 @@ export function ProduceRecord({
               </div>
             ) : null}
             {/* The next action stays in view however long the form and the preview grow. */}
+            {/* One row, in the order the steps go: Cancel, Preview, then the hold that writes. What the hold waits
+                for is said under it, as the hold's own hint. */}
             <div className={classes.footer}>
-              <Group justify="flex-end" align="flex-start">
-                <Button variant="default" size="xs" onClick={onClose} disabled={busy}>
+              <Group justify="flex-end" align="flex-start" gap="sm" wrap="nowrap">
+                <Button variant="default" onClick={onClose} disabled={busy}>
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  size="xs"
                   variant="default"
                   loading={previewing.isPending}
                   disabled={!topicId}
@@ -545,24 +546,22 @@ export function ProduceRecord({
                 >
                   Preview
                 </Button>
-              </Group>
-              <Stack gap="xs" align="flex-end">
                 <HoldToConfirm
                   tone="default"
                   label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
                   loading={produce.isPending}
                   disabled={!preview}
-                  describedBy={preview ? undefined : hintId}
+                  disabledHint={
+                    topicId
+                      ? 'Preview the record first. What is previewed is what is written.'
+                      : 'Reading the topic. Preview is available once it is known.'
+                  }
                   onConfirm={confirm}
                 />
-                {preview && topicId ? null : (
-                  <Text size="xs" c="dimmed" id={hintId}>
-                    {topicId
-                      ? 'Preview the record first. What is previewed is what is written.'
-                      : 'Reading the topic. Preview is available once it is known.'}
-                  </Text>
-                )}
-              </Stack>
+              </Group>
+              <span id={hintId} hidden>
+                Reading the topic. Preview is available once it is known.
+              </span>
             </div>
           </Stack>
         </form>
