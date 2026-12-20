@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { changesWords } from './featureEffects.ts';
-import { Button, Collapse, SegmentedControl, Text, TextInput } from '@mantine/core';
-import { IconChevronDown } from '@tabler/icons-react';
+import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -12,6 +12,8 @@ import { timesInWords } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { whenWords } from '../../kernel/time/whenWords.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
+import { ICON } from '../../ui/icons.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
@@ -329,14 +331,15 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
       {modeGroup}
       {elsewhere.length > 0 ? (
         <div className={classes.closing}>
-          <Button
-            variant="subtle"
-            size="compact-sm"
+          {/* An inline action on the rows' start edge, read as the page's other disclosures read. */}
+          <UnstyledButton
+            className={`${linkClasses.link} ${classes.toggle}`}
             aria-expanded={systemOpen}
             onClick={() => setSystemOpen((v) => !v)}
           >
+            <IconChevronRight size={ICON.sm} aria-hidden className={classes.toggleChevron} />
             Not on this cluster · {elsewhere.length} features {system} does not have
-          </Button>
+          </UnstyledButton>
           <Collapse expanded={systemOpen}>
             <ul className={classes.list}>
               {elsewhere.map((e) => (

@@ -138,3 +138,27 @@
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
 }
+
+/* "Not on this cluster": an inline action on the rows' start edge, with a chevron that turns when open. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xxs);
+  align-self: flex-start;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.toggleChevron {
+  flex: none;
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.toggle[aria-expanded='true'] .toggleChevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggleChevron {
+    transition: none;
+  }
+}
