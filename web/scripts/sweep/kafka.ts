@@ -1241,7 +1241,8 @@ export const KAFKA_ROUTES: RouteSpec[] = [
 // ── Dead letters, copying records and re-driving them (46-kafka-dead-letters-transfer-bulk-tail) ─────────────────────
 
 /** The one dead-letter topic of a stack with none, as the API answers once a broker declares one, and an operator maps one. */
-const NAMING = { topicNamesListed: true, topicNamesFailure: null, enabledRules: 12, excluded: 1 };
+// Six of the seven rules in RULES are on; together they list the three rule-matched rows of DEAD_LETTERS.
+const NAMING = { topicNamesListed: true, topicNamesFailure: null, enabledRules: 6, excluded: 1 };
 
 /** A row a naming rule matched, as the API answers it: by name until a sampled record's headers named an origin. */
 const matchedRow = (name: string, over: Record<string, unknown> = {}) => ({
@@ -1333,7 +1334,7 @@ const RULES = page1([
     pattern: '{origin}.failed',
     builtin: false,
     enabled: true,
-    matches: 2,
+    matches: 0,
     createdBy: 'sweep',
     createdAt: '2026-12-05T10:00:00Z',
   },
@@ -1359,8 +1360,30 @@ const PREVIEW = {
       listedAs: 'convention',
     },
     { topic: 'kafka.topic/audit.failed', name: 'audit.failed', origin: null, listedAs: 'excluded' },
+    // The server sends the first 20 matches by name and the total; these fill the page out to 20.
+    ...Array.from({ length: 17 }, (_, i) => {
+      const name = `service-${String(i + 1).padStart(2, '0')}`;
+      return {
+        topic: `kafka.topic/${name}.failed`,
+        name: `${name}.failed`,
+        origin: `kafka.topic/${name}`,
+        listedAs: null,
+      };
+    }),
   ],
 };
+
+/** No rule matches anything: what an empty page's rules say, so the page and its rules tell the same story. */
+const RULES_MATCHING_NOTHING = page1(
+  (RULES.data as Record<string, unknown>[]).map((r) => ({ ...r, matches: r.matches === null ? null : 0 })),
+);
+
+/** Opens a closed section of the dead-letter page by its heading's button. */
+async function openSection(page: Page, name: string) {
+  const toggle = page.getByRole('heading', { level: 2, name }).getByRole('button');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.waitForTimeout(400);
+}
 
 /**
  * Answers the dead-letter view and what hangs off it (the rules and the exclusions), then opens the page again so it
@@ -1408,6 +1431,7 @@ async function asViewer(page: Page) {
 
 /** Types a pattern into the add-a-rule form and waits for its preview to be drawn. */
 async function typeRule(page: Page, pattern: string) {
+  await openSection(page, 'Naming rules');
   await page.getByRole('form', { name: 'Add a naming rule' }).getByLabel('Pattern').fill(pattern);
   await page.waitForTimeout(700);
 }
@@ -1491,7 +1515,7 @@ async function redriveWith(page: Page, run: Record<string, unknown>) {
   await dialogOf(page).waitFor();
   await press(page, 'Preview');
   await dialogOf(page)
-    .getByText(/The source topic is unchanged/)
+    .getByText(/is unchanged; nothing is removed/)
     .waitFor();
   await page.waitForTimeout(300);
 }
@@ -1542,7 +1566,7 @@ const KAFKA_COPY_SCENES: Scene[] = [
       await chooseCopyTarget(page);
       await press(page, 'Preview');
       await dialogOf(page)
-        .getByText(/The source topic is unchanged/)
+        .getByText(/is unchanged; nothing is removed/)
         .waitFor();
       await page.waitForTimeout(300);
     },
@@ -1573,7 +1597,7 @@ const KAFKA_COPY_SCENES: Scene[] = [
       await chooseCopyTarget(page);
       await press(page, 'Preview');
       await dialogOf(page)
-        .getByText(/The source topic is unchanged/)
+        .getByText(/is unchanged; nothing is removed/)
         .waitFor();
       await holdConfirm(page, 'Copy 1,200 records');
     },
@@ -1610,7 +1634,11 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
       {
         id: 'empty-stub',
         act: (page) =>
-          stubDeadLetters(page, { destinations: [], settingsAvailable: true, naming: { ...NAMING, excluded: 0 } }),
+          stubDeadLetters(
+            page,
+            { destinations: [], settingsAvailable: true, naming: { ...NAMING, excluded: 0 } },
+            { rules: RULES_MATCHING_NOTHING },
+          ),
       },
       {
         id: 'unavailable-stub',
@@ -1661,7 +1689,29 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
           await dialogOf(page).waitFor();
         },
       },
-      { id: 'rules-stub', act: (page) => stubDeadLetters(page) },
+      {
+        id: 'rules-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await openSection(page, 'Naming rules');
+        },
+      },
+      {
+        id: 'rule-switch-off-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await openSection(page, 'Naming rules');
+          await page.getByRole('switch', { name: 'Use rule {origin}-dlt' }).click({ force: true });
+          await dialogOf(page).waitFor();
+        },
+      },
+      {
+        id: 'add-open-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await openSection(page, 'Add a dead-letter topic');
+        },
+      },
       {
         id: 'rule-preview-stub',
         act: async (page) => {
@@ -1693,11 +1743,14 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
         act: async (page) => {
           await asViewer(page);
           await stubDeadLetters(page);
+          await openSection(page, 'Add a dead-letter topic');
+          await openSection(page, 'Naming rules');
         },
       },
       {
         id: 'map-form-invalid',
         act: async (page) => {
+          await openSection(page, 'Add a dead-letter topic');
           await press(page, 'Add dead-letter topic');
           await page.waitForTimeout(500);
           await page.getByRole('heading', { name: 'Add a dead-letter topic' }).click();
@@ -1707,6 +1760,7 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
       {
         id: 'map-form-own-origin',
         act: async (page) => {
+          await openSection(page, 'Add a dead-letter topic');
           const form = page.getByRole('form', { name: 'Add a dead-letter topic' });
           await form.getByLabel(/Dead-letter topic/).click();
           await page.getByRole('option', { name: 'orders', exact: true }).click();
