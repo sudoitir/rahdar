@@ -317,6 +317,80 @@ describe('MessageActions', () => {
   });
 });
 
+describe('Retry on a subscription that is or is not a dead-letter subscription', () => {
+  const selectTwo = () => (
+    <MessageActions clusterId="c1" subscriptionName="ORDERS" selected={new Set(['1', '2'])} onCleared={() => {}} />
+  );
+
+  function serveOrders(deadLetter: boolean | null | undefined) {
+    signedInWith(['*']);
+    server.use(
+      http.get('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ...subscriptionIdentity('ORDERS', 'ORDERS'),
+              allowedActions: [],
+              durable: true,
+              backlog: { value: 0, accuracy: 'EXACT', reason: null, breakdown: false },
+              totalConsumerCount: 0,
+              totalDeliveringCount: 0,
+              totalScheduledCount: 0,
+              nodesPresent: 1,
+              nodesTotal: 1,
+              nativeAttributes: {},
+              perNode: [],
+              ...(deadLetter === undefined ? {} : { deadLetter }),
+            },
+          ],
+          count: 1,
+          page: 1,
+          pageSize: 50,
+        }),
+      ),
+    );
+  }
+
+  it('is disabled, with the reason reachable by keyboard, on a queue that is not a dead-letter queue', async () => {
+    serveOrders(false);
+    const user = userEvent.setup();
+    renderWithProviders(selectTwo());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Why retrying the selected messages is unavailable' }));
+    expect(
+      await screen.findByText(
+        'Retry returns dead-lettered messages to where they came from. ORDERS is not a dead-letter subscription, so it holds none to retry.',
+      ),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // The by-selector entry says the same.
+    await user.click(screen.getByRole('button', { name: 'By selector…' }));
+    expect(await screen.findByRole('menuitem', { name: /^Retry by selector/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('is enabled on a dead-letter queue', async () => {
+    serveOrders(true);
+    renderWithProviders(selectTwo());
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+  });
+
+  it('is enabled while the subscription is still loading, and when the cluster has not said', async () => {
+    serveOrders(undefined);
+    renderWithProviders(selectTwo());
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  });
+});
+
 describe('PurgeSubscription', () => {
   const dry = (affectedCount: number) => HttpResponse.json({ affectedCount, cap: 10, overCap: false, node: 'n1' });
 

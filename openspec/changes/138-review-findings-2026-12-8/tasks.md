@@ -108,7 +108,7 @@ anything outside Rahdar.
   states, motion), `destinationOf` fallback in `resources/api.ts`, `MessageActions` and `BulkActionPreview` send
   `row.id`, Move and Transfer dialogs `size="lg"` with the new copy. Check: `npx vitest run
   src/features/resources/DestinationPicker.test.tsx` and `src/features/messages/MessageMutations.test.tsx`.
-- [ ] 3.10 R15: retry gate from the dead-letter view, the reason copy, the selector item too. Check: `npx vitest run
+- [x] 3.10 R15: retry gate from the dead-letter view, the reason copy, the selector item too. Check: `npx vitest run
   src/features/messages/MessageMutations.test.tsx` (disabled with reason on a queue, enabled on the DLQ, enabled while
   loading).
 - [ ] 3.11 R22: the mode group in Supported features. Check: `npx vitest run

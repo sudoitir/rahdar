@@ -226,7 +226,7 @@ function OneMessageItem({
   action,
   icon,
 }: ActionProps<MessageTarget> & { action: OneAction; icon: React.ReactNode }) {
-  const gate = useActionGate(clusterId, action, target.subscription.kind);
+  const gate = useActionGate(clusterId, action, target.subscription.kind, target.subscription.id);
   if (!gate) return null;
   return (
     <ActionMenuItem

@@ -38,10 +38,17 @@ function SelectorItem({
   clusterId,
   action,
   kindId,
+  subscriptionId,
   onSelect,
-}: Readonly<{ clusterId: string; action: MessageActionKind; kindId?: string; onSelect: () => void }>) {
+}: Readonly<{
+  clusterId: string;
+  action: MessageActionKind;
+  kindId?: string;
+  subscriptionId?: string;
+  onSelect: () => void;
+}>) {
   const host = useActionHost();
-  const gate = useActionGate(clusterId, action, kindId);
+  const gate = useActionGate(clusterId, action, kindId, subscriptionId);
   if (!gate) return null;
   return (
     <ActionMenuItem
@@ -59,9 +66,16 @@ function SelectionAction({
   clusterId,
   action,
   kindId,
+  subscriptionId,
   onSelect,
-}: Readonly<{ clusterId: string; action: MessageActionKind; kindId?: string; onSelect: () => void }>) {
-  const gate = useActionGate(clusterId, action, kindId);
+}: Readonly<{
+  clusterId: string;
+  action: MessageActionKind;
+  kindId?: string;
+  subscriptionId?: string;
+  onSelect: () => void;
+}>) {
+  const gate = useActionGate(clusterId, action, kindId, subscriptionId);
   if (!gate) return null;
   return (
     <PermissionGate verdict={gate} what={`${VERBS[action].progressive.toLowerCase()} the selected messages`}>
@@ -93,7 +107,8 @@ export function MessageActions({
 }>) {
   const run = useMessageAction(clusterId, subscriptionName);
   const roleIds = useRoleIds(clusterId);
-  const kindId = roleIds.loaded ? kindOf(roleIds.subscription(subscriptionName)) : undefined;
+  const subscriptionId = roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined;
+  const kindId = subscriptionId ? kindOf(subscriptionId) : undefined;
   // The action stays set while the dialog closes, so its text does not change during the exit.
   const [action, setAction] = useState<MessageActionKind>('move');
   const [opened, setOpened] = useState(false);
@@ -157,7 +172,14 @@ export function MessageActions({
             </Menu.Target>
             <Menu.Dropdown>
               {ACTIONS.map((a) => (
-                <SelectorItem key={a} clusterId={clusterId} action={a} kindId={kindId} onSelect={() => setBulk(a)} />
+                <SelectorItem
+                  key={a}
+                  clusterId={clusterId}
+                  action={a}
+                  kindId={kindId}
+                  subscriptionId={subscriptionId}
+                  onSelect={() => setBulk(a)}
+                />
               ))}
             </Menu.Dropdown>
           </Menu>
@@ -169,7 +191,14 @@ export function MessageActions({
                 {selected.size} selected
               </Text>
               {ACTIONS.map((a) => (
-                <SelectionAction key={a} clusterId={clusterId} action={a} kindId={kindId} onSelect={() => open(a)} />
+                <SelectionAction
+                  key={a}
+                  clusterId={clusterId}
+                  action={a}
+                  kindId={kindId}
+                  subscriptionId={subscriptionId}
+                  onSelect={() => open(a)}
+                />
               ))}
               <Button size="xs" variant="subtle" onClick={onCleared}>
                 Clear
