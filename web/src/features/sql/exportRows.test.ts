@@ -56,6 +56,11 @@ describe('exportRows', () => {
     expect(bodyCell('hello')).toBe('hello');
   });
 
+  it('writes a timestamp outside the range of a date as the raw number instead of failing the export', () => {
+    const [header, line] = toCsv([searchRowOf(1, { timestamp: 9e15 })]).split('\r\n');
+    expect(cells(line ?? '')[(header ?? '').split(',').indexOf('timestamp')]).toBe('9000000000000000');
+  });
+
   it('starts every row with its cluster and carries the same fields in JSON', () => {
     const rows = [searchRowOf(1, { clusterName: 'prod-eu', system: 'kafka' })];
     expect(toCsv(rows).split('\r\n')[0]).toMatch(/^cluster,system,/);

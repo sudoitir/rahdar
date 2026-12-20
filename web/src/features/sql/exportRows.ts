@@ -21,7 +21,7 @@ const FIELDS: { key: string; of: (row: SearchRow) => unknown }[] = [
   { key: 'destination', of: (r) => nameOf(r.destination) },
   { key: 'messageId', of: (r) => r.messageId },
   { key: 'sourceMessageId', of: (r) => r.sourceMessageId },
-  { key: 'timestamp', of: (r) => (r.timestamp ? new Date(r.timestamp).toISOString() : '') },
+  { key: 'timestamp', of: (r) => timestampOf(r.timestamp) },
   { key: 'priority', of: (r) => r.priority },
   { key: 'durable', of: (r) => r.durable },
   { key: 'size', of: (r) => r.size },
@@ -32,6 +32,16 @@ const FIELDS: { key: string; of: (row: SearchRow) => unknown }[] = [
   { key: 'bodyTruncated', of: (r) => r.bodyTruncated },
   { key: 'properties', of: (r) => JSON.stringify(r.properties ?? {}) },
 ];
+
+/**
+ * A producer's timestamp is whatever it wrote, and one outside the range of a Date (above 8.64e15 ms) has no ISO form:
+ * `toISOString` throws on it and would fail the whole export. That one cell carries the raw number instead.
+ */
+function timestampOf(timestamp: number | null | undefined): unknown {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : timestamp;
+}
 
 /** A cell that starts with one of these is read by a spreadsheet as a formula. */
 const FORMULA_START = /^[=+\-@\t\r]/;
