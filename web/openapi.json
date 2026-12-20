@@ -57206,6 +57206,10 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "The cursor of the next page; absent on the last."
+          },
+          "unanswered" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the list may be incomplete: the log-directory read was refused or a broker did not answer. Absent when every broker answered, so an empty list then means every partition is in sync."
           }
         },
         "required" : [ "items" ]

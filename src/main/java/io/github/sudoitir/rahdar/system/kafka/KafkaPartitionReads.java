@@ -23,9 +23,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -104,7 +107,7 @@ public class KafkaPartitionReads {
                 .map(KafkaPlacement::row)
                 .map(row -> unanswered ? row.withLogDirsUnavailable(LOG_DIRS_REFUSED) : row)
                 .toList();
-        return new PartitionPage(rows, page.continueToken().orElse(null));
+        return new PartitionPage(rows, page.continueToken().orElse(null), unanswered(refused, page.items().stream()));
     }
 
     /**
@@ -129,6 +132,7 @@ public class KafkaPartitionReads {
             all = readAll(clusterId, topic, WITHOUT_LOG_DIRS);
         }
         boolean unanswered = refused;
+        String unansweredReason = unanswered(refused, all.stream());
         List<Resource> interesting = all.stream()
                 .filter(KafkaPlacement::needsAttention)
                 .sorted(Comparator.comparing(KafkaPlacement::topic).thenComparingInt(KafkaPlacement::partition))
@@ -136,13 +140,29 @@ public class KafkaPartitionReads {
         int from = KafkaPlacement.cursor(cursor);
         int to = Math.min(interesting.size(), from + KafkaPlacement.pageSize(limit));
         if (from > interesting.size()) {
-            return new PartitionPage(List.of(), null);
+            return new PartitionPage(List.of(), null, unansweredReason);
         }
         List<PartitionRow> rows = interesting.subList(from, to).stream()
                 .map(KafkaPlacement::row)
                 .map(row -> unanswered ? row.withLogDirsUnavailable(LOG_DIRS_REFUSED) : row)
                 .toList();
-        return new PartitionPage(rows, to < interesting.size() ? Integer.toString(to) : null);
+        return new PartitionPage(rows, to < interesting.size() ? Integer.toString(to) : null, unansweredReason);
+    }
+
+    /**
+     * Why a page may be missing something: the refusal, or what the brokers that did not answer said. Null when every
+     * broker answered, the only case in which an empty list means nothing is wrong.
+     */
+    private static String unanswered(boolean refused, Stream<Resource> read) {
+        if (refused) {
+            return LOG_DIRS_REFUSED;
+        }
+        String missed = read.map(KafkaPlacement::row)
+                .map(PartitionRow::logDirsUnavailable)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.joining("; "));
+        return missed.isEmpty() ? null : missed;
     }
 
     /** A rack suggestion for one partition. The current replicas stay, in their order, and nothing is sent. */

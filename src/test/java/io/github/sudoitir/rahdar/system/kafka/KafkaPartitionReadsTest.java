@@ -185,6 +185,36 @@ class KafkaPartitionReadsTest {
         assertThat(page.items().getFirst().logDirsUnavailable()).startsWith("refused");
     }
 
+    @Test
+    void anEmptyReplicationListSaysWhyWhenTheLogDirectoriesWereRefused() {
+        Resource healthy = partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenThrow(clusterRefused())
+                .thenReturn(Partial.complete(new ResourcePage(List.of(healthy), Optional.empty()), List.of()));
+
+        PartitionPage page = reads.replication(CLUSTER, null, null, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.unanswered()).startsWith("refused").contains("Cluster resource");
+    }
+
+    @Test
+    void anEmptyReplicationListSaysWhyWhenABrokerDidNotAnswer() {
+        listing(partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), "broker 3: timed out"));
+
+        PartitionPage page = reads.replication(CLUSTER, null, null, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.unanswered()).isEqualTo("broker 3: timed out");
+    }
+
+    @Test
+    void aReplicationListSaysNothingWasMissedWhenEveryBrokerAnswered() {
+        listing(partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null));
+
+        assertThat(reads.replication(CLUSTER, null, null, null).unanswered()).isNull();
+    }
+
     private void listing(Resource... items) {
         when(resources.read(any(ResourceQuery.class)))
                 .thenReturn(Partial.complete(new ResourcePage(List.of(items), Optional.empty()), List.of()));

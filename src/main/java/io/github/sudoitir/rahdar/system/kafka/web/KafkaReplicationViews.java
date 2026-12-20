@@ -88,7 +88,14 @@ public final class KafkaReplicationViews {
             @Schema(requiredMode = REQUIRED) List<PartitionRow> items,
 
             @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
+            String next,
+
+            @Schema(
+                    nullable = true,
+                    description = "Why the list may be incomplete: the log-directory read was refused or a broker did"
+                            + " not answer. Absent when every broker answered, so an empty list then means every"
+                            + " partition is in sync.")
+            String unanswered) {}
 
     @Schema(name = "KafkaReplicaSuggestion")
     public record ReplicaSuggestion(
