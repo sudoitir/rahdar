@@ -125,7 +125,7 @@ Files: `docs/adr/0273-kafka-dead-letter-topics-are-matched-by-naming-rules-and-c
 `docs/adr/0242-a-dead-letter-topic-is-declared-by-the-broker-or-mapped-by-an-operator.md` (status line and a note on
 its first alternative only), `docs/adr/README.md`.
 
-- [ ] 5.1 Write ADR-0273 (Nygard, `docs/adr/000-template.md`), amending ADR-0242: three sources, the built-ins and
+- [x] 5.1 Write ADR-0273 (Nygard, `docs/adr/000-template.md`), amending ADR-0242: three sources, the built-ins and
   grammar, the bounded header check, exclusions and precedence, re-drive by name only when acknowledged; alternatives:
   names as suggestions only (operators saw an empty list), operator regex (ReDoS), searching every topic for headers
   (unbounded reads), storing matches (stale on rule change). Change ADR-0242's status to "accepted, amended by
