@@ -207,16 +207,16 @@ Files: `web/src/features/transfer/{LogCopyDialog.tsx,LogCopyDialog.test.tsx}`, `
 
 ## 11. Integration and UI review (session)
 
-- [ ] 11.1 Narrow checks once both sides are merged on the branch: the Java test classes named above, the vitest files
+- [x] 11.1 Narrow checks once both sides are merged on the branch: the Java test classes named above, the vitest files
   named above, `(cd web && npm run lint)` on the changed files, `npm run format:check`, `./mvnw spotless:check`;
   `openspec validate 137-kafka-dead-letter-naming-rules --strict`.
-- [ ] 11.2 Real broker (`df -h / /tmp` first, then `just qa-up`): create `orders`, `orders.dlq`, `payments`,
+- [x] 11.2 Real broker (`df -h / /tmp` first, then `just qa-up`): create `orders`, `orders.dlq`, `payments`,
   `payments-dlt` with records carrying `kafka_dlt-original-topic: payments`, `lonely_dlq` with no origin header,
   and `audit-failures`. Check: rows and badges (`payments-dlt` turns "Confirmed by headers" within two minutes);
   a re-drive preview of `orders.dlq` grouped as NAME with the warning; switching `{origin}-dlt` off and adding
   `{origin}.failed`; Map as an operator on `orders.dlq` turns it "Mapped by an operator"; excluding `lonely_dlq`
   and including it again; adding `audit-failures` with no origins. Remove the QA stack afterwards.
-- [ ] 11.3 Captures of every state in light and dark at 1280, 1440 and 1920, axe on each, nothing scrolls sideways at
+- [x] 11.3 Captures of every state in light and dark at 1280, 1440 and 1920, axe on each, nothing scrolls sideways at
   1280 or at 200% zoom; the `ui-designer` reviews captures and code and applies its improvements, then the
   `ux-reviewer`; fix and recapture. The PR lists the flows run, the captures and the findings with their fixes.
 
