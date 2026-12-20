@@ -35,18 +35,24 @@ interface Shot {
   section?: string;
 }
 
-/** A query in the SQL Console, run, so the picture shows rows and each node's answer rather than an empty editor. */
-async function sqlQuery(page: Page) {
+/**
+ * A query in Message search over every cluster, run, so the picture shows the cluster column, each cluster's answer
+ * in the strip and the histogram rather than an empty editor.
+ */
+async function searchQuery(page: Page) {
   await page.getByRole('textbox', { name: 'Query' }).click();
-  // The editor opens with an example query: it is replaced, not typed into.
   await page.keyboard.press('ControlOrMeta+A');
-  // One pushdown predicate and one wildcard, so the cost line has something to classify; no ORDER BY, which would
-  // read every message under ORDERS.*.
-  await page.keyboard.type(`SELECT * FROM "ORDERS.*"\nWHERE props.tenant = 'acme'\nLIMIT 200`);
+  await page.keyboard.type(process.env.SEARCH_QUERY ?? 'SELECT * FROM "*"\nLIMIT 200');
   await page.keyboard.press('ControlOrMeta+Enter');
   await page
     .getByText('Running query')
     .waitFor({ state: 'detached', timeout: 30_000 })
+    .catch(() => undefined);
+  // The status line says Running until every cluster has answered.
+  await page
+    .getByText('Running', { exact: true })
+    .first()
+    .waitFor({ state: 'detached', timeout: 60_000 })
     .catch(() => undefined);
   await page.waitForTimeout(1500);
 }
@@ -82,7 +88,7 @@ const SETS: Record<string, Shot[]> = {
     // Browsed from an offset, so the table has records: following live shows rows only while traffic runs.
     { id: 'messages', route: 'messages-orders', scene: 'from-offset' },
     { id: 'flow', route: 'flow' },
-    { id: 'sql', route: 'sql', before: sqlQuery },
+    { id: 'message-search', route: 'home', path: '/search', before: searchQuery },
     { id: 'config-first-run', route: 'configuration-addresses' },
     { id: 'config-recommended', route: 'configuration-recommended', section: 'Rahdar can apply these' },
   ],
