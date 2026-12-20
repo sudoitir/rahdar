@@ -15,7 +15,8 @@ function firstSentence(text: string): string {
 /** What sits under the label: why it is blocked, or that it is not proven yet, or nothing. */
 function hintFor(verdict: GateVerdict): string | null {
   if (verdict.kind === 'blocked') return firstSentence(verdict.reason);
-  return verdict.uncertain ? 'Not yet proven on this connection; the first attempt settles it.' : null;
+  if (!verdict.uncertain) return null;
+  return verdict.note ?? 'Not yet proven on this connection; the first attempt settles it.';
 }
 
 /**

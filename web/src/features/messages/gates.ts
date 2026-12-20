@@ -61,7 +61,13 @@ function retryVerdict(gate: GateVerdict | null, subscription: SubscriptionView |
       reason: `Retry returns dead-lettered messages to where they came from. ${subscription.name} is not a dead-letter subscription, so it holds none to retry.`,
     };
   }
-  return subscription.deadLetter == null ? { kind: 'allowed', uncertain: true } : gate;
+  return subscription.deadLetter == null
+    ? {
+        kind: 'allowed',
+        uncertain: true,
+        note: 'Not established whether this is a dead-letter queue; the broker refuses a retry that does not apply.',
+      }
+    : gate;
 }
 
 /**

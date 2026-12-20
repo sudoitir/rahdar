@@ -385,9 +385,17 @@ describe('Retry on a subscription that is or is not a dead-letter subscription',
     serveOrders(undefined);
     renderWithProviders(selectTwo());
 
+    const user = userEvent.setup();
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+
+    // Said in its own words where an item can carry them, never as the connection being unproven.
+    await user.click(screen.getByRole('button', { name: 'By selector…' }));
+    const item = await screen.findByRole('menuitem', { name: /^Retry by selector/ });
+    expect(item).not.toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription(/Not established whether this is a dead-letter queue/);
+    expect(item).not.toHaveAccessibleDescription(/first attempt/);
   });
 });
 
