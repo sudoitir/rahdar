@@ -1718,7 +1718,7 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
           await stubDeadLetters(page);
           await stubGet(page, /\/dead-letters\/rules\/preview$/, PREVIEW);
           await typeRule(page, '{origin}.failed');
-          await page.getByText('Matches 22 topics:').waitFor();
+          await page.getByText('Matches 22 topics. The first 20, by name:').waitFor();
         },
       },
       {
@@ -1733,6 +1733,7 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
       {
         id: 'rule-invalid-pattern',
         act: async (page) => {
+          await openSection(page, 'Naming rules');
           await page.getByRole('form', { name: 'Add a naming rule' }).getByLabel('Pattern').fill('orders.failed');
           await page.keyboard.press('Tab');
           await page.waitForTimeout(300);
