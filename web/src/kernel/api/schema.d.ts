@@ -10266,7 +10266,7 @@ export interface components {
         };
         AttentionItem: {
             /** @enum {string} */
-            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "APPROVAL";
+            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "STALLED_SUBSCRIPTIONS" | "APPROVAL";
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
             /** Format: uuid */
@@ -10324,6 +10324,13 @@ export interface components {
              * @description Null without alert:read on the cluster.
              */
             firingAlerts?: number | null;
+            /**
+             * Format: int32
+             * @description Stalled subscriptions the caller may read. Null when consumer health is off or the cluster's figures could not be read.
+             */
+            stalledSubscriptions?: number | null;
+            /** @description True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy. */
+            needsAttention: boolean;
         };
         DeadLetters: {
             /** @enum {string} */
@@ -10373,6 +10380,11 @@ export interface components {
             unknown: number;
             /** Format: int32 */
             unreachable: number;
+            /**
+             * Format: int32
+             * @description Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok.
+             */
+            needsAttention: number;
         };
         Measure: {
             /** Format: int64 */

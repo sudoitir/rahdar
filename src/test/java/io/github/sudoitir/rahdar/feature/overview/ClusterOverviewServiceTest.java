@@ -156,7 +156,9 @@ class ClusterOverviewServiceTest {
                 3,
                 new Rate(RateState.OK, null, 3600, 120, List.of(new Rate0().p(1.5), new Rate0().p(2.5))),
                 new DeadLetters(DeadLetterState.OK, 0L, null),
-                firing);
+                firing,
+                null,
+                false);
         return new ClusterFigures(row, List.of(), 0, NOW, inFlight, true, true, true, true);
     }
 
@@ -604,7 +606,9 @@ class ClusterOverviewServiceTest {
                 r.subscriptions(),
                 r.rate(),
                 r.deadLetters(),
-                null);
+                null,
+                null,
+                false);
         when(estate.cluster(id))
                 .thenReturn(new ClusterFigures(noAlerts, List.of(), 0, NOW, true, true, true, true, true));
 

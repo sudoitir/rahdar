@@ -53471,7 +53471,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "APPROVAL" ]
+            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "STALLED_SUBSCRIPTIONS", "APPROVAL" ]
           },
           "severity" : {
             "type" : "string",
@@ -53580,9 +53580,18 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "Null without alert:read on the cluster."
+          },
+          "stalledSubscriptions" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Stalled subscriptions the caller may read. Null when consumer health is off or the cluster's figures could not be read."
+          },
+          "needsAttention" : {
+            "type" : "boolean",
+            "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy."
           }
         },
-        "required" : [ "backlog", "deadLetters", "freshness", "health", "healthNotes", "healthNotesTruncated", "id", "inFlight", "name", "nodes", "rate", "reachability", "subscriptions" ]
+        "required" : [ "backlog", "deadLetters", "freshness", "health", "healthNotes", "healthNotesTruncated", "id", "inFlight", "name", "needsAttention", "nodes", "rate", "reachability", "subscriptions" ]
       },
       "DeadLetters" : {
         "type" : "object",
@@ -53677,9 +53686,14 @@
           "unreachable" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "needsAttention" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok."
           }
         },
-        "required" : [ "critical", "degraded", "ok", "unknown", "unreachable" ]
+        "required" : [ "critical", "degraded", "needsAttention", "ok", "unknown", "unreachable" ]
       },
       "Measure" : {
         "type" : "object",
