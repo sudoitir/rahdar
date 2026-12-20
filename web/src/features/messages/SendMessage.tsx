@@ -1,9 +1,11 @@
-import { ActionIcon, Button, Fieldset, Group, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Fieldset, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { randomId } from '@mantine/hooks';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPlus, IconSend, IconTrash } from '@tabler/icons-react';
 
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify } from '../../ui/notify.ts';
 import { Notice } from '../../ui/Notice.tsx';
@@ -188,14 +190,14 @@ export function SendMessage({
               </div>
             </Stack>
           </Fieldset>
-          <Group justify="flex-end">
-            <Button variant="default" size="xs" onClick={onClose}>
+          <DialogActions>
+            <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" size="xs" loading={send.isPending}>
-              Send
+            <Button type="submit" leftSection={<IconSend size={ICON.md} aria-hidden />} loading={send.isPending}>
+              Send message
             </Button>
-          </Group>
+          </DialogActions>
         </Stack>
       </form>
     </Modal>

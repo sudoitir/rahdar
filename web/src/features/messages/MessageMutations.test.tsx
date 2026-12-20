@@ -481,7 +481,7 @@ describe('SendMessage', () => {
     open();
 
     await user.click(screen.getByRole('button', { name: 'Add property' }));
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     const key = screen.getByLabelText('Key');
     expect(key).toBeInvalid();
@@ -499,7 +499,7 @@ describe('SendMessage', () => {
     const [first, second] = screen.getAllByLabelText('Key');
     await user.type(first, 'region');
     await user.type(second, 'region');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(screen.getByText('Another property is already named "region".')).toBeInTheDocument();
     expect(second).toHaveFocus();
@@ -520,7 +520,7 @@ describe('SendMessage', () => {
     await user.click(screen.getByRole('button', { name: 'Add property' }));
     await user.type(screen.getByLabelText('Key'), ' region ');
     await user.type(screen.getByLabelText('Value'), 'eu');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('Sent a message to subscription "ORDERS"')).toBeInTheDocument();
     expect(posts).toEqual([{ kind: 'TEXT', durable: true, body: 'hello', headers: {}, properties: { region: 'eu' } }]);
@@ -539,7 +539,7 @@ describe('SendMessage', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Bytes (base64)' }));
     await user.type(screen.getByLabelText(/^Content/), 'CQgH');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('Sent a message to subscription "ORDERS"')).toBeInTheDocument();
     expect(posts).toEqual([{ kind: 'BYTES', durable: true, body: 'CQgH', headers: {}, properties: {} }]);
@@ -558,7 +558,7 @@ describe('SendMessage', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Bytes (base64)' }));
     await user.type(screen.getByLabelText(/^Content/), 'not base64!');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(screen.getByLabelText(/^Content/)).toBeInvalid();
     expect(screen.getByText('Enter the body as base64, or switch the body to text.')).toBeInTheDocument();
@@ -582,7 +582,7 @@ describe('SendMessage', () => {
     open();
 
     await user.type(screen.getByLabelText(/^Content/), 'hello');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Not confirmed: sending a message to subscription "ORDERS"');
@@ -601,7 +601,7 @@ describe('SendMessage', () => {
     open();
 
     await user.type(screen.getByLabelText(/^Content/), 'hello');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not send a message to subscription "ORDERS"');
@@ -627,7 +627,7 @@ describe('SendMessage', () => {
 
     await user.type(screen.getByLabelText(/^Content/), 'hello');
     await user.type(screen.getByLabelText('Routing key'), ' invoices.eu ');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('No queue received the message')).toBeInTheDocument();
     expect(screen.getByText(/orders has no binding that matches routing key "invoices.eu"/)).toBeInTheDocument();

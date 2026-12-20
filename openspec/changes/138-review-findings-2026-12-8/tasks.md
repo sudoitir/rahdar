@@ -116,7 +116,7 @@ anything outside Rahdar.
 - [x] 3.12 R23: `KafkaAclNotice`, ACLs, Replication and Partitions permission states, "Not readable" cells. Check:
   `npx vitest run src/features/kafka/AclsView.test.tsx`, `src/features/kafka/ReplicationView.test.tsx`,
   `src/features/kafka/PartitionsView.test.tsx`.
-- [ ] 3.13 R25: `SendMessage` footer. Check: `npx vitest run src/features/messages/SendMessage.test.tsx` (button
+- [x] 3.13 R25: `SendMessage` footer. Check: `npx vitest run src/features/messages/SendMessage.test.tsx` (button
   "Send message" by role; create the test if absent).
 - [ ] 3.14 R26: the group toolbar row, helper line, selection bar. Check: `npx vitest run
   src/features/messages/MessagesView.test.tsx`, then the capture in 5.2.
