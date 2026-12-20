@@ -8,13 +8,13 @@ import io.github.sudoitir.rahdar.feature.sql.SavedQueryService;
 import io.github.sudoitir.rahdar.feature.sql.SearchCursors;
 import io.github.sudoitir.rahdar.feature.sql.SqlSearchService;
 import io.github.sudoitir.rahdar.feature.sql.SqlSyntaxException;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CatalogueView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FieldsRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.FieldsView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlanRequest;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlanView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryAcceptedView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryRequest;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SearchCatalogueView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SearchPlanView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyView;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
@@ -88,7 +88,7 @@ public class SqlController {
 
     /** Parse, validate and cost a search without running it. Answers 200 for an invalid text too. */
     @PostMapping("/plan")
-    public PlanView plan(@RequestBody PlanRequest request) {
+    public SearchPlanView plan(@RequestBody PlanRequest request) {
         return switch (search.plan(request.query())) {
             case SqlSearchService.Planned.Valid valid -> mapper.toPlanView(valid.plan());
             case SqlSearchService.Planned.Invalid invalid -> mapper.toPlanView(invalid);
@@ -187,7 +187,7 @@ public class SqlController {
 
     /** What the dialect offers, for completion and help. */
     @GetMapping("/catalogue")
-    public CatalogueView catalogue() {
+    public SearchCatalogueView catalogue() {
         return SqlCatalogueViews.CATALOGUE;
     }
 

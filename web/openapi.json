@@ -7136,7 +7136,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PlanView"
+                  "$ref" : "#/components/schemas/SearchPlanView"
                 }
               }
             }
@@ -26960,7 +26960,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CatalogueView"
+                  "$ref" : "#/components/schemas/SearchCatalogueView"
                 }
               }
             }
@@ -42870,65 +42870,6 @@
           }
         }
       },
-      "PlanView" : {
-        "type" : "object",
-        "description" : "What a search across clusters will do, worked out without contacting a broker.",
-        "properties" : {
-          "queryHash" : {
-            "type" : "string",
-            "description" : "SHA-256 of the query text in hex; the client drops an answer for stale text."
-          },
-          "statement" : {
-            "type" : "string",
-            "description" : "MESSAGES or COUNT."
-          },
-          "verdict" : {
-            "type" : "string",
-            "description" : "OK, OVER_BUDGET or INVALID."
-          },
-          "marks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/MarkView"
-            }
-          },
-          "scope" : {
-            "$ref" : "#/components/schemas/ScopeView"
-          },
-          "time" : {
-            "$ref" : "#/components/schemas/TimeView"
-          },
-          "clusters" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ClusterPlanView"
-            }
-          },
-          "estimate" : {
-            "$ref" : "#/components/schemas/TotalEstimateView"
-          },
-          "budget" : {
-            "$ref" : "#/components/schemas/BudgetView"
-          },
-          "fixes" : {
-            "type" : "array",
-            "description" : "Non-empty when the verdict is OVER_BUDGET.",
-            "items" : {
-              "$ref" : "#/components/schemas/FixView"
-            }
-          },
-          "tail" : {
-            "$ref" : "#/components/schemas/TailPlanView"
-          },
-          "clauses" : {
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/ClausesView"
-            }, {
-              "type" : "null"
-            } ]
-          }
-        }
-      },
       "PlannedTargetView" : {
         "type" : "object",
         "description" : "One queue or log of a cluster.",
@@ -42969,7 +42910,7 @@
             "type" : "string"
           },
           "plan" : {
-            "$ref" : "#/components/schemas/PlanView"
+            "$ref" : "#/components/schemas/SearchPlanView"
           }
         }
       },
@@ -43043,27 +42984,66 @@
         },
         "required" : [ "hiddenNamed", "leftOut" ]
       },
-      "TailPlanView" : {
+      "SearchPlanView" : {
         "type" : "object",
-        "description" : "Whether the search may be followed live.",
+        "description" : "What a search across clusters will do, worked out without contacting a broker.",
         "properties" : {
-          "allowed" : {
-            "type" : "boolean"
+          "queryHash" : {
+            "type" : "string",
+            "description" : "SHA-256 of the query text in hex; the client drops an answer for stale text."
           },
-          "reason" : {
-            "type" : [ "string", "null" ]
+          "statement" : {
+            "type" : "string",
+            "description" : "MESSAGES or COUNT."
           },
-          "fix" : {
-            "anyOf" : [ {
+          "verdict" : {
+            "type" : "string",
+            "description" : "OK, OVER_BUDGET or INVALID."
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkView"
+            }
+          },
+          "scope" : {
+            "$ref" : "#/components/schemas/ScopeView"
+          },
+          "time" : {
+            "$ref" : "#/components/schemas/SearchTimeView"
+          },
+          "clusters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClusterPlanView"
+            }
+          },
+          "estimate" : {
+            "$ref" : "#/components/schemas/TotalEstimateView"
+          },
+          "budget" : {
+            "$ref" : "#/components/schemas/BudgetView"
+          },
+          "fixes" : {
+            "type" : "array",
+            "description" : "Non-empty when the verdict is OVER_BUDGET.",
+            "items" : {
               "$ref" : "#/components/schemas/FixView"
+            }
+          },
+          "tail" : {
+            "$ref" : "#/components/schemas/TailPlanView"
+          },
+          "clauses" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ClausesView"
             }, {
               "type" : "null"
             } ]
           }
-        },
-        "required" : [ "allowed" ]
+        }
       },
-      "TimeView" : {
+      "SearchTimeView" : {
         "type" : "object",
         "description" : "How the query bounds time.",
         "properties" : {
@@ -43089,6 +43069,26 @@
             "description" : "How far back a relative window reaches, as an ISO-8601 duration."
           }
         }
+      },
+      "TailPlanView" : {
+        "type" : "object",
+        "description" : "Whether the search may be followed live.",
+        "properties" : {
+          "allowed" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "fix" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FixView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "allowed" ]
       },
       "TotalEstimateView" : {
         "type" : "object",
@@ -50086,6 +50086,16 @@
         },
         "required" : [ "latestExpiry", "maxLifetime", "rotationOverlap" ]
       },
+      "TimeView" : {
+        "type" : "object",
+        "properties" : {
+          "nowMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "nowMs" ]
+      },
       "PagedViewTeamSummary" : {
         "type" : "object",
         "properties" : {
@@ -51694,7 +51704,24 @@
           }
         }
       },
-      "CatalogueView" : {
+      "ExampleView" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "systems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "SearchCatalogueView" : {
         "type" : "object",
         "description" : "What the dialect offers, for completion and help.",
         "properties" : {
@@ -51726,23 +51753,6 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ExampleView"
-            }
-          }
-        }
-      },
-      "ExampleView" : {
-        "type" : "object",
-        "properties" : {
-          "title" : {
-            "type" : "string"
-          },
-          "query" : {
-            "type" : "string"
-          },
-          "systems" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
             }
           }
         }

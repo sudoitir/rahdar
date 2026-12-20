@@ -44,7 +44,7 @@ export type SearchClusterPlan = With<
   }
 >;
 export type SearchPlan = With<
-  Settled<Schemas['PlanView']>,
+  Settled<Schemas['SearchPlanView']>,
   {
     statement: 'MESSAGES' | 'COUNT';
     verdict: 'OK' | 'OVER_BUDGET' | 'INVALID';
@@ -53,7 +53,7 @@ export type SearchPlan = With<
       Settled<Schemas['ScopeView']>,
       { kind: 'ALL' | 'LIST' | 'CUSTOM'; searched: SearchClusterRef[]; notReadable: SearchClusterRef[] }
     >;
-    time: With<Settled<Schemas['TimeView']>, { kind: 'NONE' | 'RELATIVE' | 'ABSOLUTE' | 'CUSTOM' }>;
+    time: With<Settled<Schemas['SearchTimeView']>, { kind: 'NONE' | 'RELATIVE' | 'ABSOLUTE' | 'CUSTOM' }>;
     clusters: SearchClusterPlan[];
   }
 >;
@@ -93,7 +93,7 @@ export type SearchDoneEvent = With<
   { status: 'COMPLETE' | 'PARTIAL' | 'STOPPED'; bound: 'SCAN_CAP' | 'ROW_CAP' | 'TIMEOUT' | 'USER' | 'LIFETIME' | null }
 >;
 export type SearchCatalogue = With<
-  Settled<Schemas['CatalogueView']>,
+  Settled<Schemas['SearchCatalogueView']>,
   {
     columns: With<Settled<Schemas['CatalogueColumnView']>, { systems: SearchSystem[] }>[];
     wildcards: With<Settled<Schemas['WildcardView']>, { system: SearchSystem }>[];

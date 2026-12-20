@@ -6149,25 +6149,6 @@ export interface components {
             code?: string;
             message?: string;
         };
-        /** @description What a search across clusters will do, worked out without contacting a broker. */
-        PlanView: {
-            /** @description SHA-256 of the query text in hex; the client drops an answer for stale text. */
-            queryHash?: string;
-            /** @description MESSAGES or COUNT. */
-            statement?: string;
-            /** @description OK, OVER_BUDGET or INVALID. */
-            verdict?: string;
-            marks?: components["schemas"]["MarkView"][];
-            scope?: components["schemas"]["ScopeView"];
-            time?: components["schemas"]["TimeView"];
-            clusters?: components["schemas"]["ClusterPlanView"][];
-            estimate?: components["schemas"]["TotalEstimateView"];
-            budget?: components["schemas"]["BudgetView"];
-            /** @description Non-empty when the verdict is OVER_BUDGET. */
-            fixes?: components["schemas"]["FixView"][];
-            tail?: components["schemas"]["TailPlanView"];
-            clauses?: components["schemas"]["ClausesView"] | null;
-        };
         /** @description One queue or log of a cluster. */
         PlannedTargetView: {
             subscription?: string;
@@ -6186,7 +6167,7 @@ export interface components {
              */
             ticket?: string;
             expiresAt?: string;
-            plan?: components["schemas"]["PlanView"];
+            plan?: components["schemas"]["SearchPlanView"];
         };
         /** @description A range of the query text: UTF-16 offsets, half-open. */
         RangeView: {
@@ -6220,14 +6201,27 @@ export interface components {
              */
             hiddenNamed: number;
         };
-        /** @description Whether the search may be followed live. */
-        TailPlanView: {
-            allowed: boolean;
-            reason?: string | null;
-            fix?: components["schemas"]["FixView"] | null;
+        /** @description What a search across clusters will do, worked out without contacting a broker. */
+        SearchPlanView: {
+            /** @description SHA-256 of the query text in hex; the client drops an answer for stale text. */
+            queryHash?: string;
+            /** @description MESSAGES or COUNT. */
+            statement?: string;
+            /** @description OK, OVER_BUDGET or INVALID. */
+            verdict?: string;
+            marks?: components["schemas"]["MarkView"][];
+            scope?: components["schemas"]["ScopeView"];
+            time?: components["schemas"]["SearchTimeView"];
+            clusters?: components["schemas"]["ClusterPlanView"][];
+            estimate?: components["schemas"]["TotalEstimateView"];
+            budget?: components["schemas"]["BudgetView"];
+            /** @description Non-empty when the verdict is OVER_BUDGET. */
+            fixes?: components["schemas"]["FixView"][];
+            tail?: components["schemas"]["TailPlanView"];
+            clauses?: components["schemas"]["ClausesView"] | null;
         };
         /** @description How the query bounds time. */
-        TimeView: {
+        SearchTimeView: {
             /** @description NONE, RELATIVE, ABSOLUTE or CUSTOM. */
             kind?: string;
             clause?: components["schemas"]["RangeView"] | null;
@@ -6235,6 +6229,12 @@ export interface components {
             to?: string | null;
             /** @description How far back a relative window reaches, as an ISO-8601 duration. */
             relative?: string | null;
+        };
+        /** @description Whether the search may be followed live. */
+        TailPlanView: {
+            allowed: boolean;
+            reason?: string | null;
+            fix?: components["schemas"]["FixView"] | null;
         };
         /** @description An estimate over every cluster of the search. */
         TotalEstimateView: {
@@ -9068,6 +9068,10 @@ export interface components {
             /** @description ISO-8601 duration */
             rotationOverlap: string;
         };
+        TimeView: {
+            /** Format: int64 */
+            nowMs: number;
+        };
         PagedViewTeamSummary: {
             data: components["schemas"]["TeamSummary"][];
             /** Format: int32 */
@@ -9777,18 +9781,18 @@ export interface components {
             signature?: string;
             description?: string;
         };
+        ExampleView: {
+            title?: string;
+            query?: string;
+            systems?: string[];
+        };
         /** @description What the dialect offers, for completion and help. */
-        CatalogueView: {
+        SearchCatalogueView: {
             columns?: components["schemas"]["CatalogueColumnView"][];
             functions?: components["schemas"]["CatalogueFunctionView"][];
             keywords?: string[];
             wildcards?: components["schemas"]["WildcardView"][];
             examples?: components["schemas"]["ExampleView"][];
-        };
-        ExampleView: {
-            title?: string;
-            query?: string;
-            systems?: string[];
         };
         WildcardView: {
             system?: string;
@@ -17424,7 +17428,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PlanView"];
+                    "*/*": components["schemas"]["SearchPlanView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -29124,7 +29128,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CatalogueView"];
+                    "*/*": components["schemas"]["SearchCatalogueView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

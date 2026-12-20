@@ -5,8 +5,8 @@ import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
 import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Evaluation;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CatalogueColumnView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CatalogueFunctionView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.CatalogueView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ExampleView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SearchCatalogueView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.WildcardView;
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +39,7 @@ final class SqlCatalogueViews {
             "DESC",
             "LIMIT");
 
-    static final CatalogueView CATALOGUE = new CatalogueView(
+    static final SearchCatalogueView CATALOGUE = new SearchCatalogueView(
             columns(),
             List.of(
                     new CatalogueFunctionView("now", "now()", "The current time; subtract an interval for a window."),

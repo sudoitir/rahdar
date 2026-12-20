@@ -58,7 +58,7 @@ public final class SqlViews {
             UUID ticket,
 
             String expiresAt,
-            PlanView plan) {}
+            SearchPlanView plan) {}
 
     @Schema(description = "Something true about a plan or result that changes how it should be read.")
     public record NoticeView(String code, String message) {}
@@ -462,7 +462,7 @@ public final class SqlViews {
             int hiddenNamed) {}
 
     @Schema(description = "How the query bounds time.")
-    public record TimeView(
+    public record SearchTimeView(
             @Schema(description = "NONE, RELATIVE, ABSOLUTE or CUSTOM.")
             String kind,
 
@@ -524,7 +524,7 @@ public final class SqlViews {
             @Schema(nullable = true) RangeView limit) {}
 
     @Schema(description = "What a search across clusters will do, worked out without contacting a broker.")
-    public record PlanView(
+    public record SearchPlanView(
             @Schema(description = "SHA-256 of the query text in hex; the client drops an answer for stale text.")
             String queryHash,
 
@@ -535,7 +535,7 @@ public final class SqlViews {
 
             List<MarkView> marks,
             ScopeView scope,
-            TimeView time,
+            SearchTimeView time,
             List<ClusterPlanView> clusters,
             TotalEstimateView estimate,
             BudgetView budget,
@@ -549,7 +549,7 @@ public final class SqlViews {
     // ---- the catalogue and completion ----------------------------------------
 
     @Schema(description = "What the dialect offers, for completion and help.")
-    public record CatalogueView(
+    public record SearchCatalogueView(
             List<CatalogueColumnView> columns,
             List<CatalogueFunctionView> functions,
             List<String> keywords,

@@ -26,7 +26,6 @@ import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.HistogramView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.KafkaExtView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.MarkView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.NoticeView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlanView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.PlannedTargetView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ProgressView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RabbitMqExtView;
@@ -35,9 +34,10 @@ import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RefusalView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RowExtView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.RowView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.ScopeView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SearchPlanView;
+import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SearchTimeView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.SeriesView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TailPlanView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TimeView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.TotalEstimateView;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts.Of;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews;
@@ -243,14 +243,14 @@ public class SqlViewMapper {
     }
 
     /** The plan of a text that does not parse: nothing but the findings. */
-    public PlanView toPlanView(SqlSearchService.Planned.Invalid invalid) {
-        return new PlanView(
+    public SearchPlanView toPlanView(SqlSearchService.Planned.Invalid invalid) {
+        return new SearchPlanView(
                 sha256(invalid.text()),
                 "MESSAGES",
                 EstatePlan.Verdict.INVALID.name(),
                 invalid.marks().stream().map(this::toView).toList(),
                 new ScopeView("ALL", null, List.of(), List.of(), 0, 0),
-                new TimeView("NONE", null, null, null, null),
+                new SearchTimeView("NONE", null, null, null, null),
                 List.of(),
                 new TotalEstimateView(null, "The search does not parse.", 0, 0),
                 new BudgetView(0, 0, 0, 0, 0, 0),
@@ -261,11 +261,11 @@ public class SqlViewMapper {
 
     // ---- the plan across clusters --------------------------------------------
 
-    public PlanView toPlanView(EstatePlan plan) {
+    public SearchPlanView toPlanView(EstatePlan plan) {
         long clusters = plan.clusters().size();
         long targets =
                 plan.clusters().stream().mapToInt(c -> c.targets().size()).sum();
-        return new PlanView(
+        return new SearchPlanView(
                 sha256(plan.ast().text()),
                 plan.ast().statement().name(),
                 plan.verdict().name(),
@@ -277,7 +277,7 @@ public class SqlViewMapper {
                         plan.scope().notReadable().stream().map(this::toRef).toList(),
                         plan.scope().leftOut(),
                         plan.scope().hiddenNamed()),
-                new TimeView(
+                new SearchTimeView(
                         plan.time().kind().name(),
                         range(plan.time().clause()),
                         plan.time().from() == null ? null : plan.time().from().toString(),
