@@ -385,7 +385,9 @@ describe('LogCopyDialog preview and confirmation', () => {
     await user.click(within(d).getByRole('checkbox', { name: warning }));
     expect(hold).toBeEnabled();
     await holdButton(hold);
-    await waitFor(() => expect(executes).toEqual([{ planHash: 'hash-1', override: false, acknowledged: ['name-resolved-records'] }]));
+    await waitFor(() =>
+      expect(executes).toEqual([{ planHash: 'hash-1', override: false, acknowledged: ['name-resolved-records'] }]),
+    );
   });
 
   it('does not call a cluster another cluster while the cluster list is still loading', async () => {
