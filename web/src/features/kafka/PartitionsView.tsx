@@ -8,18 +8,18 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
-import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
-import { isAuthorizationReason, unansweredOf, usePartitions } from './placement.ts';
+import { LogDirNotice } from './LogDirNotice.tsx';
+import { partitionColumns } from './partitionColumns.tsx';
+import { unansweredOf, usePartitions } from './placement.ts';
 
 /**
  * One topic's partitions. Replicas stay in the cluster's order, bytes are the bytes on that broker,
- * and a log-directory miss is named once above the table.
+ * and why sizes and lag are missing is said once above the table.
  */
 export function PartitionsView() {
   const { clusterId, topic } = useParams({ strict: false }) as { clusterId: string; topic: string };
@@ -67,8 +67,7 @@ export function PartitionsView() {
       </Page>
     );
   }
-  const misses = logDirMisses(rows);
-  // Not every broker answered: an empty list then is an absence of answers, not a topic without partitions.
+  // Some brokers may not have answered: an empty list then is an absence of answers, not a topic without partitions.
   const unanswered = unansweredOf(partitions.data.pages);
   return (
     <Page fill>
@@ -81,33 +80,7 @@ export function PartitionsView() {
         }
         description="Where each partition's replicas sit, in the cluster's order, and how far each one is behind."
       />
-      {unanswered ? (
-        isAuthorizationReason(unanswered) ? (
-          <KafkaAclNotice
-            clusterId={clusterId}
-            what={`read every partition of ${topic}`}
-            needs="Describe on the topic"
-            resource={`topic ${topic}`}
-            detail={unanswered}
-          />
-        ) : (
-          <Notice tone="warning" title="Not every broker answered">
-            {unanswered} Partitions on brokers that did not answer are not listed.
-          </Notice>
-        )
-      ) : null}
-      {misses.map((miss) =>
-        isLogDirRefusal(miss) ? (
-          <KafkaAclNotice
-            key={miss}
-            clusterId={clusterId}
-            what="describe log directories, so replica sizes and lag are not shown"
-            needs="Describe on the cluster resource"
-          />
-        ) : (
-          <Notice key={miss} tone="warning" title={miss} />
-        ),
-      )}
+      <LogDirNotice clusterId={clusterId} pages={partitions.data.pages} rows={rows} />
       <DataTable
         label={`Partitions of ${topic}`}
         storageKey="kafka.partitions"

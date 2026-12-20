@@ -113,6 +113,38 @@ describe('replication', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
+  it('still says every partition is in sync when only the log directories were not answered', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/replication', () =>
+        HttpResponse.json({ items: [], next: null, unanswered: 'broker 3: timed out' }),
+      ),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    );
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    expect(await screen.findByText(IN_SYNC)).toBeInTheDocument();
+    expect(screen.queryByText(/not listed|not read in full/)).not.toBeInTheDocument();
+  });
+
+  it('shows one sizes-and-lag note above the table when a broker did not answer', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/replication', () =>
+        HttpResponse.json({
+          items: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          next: null,
+          unanswered: 'broker 3: timed out',
+        }),
+      ),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    );
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    await screen.findByRole('grid', { name: 'Partitions out of sync' });
+    expect(screen.getAllByText('Sizes and lag are not shown: broker 3: timed out')).toHaveLength(1);
+  });
+
   it('says when a topic filter matches nothing, which is not the in-sync sentence', async () => {
     serve([]);
     renderAppAt('/clusters/k1/kafka/replication?topic=missing');

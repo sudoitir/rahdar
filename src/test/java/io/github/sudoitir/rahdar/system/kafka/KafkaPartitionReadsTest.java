@@ -186,7 +186,7 @@ class KafkaPartitionReadsTest {
     }
 
     @Test
-    void anEmptyReplicationListSaysWhyWhenTheLogDirectoriesWereRefused() {
+    void aReplicationListSaysWhySizesAreMissingWhenTheLogDirectoriesWereRefused() {
         Resource healthy = partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null);
         when(resources.read(any(ResourceQuery.class)))
                 .thenThrow(clusterRefused())
@@ -199,7 +199,7 @@ class KafkaPartitionReadsTest {
     }
 
     @Test
-    void anEmptyReplicationListSaysWhyWhenABrokerDidNotAnswer() {
+    void aReplicationListSaysWhySizesAreMissingWhenABrokerDidNotAnswer() {
         listing(partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), "broker 3: timed out"));
 
         PartitionPage page = reads.replication(CLUSTER, null, null, null);
@@ -209,7 +209,7 @@ class KafkaPartitionReadsTest {
     }
 
     @Test
-    void aReplicationListSaysNothingWasMissedWhenEveryBrokerAnswered() {
+    void aReplicationListSaysNothingIsMissingWhenEveryBrokerAnswered() {
         listing(partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null));
 
         assertThat(reads.replication(CLUSTER, null, null, null).unanswered()).isNull();

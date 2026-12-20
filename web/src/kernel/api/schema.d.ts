@@ -11861,7 +11861,7 @@ export interface components {
             items: components["schemas"]["PartitionRow"][];
             /** @description The cursor of the next page; absent on the last. */
             next?: string | null;
-            /** @description Why the list may be incomplete: the log-directory read was refused or a broker did not answer. Absent when every broker answered, so an empty list then means every partition is in sync. */
+            /** @description Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered. */
             unanswered?: string | null;
         };
         PartitionRow: {

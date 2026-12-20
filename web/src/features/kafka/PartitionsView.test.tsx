@@ -61,8 +61,26 @@ describe("a topic's partitions", () => {
     renderAppAt('/clusters/k1/kafka/topics/orders');
 
     const grid = await screen.findByRole('grid', { name: 'Partitions of orders' });
-    expect(screen.getAllByText(miss)).toHaveLength(1);
+    expect(screen.getAllByText(`Sizes and lag are not shown: ${miss}`)).toHaveLength(1);
     expect(within(grid).queryByText(miss)).not.toBeInTheDocument();
+  });
+
+  it('says once that sizes and lag are not shown when the page names why, and never that partitions are missing', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () =>
+        HttpResponse.json({
+          items: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          next: null,
+          unanswered: 'broker 3: timed out',
+        }),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/topics/orders');
+
+    await screen.findByRole('grid', { name: 'Partitions of orders' });
+    expect(screen.getAllByText('Sizes and lag are not shown: broker 3: timed out')).toHaveLength(1);
+    expect(screen.queryByText(/not listed|Not every broker answered/)).not.toBeInTheDocument();
   });
 
   it('says Kafka refused the account, with the command that grants it, and marks the sizes not readable', async () => {

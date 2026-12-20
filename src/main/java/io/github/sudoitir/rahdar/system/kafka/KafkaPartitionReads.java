@@ -150,8 +150,8 @@ public class KafkaPartitionReads {
     }
 
     /**
-     * Why a page may be missing something: the refusal, or what the brokers that did not answer said. Null when every
-     * broker answered, the only case in which an empty list means nothing is wrong.
+     * Why sizes and lag are missing: the log-directory refusal, or what the brokers that did not answer said. Every
+     * partition is still listed either way. Null when every broker's log directories answered.
      */
     private static String unanswered(boolean refused, Stream<Resource> read) {
         if (refused) {

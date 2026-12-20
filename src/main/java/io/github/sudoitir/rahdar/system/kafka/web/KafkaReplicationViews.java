@@ -92,9 +92,9 @@ public final class KafkaReplicationViews {
 
             @Schema(
                     nullable = true,
-                    description = "Why the list may be incomplete: the log-directory read was refused or a broker did"
-                            + " not answer. Absent when every broker answered, so an empty list then means every"
-                            + " partition is in sync.")
+                    description = "Why sizes and lag are missing: the log directories were refused or a broker did not"
+                            + " answer them. Every partition is still listed. Absent when every broker's log"
+                            + " directories answered.")
             String unanswered) {}
 
     @Schema(name = "KafkaReplicaSuggestion")
