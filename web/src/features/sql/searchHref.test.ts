@@ -9,7 +9,13 @@ describe('searchHref', () => {
   it('opens /search with the destination and the cluster written in the query', () => {
     const href = searchHref('prod-eu', 'orders');
     expect(href.startsWith('/search#q=')).toBe(true);
-    expect(queryOf(href)).toBe("SELECT * FROM orders WHERE cluster = 'prod-eu'");
+    expect(queryOf(href)).toBe(`SELECT * FROM "orders" WHERE cluster = 'prod-eu'`);
+  });
+
+  it('double-quotes a name that is also an SQL keyword', () => {
+    for (const name of ['order', 'limit', 'select', 'from', 'where']) {
+      expect(queryOf(searchHref('prod-eu', name))).toBe(`SELECT * FROM "${name}" WHERE cluster = 'prod-eu'`);
+    }
   });
 
   it('quotes a name that is not a bare identifier, and doubles a quote in a cluster name', () => {

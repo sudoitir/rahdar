@@ -1,5 +1,8 @@
-import { quoteIdentifier, quoteLiteral } from './queryEdits.ts';
+import { quoteLiteral } from './queryEdits.ts';
 import { formatSearchFragment } from './searchFragment.ts';
+
+/** Always double-quoted, so a queue named `order`, `limit` or `select` is still read as a name. */
+const quoteSubscription = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /**
  * Where "Search messages" on a queue, topic or stream leads (ADR-0273): the search page with the query for that
@@ -7,7 +10,7 @@ import { formatSearchFragment } from './searchFragment.ts';
  * to the server and nothing runs until the operator presses Run.
  */
 export function searchLocation(cluster: string, subscription: string): { to: '/search'; hash: string } {
-  const query = `SELECT * FROM ${quoteIdentifier(subscription, [subscription])} WHERE cluster = ${quoteLiteral(cluster)}`;
+  const query = `SELECT * FROM ${quoteSubscription(subscription)} WHERE cluster = ${quoteLiteral(cluster)}`;
   return { to: '/search', hash: formatSearchFragment({ q: query }) };
 }
 
