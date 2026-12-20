@@ -235,9 +235,22 @@ class ActiveMqRegistrarTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("nodes[0].storeGroup: No other node shares this store. Choose a node to share with, or"
                         + " give this node its own store.");
-        assertThatThrownBy(() -> registrar.check(connection(node("a", 61616, "x y"), node("b", 61616, "x y"))))
+        assertThatThrownBy(() -> registrar.check(connection(node("a", 61616, "x\ty"), node("b", 61616, "x\ty"))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("nodes[0].storeGroup: Use letters, digits, '.', '-' or '_'.");
+                .hasMessage("nodes[0].storeGroup: Use at most 255 characters, with no control characters.");
+    }
+
+    @Test
+    void aStoreGroupMayBeLabelledByAnyNodeName() {
+        // The form and an edit label a group by its first node's name, spaces and all.
+        answer(Map.of(
+                "a1", described("a1", Serving.ACTIVE),
+                "a2", described("a2", Serving.STANDBY),
+                "b", described("b", Serving.ACTIVE)));
+        Checked checked = registrar.check(
+                connection(node("a1", 61616, "Broker A"), node("a2", 61616, "Broker A"), node("b", 61616)));
+
+        assertThat(checked.view().failure()).isNull();
     }
 
     @Test

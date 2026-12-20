@@ -84,7 +84,11 @@ class ActiveMqRegistrar implements ClusterRegistrar {
     private static final String OK = "OK";
     private static final String UNREACHABLE = "UNREACHABLE";
     private static final String BROKER = "BROKER";
-    private static final Pattern STORE_GROUP = Pattern.compile("[A-Za-z0-9._-]{1,64}");
+    /**
+     * A store group's label only says which nodes share a store; the form and an edit label a group by the name of
+     * its first node, so any node name is a valid label.
+     */
+    private static final Pattern STORE_GROUP = Pattern.compile("[^\\p{Cntrl}]{1,255}");
 
     private final BrokerGateway gateway;
     private final BrokerDrivers drivers;
@@ -501,7 +505,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
             }
             if (!STORE_GROUP.matcher(group.strip()).matches()) {
                 throw new IllegalArgumentException(
-                        "nodes[" + i + "].storeGroup: Use letters, digits, '.', '-' or '_'.");
+                        "nodes[" + i + "].storeGroup: Use at most 255 characters, with no control characters.");
             }
             held.merge(group.strip(), 1, Integer::sum);
         }

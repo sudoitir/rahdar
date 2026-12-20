@@ -6567,7 +6567,7 @@ export interface components {
             openwireUrl: string;
             /** @description http(s)://host:port/api/jolokia; every node is asked who is live. */
             jolokiaUrl: string;
-            /** @description Nodes with the same non-blank value share one message store (a shared-store pair); absent, null or blank means the node has its own store. 1 to 64 characters of letters, digits, '.', '-' or '_'. */
+            /** @description Nodes with the same non-blank value share one message store (a shared-store pair); absent, null or blank means the node has its own store. A label of up to 255 characters with no control characters; the console uses the name of the group's first node. */
             storeGroup?: string | null;
         };
         ArtemisConnection: {
