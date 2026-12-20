@@ -38,7 +38,7 @@ image: /blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-
 
 同样的思路也决定了页面能做什么。[Dashboard](/zh/guide/dashboard) 读的是抓取已经存下的数据，打开它不会向任何 broker 发请求。SQL Console 是只读的，并且限定了它会碰到的范围：
 
-![SQL Console 对 ORDERS.* 运行查询：提示由 broker 过滤，Rahdar 最多检查 200 条消息，并列出每个节点的应答数和检查数](/blog/2026-12-lessons-building-a-broker-neutral-console/sql-light.webp)
+![SQL Console 对 ORDERS.* 运行查询：提示由 broker 过滤，Rahdar 最多检查 200 条消息，并列出每个节点的应答数和检查数](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
 
 查询下方的提示写着“Broker-filtered: Rahdar examines at most 200 messages from 2 subscriptions”，每个节点还会报告它应答了多少条、检查了多少条。成本在付出之前就已经说清楚。详见 [SQL Console 指南](/zh/guide/sql-console)。
 

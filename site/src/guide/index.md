@@ -24,7 +24,7 @@ starts a broker.
 | **Topology** | One screen for every system: a health strip, a diagram, a panel and a table that state the same facts, and a list of what needs attention. Artemis draws live/backup pairs, replication state and shared-NodeID grouping; Kafka draws racks, the controller quorum and which brokers share replicas; RabbitMQ draws the cluster's nodes, their alarms and partitions, and the shovels and federation links to other brokers. Each node shows the load its broker reports, or **Not reported**. For Artemis, the HA role is polled from every node on every cycle — never inferred from configuration. Two live in a pair is a critical split-brain alert. |
 | **Cross-node resources** | Subscriptions, destinations, consumers, channels, connections and producers across every node in one virtualised table, attributed per node, updating over SSE. |
 | **Message operations** | Browse, send, move, retry, expire, delete, purge — with a dry run that answers with the affected count without acting, a server-enforced bulk cap, and per-node outcome reporting. |
-| **[SQL Console](/guide/sql-console)** | A restricted read-only SQL dialect over the messages in a cluster, including the body, with an optional retention-bounded index and a live tail. |
+| **[Message search](/guide/message-search)** | A restricted read-only SQL dialect over the messages of every cluster you may read, including the body, with an optional retention-bounded index and a live tail. |
 | **Request-reply tracing** | Requests correlated to their replies across addresses and nodes, with latency and timeout statistics against expectations you declare. |
 | **Metrics and alerting** | Depth, throughput and consumer series in partitioned Postgres, with charts and rules that fire on what they measure. |
 | **Governance** | Authentication on every endpoint, a dynamic role/permission model scoped global → environment → cluster, API tokens, optional OIDC/SSO, and an audit event for every mutating call. |
@@ -57,7 +57,7 @@ stated — an absence of evidence is not evidence of absence.
 ## What it deliberately is not
 
 - **Not a broker installer or configurer.** It manages brokers you run.
-- **Not a message-queue client.** The SQL Console is `SELECT`-only and the live
+- **Not a message-queue client.** Message search is `SELECT`-only and the live
   tail is a poll, never a consume; neither can mutate anything.
 
 ## Screenshots

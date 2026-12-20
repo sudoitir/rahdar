@@ -81,6 +81,22 @@ class SqlJobs {
         return MessageIndexStore.PARTITIONS;
     }
 
+    @Bean
+    PartitionSpec queryHistoryPartitions() {
+        return QueryHistory.PARTITIONS;
+    }
+
+    /** Retention of the search history is a partition drop, not a delete (ADR-0193). */
+    @Bean
+    ScheduledJob queryHistoryRetentionJob(QueryHistory history) {
+        return ScheduledJob.fixedDelay(
+                "sql-history-retention",
+                "sql",
+                ScheduledJob.Scope.INSTALLATION,
+                () -> Duration.ofDays(1),
+                history::expire);
+    }
+
     /** Keeps each subscription's own, shorter retention on the shared index (ADR-0059). */
     @Bean
     ScheduledJob messageIndexRetentionJob(MessageIndexRetention retention) {

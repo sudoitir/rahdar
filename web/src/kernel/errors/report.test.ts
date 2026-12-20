@@ -63,6 +63,18 @@ describe('console error reporter', () => {
     });
   });
 
+  it('drops the address fragment, raw or decoded, from the message and the stack', () => {
+    globalThis.history.replaceState({}, '', "/search#q=SELECT%20*%20FROM%20orders%20WHERE%20id%20%3D%20'42'");
+    const hash = globalThis.location.hash;
+    const error = new Error(`bad link ${globalThis.location.href} or ${decodeURIComponent(hash)}`);
+    error.stack = `Error: at ${hash}\n    at View (https://x.test/assets/index-1.js:1:2)`;
+    reporter.reportConsoleError('ROUTE', error);
+    const body = JSON.stringify(bodies()[0]);
+    expect(body).not.toContain('orders');
+    expect(body).not.toContain('SELECT');
+    expect(body).toContain('"route":"/search"');
+  });
+
   it('reports a window error and an unhandled rejection', () => {
     globalThis.dispatchEvent(new ErrorEvent('error', { error: fail('click') }));
     const rejection = new Event('unhandledrejection') as Event & { reason: unknown };

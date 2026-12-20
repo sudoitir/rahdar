@@ -88,4 +88,12 @@ public class MessageIndexSubscriptionEntity {
 
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
+
+    /**
+     * For a capture that reads one log for the whole cluster: the offset of the last message stored, whichever node
+     * served it. Null until one is, and for a capture that reads per node.
+     */
+    // Written only by the repository's targeted updates, so saving the entity never overwrites a newer offset.
+    @Column(name = "read_offset", insertable = false, updatable = false)
+    private Long readOffset;
 }

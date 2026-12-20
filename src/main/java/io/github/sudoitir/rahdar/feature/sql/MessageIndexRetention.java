@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionEntity;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.sql.Timestamp;
@@ -34,18 +35,21 @@ public class MessageIndexRetention {
     private final QueueSnapshots snapshots;
     private final CaptureAddresses captureAddresses;
     private final LifecycleRegistry lifecycle;
+    private final ClusterKinds kinds;
 
     public MessageIndexRetention(
             NamedParameterJdbcTemplate jdbc,
             MessageIndexSubscriptionRepository subscriptions,
             QueueSnapshots snapshots,
             CaptureAddresses captureAddresses,
-            LifecycleRegistry lifecycle) {
+            LifecycleRegistry lifecycle,
+            ClusterKinds kinds) {
         this.jdbc = jdbc;
         this.subscriptions = subscriptions;
         this.snapshots = snapshots;
         this.captureAddresses = captureAddresses;
         this.lifecycle = lifecycle;
+        this.kinds = kinds;
     }
 
     /**
@@ -97,12 +101,13 @@ public class MessageIndexRetention {
      */
     private Map<Integer, List<String>> queuesByRetention(UUID clusterId) {
         List<MessageIndexSubscriptionEntity> ofCluster = subscriptions.findByClusterId(clusterId);
+        String system = kinds.systemId(clusterId);
         Map<String, Integer> longest = new LinkedHashMap<>();
         snapshots.forCluster(clusterId).stream()
                 .map(QueueSnapshot::queueName)
                 .distinct()
                 .forEach(queue -> ofCluster.stream()
-                        .filter(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), queue))
+                        .filter(s -> QueueNamePattern.matches(system, s.getSubscriptionPattern(), queue))
                         .mapToInt(MessageIndexSubscriptionEntity::getRetentionDays)
                         .max()
                         .ifPresent(retention -> longest.merge(queue, retention, Math::max)));

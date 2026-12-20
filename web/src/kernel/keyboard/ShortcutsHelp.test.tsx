@@ -83,14 +83,14 @@ describe('ShortcutsHelp', () => {
     expect(term.nextElementSibling).toHaveTextContent('⌘KorCtrlK');
   });
 
-  it('lists the SQL console’s keys: Mod+. cancels and Escape never does', async () => {
+  it('lists Message search’s keys: Mod+. stops and Escape never does', async () => {
     renderWithProviders(<ShortcutsHelp />);
     await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
     const popover = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
 
-    const sql = within(popover).getByRole('region', { name: 'In the SQL console' });
-    expect(within(sql).getByText('Cancel the running query').nextElementSibling).toHaveTextContent('⌘.orCtrl.');
-    expect(within(sql).getByText(/Escape never cancels/)).toBeInTheDocument();
+    const sql = within(popover).getByRole('region', { name: 'Message search' });
+    expect(within(sql).getByText('Stop, keeping the rows').nextElementSibling).toHaveTextContent('⌘.orCtrl.');
+    expect(within(sql).getByText(/Escape never stops/)).toBeInTheDocument();
   });
 
   it('in a cluster lists only the views the cluster has, says how many it has not, and links to why', async () => {

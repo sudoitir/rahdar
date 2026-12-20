@@ -407,9 +407,9 @@ Deadlines come from `_AMQ_EXPIRE` / `JMSExpiration`, else a per-address
 correlator every routed message through a `CaptureBus.Listener`; without it,
 request-reply samples by browsing and runs on its own.
 
-## The SQL Console, the message index and message capture
+## Message search, the message index and message capture
 
-The console is one editor over three sources of the same shape (ADR-0058): a live
+Message search (ADR-0274, formerly the SQL Console) is one estate page and one editor over three sources of the same shape (ADR-0058): a live
 broker read, the persisted `message_index`, and a live tail of either. `SELECT ...
 FROM broker."ORDER.#"` fans out to every serving node, pushes down what Artemis'
 own filter syntax can express, and evaluates the rest in Rahdar. Every bound it

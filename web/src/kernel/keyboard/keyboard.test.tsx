@@ -52,6 +52,14 @@ describe('single-key shortcuts (ADR-0109)', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/subscriptions' });
   });
 
+  it('goes to Message search with g w from a cluster page', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    screen.getByRole('button', { name: 'elsewhere' }).focus();
+    await user.keyboard('gw');
+    expect(navigate).toHaveBeenCalledWith({ to: '/search' });
+  });
+
   it('is not taken while typing in a field', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Harness />);

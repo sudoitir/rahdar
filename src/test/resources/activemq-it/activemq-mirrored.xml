@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The ActiveMQ Classic 6.x broker of the real-broker capture tests: the search tests' broker with queue mirroring on and
+    the policy entry that keeps the holding queues from blocking a producer.
+
+    Accounts (users.properties, groups.properties): "admin" in group admins may do everything; "restricted" in
+    group users may use only destinations under tck.> and the advisory topics a client needs.
+    Connector: OpenWire on 61616.
+-->
+<beans
+  xmlns="http://www.springframework.org/schema/beans"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+  http://activemq.apache.org/schema/core http://activemq.apache.org/schema/core/activemq-core.xsd">
+
+    <!-- Resolves ${activemq.conf} and ${activemq.data} in this file. -->
+    <bean class="org.springframework.beans.factory.config.PropertyPlaceholderConfigurer">
+        <property name="locations">
+            <value>file:${activemq.conf}/credentials.properties</value>
+        </property>
+    </bean>
+
+    <broker xmlns="http://activemq.apache.org/schema/core" brokerName="localhost" dataDirectory="${activemq.data}"
+            schedulerSupport="false" id="broker"
+            useMirroredQueues="true">
+
+        <plugins>
+            <jaasAuthenticationPlugin configuration="activemq"/>
+            <authorizationPlugin>
+                <map>
+                    <authorizationMap>
+                        <authorizationEntries>
+                            <!-- The entries a destination matches are combined, so the restricted account's rights
+                                 are patterns of at most two segments after tck: tck.denied.x.* is not among them. -->
+                            <authorizationEntry queue=">" read="admins" write="admins" admin="admins"/>
+                            <authorizationEntry topic=">" read="admins" write="admins" admin="admins"/>
+                            <authorizationEntry queue="tck.*" read="admins,users" write="admins,users" admin="admins,users"/>
+                            <authorizationEntry queue="tck.*.*" read="admins,users" write="admins,users" admin="admins,users"/>
+                            <authorizationEntry topic="tck.*" read="admins,users" write="admins,users" admin="admins,users"/>
+                            <authorizationEntry topic="tck.*.*" read="admins,users" write="admins,users" admin="admins,users"/>
+                            <authorizationEntry topic="ActiveMQ.Advisory.>" read="admins,users" write="admins,users" admin="admins,users"/>
+                        </authorizationEntries>
+                    </authorizationMap>
+                </map>
+            </authorizationPlugin>
+        </plugins>
+
+        <!-- The holding queues of Rahdar's capture never block a producer. -->
+        <destinationPolicy>
+            <policyMap>
+                <policyEntries>
+                    <policyEntry queue="Consumer.*.VirtualTopic.Mirror.>" producerFlowControl="false" memoryLimit="64mb"/>
+                </policyEntries>
+            </policyMap>
+        </destinationPolicy>
+
+        <managementContext>
+            <managementContext createConnector="false"/>
+        </managementContext>
+
+        <persistenceAdapter>
+            <kahaDB directory="${activemq.data}/kahadb"/>
+        </persistenceAdapter>
+
+        <systemUsage>
+            <systemUsage>
+                <memoryUsage>
+                    <memoryUsage percentOfJvmHeap="70"/>
+                </memoryUsage>
+                <storeUsage>
+                    <storeUsage limit="2 gb"/>
+                </storeUsage>
+                <tempUsage>
+                    <tempUsage limit="1 gb"/>
+                </tempUsage>
+            </systemUsage>
+        </systemUsage>
+
+        <transportConnectors>
+            <transportConnector name="openwire" uri="tcp://0.0.0.0:61616?maximumConnections=1000"/>
+        </transportConnectors>
+
+        <shutdownHooks>
+            <bean xmlns="http://www.springframework.org/schema/beans" class="org.apache.activemq.hooks.SpringContextHook"/>
+        </shutdownHooks>
+    </broker>
+
+    <import resource="jetty-spring.xml"/>
+</beans>

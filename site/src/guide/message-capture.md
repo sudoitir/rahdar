@@ -1,12 +1,12 @@
 ---
 title: Message capture
-seoTitle: "Capture every message on an Artemis address | Rahdar"
-description: "Capture every message an Artemis address routes into a ring-bounded queue Rahdar owns: what it creates on the broker, what it costs, and how to remove it."
+seoTitle: "Capture every message on a queue or address | Rahdar"
+description: "Capture every message a queue or address routes into a bounded holding queue or stream Rahdar owns: what it creates on the broker, what it costs, and how to remove it."
 ---
 
 # Message capture
 
-Message capture is an Artemis feature. See [Features by system](/guide/supported-versions#features-by-system).
+Message capture works on Artemis, ActiveMQ Classic and RabbitMQ. This page describes Artemis, where it is a divert; [Message search](/guide/message-search#capture-per-system) lists what each system creates. See [Features by system](/guide/supported-versions#features-by-system).
 
 The live tail and the message index both answer a weaker question than they look
 like they answer. Both **poll**: they browse a queue every few seconds and record

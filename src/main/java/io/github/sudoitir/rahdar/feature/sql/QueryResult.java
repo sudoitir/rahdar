@@ -71,7 +71,81 @@ public record QueryResult(
             /** The record a schema id decoded to, or why it did not. Null when this row was not decoded. */
             DecodedRecordView decoded,
             /** The key decoded with the key binding, or null when the record had no key or no registry. */
-            DecodedRecordView decodedKey) {
+            DecodedRecordView decodedKey,
+            /** A log record's key as text (base64 when it is binary); null for a queue row or a record with none. */
+            String key) {
+
+        /**
+         * The partition a log record was read from, for a system that has them; null otherwise. A coordinate of the
+         * record, not its content, so a view may name a row by it without reading the properties.
+         */
+        public Long partition() {
+            return properties != null && properties.get("partition") instanceof Number n ? n.longValue() : null;
+        }
+
+        /** A row with no record key, which is every row but a log record's. */
+        public Row(
+                UUID nodeId,
+                String nodeName,
+                String subscription,
+                String destination,
+                long messageId,
+                int messageType,
+                boolean durable,
+                int priority,
+                long timestamp,
+                long expiration,
+                long size,
+                String jmsType,
+                String correlationId,
+                String groupId,
+                String userId,
+                String replyTo,
+                String body,
+                boolean bodyTruncated,
+                boolean bodyBase64,
+                String bodyCompression,
+                Map<String, Object> properties,
+                Source source,
+                Instant observedAt,
+                Instant lastSeenAt,
+                String origin,
+                Long sourceMessageId,
+                String log,
+                DecodedRecordView decoded,
+                DecodedRecordView decodedKey) {
+            this(
+                    nodeId,
+                    nodeName,
+                    subscription,
+                    destination,
+                    messageId,
+                    messageType,
+                    durable,
+                    priority,
+                    timestamp,
+                    expiration,
+                    size,
+                    jmsType,
+                    correlationId,
+                    groupId,
+                    userId,
+                    replyTo,
+                    body,
+                    bodyTruncated,
+                    bodyBase64,
+                    bodyCompression,
+                    properties,
+                    source,
+                    observedAt,
+                    lastSeenAt,
+                    origin,
+                    sourceMessageId,
+                    log,
+                    decoded,
+                    decodedKey,
+                    null);
+        }
 
         /** A row of a queue, or of the index. */
         public Row(
@@ -128,6 +202,7 @@ public record QueryResult(
                     lastSeenAt,
                     origin,
                     sourceMessageId,
+                    null,
                     null,
                     null,
                     null);

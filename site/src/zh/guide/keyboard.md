@@ -1,6 +1,6 @@
 ---
 title: "键盘快捷键"
-description: "Rahdar 的全部键盘快捷键：用 ⌘ K 搜索，用 g 加字母切换视图，在表格、SQL 控制台、Topology 和 Flow 中不用鼠标操作，单键快捷键也可以关闭。"
+description: "Rahdar 的全部键盘快捷键：用 ⌘ K 搜索，用 g 加字母切换视图，在表格、Message search、Topology 和 Flow 中不用鼠标操作，单键快捷键也可以关闭。"
 ---
 
 # 键盘快捷键 {#keyboard-shortcuts}
@@ -32,7 +32,7 @@ Rahdar 的所有功能都能用键盘操作。在任意页面按 **?**，或点�
 | q | Subscriptions | v | Events |
 | d | Dead letters | b | Bulk runs |
 | x | Transfers | u | Audit |
-| s | SQL Console | i | Channels |
+| w | Message search | i | Channels |
 
 在集群之外的页面（全局视图）上，**g** 加字母打开的是全局视图的页面：
 
@@ -60,7 +60,7 @@ Rahdar 的所有功能都能用键盘操作。在任意页面按 **?**，或点�
 
 行的操作菜单与右键菜单、行内的 **Actions** 按钮打开的是同一个菜单。菜单项分为 Open、Copy、Operate 和 Destroy 四组。当前无法使用的菜单项仍保留在菜单里，并附上原因。选中它，Rahdar 会解释原因，并给出启用它所需的 `broker.xml`。破坏性菜单项会先打开常规的预览，再要求你按住确认：在按钮上按住 Space 或 Enter，直到按钮被填满。
 
-## SQL 控制台 {#sql-console}
+## Message search {#message-search}
 
 | 按键 | 位置 | 作用 |
 |---|---|---|

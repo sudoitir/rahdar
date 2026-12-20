@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import io.github.sudoitir.openbroker.model.ResourceId;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +43,62 @@ public interface MessageTaps extends SystemExtension {
     /** A queue as the broker reports it, and the filter that decides which messages it receives. */
     record TapSource(String queue, String destination, String filter) {}
 
+    /** How a tap's holding object is read, and so what the drain keeps to know where it is. */
+    enum Reading {
+
+        /** A queue the drain takes messages from, settling each batch in a transaction. */
+        CONSUME,
+
+        /** A log the drain reads forward from an offset it stores, taking nothing off it. */
+        STREAM
+    }
+
+    /** How the holding object of this system's taps is read. */
+    default Reading reading() {
+        return Reading.CONSUME;
+    }
+
+    /**
+     * The holding queue of the tap called {@code tapName}: the name it is created and read under. Most systems derive
+     * it from the tap's name; a system whose queues live in a namespace names the namespace too.
+     */
+    default String holdingQueue(String tapName) {
+        return tapName + ".q";
+    }
+
+    /** The log a {@link Reading#STREAM} tap's holding queue is, as the SDK names it. */
+    default ResourceId holdingLog(String holdingQueue) {
+        throw new UnsupportedOperationException("This system's taps are not read as a log.");
+    }
+
+    /**
+     * Whether a tap copies at the cluster, so one node's tap serves every node. A system whose cluster is read as one
+     * has a single holding object, and draining it from every node would store every message once per node.
+     */
+    default boolean clusterWide() {
+        return false;
+    }
+
+    /** Whether the tap is drained over a URL each node registers; false where the cluster's endpoints are shared. */
+    default boolean drainsOverNodeUrl() {
+        return true;
+    }
+
+    /** The protocol a drain speaks, in the words an operator reads when a node lacks its URL. */
+    default String dataProtocol() {
+        return "Core";
+    }
+
+    /** Whether the tap restricts the holding object to a broker role Rahdar is configured with. */
+    default boolean restrictsToBrokerRole() {
+        return true;
+    }
+
+    /** What a capture on this system cannot copy, by notice code, so a result built from it says so. */
+    default List<String> blindSpots() {
+        return List.of();
+    }
+
     /** The queue a tap would copy, as this node reports it, or empty when the node does not have it. */
     Optional<TapSource> source(UUID clusterId, UUID nodeId, String queue);
 
@@ -52,6 +109,12 @@ public interface MessageTaps extends SystemExtension {
      *     copies unguarded
      */
     void install(UUID clusterId, UUID nodeId, TapSpec spec);
+
+    /**
+     * Bring an installed tap back in line with what it copies, where that can change after the install, such as the
+     * bindings of the queue a tap follows. The reconciler calls it each pass for a tap that is healthy.
+     */
+    default void follow(UUID clusterId, UUID nodeId, TapSpec spec) {}
 
     /** Remove the tap's objects; whatever is already gone is a success. */
     void remove(UUID clusterId, UUID nodeId, String name, String queue, boolean disconnectConsumers);
@@ -65,8 +128,31 @@ public interface MessageTaps extends SystemExtension {
     /** The copies the broker dropped because the holding queue was full or they expired unread; empty when unknown. */
     OptionalLong dropped(UUID clusterId, UUID nodeId, String queue);
 
+    /**
+     * What installing a tap for {@code address} creates on a node, one line per object, in this system's own words:
+     * the dry run states it before an operator agrees to a change in routing.
+     *
+     * @param name the tap's name
+     * @param ringSize the most messages its holding queue keeps
+     */
+    List<String> previewObjects(String name, String address, long ringSize);
+
+    /** What the install creates once per instance and not per tap, in the same words; empty when there is none. */
+    List<String> previewSharedObjects(String match);
+
     /** The configuration an operator would add to make a {@link TapRefusal} go away. */
     String settingsSnippet(TapSpec spec);
+
+    /**
+     * The tap's holding queue passed its bound and was removed to protect the broker, so what it held and what
+     * arrived until it is re-created is lost. The next pass installs the tap again.
+     */
+    class TapOverflow extends RuntimeException {
+
+        public TapOverflow(String message) {
+            super(message);
+        }
+    }
 
     /** The tap cannot be installed, and the next pass will not change that. */
     class TapRefusal extends RuntimeException {

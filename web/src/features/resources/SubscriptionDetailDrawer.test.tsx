@@ -1,3 +1,4 @@
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { subscriptionIdentity } from '../../test/wire.ts';
 import { ledger } from '../../test/features.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,14 +16,16 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
     children,
     to,
     search,
+    hash,
     'aria-label': label,
   }: {
     children: React.ReactNode;
     to: string;
     search?: Record<string, string>;
+    hash?: string;
     'aria-label'?: string;
   }) => (
-    <a href={`${to}?${new URLSearchParams(search ?? {})}`} aria-label={label}>
+    <a href={`${to}?${new URLSearchParams(search ?? {})}${hash ? `#${hash}` : ''}`} aria-label={label}>
       {children}
     </a>
   ),
@@ -120,6 +123,44 @@ describe('SubscriptionDetailDrawer', () => {
       'href',
       expect.stringContaining('team=t1'),
     );
+  });
+
+  it('links to Message search with the queue and its cluster written into the query, and runs nothing', async () => {
+    let ran = 0;
+    serve();
+    server.use(
+      http.post('*/api/v1/sql/query', () => {
+        ran += 1;
+        return HttpResponse.json({}, { status: 202 });
+      }),
+    );
+    renderWithProviders(<SubscriptionDetailDrawer subscription={QUEUE} onClose={() => {}} />);
+
+    const link = await screen.findByRole('link', { name: 'Search messages' });
+    const href = link.getAttribute('href') ?? '';
+    expect(href.startsWith('/search?#q=')).toBe(true);
+    expect(decodeURIComponent(href.slice(href.indexOf('#q=') + 3))).toBe(
+      'SELECT * FROM "orders.in" WHERE cluster = \'c1\'',
+    );
+    expect(ran).toBe(0);
+  });
+
+  it('does not offer Message search where the cluster cannot read messages', async () => {
+    serve();
+    server.use(
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          topology: { nodes: [] },
+          features: ledger({ [FEATURE.messagesBrowse]: 'UNAVAILABLE' }),
+        }),
+      ),
+    );
+    renderWithProviders(<SubscriptionDetailDrawer subscription={QUEUE} onClose={() => {}} />);
+
+    await screen.findByRole('link', { name: 'Browse messages' });
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: 'Search messages' })).not.toBeInTheDocument());
   });
 
   it('says the subscription is not found, instead of closing silently, when it can no longer be seen', async () => {

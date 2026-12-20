@@ -30,7 +30,6 @@ public final class ClusterFeatureIds {
     public static final String ROUTING = "routing";
     public static final String REQUEST_REPLY = "request-reply";
     public static final String EVENTS_LIVE = "events.live";
-    public static final String SQL = "sql";
     public static final String DEAD_LETTERS = "dead-letters";
     public static final String TRANSFERS = "transfers";
     public static final String FLOW_ARTEMIS_LINKS = "flow.artemis-links";

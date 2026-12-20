@@ -93,7 +93,7 @@ gated on it being reachable, visibly, with the `broker.xml` that would enable it
 These are Artemis features, or have an Artemis part. The matrix on
 [Supported versions and features](/guide/supported-versions#features-by-system) lists them against every system.
 
-- **[SQL Console](/guide/sql-console)** and its optional message index, which captures from Artemis queues only.
+- **[Message search](/guide/message-search)** and its optional message index, fed by sampling or by [capture](/guide/message-capture).
 - **[Message capture](/guide/message-capture)** into a Rahdar-owned, ring-bounded queue.
 - **[Message transfer](/guide/message-transfer)** between queues and clusters.
 - **[Broker configuration](/guide/broker-configuration)**: declare the address settings, security settings, diverts,

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The Jolokia policy of the integration tests: every request needs an Origin (strict checking with no
+    allow-origin entry admits any origin, so the random port Testcontainers maps is accepted), and every operation
+    on the broker's own MBeans is allowed, as the driver's management writes need. A production broker lists its
+    origins and only the operations it opens; see ActiveMqRemedies.
+-->
+<restrict>
+  <cors>
+    <strict-checking/>
+  </cors>
+  <commands>
+    <command>read</command>
+    <command>list</command>
+    <command>version</command>
+    <command>search</command>
+  </commands>
+  <allow>
+    <mbean>
+      <name>org.apache.activemq:*</name>
+      <attribute>*</attribute>
+      <operation>*</operation>
+    </mbean>
+  </allow>
+</restrict>

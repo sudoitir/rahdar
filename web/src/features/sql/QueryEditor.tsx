@@ -1,244 +1,216 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useImperativeHandle, useId, useRef, useState, type Ref } from 'react';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, placeholder } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
-import {
-  autocompletion,
-  closeBrackets,
-  closeBracketsKeymap,
-  completionKeymap,
-  type CompletionContext,
-  type CompletionResult,
-} from '@codemirror/autocomplete';
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { sql } from '@codemirror/lang-sql';
-import { lintKeymap, setDiagnostics, type Diagnostic } from '@codemirror/lint';
-import { Text } from '@mantine/core';
+import { forEachDiagnostic, lintKeymap, setDiagnostics, type Diagnostic } from '@codemirror/lint';
+import { VisuallyHidden } from '@mantine/core';
 
 import { codeHighlight as highlight, codeTheme as theme } from '../../ui/codeMirrorTheme.ts';
 
-import { COLUMNS, EVALUATION_WORDS, FUNCTIONS } from './catalogue.ts';
+import type { SearchMark, SearchRange } from './api.ts';
+import { completionSource, type CompletionData } from './completion.ts';
+import { describeMarks, EDITOR_PLACEHOLDER } from './editorMarks.ts';
 import classes from './QueryEditor.module.css';
 
-/**
- * The completion source. Written by hand rather than handed to `lang-sql`'s
- * `schema` option because a subscription name is not a SQL identifier: `ORDER.IN` is a
- * reserved word and a dot, so it is always double-quoted, and the schema
- * completer has no way to produce that.
- */
-function completions(subscriptions: string[]) {
-  const columnOptions = COLUMNS.map((c) => ({
-    label: c.name,
-    type: 'property',
-    detail: EVALUATION_WORDS[c.evaluation],
-    info: c.indexOnly ? `${c.description} Index only.` : c.description,
-  }));
-  const functionOptions = FUNCTIONS.map((f) => ({
-    label: `${f}(`,
-    type: 'function',
-    detail: 'function',
-  }));
-  const sourceOptions = [
-    { label: 'broker.', type: 'namespace', detail: 'read the live brokers' },
-    { label: 'index.', type: 'namespace', detail: 'read the historical index' },
-  ];
+const NO_MARKS: readonly SearchMark[] = [];
 
-  return (context: CompletionContext): CompletionResult | null => {
-    // After FROM, the only useful completion is a subscription name — quoted, because
-    // that is the only spelling the parser accepts.
-    const from = context.matchBefore(/from\s+(?:broker\.|index\.)?"?[\w.*#$-]*/i);
-    if (from) {
-      const openQuote = from.text.lastIndexOf('"');
-      const start = openQuote >= 0 ? from.from + openQuote : from.to - wordAfterFrom(from.text).length;
-      return {
-        from: start,
-        options: [
-          ...(openQuote >= 0 ? [] : sourceOptions),
-          ...subscriptions.map((q) => ({
-            label: `"${q}"`,
-            type: 'class',
-            detail: 'subscription',
-          })),
-        ],
-        validFor: /^["\w.*#$-]*$/,
-      };
-    }
+/** What the page can ask of the editor. */
+export interface QueryEditorHandle {
+  /** Focuses the editor with the cursor where it was. */
+  focus: () => void;
+  /** Focuses the editor with the cursor at the end of the text. */
+  focusEnd: () => void;
+  /** Selects a range and focuses the editor ("Show in query"). */
+  select: (from: number, to: number) => void;
+  /** Moves focus to the first problem, selecting it; false when there is none. */
+  focusFirstProblem: () => boolean;
+}
 
-    const word = context.matchBefore(/[\w.]*/);
-    if (!word || (word.from === word.to && !context.explicit)) return null;
-    return {
-      from: word.from,
-      options: [
-        ...columnOptions,
-        ...functionOptions,
-        {
-          label: 'props.',
-          type: 'property',
-          detail: 'an application property, by name',
-        },
-      ],
-      validFor: /^[\w.]*$/,
-    };
+function diagnosticsOf(marks: readonly SearchMark[], length: number): Diagnostic[] {
+  return marks.flatMap((m) => {
+    const range = m.range;
+    // A finding about the whole query has no place in the text to underline; the action line states it.
+    if (!range) return [];
+    return [diagnosticOf(m, range, length)];
+  });
+}
+
+function diagnosticOf(m: SearchMark, range: SearchRange, length: number): Diagnostic {
+  return {
+    from: Math.min(range.from, length),
+    to: Math.min(Math.max(range.to, range.from), length),
+    severity: m.severity,
+    message: m.message,
+    actions: m.fixes.map((fix) => ({
+      name: fix.label,
+      apply: (view: EditorView) =>
+        view.dispatch({ changes: fix.edits.map((e) => ({ from: e.from, to: e.to, insert: e.insert })) }),
+    })),
   };
 }
 
 /**
- * Where the offending token is in the query, as a lint diagnostic.
+ * The query editor of Message search (design 2.4): CodeMirror 6 with the SQL grammar for highlighting only;
+ * completion is Rahdar's (`completion.ts`) and the problems are the plan's marks, underlined and fixable from the
+ * editor. Mod-Enter runs, Mod-Shift-Enter tails, Mod-. stops.
  *
- * <p>The plan strip already names the token a rejection is about. Naming it and leaving the operator
- * to find it in their own query is half an answer; on a long query it is the half that costs the
- * time. The server reports the token, not its position, so it is found here, case-insensitively
- * because the server reports it as the parser saw it. A token no longer in the text marks nothing.
- */
-function diagnosticsFor(state: EditorState, error: QueryError | null): Diagnostic[] {
-  if (!error?.token) return [];
-  const at = state.doc.toString().toLowerCase().indexOf(error.token.toLowerCase());
-  if (at < 0) return [];
-  return [{ from: at, to: at + error.token.length, severity: 'error', message: error.message }];
-}
-
-/** The token after `FROM `, so the completion replaces it rather than appending to it. */
-function wordAfterFrom(text: string): string {
-  return /from\s+(\S.*)?$/i.exec(text)?.[1] ?? '';
-}
-
-/** What is wrong with the query: the offending token, and what to say about it. */
-export interface QueryError {
-  token: string;
-  message: string;
-}
-
-/**
- * The console's query editor: CodeMirror 6 with the SQL grammar, completion over
- * the column catalogue and the cluster's live subscription names, ⌘/Ctrl-Enter to run and
- * ⌘/Ctrl-. to cancel. A rejected query is marked on its offending token as a lint
- * diagnostic, which F8 steps to.
- *
- * <p>Deliberately not `basicSetup` — line numbers, folding and a gutter belong to
- * a file, not to a four-line query. Everything here earns its place.
+ * <p>Escape closes the completion list, then calls `onEscape` (the page folds the editor when a result exists),
+ * and never discards text. After that Escape, Tab leaves the editor instead of indenting, and says so.
+ * Folding hides the editor (`folded`) without unmounting it, so an edit is never lost.
  */
 export function QueryEditor({
   value,
   onChange,
   onRun,
-  onCancel,
-  onMaximise,
+  onTail,
+  onStop,
   onEscape,
-  subscriptions,
-  label = 'Query',
+  completion,
+  marks = NO_MARKS,
+  marksFor,
+  folded = false,
   describedBy,
-  error = null,
+  label = 'Query',
+  ref,
 }: Readonly<{
   value: string;
   onChange: (next: string) => void;
+  /** Mod+Enter. */
   onRun: () => void;
+  /** Mod+Shift+Enter. */
+  onTail: () => void;
   /** Mod+. */
-  onCancel: () => void;
-  /** Mod+Shift+M: give the results the whole workspace, or take it back. */
-  onMaximise: () => void;
-  /** Escape with nothing left to close or collapse: the caller moves focus out of the editor. */
+  onStop: () => void;
+  /** Escape with no completion list open. */
   onEscape: () => void;
-  /** Subscription names for completion, from the cluster's current snapshot. */
-  subscriptions: string[];
-  label?: string;
-  /** The element that describes the query, such as its cost verdict. */
+  completion: CompletionData;
+  /** The plan's marks, and the text they describe: marks of an older text are not drawn. */
+  marks?: readonly SearchMark[];
+  marksFor?: string;
+  /** Hidden but kept, with its text, cursor and undo history. */
+  folded?: boolean;
+  /** The element that describes the query, such as its cost line. */
   describedBy?: string;
-  /** What is wrong with the query, marked on the offending token. Null clears the mark. */
-  error?: QueryError | null;
+  label?: string;
+  ref?: Ref<QueryEditorHandle>;
 }>) {
   const labelId = useId();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const escaped = useRef(false);
+  const [announcement, setAnnouncement] = useState('');
 
-  // The extensions are built once, so the keymap and completion source close over
-  // the first render's callbacks. These refs keep them current without tearing
-  // the editor down and losing the cursor on every parent render.
-  const latest = useRef({ value, onChange, onRun, onCancel, onMaximise, onEscape, subscriptions });
-  latest.current = { value, onChange, onRun, onCancel, onMaximise, onEscape, subscriptions };
+  // The extensions are built once, so they close over these refs, which keep the latest callbacks.
+  const latest = useRef({ value, onChange, onRun, onTail, onStop, onEscape, completion });
+  latest.current = { value, onChange, onRun, onTail, onStop, onEscape, completion };
+
+  useImperativeHandle(ref, () => ({
+    focus: () => view.current?.focus(),
+    focusEnd: () => {
+      const editor = view.current;
+      if (!editor) return;
+      editor.dispatch({ selection: { anchor: editor.state.doc.length }, scrollIntoView: true });
+      editor.focus();
+    },
+    select: (from, to) => {
+      const editor = view.current;
+      if (!editor) return;
+      const length = editor.state.doc.length;
+      editor.dispatch({
+        selection: { anchor: Math.min(from, length), head: Math.min(to, length) },
+        scrollIntoView: true,
+      });
+      editor.focus();
+    },
+    focusFirstProblem: () => {
+      const editor = view.current;
+      if (!editor) return false;
+      let first: { from: number; to: number } | null = null;
+      forEachDiagnostic(editor.state, (d, from, to) => {
+        if (d.severity === 'error' && (!first || from < first.from)) first = { from, to };
+      });
+      const at = first as { from: number; to: number } | null;
+      if (!at) return false;
+      editor.dispatch({ selection: { anchor: at.from, head: at.to }, scrollIntoView: true });
+      editor.focus();
+      return true;
+    },
+  }));
 
   useEffect(() => {
     if (!host.current) return;
-
+    const key = (name: string, run: () => void) => ({
+      key: name,
+      preventDefault: true,
+      run: () => {
+        run();
+        return true;
+      },
+    });
     const extensions: Extension[] = [
       history(),
-      // Above the default keymap: Enter alone inserts a newline, and Mod-Enter
-      // must not be swallowed by anything that binds it first.
+      // Above the default keymap: Enter alone inserts a newline, and the run keys must not be swallowed.
       Prec.high(
         keymap.of([
+          key('Mod-Shift-Enter', () => latest.current.onTail()),
+          key('Mod-Enter', () => latest.current.onRun()),
+          // Stopping is a key of its own, never Escape: Escape is how an operator leaves the editor, and
+          // leaving it must never stop a search that is reading brokers.
+          key('Mod-.', () => latest.current.onStop()),
           {
-            key: 'Mod-Enter',
-            preventDefault: true,
-            run: () => {
-              latest.current.onRun();
-              return true;
-            },
+            // After Escape, Tab is not an indent: it leaves.
+            key: 'Tab',
+            run: (v) => (escaped.current ? false : indentMore(v)),
           },
+          { key: 'Shift-Tab', run: (v) => (escaped.current ? false : indentLess(v)) },
         ]),
       ),
-      Prec.high(
-        keymap.of([
-          {
-            // Cancelling is a key of its own, never Escape: Escape is how an operator leaves the
-            // editor, and leaving it must never stop a query that is reading brokers.
-            key: 'Mod-.',
-            preventDefault: true,
-            run: () => {
-              latest.current.onCancel();
-              return true;
-            },
-          },
-        ]),
-      ),
-      Prec.high(
-        keymap.of([
-          {
-            // The same key as the page's, so it means one thing wherever focus is. It takes the lint
-            // keymap's Mod-Shift-m (the diagnostics list): the error is already marked in the editor
-            // and stated in words under it.
-            key: 'Mod-Shift-m',
-            preventDefault: true,
-            run: () => {
-              latest.current.onMaximise();
-              return true;
-            },
-          },
-        ]),
-      ),
-      // In this order Escape closes the completion list, then collapses the selection to one
-      // cursor, and only then, with nothing left to close, hands focus on.
+      // In this order Escape closes the completion list first, and only then reaches the page.
       keymap.of([
         ...closeBracketsKeymap,
         ...completionKeymap,
         ...defaultKeymap,
         ...historyKeymap,
-        // F8 steps through the diagnostics.
+        // F8 and Shift-F8 step through the problems.
         ...lintKeymap,
         {
           key: 'Escape',
           run: () => {
+            escaped.current = true;
+            setAnnouncement('Tab now moves focus out of the editor');
             latest.current.onEscape();
             return true;
           },
         },
       ]),
+      EditorView.domEventHandlers({
+        keydown: (event) => {
+          if (event.key !== 'Escape' && event.key !== 'Tab' && event.key !== 'Shift') escaped.current = false;
+          return false;
+        },
+        blur: () => {
+          escaped.current = false;
+          return false;
+        },
+      }),
       closeBrackets(),
+      // Highlighting only: completion and lint are Rahdar's sources.
       sql({ upperCaseKeywords: true }),
       syntaxHighlighting(highlight),
-      autocompletion({
-        override: [(c) => completions(latest.current.subscriptions)(c)],
-      }),
-      placeholder('SELECT * FROM "ORDER.IN" WHERE priority > 4 LIMIT 100'),
+      // Seven rows fit the list's height, so it is never a scroll region a keyboard cannot reach; typing narrows it.
+      autocompletion({ override: [completionSource(() => latest.current.completion)], maxRenderedOptions: 7 }),
+      placeholder(EDITOR_PLACEHOLDER),
       EditorView.lineWrapping,
-      // The editor's content is a contenteditable div, not a form control, so a
-      // <label for> cannot reach it. The visible label below is its accessible
-      // name through aria-labelledby — a placeholder is not a label.
+      // A contenteditable cannot be reached by a <label for>, so the visible-to-assistive-tech label names it.
       EditorView.contentAttributes.of({
         'aria-labelledby': labelId,
         ...(describedBy ? { 'aria-describedby': describedBy } : {}),
         role: 'textbox',
         'aria-multiline': 'true',
-        // The editor scrolls inside itself when the query is long, and a scroll area must be reachable by
-        // keyboard: axe does not count a contenteditable as focusable, an explicit tab stop it does.
+        // The editor scrolls inside itself, and a scroll area must be reachable by keyboard.
         tabindex: '0',
       }),
       theme,
@@ -246,7 +218,6 @@ export function QueryEditor({
         if (update.docChanged) latest.current.onChange(update.state.doc.toString());
       }),
     ];
-
     const editor = new EditorView({
       state: EditorState.create({ doc: latest.current.value, extensions }),
       parent: host.current,
@@ -256,34 +227,37 @@ export function QueryEditor({
       editor.destroy();
       view.current = null;
     };
-    // Built once for the editor's lifetime: it starts from the value at that moment, and later changes
-    // are synced by the effect below.
+    // Built once for the editor's lifetime; later value changes are synced by the effect below.
   }, [labelId, describedBy]);
 
-  // An external change to the query — a loaded example, a restored URL — is
-  // pushed in. A change the editor itself made is already in the document, and
-  // replacing it would move the cursor to the end mid-typing.
+  // An external change (an example, a restored link, a click on the scope bar) is pushed in. A change the editor
+  // made is already in the document, and replacing it would move the cursor mid-typing.
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;
     const current = editor.state.doc.toString();
-    if (current === value) return;
-    editor.dispatch({
-      changes: { from: 0, to: current.length, insert: value },
-    });
+    if (current !== value) editor.dispatch({ changes: { from: 0, to: current.length, insert: value } });
   }, [value]);
 
+  // The plan's marks, drawn only while they describe the text on screen.
   useEffect(() => {
     const editor = view.current;
-    if (editor) editor.dispatch(setDiagnostics(editor.state, diagnosticsFor(editor.state, error)));
-  }, [error, value]);
+    if (!editor) return;
+    const text = editor.state.doc.toString();
+    const current = marksFor === undefined || marksFor === text ? marks : [];
+    editor.dispatch(setDiagnostics(editor.state, diagnosticsOf(current, text.length)));
+    if (current === marks) setAnnouncement(describeMarks(text, current));
+  }, [marks, marksFor, value]);
 
   return (
-    <div className={classes.editor}>
-      <Text id={labelId} component="label" size="xs" fw="strong" c="dimmed" display="block" mb="xs">
+    <div className={classes.editor} hidden={folded}>
+      <label id={labelId} className={classes.label}>
         {label}
-      </Text>
+      </label>
       <div ref={host} className={classes.host} />
+      <VisuallyHidden role="status" aria-live="polite">
+        {announcement}
+      </VisuallyHidden>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.kernel.security.SettingsPermissions;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.RahdarNames;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
@@ -65,6 +66,7 @@ public class MessageIndexService {
     private final CaptureProperties captureProperties;
     private final RahdarInstance instance;
     private final LifecycleRegistry lifecycle;
+    private final ClusterKinds kinds;
 
     /** What creating a capture subscription would do on the broker, resolved without changing anything. */
     public record Preview(
@@ -102,12 +104,10 @@ public class MessageIndexService {
         List<String> objects = new ArrayList<>();
         for (String address : addresses) {
             String name = CaptureNames.of(instance.id(), address, draft.getId());
-            objects.add("divert " + name + " (non-exclusive, from " + address + ")");
-            objects.add("queue " + CaptureNames.queueOf(name) + " (non-durable, ring " + draft.getRingSize() + ")");
+            objects.addAll(tap.previewObjects(clusterId, name, address, draft.getRingSize()));
         }
         if (!addresses.isEmpty()) {
-            objects.add("address-setting " + CaptureNames.matchFor(instance.id()));
-            objects.add("security-setting " + CaptureNames.matchFor(instance.id()));
+            objects.addAll(tap.previewSharedObjects(clusterId, CaptureNames.matchFor(instance.id())));
         }
         String refusal = refusal(addresses, draft);
         return new Preview(
@@ -535,10 +535,11 @@ public class MessageIndexService {
         if (subscription.getMode() == CaptureMode.CAPTURE) {
             return List.copyOf(captureAddresses.of(subscription.getClusterId(), subscription));
         }
+        String system = kinds.systemId(subscription.getClusterId());
         return snapshots.forCluster(subscription.getClusterId()).stream()
                 .map(QueueSnapshot::queueName)
                 .distinct()
-                .filter(q -> QueueNamePattern.matches(subscription.getSubscriptionPattern(), q))
+                .filter(q -> QueueNamePattern.matches(system, subscription.getSubscriptionPattern(), q))
                 .toList();
     }
 

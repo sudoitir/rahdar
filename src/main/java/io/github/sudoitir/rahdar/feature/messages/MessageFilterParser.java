@@ -62,6 +62,13 @@ public class MessageFilterParser {
     private static final Pattern ENCOUNTERED =
             Pattern.compile("Encountered: <(\\w+)> / \"((?:[^\"\\\\]|\\\\.)*)\", at line 1, column (\\d+)");
 
+    /** Stable mark codes a refusal carries (design 1.1 of the message-search change). */
+    public static final String UNKNOWN_COLUMN = "UNKNOWN_COLUMN";
+
+    public static final String UNKNOWN_FUNCTION = "UNKNOWN_FUNCTION";
+    public static final String AGGREGATE_NOT_ALLOWED = "AGGREGATE_NOT_ALLOWED";
+    public static final String NOT_IN_DIALECT = "NOT_IN_DIALECT";
+
     private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_.]*");
 
     /**
@@ -146,11 +153,11 @@ public class MessageFilterParser {
         if (offending == null || !NAME.matcher(offending).matches()) {
             // What it holds may be a literal; the message says what is wrong and nothing the operator wrote in a
             // string.
-            return new FilterSyntaxException(e.getMessage(), null, e.suggestion());
+            return e.reworded(e.getMessage(), null);
         }
         int position = locate(where, offending);
         String message = position > 0 ? e.getMessage() + " (position " + position + ")" : e.getMessage();
-        return new FilterSyntaxException(message, offending, e.suggestion());
+        return e.reworded(message, offending);
     }
 
     /** The one-based position of a word outside the filter's string literals, or -1. */
@@ -222,6 +229,56 @@ public class MessageFilterParser {
     // ---- WHERE ---------------------------------------------------------
 
     public Predicate predicate(Expression e) {
+        try {
+            Predicate predicate = predicateOf(e);
+            requireTargetForm(predicate);
+            return predicate;
+        } catch (FilterSyntaxException refused) {
+            throw refused.at(e);
+        }
+    }
+
+    /** {@code cluster} and {@code system} choose which clusters are read, so they compare only as a name or a list. */
+    private static void requireTargetForm(Predicate predicate) {
+        Term term =
+                switch (predicate) {
+                    case Predicate.Compare compare -> compare.term();
+                    case Predicate.In in -> in.term();
+                    case Predicate.Like like -> like.term();
+                    case Predicate.Between between -> between.term();
+                    case Predicate.IsNull isNull -> isNull.term();
+                    default -> null;
+                };
+        // lower(cluster) and upper(system) would compare differently here and on the stored copy, so they are refused.
+        Term bare = term;
+        boolean folded = false;
+        while (bare instanceof Term.CaseFold(var inner, var ignored)) {
+            bare = inner;
+            folded = true;
+        }
+        if (!(bare instanceof Term.ColumnTerm(var column)) || !ColumnCatalogue.isClusterLevel(column)) {
+            return;
+        }
+        if (folded) {
+            throw new FilterSyntaxException(
+                            "'" + column.sqlName() + "' names compare exactly: lower() and upper() do not apply to it."
+                                    + " Write the name as it is, as in " + column.sqlName() + " = 'name'.",
+                            column.sqlName(),
+                            column.sqlName())
+                    .withCode(NOT_IN_DIALECT);
+        }
+        boolean named = predicate instanceof Predicate.Compare compare
+                ? (compare.op() == Operator.EQ || compare.op() == Operator.NE) && compare.value() instanceof Literal.Str
+                : predicate instanceof Predicate.In in && in.values().stream().allMatch(Literal.Str.class::isInstance);
+        if (!named) {
+            throw new FilterSyntaxException(
+                            "'" + column.sqlName() + "' compares with =, <>, IN and NOT IN, to a quoted name.",
+                            column.sqlName())
+                    .withCode(NOT_IN_DIALECT);
+        }
+    }
+
+    private Predicate predicateOf(Expression e) {
         return switch (e) {
             case AndExpression and ->
                 new Predicate.And(List.of(predicate(and.getLeftExpression()), predicate(and.getRightExpression())));
@@ -237,8 +294,9 @@ public class MessageFilterParser {
             case net.sf.jsqlparser.expression.operators.relational.FullTextSearch fts -> match(fts);
             default ->
                 throw new FilterSyntaxException(
-                        "That is not something the dialect can evaluate. Open the help for the operators it accepts.",
-                        e.toString());
+                                "That is not something the dialect can evaluate. Open the help for the operators it accepts.",
+                                e.toString())
+                        .withCode(NOT_IN_DIALECT);
         };
     }
 
@@ -356,6 +414,14 @@ public class MessageFilterParser {
     // ---- terms and literals --------------------------------------------
 
     public Term term(Expression e) {
+        try {
+            return termOf(e);
+        } catch (FilterSyntaxException refused) {
+            throw refused.at(e);
+        }
+    }
+
+    private Term termOf(Expression e) {
         return switch (e) {
             case net.sf.jsqlparser.schema.Column column -> columnTerm(column);
             case JsonExpression json -> jsonTerm(json);
@@ -363,7 +429,8 @@ public class MessageFilterParser {
             case ParenthesedExpressionList<?> list when list.size() == 1 -> term(list.getFirst());
             default ->
                 throw new FilterSyntaxException(
-                        "Not a column the dialect knows. Columns are listed in the console help.", e.toString());
+                                "Not a column the dialect knows. Columns are listed in the console help.", e.toString())
+                        .withCode(NOT_IN_DIALECT);
         };
     }
 
@@ -397,7 +464,8 @@ public class MessageFilterParser {
                 .orElseGet(() -> new FilterSyntaxException(
                         "There is no column '" + name
                                 + "'. The console help lists every column; application properties are props.<name>.",
-                        name));
+                        name))
+                .withCode(UNKNOWN_COLUMN);
     }
 
     /** {@code body->>'orderId'} — a JSON path into the body. Only the body has one. */
@@ -421,11 +489,22 @@ public class MessageFilterParser {
 
     private Term caseFold(Function function) {
         String name = function.getName().toLowerCase(Locale.ROOT);
-        if (!ColumnCatalogue.ALLOWED_FUNCTIONS.contains(name)) {
+        if (ColumnCatalogue.AGGREGATE_FUNCTIONS.contains(name)) {
             throw new FilterSyntaxException(
-                    "The dialect has no function '" + name + "'. It accepts "
-                            + String.join(", ", ColumnCatalogue.ALLOWED_FUNCTIONS) + ".",
-                    name);
+                            "'" + name + "' is an aggregate. The dialect counts only as COUNT(*) in the select list,"
+                                    + " with GROUP BY.",
+                            name)
+                    .withCode(AGGREGATE_NOT_ALLOWED);
+        }
+        if (!ColumnCatalogue.ALLOWED_FUNCTIONS.contains(name)) {
+            String near = ColumnCatalogue.suggestFunction(name).orElse(null);
+            throw new FilterSyntaxException(
+                            "The dialect has no function '" + name + "'. It accepts "
+                                    + String.join(", ", ColumnCatalogue.ALLOWED_FUNCTIONS) + "."
+                                    + (near == null ? "" : " Did you mean '" + near + "'?"),
+                            name,
+                            near)
+                    .withCode(UNKNOWN_FUNCTION);
         }
         if (!"lower".equals(name) && !"upper".equals(name)) {
             throw new FilterSyntaxException("'" + name + "' is not a value here.", name);

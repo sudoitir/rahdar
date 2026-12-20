@@ -119,7 +119,7 @@ describe.each(SCHEMES)('Index subscriptions in the %s scheme at 1280 px', (schem
     await settled(container);
     await userEvent.click(screen.getByRole('radio', { name: 'Capture everything' }));
     expect(await screen.findByText('This changes routing on every live node')).toBeVisible();
-    expect(screen.getByText('This stores message bodies')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeVisible();
     await check(container);
   });
 

@@ -33,7 +33,7 @@ The **g** letters:
 | q | Subscriptions | v | Events |
 | d | Dead letters | b | Bulk runs |
 | x | Transfers | u | Audit |
-| s | SQL Console | i | Channels |
+| w | Message search | i | Channels |
 
 On a page outside a cluster (the estate), the **g** letters open the estate's pages:
 
@@ -64,17 +64,25 @@ Items are grouped as Open, Copy, Operate and Destroy. An item you cannot use sta
 menu with the reason. Select it and Rahdar explains why, with the `broker.xml` that
 would enable it. A destructive item opens its usual preview and a confirmation you hold: press and hold Space or Enter on the button until it fills.
 
-## SQL console
+## Message search
+
+**g** then **w** opens the page from anywhere. The other keys never fire while you type in the editor.
 
 | Keys | Where | Does |
 |---|---|---|
-| **Ctrl Enter** / **⌘ Enter** | Editor | Run the query |
-| **Ctrl .** / **⌘ .** | Editor or page | Cancel the running query or stop the tail |
-| **Ctrl Space** | Editor | Complete a column or queue name |
-| **Escape** | Editor | Close completion, then collapse the selection, then move focus to the Query toolbar. It never cancels |
-| **F8**, **Ctrl Shift M** | Editor | Step to the next diagnostic, or list them |
-| **↑ ↓** (5%, **Shift** 10%), **Home** / **End** | Separator | Resize the editor and the results |
-| **Tab**, **Space**, **Enter** | Columns menu | Show or hide a column, move it earlier or later |
+| **/** | Page | Focus the query, unfolding it |
+| **e** | Page | Expand the editor and focus it |
+| **o** | Page | Open the Queries drawer |
+| **Ctrl Enter** / **⌘ Enter** | Editor or page | Run the query |
+| **Ctrl Shift Enter** / **⌘ Shift Enter** | Editor or page | Tail |
+| **Ctrl .** / **⌘ .** | Editor or page | Stop the running query or the tail. The rows are kept |
+| **Ctrl Space** | Editor | Complete a column, cluster or queue name |
+| **Escape** | Editor | Close completion, then fold the editor when there is a result and move focus to the grid. It never stops a query or discards text |
+| **Escape**, then **Tab** | Editor | Leave the editor |
+| **F8** / **Shift F8**, **Ctrl Shift M** | Editor | Step to the next or previous problem, or list them |
+| **j** / **k** | Inspector open | Next or previous message |
+| **Escape** | Inspector | Close it, and focus returns to the row |
+| **←** **→**, **Enter** | Histogram | Brush a time range, then apply it |
 
 The results are a grid, so its keys apply, and **Enter** opens the message.
 

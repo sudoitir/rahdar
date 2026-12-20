@@ -132,7 +132,7 @@ Measured on the reference profile and reported, not tuned.
 2. **The address list** (1.2 s) and **the cluster metric total** (0.7 to 1.0 s) are over the goal too.
 3. **Sign-in under a burst:** 126 sign-ins in 20 s give a p95 of 13.6 s and fail 29%; the pool queues (47
    pending) and job lag reaches 27 s. A deployment that restarts and has all its browsers sign in again hits this.
-4. **The SQL console** takes 4 to 5 s at the 95th percentile for a `SELECT *` over 2,000 queues with
+4. **Message search** takes 4 to 5 s at the 95th percentile for a `SELECT *` over 2,000 queues with
    `LIMIT 100`, and 38 s at 20,000 queues.
 5. **Queue discovery** of a large node took hours at the default tier-C interval; fixed since (see [the queue walk](#the-queue-walk)).
 6. **Large clusters are unstable on 4 vCPUs:** the 6-node cluster gave 1.1 s and 6.2 s on light reads in two

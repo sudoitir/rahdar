@@ -38,7 +38,7 @@ The rate limiter taught us a lesson about placement. We first took a permit at e
 
 The same thinking decides what a screen may do. The [Dashboard](/guide/dashboard) is read from what the scrape already stored, so opening it sends nothing to a broker. The SQL Console is read-only, and it bounds what it touches:
 
-![The SQL Console running a query over ORDERS.*: the notice that the brokers filter and Rahdar examines at most 200 messages, and each node's answered and examined counts](/blog/2026-12-lessons-building-a-broker-neutral-console/sql-light.webp)
+![The SQL Console running a query over ORDERS.*: the notice that the brokers filter and Rahdar examines at most 200 messages, and each node's answered and examined counts](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
 
 The notice under the query reads "Broker-filtered: Rahdar examines at most 200 messages from 2 subscriptions", and every node reports how many messages it answered and examined. The cost is stated before it is paid. See the [SQL Console guide](/guide/sql-console).
 

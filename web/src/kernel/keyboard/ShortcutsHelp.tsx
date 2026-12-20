@@ -13,7 +13,7 @@ import { useClusterKinds } from '../shell/useClusterSystem.ts';
 import { featureStatus, supportedFeaturesLink } from '../shell/useClusterFeature.ts';
 import { setShortcutsHelpOpen, useShortcutsHelpOpen, useSingleKeyShortcuts } from './shortcuts.ts';
 import classes from './ShortcutsHelp.module.css';
-import { ESTATE_KEY, estateHotkeys, viewHotkeys } from './useKeySequences.ts';
+import { ESTATE_KEY, SEARCH_KEY, estateHotkeys, viewHotkeys } from './useKeySequences.ts';
 
 interface Row {
   keys: string[][];
@@ -80,10 +80,12 @@ export function ShortcutsHelp() {
   const { clusterId } = useParams({ strict: false }) as { clusterId?: string };
   const ledger = useClusterKinds(clusterId)?.features;
   const hotkeys = viewHotkeys(features);
-  const estateRows = [...estateHotkeys(features).entries()].map(([key, item]) => ({
-    keys: [['g', key]],
-    what: `Go to ${item.label}`,
-  }));
+  const estateRows = [...estateHotkeys(features).entries()]
+    .filter(([key]) => key !== SEARCH_KEY)
+    .map(([key, item]) => ({
+      keys: [['g', key]],
+      what: `Go to ${item.label}`,
+    }));
   const byGroup = NAV_GROUPS.map((group) => ({
     group,
     rows: [...hotkeys.entries()]
@@ -108,6 +110,43 @@ export function ShortcutsHelp() {
     <Shortcuts key={group.id} title={viewsTitle(group.label)} rows={rows} />
   ));
   const estate = <Shortcuts title="Estate pages" rows={estateRows} />;
+  const search = (
+    <Shortcuts
+      title="Message search"
+      rows={[
+        { keys: [['g', SEARCH_KEY]], what: 'Open Message search from any page' },
+        { keys: [['/']], what: 'Focus the query' },
+        { keys: [['e']], what: 'Expand the editor and focus it' },
+        { keys: [['o']], what: 'Open the Queries drawer' },
+        { keys: [['j'], ['k']], what: 'Next or previous message in the inspector' },
+        {
+          keys: [
+            ['⌘', 'Enter'],
+            ['Ctrl', 'Enter'],
+          ],
+          what: 'Run',
+        },
+        {
+          keys: [
+            ['⌘', 'Shift', 'Enter'],
+            ['Ctrl', 'Shift', 'Enter'],
+          ],
+          what: 'Tail',
+        },
+        {
+          keys: [
+            ['⌘', '.'],
+            ['Ctrl', '.'],
+          ],
+          what: 'Stop, keeping the rows',
+        },
+        { keys: [['Ctrl', 'Space']], what: 'Complete a name' },
+        { keys: [['Escape']], what: 'Close completion, then the inspector, then fold the editor' },
+        { keys: [['F8']], what: 'Go to the next problem' },
+      ]}
+      note="⌘ or Ctrl + . stops a search from the editor or the page; Escape never stops one."
+    />
+  );
   return (
     <Popover
       opened={opened}
@@ -196,10 +235,12 @@ export function ShortcutsHelp() {
                         </Text>
                       ) : null}
                       {estate}
+                      {search}
                     </>
                   ) : (
                     <>
                       {estate}
+                      {search}
                       {views}
                     </>
                   )}
@@ -241,45 +282,6 @@ export function ShortcutsHelp() {
                   { keys: [['Ctrl', 'C']], what: "Copy the cell's full value" },
                 ]}
                 note="Space selects only where a list has checkboxes."
-              />
-
-              <Shortcuts
-                title="In the SQL console"
-                rows={[
-                  {
-                    keys: [
-                      ['⌘', 'Enter'],
-                      ['Ctrl', 'Enter'],
-                    ],
-                    what: 'Run the query',
-                  },
-                  {
-                    keys: [
-                      ['⌘', '.'],
-                      ['Ctrl', '.'],
-                    ],
-                    what: 'Cancel the running query',
-                  },
-                  { keys: [['Ctrl', 'Space']], what: 'Complete a name' },
-                  {
-                    keys: [['Escape']],
-                    what: 'Close completion or leave the editor',
-                  },
-                  { keys: [['F8']], what: 'Go to the next problem' },
-                  {
-                    keys: [
-                      ['⌘', 'Shift', 'M'],
-                      ['Ctrl', 'Shift', 'M'],
-                    ],
-                    what: 'Maximise or restore the results',
-                  },
-                  {
-                    keys: [['↑'], ['↓']],
-                    what: 'Resize the editor',
-                  },
-                  { keys: [['Home'], ['End']], what: 'Smallest or largest editor' },
-                ]}
-                note="⌘ or Ctrl + . cancels from the editor or the page; Escape never cancels. Resize keys work on the separator, Shift for bigger steps."
               />
 
               <Shortcuts

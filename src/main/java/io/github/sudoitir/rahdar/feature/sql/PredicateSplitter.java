@@ -22,11 +22,12 @@ import org.springframework.stereotype.Component;
  *
  * <p>The split is by top-level {@code AND} conjunct, because {@code AND} is the only
  * operator under which evaluating one part early cannot change the answer. A
- * disjunction is classified <em>as a whole</em> by its most expensive leaf: pushing
+ * disjunction is classified <em>as a whole</em>, and never as pushdown: pushing
  * down one side of an {@code OR} would narrow the set the other side gets to see,
- * turning a wrong answer into something that looks like a right one. That is the one
- * mistake in this area that fails silently, so it is enforced here and asserted in
- * the tests.
+ * turning a wrong answer into something that looks like a right one, and the
+ * selector's reading of a missing value is not worth relying on across a disjunction.
+ * That is the one mistake in this area that fails silently, so it is enforced here
+ * and asserted in the tests.
  */
 @Component
 public class PredicateSplitter {
@@ -100,7 +101,12 @@ public class PredicateSplitter {
         Evaluation leaves =
                 switch (predicate) {
                     case Predicate.And(var parts) -> worst(parts);
-                    case Predicate.Or(var parts) -> worst(parts);
+                    // Only a top-level AND conjunct is pushed (design 3.2): an OR is evaluated in Rahdar over what the
+                    // pushed conjuncts returned. An OR of names alone stays a free target predicate.
+                    case Predicate.Or(var parts) -> {
+                        Evaluation worst = worst(parts);
+                        yield worst == Evaluation.PUSHDOWN ? Evaluation.SCAN : worst;
+                    }
                     case Predicate.Not(var inner) -> classify(inner);
                     case Predicate.Compare compare -> classify(compare.term());
                     case Predicate.In in -> classify(in.term());

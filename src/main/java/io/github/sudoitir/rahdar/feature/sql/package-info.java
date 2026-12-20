@@ -2,7 +2,7 @@
  * SQL over queues, the message index and message capture.
  */
 @ApplicationModule(
-        displayName = "SQL console",
+        displayName = "Message search",
         allowedDependencies = {
             "feature.messages",
             "feature.resources",
@@ -13,6 +13,7 @@
             "kernel.lifecycle",
             "kernel.lifecycle::partition",
             "kernel.plugin",
+            "kernel.replica",
             "kernel.security",
             "kernel.settings",
             "kernel.stream",

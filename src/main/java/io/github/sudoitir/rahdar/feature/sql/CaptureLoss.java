@@ -100,7 +100,16 @@ public class CaptureLoss {
         CaptureConsumer.Shortfall shortfall = consumers.takeShortfall(node.getNodeId(), subscription.getId());
         node.setHeldBytes(heldBytes(clusterId, subscription, covered, node.getNodeId()));
         node.setUpdatedAt(Instant.now());
+        if (shortfall.gap() > 0) {
+            // A stream truncated past the offset the drain stored: what lay between was lost, and the offsets say how
+            // much.
+            node.setDroppedEstimate(node.getDroppedEstimate() + shortfall.gap());
+        }
         captureNodes.save(node);
+        if (shortfall.gap() > 0) {
+            degrade(node, lossDetail(shortfall.gap(), null, shortfall));
+            return;
+        }
 
         if (subscription.getFilterString() != null) {
             measureFiltered(node, shortfall);
@@ -275,9 +284,13 @@ public class CaptureLoss {
      * is not yet stored. A capture queue is named after its subscription ({@link CaptureNames}).
      */
     private static boolean isCaptureQueue(QueueSnapshot row, String suffix) {
-        return row.queueName() != null
-                && row.queueName().startsWith(RahdarNames.CAPTURE_PREFIX)
-                && row.queueName().endsWith(suffix);
+        if (row.queueName() == null) {
+            return false;
+        }
+        // A holding queue in a namespace is named by its path; its own name is what carries the prefix.
+        String own = row.queueName().substring(row.queueName().lastIndexOf('/') + 1);
+        return own.startsWith(RahdarNames.CAPTURE_PREFIX)
+                && (own.endsWith(suffix) || own.endsWith(suffix.substring(0, suffix.length() - 2)));
     }
 
     /** Payload bytes this node's capture holds, which is the half of the bound an operator decides about. */

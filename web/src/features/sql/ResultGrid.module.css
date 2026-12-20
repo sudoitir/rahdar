@@ -6,3 +6,54 @@
 div.fresh {
   --row-tint: var(--as-grid-row-fresh);
 }
+
+/* The grid fills what the results zone leaves. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+/* It arrives from where the rows will appear, once per batch, so it moves only when there is news. */
+.pill {
+  animation: arrive var(--as-duration-base) var(--as-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill {
+    animation: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+/* The row the inspector shows keeps the selected tint, so the eye finds it again after reading the message. */
+div.open {
+  --row-tint: var(--as-selected);
+}
+
+/* No rows: the empty state stands alone and fills the zone, with no header row or Columns control above it. */
+.bare {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-block-size: 0;
+}
+
+.untimed {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  white-space: nowrap;
+}
+
+/* The open row also carries a bar on its start edge, so it is told from a hovered one by more than a tint. */
+div.open > :first-child {
+  box-shadow: inset var(--as-border-w-strong) 0 0 var(--as-accent);
+}

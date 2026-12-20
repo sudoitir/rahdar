@@ -68,7 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/roles/{roleId}": {
+    "/api/v1/sql/saved/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -79,6 +79,22 @@ export interface paths {
         put: operations["update"];
         post?: never;
         delete: operations["delete_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_1"];
+        post?: never;
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -108,9 +124,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_1"];
+        put: operations["update_2"];
         post?: never;
-        delete: operations["delete_2"];
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -124,9 +140,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_2"];
+        put: operations["update_3"];
         post?: never;
-        delete: operations["delete_3"];
+        delete: operations["delete_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -140,7 +156,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_3"];
+        put: operations["update_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -396,9 +412,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_4"];
+        put: operations["update_5"];
         post?: never;
-        delete: operations["delete_4"];
+        delete: operations["delete_5"];
         options?: never;
         head?: never;
         patch?: never;
@@ -580,6 +596,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sql/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/queries/{queryId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["fields"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/secrets/rotations": {
         parameters: {
             query?: never;
@@ -635,9 +747,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -667,9 +779,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -717,7 +829,7 @@ export interface paths {
         };
         get: operations["rules"];
         put?: never;
-        post: operations["create_5"];
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -763,9 +875,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
-        post: operations["create_6"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -811,7 +923,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post: operations["register"];
         delete?: never;
@@ -829,7 +941,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stop"];
+        post: operations["stop_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -932,54 +1044,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/clusters/{clusterId}/sql/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["verify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clusters/{clusterId}/sql/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["query"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clusters/{clusterId}/sql/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["plan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/clusters/{clusterId}/sql/index": {
         parameters: {
             query?: never;
@@ -987,9 +1051,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
-        post: operations["create_7"];
+        post: operations["create_8"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1341,7 +1405,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_8"];
+        post: operations["create_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2061,7 +2125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stop_1"];
+        post: operations["stop_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2251,9 +2315,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
-        post: operations["create_9"];
+        post: operations["create_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2702,10 +2766,10 @@ export interface paths {
         get: operations["get_2"];
         put?: never;
         post?: never;
-        delete: operations["delete_5"];
+        delete: operations["delete_6"];
         options?: never;
         head?: never;
-        patch: operations["update_5"];
+        patch: operations["update_6"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/sql/index/{id}": {
@@ -2718,10 +2782,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_6"];
+        delete: operations["delete_7"];
         options?: never;
         head?: never;
-        patch: operations["update_6"];
+        patch: operations["update_7"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}": {
@@ -2734,10 +2798,10 @@ export interface paths {
         get: operations["configuration"];
         put?: never;
         post?: never;
-        delete: operations["delete_7"];
+        delete: operations["delete_8"];
         options?: never;
         head?: never;
-        patch: operations["update_7"];
+        patch: operations["update_8"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts/{vhost}": {
@@ -2955,7 +3019,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3003,7 +3067,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3028,6 +3092,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sql/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stream_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_12"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteAll"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sql/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["catalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -3035,7 +3147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3083,7 +3195,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream_1"];
+        get: operations["stream_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3131,7 +3243,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3163,7 +3275,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_13"];
+        get: operations["list_15"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3195,7 +3307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_14"];
+        get: operations["list_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3291,7 +3403,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream_2"];
+        get: operations["stream_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3500,22 +3612,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["backlog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/clusters/{clusterId}/sql/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stream_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3886,7 +3982,7 @@ export interface paths {
         get: operations["subject"];
         put?: never;
         post?: never;
-        delete: operations["delete_8"];
+        delete: operations["delete_9"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3995,7 +4091,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4107,7 +4203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["list_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4267,7 +4363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_17"];
+        get: operations["list_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4443,7 +4539,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["catalogue"];
+        get: operations["catalogue_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4683,7 +4779,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_18"];
+        get: operations["list_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4715,7 +4811,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_19"];
+        get: operations["list_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4868,6 +4964,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sql/history/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_10"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inbox/{id}": {
         parameters: {
             query?: never;
@@ -4878,7 +4990,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_9"];
+        delete: operations["delete_11"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4894,7 +5006,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_10"];
+        delete: operations["delete_12"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5218,6 +5330,35 @@ export interface components {
         MemberRoleRequest: {
             /** Format: uuid */
             roleId: string;
+        };
+        /** @description A search to keep: its name, its text and who may read it. */
+        SavedQueryRequest: {
+            name?: string;
+            query?: string;
+            /** @description PRIVATE or SHARED; PRIVATE when absent. */
+            visibility?: string;
+        };
+        OwnerView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        /** @description A saved search as the caller reads it. */
+        SavedQueryView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @description Clusters the caller cannot see are shown as '(hidden cluster)'. */
+            query?: string;
+            visibility?: string;
+            owner?: components["schemas"]["OwnerView"];
+            mine: boolean;
+            updatedAt?: string;
+            /**
+             * Format: int32
+             * @description How many clusters in the text the caller cannot see.
+             */
+            hiddenClusters: number;
         };
         RoleRequest: {
             name: string;
@@ -5971,6 +6112,253 @@ export interface components {
             groupName?: string | null;
             /** Format: uuid */
             roleId: string;
+        };
+        /** @description Which indexed row to look for on the live broker. */
+        VerifyRequest: {
+            /** Format: uuid */
+            clusterId?: string;
+            /** Format: uuid */
+            nodeId?: string;
+            subscription?: string;
+            messageId?: string;
+            /** Format: int64 */
+            timestamp: number;
+        };
+        /** @description Whether an indexed row is still on the broker. */
+        VerifyView: {
+            /** @description PRESENT, GONE or UNKNOWN. UNKNOWN is not GONE: a read that could not settle the question is never reported as an absence. */
+            presence?: string;
+            detail?: string;
+        };
+        /** @description A search to run, or to run and follow. */
+        QueryRequest: {
+            /** @description The search text. Exactly one of query and savedId. */
+            query?: string | null;
+            /**
+             * Format: uuid
+             * @description A saved search to run: its stored text, under the caller's own permissions.
+             */
+            savedId?: string | null;
+            /** @description RUN reads once; TAIL reads, then follows what arrives. */
+            mode?: string;
+            /** @description Clusters of an earlier search to read again; the others are not read. */
+            only?: string[] | null;
+            /**
+             * Format: uuid
+             * @description The search these clusters were retried from.
+             */
+            parentId?: string | null;
+            /** @description The cursor from done.more of the same search, to load the next rows. */
+            after?: string | null;
+        };
+        /** @description The bounds a search runs under. */
+        BudgetView: {
+            /** Format: int32 */
+            maxTargets: number;
+            /** Format: int64 */
+            scanCap: number;
+            /** Format: int32 */
+            maxRows: number;
+            /** Format: int64 */
+            costCeiling: number;
+            /** Format: int64 */
+            timeoutMs: number;
+            /** Format: int32 */
+            clustersAtOnce: number;
+        };
+        /** @description The range of each clause of the query; null for a clause it does not have. */
+        ClausesView: {
+            select?: components["schemas"]["RangeView"];
+            from?: components["schemas"]["RangeView"];
+            where?: components["schemas"]["RangeView"] | null;
+            groupBy?: components["schemas"]["RangeView"] | null;
+            orderBy?: components["schemas"]["RangeView"] | null;
+            limit?: components["schemas"]["RangeView"] | null;
+        };
+        /** @description One cluster's part of a plan. */
+        ClusterPlanView: {
+            cluster?: components["schemas"]["ClusterRefView"];
+            /** @description BROKER, INDEX or MIXED. */
+            source?: string;
+            targets?: components["schemas"]["PlannedTargetView"][];
+            /** @description Predicates the broker or index evaluates. */
+            pushed?: string[];
+            /** @description Predicates Rahdar evaluates. */
+            scanned?: string[];
+            /** @description SEEK, SELECTOR, SCAN or NONE. */
+            timeBound?: string;
+            estimate?: components["schemas"]["EstimateView"];
+            notices?: components["schemas"]["NoticeView"][];
+        };
+        /** @description A cluster as a search names it. */
+        ClusterRefView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @description kafka, artemis, activemq or rabbitmq. */
+            system?: string;
+            /** @description The cluster's environment, when it has one. */
+            environment?: string | null;
+        };
+        /** @description One replacement of part of the query text. */
+        EditView: {
+            /** Format: int32 */
+            from: number;
+            /** Format: int32 */
+            to: number;
+            insert?: string;
+        };
+        /** @description A number of messages, or why there is none. Null never means zero. */
+        EstimateView: {
+            /** Format: int64 */
+            messages?: number | null;
+            unavailableReason?: string | null;
+        };
+        /** @description A labelled set of edits that fixes a finding. */
+        FixView: {
+            label?: string;
+            edits?: components["schemas"]["EditView"][];
+        };
+        /** @description A finding about the query text, with where it is and how to fix it. */
+        MarkView: {
+            /** @description error, warning or info. */
+            severity?: string;
+            /** @description A stable code such as UNKNOWN_COLUMN or OVER_BUDGET. */
+            code?: string;
+            message?: string;
+            range?: components["schemas"]["RangeView"] | null;
+            fixes?: components["schemas"]["FixView"][];
+        };
+        /** @description Something true about a plan or result that changes how it should be read. */
+        NoticeView: {
+            code?: string;
+            message?: string;
+        };
+        /** @description One queue or log of a cluster. */
+        PlannedTargetView: {
+            subscription?: string;
+            /** @description BROKER or INDEX. */
+            source?: string;
+            estimate?: components["schemas"]["EstimateView"];
+            refused?: components["schemas"]["RefusalView"] | null;
+        };
+        /** @description A search that was accepted: open the stream with the ticket to read it. */
+        QueryAcceptedView: {
+            /** Format: uuid */
+            queryId?: string;
+            /**
+             * Format: uuid
+             * @description Single use, valid for a minute, bound to the caller.
+             */
+            ticket?: string;
+            expiresAt?: string;
+            plan?: components["schemas"]["SearchPlanView"];
+        };
+        /** @description A range of the query text: UTF-16 offsets, half-open. */
+        RangeView: {
+            /** Format: int32 */
+            from?: number;
+            /** Format: int32 */
+            to?: number;
+        };
+        /** @description A target the search will not read. */
+        RefusalView: {
+            code?: string;
+            message?: string;
+            fix?: string | null;
+        };
+        /** @description The clusters a search reads, and the ones it does not. */
+        ScopeView: {
+            /** @description ALL, LIST or CUSTOM. */
+            kind?: string;
+            /** @description The cluster conjunct the picker may replace. */
+            clause?: components["schemas"]["RangeView"] | null;
+            searched?: components["schemas"]["ClusterRefView"][];
+            notReadable?: components["schemas"]["ClusterRefView"][];
+            /**
+             * Format: int32
+             * @description Readable clusters that can neither browse nor capture.
+             */
+            leftOut: number;
+            /**
+             * Format: int32
+             * @description Names the caller cannot see; never the names.
+             */
+            hiddenNamed: number;
+        };
+        /** @description What a search across clusters will do, worked out without contacting a broker. */
+        SearchPlanView: {
+            /** @description SHA-256 of the query text in hex; the client drops an answer for stale text. */
+            queryHash?: string;
+            /** @description MESSAGES or COUNT. */
+            statement?: string;
+            /** @description OK, OVER_BUDGET or INVALID. */
+            verdict?: string;
+            marks?: components["schemas"]["MarkView"][];
+            scope?: components["schemas"]["ScopeView"];
+            time?: components["schemas"]["SearchTimeView"];
+            clusters?: components["schemas"]["ClusterPlanView"][];
+            estimate?: components["schemas"]["TotalEstimateView"];
+            budget?: components["schemas"]["BudgetView"];
+            /** @description Non-empty when the verdict is OVER_BUDGET. */
+            fixes?: components["schemas"]["FixView"][];
+            tail?: components["schemas"]["TailPlanView"];
+            clauses?: components["schemas"]["ClausesView"] | null;
+        };
+        /** @description How the query bounds time. */
+        SearchTimeView: {
+            /** @description NONE, RELATIVE, ABSOLUTE or CUSTOM. */
+            kind?: string;
+            clause?: components["schemas"]["RangeView"] | null;
+            from?: string | null;
+            to?: string | null;
+            /** @description How far back a relative window reaches, as an ISO-8601 duration. */
+            relative?: string | null;
+        };
+        /** @description Whether the search may be followed live. */
+        TailPlanView: {
+            allowed: boolean;
+            reason?: string | null;
+            fix?: components["schemas"]["FixView"] | null;
+        };
+        /** @description An estimate over every cluster of the search. */
+        TotalEstimateView: {
+            /** Format: int64 */
+            messages?: number | null;
+            unavailableReason?: string | null;
+            /** Format: int32 */
+            clusters: number;
+            /** Format: int32 */
+            targets: number;
+        };
+        /** @description A search to plan: its text, in the body so it never appears in a URL. */
+        PlanRequest: {
+            query?: string;
+        };
+        /** @description What to complete, and what has been typed of it. */
+        FieldsRequest: {
+            from?: string;
+            /** @description Clusters to sample; null for every one the caller may read. */
+            clusterIds?: string[] | null;
+            /** @description HEADER, PROPERTY, JSON_PATH or VALUE. */
+            kind?: string;
+            /** @description For VALUE, the field whose values are wanted. */
+            field?: string | null;
+            prefix?: string;
+        };
+        FieldItemView: {
+            label?: string;
+            detail?: string | null;
+            /** @description Shown masked to this caller. */
+            masked: boolean;
+        };
+        /** @description What to offer for the word being typed. */
+        FieldsView: {
+            items?: components["schemas"]["FieldItemView"][];
+            /** Format: int32 */
+            sampled: number;
+            /** Format: int32 */
+            clusters: number;
         };
         RotationView: {
             /** Format: uuid */
@@ -6939,85 +7327,6 @@ export interface components {
             affected?: number | null;
             /** @description Why this node failed; otherwise what the preview warned about this node, which a real run repeats on its result. */
             error?: string | null;
-        };
-        /** @description Which indexed row to look for on the live broker. */
-        VerifyRequest: {
-            /** Format: uuid */
-            nodeId?: string;
-            subscription?: string;
-            /** Format: int64 */
-            messageId: number;
-            /** Format: int64 */
-            timestamp: number;
-        };
-        /** @description Whether an indexed row is still on the broker. */
-        VerifyView: {
-            /** @description PRESENT, GONE or UNKNOWN. UNKNOWN is not GONE: a read that could not settle the question is never reported as an absence. */
-            presence?: string;
-            detail?: string;
-        };
-        /** @description A query to execute, and whether to keep tailing after the first pass. */
-        SqlExecuteRequest: {
-            sql?: string;
-            tail?: boolean;
-        };
-        /** @description A short-lived, single-use reference to a query. The stream is opened by this reference so the query text never appears in a URL. */
-        SqlQueryTicketView: {
-            /** Format: uuid */
-            queryId?: string;
-            expiresAt?: string;
-        };
-        /** @description A query to plan or run. */
-        SqlQueryRequest: {
-            sql?: string;
-        };
-        /** @description Something true about a plan or result that changes how it should be read. */
-        NoticeView: {
-            kind?: string;
-            detail?: string;
-        };
-        /** @description What a query will do, worked out without contacting a broker. */
-        QueryPlanView: {
-            /** @description BROKER or INDEX — which backend will answer. */
-            source?: string;
-            /** @description The queue-and-node pairs the query will read. */
-            targets?: components["schemas"]["TargetView"][];
-            /** @description The JMS selector the broker will evaluate, if any. */
-            selector?: string | null;
-            /** @description Whether any predicate forces messages to be read and examined. */
-            requiresScan: boolean;
-            /** @description The predicates the broker evaluates. These cost nothing. */
-            pushedDown?: string[];
-            /** @description The predicates Rahdar evaluates. These cost a scan. */
-            scanned?: string[];
-            /**
-             * Format: int64
-             * @description How many messages the query is expected to examine.
-             */
-            estimatedMessagesExamined: number;
-            /**
-             * Format: int32
-             * @description The row limit that will actually apply, after the server cap.
-             */
-            effectiveLimit: number;
-            /** @description True when every target of this query is captured on the node it is read from, which is what lets the console claim the result is everything the address routed rather than everything a poll happened to see. */
-            captured: boolean;
-            /** @description Everything true about this plan the operator has to be told. */
-            notices?: components["schemas"]["NoticeView"][];
-        };
-        TargetView: {
-            /** Format: uuid */
-            nodeId?: string;
-            nodeName?: string;
-            /** @description The subscription's id. */
-            subscription?: string;
-            /** @description The id of the destination the subscription is bound to. */
-            destination?: string;
-            /**
-             * Format: int64
-             * @description Null when the node reported no depth: unknown, not empty.
-             */
-            messageCount?: number | null;
         };
         /** @description A request to start capturing a queue's messages into the index. */
         IndexSubscriptionRequest: {
@@ -9232,6 +9541,352 @@ export interface components {
             /** Format: int64 */
             timeout?: number;
         };
+        /** @description Why a cluster is partial or failed, and what to do next. */
+        CauseView: {
+            code?: string;
+            message?: string;
+            next?: string;
+        };
+        /** @description A cluster's state in the search, sent at every change. */
+        ClusterEventView: {
+            /** Format: uuid */
+            clusterId?: string;
+            /** @description QUEUED, RUNNING, COMPLETE, PARTIAL, FAILED, NOT_SEARCHED or NOT_SUPPORTED. */
+            state?: string;
+            /** @description PERMISSION, UNREADABLE, UNMATCHED, NO_COLUMN, BUDGET, BUSY or REVOKED, when the state says why. */
+            reason?: string | null;
+            /** @description BROKER, INDEX or MIXED. */
+            source?: string | null;
+            /** Format: int64 */
+            examined: number;
+            /** Format: int64 */
+            matched: number;
+            cause?: components["schemas"]["CauseView"] | null;
+            retryable: boolean;
+            notices?: components["schemas"]["NoticeView"][];
+        };
+        DecodedRecordView: {
+            type?: string;
+            /** Format: int32 */
+            schemaId?: number;
+            subject?: string;
+            record?: unknown;
+            reason?: string;
+            serialized?: string;
+            paths?: {
+                [key: string]: string;
+            };
+        };
+        /** @description How the search ended. */
+        DoneView: {
+            /** @description COMPLETE, PARTIAL or STOPPED. Stopped is never complete. */
+            status?: string;
+            /** @description SCAN_CAP, ROW_CAP, TIMEOUT, USER or LIFETIME. */
+            bound?: string | null;
+            /** Format: int64 */
+            matchedAtLeast: number;
+            /** @description Where to read on from when rows were left; null until then. */
+            more?: components["schemas"]["MoreView"] | null;
+            /** @description For a query with ORDER BY: the keys of the rows that are the answer, in the query's order across every cluster and cut to its LIMIT. Rows streamed that are not listed are not part of it. Null when the query does not order its rows. */
+            order?: string[] | null;
+        };
+        /** @description One group and its count. */
+        GroupView: {
+            key?: (string | null)[];
+            /** Format: int64 */
+            count: number;
+        };
+        /** @description Counts per group of a COUNT(*) search. */
+        GroupsView: {
+            columns?: string[];
+            groups?: components["schemas"]["GroupView"][];
+            /** Format: int64 */
+            countedOver: number;
+            capped: boolean;
+        };
+        /** @description Matches over time, per cluster. */
+        HistogramView: {
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to: number;
+            /** Format: int64 */
+            bucketMs: number;
+            series?: components["schemas"]["SeriesView"][];
+            other?: number[];
+        };
+        /** @description A Kafka record's own place and time. */
+        KafkaExtView: {
+            /** Format: int64 */
+            partition?: number | null;
+            /** Format: int64 */
+            offset: number;
+            key?: string | null;
+            /** @description CreateTime or LogAppendTime. */
+            timestampType?: string | null;
+        };
+        /** @description A cursor to read the next rows from. */
+        MoreView: {
+            cursor?: string;
+        };
+        ProblemDetail: {
+            /** Format: uri */
+            type?: string;
+            title?: string;
+            /** Format: int32 */
+            status?: number;
+            detail?: string;
+            /** Format: uri */
+            instance?: string;
+            /** @description Quote it when reporting a server error. */
+            requestId?: string;
+            /** @description Invalid request fields. */
+            errors?: {
+                field?: string;
+                message?: string;
+            }[];
+            brokerErrorKind?: string;
+            /** @description Kafka, RabbitMQ or Artemis: the system a broker failure is of. */
+            system?: string;
+            /** @description MANAGEMENT or CORE: the account a broker rejected. */
+            account?: string;
+            refusalKind?: string;
+            /** Format: int64 */
+            affectedCount?: number;
+            /** Format: int64 */
+            cap?: number;
+            missing?: string[];
+            offending?: string;
+            suggestion?: string;
+            estimate?: number;
+            ceiling?: number;
+            hint?: string;
+            costCeiling?: number;
+            reason?: string;
+            cluster?: string;
+            /** Format: int32 */
+            running?: number;
+            /** Format: int32 */
+            retryAfterSeconds?: number;
+            /** @description Where in the search text each finding sits, with its fixes. */
+            marks?: components["schemas"]["MarkView"][];
+            /** @description Edits of the search text that remove the refusal. */
+            fixes?: components["schemas"]["FixView"][];
+            fix?: components["schemas"]["FixView"];
+            field?: string;
+            /**
+             * Format: int32
+             * @description Seconds to wait.
+             */
+            retryAfter?: number;
+            featureId?: string;
+            property?: string;
+            /**
+             * Format: uuid
+             * @description The registered cluster that already holds the brokers.
+             */
+            existingClusterId?: string;
+            existingClusterName?: string;
+            /** @description That cluster's nodes the request names. */
+            overlappingNodes?: string[];
+        };
+        /** @description How far the search has got. */
+        ProgressView: {
+            /** Format: int64 */
+            examined: number;
+            /** Format: int64 */
+            matched: number;
+            /** Format: int64 */
+            elapsedMs: number;
+            /** Format: int32 */
+            clustersDone: number;
+            /** Format: int32 */
+            clustersTotal: number;
+        };
+        /** @description Where a RabbitMQ message was published. */
+        RabbitMqExtView: {
+            exchange?: string | null;
+            routingKey?: string | null;
+        };
+        RedactionView: {
+            location: string;
+            path: string;
+            dataClass: string;
+            label: string;
+            action: string;
+            clear: boolean;
+        };
+        /** @description What only a message's own system knows. */
+        RowExtView: {
+            kafka?: components["schemas"]["KafkaExtView"] | null;
+            rabbitmq?: components["schemas"]["RabbitMqExtView"] | null;
+        };
+        /** @description A message, and where it came from. */
+        RowView: {
+            /** @description This row's identity in a result, made by the server so the order a search answers with names the same rows. Opaque: compare it, do not parse it. */
+            key: string;
+            /** Format: uuid */
+            clusterId?: string;
+            clusterName?: string;
+            /** @description kafka, artemis, activemq or rabbitmq. */
+            system?: string;
+            /**
+             * Format: uuid
+             * @description The node holding the message. Identity is (cluster, node, subscription, messageId).
+             */
+            nodeId?: string;
+            nodeName?: string;
+            /** @description The subscription's id. */
+            subscription?: string;
+            /** @description The id of the destination the subscription is bound to. */
+            destination?: string;
+            /** @description The broker's id for the message, as text: an ActiveMQ Classic id is a 64-bit number a JSON number cannot carry exactly. */
+            messageId: string;
+            /** Format: int32 */
+            messageType: number;
+            durable: boolean;
+            /** Format: int32 */
+            priority: number;
+            /**
+             * Format: int64
+             * @description When the producer stamped it, epoch milliseconds; null when it carries no time.
+             */
+            timestamp?: number | null;
+            /** Format: int64 */
+            expiration: number;
+            /** Format: int64 */
+            size: number;
+            jmsType?: string;
+            correlationId?: string;
+            groupId?: string;
+            userId?: string;
+            replyTo?: string;
+            body?: string;
+            /** @description The management channel cut this body, so a body predicate may be a false negative. */
+            bodyTruncated: boolean;
+            properties?: {
+                [key: string]: unknown;
+            };
+            /** @description BROKER or INDEX — an INDEX row may have been consumed since. */
+            source?: string;
+            /** @description When the index observed it. Null for a live broker row. */
+            observedAt?: string;
+            /** @description When the index last still saw it on its queue. */
+            lastSeenAt?: string;
+            /** @description SAMPLED or CAPTURED for an indexed row, null for a live one. A sampled row says a poll saw this message; a captured one says the address routed it. */
+            origin?: string;
+            /** @description The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible. Text, as messageId is. */
+            sourceMessageId?: string;
+            /** @description Every sensitive value in this row, masked or shown in clear by grant. */
+            redactions?: components["schemas"]["RedactionView"][];
+            /** @description Content of this row that was not shown, and why. */
+            withheld?: components["schemas"]["WithheldView"][];
+            /** @description The record a schema id decoded to, or why it did not. Null when this row was not decoded. */
+            decoded?: components["schemas"]["DecodedRecordView"] | null;
+            /** @description The key decoded with the topic's key binding. */
+            decodedKey?: components["schemas"]["DecodedRecordView"] | null;
+            /** @description What the message's own system says that no header carries. */
+            ext?: components["schemas"]["RowExtView"];
+        };
+        /** @description A batch of rows. */
+        RowsEventView: {
+            rows?: components["schemas"]["RowView"][];
+        };
+        /** @description One cluster's matches per bucket. */
+        SeriesView: {
+            /** Format: uuid */
+            clusterId?: string;
+            counts?: number[];
+        };
+        /** @description One frame on the search stream. The SSE event name says which field is set. */
+        StreamFrameView: {
+            cluster?: components["schemas"]["ClusterEventView"];
+            rows?: components["schemas"]["RowsEventView"];
+            progress?: components["schemas"]["ProgressView"];
+            histogram?: components["schemas"]["HistogramView"];
+            groups?: components["schemas"]["GroupsView"];
+            tail?: components["schemas"]["TailEventView"];
+            done?: components["schemas"]["DoneView"];
+            error?: components["schemas"]["ProblemDetail"];
+        };
+        /** @description What a live tail has held back and cannot have seen. */
+        TailEventView: {
+            /**
+             * Format: int64
+             * @description Rows the rate cap kept from delivery.
+             */
+            held: number;
+            gap?: components["schemas"]["EstimateView"];
+        };
+        WithheldView: {
+            location: string;
+            reason: string;
+            settingKey?: string | null;
+        };
+        PagedViewSavedQueryView: {
+            data: components["schemas"]["SavedQueryView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
+        HistoryItemView: {
+            /** Format: uuid */
+            id?: string;
+            ranAt?: string;
+            query?: string;
+            /** Format: int32 */
+            clusters: number;
+            /** Format: int64 */
+            rows: number;
+            /** @description COMPLETE, PARTIAL, STOPPED, FAILED or REFUSED. */
+            outcome?: string;
+            /** Format: int64 */
+            durationMs?: number | null;
+        };
+        /** @description The caller's own history, newest first. */
+        HistoryView: {
+            items?: components["schemas"]["HistoryItemView"][];
+            /** @description Pass as before for the page that follows. */
+            next?: string | null;
+        };
+        CatalogueColumnView: {
+            name?: string;
+            type?: string;
+            systems?: string[];
+            /** @description Whether the broker's selector evaluates it, which costs nothing. */
+            pushdown: boolean;
+            description?: string;
+        };
+        CatalogueFunctionView: {
+            name?: string;
+            signature?: string;
+            description?: string;
+        };
+        ExampleView: {
+            title?: string;
+            query?: string;
+            systems?: string[];
+        };
+        /** @description What the dialect offers, for completion and help. */
+        SearchCatalogueView: {
+            columns?: components["schemas"]["CatalogueColumnView"][];
+            functions?: components["schemas"]["CatalogueFunctionView"][];
+            keywords?: string[];
+            wildcards?: components["schemas"]["WildcardView"][];
+            examples?: components["schemas"]["ExampleView"][];
+        };
+        WildcardView: {
+            system?: string;
+            rule?: string;
+            example?: string;
+        };
         PendingChange: {
             /** Format: uuid */
             heldId: string;
@@ -10257,199 +10912,6 @@ export interface components {
         };
         ResourcePath: {
             segments?: string[];
-        };
-        /** @description A limit the query ran into, which is why it stopped. */
-        BoundView: {
-            kind?: string;
-            /** Format: int64 */
-            value: number;
-        };
-        DecodedRecordView: {
-            type?: string;
-            /** Format: int32 */
-            schemaId?: number;
-            subject?: string;
-            record?: unknown;
-            reason?: string;
-            serialized?: string;
-            paths?: {
-                [key: string]: string;
-            };
-        };
-        ProblemDetail: {
-            /** Format: uri */
-            type?: string;
-            title?: string;
-            /** Format: int32 */
-            status?: number;
-            detail?: string;
-            /** Format: uri */
-            instance?: string;
-            /** @description Quote it when reporting a server error. */
-            requestId?: string;
-            /** @description Invalid request fields. */
-            errors?: {
-                field?: string;
-                message?: string;
-            }[];
-            brokerErrorKind?: string;
-            /** @description Kafka, RabbitMQ or Artemis: the system a broker failure is of. */
-            system?: string;
-            /** @description MANAGEMENT or CORE: the account a broker rejected. */
-            account?: string;
-            refusalKind?: string;
-            /** Format: int64 */
-            affectedCount?: number;
-            /** Format: int64 */
-            cap?: number;
-            missing?: string[];
-            offending?: string;
-            suggestion?: string;
-            estimate?: number;
-            ceiling?: number;
-            hint?: string;
-            field?: string;
-            /**
-             * Format: int32
-             * @description Seconds to wait.
-             */
-            retryAfter?: number;
-            featureId?: string;
-            property?: string;
-            /**
-             * Format: uuid
-             * @description The registered cluster that already holds the brokers.
-             */
-            existingClusterId?: string;
-            existingClusterName?: string;
-            /** @description That cluster's nodes the request names. */
-            overlappingNodes?: string[];
-        };
-        RedactionView: {
-            location: string;
-            path: string;
-            dataClass: string;
-            label: string;
-            action: string;
-            clear: boolean;
-        };
-        /** @description A finished query, without its rows: those arrived as row frames. */
-        ResultView: {
-            /** @description Every target's outcome, including the ones that did not answer. */
-            nodes?: components["schemas"]["SqlNodeOutcomeView"][];
-            /** @description Empty when the query ran to completion. */
-            boundsReached?: components["schemas"]["BoundView"][];
-            notices?: components["schemas"]["NoticeView"][];
-            /** @description True when a bound was hit or a node did not answer. */
-            partial: boolean;
-            plan?: components["schemas"]["QueryPlanView"];
-        };
-        /** @description A message, and where it came from. */
-        RowView: {
-            /**
-             * Format: uuid
-             * @description The node holding the message. Identity is (node, subscription, messageId).
-             */
-            nodeId?: string;
-            nodeName?: string;
-            /** @description The subscription's id. */
-            subscription?: string;
-            /** @description The id of the destination the subscription is bound to. */
-            destination?: string;
-            /** Format: int64 */
-            messageId: number;
-            /** Format: int32 */
-            messageType: number;
-            durable: boolean;
-            /** Format: int32 */
-            priority: number;
-            /**
-             * Format: int64
-             * @description When the producer stamped it, epoch milliseconds; null when it carries no time.
-             */
-            timestamp?: number | null;
-            /** Format: int64 */
-            expiration: number;
-            /** Format: int64 */
-            size: number;
-            jmsType?: string;
-            correlationId?: string;
-            groupId?: string;
-            userId?: string;
-            replyTo?: string;
-            body?: string;
-            /** @description The management channel cut this body, so a body predicate may be a false negative. */
-            bodyTruncated: boolean;
-            properties?: {
-                [key: string]: unknown;
-            };
-            /** @description BROKER or INDEX — an INDEX row may have been consumed since. */
-            source?: string;
-            /** @description When the index observed it. Null for a live broker row. */
-            observedAt?: string;
-            /** @description When the index last still saw it on its queue. */
-            lastSeenAt?: string;
-            /** @description SAMPLED or CAPTURED for an indexed row, null for a live one. A sampled row says a poll saw this message; a captured one says the address routed it. */
-            origin?: string;
-            /**
-             * Format: int64
-             * @description The message's id on its source queue, for a captured row. Null when the broker did not record the message's origin id, which is what makes verifying it against the live broker impossible.
-             */
-            sourceMessageId?: number;
-            /** @description Every sensitive value in this row, masked or shown in clear by grant. */
-            redactions?: components["schemas"]["RedactionView"][];
-            /** @description Content of this row that was not shown, and why. */
-            withheld?: components["schemas"]["WithheldView"][];
-            /** @description The record a schema id decoded to, or why it did not. Null when this row was not decoded. */
-            decoded?: components["schemas"]["DecodedRecordView"] | null;
-            /** @description The key decoded with the topic's key binding. */
-            decodedKey?: components["schemas"]["DecodedRecordView"] | null;
-        };
-        /** @description What one node contributed, including nothing and why. */
-        SqlNodeOutcomeView: {
-            /** Format: uuid */
-            nodeId?: string;
-            nodeName?: string;
-            /** @description The subscription's id. */
-            subscription?: string;
-            /** @description ANSWERED, FAILED or NOT_READ. */
-            status?: string;
-            /** Format: int64 */
-            examined?: number;
-            /** Format: int64 */
-            matched?: number;
-            detail?: string;
-        };
-        /** @description One frame on the query stream. The SSE event name says which field is set. */
-        StreamFrameView: {
-            row?: components["schemas"]["RowView"];
-            node?: components["schemas"]["SqlNodeOutcomeView"];
-            done?: components["schemas"]["ResultView"];
-            tail?: components["schemas"]["TailStatusView"];
-            error?: components["schemas"]["ProblemDetail"];
-        };
-        /** @description What a live tail has seen, and what it can prove it missed. */
-        TailStatusView: {
-            /**
-             * Format: int64
-             * @description Messages enqueued on the tailed queues since the tail started.
-             */
-            enqueued: number;
-            /**
-             * Format: int64
-             * @description Rows this tail has delivered.
-             */
-            shown: number;
-            /** Format: int64 */
-            polls: number;
-            lastPollAt?: string;
-            /** @description True when the query has no predicate, so enqueued minus shown is exactly the number that passed through unobserved. When false the difference also holds messages that simply did not match. */
-            everyMessageMatches: boolean;
-        };
-        WithheldView: {
-            location: string;
-            reason: string;
-            settingKey?: string | null;
         };
         PagedViewIndexSubscriptionView: {
             data: components["schemas"]["IndexSubscriptionView"][];
@@ -13316,6 +13778,128 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SavedQueryView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
                 roleId: string;
             };
             cookie?: never;
@@ -13383,7 +13967,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    delete_2: {
         parameters: {
             query?: never;
             header?: {
@@ -13527,7 +14111,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: {
@@ -13591,7 +14175,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: {
@@ -13649,7 +14233,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: {
@@ -13724,7 +14308,7 @@ export interface operations {
             };
         };
     };
-    delete_3: {
+    delete_4: {
         parameters: {
             query?: never;
             header?: {
@@ -13793,7 +14377,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: {
@@ -15832,7 +16416,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: {
@@ -15896,7 +16480,7 @@ export interface operations {
             };
         };
     };
-    delete_4: {
+    delete_5: {
         parameters: {
             query?: never;
             header?: {
@@ -16974,6 +17558,429 @@ export interface operations {
             };
         };
     };
+    verify: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerifyView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewSavedQueryView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SavedQueryView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    query: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QueryAcceptedView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    stop: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                queryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    plan: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SearchPlanView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    fields: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FieldsView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     rotate_1: {
         parameters: {
             query?: never;
@@ -17167,7 +18174,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 page?: number;
@@ -17225,7 +18232,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: {
@@ -17360,7 +18367,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -17417,7 +18424,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: {
@@ -17674,7 +18681,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_6: {
         parameters: {
             query?: never;
             header?: {
@@ -17856,7 +18863,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -17914,7 +18921,7 @@ export interface operations {
             };
         };
     };
-    create_6: {
+    create_7: {
         parameters: {
             query?: never;
             header?: {
@@ -18109,7 +19116,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 page?: number;
@@ -18251,7 +19258,7 @@ export interface operations {
             };
         };
     };
-    stop: {
+    stop_1: {
         parameters: {
             query?: never;
             header?: {
@@ -18754,199 +19761,7 @@ export interface operations {
             };
         };
     };
-    verify: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
-                "Idempotency-Key"?: string;
-            };
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerifyRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["VerifyView"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    query: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
-                "Idempotency-Key"?: string;
-            };
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SqlExecuteRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SqlQueryTicketView"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    plan: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
-                "Idempotency-Key"?: string;
-            };
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SqlQueryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["QueryPlanView"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 page?: number;
@@ -19006,7 +19821,7 @@ export interface operations {
             };
         };
     };
-    create_7: {
+    create_8: {
         parameters: {
             query?: never;
             header?: {
@@ -20760,7 +21575,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    create_9: {
         parameters: {
             query?: never;
             header?: {
@@ -24004,7 +24819,7 @@ export interface operations {
             };
         };
     };
-    stop_1: {
+    stop_2: {
         parameters: {
             query?: never;
             header?: {
@@ -24889,7 +25704,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 page?: number;
@@ -24947,7 +25762,7 @@ export interface operations {
             };
         };
     };
-    create_9: {
+    create_10: {
         parameters: {
             query?: never;
             header?: {
@@ -26927,7 +27742,7 @@ export interface operations {
             };
         };
     };
-    delete_5: {
+    delete_6: {
         parameters: {
             query?: never;
             header?: {
@@ -26996,7 +27811,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    update_6: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -27073,7 +27888,7 @@ export interface operations {
             };
         };
     };
-    delete_6: {
+    delete_7: {
         parameters: {
             query?: never;
             header?: {
@@ -27134,7 +27949,7 @@ export interface operations {
             };
         };
     };
-    update_6: {
+    update_7: {
         parameters: {
             query?: never;
             header?: {
@@ -27258,7 +28073,7 @@ export interface operations {
             };
         };
     };
-    delete_7: {
+    delete_8: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -27337,7 +28152,7 @@ export interface operations {
             };
         };
     };
-    update_7: {
+    update_8: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -28406,7 +29221,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 page?: number;
@@ -28577,7 +29392,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: {
                 q?: string;
@@ -28699,7 +29514,233 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    stream_1: {
+        parameters: {
+            query?: {
+                ticket?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stream of cluster, rows, progress, histogram, groups, tail, done and error frames. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["StreamFrameView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_12: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HistoryView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteAll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    catalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SearchCatalogueView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -28867,7 +29908,7 @@ export interface operations {
             };
         };
     };
-    stream_1: {
+    stream_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -29038,7 +30079,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_14: {
         parameters: {
             query?: {
                 page?: number;
@@ -29151,7 +30192,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_15: {
         parameters: {
             query?: {
                 unread?: boolean;
@@ -29265,7 +30306,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_16: {
         parameters: {
             query?: {
                 scope?: "MINE" | "DECIDABLE";
@@ -29606,7 +30647,7 @@ export interface operations {
             };
         };
     };
-    stream_2: {
+    stream_3: {
         parameters: {
             query: {
                 topics: string;
@@ -30375,65 +31416,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Breakdown"];
-                };
-            };
-            /** @description Too many requests. Wait for Retry-After seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: number;
-                    /** @description Requests allowed in the window (API tokens). */
-                    "RateLimit-Limit"?: number;
-                    /** @description Requests left in the window (API tokens). */
-                    "RateLimit-Remaining"?: number;
-                    /** @description Seconds until the window resets (API tokens). */
-                    "RateLimit-Reset"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Client error */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description Server error */
-            "5XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    stream_3: {
-        parameters: {
-            query?: {
-                queryId?: string;
-            };
-            header?: never;
-            path: {
-                clusterId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A stream of row, node, done, tail and failed frames. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": components["schemas"]["StreamFrameView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -31860,7 +32842,7 @@ export interface operations {
             };
         };
     };
-    delete_8: {
+    delete_9: {
         parameters: {
             query?: {
                 permanent?: boolean;
@@ -32289,7 +33271,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_17: {
         parameters: {
             query?: {
                 state?: string;
@@ -32707,7 +33689,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_18: {
         parameters: {
             query?: {
                 type?: string;
@@ -33305,7 +34287,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_19: {
         parameters: {
             query?: {
                 user?: string;
@@ -33961,7 +34943,7 @@ export interface operations {
             };
         };
     };
-    catalogue: {
+    catalogue_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -34897,7 +35879,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_20: {
         parameters: {
             query?: {
                 page?: number;
@@ -35014,7 +35996,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -35702,7 +36684,65 @@ export interface operations {
             };
         };
     };
-    delete_9: {
+    delete_10: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete_11: {
         parameters: {
             query?: never;
             header?: {
@@ -35760,7 +36800,7 @@ export interface operations {
             };
         };
     };
-    delete_10: {
+    delete_12: {
         parameters: {
             query?: never;
             header?: {

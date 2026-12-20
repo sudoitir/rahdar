@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDutyReleased;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
@@ -18,6 +19,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.clusters.ServingNodes;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -155,6 +157,7 @@ public class CaptureReconciler {
                         if (subscriptionId.equals(CaptureNames.subscriptionOf(name))) {
                             consumers.stop(node.getId(), name);
                             tap.remove(clusterId, node.getId(), instance.id(), name);
+                            forgetOffset(clusterId, subscriptionId);
                         }
                     }
                 } catch (RuntimeException e) {
@@ -312,6 +315,8 @@ public class CaptureReconciler {
                     consumers.stop(node.getId(), d.name());
                 }
                 install(clusterId, node, d);
+            } else if (consumers.isDraining(node.getId(), d.name()) && actual.contains(d.name())) {
+                follow(clusterId, node, d);
             }
         }
 
@@ -360,10 +365,11 @@ public class CaptureReconciler {
         try {
             // Checked before anything is created: a tap nobody can drain copies production
             // payload into a queue that only fills.
-            if (node.getDataUrl() == null) {
+            if (tap.drainsOverNodeUrl(clusterId) && node.getDataUrl() == null) {
+                String protocol = tap.dataProtocol(clusterId);
                 throw new CaptureRefusedException(
-                        "This node has no Core URL registered, and capture is drained over the Core protocol. "
-                                + "Add one to the cluster's connection and capture starts on the next pass.",
+                        "This node has no " + protocol + " URL registered, and capture is drained over the " + protocol
+                                + " protocol. Add one to the cluster's connection and capture starts on the next pass.",
                         null);
             }
             tap.install(
@@ -400,6 +406,29 @@ public class CaptureReconciler {
         }
     }
 
+    /** A tap that follows its source is brought in line each pass; a failure is retried on the next one. */
+    private void follow(UUID clusterId, ClusterNode node, Desired desired) {
+        try {
+            tap.follow(
+                    clusterId,
+                    node.getId(),
+                    instance.id(),
+                    new CaptureTap.Spec(
+                            desired.subscription().getId(),
+                            desired.address(),
+                            desired.subscription().getRingSize(),
+                            desired.subscription().getFilterString()));
+        } catch (MessageTaps.TapOverflow e) {
+            // The holding queue was removed to protect the broker: what it held is gone, and the next pass
+            // installs it again and records the gap.
+            consumers.stop(node.getId(), desired.name());
+            state(desired, node, CaptureState.DEGRADED, e.getMessage(), false);
+        } catch (RuntimeException e) {
+            log.warn(
+                    "Capture {} on {} could not follow its source: {}", desired.name(), node.getName(), e.getMessage());
+        }
+    }
+
     private void refuse(ClusterNode node, Desired desired, String why, AuditEvent event) {
         refused.put(refusalKey(node, desired), fingerprint(desired, node));
         state(desired, node, CaptureState.FAILED, why, false);
@@ -418,16 +447,53 @@ public class CaptureReconciler {
     }
 
     private void startDraining(UUID clusterId, ClusterNode node, Desired desired) {
+        MessageTaps.Reading reading = tap.reading(clusterId);
+        boolean stream = reading == MessageTaps.Reading.STREAM;
+        boolean offsetOnSubscription = stream && tap.clusterWide(clusterId);
         consumers.start(new CaptureConsumer.Spec(
                 clusterId,
                 node.getId(),
                 node.getName(),
                 desired.subscription().getId(),
                 desired.name(),
-                CaptureNames.queueOf(desired.name()),
+                tap.holdingQueue(clusterId, desired.name()),
                 desired.address(),
                 desired.subscription().getBodyCapBytes(),
-                desired.subscription().getMaxRate()));
+                desired.subscription().getMaxRate(),
+                reading,
+                stream ? tap.holdingLog(clusterId, desired.name()) : null,
+                stream ? readOffset(node, desired, offsetOnSubscription) : null,
+                offsetOnSubscription));
+    }
+
+    /**
+     * Where a stream capture resumes. A cluster-wide one reads one log whichever node serves it, so its offset is on the
+     * subscription and a change of serving node carries on from it; the node's own offset is only the answer for a
+     * capture stored before that was kept.
+     */
+    private Long readOffset(ClusterNode node, Desired desired, boolean onSubscription) {
+        UUID subscriptionId = desired.subscription().getId();
+        Long forNode = captureNodes
+                .findBySubscriptionIdAndNodeId(subscriptionId, node.getId())
+                .map(MessageCaptureNodeEntity::getReadOffset)
+                .orElse(null);
+        if (!onSubscription) {
+            return forNode;
+        }
+        return subscriptions
+                .findById(subscriptionId)
+                .map(MessageIndexSubscriptionEntity::getReadOffset)
+                .orElse(forNode);
+    }
+
+    /**
+     * A cluster-wide stream capture keeps its offset on the subscription. The holding log is deleted with the tap and a
+     * re-created one starts at offset zero, so the old offset would skip that many messages.
+     */
+    private void forgetOffset(UUID clusterId, UUID subscriptionId) {
+        if (tap.clusterWide(clusterId)) {
+            subscriptions.clearReadOffset(subscriptionId);
+        }
     }
 
     /** Whether the tap is gone from the node. A failure is audited and retried on the next pass. */
@@ -440,6 +506,7 @@ public class CaptureReconciler {
             UUID subscriptionId = CaptureNames.subscriptionOf(name);
             if (subscriptionId != null) {
                 captureNodes.deleteBySubscriptionIdAndNodeId(subscriptionId, node.getId());
+                forgetOffset(clusterId, subscriptionId);
                 if (subscriptions.findById(subscriptionId).isEmpty()) {
                     bus.forget(subscriptionId);
                 }
@@ -501,7 +568,20 @@ public class CaptureReconciler {
                 all.stream().filter(n -> n.getLastError() == null).toList();
         // If nothing answered, fall back rather than reporting an empty desired state —
         // an empty desired state would look like "remove every tap".
-        return ServingNodes.from(answering.isEmpty() ? all : answering);
+        List<ClusterNode> candidates = answering.isEmpty() ? all : answering;
+        if (!candidates.isEmpty() && tap.clusterWide(clusterId)) {
+            // One holding object serves the cluster: tapping and draining it from every node would store each
+            // message once per node. The cluster is read as one, so its nodes need no management URL of their own.
+            // The node already draining stays the one while it answers: moving the tap for no reason would only
+            // reinstall it somewhere else.
+            Comparator<ClusterNode> byName = Comparator.comparing(ClusterNode::getName);
+            return List.of(candidates.stream()
+                    .filter(n -> !consumers.drainingOn(n.getId()).isEmpty())
+                    .min(byName)
+                    .or(() -> candidates.stream().min(byName))
+                    .orElseThrow());
+        }
+        return ServingNodes.from(candidates);
     }
 
     private static String reason(Exception e) {

@@ -24,6 +24,7 @@ const INTERNAL = [
   /^--as-(code|flow|graph|node|canvas)-/, // editors, diagrams and topology, which a plugin gets through their parts
   /^--as-(axis|axis-broken|alert-dot|palette-bg|skeleton|sticky-shadow|hold-duration)$/,
   /^--as-(grid|table)-/, // the one DataTable's own colours
+  /^--as-series-/, // Message search charts
   /^--as-(nav|z)-/, // shell geometry and stacking
   /^--as-(row-h|cell-pad|control-h-xs|select-w|field-message)/, // sizes the parts own
 ];

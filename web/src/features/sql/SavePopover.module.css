@@ -1,0 +1,20 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  inline-size: 22rem;
+  max-inline-size: calc(100vw - 2 * var(--mantine-spacing-md));
+}
+
+.note {
+  margin: var(--mantine-spacing-xs) 0 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-xs);
+}

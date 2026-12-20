@@ -65,7 +65,7 @@ describe('ClusterViewNav', () => {
       within(messaging)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Subscriptions', 'Dead letters', 'Transfers', 'SQL Console']);
+    ).toEqual(['Subscriptions', 'Dead letters', 'Transfers']);
   });
 
   it("leaves out a disabled feature's views, and a group left with none", async () => {
@@ -74,7 +74,6 @@ describe('ClusterViewNav', () => {
 
     expect(await screen.findByRole('link', { name: 'Subscriptions' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Activity' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: 'SQL Console' })).not.toBeInTheDocument();
   });
 
   it('lists nothing until the cluster says which system it runs, so the list does not jump', async () => {
@@ -163,16 +162,7 @@ describe('ClusterViewNav', () => {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
     // What the Kafka system does have is listed.
-    for (const name of [
-      'Topology',
-      'Destinations',
-      'Consumers',
-      'Channels',
-      'Producers',
-      'Consumer groups',
-      'ACLs',
-      'SQL Console',
-    ]) {
+    for (const name of ['Topology', 'Destinations', 'Consumers', 'Channels', 'Producers', 'Consumer groups', 'ACLs']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument());
@@ -201,15 +191,7 @@ describe('ClusterViewNav', () => {
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
 
     await screen.findByRole('link', { name: 'Channels' });
-    for (const name of [
-      'Topology',
-      'Subscriptions',
-      'Destinations',
-      'Consumers',
-      'Channels',
-      'Connections',
-      'SQL Console',
-    ]) {
+    for (const name of ['Topology', 'Subscriptions', 'Destinations', 'Consumers', 'Channels', 'Connections']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     // A RabbitMQ cluster has no producers, and none of the views that read one other system.

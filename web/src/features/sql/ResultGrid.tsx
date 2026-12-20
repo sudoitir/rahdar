@@ -1,53 +1,116 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Button } from '@mantine/core';
 
-import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { DataTable } from '../../ui/table/index.ts';
-import type { SqlRowView } from './api.ts';
-import { resultColumns } from './columns.ts';
-import { rowKey } from './useSqlTail.ts';
+import type { SearchRow, SearchSystem } from './api.ts';
+import { searchColumns } from './columns.ts';
+import { searchRowKey } from './useSqlStream.ts';
+import { useSearchZone } from './scopeLabels.ts';
 import classes from './ResultGrid.module.css';
 
 /**
- * The result set, in the console's data table: the same sizing, sorting and node attribution as every
- * other tabular view.
- *
- * <p>Which columns show, and in what order, is the table's own Columns menu, remembered per browser.
- * The message identifies a row, so it leads; where the row came from follows the subscription and the node, because
- * a live row and an indexed row mean different things and which one an operator is looking at has to be
- * answerable without opening it.
+ * The messages of a search, in the console's data table: the same sizing and keyboard model as every other grid. The
+ * order is frozen while rows stream: a tail's new rows are counted in an "N new" pill in the control row and merged when it
+ * is pressed, so a row never moves under the pointer. Row click or Enter opens the inspector.
  */
 export function ResultGrid({
-  clusterId,
   rows,
-  onOpen,
-  emptyLabel,
+  systems,
+  added,
+  openKey,
+  newCount,
+  live = true,
+  loading = false,
   freshKeys,
+  empty,
+  onOpen,
+  onShowNew,
   onAtTopChange,
+  queryOrdered = false,
 }: Readonly<{
-  clusterId: string;
-  rows: SqlRowView[];
-  onOpen: (row: SqlRowView) => void;
-  /** Says why there are no rows, and what to do next: the grid shows it in their place. */
-  emptyLabel: React.ReactNode;
-  /** Keys the live tail delivered in the last few seconds. */
+  rows: SearchRow[];
+  /** The query has its own ORDER BY: the grid then keeps the server's order and offers no sort of its own. */
+  queryOrdered?: boolean;
+  /** The systems of the clusters in the result, for the columns each system adds. */
+  systems: ReadonlySet<SearchSystem>;
+  /** Property names added as columns. */
+  added?: readonly string[];
+  /** The key of the row the inspector shows. */
+  openKey?: string | null;
+  /** Rows that arrived and wait to be merged. */
+  newCount: number;
+  /** The search is still delivering rows: the pill says "new". Once it has ended it offers to load them. */
+  live?: boolean;
+  loading?: boolean;
   freshKeys?: ReadonlySet<string>;
+  /** Says why there are no rows and what to do next. */
+  empty: React.ReactNode;
+  onOpen: (row: SearchRow) => void;
+  onShowNew: () => void;
   onAtTopChange?: (atTop: boolean) => void;
 }>) {
-  // The Enqueued column is an absolute timestamp, so this view follows the display zone.
-  const zone = useDisplayZone();
-  const columns = useMemo(() => resultColumns(clusterId, zone), [clusterId, zone]);
+  const [zone] = useSearchZone();
+  // Newest first, and a row with no timestamp last, however the clusters interleaved them. The sort is the grid's own, so
+  // it is stated on the Time header; a query that orders its rows is shown as the server sent them.
+  const [sort, setSort] = useState<string | undefined>('-time');
+  const typed = useMemo(() => rows.some((r) => Boolean(r.jmsType)), [rows]);
+  const columns = useMemo(() => searchColumns({ zone, systems, added, typed }), [zone, systems, added, typed]);
+  const ordered = useMemo(() => {
+    if (queryOrdered) return rows;
+    return [...rows].sort((a, b) => {
+      const x = a.timestamp || 0;
+      const y = b.timestamp || 0;
+      if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1);
+      if (!sort) return 0;
+      return sort === 'time' ? x - y : y - x;
+    });
+  }, [rows, sort, queryOrdered]);
+  const untimed = useMemo(() => rows.filter((r) => !r.timestamp).length, [rows]);
+  const frame = useRef<HTMLDivElement>(null);
+  const showNew = () => {
+    onShowNew();
+    // The merged rows are at the top; the grid's scroller is the parent of the grid role.
+    requestAnimationFrame(() => frame.current?.querySelector('[role="grid"]')?.parentElement?.scrollTo?.({ top: 0 }));
+  };
+  // Nothing to list: the state stands alone, without a column header and a Columns control over an empty box.
+  if (rows.length === 0 && !loading) return <div className={classes.bare}>{empty}</div>;
   return (
-    <DataTable
-      label="Query results"
-      storageKey="sql.results"
-      height="fill"
-      columns={columns}
-      data={rows}
-      rowKey={rowKey}
-      onRowClick={onOpen}
-      empty={emptyLabel}
-      rowClassName={(r) => (freshKeys?.has(rowKey(r)) ? classes.fresh : undefined)}
-      onAtTopChange={onAtTopChange}
-    />
+    <div ref={frame} className={classes.frame}>
+      <DataTable
+        label="Messages found"
+        storageKey="sql.search"
+        // A few rows take their own height; a long result fills the zone and scrolls.
+        height={ordered.length <= 10 ? { maxRows: 10 } : 'fill'}
+        loading={loading}
+        columns={columns}
+        data={ordered}
+        sort={queryOrdered ? undefined : sort}
+        onSortChange={queryOrdered ? undefined : setSort}
+        rowKey={searchRowKey}
+        onRowClick={onOpen}
+        empty={empty}
+        rowClassName={(r) => {
+          const key = searchRowKey(r);
+          if (key === openKey) return classes.open;
+          return freshKeys?.has(key) ? classes.fresh : undefined;
+        }}
+        onAtTopChange={onAtTopChange}
+        // The pill leads the grid's control row, beside Columns: it never covers a row or the header.
+        toolbar={{
+          start:
+            newCount > 0 ? (
+              <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
+                {`${live ? '' : 'Load '}${new Intl.NumberFormat('en-US').format(newCount)} ${live ? 'new' : 'more'}`}
+              </Button>
+            ) : null,
+          end:
+            untimed > 0 && !queryOrdered ? (
+              <span className={classes.untimed}>
+                {untimed === 1 ? '1 row has no time, listed last' : `${untimed} rows have no time, listed last`}
+              </span>
+            ) : null,
+        }}
+      />
+    </div>
   );
 }

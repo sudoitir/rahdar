@@ -70,6 +70,52 @@ class KafkaSchemaBrowseTest {
     }
 
     @Test
+    void plainJsonOnATopicWithNoBindingIsNotClaimedToBeRegistryFramed() {
+        SchemaCatalog catalog = mock(SchemaCatalog.class);
+        when(catalog.decode(anyName(), anyBody())).thenReturn(new DecodedRecord.Undecoded(DecodedRecord.NO_SCHEMA_ID));
+        SchemaDecoding decoding = new SchemaDecoding(catalog, null);
+
+        assertThat(decoding.value(MessageBody.of("{\"orderId\":\"A-1\"}".getBytes()), false))
+                .isNull();
+        assertThat(decoding.key(Blob.of("A-1".getBytes()))).isNull();
+    }
+
+    @Test
+    void plainJsonOnATopicBoundToTheJsonSerdeIsTheValueItIs() {
+        SchemaCatalog catalog = mock(SchemaCatalog.class);
+        when(catalog.decode(anyName(), anyBody())).thenReturn(new DecodedRecord.Undecoded(DecodedRecord.NO_SCHEMA_ID));
+        SchemaDecoding decoding = new SchemaDecoding(catalog, "json");
+
+        assertThat(decoding.value(MessageBody.of("{\"orderId\":\"A-1\"}".getBytes()), false))
+                .isNull();
+        assertThat(decoding.key(Blob.of("A-1".getBytes()))).isNull();
+    }
+
+    @Test
+    void aFramedValueOnATopicWithNoBindingIsStillDecodedByTheRegistry() {
+        SchemaCatalog catalog = mock(SchemaCatalog.class);
+        when(catalog.decode(anyName(), anyBody()))
+                .thenReturn(new DecodedRecord.Decoded(SchemaType.AVRO, 4, "orders-value", Map.of("id", 1)));
+
+        DecodedRecordView view =
+                new SchemaDecoding(catalog, null).value(MessageBody.of(new byte[] {0, 0, 0, 0, 4}), false);
+
+        assertThat(view.decoded()).isTrue();
+        assertThat(view.schemaId()).isEqualTo(4);
+    }
+
+    @Test
+    void aPayloadWithoutFramingOnABoundTopicIsReported() {
+        SchemaCatalog catalog = mock(SchemaCatalog.class);
+        when(catalog.decode(anyName(), anyBody())).thenReturn(new DecodedRecord.Undecoded(DecodedRecord.NO_SCHEMA_ID));
+
+        DecodedRecordView view =
+                new SchemaDecoding(catalog, "avro").value(MessageBody.of("{\"a\":1}".getBytes()), false);
+
+        assertThat(view.reason()).isEqualTo("no-schema-id");
+    }
+
+    @Test
     void aTruncatedBodyIsNotDecoded() {
         DecodedRecordView view =
                 new SchemaDecoding(mock(SchemaCatalog.class), "avro").value(MessageBody.of(new byte[] {1}), true);

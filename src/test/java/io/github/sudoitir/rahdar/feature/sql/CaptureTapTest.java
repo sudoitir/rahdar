@@ -43,6 +43,9 @@ class CaptureTapTest {
         extensions = mock(SystemExtensions.class);
         when(extensions.require(CLUSTER, MessageTaps.class)).thenReturn(taps);
         when(taps.installed(any(), any(), any())).thenReturn(List.of());
+        // The system's own words: this one names the holding queue after the tap and restricts it to the broker role.
+        when(taps.holdingQueue(any())).thenAnswer(call -> call.getArgument(0, String.class) + ".q");
+        when(taps.restrictsToBrokerRole()).thenReturn(true);
         tap = new CaptureTap(extensions, properties("rahdar"));
     }
 

@@ -33,8 +33,19 @@ queue up to its `maxBrowsePageSize`: when a queue is longer, the page says it sh
 and the total stays exact.
 
 What Classic cannot do is not shown, and **Supported features** lists it with the reason: expiring messages by
-hand, resetting counters, queue settings, taps, routing, request-reply, the SQL Console, broker configuration and
+hand, resetting counters, queue settings, taps, routing, request-reply, broker configuration and
 the setup review.
+
+## Message search and capture
+
+Classic queues are searched with the rest of the estate in [Message search](/guide/message-search). Classic filters
+by selector (priority, time, headers, application properties) and cannot see the body, so a body condition is a scan
+of what a browse returns, at most `maxBrowsePageSize` messages of a queue. A queue longer than that says so and
+suggests capture.
+
+[Capture](/guide/message-capture) on Classic needs the broker to mirror queues to topics: `useMirroredQueues="true"`
+and a policy entry for the holding queues. When the mirror topic is missing, Rahdar refuses and shows the exact
+`activemq.xml` to add; the snippet is also on [Message search](/guide/message-search#capture-per-system).
 
 ## Who is live
 

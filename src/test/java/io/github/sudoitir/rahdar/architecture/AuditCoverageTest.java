@@ -60,6 +60,14 @@ class AuditCoverageTest {
                     "re-masks stored messages under a policy whose rule change was already audited"),
             Map.entry("feature.sql.CaptureLoss", "measures capture loss for the index view"),
             Map.entry(
+                    "feature.sql.internal.persistence.MessageIndexSubscriptionRepository",
+                    "capture configuration bookkeeping; MessageIndexService audits the create, update and delete calls"
+                            + " that use it"),
+            Map.entry(
+                    "feature.sql.internal.persistence.MessageCaptureNodeRepository",
+                    "per-node capture state that the reconciler records after each pass; the captures it follows are"
+                            + " audited by MessageIndexService"),
+            Map.entry(
                     "feature.plugins.internal.persistence.RegistrationRepository",
                     "registration bookkeeping; PluginMessagingService audits the register and unregister calls that use"
                             + " it, and purge removes a plugin's rows with the rest of its data"),

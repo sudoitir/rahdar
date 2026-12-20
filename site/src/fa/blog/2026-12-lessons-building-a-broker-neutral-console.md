@@ -38,7 +38,7 @@ image: /blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-
 
 همین طرز فکر تعیین می‌کند هر صفحه چه کاری بتواند بکند. [Dashboard](/fa/guide/dashboard) از چیزی خوانده می‌شود که scrape قبلاً ذخیره کرده، پس باز کردنش چیزی به broker نمی‌فرستد. SQL Console فقط‌خواندنی است و دامنهٔ کارش را محدود می‌کند:
 
-![SQL Console در حال اجرای یک query روی ORDERS.*: اعلانی که می‌گوید brokerها فیلتر می‌کنند و Rahdar حداکثر ۲۰۰ پیام را بررسی می‌کند، و تعداد پاسخ‌داده‌شده و بررسی‌شدهٔ هر node](/blog/2026-12-lessons-building-a-broker-neutral-console/sql-light.webp)
+![SQL Console در حال اجرای یک query روی ORDERS.*: اعلانی که می‌گوید brokerها فیلتر می‌کنند و Rahdar حداکثر ۲۰۰ پیام را بررسی می‌کند، و تعداد پاسخ‌داده‌شده و بررسی‌شدهٔ هر node](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
 
 اعلان زیر query می‌گوید `Broker-filtered: Rahdar examines at most 200 messages from 2 subscriptions` و هر node گزارش می‌دهد چند پیام را پاسخ داده و چند پیام را بررسی کرده است. هزینه پیش از پرداخت گفته می‌شود. [راهنمای SQL Console](/fa/guide/sql-console) را ببینید.
 

@@ -208,7 +208,8 @@ public class PermissionResolver {
         return canOnAll(currentPrincipal(), clusterId, kind, patternText, action);
     }
 
-    private boolean canOnAll(
+    /** The same check for a given principal rather than the current one. */
+    public boolean canOnAll(
             RahdarPrincipal principal, UUID clusterId, ResourceType kind, String patternText, String action) {
         CatalogueEntry entry =
                 principal == null ? null : features.permission(action).orElse(null);

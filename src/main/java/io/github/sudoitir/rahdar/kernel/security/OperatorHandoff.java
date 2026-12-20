@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.security;
 import io.github.sudoitir.rahdar.kernel.gate.GateLease;
 import io.github.sudoitir.rahdar.kernel.gate.GateLeases;
 import io.github.sudoitir.rahdar.kernel.gate.GateScope;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -112,6 +113,36 @@ public class OperatorHandoff {
             return false;
         }
         return perm.can(RahdarPrincipal.live(captured.userId(), captured.getUsername(), false), clusterId, permission);
+    }
+
+    /**
+     * Whether the operator may still see the cluster at all, as authenticated and as their account stands now.
+     * A principal with no account is refused.
+     */
+    public boolean stillSees(Operator operator, UUID clusterId) {
+        RahdarPrincipal captured = operator.principal();
+        return captured.userId() != null
+                && perm.canSeeCluster(captured, clusterId)
+                && perm.canSeeCluster(
+                        RahdarPrincipal.live(captured.userId(), captured.getUsername(), false), clusterId);
+    }
+
+    /**
+     * Whether the operator still holds {@code permission} on every name {@code pattern} can match: through a grant
+     * that reaches the cluster, or a team's pattern or share that covers the whole pattern. Checked as authenticated
+     * and as the account stands now, like {@link #stillHolds(Operator, UUID, String)}.
+     */
+    public boolean stillHoldsOnAll(
+            Operator operator, UUID clusterId, ResourceType kind, String pattern, String permission) {
+        RahdarPrincipal captured = operator.principal();
+        return captured.userId() != null
+                && perm.canOnAll(captured, clusterId, kind, pattern, permission)
+                && perm.canOnAll(
+                        RahdarPrincipal.live(captured.userId(), captured.getUsername(), false),
+                        clusterId,
+                        kind,
+                        pattern,
+                        permission);
     }
 
     /** {@link #stillHolds(Operator, UUID, String)} for the permission on one queue or address. */

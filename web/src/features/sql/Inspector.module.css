@@ -1,0 +1,46 @@
+/* The end side of the results zone: the page gives it a track of its own, so it takes room from the grid, never the page. */
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  /* It runs the full height of the results zone, so its edge is one line beside the grid, not a box that stops. */
+  block-size: 100%;
+  padding: var(--mantine-spacing-md);
+  overflow-y: auto;
+  border-inline-start: var(--as-border-w) solid var(--as-border);
+  background: var(--as-surface);
+  box-shadow: var(--as-elevation-2);
+}
+
+.actions {
+  margin-block: var(--mantine-spacing-sm);
+}
+
+.panel {
+  padding-block-start: var(--mantine-spacing-sm);
+}
+
+/* The inspector is narrow: a body that is one long line (a cut or non-JSON payload) wraps instead of scrolling sideways. */
+.panel :global(section[aria-label^='Body']) code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--mantine-spacing-xs);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}

@@ -91,7 +91,18 @@ class LogQueryTest {
                 Duration.ofSeconds(30),
                 2,
                 Duration.ofSeconds(5),
-                Duration.ofSeconds(1));
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
     }
 
     private QueryPlanner planner(SqlProperties properties) {
@@ -105,6 +116,7 @@ class LogQueryTest {
                 properties,
                 mock(MessageIndexCoverage.class),
                 logs,
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -150,6 +162,27 @@ class LogQueryTest {
                 .thenReturn(new LogPage(List.of(record(0, "paid 3"), record(1, "late 4"), record(2, "paid 5")), null));
     }
 
+    /** A cluster whose topics are these: each is resolved the way the listing does, through the query's own names. */
+    private void givenTopics(String... topics) {
+        when(logs.resolve(any(), any(), anyList())).thenAnswer(call -> {
+            SubscriptionNames.Names names = call.getArgument(1);
+            return java.util.Arrays.stream(topics)
+                    .filter(names::matches)
+                    .map(t -> new LogTargets.Log(new ResourceId(KindId.of("kafka.topic"), ResourcePath.of(t)), t, 1L))
+                    .toList();
+        });
+    }
+
+    @Test
+    void aRegexInFromIsMatchedAgainstTheTopicNames() {
+        givenTopics("orders.eu", "orders.us", "payments", "audit.orders");
+
+        QueryPlan plan =
+                planner(props(50_000)).plan(CLUSTER, parser.parse("SELECT * FROM regex('^orders\\.(eu|us)$')"));
+
+        assertThat(plan.targets()).extracting(QueryPlan.Target::subscription).containsExactly("orders.eu", "orders.us");
+    }
+
     @Test
     void aTopicIsReadFromItsLogAndTheWholePredicateIsEvaluatedInRahdar() {
         givenTopic();
@@ -178,6 +211,173 @@ class LogQueryTest {
     }
 
     @Test
+    void theKeyAndTheOffsetAreColumnsToFilterOn() {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 3L)));
+        when(logs.partitioned(CLUSTER)).thenReturn(true);
+        TreeMap<Integer, Bounds> partitions = new TreeMap<>();
+        partitions.put(0, new Bounds(0, 3));
+        when(logs.partitions(CLUSTER, TOPIC)).thenReturn(partitions);
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                new LogRecord(record(0, "a").message(), false, "ORD-0"),
+                                new LogRecord(record(1, "b").message(), false, "ORD-1"),
+                                new LogRecord(record(2, "c").message(), false, null)),
+                        null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE key = 'ORD-1'"))
+                .containsExactly("b");
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE key IS NULL"))
+                .containsExactly("c");
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE key <> 'ORD-1'"))
+                .containsExactly("a");
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE offset >= 1 AND partition = 0"))
+                .containsExactly("b", "c");
+        QueryPlan plan = planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE key = 'ORD-1'"));
+        assertThat(plan.notices())
+                .extracting(QueryPlan.Notice::kind)
+                .doesNotContain(QueryPlan.Notice.Kind.LOG_COLUMN_ABSENT);
+    }
+
+    private List<String> bodies(BrokerQueryExecutor executor, QueryPlanner planner, String sql) {
+        QueryResult result = executor.execute(
+                CLUSTER, planner.plan(CLUSTER, parser.parse(sql)), new BrokerQueryExecutorTest.CountingSink());
+        return result.rows().stream().map(Row::body).toList();
+    }
+
+    @Test
+    void aRecordsKeyIsOnItsRow() {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 3L)));
+        TreeMap<Integer, Bounds> partitions = new TreeMap<>();
+        partitions.put(0, new Bounds(0, 3));
+        when(logs.partitions(CLUSTER, TOPIC)).thenReturn(partitions);
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                new LogRecord(record(0, "a").message(), false, "order-0"),
+                                new LogRecord(record(1, "b").message(), false, "order-1"),
+                                new LogRecord(record(2, "c").message(), false, null)),
+                        null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+
+        QueryResult all = executor.execute(
+                CLUSTER,
+                planner.plan(CLUSTER, parser.parse("SELECT * FROM orders")),
+                new BrokerQueryExecutorTest.CountingSink());
+
+        assertThat(all.rows()).extracting(Row::key).containsExactly("order-0", "order-1", null);
+        assertThat(all.rows().getFirst().properties()).doesNotContainKey("record_key");
+    }
+
+    @Test
+    void aCallerWithoutClearAccessCannotRecoverTheKeyThroughAProperty() {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 2L)));
+        when(logs.partitioned(CLUSTER)).thenReturn(true);
+        TreeMap<Integer, Bounds> partitions = new TreeMap<>();
+        partitions.put(0, new Bounds(0, 2));
+        when(logs.partitions(CLUSTER, TOPIC)).thenReturn(partitions);
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                new LogRecord(record(0, "a").message(), false, "ORD-0"),
+                                new LogRecord(record(1, "b").message(), false, "ORD-1")),
+                        null));
+        SqlGovernance masked = mock(SqlGovernance.class);
+        when(masked.clearAccess(any(), any())).thenReturn(false);
+        // The key header is masked, so the key column is refused; the evaluated copy keeps whatever properties exist.
+        when(masked.forEvaluation(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor =
+                new BrokerQueryExecutor(nodes, new MessagePredicate(), planner, properties, masked, messages, logs);
+
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE props.record_key = 'ORD-1'"))
+                .isEmpty();
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE props.record_key LIKE 'ORD-%'"))
+                .isEmpty();
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE props.partition = 0"))
+                .isEmpty();
+    }
+
+    @Test
+    void aTimeBoundSeeksEachPartitionInsteadOfReadingFromTheStart() {
+        givenTopic();
+        when(logs.partitioned(CLUSTER)).thenReturn(true);
+        Instant seek = NOW.minus(Duration.ofMinutes(15));
+        when(logs.pageAtTime(eq(CLUSTER), eq(TOPIC), anyInt(), eq(seek), anyInt()))
+                .thenReturn(new LogPage(List.of(record(2, "late 2")), null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+        QueryPlan plan = planner.plan(
+                CLUSTER, parser.parse("SELECT * FROM orders WHERE timestamp >= now() - interval '15 minutes'"));
+
+        QueryResult result = executor.execute(CLUSTER, plan, new BrokerQueryExecutorTest.CountingSink());
+
+        // Only what follows the seek is examined: one record per partition, none read from the start.
+        assertThat(result.nodes().getFirst().examined()).isEqualTo(2);
+        verify(logs, never()).page(any(), any(), anyInt(), anyLong(), anyInt());
+    }
+
+    @Test
+    void aSystemsOwnColumnIsSearchableAndComesBackOnTheRow() {
+        givenTopic();
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                withExt(record(0, "a"), Map.of("timestamp_type", "log_append_time")),
+                                withExt(record(1, "b"), Map.of("timestamp_type", "create_time"))),
+                        null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+        QueryPlan plan =
+                planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE timestamp_type = 'create_time'"));
+
+        QueryResult result = executor.execute(CLUSTER, plan, new BrokerQueryExecutorTest.CountingSink());
+
+        assertThat(result.rows()).extracting(Row::body).containsExactly("b");
+        assertThat(result.rows().getFirst().properties()).containsEntry("timestamp_type", "create_time");
+    }
+
+    private static LogRecord withExt(LogRecord record, Map<String, String> ext) {
+        return new LogRecord(record.message(), record.tombstone(), record.key(), record.keyEncoding(), ext);
+    }
+
+    @Test
     void thePartitionIsAColumnToFilterOn() {
         givenTopic();
         SqlProperties properties = props(50_000);
@@ -190,7 +390,7 @@ class LogQueryTest {
                 BrokerQueryExecutorTest.clearGovernance(),
                 messages,
                 logs);
-        QueryPlan plan = planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE props.partition = 1"));
+        QueryPlan plan = planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE partition = 1"));
 
         QueryResult result = executor.execute(CLUSTER, plan, new BrokerQueryExecutorTest.CountingSink());
 
@@ -285,5 +485,30 @@ class LogQueryTest {
         assertThat(all.rows().get(1).properties()).doesNotContainKey("tombstone");
         assertThat(all.rows()).extracting(Row::body).containsExactly("", "");
         assertThat(marked.rows()).extracting(Row::messageId).containsExactly(0L);
+    }
+
+    private List<QueryPlan.Notice> noticesOf(String sql, long records, long scanCap) {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", records)));
+        return planner(props(scanCap)).plan(CLUSTER, parser.parse(sql)).notices().stream()
+                .filter(n -> n.kind() == QueryPlan.Notice.Kind.SCAN_LARGE_TOPIC)
+                .toList();
+    }
+
+    @Test
+    void aTopicLargerThanTheScanCapReadWithNoTimeBoundSaysTheNewestRecordsMayNotBeReached() {
+        List<QueryPlan.Notice> notices = noticesOf("SELECT * FROM orders WHERE body LIKE 'paid%'", 80_000, 50_000);
+
+        assertThat(notices).hasSize(1);
+        assertThat(notices.getFirst().subject()).isEqualTo("orders");
+        assertThat(notices.getFirst().detail())
+                .isEqualTo("orders has more records in the window than the scan cap; narrow the time window.");
+    }
+
+    @Test
+    void aTimeBoundOrASmallTopicNeedsNoSuchNotice() {
+        assertThat(noticesOf("SELECT * FROM orders WHERE timestamp > now() - interval '15 minutes'", 80_000, 50_000))
+                .isEmpty();
+        assertThat(noticesOf("SELECT * FROM orders WHERE body LIKE 'paid%'", 40_000, 50_000))
+                .isEmpty();
     }
 }

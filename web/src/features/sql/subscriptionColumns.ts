@@ -42,7 +42,9 @@ export function subscriptionColumns({
       header: 'Held',
       accessor: (s) => (s.messagesHeld == null ? 'Unavailable' : s.messagesHeld),
       cell: (s) => createElement(HeldCell, { subscription: s }),
-      kind: 'number',
+      // The cell is a sentence ("0 B of 5.0 GB allowed"), not a figure: measured as a number it was one digit wide.
+      kind: 'text',
+      min: 24,
       priority: 'high',
       wrap: true,
     },
@@ -59,6 +61,8 @@ export function subscriptionColumns({
       accessor: (s) => (s.enabled ? 'Capturing' : 'Paused'),
       cell: (s) => createElement(StateCell, { clusterId, subscription: s, canWrite: mayChange(s) }),
       kind: 'status',
+      // A switch and its word, wider than the word alone.
+      min: 14,
       priority: 'essential',
     },
     {
@@ -67,6 +71,8 @@ export function subscriptionColumns({
       accessor: () => '',
       cell: (s) => createElement(DeleteCell, { clusterId, subscription: s, canWrite: mayChange(s) }),
       kind: 'status',
+      // The button's own width, so the last column is never cut at the table's edge.
+      min: 9,
       priority: 'essential',
     },
   ];

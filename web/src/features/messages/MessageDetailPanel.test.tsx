@@ -221,7 +221,7 @@ describe('MessageDetailPanel', () => {
     expect(screen.queryByText(/decod|Shown as bytes|Core client returned/i)).not.toBeInTheDocument();
   });
 
-  it('browses a JSON body as a tree and copies a field path for the SQL console', async () => {
+  it('browses a JSON body as a tree and copies a field path for Message search', async () => {
     const user = userEvent.setup();
     mockDetail(detail({ body: '{"order":{"id":4471,"lines":[{"sku":"acme-1"}]},"status":"FAILED"}' }));
     renderWithProviders(<MessageDetailPanel {...base} messageId="146" />);

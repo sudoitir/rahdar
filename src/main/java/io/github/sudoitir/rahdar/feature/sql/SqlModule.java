@@ -12,7 +12,7 @@ public final class SqlModule {
 
     public static final FeatureDescriptor DESCRIPTOR = FeatureDescriptor.builder()
             .id("sql")
-            .title("SQL console")
+            .title("Message search")
             .kind(FeatureDescriptor.Kind.FEATURE)
             .require("messages")
             .require("resources")
@@ -22,14 +22,16 @@ public final class SqlModule {
                     "Turn message capture on and off",
                     ResourceType.SUBSCRIPTION,
                     Permissions.SUBSCRIPTION_READ))
+            .apiPrefix("/api/v1/sql")
             .apiPrefix("/api/v1/clusters/{clusterId}/sql")
-            .clusterFeature(ClusterFeatureDef.read(
-                    ClusterFeatureIds.SQL, "SQL Console", "messaging", ClusterFeatureDef.capability("messages.browse")))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.SQL_INDEX,
                     "Message index",
                     "messaging",
-                    ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
+                    ClusterFeatureDef.anyOf(
+                            ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
+                            ClusterFeatureDef.onSystem(ClusterFeatureIds.ACTIVEMQ),
+                            ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ)),
                     ClusterFeatureDef.capability("messages.browse")))
             .build();
 

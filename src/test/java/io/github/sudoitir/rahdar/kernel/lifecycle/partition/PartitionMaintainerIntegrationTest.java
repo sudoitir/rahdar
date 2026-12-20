@@ -66,7 +66,13 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
     void everyTableOwnerContributesASpec() {
         assertThat(specs)
                 .extracting(PartitionSpec::table)
-                .containsExactlyInAnyOrder("metric_sample", "message_index", "broker_event", "rr_event", "audit_event");
+                .containsExactlyInAnyOrder(
+                        "metric_sample",
+                        "message_index",
+                        "broker_event",
+                        "rr_event",
+                        "audit_event",
+                        "sql_query_history");
     }
 
     @Test

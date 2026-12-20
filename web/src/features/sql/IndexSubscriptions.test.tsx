@@ -59,7 +59,7 @@ describe('IndexSubscriptions', () => {
     // The disclosure is on the form, not behind a link: this is the last screen
     // before Rahdar starts keeping a copy of application payload.
     expect(screen.getByText(/This stores message bodies/i)).toBeInTheDocument();
-    expect(screen.getByText(/headers, application properties and the body/i)).toBeInTheDocument();
+    expect(screen.getByText(/headers, application properties and body/i)).toBeInTheDocument();
     expect(screen.getByText(/for 7 days/i)).toBeInTheDocument();
   });
 
@@ -176,7 +176,7 @@ describe('IndexSubscriptions', () => {
     );
     renderWithProviders(<IndexSubscriptions />);
 
-    expect(await screen.findByText(/primary: capturing since/i)).toBeInTheDocument();
+    expect(await screen.findByText(/primary: capturing \(tap installed/i)).toBeInTheDocument();
     // The node that is not capturing says so, and says why. A single "capturing:
     // yes" would erase exactly the gap the operator needs.
     expect(screen.getByText(/backup: not capturing/i)).toBeInTheDocument();
@@ -255,7 +255,8 @@ describe('IndexSubscriptions', () => {
 
     // What will be created, where, and how big, before anything can be armed.
     expect(await screen.findByText(/Installed on 1 live node: primary/i)).toBeInTheDocument();
-    expect(screen.getByText(/64 MB, whichever is reached first/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Objects and configuration' }));
+    expect(await screen.findByText(/64 MB, whichever is reached first/)).toBeInTheDocument();
     expect(screen.getByLabelText('Subscription or pattern')).toHaveAttribute('readonly');
 
     const start = screen.getByRole('button', { name: /Start capturing/i });
@@ -656,7 +657,7 @@ describe('IndexSubscriptions sampling form', () => {
     const days = screen.getByLabelText('Keep for (days)');
     await user.clear(days);
     await user.type(days, '1');
-    expect(screen.getByText(/for 1 day, and then delete it/)).toBeInTheDocument();
+    expect(screen.getByText(/for 1 day, then deletes it/)).toBeInTheDocument();
 
     await user.clear(days);
     await user.type(days, '99');
@@ -731,7 +732,10 @@ describe('IndexSubscriptions capture form', () => {
     });
     expect(await screen.findByText('Covers 2 destinations: ORDER.IN, ORDER.OUT')).toBeInTheDocument();
     expect(screen.getByText('Installed on 2 live nodes: primary, backup')).toBeInTheDocument();
-    expect(screen.getByText(/at most 10,000 messages or 500 B, whichever is reached first/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Objects and configuration' }));
+    await waitFor(() =>
+      expect(screen.getByText(/at most 10,000 messages or 500 B, whichever is reached first/)).toBeVisible(),
+    );
     expect(screen.getByText('divert rahdar.capture.abc.ORDER.IN.s1')).toBeInTheDocument();
     expect(screen.getByText('<diverts/>')).toBeInTheDocument();
     // The form is frozen on what was previewed until the operator asks to edit it.
@@ -776,7 +780,7 @@ describe('IndexSubscriptions capture form', () => {
     });
     expect(await screen.findByText('Covers 1 destination: ORDER.IN')).toBeInTheDocument();
     expect(screen.getByText('Installed on 1 live node: primary')).toBeInTheDocument();
-    expect(screen.queryByText('The equivalent broker.xml')).toBeNull();
+    expect(screen.queryByText('The equivalent configuration')).toBeNull();
   });
 
   it('says why a preview failed', async () => {
@@ -808,7 +812,7 @@ describe('IndexSubscriptions capture form', () => {
     await user.click(await screen.findByRole('radio', { name: /capture everything/i }));
     expect(screen.getByText(/On each live node Rahdar will create a/)).toHaveTextContent('from these subscriptions');
     expect(screen.getByText(/Capture records everything the destination routed, up to its bounds/)).toBeInTheDocument();
-    expect(screen.getByText(/for 7 days or until the size bound is reached/)).toBeInTheDocument();
+    expect(screen.getByText(/for 7 days or until the size bound/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: /^sample$/i }));
     expect(screen.getByText(/Sampling records what was seen, not everything that passed through/)).toBeInTheDocument();
