@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { subscriptionLabel } from '../../kernel/api/resourceId.ts';
 
 import type { Column } from '../../ui/table/index.ts';
 import type { SearchRow, SearchSystem } from './api.ts';
@@ -164,7 +165,7 @@ export function searchColumns({
     {
       id: 'subscription',
       header: COLUMN_LABELS.subscription,
-      accessor: (r) => (r.subscription ?? '').replace(/^[^/]*\//, ''),
+      accessor: (r) => subscriptionLabel(r.subscription ?? ''),
       kind: 'identifier',
       priority: 'high',
     },

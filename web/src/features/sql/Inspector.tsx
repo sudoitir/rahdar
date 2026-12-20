@@ -3,6 +3,7 @@ import { ActionIcon, Button, CopyButton, Group, Menu, Tabs, Text } from '@mantin
 import { IconDots, IconX } from '@tabler/icons-react';
 
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
+import { subscriptionLabel } from '../../kernel/api/resourceId.ts';
 import { ICON } from '../../ui/icons.ts';
 import { RedactionMarks } from '../../ui/RedactedValue.tsx';
 import { redactionsAt } from '../../ui/redactions.ts';
@@ -274,7 +275,7 @@ export function Inspector({
   };
 
   // A reader finds a message by where it is and what the application calls it, never by the broker's internal number.
-  const tail = (row.subscription ?? '').replace(/^[^/]*\//, '');
+  const tail = subscriptionLabel(row.subscription ?? '');
   const named = row.correlationId || row.ext?.kafka?.key || `#${row.messageId}`;
   // An application id can be as long as a body line; the title keeps its start, and the header below holds the rest.
   const label = named.length > 28 ? `${named.slice(0, 28)}…` : named;
