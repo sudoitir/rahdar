@@ -1,4 +1,5 @@
 import type { Figure } from '../../ui/overview/FigureBand.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { FigureBand } from '../../ui/overview/FigureBand.tsx';
 import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
 import { AttentionList, type AttentionRow } from '../../ui/overview/AttentionList.tsx';
@@ -72,12 +73,35 @@ export function TopologyHealth({
       tone={HEALTH_TONE[strip.tone]}
       attention={counts.length > 0 || !partialRead(graph) ? counts : null}
       facts={[`${strip.answered} of ${strip.total} ${strip.total === 1 ? 'node' : 'nodes'} answered`]}
-      notes={notesNotListed(
-        graph.notes.filter((note) => note.trim() !== graph.incompleteReason?.trim()),
-        rows,
-      )}
+      // The system's notes are below the diagram (TopologyNotes): a note that comes with a refresh must not move a tile.
+      notes={[]}
       action={action}
     />
+  );
+}
+
+/**
+ * What the system notes about this read, below the diagram, where a note that comes or goes cannot move a tile
+ * (cluster-topology spec); a note that only repeats an attention row or the incomplete read is left out.
+ */
+export function TopologyNotes({ graph, clusterId }: Readonly<{ graph: TopologyGraph; clusterId: string }>) {
+  const notes = notesNotListed(
+    graph.notes.filter((note) => note.trim() !== graph.incompleteReason?.trim()),
+    topologyAttentionRows(graph, clusterId),
+  );
+  if (notes.length === 0) return null;
+  return (
+    <Notice tone="info" title={notes.length === 1 ? 'Note' : 'Notes'}>
+      {notes.length === 1 ? (
+        notes[0]
+      ) : (
+        <ul>
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </Notice>
   );
 }
 

@@ -11,7 +11,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { AddManagementUrl } from './AddManagementUrl.tsx';
 import { useCluster, useTopologyGraph, type TopologyGraph } from './api.ts';
 import { factOf } from './graphFacts.ts';
-import { TopologyAttention, TopologyFigures, TopologyHealth } from './TopologyHealth.tsx';
+import { TopologyAttention, TopologyFigures, TopologyHealth, TopologyNotes } from './TopologyHealth.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
 import { TopologyGroups, type DiagramHandle } from './TopologyGroups.tsx';
 import { TopologyNotices } from './TopologyNotices.tsx';
@@ -236,7 +236,6 @@ function TopologyBody({
   return (
     <div className={styles.stack}>
       <TopologyHealth graph={graph} clusterId={clusterId} credentialRejected={credentialRejected} />
-      <TopologyAttention graph={graph} clusterId={clusterId} />
       <TopologyFigures graph={graph} systemName={systemName} />
       <div className={styles.body}>
         <div className={styles.main}>
@@ -266,6 +265,10 @@ function TopologyBody({
           {panel}
         </aside>
       </div>
+      {/* Below the diagram: a refresh that adds an item must not move a tile (cluster-topology spec). The health card
+          above says how many items are open. */}
+      <TopologyAttention graph={graph} clusterId={clusterId} />
+      <TopologyNotes graph={graph} clusterId={clusterId} />
       <TopologyNotices graph={graph} />
       <AddManagementUrl
         clusterId={clusterId}
