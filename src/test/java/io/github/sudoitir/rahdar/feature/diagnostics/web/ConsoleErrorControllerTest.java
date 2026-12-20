@@ -14,7 +14,9 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.spi.FilterReply;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
@@ -77,6 +79,14 @@ class ConsoleErrorControllerTest extends PostgresIntegrationTest {
         session = new MockHttpSession();
         console = (Logger) LoggerFactory.getLogger("rahdar.console");
         console.setLevel(Level.WARN);
+        // The limiter's summary of reports a previous test had refused is logged whenever its window rolls over,
+        // into whichever test is running then; it is not a line any of these tests reports.
+        lines.addFilter(new Filter<>() {
+            @Override
+            public FilterReply decide(ILoggingEvent event) {
+                return event.getMessage().startsWith("Dropped ") ? FilterReply.DENY : FilterReply.NEUTRAL;
+            }
+        });
         lines.start();
         console.addAppender(lines);
         // A burst must not straddle a minute: the limiter's windows are aligned to the wall clock.

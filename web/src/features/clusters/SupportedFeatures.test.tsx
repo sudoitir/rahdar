@@ -89,7 +89,7 @@ describe('SupportedFeatures', () => {
     expect(detail.getByText('How to turn it on')).toBeInTheDocument();
     expect(detail.getByText('Give Rahdar the registry address.')).toBeInTheDocument();
     expect(detail.getByText(/schema\.registry\.url=/)).toBeInTheDocument();
-    expect(detail.getByRole('button', { name: /Copy/ })).toBeInTheDocument();
+    expect(await detail.findByRole('button', { name: /Copy/ })).toBeInTheDocument();
   });
 
   it('keeps a feature that works plainly in the list, not as something to open', async () => {
