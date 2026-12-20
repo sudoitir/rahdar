@@ -379,6 +379,8 @@ Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarAppl
 Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Eventstream, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Messages, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Replicas, "listens to", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Resources, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.SQLconsole, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
