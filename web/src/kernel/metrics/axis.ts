@@ -105,8 +105,9 @@ export function yAxisProps(options: { integral?: boolean } = {}) {
   };
 }
 
+/** Faint solid lines across the plot at the value ticks only (the charts set `gridAxis="x"`): no vertical rules. */
 export function gridProps() {
-  return { stroke: 'var(--as-chart-grid)' };
+  return { stroke: 'var(--as-chart-grid)', strokeDasharray: '0' };
 }
 
 /** Bucket boundaries a series is expected to cover, used to size the empty case. */

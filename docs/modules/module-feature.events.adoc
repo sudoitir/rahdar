@@ -32,6 +32,7 @@ _Others_
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.k.c.ReadRouting` (in Core)
 * `i.g.s.r.p.g.ContentPolicy` (in Data governance)
+* `i.g.s.r.p.c.ClusterFeatureService` (in Clusters)
 * `i.g.s.r.k.l.partition.PartitionDrops` (in Data lifecycle)
 * `i.g.s.r.k.c.PartitionProvisioner` (in Core)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)

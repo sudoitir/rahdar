@@ -69,7 +69,7 @@ export function NodeSplitCharts({
     composedChartProps: { syncId },
     xAxisProps: timeAxisProps(range, from, to),
     gridProps: gridProps(),
-    gridAxis: 'y' as const,
+    gridAxis: 'x' as const,
     tooltipProps: { labelFormatter: (label: unknown) => labelFormatter(range)(Number(label)) },
   };
 

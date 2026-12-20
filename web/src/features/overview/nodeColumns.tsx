@@ -1,0 +1,62 @@
+import { Text, VisuallyHidden } from '@mantine/core';
+
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { OverviewAnchor } from '../../ui/overview/OverviewLink.tsx';
+import type { Column } from '../../ui/table/index.ts';
+import type { OverviewNode } from './api.ts';
+
+const NOT_REPORTED = 'Not reported';
+
+const BADGE_TONE = { OK: 'neutral', UNKNOWN: 'neutral', WARN: 'warning', DANGER: 'danger' } as const;
+
+/**
+ * The nodes of a cluster's overview, four columns that fit half the page: whether a node answered is in its state
+ * ("Did not answer") and in the section's "5 of 6 answered", so it takes no column of its own. The name opens the node in Topology; the state is a word, coloured only when
+ * something is wrong; a version the system does not report says so, with why on its title and to assistive technology.
+ */
+export function nodeColumns(clusterId: string): Column<OverviewNode>[] {
+  return [
+    {
+      id: 'name',
+      header: 'Name',
+      accessor: (node) => node.name,
+      cell: (node) => (
+        <OverviewAnchor
+          link={{ label: node.name, to: `/clusters/${clusterId}/topology`, search: { node: node.id } }}
+          quiet
+        >
+          {node.name}
+        </OverviewAnchor>
+      ),
+      kind: 'identifier',
+      priority: 'essential',
+    },
+    {
+      id: 'state',
+      header: 'State',
+      accessor: (node) => node.state,
+      cell: (node) => <StatusBadge tone={BADGE_TONE[node.tone]}>{node.state}</StatusBadge>,
+      kind: 'status',
+      priority: 'essential',
+      badge: true,
+    },
+    { id: 'role', header: 'Role', accessor: (node) => node.role, kind: 'text', priority: 'high', max: 32 },
+    {
+      id: 'version',
+      header: 'Version',
+      accessor: (node) => node.version ?? NOT_REPORTED,
+      cell: (node) =>
+        node.version ? (
+          node.version
+        ) : (
+          <Text span size="sm" c="dimmed" title={node.versionReason ?? undefined}>
+            {NOT_REPORTED}
+            {node.versionReason ? <VisuallyHidden>{`. ${node.versionReason}`}</VisuallyHidden> : null}
+          </Text>
+        ),
+      kind: 'text',
+      priority: 'high',
+      max: 16,
+    },
+  ];
+}

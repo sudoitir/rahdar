@@ -243,6 +243,12 @@ async function idle(page: Page, timeout: number): Promise<boolean> {
 async function settle(page: Page, state: State) {
   await page.waitForLoadState('load');
   if (state === 'loading') {
+    // The boot splash first: on a cold dev server the app takes longer than the wait below to mount, and a capture of
+    // the splash is not one of the view's loading state.
+    const deadline = Date.now() + SETTLE_MS;
+    while (Date.now() < deadline && (await page.evaluate("document.getElementById('boot-status') !== null"))) {
+      await page.waitForTimeout(100);
+    }
     await page.evaluate('document.fonts.ready.then(() => true)');
     await page.waitForTimeout(1500);
     return true;

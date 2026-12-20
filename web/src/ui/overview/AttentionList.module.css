@@ -1,0 +1,129 @@
+/* Rows of what needs the operator: one grid whose tracks every row shares (a subgrid), so every column lines up, a row
+   with no time or no Open included. Only the badge carries tone. */
+
+.frame {
+  container-type: inline-size;
+}
+
+.list {
+  display: grid;
+  /* The subject is what tells one row from the next: it has the first claim on the width, the message what is left. */
+  grid-template-columns: 6.5rem minmax(16rem, 1.4fr) 6.5rem minmax(14rem, 1.6fr) 7.5rem max-content;
+  column-gap: var(--mantine-spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-block-size: var(--as-row-h);
+  padding-block: var(--mantine-spacing-xxs);
+  border-block-end: var(--as-border-w) solid var(--as-border);
+  font-size: var(--mantine-font-size-sm);
+  transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+/* Too narrow for six columns: the words take a line of their own, so a row never scrolls the page sideways. */
+@container (max-width: 56rem) {
+  .list {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+
+  .row {
+    row-gap: var(--mantine-spacing-xxs);
+  }
+
+  .words {
+    grid-column: 1 / -1;
+  }
+
+  .since {
+    grid-column: 1 / 3;
+  }
+}
+
+.row:last-child {
+  border-block-end: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--as-row-hover);
+  }
+}
+
+.subject {
+  display: flex;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: var(--as-font-weight-strong);
+  white-space: nowrap;
+}
+
+.source,
+.since {
+  color: var(--as-text-dimmed);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.since {
+  font-variant-numeric: tabular-nums;
+}
+
+.words {
+  display: -webkit-box;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.open {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  margin: 0;
+  padding: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  color: var(--as-text);
+}
+
+/* Under the list: the toggle that shows every listed row, and the count the server left out. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+/* How many identical items a row stands for. */
+.count {
+  flex: none;
+  margin-inline-start: var(--mantine-spacing-xs);
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+  font-variant-numeric: tabular-nums;
+}

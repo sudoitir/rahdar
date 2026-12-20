@@ -1,0 +1,88 @@
+/* A trend and its caption. The plot fills the slot's width at a fixed height and the caption holds one line, so a
+   refresh, a hover or a load moves nothing. The stroke keeps its width however the slot stretches the drawing. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+}
+
+.plot {
+  position: relative;
+  block-size: 1.5rem;
+  min-inline-size: 0;
+  border-radius: var(--mantine-radius-xs);
+  touch-action: none;
+}
+
+/* Above a cell's stretched link, so the pointer reads the line instead of following the link. */
+.plot[tabindex] {
+  z-index: 1;
+  cursor: crosshair;
+}
+
+.plot:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.line {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.stroke,
+.dot,
+.point,
+.gap,
+.cursor {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.stroke,
+.dot,
+.point {
+  stroke: var(--as-chart-1);
+}
+
+.stroke {
+  stroke-width: 1.5;
+}
+
+/* A sample alone between two gaps: a round cap on a zero-length run, a little wider than the line so it reads. */
+.dot {
+  stroke-width: 3;
+}
+
+.point {
+  stroke-width: 5;
+}
+
+/* Missing samples: a faint dashed run along the floor, quieter than the line. */
+.gap {
+  stroke: var(--as-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  stroke-linecap: butt;
+}
+
+.cursor {
+  stroke: var(--as-border-strong);
+  stroke-width: 1;
+}
+
+.caption {
+  overflow: hidden;
+  min-inline-size: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-sm);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

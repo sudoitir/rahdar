@@ -151,7 +151,7 @@ public class SseHub {
      */
     public void registerEstate(Subscriber subscriber) {
         estate.add(subscriber);
-        if (subscriber.principal() != null) {
+        if (subscriber.principal() != null && subscriber.principal().userId() != null) {
             Subscriber[] evicted = {null};
             estateByUser.compute(subscriber.principal().userId(), (k, streams) -> {
                 Deque<Subscriber> held = streams == null ? new ArrayDeque<>() : streams;
@@ -187,7 +187,8 @@ public class SseHub {
 
     private void unregisterEstate(Subscriber subscriber) {
         estate.remove(subscriber);
-        if (subscriber.principal() != null) {
+        // A principal with no user (a token or a system caller) was never counted, and a null key would throw here.
+        if (subscriber.principal() != null && subscriber.principal().userId() != null) {
             estateByUser.computeIfPresent(subscriber.principal().userId(), (k, streams) -> {
                 streams.remove(subscriber);
                 return streams.isEmpty() ? null : streams;

@@ -30447,6 +30447,93 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/overview" : {
+      "get" : {
+        "tags" : [ "cluster-overview-controller" ],
+        "operationId" : "overview_1",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClusterOverviewView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/metrics" : {
       "get" : {
         "tags" : [ "metrics-controller" ],
@@ -53937,6 +54024,419 @@
           }
         },
         "required" : [ "allowedActions", "id", "kind", "kindLabel", "messagesSent", "nodeId", "nodeName" ]
+      },
+      "ClusterOverviewView" : {
+        "type" : "object",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "system" : {
+            "$ref" : "#/components/schemas/SystemView"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When this response was assembled."
+          },
+          "partial" : {
+            "type" : "boolean",
+            "description" : "True when a source could not be read in time."
+          },
+          "partialReasons" : {
+            "type" : "array",
+            "description" : "What could not be read, in words; at most ten.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "health" : {
+            "$ref" : "#/components/schemas/OverviewHealth"
+          },
+          "attention" : {
+            "$ref" : "#/components/schemas/OverviewAttention"
+          },
+          "figures" : {
+            "$ref" : "#/components/schemas/OverviewFigures"
+          },
+          "activity" : {
+            "$ref" : "#/components/schemas/OverviewActivity"
+          },
+          "nodes" : {
+            "$ref" : "#/components/schemas/OverviewNodes"
+          }
+        },
+        "required" : [ "activity", "asOf", "attention", "clusterId", "figures", "health", "nodes", "partial", "partialReasons", "system" ]
+      },
+      "NodeAnswers" : {
+        "type" : "object",
+        "properties" : {
+          "answered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "answered", "total" ]
+      },
+      "OverviewAction" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "enum" : [ "CONNECTION_SETTINGS", "TOPOLOGY" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Relative to the cluster."
+          }
+        },
+        "required" : [ "key", "label", "path" ]
+      },
+      "OverviewActivity" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "PARTIAL", "WITHHELD", "UNAVAILABLE" ]
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Newest first; at most ten.",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewActivityItem"
+            }
+          },
+          "sources" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewSourceStatus"
+            }
+          }
+        },
+        "required" : [ "items", "sources", "state" ]
+      },
+      "OverviewActivityItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CHANGE", "ALERT_FIRED", "ALERT_RESOLVED", "BROKER_EVENT" ]
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "words" : {
+            "type" : "string"
+          },
+          "actor" : {
+            "type" : [ "string", "null" ]
+          },
+          "outcome" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "SUCCEEDED", "FAILED", "PARTIAL", "PENDING", null ]
+          },
+          "path" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "at", "id", "kind", "source", "words" ]
+      },
+      "OverviewAttention" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "PARTIAL", "WITHHELD", "UNAVAILABLE" ]
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Most severe first, then oldest first; at most 20.",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewAttentionItem"
+            }
+          },
+          "truncated" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more than items holds."
+          },
+          "sources" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewSourceStatus"
+            }
+          }
+        },
+        "required" : [ "items", "sources", "state", "truncated" ]
+      },
+      "OverviewAttentionItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "sourceLabel" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string",
+            "enum" : [ "CRITICAL", "WARNING", "INFO" ]
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "sinceKind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "EXACT", "FIRST_SEEN", null ]
+          },
+          "path" : {
+            "type" : [ "string", "null" ],
+            "description" : "Relative to the cluster; may carry a query."
+          }
+        },
+        "required" : [ "id", "severity", "source", "sourceLabel", "subject", "words" ]
+      },
+      "OverviewFigure" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "of" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "The denominator, for the nodes figure only."
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "COUNT", "MESSAGES", "PER_SECOND", "BYTES", "RATIO", "SECONDS", "RECORDS" ]
+          },
+          "accuracy" : {
+            "type" : "string",
+            "enum" : [ "EXACT", "ESTIMATE", "NOT_REPORTED", "WITHHELD", "UNAVAILABLE" ]
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "True when the value is a floor, such as at least 2,000."
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "OK", "WARN", "DANGER", "UNKNOWN" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the figure is an estimate or missing; set unless EXACT."
+          },
+          "path" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "accuracy", "atLeast", "key", "label", "tone", "unit" ]
+      },
+      "OverviewFigures" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "PARTIAL", "WITHHELD", "UNAVAILABLE" ]
+          },
+          "shared" : {
+            "type" : "array",
+            "description" : "Always the same seven keys, in this order.",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          },
+          "system" : {
+            "type" : "array",
+            "description" : "The system's own figures, at most eight.",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewFigure"
+            }
+          },
+          "rate" : {
+            "$ref" : "#/components/schemas/Rate"
+          }
+        },
+        "required" : [ "rate", "shared", "state", "system" ]
+      },
+      "OverviewHealth" : {
+        "type" : "object",
+        "properties" : {
+          "verdict" : {
+            "type" : "string",
+            "enum" : [ "HEALTHY", "DEGRADED", "CRITICAL", "UNKNOWN", "UNREACHABLE", "NOT_CONTACTED" ]
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "OK", "DEGRADED", "CRITICAL", "UNKNOWN" ]
+          },
+          "reachability" : {
+            "type" : "string",
+            "enum" : [ "NEVER_CONTACTED", "UNREACHABLE", "PARTIAL", "REACHABLE" ]
+          },
+          "nodes" : {
+            "$ref" : "#/components/schemas/NodeAnswers"
+          },
+          "notes" : {
+            "type" : "array",
+            "description" : "Most severe first; at most five.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notesTruncated" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more notes there were."
+          },
+          "since" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "sinceKind" : {
+            "type" : [ "string", "null" ],
+            "description" : "Null exactly when since is null.",
+            "enum" : [ "EXACT", "FIRST_SEEN", null ]
+          },
+          "lastSeenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When a node last answered."
+          },
+          "freshness" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Freshness"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "action" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/OverviewAction"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "credentialRejections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CredentialRejectionView"
+            }
+          }
+        },
+        "required" : [ "credentialRejections", "level", "nodes", "notes", "notesTruncated", "reachability", "verdict" ]
+      },
+      "OverviewNode" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "tone" : {
+            "type" : "string",
+            "enum" : [ "OK", "WARN", "DANGER", "UNKNOWN" ]
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : [ "string", "null" ],
+            "description" : "Null: the node does not report it."
+          },
+          "versionReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "answered" : {
+            "type" : [ "boolean", "null" ]
+          }
+        },
+        "required" : [ "id", "name", "role", "state", "tone" ]
+      },
+      "OverviewNodes" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "PARTIAL", "WITHHELD", "UNAVAILABLE" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the list is missing or short."
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Worst first; at most 50.",
+            "items" : {
+              "$ref" : "#/components/schemas/OverviewNode"
+            }
+          },
+          "truncated" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "state", "truncated" ]
+      },
+      "OverviewSourceStatus" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "WITHHELD", "UNAVAILABLE" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "permission" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "label", "state" ]
       },
       "MetricNodeSeries" : {
         "type" : "object",

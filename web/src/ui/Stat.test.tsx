@@ -32,6 +32,29 @@ describe('Stat', () => {
     expect(screen.getByText('Unavailable')).toBeVisible();
   });
 
+  it('names a specific reason for an absent figure with unavailableLabel', () => {
+    renderWithProviders(
+      <Stat label="Alerts" value={null} unavailableLabel="Withheld" unavailableReason="Needs alert:read." />,
+    );
+    expect(screen.getByText('Withheld')).toBeVisible();
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
+    expect(screen.getByRole('definition', { description: 'Needs alert:read.' })).toBeInTheDocument();
+  });
+
+  it('shows a caveat under a known figure only', () => {
+    const { rerender } = renderWithProviders(
+      <Stat label="Waiting" value="at least 12,400" caveat="2 subscriptions did not report." />,
+    );
+    expect(screen.getByRole('definition', { description: '2 subscriptions did not report.' })).toBeInTheDocument();
+    rerender(<Stat label="Waiting" value={null} caveat="2 subscriptions did not report." />);
+    expect(screen.queryByText('2 subscriptions did not report.')).not.toBeInTheDocument();
+  });
+
+  it('accepts a link as the label', () => {
+    renderWithProviders(<Stat label={<a href="/x">Dead letters</a>} value={0} />);
+    expect(screen.getByRole('link', { name: 'Dead letters' })).toBeInTheDocument();
+  });
+
   it('is busy and announces loading instead of a figure or Unavailable', () => {
     const { container } = renderWithProviders(<Stat label="Backlog" value={null} unavailableReason="Why." loading />);
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();

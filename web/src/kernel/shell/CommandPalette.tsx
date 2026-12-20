@@ -13,6 +13,7 @@ import { useClusterKinds } from './useClusterSystem.ts';
 import { featureStatus, supportedFeaturesLink } from './useClusterFeature.ts';
 import { navGroups } from '../registry.ts';
 import { NAV_GROUPS } from '../nav/groups.ts';
+import { clusterViewPath } from '../nav/viewPath.ts';
 import { estateAccess, estateNavGroups } from '../nav/estateNav.ts';
 import { estateHotkeys, viewHotkeys } from '../keyboard/useKeySequences.ts';
 import { useSingleKeyShortcuts } from '../keyboard/shortcuts.ts';
@@ -168,19 +169,19 @@ export function CommandPalette() {
                 !grantsLoading && item.permission !== undefined && !canAnywhere(item.permission, clusterId);
               const letter = singleKey && item.hotkey && viewLetters.get(item.hotkey) === item ? item.hotkey : null;
               return {
-                id: `view-${item.path}`,
+                id: `view-${item.path || 'overview'}`,
                 label: item.label,
                 description: blocked ? `Needs the ${item.permission} permission on this cluster` : undefined,
                 leftSection: <item.icon size={ICON.md} stroke={1.5} aria-hidden />,
                 rightSection: letter && !blocked ? <Hint letter={letter} /> : undefined,
                 disabled: blocked,
-                onClick: () => navigate({ to: `/clusters/${clusterId}/${item.path}` }),
+                onClick: () => navigate({ to: clusterViewPath(clusterId, item.path) }),
               };
             }),
             ...missing.map((item): SpotlightActionData => {
               const entry = featureStatus(ledger, item.feature).entry;
               return {
-                id: `hidden-${item.path}`,
+                id: `hidden-${item.path || 'overview'}`,
                 label: item.label,
                 description: entry?.reason ?? '',
                 keywords: item.feature,

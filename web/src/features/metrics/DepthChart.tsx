@@ -80,7 +80,7 @@ export function DepthChart({
               { name: 'depth', label: 'Depth (avg)', color: 'var(--as-chart-1)', type: 'line' },
             ]
       }
-      gridAxis="y"
+      gridAxis="x"
     />
   );
 }

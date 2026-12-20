@@ -10,9 +10,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { AddManagementUrl } from './AddManagementUrl.tsx';
 import { useCluster, useTopologyGraph, type TopologyGraph } from './api.ts';
-import { AttentionSection } from './AttentionSection.tsx';
 import { factOf } from './graphFacts.ts';
-import { HealthStrip } from './HealthStrip.tsx';
+import { TopologyAttention, TopologyFigures, TopologyHealth, TopologyNotes } from './TopologyHealth.tsx';
 import { NodePanel, NodePanelMissing, NodePanelPlaceholder } from './NodePanel.tsx';
 import { TopologyGroups, type DiagramHandle } from './TopologyGroups.tsx';
 import { TopologyNotices } from './TopologyNotices.tsx';
@@ -35,7 +34,7 @@ function failureOf(query: { data: unknown; error: unknown; failureCount: number;
 }
 
 /**
- * The topology of a cluster of any system: a health strip in words, the nodes as tiles in their groups with the
+ * The topology of a cluster of any system: a health summary in words, the nodes as tiles in their groups with the
  * links stated in words, the chosen node's panel, a table that states the same facts, and what needs attention.
  * Everything is read from one neutral model the server derives, so the diagram, the panel and the table cannot
  * disagree. The chosen node and the view live in the address.
@@ -93,7 +92,16 @@ export function TopologyView() {
       />
     );
   } else {
-    body = <TopologyBody clusterId={clusterId} graph={graph} search={search} setSearch={setSearch} />;
+    body = (
+      <TopologyBody
+        clusterId={clusterId}
+        graph={graph}
+        search={search}
+        setSearch={setSearch}
+        systemName={cluster.data?.system.name ?? graph.system}
+        credentialRejected={(cluster.data?.health.credentialRejections.length ?? 0) > 0}
+      />
+    );
   }
   // The switch is offered only while there is something to switch: never on loading, error, refusal or empty.
   const switchable = !cluster.isPending && !failure && graph !== undefined && graph.nodes.length > 0;
@@ -171,7 +179,16 @@ function TopologyBody({
   graph,
   search,
   setSearch,
-}: Readonly<{ clusterId: string; graph: TopologyGraph; search: TopologySearch; setSearch: SetSearch }>) {
+  systemName,
+  credentialRejected,
+}: Readonly<{
+  clusterId: string;
+  graph: TopologyGraph;
+  search: TopologySearch;
+  setSearch: SetSearch;
+  systemName: string;
+  credentialRejected: boolean;
+}>) {
   useDisplayZone();
   const diagramHandle = useRef<DiagramHandle>(null);
   const selectedId = search.node ?? null;
@@ -218,7 +235,8 @@ function TopologyBody({
 
   return (
     <div className={styles.stack}>
-      <HealthStrip strip={graph.strip} />
+      <TopologyHealth graph={graph} clusterId={clusterId} credentialRejected={credentialRejected} />
+      <TopologyFigures graph={graph} systemName={systemName} />
       <div className={styles.body}>
         <div className={styles.main}>
           {search.view === 'table' ? (
@@ -247,8 +265,11 @@ function TopologyBody({
           {panel}
         </aside>
       </div>
+      {/* Below the diagram: a refresh that adds an item must not move a tile (cluster-topology spec). The health card
+          above says how many items are open. */}
+      <TopologyAttention graph={graph} clusterId={clusterId} />
+      <TopologyNotes graph={graph} clusterId={clusterId} />
       <TopologyNotices graph={graph} />
-      <AttentionSection graph={graph} clusterId={clusterId} />
       <AddManagementUrl
         clusterId={clusterId}
         endpoint={

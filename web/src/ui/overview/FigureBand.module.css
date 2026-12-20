@@ -1,0 +1,163 @@
+/* A band of key figures: one framed strip whose cells are divided by hairlines (the band's own background showing
+   through a one-pixel gap). FigureBand.tsx packs the cells so no row ends in a hole. Every cell reserves its label,
+   its figure and two lines under it, so the loading state, a late reason or a trend moves nothing. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.band {
+  display: grid;
+  grid-template-columns: repeat(var(--band-columns, 1), minmax(0, 1fr));
+  /* A short band keeps cells of a figure's width instead of stretching one number across the page. */
+  max-inline-size: calc(var(--band-columns, 1) * 18rem);
+  gap: var(--as-border-w);
+  overflow: clip;
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-border);
+}
+
+/* A short band under a longer one: cells of the longer band's width, so the dividers of both line up. The longer band
+   is as wide as the room, up to 18 rem a track; this one is its own cells' share of that. */
+.band[data-aligned] {
+  --band-room: min(100%, calc(var(--band-tracks) * 18rem));
+
+  max-inline-size: none;
+  inline-size: calc(
+    var(--band-columns) * (var(--band-room) - (var(--band-tracks) + 1) * var(--as-border-w)) / var(--band-tracks) +
+      (var(--band-columns) + 1) * var(--as-border-w)
+  );
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  background: var(--as-surface);
+  transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+/* The name on up to two lines ("Under-replicated partitions" whole), then cut; its title keeps it whole. */
+.label {
+  display: -webkit-box;
+  overflow: hidden;
+  min-inline-size: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A number never breaks between its digits; a floor's "at least" may take its own line above it instead. */
+.cell dt + dd {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+/* A figure that is not known: a mark or a word at the size of text, never as loud as a number. */
+.cell[data-quiet] dt + dd {
+  font-size: var(--mantine-font-size-md);
+  font-weight: var(--as-font-weight-regular);
+  letter-spacing: normal;
+}
+
+/* A figure the server marks as wrong: the cell takes the tone's tint, and its word is in the label row. */
+.cell[data-tone='warn'] {
+  background: var(--as-tone-warning-bg);
+}
+
+.cell[data-tone='danger'] {
+  background: var(--as-tone-danger-bg);
+}
+
+/* A cell with a link is one target: the name's link is stretched over the cell, so the pointer can land anywhere on
+   it and the keyboard still has one stop. At rest the name is plain; the cell answers the pointer with the row hover
+   fill and the name's underline, and the keyboard with the focus ring round the whole cell. */
+.cell dt a {
+  text-decoration-line: none;
+}
+
+.cell dt a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cell dt a:focus-visible {
+  outline: none;
+}
+
+/* A cut reason keeps its title reachable by the pointer, above the stretched link. */
+.cell dd[title] {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cell[data-link]:hover {
+    background: var(--as-row-hover);
+  }
+
+  .cell[data-link]:hover dt a {
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
+  }
+}
+
+.cell[data-link]:has(a:focus-visible) {
+  outline: var(--as-focus-ring);
+  /* Inside the cell: the band clips what lies outside it. */
+  outline-offset: calc(-1 * var(--as-border-w-strong));
+}
+
+.cell[data-link]:has(a:focus-visible) dt a {
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+}
+
+/* Why the figures that are not known are not known, each reason once, under the band. */
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  margin: 0;
+  padding: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
+  list-style: none;
+}
+
+.noteLabels {
+  color: var(--as-text);
+}
+
+.detail {
+  overflow: hidden;
+  min-inline-size: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The word that says a figure is wrong, under it, so the tint is never the only sign. */
+.toneWord {
+  display: flex;
+}
+
+/* The "at least" of a floor: a quiet qualifier at body size, so the number keeps the figure's line. */
+.floor {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--as-font-weight-regular);
+  color: var(--as-text-dimmed);
+}

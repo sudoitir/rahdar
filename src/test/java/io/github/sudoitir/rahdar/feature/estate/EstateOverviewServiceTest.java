@@ -334,6 +334,29 @@ class EstateOverviewServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void oneClusterIsTheSameRowAsTheDashboardsAndItsFiringCountIsNullWithoutAlertRead() {
+        UUID id = cluster("single", true, "orders", 2, 10);
+        upsertMore(id, "other", 8, 100);
+        TeamAccessFixture fixture = new TeamAccessFixture(teamService, roles, users);
+        UUID team = fixture.team("orders", id, "orders.*");
+        UUID member = fixture.member(team, "TEAM_VIEWER");
+
+        ClusterRow dashboard = rowOf(service.overview(), id);
+        ClusterFigures figures = service.cluster(id);
+
+        assertThat(figures.row().backlog()).isEqualTo(dashboard.backlog());
+        assertThat(figures.row().subscriptions()).isEqualTo(dashboard.subscriptions());
+        assertThat(figures.row().health()).isEqualTo(dashboard.health());
+        assertThat(figures.stalledRead()).isTrue();
+
+        SecurityContextHolder.getContext().setAuthentication(fixture.session(member));
+        ClusterFigures restricted = service.cluster(id);
+        assertThat(restricted.row().subscriptions()).isEqualTo(2);
+        assertThat(restricted.row().backlog().value()).isEqualTo(20);
+        assertThat(restricted.row().firingAlerts()).isNull();
+    }
+
+    @Test
     void aRestrictedCallerFirstAndAnAdministratorNextEachGetTheirOwnFigures() {
         UUID id = cluster("both", true, "orders", 2, 10);
         upsertMore(id, "other", 8, 100);

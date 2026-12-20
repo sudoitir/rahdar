@@ -124,6 +124,22 @@ class SseHubTest {
     }
 
     @Test
+    void aStreamWhosePrincipalHasNoUserIsClosedWhenItsClientIsGone() throws IOException {
+        UUID clusterId = UUID.randomUUID();
+        SseEmitter dead = mock(SseEmitter.class);
+        doThrow(new IOException("client gone")).when(dead).send(any(SseEmitter.SseEventBuilder.class));
+        RahdarPrincipal nobody = new RahdarPrincipal(null, "nobody", Set.of(), false);
+        loopback();
+        hub.register(clusterId, new Subscriber(dead, Set.of("subscriptions"), null, null, nobody));
+
+        hub.publish(clusterId, "subscriptions");
+
+        // Forgetting it as an estate stream must not fail on the missing user and leave the emitter open.
+        verify(dead, timeout(2000)).completeWithError(any());
+        await().atMost(Duration.ofSeconds(2)).until(() -> hub.subscriberCount(clusterId) == 0);
+    }
+
+    @Test
     void aDeadEmitterIsDroppedOnTheHeartbeat() throws IOException {
         UUID clusterId = UUID.randomUUID();
         SseEmitter dead = mock(SseEmitter.class);

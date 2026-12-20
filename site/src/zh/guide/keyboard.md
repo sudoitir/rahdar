@@ -22,6 +22,7 @@ Rahdar 的所有功能都能用键盘操作。在任意页面按 **?**，或点�
 
 | 字母 | 视图 | 字母 | 视图 |
 |---|---|---|---|
+| g | Overview | | |
 | t | Topology | a | Destinations |
 | f | Flow | c | Consumers |
 | h | Consumer health | n | Connections |

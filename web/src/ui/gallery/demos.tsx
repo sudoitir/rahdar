@@ -45,6 +45,12 @@ import { Pager } from '../Pager.tsx';
 import { GovernedValue, RedactionMarks, WithheldNotice } from '../RedactedValue.tsx';
 import { ReplicaLagNotice } from '../ReplicaLagNotice.tsx';
 import { Section } from '../Section.tsx';
+import { ActivityList } from '../overview/ActivityList.tsx';
+import { AttentionList, type AttentionRow } from '../overview/AttentionList.tsx';
+import { FigureBand } from '../overview/FigureBand.tsx';
+import { HealthSummary } from '../overview/HealthSummary.tsx';
+import { OverviewSkeleton } from '../overview/OverviewSkeleton.tsx';
+import { Sparkline } from '../overview/Sparkline.tsx';
 import { Stat } from '../Stat.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
 import { DataTable, type Column } from '../table/index.ts';
@@ -73,6 +79,38 @@ export type DemoSet<S extends 'ui' | 'shell'> = {
 };
 
 const noop = () => undefined;
+
+const ATTENTION_ROWS: readonly AttentionRow[] = [
+  {
+    id: 'offline',
+    severity: 'critical',
+    subject: 'Partitions offline',
+    source: 'Kafka',
+    words: '3 partitions of orders have no leader',
+    since: 'since 11:58',
+    open: { label: 'Open', to: '/design-system' },
+  },
+  {
+    id: 'backlog',
+    severity: 'warning',
+    subject: 'Backlog over 10,000 messages',
+    source: 'Alert',
+    words: '12,400 messages waiting for 6 min',
+    since: 'since 11:59',
+    open: { label: 'Open', to: '/design-system' },
+  },
+  {
+    id: 'stalled',
+    severity: 'info',
+    subject: 'payments-consumer',
+    source: 'Stalled',
+    words: 'Consumers connected, not acknowledging',
+    since: 'first seen 12:01',
+  },
+];
+
+const RATE = [120, 150, 148, null, 170, 182.5];
+const RATE_WORDS = 'Messages added over the last hour: latest 182.5 msg/s, rising, with 1 interval not sampled';
 
 const SAMPLE = [
   graphNode({ id: 'a', name: 'alpha', role: 'Primary', mark: 'live', state: 'Serving' }),
@@ -527,6 +565,217 @@ export const UI_DEMOS = {
         ))}
       </Rows>
     ),
+  },
+  'health-summary': {
+    healthy: () => <HealthSummary verdict="Healthy" tone="neutral" facts={['6 of 6 nodes answered']} notes={[]} />,
+    degraded: () => (
+      <HealthSummary
+        verdict="Degraded"
+        tone="warning"
+        facts={['5 of 6 nodes answered', 'degraded since 11:52 (first seen)']}
+        notes={['broker-3 did not answer: connection refused', '14 partitions under-replicated']}
+        notesMore={2}
+        action={{ label: 'Open Topology', to: '/design-system' }}
+      />
+    ),
+    unreachable: () => (
+      <HealthSummary
+        verdict="Unreachable"
+        tone="danger"
+        facts={['0 of 6 nodes answered', 'last answered 11:40']}
+        notes={['No node answered the last read.']}
+        action={{ label: 'Open Topology', to: '/design-system' }}
+      />
+    ),
+    stale: () => (
+      <HealthSummary
+        verdict="Degraded"
+        tone="warning"
+        facts={['4 of 6 nodes answered']}
+        notes={[]}
+        freshness="Figures last read 4 min ago."
+      />
+    ),
+    loading: () => <HealthSummary verdict="" tone="neutral" facts={[]} notes={[]} loading />,
+  },
+  'attention-list': {
+    rows: () => <AttentionList rows={ATTENTION_ROWS} complete notes={[]} />,
+    more: () => (
+      <AttentionList
+        rows={ATTENTION_ROWS}
+        more={4}
+        complete={false}
+        notes={['Not shown: Alerts need alert:read on this cluster.']}
+      />
+    ),
+    'empty-complete': () => <AttentionList rows={[]} complete notes={[]} />,
+    'empty-incomplete': () => (
+      <AttentionList rows={[]} complete={false} notes={['Alerts did not answer within 1.5 s.']} />
+    ),
+    loading: () => <AttentionList rows={[]} complete notes={[]} loading />,
+  },
+  'figure-band': {
+    exact: () => (
+      <FigureBand
+        label="Key figures"
+        figures={[
+          { key: 'nodes', label: 'Nodes answered', value: '5 of 6', state: 'exact' },
+          {
+            key: 'waiting',
+            label: 'Messages waiting',
+            value: '12,400',
+            atLeast: true,
+            state: 'estimate',
+            reason: '2 subscriptions did not report.',
+          },
+          { key: 'consumers', label: 'Consumers', value: '42', state: 'exact' },
+          { key: 'dead', label: 'Dead letters', value: '0', state: 'exact' },
+        ]}
+      />
+    ),
+    absent: () => (
+      <FigureBand
+        label="Key figures"
+        figures={[
+          {
+            key: 'flight',
+            label: 'In flight',
+            value: null,
+            state: 'not-reported',
+            reason: 'RabbitMQ does not report it.',
+          },
+          {
+            key: 'alerts',
+            label: 'Firing alerts',
+            value: null,
+            state: 'withheld',
+            reason: 'Needs alert:read on this cluster.',
+          },
+          {
+            key: 'waiting',
+            label: 'Messages waiting',
+            value: null,
+            state: 'unavailable',
+            reason: 'No node has answered, so nothing current can be read.',
+          },
+        ]}
+      />
+    ),
+    trend: () => (
+      <FigureBand
+        label="Key figures"
+        figures={[
+          { key: 'consumers', label: 'Consumers', value: '42', state: 'exact' },
+          {
+            key: 'rate',
+            label: 'Messages added',
+            value: '182.5',
+            unit: 'msg/s',
+            state: 'exact',
+            spark: { values: RATE, description: RATE_WORDS },
+            detail: 'last hour',
+          },
+          {
+            key: 'few',
+            label: 'Messages removed',
+            value: '3',
+            state: 'exact',
+            spark: { values: [3, null], description: 'Messages removed' },
+            detail: 'last hour',
+          },
+        ]}
+      />
+    ),
+    tones: () => (
+      <FigureBand
+        label="Key figures"
+        figures={[
+          { key: 'ok', label: 'Nodes answered', value: '6 of 6', state: 'exact', tone: 'ok' },
+          { key: 'warn', label: 'Under-replicated', value: '14', state: 'exact', tone: 'warn' },
+          { key: 'danger', label: 'Offline partitions', value: '3', state: 'exact', tone: 'danger' },
+        ]}
+      />
+    ),
+    links: () => (
+      <FigureBand
+        label="Key figures"
+        figures={[
+          {
+            key: 'dead',
+            label: 'Dead letters',
+            value: '12',
+            state: 'exact',
+            link: { label: 'Dead letters', to: '/design-system' },
+          },
+          { key: 'topics', label: 'Topics', value: '38', state: 'exact' },
+        ]}
+      />
+    ),
+    loading: () => (
+      <FigureBand
+        label="Key figures"
+        loading
+        figures={[
+          { key: 'a', label: 'Messages waiting', value: null, state: 'exact' },
+          { key: 'b', label: 'Consumers', value: null, state: 'exact' },
+        ]}
+      />
+    ),
+  },
+  sparkline: {
+    default: () => <Sparkline values={[120, 150, 148, 160, 170, 182.5]} description="Latest 182.5, rising" />,
+    gaps: () => <Sparkline values={RATE} description={RATE_WORDS} />,
+    'too-few': () => (
+      <>
+        <Sparkline values={[3, null]} description="Latest 3" />
+        <p>Fewer than two samples so far.</p>
+      </>
+    ),
+  },
+  'activity-list': {
+    default: () => (
+      <ActivityList
+        rows={[
+          {
+            id: 'purge',
+            at: '12:03',
+            atTitle: '19 Dec 2026, 12:03 UTC',
+            kind: 'Change',
+            words: 'Purged orders.dlq',
+            actor: 'maryam',
+            outcome: { words: 'Failed', tone: 'danger' },
+            open: { label: 'Open', to: '/design-system' },
+          },
+          {
+            id: 'alert',
+            at: '11:58',
+            atTitle: '19 Dec 2026, 11:58 UTC',
+            kind: 'Alert fired',
+            words: 'Partitions offline',
+          },
+          {
+            id: 'move',
+            at: '18 Dec 23:40',
+            atTitle: '18 Dec 2026, 23:40 UTC',
+            kind: 'Change',
+            words: 'Moved 120 messages to orders',
+            actor: 'omid',
+            outcome: { words: 'Succeeded', tone: 'neutral' },
+          },
+        ]}
+        notes={[]}
+        links={[
+          { label: 'All changes in Audit', to: '/design-system' },
+          { label: 'All broker events', to: '/design-system' },
+        ]}
+      />
+    ),
+    empty: () => <ActivityList rows={[]} notes={[]} links={[]} />,
+    notes: () => <ActivityList rows={[]} notes={['Broker events did not answer within 1.5 s.']} links={[]} />,
+    loading: () => <ActivityList rows={[]} notes={[]} links={[]} loading />,
+  },
+  'overview-skeleton': {
+    default: () => <OverviewSkeleton />,
   },
   stat: {
     default: () => <Stat label="Messages waiting" value="12 400" />,

@@ -82,6 +82,7 @@ const GUIDE = [
     'use',
     [
       'dashboard',
+      'cluster-overview',
       'flow',
       'sql-console',
       'message-capture',

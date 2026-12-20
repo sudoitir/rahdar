@@ -47,7 +47,7 @@ export function ConsumersChart({
       gridProps={gridProps()}
       tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}
       series={[{ name: 'consumers', label: 'Consumers', color: 'var(--as-chart-1)' }]}
-      gridAxis="y"
+      gridAxis="x"
     />
   );
 }

@@ -160,6 +160,33 @@ public class EstateOverviewService {
                 consumerHealth.getIfAvailable() != null);
     }
 
+    /**
+     * One cluster's row and stalled subscriptions, as the Dashboard shows them to this caller. The caller already holds
+     * cluster:read.
+     */
+    public ClusterFigures cluster(UUID clusterId) {
+        EstateScope.One one = estate.one(clusterId);
+        Seen seen = see(one.digest(), one.firing().byCluster());
+        boolean tracked = consumerHealth.getIfAvailable() != null;
+        List<StalledRow> all = tracked && seen.figures() ? seen.stalled() : List.of();
+        List<StalledSubscription> items = all.stream()
+                .sorted(Comparator.comparingLong(StalledRow::depth).reversed())
+                .limit(MAX_STALLED)
+                .map(r -> new StalledSubscription(
+                        ref(seen.digest()), r.id(), r.name(), r.verdict().name(), r.cause(), r.depth(), r.consumers()))
+                .toList();
+        return new ClusterFigures(
+                seen.row(),
+                items,
+                Math.max(0, all.size() - MAX_STALLED),
+                seen.digest().healthSince(),
+                seen.digest().reportsInFlight(),
+                alerts.getIfAvailable() != null,
+                !one.firing().failed(),
+                tracked,
+                seen.figures());
+    }
+
     /** The environments the listed clusters live in, named for any caller who sees the cluster. */
     private List<EnvironmentRef> environments(List<Seen> seen) {
         Set<UUID> ids = seen.stream()

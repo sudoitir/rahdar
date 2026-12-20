@@ -24,7 +24,14 @@ describe('matchView (ADR-0109)', () => {
 
   it('is nothing outside a cluster, and no view on a cluster address no view claims', () => {
     expect(matchView('/admin', FEATURES)).toBeNull();
-    expect(matchView('/clusters/c1', FEATURES)?.item).toBeUndefined();
+    expect(matchView('/clusters/c1/no-such-view', FEATURES)?.item).toBeUndefined();
+  });
+
+  it('names the Overview at the cluster address, with or without a trailing slash, and nowhere else', () => {
+    expect(matchView('/clusters/c1', FEATURES)?.item?.label).toBe('Overview');
+    expect(matchView('/clusters/c1/', FEATURES)?.item?.label).toBe('Overview');
+    expect(matchView('/clusters/c1', FEATURES)?.groupLabel).toBe('Observe');
+    expect(matchView('/clusters/c1/topology', FEATURES)?.item?.label).toBe('Topology');
   });
 });
 
@@ -39,6 +46,10 @@ describe('sameViewOn', () => {
     expect(sameViewOn('c2', view, { 'artemis.configuration': 'NOT_APPLICABLE' })).toBe('/clusters/c2');
     // A cluster that has not said anything about it is not told it cannot.
     expect(sameViewOn('c2', view, {})).toBe('/clusters/c2/artemis/configuration');
+  });
+
+  it('keeps the Overview as the cluster address, with no trailing slash', () => {
+    expect(sameViewOn('c2', matchView('/clusters/c1', FEATURES))).toBe('/clusters/c2');
   });
 
   it("opens the cluster's landing page when there is no view to keep", () => {

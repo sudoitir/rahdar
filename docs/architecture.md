@@ -40,7 +40,8 @@ startup toggle and the manifest entry.
 | | `scrape` | the tiered scrape, `subscription_snapshot`, `metric_sample` |
 | | `mcp` | the MCP server, the tool catalogue, help, resources and runbook prompts (optional) |
 | system | `artemis` | what only Artemis has: the one use of the SDK's `ArtemisManagement` extension, MBean operations, the capability probe and its `broker.xml` remedies (ADR-0203) |
-| feature | everything else | one module per capability, each with its own tables, endpoints, jobs, topics and tools |
+| feature | `overview` | a cluster's Overview, `GET /api/v1/clusters/{id}/overview`: health, attention, key figures, recent activity and nodes, assembled in one time-boxed read from the estate digest, the topology graph, audit and every `ClusterSignalSource` (ADR-0272) |
+| | everything else | one module per capability, each with its own tables, endpoints, jobs, topics and tools |
 
 The generated module graph and one canvas per module are in `docs/modules/` in the repository,
 written by `DocumentationTest` from the same model `ModularityTest` verifies.
@@ -108,7 +109,9 @@ A kernel module never imports a platform or feature type. Upward needs are inver
 the scrape publishes `ScrapeTierCompleted` for alerting, clusters publishes
 `ClusterRegistered` for the built-in alert rules, the security kernel walks the scope
 hierarchy through `ScopeHierarchy` (implemented by clusters), and the broker reads
-connection settings through `ConnectionSettingsSource`.
+connection settings through `ConnectionSettingsSource`. The same inversion serves the Overview:
+`platform.clusters.ClusterSignalSource` is implemented by the features that hold a cluster's signals (alerting for
+firing alerts, setupreview for open findings, events for broker events), so `overview` depends on none of them.
 
 ### Frontend
 

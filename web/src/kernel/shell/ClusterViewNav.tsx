@@ -1,5 +1,6 @@
 import { useCan } from '../auth/useCan.ts';
 import { useFeatures } from '../features.ts';
+import { clusterViewPath } from '../nav/viewPath.ts';
 import { navGroups } from '../registry.ts';
 import { ledgerOfSummary, useClusterKindsQuery, useClusterSummary } from './useClusterSystem.ts';
 import { NavGroup } from './NavGroup.tsx';
@@ -39,7 +40,9 @@ export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: s
           {group.items.map((item) => (
             <NavItem
               key={item.path}
-              to={`/clusters/${clusterId}/${item.path}`}
+              to={clusterViewPath(clusterId, item.path)}
+              // The cluster's own address is the Overview's: open only there, not under every view.
+              exact={item.path === ''}
               label={item.label}
               collapsed={collapsed}
               leading={<item.icon size={ICON.lg} stroke={1.5} />}
