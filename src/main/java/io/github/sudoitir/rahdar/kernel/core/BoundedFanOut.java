@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.core;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -81,7 +82,13 @@ public final class BoundedFanOut {
         try {
             List<Future<Outcome<T, R>>> futures = new ArrayList<>(items.size());
             for (T item : items) {
-                futures.add(pool.submit(() -> turn(item, turns, end, token, timedOut, work)));
+                // The turn is taken here, in the order of the items: virtual threads do not start in the order they
+                // were submitted, so taking it inside the task would let a later item run before an earlier one.
+                if (takeTurn(turns, end, token)) {
+                    futures.add(pool.submit(() -> turn(item, turns, end, token, timedOut, work)));
+                } else {
+                    futures.add(CompletableFuture.completedFuture(skipped(item, timedOut, token)));
+                }
             }
             List<Outcome<T, R>> out = new ArrayList<>(items.size());
             for (int i = 0; i < items.size(); i++) {
@@ -93,12 +100,30 @@ public final class BoundedFanOut {
         }
     }
 
-    private static <T, R> Outcome<T, R> turn(
-            T item, Semaphore turns, long end, Token token, AtomicBoolean timedOut, BiFunction<T, Token, R> work)
-            throws InterruptedException {
-        if (!turns.tryAcquire(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS)) {
-            return skipped(item, timedOut, token);
+    /**
+     * Waits for a turn until the deadline. False when there is none to take: the deadline passed, the token was
+     * cancelled while waiting, or the caller was interrupted (which also cancels the token). A turn taken is released
+     * by the task it was taken for, or here when the item is not to run.
+     */
+    private static boolean takeTurn(Semaphore turns, long end, Token token) {
+        try {
+            if (!turns.tryAcquire(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS)) {
+                return false;
+            }
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            token.cancel();
+            return false;
         }
+        if (token.isCancelled() || System.nanoTime() - end >= 0) {
+            turns.release();
+            return false;
+        }
+        return true;
+    }
+
+    private static <T, R> Outcome<T, R> turn(
+            T item, Semaphore turns, long end, Token token, AtomicBoolean timedOut, BiFunction<T, Token, R> work) {
         try {
             if (token.isCancelled() || System.nanoTime() - end >= 0) {
                 return skipped(item, timedOut, token);
