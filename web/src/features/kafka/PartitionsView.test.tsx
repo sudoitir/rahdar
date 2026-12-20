@@ -124,6 +124,33 @@ describe("a topic's partitions", () => {
     expect(within(grid).queryByText('0')).not.toBeInTheDocument();
   });
 
+  it('shows the permission state, naming what Kafka said, when the broker refuses the account', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar.dev/problems/broker-not-authorized',
+            title: 'Broker refused this account',
+            status: 422,
+            brokerErrorKind: 'NOT_AUTHORIZED',
+            system: 'Kafka',
+            detail:
+              'The account may not describeLogDirs: Kafka needs the Describe operation on the cluster resource for it',
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/topics/orders');
+
+    expect(
+      await screen.findByText('Kafka does not let this account read the partitions of orders'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/The account may not describeLogDirs/)).toBeInTheDocument();
+    expect(screen.queryByText('Broker refused this account')).not.toBeInTheDocument();
+  });
+
   it('shows eligible leaders, in the order given, only when the field is present', async () => {
     serve([partition({ eligibleLeaderReplicas: [2, 1] })]);
     renderAppAt('/clusters/k1/kafka/topics/orders');

@@ -13,6 +13,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
 import { useReplication, type PartitionRow } from './placement.ts';
@@ -74,7 +75,16 @@ export function ReplicationView() {
     return (
       <Page>
         <PageHeader title="Replication" />
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        {isKafkaAclRefusal(list.error) ? (
+          <KafkaAclNotice
+            clusterId={clusterId}
+            what="read replication"
+            needs="Describe on the cluster resource"
+            detail={list.error.message}
+          />
+        ) : (
+          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        )}
       </Page>
     );
   }

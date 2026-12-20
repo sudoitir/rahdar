@@ -17,6 +17,7 @@ export function KafkaAclNotice({
   needs,
   operation = 'Describe',
   resource = 'cluster',
+  detail,
 }: Readonly<{
   clusterId: string;
   /** What the account cannot do, as a sentence fragment: "list ACLs". */
@@ -27,6 +28,8 @@ export function KafkaAclNotice({
   operation?: string;
   /** The resource it is granted on, as the flag `kafka-acls.sh` takes it: `cluster`, `topic <name>`, `group <name>`. */
   resource?: string;
+  /** What Kafka itself said, when it named the access: shown under the sentence. */
+  detail?: string;
 }>) {
   const [opened, setOpened] = useState(false);
   const id = useId();
@@ -43,6 +46,11 @@ export function KafkaAclNotice({
     >
       <Stack gap="xs">
         <Text size="sm">The account Rahdar signs in with needs {needs}. Grant it, or use an account that has it.</Text>
+        {detail ? (
+          <Text size="xs" c="dimmed">
+            Kafka said: {detail}
+          </Text>
+        ) : null}
         <div>
           <Button
             variant="subtle"

@@ -12,6 +12,7 @@ import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
 import { usePartitions } from './placement.ts';
@@ -44,7 +45,17 @@ export function PartitionsView() {
     return (
       <Page>
         <PageHeader title={`Partitions of ${topic}`} />
-        <ErrorState error={partitions.error} onRetry={() => void partitions.refetch()} />
+        {isKafkaAclRefusal(partitions.error) ? (
+          <KafkaAclNotice
+            clusterId={clusterId}
+            what={`read the partitions of ${topic}`}
+            needs="Describe on the topic"
+            resource={`topic ${topic}`}
+            detail={partitions.error.message}
+          />
+        ) : (
+          <ErrorState error={partitions.error} onRetry={() => void partitions.refetch()} />
+        )}
       </Page>
     );
   }

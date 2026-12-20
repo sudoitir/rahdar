@@ -78,6 +78,32 @@ describe('replication', () => {
     expect(within(grid).queryByText('0 bytes')).not.toBeInTheDocument();
   });
 
+  it('shows the permission state, naming what Kafka said, when the broker refuses the account', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/replication', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar.dev/problems/broker-not-authorized',
+            title: 'Broker refused this account',
+            status: 422,
+            brokerErrorKind: 'NOT_AUTHORIZED',
+            system: 'Kafka',
+            detail:
+              'The account may not describeLogDirs: Kafka needs the Describe operation on the cluster resource for it',
+          },
+          { status: 422 },
+        ),
+      ),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    );
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    expect(await screen.findByText('Kafka does not let this account read replication')).toBeInTheDocument();
+    expect(screen.getByText(/The account may not describeLogDirs/)).toBeInTheDocument();
+    expect(screen.queryByText('Broker refused this account')).not.toBeInTheDocument();
+  });
+
   it('says every partition is in sync, and shows no table, when the API returns nothing', async () => {
     serve([]);
     renderAppAt('/clusters/k1/kafka/replication');
