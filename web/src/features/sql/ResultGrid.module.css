@@ -7,25 +7,23 @@ div.fresh {
   --row-tint: var(--as-grid-row-fresh);
 }
 
-/* The grid and its "N new" pill share one box, so the pill sits on the grid's top edge. */
+/* The grid fills what the results zone leaves. */
 .frame {
-  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-block-size: 0;
 }
 
+/* It arrives from where the rows will appear, once per batch, so it moves only when there is news. */
 .pill {
-  position: absolute;
-  /* In the grid's control row, whose middle is empty, so it never covers a row. */
-  inset-block-start: 0.125rem;
-  inset-inline: 0;
-  z-index: var(--as-z-sticky, 1);
-  margin-inline: auto;
-  inline-size: fit-content;
-  box-shadow: var(--as-elevation-2);
   animation: arrive var(--as-duration-base) var(--as-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill {
+    animation: none;
+  }
 }
 
 @keyframes arrive {

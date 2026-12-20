@@ -10,7 +10,7 @@ import classes from './ResultGrid.module.css';
 
 /**
  * The messages of a search, in the console's data table: the same sizing and keyboard model as every other grid. The
- * order is frozen while rows stream: a tail's new rows are counted in an "N new" pill at the top edge and merged when it
+ * order is frozen while rows stream: a tail's new rows are counted in an "N new" pill in the control row and merged when it
  * is pressed, so a row never moves under the pointer. Row click or Enter opens the inspector.
  */
 export function ResultGrid({
@@ -53,11 +53,6 @@ export function ResultGrid({
   };
   return (
     <div ref={frame} className={classes.frame}>
-      {newCount > 0 ? (
-        <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
-          {`${new Intl.NumberFormat('en-US').format(newCount)} new`}
-        </Button>
-      ) : null}
       <DataTable
         label="Messages found"
         storageKey="sql.search"
@@ -74,6 +69,15 @@ export function ResultGrid({
           return freshKeys?.has(key) ? classes.fresh : undefined;
         }}
         onAtTopChange={onAtTopChange}
+        // The pill leads the grid's control row, beside Columns: it never covers a row or the header.
+        toolbar={{
+          start:
+            newCount > 0 ? (
+              <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
+                {`${new Intl.NumberFormat('en-US').format(newCount)} new`}
+              </Button>
+            ) : null,
+        }}
       />
     </div>
   );
