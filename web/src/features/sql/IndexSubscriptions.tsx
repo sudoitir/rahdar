@@ -187,9 +187,11 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
       {preview.brokerXml ? (
         <>
           <Text size="xs" fw="strong">
-            The equivalent broker.xml
+            The equivalent configuration
           </Text>
-          <Code block>{preview.brokerXml}</Code>
+          <Code block tabIndex={0} role="region" aria-label="Equivalent configuration, scrollable">
+            {preview.brokerXml}
+          </Code>
         </>
       ) : null}
     </Stack>

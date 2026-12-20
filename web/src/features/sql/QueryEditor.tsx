@@ -200,7 +200,8 @@ export function QueryEditor({
       // Highlighting only: completion and lint are Rahdar's sources.
       sql({ upperCaseKeywords: true }),
       syntaxHighlighting(highlight),
-      autocompletion({ override: [completionSource(() => latest.current.completion)] }),
+      // Eight rows fit the list's height, so it is never a scroll region a keyboard cannot reach; typing narrows it.
+      autocompletion({ override: [completionSource(() => latest.current.completion)], maxRenderedOptions: 8 }),
       placeholder(EDITOR_PLACEHOLDER),
       EditorView.lineWrapping,
       // A contenteditable cannot be reached by a <label for>, so the visible-to-assistive-tech label names it.

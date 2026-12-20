@@ -776,7 +776,7 @@ describe('IndexSubscriptions capture form', () => {
     });
     expect(await screen.findByText('Covers 1 destination: ORDER.IN')).toBeInTheDocument();
     expect(screen.getByText('Installed on 1 live node: primary')).toBeInTheDocument();
-    expect(screen.queryByText('The equivalent broker.xml')).toBeNull();
+    expect(screen.queryByText('The equivalent configuration')).toBeNull();
   });
 
   it('says why a preview failed', async () => {

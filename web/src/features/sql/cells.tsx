@@ -38,7 +38,7 @@ export function SummaryCell({ row, text }: Readonly<{ row: SearchRow; text: stri
   const withheld = row.withheld ?? [];
   return (
     <Group gap="xs" wrap="nowrap" style={{ blockSize: 'var(--as-row-h)' }}>
-      <Text size="xs" truncate>
+      <Text size="xs" truncate style={{ flex: '1 1 auto', minInlineSize: '10ch' }}>
         {text || (
           <Text span c="dimmed">
             (empty)
@@ -46,7 +46,7 @@ export function SummaryCell({ row, text }: Readonly<{ row: SearchRow; text: stri
         )}
       </Text>
       {row.bodyTruncated ? (
-        <span title="Cut by the management channel">
+        <span title="Cut by the management channel" style={{ flex: '0 1 auto', minInlineSize: 0, overflow: 'hidden' }}>
           <StatusBadge tone="warning">truncated</StatusBadge>
         </span>
       ) : null}
