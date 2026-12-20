@@ -182,3 +182,18 @@ describe('groupByEdits', () => {
     );
   });
 });
+
+describe('removeClause on a long run of whitespace', () => {
+  it('finds the AND before the clause, and finishes fast when there is none', () => {
+    const started = performance.now();
+    const gap = ' '.repeat(200_000);
+    const withAnd = `SELECT * FROM t WHERE a = 1 AND${gap}b = 2`;
+    const at = withAnd.indexOf('b = 2');
+    const [edit] = removeClause(withAnd, clausesOf(withAnd), { from: at, to: at + 5 });
+    expect(edit?.from).toBe(withAnd.indexOf(' AND'));
+    const withoutAnd = `SELECT * FROM t WHERE a = 1 OR${gap}b = 2`;
+    const other = withoutAnd.indexOf('b = 2');
+    removeClause(withoutAnd, clausesOf(withoutAnd), { from: other, to: other + 5 });
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});

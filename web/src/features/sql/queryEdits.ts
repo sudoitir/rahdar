@@ -203,9 +203,22 @@ export function removeClause(text: string, clauses: QueryClauses, clause: TextRa
   }
   const after = /^\s+AND\s+/i.exec(text.slice(end));
   if (after) return [{ from: clause.from, to: end + after[0].length, insert: '' }];
-  const before = /\s+AND\s+$/i.exec(text.slice(0, clause.from));
-  if (before) return [{ from: clause.from - before[0].length, to: end, insert: '' }];
+  const before = andBefore(text, clause.from);
+  if (before >= 0) return [{ from: before, to: end, insert: '' }];
   return [{ from: clause.from, to: end, insert: '' }];
+}
+
+/** Where the `AND` that ends the text before `end` starts, with the space on both sides of it, or -1. A scan from the end. */
+function andBefore(text: string, end: number): number {
+  const skipBack = (at: number) => {
+    let i = at;
+    while (i > 0 && /\s/.test(text.charAt(i - 1))) i -= 1;
+    return i;
+  };
+  const word = skipBack(end);
+  if (word === end || text.slice(word - 3, word).toLowerCase() !== 'and') return -1;
+  const start = skipBack(word - 3);
+  return start === word - 3 ? -1 : start;
 }
 
 /** `cluster = 'a'`, or `cluster IN ('a', 'b')` for several; the picker writes names, never ids. */
