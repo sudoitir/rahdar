@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
@@ -18,7 +18,8 @@ import { useMapDeadLetter } from './api.ts';
 /** How many topics the pickers offer at once; the operator narrows by typing. */
 const TOPIC_LIMIT = 50;
 
-const MAP = { verb: 'Map', past: 'Mapped', progressive: 'Mapping' } as const;
+const ADD = { verb: 'Add', past: 'Added', progressive: 'Adding' } as const;
+const SAVE = { verb: 'Save', past: 'Saved', progressive: 'Saving' } as const;
 
 export interface MappingValues {
   deadLetter: string;
@@ -26,6 +27,17 @@ export interface MappingValues {
 }
 
 const EMPTY_MAPPING: MappingValues = { deadLetter: '', origins: [] };
+
+/**
+ * What asks the form to change: fill it (`values`; "Edit origins" says it is a save of an existing mapping) and where
+ * focus goes. The stamp makes the same request act again.
+ */
+export interface MappingPreset {
+  values?: MappingValues;
+  mode: 'add' | 'edit';
+  focus: 'deadLetter' | 'origins';
+  at: number;
+}
 
 /** The only rule that spans both fields: a topic cannot be dead-lettered into itself. The message is on origins. */
 function ownOrigin(values: MappingValues): string | null {
@@ -42,15 +54,11 @@ function serverErrors(error: unknown): Record<string, string> {
 }
 
 /**
- * Names a topic a dead-letter topic and the topics whose records land on it, for a cluster whose broker does not
- * declare it (ADR-0242). Rahdar never guesses from a topic's name: a suggestion only fills this form, and nothing is
- * mapped until it is submitted. Mapping needs `dead-letter:manage`; without it the button says so beside itself.
- * `preset` fills the form again when the operator picks a suggestion or edits a mapping.
+ * Adds any topic as a dead-letter topic, whatever its name (ADR-0242, ADR-0273). Origins are optional: without them a
+ * re-drive reads each record's headers. Adding needs `dead-letter:manage`; without it the button says so beside itself.
+ * `preset` fills the form and moves focus when the operator maps a listed topic or edits a mapping's origins.
  */
-export function MapDeadLetter({
-  clusterId,
-  preset,
-}: Readonly<{ clusterId: string; preset: { values: MappingValues; at: number } | null }>) {
+export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: string; preset: MappingPreset | null }>) {
   const { canAnywhere, loading } = useCan();
   const map = useMapDeadLetter(clusterId);
   const [deadLetterSearch, setDeadLetterSearch] = useState('');
@@ -69,18 +77,30 @@ export function MapDeadLetter({
     validateInputOnBlur: true,
     validate: {
       deadLetter: (v) => (v ? null : 'Choose the dead-letter topic.'),
-      origins: (v, values) =>
-        v.length === 0 ? 'Choose at least one topic whose records land here.' : ownOrigin(values),
+      origins: (_, values) => ownOrigin(values),
     },
   });
   useRevalidatePairs(form, [['deadLetter', 'origins']]);
 
-  // A suggestion, or a mapping to edit, fills the form; the stamp makes the same one fill it again.
+  const [mode, setMode] = useState<'add' | 'edit'>('add');
+  const pendingFocus = useRef<'deadLetter' | 'origins' | null>(null);
+
+  // A topic to map, or a mapping to edit, fills the form; the stamp makes the same one fill it again.
   useEffect(() => {
-    if (preset) form.setValues(preset.values);
+    if (!preset) return;
+    if (preset.values) form.setValues(preset.values);
+    setMode(preset.mode);
+    pendingFocus.current = preset.focus;
     // The form object is new every render; the stamp is what says the preset changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset?.at]);
+
+  // Focus follows the fill, once the values are in the inputs. The section was scrolled to; focus must not scroll again.
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    form.getInputNode(pendingFocus.current)?.focus({ preventScroll: true });
+    pendingFocus.current = null;
+  });
 
   const gate = permissionGate(canAnywhere('dead-letter:manage', clusterId), 'Manage dead letters', { loading });
   const options = (data: typeof deadLetters.data) =>
@@ -94,10 +114,12 @@ export function MapDeadLetter({
   ];
 
   const submit = form.onSubmit((values) => {
+    const action = mode === 'edit' ? SAVE : ADD;
     map.mutate(values, {
       onSuccess: () => {
-        notify.succeeded({ action: MAP, subject: `dead-letter topic ${nameOf(values.deadLetter)}` });
+        notify.succeeded({ action, subject: `dead-letter topic ${nameOf(values.deadLetter)}` });
         form.reset();
+        setMode('add');
       },
       onError: (error) => form.setErrors(serverErrors(error)),
     });
@@ -106,11 +128,11 @@ export function MapDeadLetter({
   const unplaced = map.isError && Object.keys(serverErrors(map.error)).length === 0;
 
   return (
-    <form noValidate onSubmit={submit} aria-label="Map a dead-letter topic">
+    <form noValidate onSubmit={submit} aria-label="Add a dead-letter topic">
       <Stack gap="sm">
         <Text size="sm">
-          Kafka does not mark a topic as a dead-letter topic. Newer brokers declare one on a share group; for any other,
-          name it here. Rahdar never guesses from a topic's name.
+          Add any topic as a dead-letter topic, whatever its name. Origins are optional: without them, a re-drive sends
+          each record to the topic its headers name and leaves a record without one where it is.
         </Text>
         <Group align="flex-start" grow>
           <Select
@@ -129,7 +151,7 @@ export function MapDeadLetter({
           />
           <MultiSelect
             label="Origin topics"
-            description="The topics whose records land on it. A re-drive sends a record back to its own origin."
+            description="Optional. The topics whose records land on it. With exactly one, a record without an origin header goes back to it."
             data={keep(form.values.origins, options(origins.data))}
             searchable
             nothingFoundMessage={origins.isPending ? 'Looking for topics…' : 'No topic matches'}
@@ -137,14 +159,13 @@ export function MapDeadLetter({
             onSearchChange={setOriginSearch}
             filter={({ options: all }) => all}
             {...form.getInputProps('origins')}
-            required
           />
         </Group>
-        {unplaced ? <ErrorState error={map.error} variant="inline" next="Nothing was mapped." /> : null}
+        {unplaced ? <ErrorState error={map.error} variant="inline" next="Nothing was added." /> : null}
         <Group>
-          <PermissionGate verdict={gate} what="mapping a dead-letter topic">
+          <PermissionGate verdict={gate} what="adding a dead-letter topic">
             <Button type="submit" size="xs" loading={map.isPending} disabled={gate.kind === 'blocked'}>
-              Map dead-letter topic
+              {mode === 'edit' ? 'Save origins' : 'Add dead-letter topic'}
             </Button>
           </PermissionGate>
         </Group>

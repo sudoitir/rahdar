@@ -173,7 +173,7 @@ Files: `web/src/features/messages/{DeadLettersKafka.tsx,ExcludedTopics.tsx,featu
 
 Files: `web/src/features/messages/{MapDeadLetter.tsx,MapDeadLetter.test.tsx}`.
 
-- [ ] 8.1 Retitle and recopy the form as design.md says (no "never guesses"), make origins optional (own-origin rule
+- [x] 8.1 Retitle and recopy the form as design.md says (no "never guesses"), make origins optional (own-origin rule
   kept), "Add dead-letter topic" or "Save origins" by preset mode, the toasts' verbs, and an imperative focus of the
   Origin topics input for the prefill. Verify a new `MapDeadLetter.test.tsx`: submits with no origins, own-origin
   message on the origins field, button label per mode, server field error placed on its field.
