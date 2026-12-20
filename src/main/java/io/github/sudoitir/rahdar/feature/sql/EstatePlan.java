@@ -69,7 +69,14 @@ public record EstatePlan(
             List<ScopedCluster> searched,
             List<ScopedCluster> notReadable,
             int leftOut,
-            int hiddenNamed) {}
+            int hiddenNamed,
+            List<Refused> refused) {}
+
+    /**
+     * A readable cluster the search cannot read at all, with the reason the planner gave: it is reported as not
+     * searched, never as a complete read of nothing.
+     */
+    public record Refused(ScopedCluster cluster, String message) {}
 
     /** How a cluster is read: its live brokers, the index, or both. */
     public enum Source {

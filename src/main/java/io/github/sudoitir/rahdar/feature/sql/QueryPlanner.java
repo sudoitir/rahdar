@@ -218,7 +218,11 @@ public class QueryPlanner {
             // answer to the question the operator asked.
             notices.add(new Notice(
                     Notice.Kind.NO_SUBSCRIPTION_MATCHED,
-                    "No subscription on this cluster matches " + ast.subscriptionPattern() + "."));
+                    "No subscription on this cluster matches " + ast.subscriptionPattern() + "."
+                            + ("*".equals(ast.subscriptionPattern())
+                                    ? " A lone * stands for one name level here, not for every subscription; use the"
+                                            + " system's multi-level wildcard to match them all."
+                                    : "")));
             return List.of();
         }
 
@@ -554,6 +558,7 @@ public class QueryPlanner {
         List<QueryMark> marks = new ArrayList<>(scope.marks());
         List<ClusterPlan> clusters = new ArrayList<>();
         int leftOut = 0;
+        List<EstatePlan.Refused> refused = new ArrayList<>();
         SqlSyntaxException firstRefusal = null;
         for (ScopedCluster cluster : scope.searched()) {
             try {
@@ -563,6 +568,7 @@ public class QueryPlanner {
                 leftOut++;
             } catch (ConflictException e) {
                 leftOut++;
+                refused.add(new EstatePlan.Refused(cluster, e.getMessage()));
             }
         }
         if (clusters.isEmpty() && firstRefusal != null && firstRefusal.mark() != null) {
@@ -605,7 +611,8 @@ public class QueryPlanner {
                         scope.searched(),
                         scope.notReadable(),
                         leftOut,
-                        scope.hiddenNamed()),
+                        scope.hiddenNamed(),
+                        List.copyOf(refused)),
                 ast.layout().time(),
                 List.copyOf(clusters),
                 estimate,

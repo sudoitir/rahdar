@@ -85,6 +85,8 @@ public class EstateQueryCoordinator {
 
     public enum Reason {
         PERMISSION,
+        /** Readable by the caller, but the cluster cannot be read by a search at all (a queue that cannot be browsed). */
+        UNREADABLE,
         BUDGET,
         BUSY,
         REVOKED
@@ -274,6 +276,20 @@ public class EstateQueryCoordinator {
                 emit(new ClusterEvent(
                         c.cluster().id(), ClusterState.QUEUED, null, c.source(), 0, 0, null, false, c.notices()));
             }
+            for (EstatePlan.Refused r : plan.scope().refused()) {
+                if (only == null || only.contains(r.cluster().id())) {
+                    emit(new ClusterEvent(
+                            r.cluster().id(),
+                            ClusterState.NOT_SEARCHED,
+                            Reason.UNREADABLE,
+                            null,
+                            0,
+                            0,
+                            new Cause("NOT_BROWSABLE", r.message(), "Use a stream, or turn on capture."),
+                            false,
+                            List.of()));
+                }
+            }
             for (ScopedCluster c : plan.scope().notReadable()) {
                 if (only == null || only.contains(c.id())) {
                     emit(new ClusterEvent(
@@ -330,13 +346,7 @@ public class EstateQueryCoordinator {
                                 .sum();
                         emit(
                                 rowCap
-                                        ? done(
-                                                c,
-                                                ClusterState.PARTIAL,
-                                                n,
-                                                n,
-                                                new Cause("ROW_CAP", "The row cap was reached.", "Load the next rows."),
-                                                false)
+                                        ? done(c, ClusterState.PARTIAL, n, n, rowCapCause(), false)
                                         : done(c, ClusterState.COMPLETE, n, n, null, false));
                     }
                 }
@@ -474,6 +484,26 @@ public class EstateQueryCoordinator {
                     notices);
         }
 
+        /** The query's own LIMIT is not the row cap: there is no "next rows" to load past it, so the text says which it was. */
+        private Cause rowLimitCause(Bound bound) {
+            Integer limit = userLimit(plan);
+            if (limit != null && bound.value() >= limit) {
+                return new Cause(
+                        "ROW_CAP", "The query's LIMIT of " + limit + " was reached.", "Raise the LIMIT to see more.");
+            }
+            return new Cause("ROW_CAP", "The row cap of " + bound.value() + " was reached.", "Load the next rows.");
+        }
+
+        private Cause rowCapCause() {
+            Integer limit = userLimit(plan);
+            return limit != null
+                    ? new Cause(
+                            "ROW_CAP",
+                            "The query's LIMIT of " + limit + " was reached.",
+                            "Raise the LIMIT to see more.")
+                    : new Cause("ROW_CAP", "The row cap was reached.", "Load the next rows.");
+        }
+
         private Cause boundCause(Bound bound) {
             return switch (bound.kind()) {
                 case SCAN_CAP ->
@@ -481,8 +511,7 @@ public class EstateQueryCoordinator {
                             "SCAN_CAP",
                             "The search examined its " + bound.value() + " messages.",
                             "Narrow the search.");
-                case ROW_LIMIT ->
-                    new Cause("ROW_CAP", "The row cap of " + bound.value() + " was reached.", "Load the next rows.");
+                case ROW_LIMIT -> rowLimitCause(bound);
                 case TIMEOUT ->
                     new Cause(
                             "TIMEOUT",
@@ -540,8 +569,13 @@ public class EstateQueryCoordinator {
                 return;
             }
             events.row(clusterId, row);
-            times.computeIfAbsent(clusterId, k -> Collections.synchronizedList(new ArrayList<>()))
-                    .add(row.timestamp());
+            // A row with no timestamp (an index gap, a browse that carries none) has no place on the time axis:
+            // counting
+            // it at the epoch stretched the histogram's range back to 1970.
+            if (row.timestamp() > 0) {
+                times.computeIfAbsent(clusterId, k -> Collections.synchronizedList(new ArrayList<>()))
+                        .add(row.timestamp());
+            }
             long now = System.currentTimeMillis();
             if (now - lastHistogram >= 1_000) {
                 lastHistogram = now;
@@ -653,11 +687,16 @@ public class EstateQueryCoordinator {
                     max = Math.max(max, t);
                 }
             }
+            // The axis covers the rows that have a time, never the requested window: a year-wide window over a week of
+            // data would draw the week as a sliver. With no timed row yet, the window is all there is to go by.
             var window = plan.time();
-            long from = window.from() != null ? window.from().toEpochMilli() : min == Long.MAX_VALUE ? 0 : min;
-            long to = window.to() != null
-                    ? window.to().toEpochMilli()
-                    : window.relative() != null ? System.currentTimeMillis() : max == Long.MIN_VALUE ? from : max;
+            boolean timed = min != Long.MAX_VALUE;
+            long from = timed ? min : window.from() != null ? window.from().toEpochMilli() : 0;
+            long to = timed
+                    ? max
+                    : window.to() != null
+                            ? window.to().toEpochMilli()
+                            : window.relative() != null ? System.currentTimeMillis() : from;
             long step = stepFor(Math.max(1, to - from));
             int buckets = (int) Math.max(1, Math.min(properties.histogramBuckets(), (to - from) / step + 1));
             List<Map.Entry<UUID, List<Long>>> ranked = copy.entrySet().stream()

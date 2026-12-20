@@ -118,7 +118,7 @@ class EstateQueryCoordinatorTest {
                 ast,
                 EstatePlan.Verdict.OK,
                 List.of(),
-                new EstatePlan.Scope(QueryScopeResolver.Kind.ALL, null, List.of(clusters), List.of(), 0, 0),
+                new EstatePlan.Scope(QueryScopeResolver.Kind.ALL, null, List.of(clusters), List.of(), 0, 0, List.of()),
                 ast.layout().time(),
                 plans,
                 EstatePlan.Estimate.of(10),

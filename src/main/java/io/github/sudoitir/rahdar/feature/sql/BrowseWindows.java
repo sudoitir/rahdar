@@ -57,13 +57,20 @@ public class BrowseWindows {
         }
         Map<String, Integer> sizes = sizes(clusterId);
         for (Target target : targets) {
-            int window = sizes.getOrDefault(target.subscription(), DEFAULT_PAGE_SIZE);
+            Integer reported = sizes.get(target.subscription());
+            int window = reported != null ? reported : DEFAULT_PAGE_SIZE;
             if (target.messageCount() != null && target.messageCount() > window) {
+                // A size the broker did not report is the default, and it is said to be one: stating it as the broker's
+                // own figure contradicts the count of messages a browse actually returned.
+                String limit = reported != null
+                        ? "maxBrowsePageSize " + reported + ", " + reported + " returned"
+                        : "the broker did not report its maxBrowsePageSize; it is " + DEFAULT_PAGE_SIZE
+                                + " unless changed, so the browse may return a different number";
                 out.add(new Notice(
                         Notice.Kind.BROWSE_WINDOW,
                         target.subscription(),
-                        target.subscription() + " holds more than the broker returns to a browse (maxBrowsePageSize "
-                                + window + ", " + window + " returned). Turn on capture to search all of it."));
+                        target.subscription() + " holds more than the broker returns to a browse (" + limit
+                                + "). Turn on capture to search all of it."));
             }
         }
         return out;
