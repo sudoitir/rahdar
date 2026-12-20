@@ -144,10 +144,13 @@ class ClusterConnectionControllerTest extends PostgresIntegrationTest {
 
         when(dataPlaneCheck.check(any(), any())).thenAnswer(DataPlaneChecks.answering(url -> AccountResult.ACCEPTED));
         // Every discovery tick: each manageable node answers search, HA read and topology.
-        when(session.node(any())).thenAnswer(inv -> {
-            String url = inv.getArgument(0);
-            return client(url.contains("backup") ? "ha-read-backup.json" : "ha-read-primary.json", "topology.json");
-        });
+        // A stored node is probed with the endpoints it already declares, a fresh seed with its URL alone.
+        when(session.node(any())).thenAnswer(inv -> discoveryClient(inv.getArgument(0)));
+        when(session.node(any(), any())).thenAnswer(inv -> discoveryClient(inv.getArgument(0)));
+    }
+
+    private BrokerTarget discoveryClient(String url) {
+        return client(url.contains("backup") ? "ha-read-backup.json" : "ha-read-primary.json", "topology.json");
     }
 
     private void seal(String kind, String username, String password) {
