@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -12,12 +13,12 @@ public interface DeadLetterLookup {
     /** What one cluster's dead-letter destinations were when asked; reads the stores once for many queues. */
     record Lookup(boolean known, Set<String> names) {
 
-        /** True or false when the destinations are known, null when they are not. A queue counts by its name or address. */
-        public Boolean deadLetter(String queueName, String address) {
+        /** True or false when the destinations are known, empty when they are not. A queue counts by its name or address. */
+        public Optional<Boolean> deadLetter(String queueName, String address) {
             if (!known) {
-                return null;
+                return Optional.empty();
             }
-            return names.contains(queueName) || (address != null && names.contains(address));
+            return Optional.of(names.contains(queueName) || (address != null && names.contains(address)));
         }
     }
 

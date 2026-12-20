@@ -66,7 +66,11 @@ public class CrossNodeAggregator {
                         readable.allowedActions(v.name()),
                         teams.ownerTeamOf(clusterId, ResourceRef.subscription(v.name()))
                                 .orElse(null),
-                        deadLetters == null ? null : deadLetters.deadLetter(v.name(), v.destinationName())));
+                        deadLetters == null
+                                ? null
+                                : deadLetters
+                                        .deadLetter(v.name(), v.destinationName())
+                                        .orElse(null)));
     }
 
     /**

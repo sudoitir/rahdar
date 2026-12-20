@@ -37,6 +37,9 @@ public class DeadLetterQueues implements DeadLetterLookup {
 
     /** True only when the cluster's dead-letter destinations are known and neither the queue nor its address is one. */
     public boolean knownNotDeadLetter(UUID clusterId, String queueName, String address) {
-        return Boolean.FALSE.equals(of(clusterId).deadLetter(queueName, address));
+        return of(clusterId)
+                .deadLetter(queueName, address)
+                .filter(dead -> !dead)
+                .isPresent();
     }
 }

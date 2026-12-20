@@ -507,11 +507,7 @@ public class EstateOverviewService {
                 unreachable++;
             } else {
                 switch (d.health()) {
-                    case OK -> {
-                        if (!flagged.contains(d.clusterId())) {
-                            ok++;
-                        }
-                    }
+                    case OK -> ok += flagged.contains(d.clusterId()) ? 0 : 1;
                     case DEGRADED -> degraded++;
                     case CRITICAL -> critical++;
                     case UNKNOWN -> unknown++;

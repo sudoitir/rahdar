@@ -117,7 +117,7 @@ public class ActiveMqTopologyGraph implements TopologyGraphSource {
             for (Future<Seen> future : pending) {
                 seen.add(future.get());
             }
-            return build(seen, bridges(connection, seen), Instant.now());
+            return build(seen, bridges(connection, seen).orElse(null), Instant.now());
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("The read was interrupted.");
@@ -148,8 +148,8 @@ public class ActiveMqTopologyGraph implements TopologyGraphSource {
         }
     }
 
-    /** The bridges of every broker, in one read of the whole cluster; null when they could not be read. */
-    private static List<Bridge> bridges(ClusterConnection connection, List<Seen> seen) {
+    /** The bridges of every broker, in one read of the whole cluster; empty when they could not be read. */
+    private static Optional<List<Bridge>> bridges(ClusterConnection connection, List<Seen> seen) {
         Map<String, String> holders = new HashMap<>();
         seen.forEach(s -> holders.put(BrokerGateway.idOf(s.id()).value(), s.name()));
         List<Bridge> bridges = new ArrayList<>();
@@ -166,9 +166,9 @@ public class ActiveMqTopologyGraph implements TopologyGraphSource {
                 next = page.continueToken();
             } while (next.isPresent());
         } catch (BrokerException _) {
-            return null;
+            return Optional.empty();
         }
-        return bridges;
+        return Optional.of(bridges);
     }
 
     private static Optional<Bridge> bridgeOf(Resource row, Map<String, String> holders) {
@@ -219,15 +219,13 @@ public class ActiveMqTopologyGraph implements TopologyGraphSource {
         seen.stream()
                 .filter(ActiveMqTopologyGraph::isServing)
                 .forEach(s -> servingBroker.put(s.description().nativeId(), s));
-        List<TopologyEdge> edges = edges(bridges, seen, groupOf, servingBroker);
+        List<TopologyEdge> edges = edges(bridges, groupOf, servingBroker);
         Map<String, List<String>> unmatched = unmatched(bridges, servingBroker);
         List<TopologyNode> nodes = seen.stream()
                 .map(s -> node(
                         s,
                         groupOf.get(s.name()),
                         servingIn.get(groupOf.get(s.name())),
-                        serving,
-                        servingIn,
                         unmatched.getOrDefault(s.name(), List.of())))
                 .toList();
         List<TopologyGroup> groups = new ArrayList<>();
@@ -297,7 +295,7 @@ public class ActiveMqTopologyGraph implements TopologyGraphSource {
 
     /** One edge for each pair of brokers a bridge joins: from the node that holds it to the broker it reaches. */
     private static List<TopologyEdge> edges(
-            List<Bridge> bridges, List<Seen> seen, Map<String, String> groupOf, Map<String, Seen> servingBroker) {
+            List<Bridge> bridges, Map<String, String> groupOf, Map<String, Seen> servingBroker) {
         Map<String, TopologyEdge> edges = new LinkedHashMap<>();
         if (bridges == null) {
             return List.of();
@@ -374,13 +372,7 @@ public class ActiveMqTopologyGraph implements TopologyGraphSource {
         return new TopologyGroup(id, TopologyGroupKind.PAIR, label, tone, words, null);
     }
 
-    private static TopologyNode node(
-            Seen seen,
-            String group,
-            long servingInGroup,
-            long serving,
-            Map<String, Long> servingIn,
-            List<String> unmatchedLinks) {
+    private static TopologyNode node(Seen seen, String group, long servingInGroup, List<String> unmatchedLinks) {
         String id = NODE_PREFIX + seen.name();
         boolean split = servingInGroup > 1;
         if (seen.description() == null) {
