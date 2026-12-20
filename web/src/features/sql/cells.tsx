@@ -21,11 +21,21 @@ export function ClusterCell({ row }: Readonly<{ row: SearchRow }>) {
   );
 }
 
-/** Live, Index or Sample, with what that claims on hover. */
+/**
+ * Live, Index or Sample, with what that claims on hover. Live is the usual answer, so it is a quiet word; a copy from the
+ * index or a sample is the one to notice, so it alone carries the badge's outline.
+ */
 export function SearchSourceBadge({ row }: Readonly<{ row: SearchRow }>) {
+  const word = searchSourceWord(row);
   return (
     <span title={sourceOf(row).claim}>
-      <StatusBadge>{searchSourceWord(row)}</StatusBadge>
+      {word === 'Live' ? (
+        <Text size="xs" c="dimmed" span>
+          {word}
+        </Text>
+      ) : (
+        <StatusBadge>{word}</StatusBadge>
+      )}
     </span>
   );
 }
