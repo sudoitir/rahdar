@@ -107,6 +107,12 @@ function deadLetterDepth(subscription: DeadLetterSubscription): string | number 
   return subscription.totalDepth;
 }
 
+/** A dead-letter purpose as words, in sentence case. */
+export function purposeWords(purpose: string): string {
+  const words = purpose.replaceAll('-', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The dead-letter grid's columns. The subscription identifies a row and is never hidden. */
 export function deadLetterColumns(clusterId: string): Column<DeadLetterRow>[] {
   return [
@@ -120,7 +126,8 @@ export function deadLetterColumns(clusterId: string): Column<DeadLetterRow>[] {
     },
     { id: 'destination', header: 'Destination', accessor: (r) => r.destination, kind: 'identifier', priority: 'high' },
     kindColumn<DeadLetterRow>((r) => r.subscription.kindLabel),
-    { id: 'purpose', header: 'Purpose', accessor: (r) => r.kind, kind: 'status', priority: 'low' },
+    // The broker's purpose in words: "dead-letter" reads "Dead letter".
+    { id: 'purpose', header: 'Purpose', accessor: (r) => purposeWords(r.kind), kind: 'status', priority: 'low' },
     {
       id: 'depth',
       header: 'Messages',
