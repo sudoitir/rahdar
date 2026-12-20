@@ -42,12 +42,12 @@ function mockShell() {
 describe('the composed route tree', () => {
   it("reaches the page explaining a disabled feature at that feature's own address", async () => {
     mockShell();
-    server.use(manifestHandler(['sql']));
+    server.use(manifestHandler(['transfer']));
 
-    renderAppAt('/clusters/c1/sql');
+    renderAppAt('/clusters/c1/transfers');
 
-    expect(await screen.findByRole('heading', { name: 'sql is disabled on this installation' })).toBeInTheDocument();
-    expect(screen.getByText('rahdar.features.sql.enabled=true')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'transfer is disabled on this installation' })).toBeInTheDocument();
+    expect(screen.getByText('rahdar.features.transfer.enabled=true')).toBeInTheDocument();
     // The place, in the header, still frames the page: the cluster's switcher, contributed by the clusters feature.
     expect(await screen.findByRole('button', { name: /^Cluster prod-eu/ })).toBeInTheDocument();
   });
