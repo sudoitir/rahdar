@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
 import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -61,7 +62,11 @@ export function BulkActionPreview({
         {
           onSuccess: (r) => setPreview('cap' in r ? r : null),
           onError: (e) =>
-            announceFailure(action, `the preview of the selector on subscription "${subscriptionName}"`, e),
+            announceFailure(
+              action,
+              `the preview of the selector on subscription "${subscriptionRefWords(subscriptionName)}"`,
+              e,
+            ),
         },
       ),
     focusFirstInvalid(form.getInputNode),
@@ -82,14 +87,14 @@ export function BulkActionPreview({
       { action, body: body(), node, override: preview?.overCap ?? false },
       {
         onSuccess: (r) => {
-          announceResult(action, subscriptionName, r, preview?.affectedCount ?? 0);
+          announceResult(action, subscriptionRefWords(subscriptionName), r, preview?.affectedCount ?? 0);
           reset();
           onDone();
         },
         onError: (e) =>
           announceFailure(
             action,
-            `${messageCount(preview?.affectedCount ?? 0)} in subscription "${subscriptionName}"`,
+            `${messageCount(preview?.affectedCount ?? 0)} in subscription "${subscriptionRefWords(subscriptionName)}"`,
             e,
             () => {
               reset();

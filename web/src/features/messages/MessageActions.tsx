@@ -5,7 +5,7 @@ import { useForm } from '@mantine/form';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
-import { kindOf } from '../../kernel/api/resourceId.ts';
+import { kindOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
@@ -20,8 +20,10 @@ import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resourc
 const ACTIONS = ['move', 'retry', 'delete', 'expire'] as const;
 
 /** What an action does to the selected messages, stated before it can be confirmed. */
-function consequenceOf(action: MessageActionKind, count: number, subscriptionName: string, node?: string): string {
+function consequenceOf(action: MessageActionKind, count: number, subscription: string, node?: string): string {
   const selected = messageCount(count);
+  // The subscription by its name, never by its id with the kind in front.
+  const subscriptionName = subscriptionRefWords(subscription);
   switch (action) {
     case 'move':
       return `Moves the ${selected} selected from ${subscriptionName} to the subscription you pick, on ${node ? `${node}, the node they were read from` : 'the node they were read from'}.`;
@@ -145,13 +147,16 @@ export function MessageActions({
       },
       {
         onSuccess: (r) => {
-          announceResult(action, subscriptionName, r, ids.length);
+          announceResult(action, subscriptionRefWords(subscriptionName), r, ids.length);
           setOpened(false);
           onCleared();
         },
         onError: (e) =>
-          announceFailure(action, `${messageCount(ids.length)} in subscription "${subscriptionName}"`, e, () =>
-            setOpened(false),
+          announceFailure(
+            action,
+            `${messageCount(ids.length)} in subscription "${subscriptionRefWords(subscriptionName)}"`,
+            e,
+            () => setOpened(false),
           ),
       },
     );
