@@ -14,6 +14,11 @@ export interface ColumnDeps {
   fetchedAt: number | null;
   /** The id of the cluster's system, for the columns only one system has. */
   system?: string;
+  /**
+   * False when no destination of the cluster can have its consumers closed, so the destinations leave out the action
+   * column rather than show a header over an empty column. Unknown keeps it.
+   */
+  closesConsumers?: boolean;
 }
 
 /**
@@ -66,7 +71,7 @@ const DELIVERY: Record<DestinationView['delivery'][number], string> = {
 
 /** Each resource's columns. The first column identifies a row; the node column is never hidden. */
 export const resourceColumns = {
-  destinations: ({ clusterId, system }: ColumnDeps): Column<DestinationView>[] => [
+  destinations: ({ clusterId, system, closesConsumers }: ColumnDeps): Column<DestinationView>[] => [
     {
       id: 'name',
       header: system === 'kafka' ? 'Topic' : 'Destination',
@@ -120,9 +125,13 @@ export const resourceColumns = {
     },
     { id: 'depth', header: 'Messages', accessor: (r) => r.messageCount, kind: 'number', priority: 'high' },
     nodeColumn<DestinationView>(),
-    actionColumn<DestinationView>('Close consumers', (row) => (
-      <CloseDestinationConsumersAction clusterId={clusterId} destination={row.name} resourceKind={row.kind} />
-    )),
+    ...(closesConsumers === false
+      ? []
+      : [
+          actionColumn<DestinationView>('Close consumers', (row) => (
+            <CloseDestinationConsumersAction clusterId={clusterId} destination={row.name} resourceKind={row.kind} />
+          )),
+        ]),
   ],
   consumers: ({ clusterId, fetchedAt }: ColumnDeps): Column<ConsumerView>[] => [
     {

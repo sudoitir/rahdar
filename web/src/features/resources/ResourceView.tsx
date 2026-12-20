@@ -323,9 +323,14 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
 
   const fetchedAt = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null;
   const system = cluster.data?.system?.id;
+  // Known only once the cluster is read: until then the action column stays, so it never appears late.
+  const closesConsumers = cluster.data
+    ? destinationKinds.some((k) => k.verbs.includes('close')) &&
+      featureStatus(cluster.data.features, FEATURE.connectionsClose).visible
+    : undefined;
   const columns = useMemo(
-    () => config.columns({ clusterId, fetchedAt, system }),
-    [config, clusterId, fetchedAt, system],
+    () => config.columns({ clusterId, fetchedAt, system, closesConsumers }),
+    [config, clusterId, fetchedAt, system, closesConsumers],
   );
 
   const setSort = (sort: string | undefined) =>

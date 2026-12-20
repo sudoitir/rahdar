@@ -271,6 +271,15 @@ describe('ResourceView page structure', () => {
     expect(screen.queryByText('No consumers right now')).not.toBeInTheDocument();
   });
 
+  it('leaves out the action column where no destination can have its consumers closed', async () => {
+    serve({ system: KAFKA_SYSTEM, kinds: KAFKA_KINDS });
+    renderWithProviders(<ResourceView kind="destinations" />);
+
+    const grid = await screen.findByRole('grid');
+    await waitFor(() => expect(within(grid).getByRole('columnheader', { name: 'Node' })).toBeInTheDocument());
+    expect(within(grid).queryByRole('columnheader', { name: 'Action' })).not.toBeInTheDocument();
+  });
+
   describe('the New destination action', () => {
     it("opens the cluster system's own form when it contributes one", async () => {
       serve({ system: RABBITMQ_SYSTEM, kinds: RABBITMQ_KINDS });
