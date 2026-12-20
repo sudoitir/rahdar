@@ -18,7 +18,8 @@ export function BodyPreview({ message: m }: Readonly<{ message: MessageSummaryVi
     );
   }
   return (
-    <Text size="xs" truncate>
+    // Positioned, so the visually hidden note is laid out inside the cell and cannot widen the table past a long body.
+    <Text size="xs" truncate pos="relative">
       {m.bodyPreview == null ? (
         <Text span c="dimmed">
           (empty)
