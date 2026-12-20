@@ -61,7 +61,7 @@ non-dead-letter subscription answers the new problem `not-dead-letter-subscripti
 the properties `refusedCall`, `aclOperation` and `aclResource`; the partition page gains `unanswered`; transfer node
 views gain `transferable`. No database schema change: store groups are kept in the existing node native id.
 
-Builds on OpenBroker 0.23.0 (`activemq.store_groups`, the `activemq.network_bridge` kind, Classic dead-letter names,
+Builds on OpenBroker 0.23.0 (`activemq.store_groups`, the `activemq.network-bridge` kind, Classic dead-letter names,
 Artemis by-id outcomes, Kafka refusal metadata `kafka.api` / `kafka.acl_operation` / `kafka.acl_resource`, the
 unanswered partition attributes, and `Cause.MODE` for KRaft-only capabilities on ZooKeeper).
 

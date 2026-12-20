@@ -8,7 +8,7 @@ the review; `<pkg>` is `src/main/java/io/github/sudoitir/rahdar`, `<web>` is `we
 
 - OpenBroker 0.23.0 groups Classic nodes by the option `activemq.store_groups` (`a1,a2;b1,b2`; a node in no group is
   its own), reports one `ClusterMember` per group, fails two serving nodes only inside a group, runs node-scoped work on
-  the named node's group, lists `activemq.network_bridge` routes (class `LINK`, `RouteEndpoint.Remote` named by the
+  the named node's group, lists `activemq.network-bridge` routes (class `LINK`, `RouteEndpoint.Remote` named by the
   remote `BrokerName`), recognises `ActiveMQ.DLQ` and `ActiveMQ.DLQ.*`, reports each Artemis id not retried, puts
   `kafka.api`, `kafka.acl_operation`, `kafka.acl_resource` on Kafka authorization refusals, leaves partition log dirs
   and reassignments unanswered with `kafka.log_dirs_permission` / `kafka.reassignment_permission`, and assesses

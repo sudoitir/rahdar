@@ -25,7 +25,7 @@ anything outside Rahdar.
 - [ ] 1.4 R4 options: `ActiveMqConnectionOptions.spec` puts `activemq.store_groups` from stored native ids. Check:
   `./mvnw -Dtest=ActiveMqConnectionOptionsTest test` (create it if absent).
 - [ ] 1.5 R4 topology: `ActiveMqTopologyGraph` draws a group per store group, `network` edges from
-  `activemq.network_bridge`, the strip items of design.md. Check: `./mvnw -Dtest=ActiveMqTopologyGraphTest test`.
+  `activemq.network-bridge`, the strip items of design.md. Check: `./mvnw -Dtest=ActiveMqTopologyGraphTest test`.
 - [ ] 1.6 R4 coverage: confirm `ActiveMqHealth`, `ActiveMqScrape`, the transfer node lists and browse/send/lifecycle pass
   the node scope and cover every broker; fix any that use the whole scope for a node action. Check:
   `./mvnw -Dtest=ActiveMqScrapeTest test` and `-Dtest=ActiveMqHealthTest`.
