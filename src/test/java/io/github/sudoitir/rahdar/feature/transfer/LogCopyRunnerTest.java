@@ -55,6 +55,7 @@ class LogCopyRunnerTest {
                 origins,
                 record(Map.of("kafka_dlt-original-topic", new PropertyValue.OfBytes(Blob.utf8("orders")))),
                 "kafka.topic/other",
+                "kafka.topic/from-name",
                 DEAD_LETTER);
 
         assertThat(target).isEqualTo("kafka.topic/orders");
@@ -64,7 +65,8 @@ class LogCopyRunnerTest {
     void aRecordThatSaysNothingGoesToTheMappingsOnlyOrigin() {
         when(origins.originTopic(anyMap())).thenReturn(Optional.empty());
 
-        assertThat(LogCopyRunner.targetOf(origins, record(Map.of()), "kafka.topic/orders", DEAD_LETTER))
+        assertThat(LogCopyRunner.targetOf(
+                        origins, record(Map.of()), "kafka.topic/orders", "kafka.topic/from-name", DEAD_LETTER))
                 .isEqualTo("kafka.topic/orders");
         assertThat(LogCopyRunner.headerOrigin(origins, record(Map.of()))).isFalse();
     }
@@ -73,8 +75,31 @@ class LogCopyRunnerTest {
     void aRecordWithNoOriginAnywhereIsLeftUnresolvedAndNotSent() {
         when(origins.originTopic(anyMap())).thenReturn(Optional.empty());
 
-        assertThat(LogCopyRunner.targetOf(origins, record(Map.of()), null, DEAD_LETTER))
+        assertThat(LogCopyRunner.targetOf(origins, record(Map.of()), null, null, DEAD_LETTER))
                 .isNull();
+    }
+
+    @Test
+    void aRecordThatSaysNothingAndHasNoMappingOriginGoesToTheTopicTheNameGives() {
+        when(origins.originTopic(anyMap())).thenReturn(Optional.empty());
+
+        assertThat(LogCopyRunner.targetOf(origins, record(Map.of()), null, "kafka.topic/orders", DEAD_LETTER))
+                .isEqualTo("kafka.topic/orders");
+    }
+
+    @Test
+    void theOrderIsTheHeaderThenTheMappingThenTheName() {
+        when(origins.originTopic(anyMap())).thenReturn(Optional.of("header"));
+        assertThat(LogCopyRunner.targetOf(
+                        origins, record(Map.of()), "kafka.topic/map", "kafka.topic/name", DEAD_LETTER))
+                .isEqualTo("kafka.topic/header");
+
+        when(origins.originTopic(anyMap())).thenReturn(Optional.empty());
+        assertThat(LogCopyRunner.targetOf(
+                        origins, record(Map.of()), "kafka.topic/map", "kafka.topic/name", DEAD_LETTER))
+                .isEqualTo("kafka.topic/map");
+        assertThat(LogCopyRunner.targetOf(origins, record(Map.of()), null, "kafka.topic/name", DEAD_LETTER))
+                .isEqualTo("kafka.topic/name");
     }
 
     @Test
@@ -113,7 +138,9 @@ class LogCopyRunnerTest {
                 0,
                 null,
                 true,
-                Map.of());
+                Map.of(),
+                null,
+                null);
     }
 
     @Test

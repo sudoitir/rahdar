@@ -108,14 +108,14 @@ Files: `<pkg>/feature/transfer/{LogTransferService,LogCopyRunner}.java`,
 `<pkg>/feature/transfer/mcp/TransferMcpTools.java` (description text only),
 `<test>/feature/transfer/{LogTransferPreviewTest,LogCopyRunnerTest}.java`.
 
-- [ ] 4.1 `LogTransferService`: when `mappingOf` is empty, ask `DeadLetterConventions.nameOrigin`; add
+- [x] 4.1 `LogTransferService`: when `mappingOf` is empty, ask `DeadLetterConventions.nameOrigin`; add
   `nameOrigin` (and the rule's pattern for the warning) to `LogPlan`; key targets by (topic, resolution) and set
   `Resolution.NAME` for records resolved from the name; add the WARN `name-resolved-records` with design.md's text;
   update the `no-origin` text. `LogCopyRunner.targetOf` falls back to `plan.nameOrigin()` after the mapping
   origin. Verify `LogTransferPreviewTest` (NAME group and warning; mapping with two origins does not use the name; a
   name whose origin is missing leaves records unresolved; execute without acknowledging is refused) and
   `LogCopyRunnerTest` (`targetOf` order: header, mapping, name).
-- [ ] 4.2 Confirm the plan's JSON mapper ignores unknown properties, so an old replica can read a new plan (design.md,
+- [x] 4.2 Confirm the plan's JSON mapper ignores unknown properties, so an old replica can read a new plan (design.md,
   Risks); if it does not, annotate the new fields `@JsonInclude(NON_NULL)`. Mention `NAME` in the transfer MCP
   preview tool's description. Verify `./mvnw -Dtest=McpToolSchemaBudgetTest test` passes unchanged.
 

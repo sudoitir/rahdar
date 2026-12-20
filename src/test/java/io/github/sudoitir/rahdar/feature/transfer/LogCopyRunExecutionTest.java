@@ -245,7 +245,9 @@ class LogCopyRunExecutionTest {
                 0,
                 null,
                 whole,
-                Map.of());
+                Map.of(),
+                null,
+                null);
         run = TransferRunEntity.builder()
                 .mode(TransferMode.COPY)
                 .engine(TransferRunEntity.ENGINE_LOG)

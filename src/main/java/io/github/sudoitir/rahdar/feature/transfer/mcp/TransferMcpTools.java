@@ -35,7 +35,7 @@ public class TransferMcpTools {
     @McpTool(
             name = "copy_records",
             description = "Preview copying records of a topic to another topic, or re-driving a dead-letter topic;"
-                    + " run it with the preview's planHash. Removes nothing.",
+                    + " run it with the preview's planHash. Removes nothing. Resolution NAME needs acknowledging.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = false,
