@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.sql.web;
 
-import io.github.sudoitir.rahdar.feature.messages.MessagePermissions;
 import io.github.sudoitir.rahdar.feature.sql.CostRefusedException;
 import io.github.sudoitir.rahdar.feature.sql.EstatePlan;
 import io.github.sudoitir.rahdar.feature.sql.EstatePlan.ClusterPlan;
@@ -21,6 +20,7 @@ import io.github.sudoitir.rahdar.feature.sql.SqlProblems;
 import io.github.sudoitir.rahdar.feature.sql.SqlProperties;
 import io.github.sudoitir.rahdar.feature.sql.SqlSearchService;
 import io.github.sudoitir.rahdar.feature.sql.SqlSyntaxException;
+import io.github.sudoitir.rahdar.feature.sql.SqlTailAccess;
 import io.github.sudoitir.rahdar.feature.sql.SqlTailPoller;
 import io.github.sudoitir.rahdar.feature.sql.TailTooWideException;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlController.Ticketed;
@@ -115,6 +115,7 @@ public class SqlStreamController {
     private final QueryHistory history;
     private final OperatorHandoff handoff;
     private final SqlProperties properties;
+    private final SqlTailAccess tailAccess;
 
     /** Execution runs off the request thread; the emitter is returned immediately. */
     private final ExecutorService queries = Executors.newVirtualThreadPerTaskExecutor();
@@ -230,10 +231,7 @@ public class SqlStreamController {
     /** The static pass is on the client; from here what arrives is what the tails deliver. */
     private void followLive(EstatePlan plan, Session session) {
         session.tailing = true;
-        Map<UUID, SqlTailPoller.Tail> started = tailPoller.start(
-                plan,
-                session::listener,
-                clusterId -> handoff.stillHolds(session.operator, clusterId, MessagePermissions.MESSAGE_READ));
+        Map<UUID, SqlTailPoller.Tail> started = tailPoller.start(plan, session::listener, session::mayTail);
         session.tails.putAll(started);
         // The static rows are already on the client. Advancing the mark past them is what stops the first poll
         // from sending every one of them again.
@@ -295,7 +293,7 @@ public class SqlStreamController {
         private volatile boolean tailing;
         private EstatePlan plan;
         private Ticketed asked;
-        private Map<UUID, Boolean> clear = Map.of();
+        private final Map<UUID, Boolean> clear = new ConcurrentHashMap<>();
         private Map<UUID, ScopedCluster> clusters = Map.of();
         private AuditEvent parent;
 
@@ -329,7 +327,7 @@ public class SqlStreamController {
         void start(EstatePlan plan, Ticketed asked, Map<UUID, Boolean> clear) {
             this.plan = plan;
             this.asked = asked;
-            this.clear = clear;
+            this.clear.putAll(clear);
             Map<UUID, ScopedCluster> byId = new HashMap<>();
             plan.clusters().forEach(c -> byId.put(c.cluster().id(), c.cluster()));
             this.clusters = byId;
@@ -358,6 +356,18 @@ public class SqlStreamController {
                                             .distinct()
                                             .toList()),
                     false);
+        }
+
+        /**
+         * Asked before every poll of a tail: the operator may still read the cluster, and their clear access to it is
+         * worked out again, so a clear grant withdrawn while the tail runs masks the next rows.
+         */
+        boolean mayTail(UUID clusterId) {
+            if (!tailAccess.mayRead(operator, clusterId, plan.ast())) {
+                return false;
+            }
+            clear.put(clusterId, tailAccess.mayClear(operator, clusterId, plan.ast()));
+            return true;
         }
 
         // ---- the coordinator reports ----
