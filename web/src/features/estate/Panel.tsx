@@ -44,6 +44,8 @@ export function Panel({
       title={title}
       variant="card"
       headingLevel={2}
+      // The explanation and the link stay on the title's line in a narrow card, so every panel's header is one row.
+      actionsBeside
       // Under the title and always laid out, even before a read: a caption that arrives with the data grows the line
       // towards its end and moves nothing, where on the end side it pushed the header's controls.
       description={

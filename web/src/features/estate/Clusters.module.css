@@ -13,8 +13,11 @@
   gap: var(--mantine-spacing-sm);
 }
 
-/* The segmented controls stand as tall as the selects beside them, so the four controls share one baseline. */
-.segmented {
+/* The segmented controls stand as tall as the selects beside them, so the four controls share one baseline. Each is a
+   block of its own width under its label, as the selects are: inline, it sat beside its label. */
+.filters .segmented {
+  display: flex;
+  inline-size: fit-content;
   align-items: center;
   min-block-size: var(--as-control-h-xs);
 }
