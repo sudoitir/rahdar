@@ -235,7 +235,7 @@ describe('SubscriptionsView rows', () => {
     renderWithProviders(<SubscriptionsView />);
 
     const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
-    expect(await within(grid).findByText('None')).toBeInTheDocument();
+    expect(await within(grid).findByText('No destination')).toBeInTheDocument();
     expect(within(grid).getAllByText('orders')).toHaveLength(1);
   });
 

@@ -332,7 +332,7 @@ describe('ResourceView page structure', () => {
       const link = await screen.findByRole('link', { name: 'Subscriptions' });
       expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/subscriptions'));
       expect(link.parentElement).toHaveTextContent(
-        'Topics on this cluster, read live from its 2 brokers. Queues and Durable subscriptions are listed under Subscriptions.',
+        'Topics on this cluster, read live from its 2 brokers, one row for each broker that holds one. Queues and Durable subscriptions are listed under Subscriptions.',
       );
     });
 
@@ -364,8 +364,8 @@ describe('ResourceView page structure', () => {
       serve({ system: KAFKA_SYSTEM, kinds: KAFKA_KINDS });
       const user = userEvent.setup();
       const { unmount } = renderWithProviders(<ResourceView kind="destinations" />);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Topics' })).toBeInTheDocument();
-      expect(screen.getByText(/A topic is a destination on this cluster/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Destinations' })).toBeInTheDocument();
+      expect(await screen.findByText(/A topic is a destination on this cluster/)).toBeInTheDocument();
       expect(screen.queryByText(/one request per node per load/)).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: 'New topic' })).toBeEnabled());
       expect(screen.queryByRole('button', { name: 'New destination' })).not.toBeInTheDocument();

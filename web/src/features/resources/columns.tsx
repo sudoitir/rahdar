@@ -5,7 +5,7 @@ import { OwnerChip } from '../../kernel/auth/OwnerChip.tsx';
 import { ResourceLink } from '../../kernel/actions/ResourceLink.tsx';
 import { kindColumn, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import type { DestinationView, ConnectionView, ConsumerView, ProducerView, ChannelView } from './api.ts';
-import { CloseDestinationConsumersAction, CloseConnectionAction } from './CloseConnection.tsx';
+import { CloseConnectionAction } from './CloseConnection.tsx';
 
 /** What a row action needs that the row itself does not carry. */
 export interface ColumnDeps {
@@ -14,11 +14,8 @@ export interface ColumnDeps {
   fetchedAt: number | null;
   /** The id of the cluster's system, for the columns only one system has. */
   system?: string;
-  /**
-   * False when no destination of the cluster can have its consumers closed, so the destinations leave out the action
-   * column rather than show a header over an empty column. Unknown keeps it.
-   */
-  closesConsumers?: boolean;
+  /** Every destination of the cluster is of one kind, which the page's title and description name: no Kind column. */
+  oneKind?: boolean;
 }
 
 /**
@@ -71,7 +68,7 @@ const DELIVERY: Record<DestinationView['delivery'][number], string> = {
 
 /** Each resource's columns. The first column identifies a row; the node column is never hidden. */
 export const resourceColumns = {
-  destinations: ({ clusterId, system, closesConsumers }: ColumnDeps): Column<DestinationView>[] => [
+  destinations: ({ system, oneKind }: ColumnDeps): Column<DestinationView>[] => [
     {
       id: 'name',
       header: system === 'kafka' ? 'Topic' : 'Destination',
@@ -95,7 +92,7 @@ export const resourceColumns = {
           },
         ]
       : []),
-    kindColumn<DestinationView>(),
+    ...(oneKind ? [] : [kindColumn<DestinationView>()]),
     {
       id: 'owner',
       header: 'Owner',
@@ -124,14 +121,9 @@ export const resourceColumns = {
       priority: 'high',
     },
     { id: 'depth', header: 'Messages', accessor: (r) => r.messageCount, kind: 'number', priority: 'high' },
+    // Closing a destination's consumers is in the row's menu, not a button on every row: the destination carries no
+    // consumer count, so a button would sit on rows that have none to close.
     nodeColumn<DestinationView>(),
-    ...(closesConsumers === false
-      ? []
-      : [
-          actionColumn<DestinationView>('Close consumers', (row) => (
-            <CloseDestinationConsumersAction clusterId={clusterId} destination={row.name} resourceKind={row.kind} />
-          )),
-        ]),
   ],
   consumers: ({ clusterId, fetchedAt }: ColumnDeps): Column<ConsumerView>[] => [
     {

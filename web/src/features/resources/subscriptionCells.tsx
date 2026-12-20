@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core';
+import { Text, VisuallyHidden } from '@mantine/core';
 
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 
@@ -7,11 +7,12 @@ export function StaleBadge() {
   return <StatusBadge tone="warning">stale</StatusBadge>;
 }
 
-/** A queue bound to no destination, dimmed so the word never reads as a destination named "None". */
+/** A queue bound to no destination: the table's missing-value mark, named "No destination" for a screen reader. */
 export function NoDestination() {
   return (
     <Text span inherit c="dimmed">
-      None
+      <span aria-hidden>—</span>
+      <VisuallyHidden component="span">No destination</VisuallyHidden>
     </Text>
   );
 }

@@ -305,7 +305,8 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
   const kindLabel = kind === 'destinations' ? destinationKindLabelOf(cluster.data) : undefined;
   const subscriptionKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'SUBSCRIPTION');
   const nodeCount = cluster.data?.topology.nodes.length ?? 0;
-  const title = kindLabel?.plural ?? kind.charAt(0).toUpperCase() + kind.slice(1);
+  // The title is the navigation's word for the page ("Destinations"); the description names the kinds it holds.
+  const title = kind.charAt(0).toUpperCase() + kind.slice(1);
   const createName = kindLabel ? `New ${inSentence(kindLabel.singular)}` : 'New destination';
   const noun = kindLabel ? inSentence(kindLabel.singular) : config.noun;
   const createRefusal =
@@ -323,14 +324,9 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
 
   const fetchedAt = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null;
   const system = cluster.data?.system?.id;
-  // Known only once the cluster is read: until then the action column stays, so it never appears late.
-  const closesConsumers = cluster.data
-    ? destinationKinds.some((k) => k.verbs.includes('close')) &&
-      featureStatus(cluster.data.features, FEATURE.connectionsClose).visible
-    : undefined;
   const columns = useMemo(
-    () => config.columns({ clusterId, fetchedAt, system, closesConsumers }),
-    [config, clusterId, fetchedAt, system, closesConsumers],
+    () => config.columns({ clusterId, fetchedAt, system, oneKind: kindLabel !== undefined }),
+    [config, clusterId, fetchedAt, system, kindLabel],
   );
 
   const setSort = (sort: string | undefined) =>
@@ -355,7 +351,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
           kindLabel ? (
             <>
               {kindLabel.plural} on this cluster, read live from{' '}
-              {nodeCount > 1 ? `its ${nodeCount} brokers` : 'its broker'}.
+              {nodeCount > 1 ? `its ${nodeCount} brokers, one row for each broker that holds one` : 'its broker'}.
               {subscriptionKinds.length > 0 ? (
                 <>
                   {' '}
@@ -415,7 +411,11 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
               pageSize={PAGE_SIZE}
               total={total}
               onChange={setPage}
-              label={kindLabel ? inSentence(kindLabel.plural) : `${config.noun}s`}
+              label={
+                kindLabel
+                  ? `${inSentence(kindLabel.plural)}${nodeCount > 1 ? ' (rows, one per broker)' : ''}`
+                  : `${config.noun}s`
+              }
             />
           ) : undefined,
         }}
