@@ -15,7 +15,7 @@ Rahdar 管理三种 broker 系统。每种系统有各自的版本范围，集�
 | 功能 | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
 | --- | --- | --- | --- | --- |
 | 浏览消息 | topic | 仅 Stream | 队列 | 队列（窗口） |
-| SQL Console | topic | 仅 Stream | 队列，可选消息索引 | 否 |
+| Message search | topic | 仅 Stream | 队列，可选消息索引 | 否 |
 | 消息捕获 | 否 | 否 | 是 | 否 |
 | 消息转移 | 否 | 否 | 是 | 是，从 Classic 转出 |
 | Broker 配置 | 否 | 否 | 是 | 否 |

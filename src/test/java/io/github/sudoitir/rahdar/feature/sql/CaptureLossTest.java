@@ -39,6 +39,7 @@ class CaptureLossTest {
     private MessageIndexSubscriptionEntity subscription;
     private MessageCaptureNodeEntity node;
     private CaptureLoss loss;
+    private CaptureConsumer consumers;
 
     @BeforeEach
     void setUp() {
@@ -73,12 +74,32 @@ class CaptureLossTest {
                 .thenAnswer(invocation ->
                         ((String) invocation.getArgument(0)).startsWith("SELECT count") ? captured.get() : 0L);
 
-        CaptureConsumer consumers = mock(CaptureConsumer.class);
+        consumers = mock(CaptureConsumer.class);
         when(consumers.takeShortfall(any(), any())).thenReturn(CaptureConsumer.Shortfall.NONE);
         CaptureAddresses addresses = mock(CaptureAddresses.class);
         when(addresses.of(CLUSTER, subscription)).thenReturn(Set.of("ORDERS"));
 
         loss = new CaptureLoss(subscriptions, nodes, snapshots, jdbc, consumers, addresses);
+    }
+
+    @Test
+    void aStreamTruncatedPastTheStoredOffsetReportsTheOffsetsItSkipped() {
+        when(consumers.takeShortfall(any(), any())).thenReturn(new CaptureConsumer.Shortfall(0, null, 40));
+
+        loss.measure(CLUSTER);
+
+        assertThat(node.getDroppedEstimate()).isEqualTo(40);
+        assertThat(node.getCaptureState()).isEqualTo(CaptureState.DEGRADED);
+        assertThat(node.getCaptureDetail()).contains("About 40 messages");
+    }
+
+    @Test
+    void anIdThatIsNotANumberBecomesAStablePositiveOne() {
+        long first = CaptureConsumer.numericId("ID:host-1:1:1:1:7");
+
+        assertThat(first).isPositive().isEqualTo(CaptureConsumer.numericId("ID:host-1:1:1:1:7"));
+        assertThat(first).isNotEqualTo(CaptureConsumer.numericId("ID:host-1:1:1:1:8"));
+        assertThat(CaptureConsumer.numericId("42")).isEqualTo(42);
     }
 
     @Test

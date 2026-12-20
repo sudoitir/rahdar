@@ -3,6 +3,11 @@ package io.github.sudoitir.rahdar.feature.estate;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut.Outcome;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut.State;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut.Token;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
@@ -17,12 +22,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Semaphore;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -154,6 +155,16 @@ public class EstateScope {
         return new Scope(all, shown, firing);
     }
 
+    /** One cluster's digest and the firing counts the caller may read, for the per-cluster read. */
+    record One(Digest digest, Firing firing) {}
+
+    /** The digest of one cluster, whether or not the caller may see it: the caller checks that first. */
+    One one(UUID clusterId) {
+        RegisteredCluster cluster =
+                directory.cluster(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
+        return new One(digests.of(cluster), firing());
+    }
+
     /** The standing of each cluster, read now when it was not read within {@link EstateDigests#TTL}. */
     private List<Light> standings(List<RegisteredCluster> visible) {
         long now = System.nanoTime();
@@ -226,13 +237,17 @@ public class EstateScope {
         if (items.size() <= 1) {
             return items.stream().map(read).toList();
         }
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            Semaphore turns = new Semaphore(parallelism());
-            List<CompletableFuture<R>> futures = items.stream()
-                    .map(i -> CompletableFuture.supplyAsync(() -> turn(i, read, turns), pool))
-                    .toList();
-            return futures.stream().map(CompletableFuture::join).toList();
+        List<R> out = new ArrayList<>(items.size());
+        for (Outcome<T, R> outcome :
+                BoundedFanOut.run(items, parallelism(), null, new Token(), (item, _) -> read.apply(item))) {
+            if (outcome.state() == State.FAILED) {
+                throw outcome.failure() instanceof RuntimeException failure
+                        ? failure
+                        : new IllegalStateException(outcome.failure());
+            }
+            out.add(outcome.value());
         }
+        return out;
     }
 
     /** Half the database pool, so a request that is not the estate still finds a connection. */
@@ -240,16 +255,7 @@ public class EstateScope {
         return poolSize > 0 ? Math.max(2, poolSize / 2) : FALLBACK_PARALLELISM;
     }
 
-    private static <T, R> R turn(T item, Function<T, R> read, Semaphore turns) {
-        turns.acquireUninterruptibly();
-        try {
-            return read.apply(item);
-        } finally {
-            turns.release();
-        }
-    }
-
-    private Firing firing() {
+    Firing firing() {
         AlertService service = alerts.getIfAvailable();
         if (service == null) {
             return Firing.disabled();

@@ -58,7 +58,7 @@ function filterNodes(nodes: TreeNodeData[], query: string, info: Map<string, Nod
 }
 
 /**
- * A parsed JSON body as a collapsible tree. Selecting a node shows the path the SQL console takes for it,
+ * A parsed JSON body as a collapsible tree. Selecting a node shows the path Message search takes for it,
  * so a field seen here is one copy away from a query. Keys and values are text, never markup.
  */
 export function JsonTree({ value }: Readonly<{ value: unknown }>) {
@@ -128,12 +128,12 @@ function JsonNode({ payload, info }: Readonly<{ payload: RenderTreeNodePayload; 
   );
 }
 
-/** The selected field's SQL console path, or why the console cannot name it. */
+/** The selected field's Message search path, or why the console cannot name it. */
 function PathBar({ picked }: Readonly<{ picked: NodeInfo | undefined }>) {
   if (!picked) {
     return (
       <Text size="xs" c="dimmed">
-        Select a field to see its path for the SQL console.
+        Select a field to see its path for Message search.
       </Text>
     );
   }
@@ -141,7 +141,7 @@ function PathBar({ picked }: Readonly<{ picked: NodeInfo | undefined }>) {
   if (!path) {
     return (
       <Text size="xs" c="dimmed">
-        A key on this path contains a dot or a quote, which a SQL console path cannot name.
+        A key on this path contains a dot or a quote, which a Message search path cannot name.
       </Text>
     );
   }

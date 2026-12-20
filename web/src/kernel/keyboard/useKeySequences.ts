@@ -3,6 +3,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 
 import { FEATURE_IDS, type EstateNavContribution, type NavContribution } from '../feature.ts';
 import { KERNEL_ESTATE_NAV } from '../nav/estateNav.ts';
+import { clusterViewPath } from '../nav/viewPath.ts';
 import { useFeatures } from '../features.ts';
 import { featureStatus, supportedFeaturesLink, type ClusterFeatures } from '../shell/useClusterFeature.ts';
 import { notify } from '../../ui/notify.ts';
@@ -35,6 +36,9 @@ export function viewHotkeys(features: { id: string; nav?: NavContribution[] }[])
 /** The letter after `g` that opens the estate from any page (ADR-0235); no view or estate entry may take it. */
 export const ESTATE_KEY = 'e';
 
+/** The letter after `g` that opens Message search from any page, like {@link ESTATE_KEY}. */
+export const SEARCH_KEY = 'w';
+
 /**
  * The estate entries that have a `g` letter, live on estate pages only: the shell's own and the built-in
  * features'. A plugin's letter is ignored, as for a cluster's views.
@@ -63,6 +67,7 @@ function sequenceTarget(
   open: (to: string) => void,
 ): string | undefined {
   if (key === ESTATE_KEY) return '/';
+  if (key === SEARCH_KEY) return '/search';
   if (cluster) {
     const item = hotkeys.get(key);
     if (!item) return undefined;
@@ -76,7 +81,7 @@ function sequenceTarget(
       });
       return undefined;
     }
-    return `/clusters/${cluster}/${item.path}`;
+    return clusterViewPath(cluster, item.path);
   }
   const page = estateKeys.get(key);
   return page ? `/${page.path}` : undefined;
@@ -84,7 +89,7 @@ function sequenceTarget(
 
 /**
  * The single-key shortcuts (ADR-0109, ADR-0235), as one document listener mounted by the shell:
- * `g` then a view's letter goes to that view of the open cluster, `g e` to the estate from anywhere, `g` and an
+ * `g` then a view's letter goes to that view of the open cluster, `g e` to the estate from anywhere, `g w` to Message search from anywhere, `g` and an
  * estate entry's letter to that page on an estate page, `?` opens the list of shortcuts,
  * and `/` focuses the view's filter when it has one. All of them are off when the operator turned
  * single-key shortcuts off, and ignored while typing, with a modifier, and inside dialogs and menus.

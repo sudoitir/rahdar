@@ -12,7 +12,7 @@ description: "متغیرهای محیطی‌ای که Rahdar می‌خواند،
 |---|---|---|
 | `RAHDAR_DB_URL` | بله | `jdbc:postgresql://host:5432/rahdar` |
 | `RAHDAR_DB_USER` / `_DB_PASSWORD` | بله | - |
-| `RAHDAR_DB_POOL_SIZE` | خیر | تعداد اتصال‌هایی که هر replica باز نگه می‌دارد، به‌طور پیش‌فرض 16. مجموع اتصال‌های همه‌ی replicaها، به‌اضافه‌ی اتصال گوش‌دهنده‌ی هر کدام و pool افزونه‌ها، باید کمتر از `max_connections` سرور بماند. درخواستی که بیش از ۵ ثانیه منتظر اتصال بماند شکست می‌خورد و کوئری‌ای که از ۳۰ ثانیه بگذرد لغو می‌شود. فقط SQL console، خروجی‌گرفتن‌ها و نگهداری برای تراکنش خودشان این سقف را بالاتر می‌برند |
+| `RAHDAR_DB_POOL_SIZE` | خیر | تعداد اتصال‌هایی که هر replica باز نگه می‌دارد، به‌طور پیش‌فرض 16. مجموع اتصال‌های همه‌ی replicaها، به‌اضافه‌ی اتصال گوش‌دهنده‌ی هر کدام و pool افزونه‌ها، باید کمتر از `max_connections` سرور بماند. درخواستی که بیش از ۵ ثانیه منتظر اتصال بماند شکست می‌خورد و کوئری‌ای که از ۳۰ ثانیه بگذرد لغو می‌شود. فقط Message search، خروجی‌گرفتن‌ها و نگهداری برای تراکنش خودشان این سقف را بالاتر می‌برند |
 | `RAHDAR_SECRET_KEY` | با provider از نوع `env` | کلیدی که همه‌ی رازهای ذخیره‌شده را محافظت می‌کند. Base64 یک کلید **دقیقاً ۳۲ بایتی** باشد، وگرنه برنامه بالا نمی‌آید: `openssl rand -base64 32`. برای نگه‌داشتن چند نسخه‌ی کلید، [رازها و چرخش کلید](#secrets-and-key-rotation) را ببینید |
 | `RAHDAR_CAPTURE_BROKER_ROLE` | برای capture | نقشی که کاربر broker خودِ Rahdar دارد. صف‌های capture به همین نقش محدود می‌شوند و تا وقتی تنظیم نشود، ضبط پیام رد می‌شود. نقش اختصاصی بسازید و از `amq` پیش‌فرض استفاده نکنید |
 | `RAHDAR_CONFIG_ENCRYPT_KEY` | خیر | مقدارهای `{cipher}` ذخیره‌شده در `rahdar_config_property` را رمزگشایی می‌کند. این کلید باید با `RAHDAR_SECRET_KEY` **متفاوت** باشد و نباید یکی را برای دیگری دوباره به کار ببرید |
@@ -93,11 +93,33 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 `GET /api/v1/manifest` فهرست چیزهایی را که در این نصب روشن است برمی‌گرداند.
 
+## Message search {#message-search}
+
+حدهای Message search (`rahdar.sql.*`) از این propertyها می‌آیند که در لایهٔ استقرار یا به شکل `RAHDAR_SQL_<NAME>` تنظیم می‌شوند. معنی هر کدام و مقدار پیش‌فرضش در [ADR-0274](/reference/adr/0274-message-search-spans-the-estate) آمده است.
+
+| property | پیش‌فرض |
+|---|---|
+| `rahdar.sql.max-targets` | 50 |
+| `rahdar.sql.scan-cap` | 50000 |
+| `rahdar.sql.max-rows` | 2000 |
+| `rahdar.sql.timeout` | 30s |
+| `rahdar.sql.max-concurrent-queries` | 2 |
+| `rahdar.sql.clusters-at-once` | 4 |
+| `rahdar.sql.permits-per-cluster` | 3 |
+| `rahdar.sql.max-groups` | 1000 |
+| `rahdar.sql.histogram-buckets` | 120 |
+| `rahdar.sql.tail-max-rate` | 50 |
+| `rahdar.sql.tail-lifetime` | 30m |
+| `rahdar.sql.history-retention` | 30d |
+| `rahdar.sql.max-saved-per-user` | 200 |
+| `rahdar.sql.sample-cache-entries` | 2000 |
+| `rahdar.sql.sample-ttl` | 60s |
+
 ## دو لایه‌ی پیکربندی {#the-two-planes}
 
 پیکربندی عمداً دو بخش شده و مرز آن این است که چه کسی یک مقدار را عوض می‌کند و کِی.
 
-**لایه‌ی operator** (`rahdar_setting`) چیزهایی را نگه می‌دارد که اپراتور هنگام اجرای Rahdar تنظیم می‌کند: فاصله‌ی pollها، بازه‌های نگهداری، سقف عملیات دسته‌ای، سقف هزینه‌ی SQL Console. تغییرها همان لحظه اثر می‌کنند، audit می‌شوند و به راه‌اندازی مجدد نیاز ندارند. هر زمان‌بندی که از تنظیمات اپراتور می‌آید یک trigger است که هر بار مقدار را دوباره می‌خواند و یک annotation ثابت نیست؛ برای همین تغییر فاصله بی‌درنگ اثر می‌کند.
+**لایه‌ی operator** (`rahdar_setting`) چیزهایی را نگه می‌دارد که اپراتور هنگام اجرای Rahdar تنظیم می‌کند: فاصله‌ی pollها، بازه‌های نگهداری، سقف عملیات دسته‌ای، سقف هزینه‌ی Message search. تغییرها همان لحظه اثر می‌کنند، audit می‌شوند و به راه‌اندازی مجدد نیاز ندارند. هر زمان‌بندی که از تنظیمات اپراتور می‌آید یک trigger است که هر بار مقدار را دوباره می‌خواند و یک annotation ثابت نیست؛ برای همین تغییر فاصله بی‌درنگ اثر می‌کند.
 
 **لایه‌ی deploy** (property‌های bootstrap در Spring Cloud) چیزهایی را نگه می‌دارد که به استقرار تعلق دارند: datasource، کلیدها، issuer مربوط به OIDC. مقدارهای این لایه را می‌شود به‌صورت `{cipher}` ذخیره کرد و با `RAHDAR_CONFIG_ENCRYPT_KEY` رمزگشایی کرد.
 configuration server وجود ندارد.

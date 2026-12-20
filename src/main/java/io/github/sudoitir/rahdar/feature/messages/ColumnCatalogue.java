@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -112,21 +113,21 @@ public final class ColumnCatalogue {
                 Evaluation.SCAN,
                 null,
                 false,
-                "A log record's key as text. Only a partitioned log has one."),
+                "Kafka only: the record's key as text. NULL on a queue, a stream or the index."),
         PARTITION(
                 "partition",
                 Type.NUMBER,
                 Evaluation.SCAN,
                 null,
                 false,
-                "The partition a log record was read from. Only a partitioned log has one."),
+                "Kafka only: the partition the record was read from. NULL on a queue, a stream or the index."),
         OFFSET(
                 "offset",
                 Type.NUMBER,
                 Evaluation.SCAN,
                 null,
                 false,
-                "A log record's offset in its partition. Only a partitioned log has one."),
+                "Kafka and RabbitMQ streams: the record's offset in its log. NULL on a queue or the index."),
         OBSERVED_AT(
                 "observedAt",
                 Type.TIMESTAMP,
@@ -162,7 +163,42 @@ public final class ColumnCatalogue {
                 Evaluation.SCAN,
                 null,
                 true,
-                "A captured message's id on its source subscription. Null when the broker did not copy it.");
+                "A captured message's id on its source subscription. Null when the broker did not copy it."),
+        CLUSTER(
+                "cluster",
+                Type.STRING,
+                Evaluation.TARGET,
+                null,
+                false,
+                "The cluster the message is on. Compared with =, <>, IN and NOT IN; chosen before any broker is read."),
+        SYSTEM(
+                "system",
+                Type.STRING,
+                Evaluation.TARGET,
+                null,
+                false,
+                "The messaging system of the cluster: kafka, artemis, activemq or rabbitmq."),
+        TIMESTAMP_TYPE(
+                "timestamp_type",
+                Type.STRING,
+                Evaluation.SCAN,
+                null,
+                false,
+                "Kafka only: whether the record's time is create_time or log_append_time."),
+        EXCHANGE(
+                "exchange",
+                Type.STRING,
+                Evaluation.SCAN,
+                null,
+                false,
+                "RabbitMQ only: the exchange it was published to."),
+        ROUTING_KEY(
+                "routing_key",
+                Type.STRING,
+                Evaluation.SCAN,
+                null,
+                false,
+                "RabbitMQ only: the routing key it was published with.");
 
         private final String sqlName;
         private final Type type;
@@ -224,6 +260,17 @@ public final class ColumnCatalogue {
     /** Functions the dialect accepts. Anything else is rejected by name (D2). */
     public static final List<String> ALLOWED_FUNCTIONS = List.of("now", "lower", "upper");
 
+    /** Aggregates the dialect recognises in order to refuse them: only {@code COUNT(*)} is accepted, and only in SELECT. */
+    public static final List<String> AGGREGATE_FUNCTIONS = List.of("count", "sum", "avg", "min", "max");
+
+    /** The column that names a cluster, as the operator writes it. */
+    public static final String CLUSTER_COLUMN = "cluster";
+
+    /** A column the planner resolves over the cluster set; it never reaches a broker or the index as text. */
+    public static boolean isClusterLevel(Column column) {
+        return column == Column.CLUSTER || column == Column.SYSTEM;
+    }
+
     /** The prefix that addresses an application property: {@code props.tenant}. */
     public static final String PROPERTY_PREFIX = "props";
 
@@ -247,35 +294,47 @@ public final class ColumnCatalogue {
 
     /**
      * The closest catalogue column to an unknown name, when one is close enough to
-     * be worth offering. Edit distance over the lower-cased names, capped at a third
-     * of the length so an unrelated word does not produce a confident wrong guess.
+     * be worth offering: within two edits (a swap of neighbours counts as one) and
+     * never the whole word, so an unrelated word does not produce a confident wrong guess.
      */
     public static Optional<Column> suggest(String unknown) {
-        String probe = unknown.toLowerCase(Locale.ROOT);
-        int ceiling = Math.max(1, probe.length() / 3);
-        return Arrays.stream(Column.values())
-                .map(c -> Map.entry(c, distance(probe, c.sqlName().toLowerCase(Locale.ROOT))))
-                .filter(e -> e.getValue() <= ceiling)
-                .min(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey);
+        List<String> names = Arrays.stream(Column.values()).map(Column::sqlName).toList();
+        return nearest(unknown, names).stream().findFirst().flatMap(ColumnCatalogue::find);
     }
 
-    private static int distance(String a, String b) {
-        int[] prev = new int[b.length() + 1];
-        int[] cur = new int[b.length() + 1];
+    /** Near misses over names, nearest first, within a Damerau-Levenshtein distance of two (design 3.1). */
+    public static List<String> nearest(String unknown, Collection<String> candidates) {
+        String probe = unknown.toLowerCase(Locale.ROOT);
+        return candidates.stream()
+                .map(c -> Map.entry(c, damerau(probe, c.toLowerCase(Locale.ROOT))))
+                .filter(e -> e.getValue() <= 2 && e.getValue() < Math.max(1, probe.length()))
+                .sorted(Map.Entry.<String, Integer>comparingByValue().thenComparing(Map.Entry::getKey))
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    public static Optional<String> suggestFunction(String unknown) {
+        return nearest(unknown, ALLOWED_FUNCTIONS).stream().findFirst();
+    }
+
+    /** Optimal string alignment distance: insert, delete, substitute and swap two neighbours. */
+    static int damerau(String a, String b) {
+        int[][] d = new int[a.length() + 1][b.length() + 1];
+        for (int i = 0; i <= a.length(); i++) {
+            d[i][0] = i;
+        }
         for (int j = 0; j <= b.length(); j++) {
-            prev[j] = j;
+            d[0][j] = j;
         }
         for (int i = 1; i <= a.length(); i++) {
-            cur[0] = i;
             for (int j = 1; j <= b.length(); j++) {
                 int cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
-                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+                d[i][j] = Math.min(Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1), d[i - 1][j - 1] + cost);
+                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+                    d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+                }
             }
-            int[] swap = prev;
-            prev = cur;
-            cur = swap;
         }
-        return prev[b.length()];
+        return d[a.length()][b.length()];
     }
 }

@@ -47,7 +47,7 @@ RabbitMQ cluster is registered once, by the cluster name its nodes report.
 
 ## Topology
 
-**Observe → Topology** is the landing view. The cluster's nodes are one group; each tile states whether the node is
+**Observe → Topology** draws the cluster. Its nodes are one group; each tile states whether the node is
 running, and shows its memory, disk, file descriptors and uptime when the broker reports them. A figure the
 broker does not report says **Not reported**, never 0. A **memory or disk alarm** is the node's state, because it
 blocks every publisher in the cluster. A **network partition** is a broken link, in danger, between the two nodes
@@ -116,10 +116,11 @@ panel.
 
 ### Browsing messages
 
-Only a **stream** can be browsed, because only a stream is a log. It is read from one position, by offset,
+Only a **stream** can be browsed without taking its messages, because only a stream is a log. It is read from one position, by offset,
 starting at the first message or the end, and reading never removes a message. A **classic or quorum queue
 cannot be browsed**: RabbitMQ can only hand a queue's messages to a consumer, which would take them from the
 queue's other readers, so Rahdar does not do it. The page says so, with the reason, and Send and Purge stay.
+[Capture](/guide/message-search#capture-per-system) makes one searchable: Rahdar binds a stream to the same exchanges as the queue and reads the stream.
 
 ### Sending, and `not-routed`
 

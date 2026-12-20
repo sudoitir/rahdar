@@ -1,0 +1,22 @@
+/* The topics a new rule would match: about eight lines, then the box scrolls in place and takes focus, so a
+   keyboard can scroll it too. */
+.matches {
+  max-block-size: calc(8 * (var(--mantine-line-height) * var(--mantine-font-size-sm) + 2 * var(--mantine-spacing-xxs)));
+  padding-inline: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-xxs);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-control);
+  max-inline-size: 70ch;
+}
+
+.matches:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+/* One matched topic per line. */
+.match {
+  padding-block: var(--mantine-spacing-xxs);
+}

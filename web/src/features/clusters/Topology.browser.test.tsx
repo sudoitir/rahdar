@@ -30,6 +30,7 @@ import {
   edge,
   kafkaCluster,
 } from '../../test/topologyGraphs.ts';
+import { ARTEMIS_SYSTEM, KAFKA_SYSTEM, RABBITMQ_SYSTEM } from '../../test/wire.ts';
 import { keys, type ClusterDetail, type TopologyGraph } from './api.ts';
 import { TopologyView as Page } from './TopologyView.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
@@ -81,6 +82,13 @@ const SEEDS = {
 
 type Seed = keyof typeof SEEDS | 'loading' | 'error';
 
+/** The system the cluster's own read names, as the real one always does: the figures are headed with its name. */
+const SYSTEMS: Record<string, { id: string; name: string }> = {
+  artemis: ARTEMIS_SYSTEM,
+  kafka: KAFKA_SYSTEM,
+  rabbitmq: RABBITMQ_SYSTEM,
+};
+
 function seeded(seed: Seed): QueryClient {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } },
@@ -92,7 +100,14 @@ function seeded(seed: Seed): QueryClient {
     grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }],
   });
   // The page waits for the cluster's own read, which its header shares: every state but a missing cluster has it.
-  client.setQueryData(keys.detail('c1'), { id: 'c1', name: 'c1' } as ClusterDetail);
+  const graph = seed === 'loading' || seed === 'error' ? undefined : SEEDS[seed];
+  const system = SYSTEMS[graph?.system ?? 'artemis'] ?? ARTEMIS_SYSTEM;
+  client.setQueryData(keys.detail('c1'), {
+    id: 'c1',
+    name: 'c1',
+    system,
+    health: { level: 'OK', notes: [], splitBrain: 'NONE', replicationBehind: false, credentialRejections: [] },
+  } as unknown as ClusterDetail);
   if (seed === 'loading') return client;
   if (seed === 'error') {
     client
@@ -446,7 +461,8 @@ describe('Topology does not move, in a real browser', () => {
       ],
     };
     client.setQueryData(keys.topologyGraph('c1'), changed);
-    await screen.findByText('Partial read');
+    // The attention list names what the incomplete read could not cover.
+    await screen.findByText('3 brokers did not answer');
     await settled(client);
 
     const after = snapshot();

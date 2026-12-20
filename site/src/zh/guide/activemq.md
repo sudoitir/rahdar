@@ -22,7 +22,11 @@ description: "管理 ActiveMQ Classic broker 或共享存储的一对 broker：�
 
 目的地与持久订阅、浏览、发送、移动、复制和删除消息、死信、跨队列的批量操作以及消息转移，每项都有预览和审计记录。Classic 从队列头部浏览，最多到 `maxBrowsePageSize`：队列更长时，页面会说明这是一个窗口，指出该设置，总数仍然精确。
 
-Classic 做不到的功能不会显示，**Supported features** 会列出它们及原因：手动让消息过期、重置计数器、队列设置、tap、路由、request-reply、SQL Console、broker 配置和配置审查。
+Classic 做不到的功能不会显示，**Supported features** 会列出它们及原因：手动让消息过期、重置计数器、队列设置、tap、路由、request-reply、Message search、broker 配置和配置审查。
+
+## Message search 和 capture {#message-search-and-capture}
+
+Classic 的队列在 [Message search](/zh/guide/message-search) 中与整个 estate 一起搜索。Classic 用选择器过滤，看不到消息体，所以消息体条件是对 browse 所返回内容的扫描，每个队列最多 `maxBrowsePageSize` 条。Classic 上的 [capture](/zh/guide/message-capture) 需要 broker 把队列镜像到 topic：`useMirroredQueues="true"` 加上持有队列的策略条目。缺少镜像 topic 时 Rahdar 会拒绝，并显示要加入的 `activemq.xml`。
 
 ## 谁在服务 {#who-is-live}
 

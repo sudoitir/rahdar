@@ -42,6 +42,14 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 [![The Dashboard: a Needs attention table naming each cluster and its cause, tiles for clusters, nodes reachable, backlog marked as an estimate, messages in flight, consumers, dead letters and firing alerts, and the throughput and backlog charts below.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
 
+**Every cluster opens on its Overview: health, open items, key figures, recent activity and nodes.**
+
+[![The Overview of an Artemis cluster with one node down: the cluster's verdict and its open items as two markers, the alerts and setup-review findings that need attention, key figures read from 5 of 7 nodes and marked as floors, and the system's own figures.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)
+
+**The same layout on Kafka, RabbitMQ and ActiveMQ Classic, and what a system does not report says so.**
+
+[![The Overview of a healthy Kafka cluster in the same layout: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)
+
 **Throughput and backlog across every cluster, saying which clusters each covers.**
 
 [![The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)
@@ -62,9 +70,9 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 [![The re-drive preview of a Kafka dead-letter topic: how many records go back to which topic, how many stay because their origin is unknown, the partition rule, and a warning to acknowledge before the press-and-hold button.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dead-letters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dead-letters-light.webp)
 
-**One read-only SQL query across a cluster's subscriptions.**
+**One read-only query across Artemis, ActiveMQ Classic, Kafka and RabbitMQ, with each cluster's answer.**
 
-[![The SQL Console on an Artemis cluster: a query across the subscriptions under ORDERS.* whose predicate the brokers evaluate, each node's answer, and the rows found.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/sql-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/sql-light.webp)
+[![Message search across every cluster: a query over the shop.orders queues and topics of Artemis, ActiveMQ Classic, Kafka and RabbitMQ, each cluster's answer in the strip, a histogram of the matches over time, and the rows with their cluster.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)
 
 **Artemis topology, with HA roles polled from every node.**
 

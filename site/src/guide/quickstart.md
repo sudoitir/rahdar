@@ -167,5 +167,5 @@ are measurements rather than fiction.
 - [Configuration](/guide/configuration): every variable it reads, and what a reverse proxy needs
 - [Broker configuration](/guide/broker-configuration): declaring what an Artemis cluster
   should run, and closing the capability gaps a first launch reports
-- [SQL Console](/guide/sql-console): asking a question that spans queues
+- [Message search](/guide/message-search): asking a question that spans queues and clusters
 - [MCP server](/guide/mcp): the same capabilities for an assistant

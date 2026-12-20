@@ -41,6 +41,7 @@ export const server = setupServer(
         splitBrain: 'NONE',
         replicationBehind: false,
         notes: [],
+        credentialRejections: [],
       },
       system: { id: 'artemis', name: 'Artemis' },
       kinds: ARTEMIS_KINDS,
@@ -216,7 +217,7 @@ window.DOMMatrixReadOnly ??= DOMMatrixReadOnlyStub as unknown as typeof DOMMatri
 
 // jsdom's Range implements neither getClientRects nor getBoundingClientRect, and
 // CodeMirror measures its own text with a Range on first layout. Without these
-// the SQL Console editor throws inside a requestAnimationFrame callback, which
+// Message search editor throws inside a requestAnimationFrame callback, which
 // surfaces as an unhandled exception rather than a test failure.
 Range.prototype.getClientRects ??= () =>
   ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} }) as unknown as DOMRectList;

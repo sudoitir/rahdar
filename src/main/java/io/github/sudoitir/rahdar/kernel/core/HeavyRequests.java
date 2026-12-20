@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import javax.sql.DataSource;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Bounds for endpoints whose cost grows with the data they cover (ADR-0196): exports, previews, history
- * and graph reads, and the SQL console. Each request holds a permit for as long as it runs, runs against
+ * and graph reads, and Message search. Each request holds a permit for as long as it runs, runs against
  * a time bound and a row cap, and says which of the two it reached.
  *
  * <p>Permits are rows of the UNLOGGED {@code heavy_permit} table, so the limits hold whichever replica
@@ -32,6 +33,9 @@ public class HeavyRequests {
     static final Duration GRACE = Duration.ofSeconds(30);
 
     private static final String INSTALLATION = "*";
+
+    /** The endpoint column of a permit of a named resource, whose owner column holds the resource's key. */
+    private static final String KEYED = "keyed";
 
     private static final String CLAIM = """
             WITH free AS (
@@ -119,6 +123,34 @@ public class HeavyRequests {
             throw HeavyLimitException.installation(endpoint.name(), installationCap);
         }
         return new Run(endpoint, owner, slot, shared);
+    }
+
+    /**
+     * Takes one of {@code cap} permits of a named resource, such as one cluster's brokers, for every user and every
+     * replica together, or answers empty when they are all taken. Unlike {@link #open} it is not counted against a
+     * user or the installation: it bounds the load on the resource, not on Rahdar. It lapses with {@code lease} plus
+     * {@link #GRACE}, so a replica that died does not hold it for ever.
+     */
+    public Optional<Permit> tryKeyed(String key, int cap, Duration lease) {
+        Integer slot = claim(key, KEYED, Math.max(1, cap), lease.plus(GRACE));
+        return slot == null ? Optional.empty() : Optional.of(new Permit(key, slot));
+    }
+
+    /** A permit of a named resource. Closing releases it. */
+    public final class Permit implements AutoCloseable {
+
+        private final String key;
+        private final int slot;
+
+        private Permit(String key, int slot) {
+            this.key = key;
+            this.slot = slot;
+        }
+
+        @Override
+        public void close() {
+            release(key, KEYED, slot);
+        }
     }
 
     private Integer claim(String owner, String endpoint, int cap, Duration lease) {

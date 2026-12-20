@@ -82,7 +82,25 @@ class BrokerQueryExecutorTest {
 
     private SqlProperties props(long scanCap, int maxRows, Duration timeout) {
         return new SqlProperties(
-                50, scanCap, maxRows, Long.MAX_VALUE, timeout, 2, Duration.ofSeconds(5), Duration.ofSeconds(1));
+                50,
+                scanCap,
+                maxRows,
+                Long.MAX_VALUE,
+                timeout,
+                2,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(1),
+                4,
+                3,
+                1_000,
+                120,
+                50,
+                Duration.ofMinutes(30),
+                Duration.ofDays(30),
+                200,
+                2_000,
+                Duration.ofSeconds(60),
+                Duration.ofMinutes(15));
     }
 
     private QueryPlanner planner(SqlProperties properties) {
@@ -96,6 +114,7 @@ class BrokerQueryExecutorTest {
                 properties,
                 coverage,
                 mock(LogTargets.class),
+                mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

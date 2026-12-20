@@ -73,7 +73,7 @@ export function MetricChart({
         gridProps={gridProps()}
         tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}
         series={[{ name: 'value', label: title, color: 'var(--as-chart-1)' }]}
-        gridAxis="y"
+        gridAxis="x"
       />
     </ChartPanel>
   );

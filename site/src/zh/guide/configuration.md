@@ -12,7 +12,7 @@ description: "Rahdar 读取的环境变量及哪些必填，密钥提供方与�
 |---|---|---|
 | `RAHDAR_DB_URL` | 是 | `jdbc:postgresql://host:5432/rahdar` |
 | `RAHDAR_DB_USER` / `_DB_PASSWORD` | 是 | - |
-| `RAHDAR_DB_POOL_SIZE` | 否 | 每个副本保持打开的连接数，默认 16。所有副本的连接数之和，再加上各自的监听连接和插件的连接池，必须低于服务器的 `max_connections`。请求等待连接超过 5 秒会失败；查询运行超过 30 秒会被取消，SQL 控制台、导出和维护任务例外，它们会为自己的事务放宽这一限制 |
+| `RAHDAR_DB_POOL_SIZE` | 否 | 每个副本保持打开的连接数，默认 16。所有副本的连接数之和，再加上各自的监听连接和插件的连接池，必须低于服务器的 `max_connections`。请求等待连接超过 5 秒会失败；查询运行超过 30 秒会被取消，Message search、导出和维护任务例外，它们会为自己的事务放宽这一限制 |
 | `RAHDAR_SECRET_KEY` | 使用 `env` 提供方时必填 | 保护所有已存储密钥的主密钥。必须是**恰好 32 字节**的 Base64，否则应用无法启动：`openssl rand -base64 32`。要同时保存多个版本，参见[密钥与密钥轮换](#secrets-and-key-rotation) |
 | `RAHDAR_CAPTURE_BROKER_ROLE` | 使用消息捕获时必填 | Rahdar 自身的 Broker 用户所持有的 Broker 角色。捕获队列只对该角色开放，未设置时拒绝消息捕获。请使用专用角色，不要用默认的 `amq` |
 | `RAHDAR_CONFIG_ENCRYPT_KEY` | 否 | 用来解密存放在 `rahdar_config_property` 中的 `{cipher}` 值。它必须是与 `RAHDAR_SECRET_KEY` **不同**的密钥，不要复用 |
@@ -90,11 +90,33 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 `GET /api/v1/manifest` 会列出当前安装启用了哪些功能。
 
+## Message search {#message-search}
+
+Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层设置，或写成 `RAHDAR_SQL_<NAME>`。每项的含义和默认值见 [ADR-0274](/reference/adr/0274-message-search-spans-the-estate)。
+
+| 属性 | 默认值 |
+|---|---|
+| `rahdar.sql.max-targets` | 50 |
+| `rahdar.sql.scan-cap` | 50000 |
+| `rahdar.sql.max-rows` | 2000 |
+| `rahdar.sql.timeout` | 30s |
+| `rahdar.sql.max-concurrent-queries` | 2 |
+| `rahdar.sql.clusters-at-once` | 4 |
+| `rahdar.sql.permits-per-cluster` | 3 |
+| `rahdar.sql.max-groups` | 1000 |
+| `rahdar.sql.histogram-buckets` | 120 |
+| `rahdar.sql.tail-max-rate` | 50 |
+| `rahdar.sql.tail-lifetime` | 30m |
+| `rahdar.sql.history-retention` | 30d |
+| `rahdar.sql.max-saved-per-user` | 200 |
+| `rahdar.sql.sample-cache-entries` | 2000 |
+| `rahdar.sql.sample-ttl` | 60s |
+
 ## 两个配置平面 {#the-two-planes}
 
 配置被有意分成两部分，区别在于谁在什么时候修改一个值。
 
-**运维平面**（`rahdar_setting`）保存运维人员在 Rahdar 运行期间调整的内容：轮询频率、保留窗口、批量操作的上限、SQL 控制台的成本上限。修改立即生效，有审计记录，不需要重启。所有可通过设置调整的调度都是会重新读取设置的触发器，而不是固定的注解，所以频率的改动马上就会生效。
+**运维平面**（`rahdar_setting`）保存运维人员在 Rahdar 运行期间调整的内容：轮询频率、保留窗口、批量操作的上限、Message search 的成本上限。修改立即生效，有审计记录，不需要重启。所有可通过设置调整的调度都是会重新读取设置的触发器，而不是固定的注解，所以频率的改动马上就会生效。
 
 **部署平面**（Spring Cloud bootstrap 属性）保存属于部署本身的内容：数据源、密钥、OIDC 颁发者。这里的值可以存成 `{cipher}`，用 `RAHDAR_CONFIG_ENCRYPT_KEY` 解密。没有配置服务器。
 

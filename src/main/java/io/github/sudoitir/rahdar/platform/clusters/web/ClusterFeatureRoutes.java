@@ -51,7 +51,7 @@ final class ClusterFeatureRoutes {
             writes("/kafka/topics/*/partitions/*:reassign*", KAFKA_REASSIGNMENT),
             writes("/kafka/reassignments:*", KAFKA_REASSIGNMENT),
             writes("/rr/expectations/**", REQUEST_REPLY),
-            writes("/sql/**", SQL));
+            writes("/sql/index/**", SQL_INDEX));
 
     private static Route writes(String path, String feature) {
         return new Route(WRITES, PathPatternParser.defaultInstance.parse(PREFIX + path), feature);

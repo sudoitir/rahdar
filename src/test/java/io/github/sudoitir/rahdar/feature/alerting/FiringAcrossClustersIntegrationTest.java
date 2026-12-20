@@ -121,7 +121,11 @@ class FiringAcrossClustersIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void anAdministratorSeesEveryClustersAndTheInstallationsNewestFirst() {
+        // An administrator sees every cluster's firings, including any other test class left in the shared database,
+        // so the order is checked over this test's own rules.
+        Set<UUID> mine = Set.of(euState.getId(), euThreshold.getId(), usState.getId(), installationRule.getId());
         assertThat(alertService.firingAcrossClusters(null))
+                .filteredOn(view -> mine.contains(view.ruleId()))
                 .extracting(AlertFiringView::subjectKey)
                 .containsExactly("audit", "b", "q", "a");
     }

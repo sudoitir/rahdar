@@ -55,7 +55,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- The broker SDK and its Artemis driver (ADR-0203). Never a SNAPSHOT on main: CI refuses one. -->
-        <openbroker.version>0.21.0</openbroker.version>
+        <openbroker.version>0.22.0</openbroker.version>
         <!-- The RabbitMQ driver needs amqp-client 5.37; Spring Boot's dependency management would pin an older one. -->
         <rabbit-amqp-client.version>5.37.0</rabbit-amqp-client.version>
         <!-- The ActiveMQ Classic driver is built on activemq-client 6.4.0; Spring Boot's dependency management would pin 6.3.3. -->
@@ -865,6 +865,23 @@
                                     <resources>
                                         <resource>
                                             <directory>web/dist</directory>
+                                            <excludes>
+                                                <exclude>**/*.map</exclude>
+                                            </excludes>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                            <!-- Source maps stay outside static/: the server reads them to map a reported stack and never serves one (ADR-0271). -->
+                            <execution>
+                                <id>copy-sourcemaps</id>
+                                <phase>prepare-package</phase>
+                                <goals><goal>copy-resources</goal></goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/console-sourcemaps</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>web/sourcemaps</directory>
                                         </resource>
                                     </resources>
                                 </configuration>

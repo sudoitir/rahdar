@@ -71,6 +71,73 @@ class MessagePredicateTest {
     }
 
     @Test
+    void theLogColumnsAreNullOnAMessageThatIsNotALogRecord() {
+        var key = col(Column.KEY);
+        var partition = col(Column.PARTITION);
+        var offset = col(Column.OFFSET);
+
+        assertThat(matches(eq(key, new Literal.Str("ORD-1")), message("x"))).isFalse();
+        assertThat(matches(new Predicate.Not(eq(key, new Literal.Str("ORD-1"))), message("x")))
+                .isFalse();
+        assertThat(matches(new Predicate.IsNull(key, false), message("x"))).isTrue();
+        assertThat(matches(new Predicate.IsNull(key, true), message("x"))).isFalse();
+        assertThat(matches(new Predicate.IsNull(partition, false), message("x")))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(offset, false), message("x"))).isTrue();
+    }
+
+    @Test
+    void aLogRecordReadBySearchHasKeyPartitionAndOffset() {
+        var fields = new MessagePredicate.LogFields("ORD-1", 2, 17L);
+        BrowsedMessage record = message("x");
+
+        assertThat(matchesLog(eq(col(Column.KEY), new Literal.Str("ORD-1")), record, fields))
+                .isTrue();
+        assertThat(matchesLog(eq(col(Column.KEY), new Literal.Str("ORD-2")), record, fields))
+                .isFalse();
+        assertThat(matchesLog(eq(col(Column.PARTITION), new Literal.Num(2, true)), record, fields))
+                .isTrue();
+        assertThat(matchesLog(eq(col(Column.OFFSET), new Literal.Num(17, true)), record, fields))
+                .isTrue();
+        assertThat(matchesLog(new Predicate.IsNull(col(Column.KEY), false), record, fields))
+                .isFalse();
+    }
+
+    @Test
+    void theLogFieldsAreNotProperties() {
+        var fields = new MessagePredicate.LogFields("ORD-1", 2, 17L);
+        var property = new Term.PropertyTerm("record_key");
+
+        assertThat(matchesLog(new Predicate.IsNull(property, false), message("x"), fields))
+                .isTrue();
+        assertThat(matchesLog(new Predicate.Like(property, "ORD%", null, false, false), message("x"), fields))
+                .isFalse();
+    }
+
+    @Test
+    void aQueueMessagesOwnPropertyNamedLikeALogColumnIsNotTheColumn() {
+        BrowsedMessage queued = message("x")
+                .withLongProperty("partition", 3)
+                .withLongProperty("record_offset", 9)
+                .withStringProperty("record_key", "k");
+
+        assertThat(matches(new Predicate.IsNull(col(Column.PARTITION), false), queued))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(col(Column.OFFSET), false), queued))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(col(Column.KEY), false), queued))
+                .isTrue();
+        assertThat(predicate
+                        .compileLog(new Predicate.IsNull(col(Column.PARTITION), false), CONTEXT)
+                        .test(queued, null))
+                .isTrue();
+    }
+
+    private boolean matchesLog(Predicate p, BrowsedMessage m, MessagePredicate.LogFields fields) {
+        return predicate.compileLog(p, CONTEXT).test(m, fields);
+    }
+
+    @Test
     void aNullPredicateSelectsEverything() {
         assertThat(predicate.compile(null, CONTEXT).test(message("x"))).isTrue();
     }
@@ -372,6 +439,77 @@ class MessagePredicateTest {
         assertThat(predicate.matches(eq(col(Column.KEY), new Literal.Str("a")), message("x"), keyless))
                 .isFalse();
         assertThat(predicate.matches(new Predicate.IsNull(col(Column.KEY), false), message("x"), keyless))
+                .isTrue();
+    }
+
+    private static Predicate absent() {
+        return eq(new Term.PropertyTerm("missing"), new Literal.Str("x"));
+    }
+
+    @Test
+    void notOfAnUnknownComparisonIsStillUnknownSoTheRowIsNotSelected() {
+        assertThat(predicate.evaluate(absent(), message("x"), CONTEXT)).isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.matches(new Predicate.Not(absent()), message("x"), CONTEXT))
+                .isFalse();
+        assertThat(predicate.matches(
+                        new Predicate.Not(new Predicate.Or(List.of(absent(), absent()))), message("x"), CONTEXT))
+                .isFalse();
+    }
+
+    @Test
+    void unknownLosesToTheKnownThroughAndAndOr() {
+        Predicate yes = eq(new Term.PropertyTerm("tenant"), new Literal.Str("Acme"));
+        Predicate no = eq(new Term.PropertyTerm("tenant"), new Literal.Str("Other"));
+
+        assertThat(predicate.evaluate(new Predicate.And(List.of(no, absent())), message("x"), CONTEXT))
+                .isEqualTo(Truth.FALSE);
+        assertThat(predicate.evaluate(new Predicate.Or(List.of(yes, absent())), message("x"), CONTEXT))
+                .isEqualTo(Truth.TRUE);
+        assertThat(predicate.evaluate(new Predicate.Or(List.of(no, absent())), message("x"), CONTEXT))
+                .isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.matches(
+                        new Predicate.Not(new Predicate.And(List.of(no, absent()))), message("x"), CONTEXT))
+                .isTrue();
+    }
+
+    @Test
+    void anInThatCouldNotCompareAValueIsUnknownUnlessItHits() {
+        var in = new Predicate.In(
+                new Term.PropertyTerm("tenant"), List.of(new Literal.Num(1, true), new Literal.Str("Nope")), false);
+        var hit = new Predicate.In(
+                new Term.PropertyTerm("tenant"), List.of(new Literal.Num(1, true), new Literal.Str("Acme")), false);
+
+        assertThat(predicate.evaluate(in, message("x"), CONTEXT)).isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.evaluate(hit, message("x"), CONTEXT)).isEqualTo(Truth.TRUE);
+        assertThat(predicate.evaluate(new Predicate.In(hit.term(), hit.values(), true), message("x"), CONTEXT))
+                .isEqualTo(Truth.FALSE);
+    }
+
+    @Test
+    void betweenWithAnUncomparableBoundIsUnknown() {
+        var between =
+                new Predicate.Between(col(Column.PRIORITY), new Literal.Num(1, true), new Literal.Bool(true), false);
+
+        assertThat(predicate.evaluate(between, message("x"), CONTEXT)).isEqualTo(Truth.UNKNOWN);
+        assertThat(predicate.matches(
+                        new Predicate.Between(
+                                col(Column.PRIORITY), new Literal.Num(1, true), new Literal.Num(9, true), true),
+                        message("x"),
+                        CONTEXT))
+                .isFalse();
+    }
+
+    @Test
+    void clusterAndSystemAreReadFromTheContextAndAbsentWithoutOne() {
+        EvalContext inCluster = new EvalContext("o", "o", "n", NOW, null, null, "alpha", "kafka");
+
+        assertThat(predicate.matches(eq(col(Column.CLUSTER), new Literal.Str("alpha")), message("x"), inCluster))
+                .isTrue();
+        assertThat(predicate.matches(eq(col(Column.SYSTEM), new Literal.Str("artemis")), message("x"), inCluster))
+                .isFalse();
+        assertThat(predicate.matches(eq(col(Column.CLUSTER), new Literal.Str("alpha")), message("x"), CONTEXT))
+                .isFalse();
+        assertThat(predicate.matches(new Predicate.IsNull(col(Column.EXCHANGE), false), message("x"), CONTEXT))
                 .isTrue();
     }
 }

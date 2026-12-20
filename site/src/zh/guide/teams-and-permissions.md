@@ -39,7 +39,7 @@ Rahdar 内置 **Administrator**、**Operator** 和 **Viewer** 三个角色，以
 - 每个 subscription 和 destination 都显示拥有它的团队。
 - 对于看得到但无权执行的操作，按钮显示为禁用，并说明缺少哪项权限以及该找谁申请。目标选择器只列出成员有权发送的 destination；创建 subscription 时，会显示成员可以使用的名称范围。
 - 移动或转移消息，要求对两端都有权限。
-- 实时更新、审计记录、指标、告警、SQL 控制台、捕获、API token 和 MCP 工具，都遵循同样的规则。
+- 实时更新、审计记录、指标、告警、Message search、捕获、API token 和 MCP 工具，都遵循同样的规则。
 
 ## 查看访问权限的来源 {#explaining-access}
 

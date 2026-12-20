@@ -30,6 +30,12 @@ class StoreCoverageTest extends PostgresIntegrationTest {
     private static final Map<String, String> BOUNDED_BY_DESIGN = Map.ofEntries(
             Map.entry("app_user", "configuration: one row per user"),
             Map.entry(
+                    "dead_letter_rule", "configuration: at most 50 custom rules and one row per built-in per cluster"),
+            Map.entry("dead_letter_exclusion", "configuration: one row per topic an operator excluded"),
+            Map.entry(
+                    "dead_letter_probe",
+                    "cache: one row per rule-matched topic, pruned to the topics still matched on every probe pass"),
+            Map.entry(
                     "cluster_feature_ledger",
                     "current state: one row per cluster, rewritten in place by its owner's assessment and removed with its cluster"),
             Map.entry(
@@ -117,6 +123,12 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("rr_expectation", "configuration"),
             Map.entry("message_capture_node", "current state: one row per capturing node"),
             Map.entry("message_index_subscription", "configuration"),
+            Map.entry(
+                    "sql_query_history",
+                    "bounded in time: its own daily pass drops whole partitions older than rahdar.sql.history-retention, and it goes with its user"),
+            Map.entry(
+                    "sql_saved_query",
+                    "configuration: capped at rahdar.sql.max-saved-per-user a person, and removed with its owner"),
             Map.entry("artemis_config_declaration", "configuration"),
             Map.entry("artemis_config_node_state", "current state: one row per node"),
             Map.entry("artemis_config_owned_item", "current state: what Rahdar created on the brokers"),

@@ -217,7 +217,7 @@ governed like properties, so a masked value stays masked.
 
 ### Filtering a topic
 
-The filter field is headed **Filter (SQL WHERE)**. It takes the condition of the [SQL console](/guide/sql-console)'s
+The filter field is headed **Filter (SQL WHERE)**. It takes the condition of the [Message search](/guide/message-search)
 dialect, with these columns: `key`, `partition`, `offset`, `body` (and `body->>'path'` into a JSON value),
 `timestamp`, `size`, `messageId` and `props.<header>`, for example `partition = 2 AND key LIKE 'eu-%'`. Kafka
 cannot select records where they are kept, so Rahdar reads them in turn from each partition and keeps the ones that

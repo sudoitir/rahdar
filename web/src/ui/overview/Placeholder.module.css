@@ -1,0 +1,61 @@
+/* The one loading form of an overview page: bars where the lines will be, at their final size. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+}
+
+.root[data-kind='rows'] .line {
+  block-size: var(--as-row-h);
+  border-block-end: var(--as-border-w) solid var(--as-border);
+}
+
+.root[data-kind='rows'] .line:last-child {
+  border-block-end: 0;
+}
+
+.root[data-kind='lines'] .line {
+  block-size: calc(var(--mantine-font-size-md) * var(--mantine-line-height));
+}
+
+.root[data-kind='lines'] {
+  gap: var(--mantine-spacing-xs);
+}
+
+.bar {
+  display: block;
+  inline-size: 60%;
+  block-size: 0.5em;
+  border-radius: var(--mantine-radius-xs);
+  background: var(--as-skeleton);
+  animation: pulse calc(var(--as-duration-slow) * 5) ease-in-out infinite alternate;
+}
+
+/* Lines of different lengths, so the placeholder reads as text and not as a progress bar. */
+.bar[data-index='1'] {
+  inline-size: 45%;
+}
+
+.bar[data-index='2'] {
+  inline-size: 70%;
+}
+
+.bar[data-index='3'] {
+  inline-size: 35%;
+}
+
+/* The figures' and the tables' pulse, so every placeholder breathes alike. */
+@keyframes pulse {
+  from {
+    opacity: 0.5;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

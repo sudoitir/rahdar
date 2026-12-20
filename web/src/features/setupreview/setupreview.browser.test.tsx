@@ -42,7 +42,7 @@ function card(width: number) {
     <Frame width={width}>
       <QueryClientProvider client={new QueryClient()}>
         <ActionHostProvider>
-          <FindingCard finding={finding} clusterId="c1" canAccept onAccept={() => {}} />
+          <FindingCard finding={finding} clusterId="c1" canAccept onAccept={() => {}} open onToggle={() => {}} />
         </ActionHostProvider>
       </QueryClientProvider>
     </Frame>

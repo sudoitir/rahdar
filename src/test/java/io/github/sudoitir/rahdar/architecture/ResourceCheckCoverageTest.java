@@ -90,6 +90,10 @@ class ResourceCheckCoverageTest {
      */
     private static final Map<String, String> EXEMPT = Map.ofEntries(
             Map.entry(
+                    "feature.sql.SqlGovernance.governContent",
+                    "governs one sampled value; FieldSampler samples only clusters where QueryScopeResolver found"
+                            + " message:read on the whole FROM pattern"),
+            Map.entry(
                     "feature.messages.MessageService.actionRequest",
                     "writes a request body from names for the MCP tool; execute checks the queues it names"),
             Map.entry(
@@ -134,6 +138,14 @@ class ResourceCheckCoverageTest {
                     "broker primitive behind QueueSettings; SubscriptionConfigurationReader checks before it calls it"),
             Map.entry(
                     "system.artemis.ArtemisTaps",
+                    "broker primitive behind MessageTaps; the capture and plugin messaging services check before they"
+                            + " call it"),
+            Map.entry(
+                    "system.activemq.ActiveMqTaps",
+                    "broker primitive behind MessageTaps; the capture and plugin messaging services check before they"
+                            + " call it"),
+            Map.entry(
+                    "system.rabbitmq.RabbitMqTaps",
                     "broker primitive behind MessageTaps; the capture and plugin messaging services check before they"
                             + " call it"),
             Map.entry(

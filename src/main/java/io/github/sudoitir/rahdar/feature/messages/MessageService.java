@@ -1121,9 +1121,12 @@ public class MessageService {
         SendNames.validate(req.headers(), req.properties());
         requireDecodableBody(req);
         ResolvedQueue resolved = resolve(clusterId, queueName, nodeId);
+        // A queue with no address of its own (ActiveMQ Classic's) is sent to directly: there is no address to route by.
+        ResourceRef sendTarget = resolved.address() == null
+                ? ResourceRef.subscription(queueName)
+                : ResourceRef.destination(resolved.address());
         try {
-            clusterAccess.requireResource(
-                    clusterId, ResourceRef.destination(resolved.address()), MessagePermissions.MESSAGE_SEND);
+            clusterAccess.requireResource(clusterId, sendTarget, MessagePermissions.MESSAGE_SEND);
         } catch (NotFoundException _) {
             throw new NotFoundException("queue", queueName);
         }
@@ -1146,7 +1149,7 @@ public class MessageService {
             messages.sendTo(
                     clusterId,
                     resolved.node().getId(),
-                    ResourceRef.destination(resolved.address()),
+                    sendTarget,
                     SentMessages.of(req.kind(), req.durable(), req.body(), req.headers(), req.properties()));
             audit.succeed(event, 1);
             publishQueuesAfterCommit(clusterId, queueName);

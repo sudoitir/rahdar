@@ -1,5 +1,6 @@
 node_modules/
 dist/
+sourcemaps/
 .vite/
 *.local
 node_modules/.tmp/

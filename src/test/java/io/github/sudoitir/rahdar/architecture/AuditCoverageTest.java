@@ -46,6 +46,9 @@ class AuditCoverageTest {
                     "caches the latest configuration review; accepting or revoking a risk is what SetupReviewService audits"),
             Map.entry("feature.flow.FlowStore", "caches sampled client activity while a flow view is open"),
             Map.entry(
+                    "feature.messages.DeadLetterProbes",
+                    "caches what the header probe read from rule-matched dead-letter topics; no operator acts"),
+            Map.entry(
                     "feature.alerting.OutboundNoticeService",
                     "queues a plugin's notice in its caller's transaction; the operation that sends it is what is"
                             + " audited"),
@@ -56,6 +59,14 @@ class AuditCoverageTest {
                     "feature.sql.MessageIndexRemasker",
                     "re-masks stored messages under a policy whose rule change was already audited"),
             Map.entry("feature.sql.CaptureLoss", "measures capture loss for the index view"),
+            Map.entry(
+                    "feature.sql.internal.persistence.MessageIndexSubscriptionRepository",
+                    "capture configuration bookkeeping; MessageIndexService audits the create, update and delete calls"
+                            + " that use it"),
+            Map.entry(
+                    "feature.sql.internal.persistence.MessageCaptureNodeRepository",
+                    "per-node capture state that the reconciler records after each pass; the captures it follows are"
+                            + " audited by MessageIndexService"),
             Map.entry(
                     "feature.plugins.internal.persistence.RegistrationRepository",
                     "registration bookkeeping; PluginMessagingService audits the register and unregister calls that use"

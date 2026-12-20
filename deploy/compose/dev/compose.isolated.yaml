@@ -37,6 +37,28 @@ services:
   rabbitmq:
     ports: !reset []
 
+  # ActiveMQ Classic for message search (ADR-0274): queue mirroring on, so every queue has a VirtualTopic.Mirror topic a
+  # tap can subscribe to, and the policy entry that keeps its holding queues from blocking a producer (activemq/activemq.xml).
+  # Jolokia is on at /api/jolokia (admin / admin). Not published: the seed and Rahdar reach it on the compose network
+  # (tcp://activemq:61616 and http://activemq:8161/api/jolokia).
+  activemq:
+    image: apache/activemq:6.4.0
+    hostname: activemq
+    environment:
+      ACTIVEMQ_OPTS_MEMORY: "-Xms64M -Xmx512M"
+    volumes:
+      - ./activemq/activemq.xml:/opt/apache-activemq/conf/activemq.xml:ro
+      - ./activemq/users.properties:/opt/apache-activemq/conf/users.properties:ro
+      - ./activemq/groups.properties:/opt/apache-activemq/conf/groups.properties:ro
+      - ./activemq/jolokia-access.xml:/opt/apache-activemq/conf/jolokia-access.xml:ro
+      - ./activemq/jetty-security.xml:/opt/apache-activemq/conf/jetty/jetty-security.xml:ro
+    healthcheck:
+      # The console answers 401 to an anonymous Jolokia request once it is up, so a connection that opens is enough.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8161 && exec 3<>/dev/tcp/localhost/61616"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
   artemis-primary:
     ports: !override
       - "127.0.0.1::8161"

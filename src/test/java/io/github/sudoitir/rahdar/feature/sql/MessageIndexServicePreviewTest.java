@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
@@ -94,6 +96,7 @@ class MessageIndexServicePreviewTest {
                 properties,
                 instance,
                 lifecycle(),
+                mock(ClusterKinds.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
 
@@ -205,6 +208,7 @@ class MessageIndexServicePreviewTest {
                 properties,
                 mock(RahdarInstance.class),
                 lifecycle(),
+                mock(ClusterKinds.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
         service.delete(CLUSTER, id);
@@ -260,6 +264,10 @@ class MessageIndexServicePreviewTest {
         MessageTaps taps = mock(MessageTaps.class);
         when(taps.settingsSnippet(any()))
                 .thenReturn("<address-setting><max-size-bytes>1</max-size-bytes></address-setting>");
+        when(taps.previewObjects(any(), any(), anyLong()))
+                .thenAnswer(call -> List.of("divert " + call.getArgument(0, String.class) + " (non-exclusive)"));
+        when(taps.previewSharedObjects(any()))
+                .thenAnswer(call -> List.of("address-setting " + call.getArgument(0, String.class)));
         SystemExtensions extensions = mock(SystemExtensions.class);
         when(extensions.require(any(), eq(MessageTaps.class))).thenReturn(taps);
         return extensions;

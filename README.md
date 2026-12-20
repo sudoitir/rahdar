@@ -77,12 +77,14 @@ first login are in the [configuration guide](https://rahdar.dev/guide/configurat
 
 | | |
 |---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="The Overview of an Artemis cluster with one node down: the cluster's verdict and its open items as two markers, the alerts and setup-review findings that need attention, key figures read from 5 of 7 nodes and marked as floors, and the system's own figures."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="The Overview of a healthy Kafka cluster in the same layout: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers."></picture> |
+| Every cluster opens on its Overview: health, open items, key figures, recent activity and nodes. | The same layout on Kafka, RabbitMQ and ActiveMQ Classic, and what a system does not report says so. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="Clusters by system: an Artemis cluster that needs attention shown in full with its cause, nodes, backlog, messages in flight, consumers, dead letters and alerts, the healthy Kafka and RabbitMQ clusters compact, and below them the top backlogs and the stalled subscriptions with their causes."></picture> |
 | Throughput and backlog across every cluster, saying which clusters each covers. | Clusters by system, the ones that need attention first, then the top backlogs and stalled subscriptions. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="The reset-offsets preview: each partition's current and new offset and the records skipped, with a press-and-hold button that names the partition count."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="The transactions page with a hanging transaction flagged, and its abort preview naming the partitions it unblocks and that the producer is fenced."></picture> |
 | An offset reset is previewed per partition before it is held to confirm. | A hanging transaction, found and aborted with its reach stated first. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="The re-drive preview of a Kafka dead-letter topic: how many records go back to which topic, how many stay because their origin is unknown, the partition rule, and a warning to acknowledge before the press-and-hold button."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/sql-dark.webp"><img src="docs/img/readme/sql-light.webp" alt="The SQL Console on an Artemis cluster: a query across the subscriptions under ORDERS.* whose predicate the brokers evaluate, each node's answer, and the rows found."></picture> |
-| Dead letters re-driven to the topics they came from, previewed first. | One read-only SQL query across a cluster's subscriptions. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="The re-drive preview of a Kafka dead-letter topic: how many records go back to which topic, how many stay because their origin is unknown, the partition rule, and a warning to acknowledge before the press-and-hold button."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/message-search-dark.webp"><img src="docs/img/readme/message-search-light.webp" alt="Message search across every cluster: a query over the shop.orders queues and topics of Artemis, ActiveMQ Classic, Kafka and RabbitMQ, each cluster's answer in the strip, a histogram of the matches over time, and the rows with their cluster."></picture> |
+| Dead letters re-driven to the topics they came from, previewed first. | One read-only query across Artemis, ActiveMQ Classic, Kafka and RabbitMQ, with each cluster's answer. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a dashed box names another broker by host and port."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="The Artemis topology: three live and backup pairs with their replication state, one backup unreachable with the reason, and a detail panel for one node."></picture> |
 | RabbitMQ topology: nodes with their load, alarms, shovels and federation links. | Artemis topology, with HA roles polled from every node. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="The Flow page of an Artemis cluster: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="A Kafka topic's messages browsed from offset 5: each record's partition, offset, time, key, size, headers and body, under a SQL WHERE filter."></picture> |
@@ -102,6 +104,30 @@ disabled, with the reason.
 | Apache ActiveMQ® Artemis | 2.33.0 and later | [Guide](https://rahdar.dev/guide/) |
 
 Details and what happens outside those ranges: [supported broker versions](https://rahdar.dev/guide/supported-versions).
+
+### Across every cluster
+
+- **[Message search](https://rahdar.dev/guide/message-search)**: a broker cannot tell you *where order 4471
+  went*. Its only server-side filter is a JMS selector, or none at all: headers only, never the body, one queue
+  on one node at a time. Rahdar can, across every cluster you may read. Open it from **Message search** in the
+  estate's menu, or with `g` then `w`:
+
+  ```sql
+  SELECT * FROM *
+  WHERE body->>'orderId' = '4471'
+  LIMIT 50
+  ```
+
+  `FROM *` reads every queue and topic of Kafka, RabbitMQ, ActiveMQ Classic and Artemis, and a name with a
+  wildcard (`"orders.*"`) is matched by each system with its own wildcard rules. The dialect is read-only
+  `SELECT`, checked against a fixed column catalogue, so a query cannot change anything, and a cluster column
+  says where each row came from. **The cost line under the editor tells you what the query will cost before it
+  runs**: on Artemis and ActiveMQ Classic a header predicate becomes a selector and costs nothing, while a body
+  predicate scans. A query over the cost ceiling is refused with its estimate rather than quietly truncated.
+  Every cluster reports its own outcome (complete, partial, failed, or not searched with the reason), and a failed
+  one can be retried alone. Queries can be saved, and what you ran is kept in your history. Add a live tail, or
+  turn on [complete capture](https://rahdar.dev/guide/message-capture) for a queue on Artemis, ActiveMQ Classic
+  or RabbitMQ: a broker-bounded copy that Rahdar drains, so a message consumed between two polls can still be found.
 
 ### Apache Kafka
 
@@ -152,25 +178,6 @@ Details and what happens outside those ranges: [supported broker versions](https
   bridges and cluster hops into queues, and who consumes them, at what rate. Faults
   such as a backlog with no consumer are stated in words, and clients are sampled
   only while someone is watching.
-- **[SQL Console](https://rahdar.dev/guide/sql-console)** —
-  Artemis cannot tell you *where order 4471 went*. Its only server-side filter is a
-  JMS selector: headers only, never the body, one queue on one node at a time.
-  Rahdar can:
-
-  ```sql
-  SELECT * FROM "ORDER.*"
-  WHERE body->>'orderId' = '4471'
-  LIMIT 50
-  ```
-
-  The dialect is read-only `SELECT`, checked against a fixed column catalogue, so a
-  query cannot change anything. Header predicates become a JMS selector and cost
-  nothing; body predicates scan, and **the cost line under the editor tells you which before the
-  query runs**. A query over the cost ceiling is refused with its estimate rather
-  than quietly truncated. Add a live tail, or turn on
-  [complete capture](https://rahdar.dev/guide/message-capture)
-  for a queue: a broker-bounded copy that Rahdar drains, so a message consumed
-  between two polls can still be found.
 - **Cross-node resources** — queues, addresses, consumers, sessions, connections
   and producers in one virtualised table, each row attributed to its node and kept
   current over SSE.

@@ -52,7 +52,7 @@ Rahdar 不使用 JMX。管理走基于 HTTP 的 Jolokia：读取是批量的，�
 
 下面这些是 Artemis 的功能，或带有 Artemis 相关的部分。[支持的版本与功能](/zh/guide/supported-versions#features-by-system)中的矩阵把它们与每个系统逐一对照。
 
-- **[SQL Console](/zh/guide/sql-console)** 及其可选的消息索引，只从 Artemis 队列采集。
+- **[Message search](/zh/guide/message-search)** 及其可选的消息索引，只从 Artemis 队列采集。
 - **[消息捕获](/zh/guide/message-capture)**，写入 Rahdar 自有、容量环形受限的队列。
 - **[消息转移](/zh/guide/message-transfer)**，在队列之间以及集群之间转移。
 - **[Broker 配置](/zh/guide/broker-configuration)**：声明集群应运行的 address 设置、security 设置、divert、address 和队列，先在 canary 节点上应用，并查看每个节点的配置漂移。

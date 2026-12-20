@@ -151,7 +151,8 @@ public class BrokerMessages {
                         browsed,
                         m.body().isTombstone(),
                         key == null ? null : key.text(),
-                        key == null ? null : key.encoding());
+                        key == null ? null : key.encoding(),
+                        systemColumns(m));
             });
             Long next = kept.truncated()
                     ? Long.valueOf(
@@ -159,6 +160,43 @@ public class BrokerMessages {
                     : afterLast(result);
             return new LogPage(kept.items(), next, kept.truncated());
         });
+    }
+
+    /** The stream's retained offsets no longer reach the one asked for: it was truncated past it. */
+    public static final class OffsetGone extends RuntimeException {
+        OffsetGone(Throwable cause) {
+            super("The stream no longer holds the offset asked for.", cause);
+        }
+    }
+
+    /**
+     * The messages of a log from {@code at}, as the SDK returns them, for a drain that keeps its own place.
+     *
+     * @throws OffsetGone when the log was truncated past an offset asked for
+     */
+    public List<Message> browseStream(UUID clusterId, ResourceId log, Position at, int size) {
+        return translated(() -> {
+            ClusterConnection c = gateway.cluster(clusterId);
+            try {
+                return c.messages()
+                        .browse(log, Scope.whole(), new BrowseRequest(at, size, Optional.empty(), MAX_BODY_BYTES))
+                        .messages();
+            } catch (BrokerException e) {
+                if (e.status() == Status.OUT_OF_RANGE) {
+                    throw new OffsetGone(e);
+                }
+                throw e;
+            }
+        });
+    }
+
+    /** What a system says about a message that no header carries: the columns only that system has. */
+    private static Map<String, String> systemColumns(Message m) {
+        Map<String, String> ext = new LinkedHashMap<>();
+        m.extension("kafka").raw("timestamp_type").ifPresent(v -> ext.put("timestamp_type", String.valueOf(v)));
+        m.extension("rabbitmq").raw("exchange").ifPresent(v -> ext.put("exchange", String.valueOf(v)));
+        m.extension("rabbitmq").raw("routing_key").ifPresent(v -> ext.put("routing_key", String.valueOf(v)));
+        return ext;
     }
 
     /**

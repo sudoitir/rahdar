@@ -3,17 +3,17 @@ import { Button, Chip, Group, Switch, Text } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
-import { absoluteLabel, elapsedLabel, useServerNow } from '../../kernel/time/time.ts';
+import { clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
+import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
+import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
 import { Section } from '../../ui/Section.tsx';
-import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { useRunSetupReview, useSetupReview, type SetupFindingView, type SetupReviewView as Review } from './api.ts';
 import { AcceptRiskDialog } from './AcceptRiskDialog.tsx';
@@ -27,7 +27,6 @@ import {
   SEVERITY_MEANING,
   SEVERITY_WORDS,
   plural,
-  severityTone,
 } from './words.ts';
 
 const RUN: ActionVerb = { verb: 'Run', past: 'Ran', progressive: 'Running' };
@@ -79,32 +78,36 @@ function UnreviewedNodes({ review: v, unreviewed }: Readonly<{ review: Review; u
   );
 }
 
-function openSummary(v: Review): string {
-  if (v.open.critical + v.open.warning + v.open.info === 0) return 'No open findings.';
-  return `Open: ${plural(v.open.critical, 'critical')}, ${plural(v.open.warning, 'warning')}, ${v.open.info} info.`;
+/** The verdict of the review in words: the open findings by severity, never a claim the cluster is sound. */
+function verdictWords(v: Review): string {
+  const parts = [
+    v.open.critical > 0 ? `${v.open.critical} critical` : null,
+    v.open.warning > 0 ? plural(v.open.warning, 'warning') : null,
+    v.open.info > 0 ? `${v.open.info} info` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length === 0 ? 'No open findings' : `${parts.join(', ')} open`;
 }
 
 /** What the review covered and when, so "nothing found" is read against how much was looked at. */
-function Coverage({ review: v, now }: Readonly<{ review: Review; now: number }>) {
-  const items: DescriptionItem[] = [
-    {
-      term: 'Reviewed',
-      value: `${elapsedLabel(now - Date.parse(v.reviewedAt ?? ''))} ago`,
-      hint: absoluteLabel(v.reviewedAt),
-    },
-    { term: 'Nodes read', value: `${v.nodesReviewed} of ${plural(v.nodesTotal, 'node')}` },
-    { term: 'Rules checked', value: String(v.rulesInCatalogue) },
-    {
-      term: 'Findings',
-      value: openSummary(v),
-      hint: v.accepted > 0 ? `${plural(v.accepted, 'finding')} accepted as a known risk.` : undefined,
-    },
-  ];
+function ReviewSummary({ review: v }: Readonly<{ review: Review }>) {
+  const tone = v.open.critical > 0 ? 'danger' : v.open.warning > 0 ? 'warning' : 'neutral';
+  const notes = [
+    v.notice,
+    v.clusterEvaluated ? null : 'Cluster-wide rules were not evaluated, because a live node did not answer.',
+    v.accepted > 0 ? `${plural(v.accepted, 'finding')} accepted as a known risk.` : null,
+  ].filter((note): note is string => Boolean(note));
   return (
-    <>
-      <DescriptionList label="Review coverage" columns={2} items={items} />
-      {v.notice ? <Text size="sm">{v.notice}</Text> : null}
-    </>
+    <HealthSummary
+      title="Review"
+      verdict={verdictWords(v)}
+      tone={tone}
+      facts={[
+        `reviewed ${clockLabel(v.reviewedAt)}`,
+        `${v.nodesReviewed} of ${plural(v.nodesTotal, 'node')} read`,
+        `${v.rulesInCatalogue} rules checked`,
+      ]}
+      notes={notes}
+    />
   );
 }
 
@@ -125,10 +128,11 @@ export function SetupReviewView() {
   useDisplayZone();
   const review = useSetupReview(clusterId);
   const run = useRunSetupReview(clusterId);
-  const now = useServerNow(15_000);
   const { can, loading: grantsLoading } = useCan();
   const canAccept = grantsLoading || can('alert:write', clusterId);
   const [accepting, setAccepting] = useState<SetupFindingView | null>(null);
+  // The rows the operator opened or closed, by finding; a row nobody touched follows its default.
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
 
   const setSearch = (next: Partial<SetupReviewSearch>) =>
     navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
@@ -202,21 +206,29 @@ export function SetupReviewView() {
   const byCategory = CATEGORY_ORDER.map((c) => ({ category: c, items: open.filter((f) => f.category === c) })).filter(
     (g) => g.items.length > 0,
   );
-  const card = (f: SetupFindingView) => (
-    <FindingCard
-      key={`${f.code}|${f.subject}`}
-      finding={f}
-      clusterId={clusterId}
-      canAccept={canAccept}
-      onAccept={() => setAccepting(f)}
-    />
-  );
+  // The one finding of a review opens by itself when it is critical: there is nothing else to choose from.
+  const onlyCritical = open.length === 1 && acceptedList.length === 0 && open[0].severity === 'CRITICAL';
+  const card = (f: SetupFindingView) => {
+    const key = `${f.code}|${f.subject}`;
+    const open = toggled.get(key) ?? onlyCritical;
+    return (
+      <FindingCard
+        key={key}
+        finding={f}
+        clusterId={clusterId}
+        canAccept={canAccept}
+        onAccept={() => setAccepting(f)}
+        open={open}
+        onToggle={() => setToggled((was) => new Map(was).set(key, !open))}
+      />
+    );
+  };
 
   return (
     <Page>
       {header}
 
-      <Coverage review={v} now={now} />
+      <ReviewSummary review={v} />
 
       {unreviewed.length > 0 ? <UnreviewedNodes review={v} unreviewed={unreviewed} /> : null}
 
@@ -250,13 +262,6 @@ export function SetupReviewView() {
           </>
         }
       />
-      <ul className={classes.legend} aria-label="What each severity means">
-        {SEVERITY_FILTERS.map((s) => (
-          <li key={s}>
-            <StatusBadge tone={severityTone(s)}>{SEVERITY_WORDS[s]}</StatusBadge> {SEVERITY_MEANING[s]}
-          </li>
-        ))}
-      </ul>
       {canAccept ? null : (
         <Text size="sm">
           Accepting a risk silences its alert, so it needs the alert:write permission on this cluster.
@@ -276,14 +281,25 @@ export function SetupReviewView() {
               key={group.category}
               title={`${CATEGORY_LABELS[group.category] ?? group.category} (${group.items.length})`}
             >
-              {group.items.map(card)}
+              <div className={classes.findings}>{group.items.map(card)}</div>
             </Section>
           ))}
           {acceptedList.length > 0 ? (
-            <Section title={`Accepted as known risks (${acceptedList.length})`}>{acceptedList.map(card)}</Section>
+            <Section title={`Accepted as known risks (${acceptedList.length})`}>
+              <div className={classes.findings}>{acceptedList.map(card)}</div>
+            </Section>
           ) : null}
         </>
       )}
+
+      <dl className={classes.legend} aria-label="What each severity means">
+        {SEVERITY_FILTERS.map((s) => (
+          <div key={s}>
+            <dt>{SEVERITY_WORDS[s]}</dt>
+            <dd>{SEVERITY_MEANING[s]}</dd>
+          </div>
+        ))}
+      </dl>
 
       {v.notAssessed.length > 0 ? (
         <details>

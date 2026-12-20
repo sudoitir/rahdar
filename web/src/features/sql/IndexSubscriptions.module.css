@@ -7,3 +7,28 @@
 .form {
   max-inline-size: 32.5rem;
 }
+
+/* A configuration is read whole: long lines wrap instead of running off the block. */
+.config {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The three lines of what a subscription does: a short list, never a paragraph. */
+.summary {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* A name stays whole: it wraps as a unit, never mid-name. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.open {
+  transform: rotate(180deg);
+}

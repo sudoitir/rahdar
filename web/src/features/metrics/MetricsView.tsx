@@ -16,10 +16,11 @@ import { ThroughputChart } from './ThroughputChart.tsx';
 import { ConsumersChart } from './ConsumersChart.tsx';
 import { MetricsTable, type WindowMetric } from './MetricsTable.tsx';
 import { NodeSplitCharts } from './NodeSplitPanels.tsx';
-import { StatRow, type Figure } from './StatRow.tsx';
+import { currentFigures, type CurrentValue } from './currentValues.tsx';
 import { earliest, formatCount, formatExact, formatRate, latest } from '../../kernel/metrics/axis.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { FigureBand } from '../../ui/overview/FigureBand.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -72,17 +73,22 @@ function SubscriptionScope({ split }: Readonly<{ split: boolean }>) {
 dayjs.extend(duration);
 
 /** A bucket width as the console writes durations ("5m"), from the ISO-8601 step the server sends ("PT5M"). */
-function bucketLabel(step: string): string {
-  return elapsedLabel(dayjs.duration(step).asMilliseconds());
+/** A step in words, or null when the step is not an ISO-8601 duration the note can state. */
+function bucketLabel(step: string): string | null {
+  const ms = dayjs.duration(step).asMilliseconds();
+  return Number.isFinite(ms) && ms > 0 ? elapsedLabel(ms) : null;
 }
 
 function windowNote(pending: boolean, data: { truncated?: boolean; step?: string } | undefined): string {
   if (pending) return 'Reading the window…';
+  const bucket = data?.step ? bucketLabel(data.step) : null;
   if (data?.truncated) {
     // One line at desktop widths, so the toolbar keeps its height and the charts below do not move.
-    return `Window adjusted to ${bucketLabel(data.step ?? '')} buckets, the finest this cluster's retention allows.`;
+    return bucket
+      ? `Window adjusted to ${bucket} buckets, the finest this cluster's retention allows.`
+      : "Window adjusted to the finest buckets this cluster's retention allows.";
   }
-  return data?.step ? `Each point is a ${bucketLabel(data.step)} bucket.` : '';
+  return bucket ? `Each point is a ${bucket} bucket.` : '';
 }
 
 /** A table cell in the unit of its column: depth as a count, consumers exactly, the rest as rates. */
@@ -168,10 +174,10 @@ export function MetricsView() {
   const empty = (s: MetricSeries | undefined) => !error && !isPending && !s?.points?.length;
   const scope = subject ? `subscription ${subject}` : 'this cluster';
 
-  const figures: Figure[] = [
-    { label: 'Depth', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
-    { label: 'Added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
-    { label: 'Acked', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
+  const figures: CurrentValue[] = [
+    { label: 'Messages waiting', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
+    { label: 'Messages added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
+    { label: 'Messages acknowledged', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
     {
       label: 'Consumers',
       unit: 'connected',
@@ -219,7 +225,7 @@ export function MetricsView() {
         }
       />
 
-      <StatRow figures={figures} loading={isPending} />
+      <FigureBand label="Current values" figures={currentFigures(figures)} loading={isPending} />
 
       <ChartPanel
         title="Depth"
@@ -263,11 +269,11 @@ export function MetricsView() {
         </Section>
       ) : null}
 
-      <WindowTable pending={isPending} failed={error !== null} metrics={windowMetrics} />
-
       {panels.map(({ id, Component }) => (
         <Component key={id} clusterId={clusterId} />
       ))}
+
+      <WindowTable pending={isPending} failed={error !== null} metrics={windowMetrics} />
     </Page>
   );
 }

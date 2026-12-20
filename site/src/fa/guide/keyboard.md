@@ -22,6 +22,7 @@ description: "بدون ماوس بین صفحه‌ها جابه‌جا شوید�
 
 | حرف | صفحه | حرف | صفحه |
 |---|---|---|---|
+| g | Overview | | |
 | t | Topology | a | Destinations |
 | f | Flow | c | Consumers |
 | h | Consumer health | n | Connections |
@@ -31,7 +32,7 @@ description: "بدون ماوس بین صفحه‌ها جابه‌جا شوید�
 | q | Subscriptions | v | Events |
 | d | Dead letters | b | Bulk runs |
 | x | Transfers | u | Audit |
-| s | SQL Console | i | Channels |
+| w | Message search | i | Channels |
 
 در صفحه‌ای که بیرون از کلاستر است (سطح estate)، حرف‌های **g** صفحه‌های estate را باز می‌کنند:
 
@@ -59,7 +60,7 @@ description: "بدون ماوس بین صفحه‌ها جابه‌جا شوید�
 
 منوی عمل‌های ردیف همان منویی است که با کلیک راست و دکمهٔ **Actions** ردیف باز می‌شود. گزینه‌ها در چهار گروه Open، Copy، Operate و Destroy آمده‌اند. گزینه‌ای که نمی‌توانید از آن استفاده کنید در منو می‌ماند و دلیلش کنارش نوشته می‌شود. آن را انتخاب کنید تا Rahdar توضیح بدهد چرا غیرفعال است و چه `broker.xml`ای آن را فعال می‌کند. گزینهٔ مخرب همان پیش‌نمایش همیشگی و یک تأیید با نگه‌داشتن را باز می‌کند: روی دکمه Space یا Enter را نگه دارید تا پر شود.
 
-## SQL console {#sql-console}
+## Message search {#message-search}
 
 | کلیدها | کجا | کار |
 |---|---|---|

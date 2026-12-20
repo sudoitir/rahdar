@@ -49,6 +49,17 @@
   overflow-wrap: anywhere;
 }
 
+/* At most two lines with an ellipsis, for a tile that must hold its height; the whole text is still in the DOM, and
+   the value names it as its description. */
+.reason[data-clamp] {
+  display: -webkit-box;
+  max-inline-size: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .skeleton {
   align-self: center;
   inline-size: 6ch;

@@ -1241,9 +1241,35 @@ export const KAFKA_ROUTES: RouteSpec[] = [
 // ── Dead letters, copying records and re-driving them (46-kafka-dead-letters-transfer-bulk-tail) ─────────────────────
 
 /** The one dead-letter topic of a stack with none, as the API answers once a broker declares one, and an operator maps one. */
+// Six of the seven rules in RULES are on; together they list the three rule-matched rows of DEAD_LETTERS.
+const NAMING = { topicNamesListed: true, topicNamesFailure: null, enabledRules: 6, excluded: 1 };
+
+/** A row a naming rule matched, as the API answers it: by name until a sampled record's headers named an origin. */
+const matchedRow = (name: string, over: Record<string, unknown> = {}) => ({
+  id: `kafka.topic/${name}`,
+  kind: 'kafka.topic',
+  kindLabel: { singular: 'Topic', plural: 'Topics' },
+  name,
+  purpose: 'dead-letter',
+  subscriptions: [],
+  source: 'convention',
+  evidence: 'name',
+  rule: '{origin}.dlq',
+  origins: [],
+  nameOrigin: null,
+  depth: 4,
+  redrivenThrough: [],
+  mappingId: null,
+  ...over,
+});
+
 const DEAD_LETTERS = {
   settingsAvailable: true,
+  naming: NAMING,
   destinations: [
+    matchedRow('orders.dlq', { nameOrigin: 'kafka.topic/orders' }),
+    matchedRow('payments-dlt', { evidence: 'headers', rule: '{origin}-dlt', origins: ['kafka.topic/payments'] }),
+    matchedRow('lonely_dlq', { rule: '{origin}_dlq' }),
     {
       id: 'kafka.topic/orders.dlt',
       kind: 'kafka.topic',
@@ -1273,8 +1299,142 @@ const DEAD_LETTERS = {
   ],
 };
 
-/** A name-based suggestion, listed only as a suggestion until an operator maps it. */
-const SUGGESTIONS = [{ deadLetter: 'kafka.topic/audit-log.dlt', origins: ['kafka.topic/audit-log'], pattern: '*.dlt' }];
+const page1 = (data: unknown[]) => ({ data, page: 1, pageSize: 500, count: data.length, hasNext: false });
+
+const RULES = page1([
+  { id: 'builtin:origin.dlq', pattern: '{origin}.dlq', builtin: true, enabled: true, convention: 'Common', matches: 1 },
+  { id: 'builtin:origin-dlq', pattern: '{origin}-dlq', builtin: true, enabled: true, convention: 'Common', matches: 0 },
+  { id: 'builtin:origin_dlq', pattern: '{origin}_dlq', builtin: true, enabled: true, convention: 'Common', matches: 1 },
+  {
+    id: 'builtin:origin.dlt',
+    pattern: '{origin}.dlt',
+    builtin: true,
+    enabled: false,
+    convention: 'Spring Kafka',
+    matches: 0,
+  },
+  {
+    id: 'builtin:origin-dlt',
+    pattern: '{origin}-dlt',
+    builtin: true,
+    enabled: true,
+    convention: 'Spring Kafka',
+    matches: 1,
+  },
+  {
+    id: 'builtin:error.origin.group',
+    pattern: 'error.{origin}.{group}',
+    builtin: true,
+    enabled: true,
+    convention: 'Spring Cloud Stream',
+    matches: null,
+  },
+  {
+    id: '00000000-0000-0000-0000-0000000000e1',
+    pattern: '{origin}.failed',
+    builtin: false,
+    enabled: true,
+    matches: 0,
+    createdBy: 'sweep',
+    createdAt: '2026-12-05T10:00:00Z',
+  },
+]);
+
+const EXCLUSIONS = page1([
+  {
+    topic: 'kafka.topic/audit-failures',
+    name: 'audit-failures',
+    createdBy: 'sweep',
+    createdAt: '2026-12-05T10:00:00Z',
+  },
+]);
+
+const PREVIEW = {
+  total: 22,
+  matches: [
+    { topic: 'kafka.topic/orders.failed', name: 'orders.failed', origin: 'kafka.topic/orders', listedAs: null },
+    {
+      topic: 'kafka.topic/payments.failed',
+      name: 'payments.failed',
+      origin: 'kafka.topic/payments',
+      listedAs: 'convention',
+    },
+    { topic: 'kafka.topic/audit.failed', name: 'audit.failed', origin: null, listedAs: 'excluded' },
+    // The server sends the first 20 matches by name and the total; these fill the page out to 20.
+    ...Array.from({ length: 17 }, (_, i) => {
+      const name = `service-${String(i + 1).padStart(2, '0')}`;
+      return {
+        topic: `kafka.topic/${name}.failed`,
+        name: `${name}.failed`,
+        origin: `kafka.topic/${name}`,
+        listedAs: null,
+      };
+    }),
+  ],
+};
+
+/** No rule matches anything: what an empty page's rules say, so the page and its rules tell the same story. */
+const RULES_MATCHING_NOTHING = page1(
+  (RULES.data as Record<string, unknown>[]).map((r) => ({ ...r, matches: r.matches === null ? null : 0 })),
+);
+
+/** Opens a closed section of the dead-letter page by its heading's button. */
+async function openSection(page: Page, name: string) {
+  const toggle = page.getByRole('heading', { level: 2, name }).getByRole('button');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.waitForTimeout(400);
+}
+
+/**
+ * Answers the dead-letter view and what hangs off it (the rules and the exclusions), then opens the page again so it
+ * is read. `view` is what the API answers for the topics; `excluded` the topics an operator hid.
+ */
+async function stubDeadLetters(
+  page: Page,
+  view: unknown = DEAD_LETTERS,
+  { rules = RULES, excluded = EXCLUSIONS }: { rules?: unknown; excluded?: unknown } = {},
+) {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && /\/dead-letters\/rules$/.test(url.pathname),
+    (route) => (route.request().method() === 'GET' ? route.fulfill({ json: rules }) : route.fallback()),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && /\/dead-letters\/exclusions$/.test(url.pathname),
+    (route) => (route.request().method() === 'GET' ? route.fulfill({ json: excluded }) : route.fallback()),
+  );
+  await stubGet(page, /\/dead-letters$/, view);
+}
+
+/** Opens the dead-letter page at `source`, which the address keeps. */
+async function showSource(page: Page, source: string) {
+  const url = new URL(page.url());
+  url.searchParams.set('source', source);
+  await page.goto(url.toString());
+  await settle(page);
+}
+
+/** Signs in as someone who may read messages and nothing more, so every manage control is shown disabled. */
+async function asViewer(page: Page) {
+  await page.route(
+    (url) => url.pathname === '/api/v1/auth/me',
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      const me = (await response.json()) as Record<string, unknown>;
+      return route.fulfill({
+        response,
+        json: { ...me, grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['message:read'] }] },
+      });
+    },
+  );
+}
+
+/** Types a pattern into the add-a-rule form and waits for its preview to be drawn. */
+async function typeRule(page: Page, pattern: string) {
+  await openSection(page, 'Naming rules');
+  await page.getByRole('form', { name: 'Add a naming rule' }).getByLabel('Pattern').fill(pattern);
+  await page.waitForTimeout(700);
+}
 
 const FINDINGS = {
   warn: {
@@ -1355,7 +1515,7 @@ async function redriveWith(page: Page, run: Record<string, unknown>) {
   await dialogOf(page).waitFor();
   await press(page, 'Preview');
   await dialogOf(page)
-    .getByText(/The source topic is unchanged/)
+    .getByText(/is unchanged; nothing is removed/)
     .waitFor();
   await page.waitForTimeout(300);
 }
@@ -1406,7 +1566,7 @@ const KAFKA_COPY_SCENES: Scene[] = [
       await chooseCopyTarget(page);
       await press(page, 'Preview');
       await dialogOf(page)
-        .getByText(/The source topic is unchanged/)
+        .getByText(/is unchanged; nothing is removed/)
         .waitFor();
       await page.waitForTimeout(300);
     },
@@ -1437,7 +1597,7 @@ const KAFKA_COPY_SCENES: Scene[] = [
       await chooseCopyTarget(page);
       await press(page, 'Preview');
       await dialogOf(page)
-        .getByText(/The source topic is unchanged/)
+        .getByText(/is unchanged; nothing is removed/)
         .waitFor();
       await holdConfirm(page, 'Copy 1,200 records');
     },
@@ -1449,36 +1609,169 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
     area: 'kafka-copy',
     id: 'dead-letters',
     path: kafka('dead-letters'),
-    data: [{ path: kafka('dead-letters'), empty: { destinations: [], settingsAvailable: true } }],
+    data: [
+      { path: kafka('dead-letters'), empty: { destinations: [], settingsAvailable: true, naming: NAMING } },
+      { path: kafka('dead-letters/rules'), empty: page1([]) },
+      { path: kafka('dead-letters/exclusions'), empty: page1([]) },
+    ],
     forbidden: true,
     scenes: [
-      { id: 'topics-stub', act: (page) => stubGet(page, /\/dead-letters$/, DEAD_LETTERS) },
+      { id: 'topics-stub', act: (page) => stubDeadLetters(page) },
       {
-        id: 'suggestion-stub',
+        id: 'source-rule-stub',
         act: async (page) => {
-          await stubGet(page, /\/dead-letters\/mappings\/suggestions$/, SUGGESTIONS);
+          await stubDeadLetters(page);
+          await showSource(page, 'rule');
+        },
+      },
+      {
+        id: 'source-filtered-empty-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await showSource(page, 'operator');
+        },
+      },
+      {
+        id: 'empty-stub',
+        act: (page) =>
+          stubDeadLetters(
+            page,
+            { destinations: [], settingsAvailable: true, naming: { ...NAMING, excluded: 0 } },
+            { rules: RULES_MATCHING_NOTHING },
+          ),
+      },
+      {
+        id: 'unavailable-stub',
+        act: (page) =>
+          stubDeadLetters(page, {
+            destinations: [],
+            settingsAvailable: false,
+            naming: { ...NAMING, topicNamesListed: false, excluded: 0 },
+          }),
+      },
+      {
+        id: 'names-not-listed-stub',
+        act: (page) =>
+          stubDeadLetters(
+            page,
+            {
+              ...DEAD_LETTERS,
+              destinations: DEAD_LETTERS.destinations.filter((d) => d.source !== 'convention'),
+              naming: { ...NAMING, topicNamesListed: false, topicNamesFailure: 'the broker did not answer' },
+            },
+            { rules: page1((RULES.data as Record<string, unknown>[]).map((r) => ({ ...r, matches: null }))) },
+          ),
+      },
+      {
+        id: 'excluded-open-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await press(page, 'Excluded topics (1)');
+          await page.getByRole('table', { name: 'Excluded topics' }).waitFor();
+          await page.waitForTimeout(400);
+        },
+      },
+      {
+        id: 'excluded-error-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await stubCall(page, 'GET', /\/dead-letters\/exclusions$/, 500, { title: 'Server error', status: 500 });
+          await press(page, 'Excluded topics (1)');
+          await page.getByRole('button', { name: 'Retry' }).waitFor();
+        },
+      },
+      {
+        id: 'exclude-review-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await page.getByRole('button', { name: /^Actions for dead-letter topic lonely_dlq/ }).click();
+          await page.getByRole('menuitem', { name: /^Exclude from dead letters/ }).click();
+          await dialogOf(page).waitFor();
+        },
+      },
+      {
+        id: 'rules-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await openSection(page, 'Naming rules');
+        },
+      },
+      {
+        id: 'rule-switch-off-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await openSection(page, 'Naming rules');
+          await page.getByRole('switch', { name: 'Use rule {origin}-dlt' }).click({ force: true });
+          await dialogOf(page).waitFor();
+        },
+      },
+      {
+        id: 'add-open-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await openSection(page, 'Add a dead-letter topic');
+        },
+      },
+      {
+        id: 'rule-preview-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await stubGet(page, /\/dead-letters\/rules\/preview$/, PREVIEW);
+          await typeRule(page, '{origin}.failed');
+          await page.getByText('Matches 22 topics. The first 20, by name:').waitFor();
+        },
+      },
+      {
+        id: 'rule-preview-empty-stub',
+        act: async (page) => {
+          await stubDeadLetters(page);
+          await stubGet(page, /\/dead-letters\/rules\/preview$/, { total: 0, matches: [] });
+          await typeRule(page, '{origin}.nothing');
+          await page.getByText('No topic on this cluster matches it yet.').waitFor();
+        },
+      },
+      {
+        id: 'rule-invalid-pattern',
+        act: async (page) => {
+          await openSection(page, 'Naming rules');
+          await page.getByRole('form', { name: 'Add a naming rule' }).getByLabel('Pattern').fill('orders.failed');
+          await page.keyboard.press('Tab');
+          await page.waitForTimeout(300);
+        },
+      },
+      {
+        id: 'viewer-stub',
+        act: async (page) => {
+          await asViewer(page);
+          await stubDeadLetters(page);
+          await openSection(page, 'Add a dead-letter topic');
+          await openSection(page, 'Naming rules');
         },
       },
       {
         id: 'map-form-invalid',
         act: async (page) => {
-          await press(page, 'Map dead-letter topic');
+          await openSection(page, 'Add a dead-letter topic');
+          await press(page, 'Add dead-letter topic');
           await page.waitForTimeout(500);
-          await page.getByRole('heading', { name: 'Map a dead-letter topic' }).click();
+          // The invalid picker takes focus and opens its list, which can cover the form near the bottom of the window.
+          await page.keyboard.press('Escape');
           await page.waitForTimeout(200);
         },
       },
       {
         id: 'map-form-own-origin',
         act: async (page) => {
-          const form = page.getByRole('form', { name: 'Map a dead-letter topic' });
+          await openSection(page, 'Add a dead-letter topic');
+          const form = page.getByRole('form', { name: 'Add a dead-letter topic' });
           await form.getByLabel(/Dead-letter topic/).click();
           await page.getByRole('option', { name: 'orders', exact: true }).click();
           await form.getByLabel(/Origin topics/).click();
           await page.getByRole('option', { name: 'orders', exact: true }).click();
-          await press(page, 'Map dead-letter topic');
+          await press(page, 'Add dead-letter topic');
           await page.waitForTimeout(500);
-          await page.getByRole('heading', { name: 'Map a dead-letter topic' }).click();
+          // The invalid picker takes focus and opens its list, which can cover the form near the bottom of the window.
+          await page.keyboard.press('Escape');
           await page.waitForTimeout(200);
         },
       },
@@ -1486,7 +1779,7 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
         id: 'unmap-review-stub',
         act: async (page) => {
           await stubGet(page, /\/dead-letters$/, DEAD_LETTERS);
-          await page.getByRole('button', { name: /^Actions for dead-letter topic payments.dlt/ }).click();
+          await page.getByRole('button', { name: /^Actions for dead-letter topic payments\.dlt/ }).click();
           await page.getByRole('menuitem', { name: /^Remove mapping/ }).click();
           await dialogOf(page).waitFor();
         },
@@ -1494,6 +1787,30 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
       {
         id: 'redrive-preview-stub',
         act: (page) => redriveWith(page, logRunOf({ ...REDRIVE, findings: [FINDINGS.warn] })),
+      },
+      {
+        id: 'redrive-name-stub',
+        act: (page) =>
+          redriveWith(
+            page,
+            logRunOf({
+              ...REDRIVE,
+              targets: [
+                { topic: 'kafka.topic/orders', count: 9, resolution: 'HEADER' },
+                { topic: 'kafka.topic/orders', count: 3, resolution: 'NAME' },
+              ],
+              unresolved: 0,
+              estimate: 12,
+              findings: [
+                {
+                  kind: 'WARN',
+                  code: 'name-resolved-records',
+                  words:
+                    "3 records name no origin. They go to orders, read from this topic's name by the rule {origin}.dlt.",
+                },
+              ],
+            }),
+          ),
       },
       {
         id: 'redrive-nothing-resolves-stub',

@@ -1,0 +1,18 @@
+/* The page's regions: the same geometry as the loading skeleton, so nothing moves when the figures arrive. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+  min-inline-size: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--mantine-spacing-lg);
+}
+
+.more {
+  margin-block-start: var(--mantine-spacing-xs);
+}

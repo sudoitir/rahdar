@@ -86,9 +86,10 @@ async function nameOf(box: Locator) {
 
 /** Waits for the panel to be about the named node, not the placeholder that precedes a choice. */
 async function panelOf(page: Page, name: string) {
-  // A Kafka broker named by its number is titled "Broker 1" in the panel.
+  // A Kafka broker named by its number is titled "Broker 1" in the panel; a box shows a node's host without the port
+  // its panel is titled with ("artemis-primary" for "artemis-primary:61616").
   const escaped = name.replaceAll(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c);
-  const named = new RegExp('^(Broker |Controller )?' + escaped + '$');
+  const named = new RegExp('^(Broker |Controller )?' + escaped + '(:\\d+)?$');
   await panel(page).getByRole('heading', { level: 2, name: named }).waitFor();
   await settle(page);
 }

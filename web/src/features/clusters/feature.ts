@@ -5,7 +5,6 @@ import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
-import { ClusterLanding } from './ClusterLanding.tsx';
 import { ClusterHeader } from './ClusterHeader.tsx';
 import { ClusterPalette } from './ClusterPalette.tsx';
 import { RemoveClusterSection } from './RemoveClusterSection.tsx';
@@ -14,13 +13,6 @@ import { ConnectionSection } from './ClusterSettings.tsx';
 import { SupportedFeatures } from './SupportedFeatures.tsx';
 import { EnvironmentsPanel } from './EnvironmentsPanel.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
-
-/** A cluster's own address opens the first view its system offers. */
-const clusterIndexRoute = createRoute({
-  getParentRoute: () => clusterRoute,
-  path: '/',
-  component: ClusterLanding,
-});
 
 const topologyRoute = createRoute({
   getParentRoute: () => clusterRoute,
@@ -58,7 +50,7 @@ const registerRoute = createRoute({
 export const clustersFeature = defineFeature({
   contract: CONTRACT,
   id: 'clusters',
-  routes: { root: [clustersRoute, registerRoute], cluster: [clusterIndexRoute, topologyRoute, clusterSettingsRoute] },
+  routes: { root: [clustersRoute, registerRoute], cluster: [topologyRoute, clusterSettingsRoute] },
   nav: [
     {
       group: 'observe',

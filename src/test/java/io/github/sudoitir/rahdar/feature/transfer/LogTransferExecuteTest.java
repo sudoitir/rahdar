@@ -70,7 +70,9 @@ class LogTransferExecuteTest {
                 0,
                 null,
                 false,
-                Map.of(0, 0L));
+                Map.of(0, 0L),
+                null,
+                null);
         return TransferRunEntity.builder()
                 .mode(TransferMode.COPY)
                 .engine(TransferRunEntity.ENGINE_LOG)
@@ -180,6 +182,24 @@ class LogTransferExecuteTest {
                         e -> assertThat(e.getMessage()).contains("unresolved-records"));
         assertThat(f.service
                         .execute(f.source, run, confirm(List.of("unresolved-records"), false))
+                        .state())
+                .isEqualTo(TransferState.RUNNING);
+    }
+
+    @Test
+    void recordsSentToATopicTheNameGivesNeedTheOperatorToAcknowledgeTheWarning() {
+        run = run(
+                List.of(new Finding(FindingKind.WARN, "name-resolved-records", "2 records name no origin.", null)),
+                10L,
+                Instant.now().plusSeconds(60));
+
+        assertThatThrownBy(() -> f.service.execute(f.source, run, confirm(List.of(), false)))
+                .isInstanceOfSatisfying(
+                        TransferRefusedException.class,
+                        e -> assertThat(e.getMessage()).contains("name-resolved-records"));
+        verify(f.runner, never()).start(any(), any());
+        assertThat(f.service
+                        .execute(f.source, run, confirm(List.of("name-resolved-records"), false))
                         .state())
                 .isEqualTo(TransferState.RUNNING);
     }

@@ -77,13 +77,13 @@ beforeEach(() => {
 });
 
 describe('TopologyView', () => {
-  it('is one h1, a Graph and Table choice, a health strip, the tiles and what needs attention', async () => {
+  it('is one h1, a Graph and Table choice, a health summary, the tiles and what needs attention', async () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Topology' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /^alpha\s*Serving\s*Primary/ })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Diagram' })).toBeChecked();
-    const strip = screen.getByRole('region', { name: 'Cluster health' });
+    const strip = screen.getByRole('region', { name: 'Health' });
     expect(within(strip).getByText('Healthy')).toBeInTheDocument();
     expect(within(strip).getByText('4 of 4 nodes answered')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Needs attention' })).toBeInTheDocument();
@@ -96,7 +96,13 @@ describe('TopologyView', () => {
     server.use(
       http.get('*/api/v1/clusters/c1', async () => {
         await delay(150);
-        return HttpResponse.json({ id: 'c1', name: 'c1', system: { id: 'artemis', name: 'Artemis' }, kinds: [] });
+        return HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          system: { id: 'artemis', name: 'Artemis' },
+          kinds: [],
+          health: { level: 'OK', splitBrain: 'NONE', notes: [], credentialRejections: [] },
+        });
       }),
     );
     renderWithProviders(<TopologyView />);
@@ -110,7 +116,7 @@ describe('TopologyView', () => {
   it('holds the place of the graph while it loads, then settles', async () => {
     serve(ARTEMIS_HEALTHY);
     renderWithProviders(<TopologyView />);
-    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getAllByRole('status')[0]).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Loading the topology')).toBeInTheDocument();
     await screen.findByRole('button', { name: /^alpha\s/ });
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
@@ -168,12 +174,23 @@ describe('TopologyView', () => {
     serve(KAFKA_TROUBLE);
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('button', { name: /^broker-3\s*Not reached\s*Broker/ })).toBeInTheDocument();
-    const strip = screen.getByRole('region', { name: 'Cluster health' });
+    const strip = screen.getByRole('region', { name: 'Health' });
+    // The verdict and the open items are two markers, each with its term, then the count of nodes that answered.
+    expect(
+      within(strip)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Cluster', 'Open items']);
+    expect(within(strip).getByText('1 critical')).toBeInTheDocument();
+    expect(within(strip).getByText('2 warning')).toBeInTheDocument();
     expect(within(strip).getByText('5 of 6 nodes answered')).toBeInTheDocument();
     expect(within(strip).getByText('Critical')).toBeInTheDocument();
     expect(within(strip).queryByText('Healthy')).toBeNull();
-    expect(within(strip).getByText('at least 3')).toBeInTheDocument();
-    expect(screen.getByText('Partial read')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: /figures$/ })).getByText(
+        (_, el) => el?.tagName === 'DD' && el.textContent === 'at least 3',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText(/^broker-3 did not answer, so its copies could not be read/)).toBeInTheDocument();
   });
 
@@ -197,8 +214,8 @@ describe('TopologyView', () => {
     // The node that did not answer is listed, derived from its tile, and the list says the read is not whole.
     expect(within(section).getByText('broker-3')).toBeInTheDocument();
     expect(within(section).getByText(/^Not reached/)).toBeInTheDocument();
-    expect(within(section).getByText(/read is incomplete, so this list may be missing/)).toBeInTheDocument();
-    // The reason is said once, in the partial-read notice above the list.
+    expect(within(section).getByText(/may be missing what the unread part would show/)).toBeInTheDocument();
+    // The reason is said once, among what the list could not include.
     expect(screen.getAllByText(/broker-3 did not answer, so its copies could not be read/)).toHaveLength(1);
     expect(screen.queryByText('Nothing needs attention.')).toBeNull();
   });
@@ -215,11 +232,13 @@ describe('TopologyView', () => {
     renderWithProviders(<TopologyView />);
     expect(await screen.findByText(/runs in ZooKeeper mode/)).toBeInTheDocument();
     expect(screen.getByText(/before 4\.0 does not report fenced brokers/)).toBeInTheDocument();
-    expect(screen.getByText('Names withheld')).toBeInTheDocument();
     expect(screen.getByText('Topic names are held back: you may not read destinations.')).toBeInTheDocument();
-    const strip = screen.getByRole('region', { name: 'Cluster health' });
-    expect(within(strip).getByText('Not reported')).toBeInTheDocument();
-    expect(within(strip).getByText('(ZooKeeper mode)')).toBeInTheDocument();
+    const band = screen.getByRole('region', { name: /figures$/ });
+    expect(within(band).getByText('Not reported')).toBeInTheDocument();
+    // The figure's reason is said under the band, after its name.
+    expect(screen.getByRole('list', { name: /^Why some .* figures are not shown$/ })).toHaveTextContent(
+      /: ZooKeeper mode$/,
+    );
   });
 
   it('writes "Not reported" for the one figure a standby has, never zero', async () => {
@@ -439,7 +458,7 @@ describe('TopologyView', () => {
     serve(RABBIT_SPLIT);
     renderWithProviders(<TopologyView />);
     expect(await screen.findByRole('button', { name: /Partitioned from rabbit@r3/ })).toBeInTheDocument();
-    const strip = screen.getByRole('region', { name: 'Cluster health' });
+    const strip = screen.getByRole('region', { name: /figures$/ });
     expect(within(strip).getByText('Network splits')).toBeInTheDocument();
     expect(screen.getByText('rabbit@r1 and rabbit@r3: partitioned from each other, broken')).toBeInTheDocument();
     expect(screen.getAllByText('Partitioned from rabbit@r3').length).toBeGreaterThan(0);

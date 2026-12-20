@@ -109,6 +109,52 @@ class SelectorRendererTest {
     }
 
     @Test
+    void aDisjunctionIsNeverPushedDownEvenWhenEveryLeafCould() {
+        QueryAst ast = parser.parse("SELECT * FROM \"q\" WHERE priority > 4 OR props.tenant = 'acme'");
+        PredicateSplitter.Split split = splitter.split(ast.where());
+
+        assertThat(split.pushdown()).isNull();
+        assertThat(split.requiresScan()).isTrue();
+        assertThat(splitter.classify(ast.where())).isEqualTo(Evaluation.SCAN);
+    }
+
+    @Test
+    void aDisjunctionAmongConjunctsKeepsTheOthersPushed() {
+        QueryAst ast = parser.parse(
+                "SELECT * FROM \"q\" WHERE priority > 4 AND (props.tenant = 'a' OR props.tenant = 'b') AND durable = true");
+        PredicateSplitter.Split split = splitter.split(ast.where());
+
+        assertThat(renderer.render(split.pushdown(), Instant.EPOCH))
+                .isEqualTo("(JMSPriority > 4 AND AMQDurable = 'DURABLE')");
+        assertThat(split.scan()).isInstanceOf(Predicate.Or.class);
+    }
+
+    @Test
+    void aDisjunctionOfNamesIsStillAFreeTargetPredicate() {
+        QueryAst ast = parser.parse("SELECT * FROM \"q\" WHERE node = 'a' OR cluster = 'b' OR subscription = 'c'");
+
+        assertThat(splitter.split(ast.where()).target()).isNotNull();
+        assertThat(splitter.classify(ast.where())).isEqualTo(Evaluation.TARGET);
+    }
+
+    @Test
+    void aNegatedBodyOrJsonPathIsAScanAndANegatedHeaderPushes() {
+        assertThat(classify("NOT body LIKE '%x%'")).isEqualTo(Evaluation.SCAN);
+        assertThat(classify("NOT body->>'a' = 'b'")).isEqualTo(Evaluation.SCAN);
+        assertThat(classify("NOT (priority BETWEEN 1 AND 3)")).isEqualTo(Evaluation.PUSHDOWN);
+        assertThat(classify("props.tenant IS NOT NULL")).isEqualTo(Evaluation.PUSHDOWN);
+    }
+
+    @Test
+    void theColumnsOfOneSystemAreScansAndTheClusterIsATarget() {
+        assertThat(classify("exchange = 'x'")).isEqualTo(Evaluation.SCAN);
+        assertThat(classify("routing_key = 'x'")).isEqualTo(Evaluation.SCAN);
+        assertThat(classify("timestamp_type = 'create_time'")).isEqualTo(Evaluation.SCAN);
+        assertThat(classify("cluster = 'x'")).isEqualTo(Evaluation.TARGET);
+        assertThat(classify("system IN ('kafka')")).isEqualTo(Evaluation.TARGET);
+    }
+
+    @Test
     void aConjunctionSplitsPerSideSoTheCheapHalfStillPushesDown() {
         QueryAst ast = parser.parse("SELECT * FROM \"q\" WHERE priority > 4 AND body LIKE '%x%'");
         PredicateSplitter.Split split = splitter.split(ast.where());

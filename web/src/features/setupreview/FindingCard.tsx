@@ -1,8 +1,10 @@
-import { Button, Code, Paper, Stack, Text } from '@mantine/core';
+import { useId } from 'react';
+import { Button, Code, Stack, Text } from '@mantine/core';
+import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
-import { absoluteLabel } from '../../kernel/time/time.ts';
+import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -54,6 +56,7 @@ function Evidence({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
       data={f.evidence}
       rowKey={evidenceKey}
       height={{ maxRows: f.evidence.length }}
+      columnsMenu={false}
       empty={null}
     />
   );
@@ -86,20 +89,28 @@ function SnippetBlock({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
 }
 
 /**
- * One finding: what is wrong, what it costs, what each node reported, and the fix to
- * copy. An accepted risk stays visible with who accepted it and why.
+ * One finding as one row: its severity, what is wrong, where and since when. Opened, it says what it costs, what each
+ * node reported, the fix to copy and the way to accept it as a known risk. The row is a disclosure button, so the
+ * keyboard opens it with Enter or Space and a screen reader hears whether it is open. An accepted risk stays visible
+ * with who accepted it and why.
  */
 export function FindingCard({
   finding: f,
   clusterId,
   canAccept,
   onAccept,
+  open,
+  onToggle,
 }: Readonly<{
   finding: SetupFindingView;
   clusterId: string;
   canAccept: boolean;
   onAccept: () => void;
+  /** Whether the row is open; the view keeps it, so a finding that moves (accepted, revoked) stays as it was. */
+  open: boolean;
+  onToggle: () => void;
 }>) {
+  const bodyId = useId();
   const revoke = useRevokeRisk(clusterId);
   const accepted = f.acceptance?.active ? f.acceptance : null;
 
@@ -120,69 +131,77 @@ export function FindingCard({
     );
   };
 
+  const where = f.subject === 'cluster' ? 'Whole cluster' : f.subjectLabel;
   return (
-    <Paper withBorder p="sm" component="article" aria-label={f.title}>
-      <Stack gap="xs">
-        <div className={classes.heading}>
+    <article className={classes.finding} aria-label={f.title} data-open={open || undefined}>
+      <button type="button" className={classes.summary} aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
+        <IconChevronRight className={classes.chevron} aria-hidden="true" />
+        <span className={classes.severity}>
           <StatusBadge tone={severityTone(f.severity)}>{SEVERITY_WORDS[f.severity] ?? f.severity}</StatusBadge>
-          <div className={classes.title}>
-            <Text fw="strong" size="sm">
-              {f.title}
-            </Text>
-            <div className={classes.meta}>
-              {f.subject === 'cluster' ? 'Whole cluster' : `Node ${f.subjectLabel}`} · {f.code} · first seen{' '}
-              {absoluteLabel(f.firstSeenAt)}
-              {f.stale ? ' · not re-checked by the last review: its node did not answer' : ''}
-            </div>
+        </span>
+        <span className={classes.title}>{f.title}</span>
+        <span className={classes.where}>{where}</span>
+        <span className={classes.seen} title={absoluteLabel(f.firstSeenAt)}>
+          first seen {clockLabel(f.firstSeenAt)}
+        </span>
+        <span className={classes.state}>
+          {accepted ? <StatusBadge tone="neutral">Accepted</StatusBadge> : null}
+          {f.stale ? <StatusBadge tone="neutral">Not re-checked</StatusBadge> : null}
+        </span>
+      </button>
+      {open ? (
+        <Stack gap="xs" id={bodyId} className={classes.body}>
+          <div className={classes.meta}>
+            {f.code}
+            {f.stale ? ' · not re-checked by the last review: its node did not answer' : ''}
           </div>
-        </div>
+          <AcceptanceNote finding={f} />
 
-        <AcceptanceNote finding={f} />
+          <Text size="sm">{f.impact}</Text>
 
-        <Text size="sm">{f.impact}</Text>
+          <Evidence finding={f} />
 
-        <Evidence finding={f} />
-
-        <Text size="sm">
-          <Text span fw="strong">
-            Fix:
-          </Text>{' '}
-          {f.recommendation}
-        </Text>
-        <SnippetBlock finding={f} />
-        {f.caveats.length > 0 ? (
-          <Stack gap="xxs">
-            {f.caveats.map((c) => (
-              <Text size="xs" c="dimmed" key={c}>
-                Note: {c}
-              </Text>
-            ))}
-          </Stack>
-        ) : null}
-
-        <div className={classes.controls}>
-          {f.appliable ? (
-            <Link to={`/clusters/${clusterId}/artemis/configuration`} className={linkClasses.link}>
-              Apply it in Broker configuration
-            </Link>
+          <Text size="sm">
+            <Text span fw="strong">
+              Fix:
+            </Text>{' '}
+            {f.recommendation}
+          </Text>
+          <SnippetBlock finding={f} />
+          {f.caveats.length > 0 ? (
+            <Stack gap="xxs">
+              {f.caveats.map((c) => (
+                <Text size="xs" c="dimmed" key={c}>
+                  Note: {c}
+                </Text>
+              ))}
+            </Stack>
           ) : null}
-          {accepted ? (
-            <Button
-              size="compact-sm"
-              variant="default"
-              disabled={!canAccept}
-              loading={revoke.isPending}
-              onClick={revokeAcceptance}
-            >
-              Revoke acceptance
-            </Button>
-          ) : (
-            <Button size="compact-sm" variant="default" disabled={!canAccept} onClick={onAccept}>
-              Accept as a known risk…
-            </Button>
-          )}
-        </div>
-      </Stack>
-    </Paper>
+
+          <div className={classes.controls}>
+            {f.appliable ? (
+              <Link to={`/clusters/${clusterId}/artemis/configuration`} className={linkClasses.link}>
+                Apply it in Broker configuration
+              </Link>
+            ) : null}
+            {accepted ? (
+              <Button
+                size="compact-sm"
+                variant="default"
+                disabled={!canAccept}
+                loading={revoke.isPending}
+                onClick={revokeAcceptance}
+              >
+                Revoke acceptance
+              </Button>
+            ) : (
+              <Button size="compact-sm" variant="default" disabled={!canAccept} onClick={onAccept}>
+                Accept as a known risk…
+              </Button>
+            )}
+          </div>
+        </Stack>
+      ) : null}
+    </article>
   );
 }

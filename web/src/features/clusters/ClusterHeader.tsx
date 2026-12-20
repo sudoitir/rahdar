@@ -27,20 +27,21 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   // The cluster's name, for the shell's title and breadcrumb (ADR-0109).
   useTitlePart('cluster', data.name);
 
-  // A link to the page the operator is already on leads nowhere: on Topology the notice says what is wrong, and the
-  // page under it shows where.
-  const onTopology = useLocation({ select: (location) => location.pathname }) === `/clusters/${clusterId}/topology`;
+  // The Overview and Topology open with a health summary that says the same with the same action, so the notice would
+  // say it twice there; every other view of the cluster keeps it.
+  const pathname = withoutTrailingSlash(useLocation({ select: (location) => location.pathname }));
+  const showsHealth = pathname === `/clusters/${clusterId}` || pathname === `/clusters/${clusterId}/topology`;
 
-  const critical = data.health.splitBrain === 'CRITICAL';
+  const critical = !showsHealth && data.health.splitBrain === 'CRITICAL';
   const notes = data.health.level !== 'OK' ? data.health.notes.map((n) => timesInWords(n)) : [];
-  const degraded = !critical && (data.health.level === 'DEGRADED' || notes.length > 0);
+  const degraded = !showsHealth && !critical && (data.health.level === 'DEGRADED' || notes.length > 0);
   const action =
     critical || degraded ? (
       data.health.credentialRejections.length > 0 ? (
         <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
           Open the connection settings
         </Link>
-      ) : onTopology ? undefined : (
+      ) : (
         <Link to={`/clusters/${clusterId}/topology`} className={linkClasses.link}>
           Open Topology
         </Link>
@@ -69,4 +70,11 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
       ) : null}
     </>
   );
+}
+
+/** The path without its trailing slashes, without a regex that backtracks on a long run of them. */
+function withoutTrailingSlash(path: string): string {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end--;
+  return path.slice(0, end);
 }

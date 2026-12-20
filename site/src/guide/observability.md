@@ -74,6 +74,9 @@ line of a traced request carries `traceId` and `spanId`, equal to the ids of the
 so a log search can jump to the trace and back. Other formats Spring Boot supports (`logstash`,
 `gelf`) work the same way. Trace ids reach the log lines even when OTLP export is off.
 
+Errors the console hits in a browser are logged too, by the logger `rahdar.console`, and are exported with the
+other log lines ([Diagnostics](./diagnostics.md#errors-in-the-console)).
+
 ## Metrics
 
 `/actuator/prometheus` serves these, and an OTLP pipeline with the default name translation yields

@@ -55,6 +55,8 @@ broker 内部的追踪不在范围内：span 只覆盖调用中 Rahdar 这一侧
 
 设置 `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` 后，控制台日志会变成每行一个 [ECS](https://www.elastic.co/guide/en/ecs/current/) JSON 对象，并且已经脱敏。被追踪请求的每一行日志都带有 `traceId` 和 `spanId`，与导出的 trace 的 id 一致，所以在日志搜索里可以跳到对应的 trace，也可以反向跳回来。Spring Boot 支持的其他格式（`logstash`、`gelf`）用法相同。即使 OTLP 导出是关闭的，trace id 也会写进日志行。
 
+控制台在浏览器中遇到的错误也会由 logger `rahdar.console` 记录，并随其他日志行一起导出（[诊断](./diagnostics.md#errors-in-the-console)）。
+
 ## 指标 {#metrics}
 
 下面这些指标由 `/actuator/prometheus` 提供，使用默认名称转换的 OTLP 管道得到的名称与之相同。`node` 始终是 broker 的 `host:port`，从不是它的 URL。

@@ -12,12 +12,6 @@
   animation: appear var(--as-duration-base) var(--as-ease) 150ms backwards;
 }
 
-.strip {
-  block-size: 2.5rem;
-  border-radius: var(--as-radius-surface);
-  background: var(--as-skeleton);
-}
-
 .groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--column-w), 1fr));

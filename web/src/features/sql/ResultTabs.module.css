@@ -1,0 +1,28 @@
+/* The tab list is 36 px; the active panel fills the rest of the results zone. */
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--mantine-spacing-sm);
+  min-block-size: 0;
+  padding-block-start: var(--mantine-spacing-sm);
+}
+
+/* The warning dot sits beside the count; the tab's accessible name says "N problems" in words. */
+.dot {
+  display: inline-block;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  margin-inline-start: var(--mantine-spacing-xs);
+  border-radius: 50%;
+  background: var(--as-warning);
+  vertical-align: middle;
+}

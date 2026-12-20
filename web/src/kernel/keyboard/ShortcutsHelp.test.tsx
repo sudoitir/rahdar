@@ -83,14 +83,14 @@ describe('ShortcutsHelp', () => {
     expect(term.nextElementSibling).toHaveTextContent('⌘KorCtrlK');
   });
 
-  it('lists the SQL console’s keys: Mod+. cancels and Escape never does', async () => {
+  it('lists Message search’s keys: Mod+. stops and Escape never does', async () => {
     renderWithProviders(<ShortcutsHelp />);
     await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
     const popover = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
 
-    const sql = within(popover).getByRole('region', { name: 'In the SQL console' });
-    expect(within(sql).getByText('Cancel the running query').nextElementSibling).toHaveTextContent('⌘.orCtrl.');
-    expect(within(sql).getByText(/Escape never cancels/)).toBeInTheDocument();
+    const sql = within(popover).getByRole('region', { name: 'Message search' });
+    expect(within(sql).getByText('Stop, keeping the rows').nextElementSibling).toHaveTextContent('⌘.orCtrl.');
+    expect(within(sql).getByText(/Escape never stops/)).toBeInTheDocument();
   });
 
   it('in a cluster lists only the views the cluster has, says how many it has not, and links to why', async () => {
@@ -103,6 +103,8 @@ describe('ShortcutsHelp', () => {
     expect(within(popover).getByRole('heading', { level: 3, name: 'Everywhere' })).toBeInTheDocument();
     const observe = await within(popover).findByRole('region', { name: 'This cluster · Observe' });
     expect(within(observe).getByText('Go to Topology').nextElementSibling).toHaveTextContent('gt');
+    // The cluster's own address, with the letter that reads as going to its top.
+    expect(within(observe).getByText('Go to Overview').nextElementSibling).toHaveTextContent('gg');
     const resources = within(popover).getByRole('region', { name: 'This cluster · Resources' });
     expect(within(resources).getByText('Go to Destinations')).toBeInTheDocument();
     // A Kafka cluster has no Connections: its letter is not offered here.

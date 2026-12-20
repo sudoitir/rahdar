@@ -29,6 +29,7 @@ import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATIO
 import { KAFKA_CHANGE_ROUTES } from './kafkaChange.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
+import { OVERVIEW_FIXTURE_ROUTES, OVERVIEW_ROUTES } from './overview.ts';
 import { TOPOLOGY_FIXTURE_ROUTES, TOPOLOGY_ROUTES } from './topology.ts';
 import { designSystemRoutes } from './designSystem.ts';
 import { SHELL_ROUTES } from './shell.ts';
@@ -292,6 +293,9 @@ export const ROUTES: RouteSpec[] = [
   // The topology of every system's seeded cluster (topology.ts)
   ...TOPOLOGY_ROUTES,
   ...TOPOLOGY_FIXTURE_ROUTES,
+  // The cluster Overview (overview.ts)
+  ...OVERVIEW_ROUTES,
+  ...OVERVIEW_FIXTURE_ROUTES,
   listing('subscriptions', 'subscriptions', 'subscriptions'),
   listing('triage', 'consumer-health', 'consumer-health'),
   {
@@ -326,13 +330,17 @@ export const ROUTES: RouteSpec[] = [
     area: 'metrics',
     id: 'metrics',
     path: cluster('metrics'),
+    // React's development build warns when TanStack Router's lazy route component suspends on its chunk and renders
+    // without use() once the chunk is in; the metrics view hits it while its window never answers. Production builds
+    // do not emit it, and the view is drawn as it should be.
+    expectedConsoleErrors: ['This library called use() to suspend in a previous render'],
     data: [
       {
         path: cluster('metrics'),
         empty: {
           from: '2026-01-01T00:00:00Z',
           to: '2026-01-01T01:00:00Z',
-          step: '15s',
+          step: 'PT15S',
           truncated: false,
           series: [],
         },
@@ -385,7 +393,23 @@ export const ROUTES: RouteSpec[] = [
     data: [{ path: cluster('transfers/runs/*') }],
     expectedStatus: [404],
   },
-  { area: 'sql', id: 'sql', path: cluster('sql'), data: [paged(cluster('sql/index'))] },
+  // Message search is an estate page (ADR-0274): the query lives in the address fragment, so a link opens a state.
+  ...[
+    { id: 'search', path: '/search' },
+    { id: 'search-query', path: '/search#q=SELECT%20*%20FROM%20*%20WHERE%20priority%20%3E%202%20LIMIT%2050' },
+    { id: 'search-count', path: '/search#q=SELECT%20cluster%2C%20COUNT(*)%20FROM%20*%20GROUP%20BY%20cluster' },
+    { id: 'search-invalid', path: '/search#q=SELECT%20*%20FROM%20*%20WHERE%20nothing%20%3D%201' },
+    { id: 'search-live', path: '/search#q=SELECT%20*%20FROM%20*&live=1' },
+  ].map(({ id, path }): RouteSpec => ({
+    area: 'sql',
+    id,
+    path,
+    data: [
+      { path: '/sql/catalogue' },
+      paged('/sql/saved'),
+      { path: '/sql/history?limit=50', empty: { items: [], next: null } },
+    ],
+  })),
   listing('resources', 'destinations', 'destinations'),
   listing('resources', 'consumers', 'consumers'),
   listing('resources', 'channels', 'channels'),

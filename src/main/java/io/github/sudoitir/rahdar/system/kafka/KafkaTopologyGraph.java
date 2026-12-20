@@ -748,7 +748,11 @@ public class KafkaTopologyGraph implements TopologyGraphSource {
                 counted));
         items.add(inventory("topics", "Topics", derived.topics(), counted));
         items.add(inventory("partitions", "Partitions", derived.partitions(), counted));
-        items.add(namesOmitted(derived, names, counted));
+        // Worth a figure only when some topic went unnamed: a zero says nothing when every one was named.
+        TopologyStripItem omitted = namesOmitted(derived, names, counted);
+        if (omitted.value() == null || omitted.value() > 0) {
+            items.add(omitted);
+        }
         return items;
     }
 

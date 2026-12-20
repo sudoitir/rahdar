@@ -14,7 +14,11 @@ export type DeadLetterView = Schemas['DeadLetterView'];
 export type DeadLetterDestination = Schemas['DeadLetterDestination'];
 export type DeadLetterMapping = Schemas['DeadLetterMapping'];
 export type DeadLetterMappingRequest = Schemas['DeadLetterMappingRequest'];
-export type DeadLetterSuggestion = Schemas['DeadLetterSuggestion'];
+export type DeadLetterNaming = Schemas['DeadLetterNaming'];
+export type DeadLetterRule = Schemas['DeadLetterRule'];
+export type DeadLetterRulePreview = Schemas['DeadLetterRulePreview'];
+export type DeadLetterRuleMatch = Schemas['DeadLetterRuleMatch'];
+export type DeadLetterExclusion = Schemas['DeadLetterExclusion'];
 export type DryRunView = Schemas['DryRunView'];
 export type MessageActionRequest = Schemas['MessageActionRequest'];
 export type MessageDetailView = Schemas['MessageDetailView'];
@@ -257,15 +261,102 @@ export function useDeadLetterMappings(
   });
 }
 
-/** Topics whose names look like a dead-letter topic. Never listed in the view until the operator confirms one. */
-export function useDeadLetterSuggestions(
+/** The naming rules of a cluster: the built-ins in their fixed order, then its own. */
+export function useDeadLetterRules(clusterId: string, enabled = true): UseQueryResult<DeadLetterRule[], ApiError> {
+  return useQuery({
+    queryKey: ['clusters', clusterId, 'dead-letters', 'rules'],
+    queryFn: () => requestAll<DeadLetterRule>(`${deadLettersBase(clusterId)}/rules`),
+    enabled,
+  });
+}
+
+/** Adds a rule of the cluster's own; it starts switched on. Needs `dead-letter:manage`. */
+export function useAddDeadLetterRule(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<DeadLetterRule, ApiError, string>({
+    mutationFn: (pattern) =>
+      request<DeadLetterRule>(`${deadLettersBase(clusterId)}/rules`, {
+        method: 'POST',
+        body: JSON.stringify({ pattern }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
+  });
+}
+
+/** Switches a rule on or off. The answer is the server's state, which is what the screen shows. */
+export function useSwitchDeadLetterRule(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<DeadLetterRule, ApiError, { ruleId: string; enabled: boolean }>({
+    mutationFn: ({ ruleId, enabled }) =>
+      request<DeadLetterRule>(`${deadLettersBase(clusterId)}/rules/${encodeURIComponent(ruleId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ enabled }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
+  });
+}
+
+/** Removes a rule of the cluster's own; a built-in can only be switched off. */
+export function useRemoveDeadLetterRule(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (ruleId) =>
+      request<void>(`${deadLettersBase(clusterId)}/rules/${encodeURIComponent(ruleId)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
+  });
+}
+
+/** The topics a pattern would match now, at most 20 and the total. Writes nothing. */
+export function useDeadLetterRulePreview(
+  clusterId: string,
+  pattern: string,
+  enabled = true,
+): UseQueryResult<DeadLetterRulePreview, ApiError> {
+  return useQuery({
+    queryKey: ['clusters', clusterId, 'dead-letters', 'rules', 'preview', pattern],
+    queryFn: () =>
+      request<DeadLetterRulePreview>(
+        `${deadLettersBase(clusterId)}/rules/preview?pattern=${encodeURIComponent(pattern)}`,
+      ),
+    enabled,
+    retry: false,
+  });
+}
+
+/** The topics an operator excluded from the dead letters. */
+export function useDeadLetterExclusions(
   clusterId: string,
   enabled = true,
-): UseQueryResult<DeadLetterSuggestion[], ApiError> {
+): UseQueryResult<DeadLetterExclusion[], ApiError> {
   return useQuery({
-    queryKey: ['clusters', clusterId, 'dead-letters', 'suggestions'],
-    queryFn: () => requestAll<DeadLetterSuggestion>(`${deadLettersBase(clusterId)}/mappings/suggestions`),
+    queryKey: ['clusters', clusterId, 'dead-letters', 'exclusions'],
+    queryFn: () => requestAll<DeadLetterExclusion>(`${deadLettersBase(clusterId)}/exclusions`),
     enabled,
+  });
+}
+
+/** Hides a topic from the dead letters and stops the header check reading it. Idempotent. */
+export function useExcludeDeadLetter(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<DeadLetterExclusion, ApiError, string>({
+    mutationFn: (topic) =>
+      request<DeadLetterExclusion>(`${deadLettersBase(clusterId)}/exclusions`, {
+        method: 'PUT',
+        body: JSON.stringify({ topic }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
+  });
+}
+
+/** Lists an excluded topic again. */
+export function useIncludeDeadLetter(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (topic) =>
+      request<void>(`${deadLettersBase(clusterId)}/exclusions?topic=${encodeURIComponent(topic)}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clusters', clusterId, 'dead-letters'] }),
   });
 }
 

@@ -11,12 +11,23 @@ public class CostRefusedException extends RuntimeException {
     private final long estimate;
     private final long ceiling;
     private final String hint;
+    private final transient java.util.List<QueryMark.Fix> fixes;
 
     public CostRefusedException(long estimate, long ceiling, String hint) {
+        this(estimate, ceiling, hint, java.util.List.of());
+    }
+
+    /** Refused with the edits that would bring it under the ceiling. */
+    public CostRefusedException(long estimate, long ceiling, String hint, java.util.List<QueryMark.Fix> fixes) {
         super("This query would examine about " + estimate + " messages, over the ceiling of " + ceiling + ". " + hint);
         this.estimate = estimate;
         this.ceiling = ceiling;
         this.hint = hint;
+        this.fixes = java.util.List.copyOf(fixes);
+    }
+
+    public java.util.List<QueryMark.Fix> fixes() {
+        return fixes;
     }
 
     public long estimate() {

@@ -15,7 +15,7 @@ import { nodeColumns, pathColumns, type NodeRow, type PathRow } from '../feature
 import { pluginColumns } from '../features/plugins/columns.ts';
 import { subscriptionColumns } from '../features/resources/subscriptionColumns.ts';
 import { resourceColumns } from '../features/resources/columns.tsx';
-import { resultColumns } from '../features/sql/columns.ts';
+import { searchColumns } from '../features/sql/columns.ts';
 import { transferColumns } from '../features/transfer/columns.ts';
 import type { AuditEventView } from '../features/audit/api.ts';
 import type { BrokerEventView } from '../features/events/api.ts';
@@ -35,7 +35,7 @@ import type {
   ChannelView,
 } from '../features/resources/api.ts';
 import type { RouteView } from '../features/routing/api.ts';
-import type { SqlRowView } from '../features/sql/api.ts';
+import type { SearchRow } from '../features/sql/api.ts';
 import type { StoreView, TableView } from '../features/lifecycle/api.ts';
 import type { TransferRunView } from '../features/transfer/api.ts';
 
@@ -476,12 +476,16 @@ const health = (f: Fixture, i: number): ConsumerHealthView => ({
   nodesTotal: 2,
 });
 
-const sqlRow = (f: Fixture, i: number): SqlRowView => ({
+const sqlRow = (f: Fixture, i: number): SearchRow => ({
+  clusterId: `cluster-${(i % 2) + 1}`,
+  clusterName: f === 'normal' ? `prod-${(i % 2) + 1}` : name(f, 'prod-cluster', i % 2),
+  system: 'artemis',
   nodeId: `node-${(i % 2) + 1}`,
   nodeName: f === 'normal' ? `broker-${(i % 2) + 1}` : name(f, 'broker', i % 2),
   subscription: resourceId('artemis.queue', name(f, 'orders', i)),
   destination: resourceId('artemis.address', address(f, i)),
-  messageId: num(f, 5_000_000 + i),
+  key: `sql-row-${i}`,
+  messageId: String(num(f, 5_000_000 + i)),
   messageType: 4,
   durable: true,
   priority: 4,
@@ -860,11 +864,11 @@ export const VIEWS: TableView_[] = [
   view({
     name: 'sql results',
     label: 'Results',
-    columns: resultColumns(CLUSTER, AUTO),
+    columns: searchColumns({ zone: 'utc', systems: new Set(['artemis', 'kafka']) }),
     rows: (f) => ROWS.map((i) => sqlRow(f, i)),
-    rowKey: (r) => `${r.nodeId}/${r.messageId}`,
+    rowKey: (r) => `${r.clusterId}/${r.nodeId}/${r.messageId}`,
     identifiers: ['subscription'],
-    visible1280: ['messageId', 'subscription', 'node', 'source', 'timestamp', 'body', 'priority', 'size'],
+    visible1280: ['time', 'cluster', 'subscription', 'summary', 'key', 'source'],
   }),
   view({
     name: 'bulk runs',

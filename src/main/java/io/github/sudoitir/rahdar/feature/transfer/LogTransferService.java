@@ -1,9 +1,12 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.openbroker.messaging.Message;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePath;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.NameOrigin;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.Mapped;
 import io.github.sudoitir.rahdar.feature.messages.FilterGovernance;
@@ -113,6 +116,7 @@ public class LogTransferService {
     private final SettingsService settings;
     private final ReplicaRegistry replicas;
     private final ObjectMapper json;
+    private final DeadLetterConventions conventions;
 
     /** What a run was planned to do, kept with it as JSON so execute reads exactly what the preview froze. */
     record LogPlan(
@@ -129,7 +133,9 @@ public class LogTransferService {
             long unresolved,
             String mappingOrigin,
             boolean wholeRange,
-            Map<Integer, Long> targetEndBefore) {}
+            Map<Integer, Long> targetEndBefore,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String nameOrigin,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String nameRule) {}
 
     // ---- preview ----------------------------------------------------------------
 
@@ -173,10 +179,14 @@ public class LogTransferService {
             findings.add(new Finding(FindingKind.REFUSE, "masked-source", MASKED_SOURCE, null));
         }
         Mapped mapping = mappings.mappingOf(clusterId, source.format()).orElse(null);
+        // The topic's name gives an origin only when no mapping stands for it.
+        NameOrigin named = request.purpose() == LogPurpose.REDRIVE && mapping == null
+                ? conventions.nameOrigin(clusterId, source.format()).orElse(null)
+                : null;
         List<LogSpan> spans = spans(clusterId, source, request, ends, mapping, findings);
         LogLink link = relay.logLink(clusterId, source, targetCluster);
         Targets resolved = request.purpose() == LogPurpose.REDRIVE
-                ? redriveTargets(clusterId, targetCluster, source, request, spans, link, mapping, findings)
+                ? redriveTargets(clusterId, targetCluster, source, request, spans, link, mapping, named, findings)
                 : copyTarget(targetCluster, fixedTarget, spans, findings);
         Rule rule = rule(ends, targetCluster, request, resolved, findings);
         if (source.equals(fixedTarget) && clusterId.equals(targetCluster)) {
@@ -204,7 +214,9 @@ public class LogTransferService {
                 resolved.unresolved(),
                 mapping == null ? null : mapping.singleOrigin().orElse(null),
                 whole,
-                targetEnd);
+                targetEnd,
+                named == null ? null : named.origin(),
+                named == null ? null : named.pattern());
         Instant now = Instant.now();
         String planJson = json.writeValueAsString(plan);
         TransferRunEntity run = TransferRunEntity.builder()
@@ -266,9 +278,13 @@ public class LogTransferService {
             List<LogSpan> spans,
             LogLink link,
             Mapped mapping,
+            NameOrigin named,
             List<Finding> findings) {
-        Map<String, long[]> counts = new LinkedHashMap<>();
-        Map<String, Resolution> how = new LinkedHashMap<>();
+        Map<TargetKey, long[]> counts = new LinkedHashMap<>();
+        String mappingOrigin = mapping == null ? null : mapping.singleOrigin().orElse(null);
+        String nameOrigin = named == null ? null : named.origin();
+        DeadLetterOrigins origins =
+                extensions.forCluster(clusterId, DeadLetterOrigins.class).orElse(null);
         long unresolved = 0;
         long scanned = 0;
         for (LogSpan span : spans) {
@@ -288,26 +304,14 @@ public class LogTransferService {
                     if (!selected(request.selection(), span.partition(), offset)) {
                         continue;
                     }
-                    String topic = LogCopyRunner.targetOf(
-                            extensions
-                                    .forCluster(clusterId, DeadLetterOrigins.class)
-                                    .orElse(null),
-                            record,
-                            mapping == null ? null : mapping.singleOrigin().orElse(null),
-                            source);
+                    String topic = LogCopyRunner.targetOf(origins, record, mappingOrigin, nameOrigin, source);
                     if (topic == null) {
                         unresolved++;
                     } else {
-                        counts.computeIfAbsent(topic, t -> new long[1])[0]++;
-                        how.putIfAbsent(
-                                topic,
-                                LogCopyRunner.headerOrigin(
-                                                extensions
-                                                        .forCluster(clusterId, DeadLetterOrigins.class)
-                                                        .orElse(null),
-                                                record)
-                                        ? Resolution.HEADER
-                                        : Resolution.MAPPING);
+                        Resolution how = LogCopyRunner.headerOrigin(origins, record)
+                                ? Resolution.HEADER
+                                : mappingOrigin != null ? Resolution.MAPPING : Resolution.NAME;
+                        counts.computeIfAbsent(new TargetKey(topic, how), k -> new long[1])[0]++;
                     }
                 }
             }
@@ -315,22 +319,28 @@ public class LogTransferService {
         List<LogTarget> targets = new ArrayList<>();
         Set<ResourceId> topics = new LinkedHashSet<>();
         List<ClusterRequirement> produce = new ArrayList<>();
-        counts.forEach((topic, n) -> {
-            ResourceId id = ResourceId.parse(topic);
-            topics.add(id);
-            targets.add(new LogTarget(topic, n[0], how.get(topic)));
-            produce.add(produce(targetCluster, id));
-            if (!exists(targetCluster, id)) {
-                findings.add(missing(id));
+        long byName = 0;
+        for (Map.Entry<TargetKey, long[]> entry : counts.entrySet()) {
+            TargetKey key = entry.getKey();
+            ResourceId id = ResourceId.parse(key.topic());
+            targets.add(new LogTarget(key.topic(), entry.getValue()[0], key.how()));
+            if (key.how() == Resolution.NAME) {
+                byName += entry.getValue()[0];
             }
-        });
+            if (topics.add(id)) {
+                produce.add(produce(targetCluster, id));
+                if (!exists(targetCluster, id)) {
+                    findings.add(missing(id));
+                }
+            }
+        }
         access.requireClusters(produce);
         if (targets.isEmpty()) {
             findings.add(new Finding(
                     FindingKind.REFUSE,
                     "no-origin",
-                    "None of these records says where it came from, and no mapping names a single origin topic."
-                            + " Map the dead-letter topic to its origin first.",
+                    "None of these records says where it came from, no mapping names a single origin topic, and the"
+                            + " topic's name gives none that exists. Add the topic with its origin first.",
                     null));
         } else if (unresolved > 0) {
             findings.add(new Finding(
@@ -339,8 +349,20 @@ public class LogTransferService {
                     unresolved + " records say nothing about their origin and are not sent.",
                     null));
         }
+        if (byName > 0) {
+            findings.add(new Finding(
+                    FindingKind.WARN,
+                    "name-resolved-records",
+                    byName + " records name no origin. They go to "
+                            + ResourceId.parse(nameOrigin).name() + ", read from this topic's name by the rule "
+                            + named.pattern() + ".",
+                    null));
+        }
         return new Targets(targets, unresolved, topics);
     }
+
+    /** A re-drive target and how its records were resolved: one topic may appear once for each way. */
+    private record TargetKey(String topic, Resolution how) {}
 
     /** Keeping partitions needs the same count: a write to a partition the target lacks would fail mid-run. */
     static Finding partitionCountDiffers(int source, int target) {

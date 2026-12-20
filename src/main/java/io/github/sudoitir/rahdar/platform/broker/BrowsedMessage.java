@@ -134,6 +134,38 @@ public record BrowsedMessage(
                 binaryProperties);
     }
 
+    /** The same message with one more text property, such as a column only the message's system has. */
+    public BrowsedMessage withStringProperty(String name, String value) {
+        Map<String, String> extended = new HashMap<>(stringProperties);
+        extended.put(name, value);
+        return new BrowsedMessage(
+                messageId,
+                type,
+                durable,
+                priority,
+                timestamp,
+                expiration,
+                size,
+                groupId,
+                correlationId,
+                replyTo,
+                userId,
+                body,
+                bodyEncoding,
+                bodyCompression,
+                contentType,
+                bodyTruncated,
+                observedLimitBytes,
+                Map.copyOf(extended),
+                intProperties,
+                longProperties,
+                doubleProperties,
+                booleanProperties,
+                decoded,
+                decodedKey,
+                binaryProperties);
+    }
+
     /** The same message with one more boolean property, such as a log record that is a tombstone. */
     public BrowsedMessage withBooleanProperty(String name, boolean value) {
         Map<String, Boolean> extended = new HashMap<>(booleanProperties);
@@ -161,6 +193,43 @@ public record BrowsedMessage(
                 longProperties,
                 doubleProperties,
                 Map.copyOf(extended),
+                decoded,
+                decodedKey,
+                binaryProperties);
+    }
+
+    /**
+     * The message as its schema reads it: a record the registry decoded carries the record's JSON as its body, so a
+     * predicate over the body, the summary and a masking rule over its fields see what the producer wrote and not the
+     * wire bytes. A record that did not decode, or has no schema, is returned as it is.
+     */
+    public BrowsedMessage readAsDecoded() {
+        if (decoded == null || !decoded.decoded() || decoded.serialized() == null) {
+            return this;
+        }
+        return new BrowsedMessage(
+                messageId,
+                type,
+                durable,
+                priority,
+                timestamp,
+                expiration,
+                size,
+                groupId,
+                correlationId,
+                replyTo,
+                userId,
+                decoded.serialized(),
+                BodyEncoding.TEXT,
+                BodyDecoder.Compression.NONE,
+                contentType,
+                bodyTruncated,
+                observedLimitBytes,
+                stringProperties,
+                intProperties,
+                longProperties,
+                doubleProperties,
+                booleanProperties,
                 decoded,
                 decodedKey,
                 binaryProperties);

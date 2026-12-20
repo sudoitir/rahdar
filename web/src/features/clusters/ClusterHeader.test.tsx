@@ -9,7 +9,7 @@ import { holding } from '../../test/access.ts';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_SYSTEM } from '../../test/wire.ts';
 
-/** The page the header is above, which decides whether a link to Topology leads anywhere. */
+/** The page the header is above, which decides whether it repeats the health summary the page already shows. */
 const here = vi.hoisted(() => ({ pathname: '/clusters/c1/subscriptions' }));
 
 // A plain anchor and a fixed address: the router is not under test.
@@ -112,20 +112,32 @@ describe('ClusterHeader', () => {
     expect(screen.getByRole('link', { name: 'Open Topology' })).toBeInTheDocument();
   });
 
-  it('offers no link to Topology on Topology itself, where it would lead nowhere', async () => {
-    here.pathname = '/clusters/c1/topology';
-    mockCluster({
-      health: {
-        level: 'CRITICAL',
-        splitBrain: 'CRITICAL',
-        notes: ['Both nodes are serving'],
-        credentialRejections: [],
-      },
-    });
+  it.each(['/clusters/c1', '/clusters/c1/', '/clusters/c1/topology'])(
+    'leaves the health to the summary on %s, which says the same with the same action',
+    async (pathname) => {
+      here.pathname = pathname;
+      mockCluster({
+        health: {
+          level: 'CRITICAL',
+          splitBrain: 'CRITICAL',
+          notes: ['Both nodes are serving'],
+          credentialRejections: [],
+        },
+      });
+      await renderHeader();
+
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
+      here.pathname = '/clusters/c1/subscriptions';
+    },
+  );
+
+  it('still says the features are from the last check on the Overview', async () => {
+    here.pathname = '/clusters/c1';
+    mockCluster({ features: { ...ledger(), stale: true, assessedAt: '2026-12-01T03:04:05Z' } });
     await renderHeader();
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Two nodes are live in one pair');
-    expect(screen.queryByRole('link', { name: 'Open Topology' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent("This cluster's features are from its last check");
     here.pathname = '/clusters/c1/subscriptions';
   });
 

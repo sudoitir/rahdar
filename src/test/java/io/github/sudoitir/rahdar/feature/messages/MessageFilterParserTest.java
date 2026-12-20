@@ -43,6 +43,21 @@ class MessageFilterParserTest {
     }
 
     @Test
+    void foldingTheCaseOfAClusterOrSystemNameIsRefusedWithTheFix() {
+        for (String where : new String[] {"lower(cluster) = 'prod'", "upper(system) IN ('KAFKA')"}) {
+            assertThatThrownBy(() -> parser.parseWhere(where))
+                    .isInstanceOf(FilterSyntaxException.class)
+                    .satisfies(e -> {
+                        FilterSyntaxException syntax = (FilterSyntaxException) e;
+                        assertThat(syntax.getMessage())
+                                .contains("compare exactly")
+                                .contains("= 'name'");
+                        assertThat(syntax.code()).isEqualTo("NOT_IN_DIALECT");
+                    });
+        }
+    }
+
+    @Test
     void aBlankFilterIsRefused() {
         assertThatThrownBy(() -> parser.parseWhere("  ")).isInstanceOf(FilterSyntaxException.class);
     }

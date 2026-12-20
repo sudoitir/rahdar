@@ -81,7 +81,13 @@ public record QueryPlan(
      * Something true about this plan the operator has to be told. A notice is never a
      * reason to hide a result — it is the reason a result is not what it looks like.
      */
-    public record Notice(Kind kind, String detail) {
+    public record Notice(Kind kind, String subject, String detail) {
+
+        /** A notice that is about the query as a whole, not about one queue. */
+        public Notice(Kind kind, String detail) {
+            this(kind, null, detail);
+        }
+
         public enum Kind {
             /** The FROM pattern matched no subscription at all — distinct from an empty result. */
             NO_SUBSCRIPTION_MATCHED,
@@ -129,7 +135,23 @@ public record QueryPlan(
              * The pattern matched queues that can only be consumed, which would take their messages, so they
              * were not read. The notice names them.
              */
-            NOT_BROWSABLE
+            NOT_BROWSABLE,
+            /**
+             * An ActiveMQ Classic queue holds more than the broker returns to one browse, so a search that reads the
+             * live queue sees only the first window of it. Capture reads all of it.
+             */
+            BROWSE_WINDOW,
+            /** A capture on this system cannot copy what is published to the default exchange straight to a queue. */
+            DEFAULT_EXCHANGE,
+            /** A stream seeks by whole seconds, so it was read from the second before the start time. */
+            TIME_SECOND,
+            /** A topic with no time bound holds more records than the scan cap, so the newest may not be reached. */
+            SCAN_LARGE_TOPIC,
+            /**
+             * The query names key, partition or offset, and this cluster's messages lack some of them, so they are
+             * NULL here: a comparison excludes the row and IS NULL keeps it.
+             */
+            LOG_COLUMN_ABSENT
         }
     }
 

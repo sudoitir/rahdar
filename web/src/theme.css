@@ -151,7 +151,7 @@
   --as-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --as-ease: var(--as-ease-out);
 
-  /* SQL Console editor (CodeMirror). Four token roles, no more — the dialect has
+  /* Message search editor (CodeMirror). Four token roles, no more — the dialect has
      keywords, strings, numbers and identifiers, and an identifier reads as body
      text on purpose so the eye lands on what the operator typed, not on syntax. */
   --as-code-bg: var(--as-surface-sunken);
@@ -254,6 +254,15 @@
   --as-chart-seq-1: var(--mantine-color-orchid-6);
   --as-chart-seq-2: var(--mantine-color-orchid-4);
   --as-chart-seq-3: var(--mantine-color-orchid-2);
+
+  /* Message search charts: a single series is the accent at about 60 %, so a bar chart is not the heaviest thing on the
+     page; several series are distinct, desaturated hues that hold 3:1 against the surface in each scheme. */
+  --as-series-single: color-mix(in srgb, var(--as-accent) 60%, transparent);
+  --as-series-1: var(--mantine-color-lagoon-4);
+  --as-series-2: var(--mantine-color-orchid-4);
+  --as-series-3: var(--mantine-color-amber-4);
+  --as-series-4: var(--as-text-dimmed);
+  --as-series-5: var(--as-border-strong);
 }
 
 /* Light overrides. Dark is the base above; only the values that must change for
@@ -282,6 +291,9 @@
   --as-flow-minimap-mask: rgba(255, 255, 255, 0.6);
   --as-canvas-grid: var(--mantine-color-gray-3);
   --as-chart-2: var(--mantine-color-orchid-6);
+  --as-series-1: var(--mantine-color-lagoon-6);
+  --as-series-2: var(--mantine-color-orchid-5);
+  --as-series-3: var(--mantine-color-amber-6);
   /* Editor tokens are body text, so the AA 4.5:1 floor applies to all of them. The dark-scheme steps
      do not clear it on a light surface; these are the first steps down each ramp that do. */
   --as-code-keyword: var(--mantine-color-iris-7);
@@ -336,6 +348,19 @@
    the hover every other control takes holds the text above 4.5:1. */
 :root[data-mantine-color-scheme='dark'] .mantine-Menu-item {
   --menu-item-hover: var(--mantine-color-default-hover);
+}
+
+/* A disabled switch still says whether it is on. Mantine draws both states of a disabled switch as one faint track,
+   so a viewer who may not change a setting cannot read it (in the dark scheme the track all but disappears). The
+   track keeps its edge, and an on switch keeps a fill, in the dimmed text colour rather than the accent: it reads as
+   on, and as not for this reader to change. */
+:root .mantine-Switch-input:disabled + .mantine-Switch-track {
+  border: var(--as-border-w) solid var(--as-border-strong);
+}
+
+:root .mantine-Switch-input:disabled:checked + .mantine-Switch-track {
+  background-color: var(--as-text-dimmed);
+  border-color: var(--as-text-dimmed);
 }
 
 /* The smallest button is 24px tall, the target size WCAG 2.5.8 asks of a control however much

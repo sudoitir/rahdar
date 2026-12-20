@@ -17,7 +17,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * The content policy applied to the SQL console (sql-console spec): governed result rows, residual
+ * The content policy applied to Message search (sql-console spec): governed result rows, residual
  * predicates evaluated over masked content, and a refusal for predicates on masked fields.
  */
 @Component
@@ -27,6 +27,7 @@ public class SqlGovernance {
     private static final String HEADER_GROUP_ID = "groupId";
     private static final String HEADER_USER_ID = "userId";
     private static final String HEADER_REPLY_TO = "replyTo";
+    private static final String HEADER_KEY = "key";
 
     private final ContentPolicy policy;
     private final FilterGovernance filter;
@@ -44,9 +45,20 @@ public class SqlGovernance {
         return policy.mayClear(clusterId, subscriptionPattern);
     }
 
+    /** The query text with the values a masking rule covers masked, for the audit record. */
+    public String maskedText(String text) {
+        return policy.governText(text);
+    }
+
     /** A result row as the caller may see it. */
     public GovernedMessage govern(UUID clusterId, boolean clearAccess, Row row) {
         return policy.govern(new GovernContext(clusterId, row.destination(), clearAccess), content(row));
+    }
+
+    /** Content that is not a row, such as one sampled value, as the caller may see it. */
+    public GovernedMessage governContent(
+            UUID clusterId, String destination, boolean clearAccess, MessageContent content) {
+        return policy.govern(new GovernContext(clusterId, destination, clearAccess), content);
     }
 
     /** A row as Rahdar may store it: masked for everyone, with sealable originals collected. */
@@ -89,7 +101,8 @@ public class SqlGovernance {
                 row.sourceMessageId(),
                 row.log(),
                 content.decoded() != null ? content.decoded() : row.decoded(),
-                content.decodedKey() != null ? content.decodedKey() : row.decodedKey());
+                content.decodedKey() != null ? content.decodedKey() : row.decodedKey(),
+                content.headers().getOrDefault(HEADER_KEY, row.key()));
     }
 
     static MessageContent content(Row row) {
@@ -98,6 +111,9 @@ public class SqlGovernance {
         headers.put(HEADER_GROUP_ID, row.groupId());
         headers.put(HEADER_USER_ID, row.userId());
         headers.put(HEADER_REPLY_TO, row.replyTo());
+        if (row.key() != null) {
+            headers.put(HEADER_KEY, row.key());
+        }
         return new MessageContent(
                 headers, row.properties(), row.body(), row.bodyBase64(), null, row.decoded(), row.decodedKey());
     }
@@ -121,10 +137,31 @@ public class SqlGovernance {
         }
     }
 
-    /** The first field a predicate or ordering names that a masking rule covers, or null. */
+    /**
+     * {@link #guardPredicates} for every cluster a search reads, each by the caller's own access to it: clear access
+     * on one cluster does not excuse a masked field on another. The refusal names the field and the first cluster
+     * that fails. {@code clusters} maps each cluster's id to the name the refusal gives it.
+     */
+    public void guardEach(Map<UUID, String> clusters, QueryAst ast) {
+        String field = maskedField(ast);
+        if (field == null) {
+            return;
+        }
+        clusters.forEach((id, name) -> {
+            if (!clearAccess(id, ast.subscriptionPattern())) {
+                throw new GovernanceRefusedException(field, name);
+            }
+        });
+    }
+
+    /**
+     * The first field a predicate, a grouping or an ordering names that a masking rule covers, or null. Grouping
+     * counts like ordering does: a count per value of a masked field lists the values.
+     */
     public String maskedField(QueryAst ast) {
         List<Term> terms = new ArrayList<>();
         terms.addAll(FilterAst.terms(ast.where()));
+        terms.addAll(ast.groupBy());
         if (ast.orderBy() != null) {
             ast.orderBy().forEach(order -> terms.add(order.term()));
         }

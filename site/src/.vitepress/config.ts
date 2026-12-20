@@ -61,9 +61,10 @@ const abs = (path: string): string => ORIGIN + path.replace(/^\//, '');
 
 /**
  * One record per release, per decision and per API problem type: kept for readers and clients who follow a link,
- * out of the search index (ADR-0253, ADR-0260). Their indexes stay indexable.
+ * out of the search index (ADR-0253, ADR-0260). Their indexes stay indexable. So is `guide/sql-console`, the old
+ * address of Message search, which only sends a reader on (ADR-0272).
  */
-const NOINDEX = /^(?:reference\/(?:changelog|adr)|problems)\/(?!index\.md$)[^/]+\.md$/;
+const NOINDEX = /^(?:(?:reference\/(?:changelog|adr)|problems)\/(?!index\.md$)[^/]+\.md|(?:(?:fa|zh)\/)?guide\/sql-console\.md)$/;
 const isPost = (relativePath: string): boolean => /^blog\/(?!index\.md$)[^/]+\.md$/.test(withoutLocale(relativePath));
 
 /** A page's `title` frontmatter, so a sidebar label is the page's own title in its own language. */
@@ -82,8 +83,9 @@ const GUIDE = [
     'use',
     [
       'dashboard',
+      'cluster-overview',
       'flow',
-      'sql-console',
+      'message-search',
       'message-capture',
       'message-transfer',
       'broker-configuration',

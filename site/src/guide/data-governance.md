@@ -78,7 +78,7 @@ environment, or for one cluster. Credentials stay dropped even then. A value sho
 sensitive, so the person reading it knows it is.
 
 Every response that served a sensitive value in clear writes a `VIEW_CLEAR` audit event with the caller, the
-cluster, the target, and the classes and counts served — never the values. A SQL console query records the same
+cluster, the target, and the classes and counts served — never the values. A Message search query records the same
 as `clearFields` on its own audit event.
 
 Wildcard grants include `message:clear`: a role holding `*` (the built-in ADMIN) or `message:*` sees clear
@@ -91,7 +91,7 @@ with the administration permissions they need — `user:admin`, `settings:write`
 `governance:write` and so on — and grant `message:clear` only to a role for the people whose work requires it,
 scoped to the clusters where they need it.
 
-## The SQL console
+## Message search
 
 - Result rows, live tails and CSV/JSON exports carry masked values exactly as they are shown.
 - A query that filters or orders on a field a masking rule covers is **refused** for a caller without

@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCapture
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionEntity;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
@@ -36,13 +37,15 @@ class MessageIndexCoverageTest {
     private MessageCaptureNodeRepository captureNodes;
     private QueueSnapshots snapshots;
     private MessageIndexCoverage coverage;
+    private ClusterKinds kinds;
 
     @BeforeEach
     void setUp() {
         subscriptions = mock(MessageIndexSubscriptionRepository.class);
         captureNodes = mock(MessageCaptureNodeRepository.class);
         snapshots = mock(QueueSnapshots.class);
-        coverage = new MessageIndexCoverage(subscriptions, captureNodes, snapshots);
+        kinds = mock(ClusterKinds.class);
+        coverage = new MessageIndexCoverage(subscriptions, captureNodes, snapshots, mock(CaptureTap.class), kinds);
     }
 
     private MessageIndexSubscriptionEntity subscription(String pattern, Instant captureFrom, int retentionDays) {
@@ -372,5 +375,35 @@ class MessageIndexCoverageTest {
         node.setNodeId(target.nodeId());
         node.setCaptureState(state);
         return node;
+    }
+
+    @Test
+    void aClassicPatternCoversTheQueuesBelowItsSegment() {
+        when(kinds.systemId(CLUSTER)).thenReturn("activemq");
+        when(subscriptions.findByClusterId(CLUSTER))
+                .thenReturn(List.of(subscription("orders.>", Instant.now().minus(Duration.ofDays(1)), 7)));
+
+        assertThat(coverage.check(CLUSTER, ast("SELECT * FROM \"orders.>\""), List.of(target("orders.eu.paid"))))
+                .noneSatisfy(notice -> assertThat(notice.detail()).contains("no subscription captures"));
+    }
+
+    @Test
+    void aRabbitMqPatternCoversQueuesWhoseNameContinuesWithoutADot() {
+        when(kinds.systemId(CLUSTER)).thenReturn("rabbitmq");
+        when(subscriptions.findByClusterId(CLUSTER))
+                .thenReturn(List.of(subscription("orders*", Instant.now().minus(Duration.ofDays(1)), 7)));
+
+        assertThat(coverage.check(CLUSTER, ast("SELECT * FROM \"orders*\""), List.of(target("orders-eu"))))
+                .noneSatisfy(notice -> assertThat(notice.detail()).contains("no subscription captures"));
+    }
+
+    @Test
+    void anArtemisPatternStillStopsAtItsWord() {
+        when(kinds.systemId(CLUSTER)).thenReturn("artemis");
+        when(subscriptions.findByClusterId(CLUSTER))
+                .thenReturn(List.of(subscription("orders*", Instant.now().minus(Duration.ofDays(1)), 7)));
+
+        assertThat(coverage.check(CLUSTER, ast("SELECT * FROM \"orders*\""), List.of(target("orders.eu"))))
+                .anySatisfy(notice -> assertThat(notice.detail()).contains("no subscription captures"));
     }
 }

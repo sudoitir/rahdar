@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCapture
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionEntity;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,13 +24,15 @@ public class CaptureCoverage {
 
     private final MessageIndexSubscriptionRepository subscriptions;
     private final MessageCaptureNodeRepository captureNodes;
+    private final ClusterKinds kinds;
 
     @Transactional(readOnly = true)
     public boolean isCaptured(UUID clusterId, UUID nodeId, String address) {
+        String system = kinds.systemId(clusterId);
         return subscriptions.findByClusterId(clusterId).stream()
                 .filter(MessageIndexSubscriptionEntity::isEnabled)
                 .filter(s -> s.getMode() == CaptureMode.CAPTURE)
-                .filter(s -> QueueNamePattern.matches(s.getSubscriptionPattern(), address))
+                .filter(s -> QueueNamePattern.matchesQueue(system, s.getSubscriptionPattern(), address))
                 .anyMatch(s -> captureNodes
                         .findBySubscriptionIdAndNodeId(s.getId(), nodeId)
                         .map(MessageCaptureNodeEntity::getCaptureState)

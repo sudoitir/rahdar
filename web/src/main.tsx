@@ -13,6 +13,7 @@ import '@mantine/notifications/styles.css';
 import '@mantine/spotlight/styles.css';
 import '@mantine/charts/styles.css';
 import '@mantine/code-highlight/styles.css';
+import '@mantine/dates/styles.css';
 import '@xyflow/react/dist/style.css';
 import './theme.css';
 
@@ -24,7 +25,8 @@ import { FeatureProvider } from './kernel/FeatureProvider.tsx';
 import { cssVariablesResolver, theme } from './theme.ts';
 import { BootNotice } from './kernel/plugins/BootNotice.tsx';
 import { createAppRouter } from './app/router.ts';
-import { manifestKey } from './kernel/manifest.ts';
+import { manifestKey, type ManifestView } from './kernel/manifest.ts';
+import { installConsoleErrorReporter, reportConsoleError } from './kernel/errors/report.ts';
 import { boot } from './kernel/plugins/boot.ts';
 // A module is only in Module Federation's shared scope when the host bundle imports it; this is
 // what hands plugin bundles the running Rahdar's SDK instead of a copy of their own.
@@ -58,6 +60,11 @@ const queryClient = new QueryClient({
   }),
 });
 
+// Unexpected errors of this page reach the server's log (ADR-0271); the listeners cost nothing until one fires.
+installConsoleErrorReporter({
+  clientBuild: () => queryClient.getQueryData<ManifestView>(manifestKey)?.productVersion ?? null,
+});
+
 // Learn Rahdar's clock before anything renders a duration. Started outside React
 // so it survives StrictMode's double-mount and is not tied to any one route
 // (`app/time.ts`); it never rejects, so nothing downstream has to handle it. The sign-in page
@@ -74,7 +81,13 @@ const router = createAppRouter(queryClient, features);
 // A toast's link (such as a held operation's "View request") moves inside the app, not by a page load.
 setInAppNavigate((to) => router.history.push(to));
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, {
+  // React no longer logs an uncaught render error itself once this is set, so the console keeps showing it.
+  onUncaughtError: (error, info) => {
+    reportConsoleError('UNCAUGHT', error);
+    console.error(error, info.componentStack);
+  },
+}).render(
   <StrictMode>
     <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto">
       <CodeHighlightAdapterProvider adapter={shikiAdapter}>

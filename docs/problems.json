@@ -253,6 +253,18 @@
     "statuses" : [ 404 ],
     "title" : "The connector does not exist"
   }, {
+    "description" : "The session or the replica sent more console error reports than the limit allows in this minute, so the report was not logged. The Retry-After header gives the seconds until the next window; the console does not retry.",
+    "module" : "feature.diagnostics",
+    "slug" : "console-error-rate-limited",
+    "statuses" : [ 429 ],
+    "title" : "Too many console error reports"
+  }, {
+    "description" : "The report body is over 32768 bytes, so it was not read or logged. The console cuts its fields well below this, so only another client can send one.",
+    "module" : "feature.diagnostics",
+    "slug" : "console-error-too-large",
+    "statuses" : [ 413 ],
+    "title" : "Console error report too large"
+  }, {
     "description" : "The change conflicts with something that already exists. Look the existing item up, or choose another name.",
     "module" : "kernel.core",
     "slug" : "constraint-violation",
@@ -264,6 +276,12 @@
     "slug" : "csrf",
     "statuses" : [ 403 ],
     "title" : "CSRF token missing or invalid"
+  }, {
+    "description" : "A mapped dead-letter topic cannot be excluded. Remove the mapping first.",
+    "module" : "feature.messages",
+    "slug" : "dead-letter-topic-mapped",
+    "statuses" : [ 409 ],
+    "title" : "That topic is mapped by an operator"
   }, {
     "description" : "A rejection needs a reason, which the requester sees. Send a reason with the vote.",
     "module" : "kernel.approval",
@@ -486,6 +504,12 @@
     "slug" : "invalid-credentials",
     "statuses" : [ 401 ],
     "title" : "Authentication failed"
+  }, {
+    "description" : "The pattern breaks the rule grammar (400, with field pattern), repeats an existing rule (409), exceeds the 50 custom rules a cluster keeps (409), or names a built-in rule to remove (409). The detail says which.",
+    "module" : "feature.messages",
+    "slug" : "invalid-dead-letter-rule",
+    "statuses" : [ 400, 409 ],
+    "title" : "That naming rule cannot be saved"
   }, {
     "description" : "The log filter is not in the filter dialect, or names a column a log record does not have. The detail names the construct and may suggest a fix; it never repeats the literals you wrote.",
     "module" : "feature.messages",
@@ -973,11 +997,41 @@
     "statuses" : [ 401 ],
     "title" : "Sign-in timed out"
   }, {
+    "description" : "The caller already has as many searches running as one operator may. The running property says how many, and the Retry-After header how long to wait before trying again.",
+    "module" : "feature.sql",
+    "slug" : "sql-busy",
+    "statuses" : [ 429 ],
+    "title" : "Too many searches are running"
+  }, {
+    "description" : "The cursor to load the next rows was edited, was issued for another search or another user, or is not one this instance issued. Run the search again to get a new one.",
+    "module" : "feature.sql",
+    "slug" : "sql-cursor-invalid",
+    "statuses" : [ 400 ],
+    "title" : "The continuation cursor is not valid"
+  }, {
+    "description" : "The caller already keeps as many saved searches as one operator may (rahdar.sql.max-saved-per-user). Delete one before saving another.",
+    "module" : "feature.sql",
+    "slug" : "sql-saved-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many saved searches"
+  }, {
+    "description" : "The caller already has a saved search with that name. Choose another name, or replace the existing one.",
+    "module" : "feature.sql",
+    "slug" : "sql-saved-name-taken",
+    "statuses" : [ 409 ],
+    "title" : "That saved search name is taken"
+  }, {
     "description" : "The query is not in the console's SQL dialect. The offending and suggestion properties point at the part to change.",
     "module" : "feature.sql",
     "slug" : "sql-syntax",
     "statuses" : [ 400 ],
     "title" : "That is not the console's dialect"
+  }, {
+    "description" : "A live tail follows one cluster, or only what the message index captures, and this search reads more. The reason property says why and the fix property is the edit that makes it follow one cluster.",
+    "module" : "feature.sql",
+    "slug" : "sql-tail-too-wide",
+    "statuses" : [ 422 ],
+    "title" : "A live tail cannot follow this search"
   }, {
     "description" : "What the preview showed no longer matches the cluster, so nothing was changed. Preview again and confirm the new numbers.",
     "module" : "kernel.core",

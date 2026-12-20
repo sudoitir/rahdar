@@ -270,4 +270,261 @@ class SqlQueryParserRulesTest {
         rejectsWhere("timestamp > now() - interval 'x hours'", "whole number");
         rejectsWhere("timestamp > now() - interval '-1 hours'", "cannot be negative");
     }
+
+    // ---- boolean tree, counting, regex and marks --------------------------
+
+    private QueryMark mark(String sql) {
+        SqlSyntaxException thrown =
+                org.junit.jupiter.api.Assertions.assertThrows(SqlSyntaxException.class, () -> parser.parse(sql));
+        assertThat(thrown.mark()).as("every refusal of the parser is placed").isNotNull();
+        return thrown.mark();
+    }
+
+    private static String applied(String sql, QueryMark.Fix fix) {
+        String out = sql;
+        for (QueryMark.Edit edit : fix.edits().reversed()) {
+            out = out.substring(0, edit.from()) + edit.insert() + out.substring(edit.to());
+        }
+        return out;
+    }
+
+    private static String marked(String sql, QueryMark mark) {
+        return sql.substring(mark.range().from(), mark.range().to());
+    }
+
+    @Test
+    void theBooleanTreeKeepsItsShape() {
+        Predicate p = where("NOT (priority BETWEEN 1 AND 3 OR body IS NOT NULL) AND (durable = true OR size > 4)");
+
+        assertThat(p).isInstanceOf(Predicate.And.class);
+        List<Predicate> parts = ((Predicate.And) p).parts();
+        assertThat(parts.getFirst()).isInstanceOf(Predicate.Not.class);
+        assertThat(((Predicate.Not) parts.getFirst()).inner()).isInstanceOf(Predicate.Or.class);
+        assertThat(parts.get(1)).isInstanceOf(Predicate.Or.class);
+    }
+
+    @Test
+    void theNewColumnsAreInTheCatalogue() {
+        for (String column : List.of("cluster", "system", "timestamp_type", "exchange", "routing_key")) {
+            assertThat(parse(column + " = 'x'").where()).as(column).isInstanceOf(Predicate.Compare.class);
+        }
+    }
+
+    @Test
+    void clusterAndSystemTakeOnlyAnEqualityOrAList() {
+        assertThat(where("cluster IN ('a', 'b')")).isInstanceOf(Predicate.In.class);
+        assertThat(where("system <> 'kafka'")).isInstanceOf(Predicate.Compare.class);
+        assertThat(where("cluster NOT IN ('a')")).isInstanceOf(Predicate.In.class);
+        rejectsWhere("cluster LIKE 'a%'", "compares with =, <>, IN and NOT IN");
+        rejectsWhere("cluster > 'a'", "compares with =, <>, IN and NOT IN");
+        rejectsWhere("system IS NULL", "compares with =, <>, IN and NOT IN");
+        rejectsWhere("cluster = 4", "compares with =, <>, IN and NOT IN");
+        rejectsWhere("cluster BETWEEN 'a' AND 'b'", "compares with =, <>, IN and NOT IN");
+    }
+
+    @Test
+    void aClusterNameUnderOrAndNotIsLegal() {
+        assertThat(where("cluster = 'a' OR cluster = 'b'")).isInstanceOf(Predicate.Or.class);
+        assertThat(where("NOT cluster = 'a'")).isInstanceOf(Predicate.Not.class);
+    }
+
+    @Test
+    void countByGroupIsACountQuery() {
+        QueryAst ast = parser.parse("SELECT cluster, props.tenant, COUNT(*) FROM \"q\" WHERE priority > 4"
+                + " GROUP BY cluster, props.tenant ORDER BY cluster LIMIT 20");
+
+        assertThat(ast.statement()).isEqualTo(QueryAst.Statement.COUNT);
+        assertThat(ast.groupBy()).containsExactly(new Term.ColumnTerm(Column.CLUSTER), new Term.PropertyTerm("tenant"));
+        assertThat(ast.projection()).isEmpty();
+        assertThat(ast.where()).isNotNull();
+        assertThat(ast.limit()).isEqualTo(20);
+    }
+
+    @Test
+    void aCountOfEverythingNeedsNoGroup() {
+        QueryAst ast = parser.parse("select count(*) from \"q\"");
+
+        assertThat(ast.statement()).isEqualTo(QueryAst.Statement.COUNT);
+        assertThat(ast.groupBy()).isEmpty();
+    }
+
+    @Test
+    void aCountMayGroupByAJsonPathAndTheSystem() {
+        QueryAst ast =
+                parser.parse("SELECT system, body->>'status', COUNT(*) FROM \"q\" GROUP BY system, body->>'status'");
+
+        assertThat(ast.groupBy()).containsExactly(new Term.ColumnTerm(Column.SYSTEM), new Term.JsonTerm("status"));
+    }
+
+    @Test
+    void aSelectOfMessagesIsStillMessages() {
+        QueryAst ast = parser.parse("SELECT priority, body FROM \"q\"");
+
+        assertThat(ast.statement()).isEqualTo(QueryAst.Statement.MESSAGES);
+        assertThat(ast.groupBy()).isEmpty();
+    }
+
+    @Test
+    void groupByWithoutACountIsRefused() {
+        QueryMark mark = mark("SELECT * FROM \"q\" GROUP BY priority");
+
+        assertThat(mark.code()).isEqualTo("NOT_IN_DIALECT");
+        assertThat(marked("SELECT * FROM \"q\" GROUP BY priority", mark)).isEqualTo("GROUP");
+    }
+
+    @Test
+    void aCountWithoutItsGroupByIsRefusedWithTheFixThatAddsIt() {
+        String sql = "SELECT cluster, system, COUNT(*) FROM \"q\" WHERE priority > 4 ORDER BY cluster";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("GROUP_BY_REQUIRED");
+        assertThat(marked(sql, mark)).isEqualTo("cluster");
+        assertThat(applied(sql, mark.fixes().getFirst()))
+                .isEqualTo("SELECT cluster, system, COUNT(*) FROM \"q\" WHERE priority > 4"
+                        + " GROUP BY cluster, system ORDER BY cluster");
+        parser.parse(applied(sql, mark.fixes().getFirst()));
+    }
+
+    @Test
+    void aSelectedColumnMissingFromGroupByIsAddedByTheFix() {
+        String sql = "SELECT cluster, system, COUNT(*) FROM \"q\" GROUP BY cluster";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("GROUP_BY_REQUIRED");
+        assertThat(marked(sql, mark)).isEqualTo("system");
+        assertThat(applied(sql, mark.fixes().getFirst()))
+                .isEqualTo("SELECT cluster, system, COUNT(*) FROM \"q\" GROUP BY cluster, system");
+    }
+
+    @Test
+    void anyOtherAggregateIsRefusedWherever() {
+        for (String sql : List.of(
+                "SELECT SUM(size) FROM \"q\"",
+                "SELECT AVG(size) FROM \"q\"",
+                "SELECT COUNT(priority) FROM \"q\"",
+                "SELECT COUNT(*), COUNT(*) FROM \"q\"",
+                "SELECT * FROM \"q\" WHERE max(size) > 4")) {
+            assertThat(mark(sql).code()).as(sql).isEqualTo("AGGREGATE_NOT_ALLOWED");
+        }
+    }
+
+    @Test
+    void countCannotBeSelectedWithStarOrAComputedGroup() {
+        assertThat(mark("SELECT *, COUNT(*) FROM \"q\"").code()).isEqualTo("NOT_IN_DIALECT");
+        assertThat(mark("SELECT lower(body), COUNT(*) FROM \"q\" GROUP BY lower(body)")
+                        .code())
+                .isEqualTo("NOT_IN_DIALECT");
+    }
+
+    @Test
+    void regexInFromIsASubscriptionExpression() {
+        QueryAst ast = parser.parse("SELECT * FROM regex('^orders\\..*$') WHERE priority > 1");
+        QueryAst qualified = parser.parse("SELECT * FROM index.regex('a|b')");
+
+        assertThat(ast.patternKind()).isEqualTo(QueryAst.PatternKind.REGEX);
+        assertThat(ast.subscriptionPattern()).isEqualTo("^orders\\..*$");
+        assertThat(qualified.source()).isEqualTo(QueryAst.Source.INDEX);
+        assertThat(parser.parse("SELECT * FROM \"orders.*\"").patternKind()).isEqualTo(QueryAst.PatternKind.WILDCARD);
+    }
+
+    @Test
+    void aRegexThatDoesNotCompileIsMarkedAtItsLiteral() {
+        String sql = "SELECT * FROM regex('(unclosed')";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("SYNTAX");
+        assertThat(marked(sql, mark)).isEqualTo("'(unclosed'");
+        assertThat(mark("SELECT * FROM regex('')").code()).isEqualTo("SYNTAX");
+        assertThat(mark("SELECT * FROM regex('a', 'b')").code()).isEqualTo("NOT_IN_DIALECT");
+        assertThat(mark("SELECT * FROM other('a')").code()).isEqualTo("NOT_IN_DIALECT");
+    }
+
+    @Test
+    void aMisspeltColumnIsMarkedAndTheFixReplacesIt() {
+        String sql = "SELECT * FROM \"q\" WHERE staus = 'FAILED'";
+        // 'status' is not a column of the dialect; 'size' is the near miss for a one-letter slip
+        QueryMark mark = mark("SELECT * FROM \"q\" WHERE prioritty > 4");
+
+        assertThat(mark.code()).isEqualTo("UNKNOWN_COLUMN");
+        assertThat(marked("SELECT * FROM \"q\" WHERE prioritty > 4", mark)).isEqualTo("prioritty");
+        assertThat(mark.fixes()).singleElement().satisfies(fix -> {
+            assertThat(fix.label()).isEqualTo("Use priority");
+            assertThat(applied("SELECT * FROM \"q\" WHERE prioritty > 4", fix))
+                    .isEqualTo("SELECT * FROM \"q\" WHERE priority > 4");
+        });
+        assertThat(mark(sql).fixes()).isEmpty();
+    }
+
+    @Test
+    void aSwapOfTwoLettersIsANearMiss() {
+        QueryMark mark = mark("SELECT * FROM \"q\" WHERE prioirty > 4");
+
+        assertThat(mark.fixes())
+                .singleElement()
+                .satisfies(fix -> assertThat(fix.label()).isEqualTo("Use priority"));
+    }
+
+    @Test
+    void aColumnTheDialectOnceCalledByAnotherNameSaysSo() {
+        String sql = "SELECT * FROM \"q\" WHERE queue = 'orders'";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("OLD_COLUMN_NAME");
+        assertThat(applied(sql, mark.fixes().getFirst()))
+                .isEqualTo("SELECT * FROM \"q\" WHERE subscription = 'orders'");
+    }
+
+    @Test
+    void anUnknownFunctionIsMarkedWithItsNearMiss() {
+        String sql = "SELECT * FROM \"q\" WHERE lowr(body) = 'a'";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("UNKNOWN_FUNCTION");
+        assertThat(marked(sql, mark)).isEqualTo("lowr(body)");
+        assertThat(mark.fixes())
+                .singleElement()
+                .satisfies(fix -> assertThat(fix.label()).isEqualTo("Use lower"));
+    }
+
+    @Test
+    void syntaxErrorsAreMarkedAtTheTokenTheParserStoppedAt() {
+        String sql = "SELECT * FROM \"q\" WHERE priority >";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("SYNTAX");
+        assertThat(mark.range().from()).isLessThanOrEqualTo(sql.length());
+        assertThat(mark("   ").code()).isEqualTo("SYNTAX");
+    }
+
+    @Test
+    void clauseRefusalsAreMarkedAtTheirKeyword() {
+        String sql = "SELECT * FROM \"q\" HAVING priority > 1";
+
+        assertThat(marked(sql, mark(sql))).isEqualToIgnoringCase("having");
+        assertThat(mark("DELETE FROM \"q\"").code()).isEqualTo("NOT_IN_DIALECT");
+    }
+
+    @Test
+    void positionsFollowLinesAndTabs() {
+        String sql = "SELECT *\n\tFROM \"q\"\r\n\tWHERE\tpriority > 1\n\t\tAND wibble = 2";
+        QueryMark mark = mark(sql);
+
+        assertThat(mark.code()).isEqualTo("UNKNOWN_COLUMN");
+        assertThat(marked(sql, mark)).isEqualTo("wibble");
+    }
+
+    @Test
+    void aMarkIsPlacedWhateverTheCodeThatRefused() {
+        for (String sql : List.of(
+                "SELECT * FROM \"q\" WHERE body ~ 'a'",
+                "SELECT * FROM \"q\" JOIN \"r\" ON 1 = 1",
+                "SELECT * FROM \"q\" LIMIT 0",
+                "SELECT keyy FROM \"q\"",
+                "SELECT * FROM \"q\" WHERE (1, 2) = 3",
+                "SELECT * FROM \"q\" WHERE props. = 1")) {
+            QueryMark mark = mark(sql);
+            assertThat(mark.range().from()).as(sql).isBetween(0, sql.length());
+            assertThat(mark.range().to()).as(sql).isBetween(mark.range().from(), sql.length());
+        }
+    }
 }
