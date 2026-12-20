@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -125,6 +126,22 @@ class FieldSamplerTest {
         });
         // The second answer came from the cache: one read, never one per caller.
         verify(brokers, times(1)).execute(any(), any(), any());
+    }
+
+    @Test
+    void aValueGovernanceReturnsNothingForIsDroppedForACallerWithoutClearAccess() {
+        doAnswer(i -> {
+                    MessageContent content = i.getArgument(3);
+                    return new GovernedMessage(
+                            content.headers(), Map.of(), content.body(), List.of(), List.of(), Map.of(), 1);
+                })
+                .when(governance)
+                .governContent(any(), any(), eq(false), any());
+        clear.set(false);
+
+        FieldSampler.Answer answer = sampler(10).complete(values(""));
+
+        assertThat(answer.items()).isEmpty();
     }
 
     @Test

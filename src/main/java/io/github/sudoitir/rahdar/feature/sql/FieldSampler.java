@@ -147,7 +147,9 @@ public class FieldSampler {
             boolean clear = governance.clearAccess(cluster.id(), ast.subscriptionPattern());
             for (Sample sample : held.samples()) {
                 Shown shown = shown(cluster.id(), request, sample, clear);
-                if (shown.label().toLowerCase(Locale.ROOT).startsWith(prefix) && items.size() < MAX_ITEMS) {
+                if (shown != null
+                        && shown.label().toLowerCase(Locale.ROOT).startsWith(prefix)
+                        && items.size() < MAX_ITEMS) {
                     items.putIfAbsent(shown.label(), new Item(shown.label(), null, shown.masked()));
                     where.computeIfAbsent(shown.label(), k -> new LinkedHashSet<>())
                             .add(cluster.name());
@@ -354,7 +356,10 @@ public class FieldSampler {
 
     private record Shown(String label, boolean masked) {}
 
-    /** The sample as this caller sees it: names are shown as they are, a value only as governance returns it. */
+    /**
+     * The sample as this caller sees it: names are shown as they are, a value only as governance returns it. Null when
+     * governance returned nothing for a caller without clear access: the raw value is never shown then.
+     */
     private Shown shown(UUID cluster, Request request, Sample sample, boolean clear) {
         if (sample.value() == null) {
             return new Shown(sample.name(), false);
@@ -362,6 +367,9 @@ public class FieldSampler {
         MessageContent content = content(request.field(), sample.value());
         GovernedMessage governed = governance.governContent(cluster, sample.destination(), clear, content);
         String served = served(governed, request.field());
+        if (served == null && !clear) {
+            return null;
+        }
         boolean masked = served != null && !served.equals(sample.value());
         return new Shown(served == null ? sample.value() : served, masked);
     }
