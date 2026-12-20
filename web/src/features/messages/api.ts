@@ -165,16 +165,23 @@ export interface SendVars {
   dryRun?: boolean;
 }
 
-export function useSendMessage(clusterId: string, subscriptionName: string) {
+/**
+ * Send one message. The target is the subscription named `subscriptionName`, or the resource `targetId` when one is
+ * given (a destination, such as a topic of a system whose topics take messages directly).
+ */
+export function useSendMessage(clusterId: string, subscriptionName: string, targetId?: string) {
   const ids = useRoleIds(clusterId);
   const qc = useQueryClient();
   // An InDoubtView (HTTP 202) is a send the broker never confirmed: it may be on the queue, so it refreshes too.
   return useMutation<AffectedView | DryRunView | InDoubtView, ApiError, SendVars>({
     mutationFn: ({ body, node, dryRun }) =>
-      request(`${messagesBase(clusterId, ids.subscription(subscriptionName))}${mutationQuery(node, dryRun)}`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      }),
+      request(
+        `${messagesBase(clusterId, targetId ?? ids.subscription(subscriptionName))}${mutationQuery(node, dryRun)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+        },
+      ),
     onSuccess: (result) => {
       // DryRunView carries `cap`; AffectedView does not. Only a real run changes state.
       if ('cap' in result) return;

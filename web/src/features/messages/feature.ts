@@ -13,6 +13,7 @@ import {
   MoveMessage,
   OpenMessage,
   RetryMessage,
+  SendToDestination,
 } from './rowActions.tsx';
 
 /** Message-browse navigable state (ADR-0021). Selection stays ephemeral (D10), not in the URL. */
@@ -104,6 +105,16 @@ export const messagesFeature = defineFeature({
   slots: {
     'subscription.actions': [
       { id: 'messages.browse', order: 20, section: 'open', Component: BrowseSubscriptionMessages },
+    ],
+    // Only where the system's destinations take messages directly and have no publish of their own (a Classic topic).
+    'destination.actions': [
+      {
+        id: 'messages.destination.send',
+        order: 30,
+        section: 'operate',
+        feature: FEATURE.systemActivemq,
+        Component: SendToDestination,
+      },
     ],
     'message.actions': [
       { id: 'messages.open', order: 10, section: 'open', Component: OpenMessage },
