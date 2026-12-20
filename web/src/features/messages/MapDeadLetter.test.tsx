@@ -88,6 +88,8 @@ describe('the add-a-dead-letter-topic form', () => {
 
     await waitFor(() => expect(bodies).toEqual([{ deadLetter: 'kafka.topic/audit-failures', origins: [] }]));
     expect(await screen.findByText(/Added dead-letter topic audit-failures/)).toBeInTheDocument();
+    // The picker is empty again: it does not go on showing the topic just added as if it were chosen.
+    expect(within(f).getByLabelText(/Dead-letter topic/)).toHaveValue('');
   });
 
   it('puts the own-origin message on the origins field', async () => {

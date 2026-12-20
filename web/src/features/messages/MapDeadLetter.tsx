@@ -119,6 +119,9 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
       onSuccess: () => {
         notify.succeeded({ action, subject: `dead-letter topic ${nameOf(values.deadLetter)}` });
         form.reset();
+        // A searchable picker shows its search text, not its value: left as it was, it would show the topic just added.
+        setDeadLetterSearch('');
+        setOriginSearch('');
         setMode('add');
       },
       onError: (error) => form.setErrors(serverErrors(error)),
