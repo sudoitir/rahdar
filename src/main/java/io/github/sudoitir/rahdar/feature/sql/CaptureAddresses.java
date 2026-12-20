@@ -79,10 +79,11 @@ public class CaptureAddresses {
      */
     private List<QueryPlan.Target> queueTargets(UUID clusterId, MessageIndexSubscriptionEntity subscription) {
         String pattern = subscription.getSubscriptionPattern();
+        String system = logs.systemId(clusterId);
         Instant now = Instant.now();
         return snapshots.forCluster(clusterId).stream()
                 .filter(row -> row.kind() == null || !row.kind().endsWith(".stream"))
-                .filter(row -> QueueNamePattern.matchesQueue(pattern, row.queueName()))
+                .filter(row -> QueueNamePattern.matchesQueue(system, pattern, row.queueName()))
                 .filter(row -> !isCaptureObject(row.queueName()))
                 .collect(Collectors.toMap(QueueSnapshot::queueName, row -> row, (a, b) -> a, LinkedHashMap::new))
                 .values()

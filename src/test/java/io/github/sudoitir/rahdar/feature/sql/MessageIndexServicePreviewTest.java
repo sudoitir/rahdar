@@ -22,6 +22,7 @@ import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
@@ -95,6 +96,7 @@ class MessageIndexServicePreviewTest {
                 properties,
                 instance,
                 lifecycle(),
+                mock(ClusterKinds.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
 
@@ -206,6 +208,7 @@ class MessageIndexServicePreviewTest {
                 properties,
                 mock(RahdarInstance.class),
                 lifecycle(),
+                mock(ClusterKinds.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
         service.delete(CLUSTER, id);

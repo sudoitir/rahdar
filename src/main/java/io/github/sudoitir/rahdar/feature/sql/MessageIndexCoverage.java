@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCapture
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionEntity;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Duration;
@@ -43,6 +44,7 @@ public class MessageIndexCoverage {
     private final MessageCaptureNodeRepository captureNodes;
     private final QueueSnapshots snapshots;
     private final CaptureTap tap;
+    private final ClusterKinds kinds;
 
     /**
      * Whether every target is being captured on the node it sits on, which is what lets a query
@@ -60,9 +62,11 @@ public class MessageIndexCoverage {
                 .filter(MessageIndexSubscriptionEntity::isEnabled)
                 .filter(s -> s.getMode() == CaptureMode.CAPTURE)
                 .toList();
+        String system = kinds.systemId(clusterId);
         return targets.stream()
                 .allMatch(target -> capturing.stream()
-                        .filter(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), target.subscription()))
+                        .filter(s -> QueueNamePattern.matchesQueue(
+                                system, s.getSubscriptionPattern(), target.subscription()))
                         .anyMatch(s -> captureNodes
                                 .findBySubscriptionIdAndNodeId(s.getId(), target.nodeId())
                                 .map(MessageCaptureNodeEntity::getCaptureState)
@@ -78,11 +82,12 @@ public class MessageIndexCoverage {
                 .toList();
         List<Notice> notices = new ArrayList<>();
 
+        String system = kinds.systemId(clusterId);
         List<String> uncovered = targets.stream()
                 .map(Target::subscription)
                 .distinct()
                 .filter(queue -> enabled.stream()
-                        .noneMatch(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), queue)))
+                        .noneMatch(s -> QueueNamePattern.matchesQueue(system, s.getSubscriptionPattern(), queue)))
                 .toList();
         if (!uncovered.isEmpty()) {
             notices.add(new Notice(
@@ -144,10 +149,12 @@ public class MessageIndexCoverage {
         }
         List<Notice> notices = new ArrayList<>();
 
+        String system = kinds.systemId(clusterId);
         List<String> uncoveredNodes = new ArrayList<>();
         for (Target target : targets) {
             boolean covered = capturing.stream()
-                    .filter(s -> QueueNamePattern.matchesQueue(s.getSubscriptionPattern(), target.subscription()))
+                    .filter(s ->
+                            QueueNamePattern.matchesQueue(system, s.getSubscriptionPattern(), target.subscription()))
                     .anyMatch(s -> captureNodes
                             .findBySubscriptionIdAndNodeId(s.getId(), target.nodeId())
                             .map(MessageCaptureNodeEntity::getCaptureState)

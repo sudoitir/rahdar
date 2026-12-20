@@ -3,9 +3,9 @@ package io.github.sudoitir.rahdar.feature.sql;
 import java.util.regex.Pattern;
 
 /**
- * Matches a {@code FROM} target against real queue names using <em>Artemis'</em>
- * wildcard syntax, not SQL's — {@code *} is exactly one dot-delimited word and
- * {@code #} is any number of them. An operator who has written {@code broker.xml}
+ * Matches a {@code FROM} target against real queue names using the wildcard syntax of the
+ * system the cluster runs, not SQL's. Artemis' is the default — {@code *} is exactly one
+ * dot-delimited word and {@code #} is any number of them. An operator who has written {@code broker.xml}
  * address settings already knows this syntax, and borrowing SQL's {@code %} here
  * would leave two wildcard dialects in one product.
  *
@@ -68,15 +68,19 @@ public final class QueueNamePattern {
         return Pattern.compile(regex.toString());
     }
 
-    /** Whether a pattern names a queue, by its path (`vhost/name`, where a system has namespaces) or by its own name. */
-    public static boolean matchesQueue(String pattern, String queueName) {
-        return matches(pattern, queueName) || matches(pattern, queueName.substring(queueName.lastIndexOf('/') + 1));
+    /**
+     * Whether a pattern names a queue, by its path (`vhost/name`, where a system has namespaces) or by its own name,
+     * in the wildcards of the system the cluster runs.
+     */
+    public static boolean matchesQueue(String system, String pattern, String queueName) {
+        return matches(system, pattern, queueName)
+                || matches(system, pattern, queueName.substring(queueName.lastIndexOf('/') + 1));
     }
 
-    public static boolean matches(String pattern, String queueName) {
-        if (!isPattern(pattern)) {
+    public static boolean matches(String system, String pattern, String queueName) {
+        if (!isPattern(system, pattern)) {
             return pattern.equals(queueName);
         }
-        return compile(pattern).matcher(queueName).matches();
+        return compile(system, pattern).matcher(queueName).matches();
     }
 }
