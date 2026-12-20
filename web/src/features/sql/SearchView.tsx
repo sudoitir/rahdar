@@ -57,6 +57,7 @@ import { EMPTY_QUERY, writeAppend, writeGroupBy } from './scopeWrite.ts';
 import { formatSearchFragment, useSearchFragment } from './searchFragment.ts';
 import { seconds, StatusLine } from './StatusLine.tsx';
 import { searchRowKey, useSqlStream } from './useSqlStream.ts';
+import { useKeysWithin } from './useKeysWithin.ts';
 import classes from './SearchView.module.css';
 
 const EXPORT: ActionVerb = { verb: 'Export', past: 'Exported', progressive: 'Exporting' };
@@ -210,6 +211,22 @@ function Workspace({
   const narrow = useMediaQuery('(max-width: 64rem)');
   // How the inspector was opened decides whether it moves in: a key press never animates.
   const how = useRef<'pointer' | 'keyboard'>('pointer');
+  const body = useRef<HTMLDivElement>(null);
+  // The last input decides it, wherever on the page it lands, so the listeners are on the document and not on the body.
+  useEffect(() => {
+    const key = () => {
+      how.current = 'keyboard';
+    };
+    const pointer = () => {
+      how.current = 'pointer';
+    };
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', pointer, true);
+    return () => {
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('pointerdown', pointer, true);
+    };
+  }, []);
 
   const refs = useMemo(() => new Map(all.map((c) => [c.id, c] as const)), [all]);
   const names = useMemo(() => new Map(all.map((c) => [c.id, c.name] as const)), [all]);
@@ -297,6 +314,14 @@ function Workspace({
       setOpenKey(searchRowKey(next));
     }
   };
+  // With the inspector open, its keys work from the grid too, where focus stays after a keyboard open.
+  useKeysWithin(body, (e) => {
+    const target = e.target as HTMLElement;
+    if (!openKey || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (target.closest('.cm-editor, input, textarea, [role="menu"], [role="dialog"]')) return;
+    if (e.key === 'Escape') setOpenKey(null);
+    else if (target.closest('[role="grid"]') && (e.key === 'j' || e.key === 'k')) step(e.key === 'j' ? 1 : -1);
+  });
 
   const catalogueNames = useMemo(() => (catalogue.data?.columns ?? []).map((c) => c.name), [catalogue.data]);
   const onValue = (action: ValueAction) => {
@@ -764,23 +789,7 @@ function Workspace({
           </>
         }
       />
-      <div
-        className={classes.body}
-        onKeyDownCapture={() => {
-          how.current = 'keyboard';
-        }}
-        onPointerDownCapture={() => {
-          how.current = 'pointer';
-        }}
-        onKeyDown={(e) => {
-          // With the inspector open, its keys work from the grid too, where focus stays after a keyboard open.
-          const target = e.target as HTMLElement;
-          if (!openKey || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-          if (target.closest('.cm-editor, input, textarea, [role="menu"], [role="dialog"]')) return;
-          if (e.key === 'Escape') setOpenKey(null);
-          else if (target.closest('[role="grid"]') && (e.key === 'j' || e.key === 'k')) step(e.key === 'j' ? 1 : -1);
-        }}
-      >
+      <div className={classes.body} ref={body}>
         <ScopeBar
           plan={plan}
           query={query}
