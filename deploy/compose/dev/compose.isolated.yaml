@@ -37,7 +37,7 @@ services:
   rabbitmq:
     ports: !reset []
 
-  # ActiveMQ Classic for message search (ADR-0272): queue mirroring on, so every queue has a VirtualTopic.Mirror topic a
+  # ActiveMQ Classic for message search (ADR-0273): queue mirroring on, so every queue has a VirtualTopic.Mirror topic a
   # tap can subscribe to, and the policy entry that keeps its holding queues from blocking a producer (activemq/activemq.xml).
   # Jolokia is on at /api/jolokia (admin / admin). Not published: the seed and Rahdar reach it on the compose network
   # (tcp://activemq:61616 and http://activemq:8161/api/jolokia).

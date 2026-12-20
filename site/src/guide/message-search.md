@@ -282,7 +282,7 @@ cluster, so an auditor of a cluster sees their part. [Data governance](/guide/da
 
 ## Decisions
 
-- [ADR-0272](/reference/adr/0272-message-search-spans-the-estate): one search across the estate
+- [ADR-0273](/reference/adr/0273-message-search-spans-the-estate): one search across the estate
 - [ADR-0058](/reference/adr/0058-sql-console-query-model): the dialect, validation and the predicate split
 - [ADR-0059](/reference/adr/0059-message-index-is-opt-in-and-disposable): the index
 - [ADR-0060](/reference/adr/0060-sampled-tail-is-not-a-capture): the sampled tail

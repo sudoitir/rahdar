@@ -43,7 +43,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Capture of a RabbitMQ quorum queue against a real broker (ADR-0272): a stream bound the way the queue is receives
+ * Capture of a RabbitMQ quorum queue against a real broker (ADR-0273): a stream bound the way the queue is receives
  * what is published through its exchanges, the search finds it, and a publish straight to the queue through the default
  * exchange is neither captured nor claimed to be.
  */

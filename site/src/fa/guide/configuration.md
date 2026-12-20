@@ -95,7 +95,7 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 ## Message search {#message-search}
 
-حدهای Message search (`rahdar.sql.*`) از این propertyها می‌آیند که در لایهٔ استقرار یا به شکل `RAHDAR_SQL_<NAME>` تنظیم می‌شوند. معنی هر کدام و مقدار پیش‌فرضش در [ADR-0272](/reference/adr/0272-message-search-spans-the-estate) آمده است.
+حدهای Message search (`rahdar.sql.*`) از این propertyها می‌آیند که در لایهٔ استقرار یا به شکل `RAHDAR_SQL_<NAME>` تنظیم می‌شوند. معنی هر کدام و مقدار پیش‌فرضش در [ADR-0273](/reference/adr/0273-message-search-spans-the-estate) آمده است.
 
 | property | پیش‌فرض |
 |---|---|

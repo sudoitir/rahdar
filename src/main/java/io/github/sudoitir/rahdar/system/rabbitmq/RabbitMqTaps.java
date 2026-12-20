@@ -27,7 +27,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Captures a RabbitMQ queue into a stream bound the way the queue is (ADR-0272).
+ * Captures a RabbitMQ queue into a stream bound the way the queue is (ADR-0273).
  *
  * <p>A tap is one stream in the queue's virtual host, and one binding from each exchange that routes to the queue
  * to the stream, with the same routing key and arguments, so a message published through an exchange reaches the

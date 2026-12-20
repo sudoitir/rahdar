@@ -92,7 +92,7 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 ## Message search {#message-search}
 
-Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层设置，或写成 `RAHDAR_SQL_<NAME>`。每项的含义和默认值见 [ADR-0272](/reference/adr/0272-message-search-spans-the-estate)。
+Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层设置，或写成 `RAHDAR_SQL_<NAME>`。每项的含义和默认值见 [ADR-0273](/reference/adr/0273-message-search-spans-the-estate)。
 
 | 属性 | 默认值 |
 |---|---|

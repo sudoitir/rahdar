@@ -2,7 +2,7 @@ import { quoteIdentifier, quoteLiteral } from './queryEdits.ts';
 import { formatSearchFragment } from './searchFragment.ts';
 
 /**
- * Where "Search messages" on a queue, topic or stream leads (ADR-0272): the search page with the query for that
+ * Where "Search messages" on a queue, topic or stream leads (ADR-0273): the search page with the query for that
  * destination on that cluster written into the editor. The query travels in the address fragment, so nothing is sent
  * to the server and nothing runs until the operator presses Run.
  */
