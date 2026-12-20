@@ -329,6 +329,20 @@ class RabbitMqTaps implements MessageTaps {
     }
 
     @Override
+    public List<String> previewObjects(String name, String address, long ringSize) {
+        return List.of(
+                "stream " + holdingQueue(name)
+                        + " (durable, bounded by size and age; a stream has no message-count ring)",
+                "binding from each exchange that routes to " + address
+                        + ", with its routing key and arguments, to the stream");
+    }
+
+    @Override
+    public List<String> previewSharedObjects(String match) {
+        return List.of();
+    }
+
+    @Override
     public String settingsSnippet(TapSpec spec) {
         return """
                 # A user's read permission must not match Rahdar's capture streams. For each user on <vhost> but Rahdar's:

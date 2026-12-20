@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -260,6 +261,10 @@ class MessageIndexServicePreviewTest {
         MessageTaps taps = mock(MessageTaps.class);
         when(taps.settingsSnippet(any()))
                 .thenReturn("<address-setting><max-size-bytes>1</max-size-bytes></address-setting>");
+        when(taps.previewObjects(any(), any(), anyLong()))
+                .thenAnswer(call -> List.of("divert " + call.getArgument(0, String.class) + " (non-exclusive)"));
+        when(taps.previewSharedObjects(any()))
+                .thenAnswer(call -> List.of("address-setting " + call.getArgument(0, String.class)));
         SystemExtensions extensions = mock(SystemExtensions.class);
         when(extensions.require(any(), eq(MessageTaps.class))).thenReturn(taps);
         return extensions;

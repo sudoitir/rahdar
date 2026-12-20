@@ -102,12 +102,10 @@ public class MessageIndexService {
         List<String> objects = new ArrayList<>();
         for (String address : addresses) {
             String name = CaptureNames.of(instance.id(), address, draft.getId());
-            objects.add("divert " + name + " (non-exclusive, from " + address + ")");
-            objects.add("queue " + CaptureNames.queueOf(name) + " (non-durable, ring " + draft.getRingSize() + ")");
+            objects.addAll(tap.previewObjects(clusterId, name, address, draft.getRingSize()));
         }
         if (!addresses.isEmpty()) {
-            objects.add("address-setting " + CaptureNames.matchFor(instance.id()));
-            objects.add("security-setting " + CaptureNames.matchFor(instance.id()));
+            objects.addAll(tap.previewSharedObjects(clusterId, CaptureNames.matchFor(instance.id())));
         }
         String refusal = refusal(addresses, draft);
         return new Preview(

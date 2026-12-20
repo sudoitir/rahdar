@@ -128,6 +128,18 @@ public interface MessageTaps extends SystemExtension {
     /** The copies the broker dropped because the holding queue was full or they expired unread; empty when unknown. */
     OptionalLong dropped(UUID clusterId, UUID nodeId, String queue);
 
+    /**
+     * What installing a tap for {@code address} creates on a node, one line per object, in this system's own words:
+     * the dry run states it before an operator agrees to a change in routing.
+     *
+     * @param name the tap's name
+     * @param ringSize the most messages its holding queue keeps
+     */
+    List<String> previewObjects(String name, String address, long ringSize);
+
+    /** What the install creates once per instance and not per tap, in the same words; empty when there is none. */
+    List<String> previewSharedObjects(String match);
+
     /** The configuration an operator would add to make a {@link TapRefusal} go away. */
     String settingsSnippet(TapSpec spec);
 

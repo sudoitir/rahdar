@@ -125,6 +125,16 @@ public class CaptureTap {
         return taps(clusterId).settingsSnippet(tapSpec(clusterId, instanceId, null, null, null, ringSize));
     }
 
+    /** What a tap for one address creates, in the cluster's system's words, for the dry run. */
+    public List<String> previewObjects(UUID clusterId, String name, String address, long ringSize) {
+        return taps(clusterId).previewObjects(name, address, ringSize);
+    }
+
+    /** What the capture creates once per instance, in the same words; empty for a system with none. */
+    public List<String> previewSharedObjects(UUID clusterId, String match) {
+        return taps(clusterId).previewSharedObjects(match);
+    }
+
     /** The holding queue of a tap on this cluster's system, under the name it is created and read by. */
     public String holdingQueue(UUID clusterId, String name) {
         return taps(clusterId).holdingQueue(name);

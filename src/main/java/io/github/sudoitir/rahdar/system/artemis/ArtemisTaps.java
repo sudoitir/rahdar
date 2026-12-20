@@ -185,6 +185,18 @@ class ArtemisTaps implements MessageTaps {
         return OptionalLong.of(Math.max(0, added - acked - held));
     }
 
+    @Override
+    public List<String> previewObjects(String name, String address, long ringSize) {
+        return List.of(
+                "divert " + name + " (non-exclusive, from " + address + ")",
+                "queue " + holdingQueue(name) + " (non-durable, ring " + ringSize + ")");
+    }
+
+    @Override
+    public List<String> previewSharedObjects(String match) {
+        return List.of("address-setting " + match, "security-setting " + match);
+    }
+
     /** The configuration an operator would add to make a refusal go away. */
     @Override
     public String settingsSnippet(TapSpec spec) {

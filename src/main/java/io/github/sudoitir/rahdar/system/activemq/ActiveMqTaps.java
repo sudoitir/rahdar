@@ -228,6 +228,17 @@ class ActiveMqTaps implements MessageTaps {
     }
 
     @Override
+    public List<String> previewObjects(String name, String address, long ringSize) {
+        return List.of("queue " + holdingQueue(name) + " (a consumer queue on the mirror of " + address
+                + ", removed if it passes " + ringSize + " messages)");
+    }
+
+    @Override
+    public List<String> previewSharedObjects(String match) {
+        return List.of();
+    }
+
+    @Override
     public String settingsSnippet(TapSpec spec) {
         String role = spec.brokerRole() == null || spec.brokerRole().isBlank() ? "<rahdar-role>" : spec.brokerRole();
         return """
