@@ -15,7 +15,7 @@ import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { LogDirNotice } from './LogDirNotice.tsx';
 import { partitionColumns } from './partitionColumns.tsx';
-import { unansweredOf, usePartitions } from './placement.ts';
+import { usePartitions } from './placement.ts';
 
 /**
  * One topic's partitions. Replicas stay in the cluster's order, bytes are the bytes on that broker,
@@ -67,8 +67,6 @@ export function PartitionsView() {
       </Page>
     );
   }
-  // Some brokers may not have answered: an empty list then is an absence of answers, not a topic without partitions.
-  const unanswered = unansweredOf(partitions.data.pages);
   return (
     <Page fill>
       <PageHeader
@@ -102,19 +100,11 @@ export function PartitionsView() {
           ) : undefined,
         }}
         empty={
-          unanswered ? (
-            <EmptyState
-              kind="empty"
-              title="No partition could be read"
-              description="The brokers that answered reported none. The notice above says what the others did not answer."
-            />
-          ) : (
-            <EmptyState
-              kind="empty"
-              title="No partitions"
-              description="The cluster reported no partition for this topic."
-            />
-          )
+          <EmptyState
+            kind="empty"
+            title="No partitions"
+            description="The cluster reported no partition for this topic."
+          />
         }
       />
     </Page>
