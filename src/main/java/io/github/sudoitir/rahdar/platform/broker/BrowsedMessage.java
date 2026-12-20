@@ -198,6 +198,43 @@ public record BrowsedMessage(
                 binaryProperties);
     }
 
+    /**
+     * The message as its schema reads it: a record the registry decoded carries the record's JSON as its body, so a
+     * predicate over the body, the summary and a masking rule over its fields see what the producer wrote and not the
+     * wire bytes. A record that did not decode, or has no schema, is returned as it is.
+     */
+    public BrowsedMessage readAsDecoded() {
+        if (decoded == null || !decoded.decoded() || decoded.serialized() == null) {
+            return this;
+        }
+        return new BrowsedMessage(
+                messageId,
+                type,
+                durable,
+                priority,
+                timestamp,
+                expiration,
+                size,
+                groupId,
+                correlationId,
+                replyTo,
+                userId,
+                decoded.serialized(),
+                BodyEncoding.TEXT,
+                BodyDecoder.Compression.NONE,
+                contentType,
+                bodyTruncated,
+                observedLimitBytes,
+                stringProperties,
+                intProperties,
+                longProperties,
+                doubleProperties,
+                booleanProperties,
+                decoded,
+                decodedKey,
+                binaryProperties);
+    }
+
     /** The same message with its key decoded by the key binding. */
     public BrowsedMessage withDecodedKey(DecodedRecordView decodedKey) {
         return new BrowsedMessage(

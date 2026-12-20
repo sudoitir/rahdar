@@ -429,11 +429,13 @@ public class BrokerQueryExecutor {
         }
 
         /**
+         * A record the cluster's schema registry decoded carries its JSON as the body, so `body->>'path'` matches it.
          * The partition is a column on a partitioned log. A tombstone is a null value, not an empty one, so it keeps
          * a property the row can be filtered on; the body alone cannot say which it is.
          */
         private static BrowsedMessage stamped(LogPage.LogRecord record, boolean partitioned, int partition) {
-            BrowsedMessage message = record.message();
+            // A record the registry decoded is searched and shown as its schema reads it, the way browse shows it.
+            BrowsedMessage message = record.message().readAsDecoded();
             for (var column : record.ext().entrySet()) {
                 message = message.withStringProperty(column.getKey(), column.getValue());
             }
