@@ -16,15 +16,15 @@ Files: `<pkg>/feature/messages/{DeadLetterConventions,DeadLetterExclusions,DeadL
 `src/main/resources/db/changelog/feature/messages/changes/{0002-dead-letter-rule,0003-dead-letter-exclusion}.sql`,
 `docs/problems.json`, `web/openapi.json`, `web/src/kernel/api/schema.d.ts`, and their tests.
 
-- [ ] 1.1 Add changesets `0002-dead-letter-rule.sql` and `0003-dead-letter-exclusion.sql` exactly as in design.md
+- [x] 1.1 Add changesets `0002-dead-letter-rule.sql` and `0003-dead-letter-exclusion.sql` exactly as in design.md
   (Persistence), each with comments and `--rollback DROP TABLE`; verify `./mvnw -Dtest=ChangesetLintTest test`
   passes.
-- [ ] 1.2 Add the JPA entities and repositories for both tables (Lombok, `ddl-auto=validate` compatible); verify by
+- [x] 1.2 Add the JPA entities and repositories for both tables (Lombok, `ddl-auto=validate` compatible); verify by
   the module test in 1.9 booting.
-- [ ] 1.3 Add `DestinationNames.ofCluster(UUID)` (every name of the cluster, one query) and
+- [x] 1.3 Add `DestinationNames.ofCluster(UUID)` (every name of the cluster, one query) and
   `DestinationNames.status(UUID)` (destinations `readAt` and `failure` from `discovery_status`); verify with a new
   case in `<test>/platform/scrape/DestinationNamesTest` (or the nearest existing test of that class).
-- [ ] 1.4 Add `DeadLetterConventions`: the twelve built-ins (keys, patterns, conventions, order), the grammar and its
+- [x] 1.4 Add `DeadLetterConventions`: the twelve built-ins (keys, patterns, conventions, order), the grammar and its
   exact messages, compilation to a quoted, case-insensitive pattern, per-cluster overrides and custom rules from the
   repository, `matches(clusterId, names)` (first enabled rule wins, `__` skipped, origin by exact then single
   case-insensitive name), `nameOrigin(clusterId, topicId)` for re-drive (null when mapped, excluded, unmatched or the
@@ -36,20 +36,20 @@ Files: `<pkg>/feature/messages/{DeadLetterConventions,DeadLetterExclusions,DeadL
   a custom rule, an origin that does not exist, a case-insensitive origin, every grammar message, `(.*)+{origin}`
   refused, 121 characters refused, a duplicate of a built-in (409), the 51st rule (409), and a compile-time check that
   a 10 000-character candidate matches in under 50 ms.
-- [ ] 1.5 Add `DeadLetterExclusions`: `list` (readable topics), `exclude` (idempotent, `requireResource` with
+- [x] 1.5 Add `DeadLetterExclusions`: `list` (readable topics), `exclude` (idempotent, `requireResource` with
   `dead-letter:manage`, id and kind checks with `unknown-topic` / `not-a-log` on field `topic`, `409
   dead-letter-topic-mapped` for a mapped topic, `DEAD_LETTER_EXCLUDE` audit), `include` (404 when absent,
   `DEAD_LETTER_INCLUDE` audit), `excluded(clusterId)` for the view and the probe. Verify with a new
   `<test>/feature/messages/DeadLetterExclusionsTest` (audit rows, idempotence, 403, 404, 409).
-- [ ] 1.6 Change `DeadLetterMappings`: remove `PATTERNS`, `suggestions()` and `suggest()`; origins may be empty
+- [x] 1.6 Change `DeadLetterMappings`: remove `PATTERNS`, `suggestions()` and `suggest()`; origins may be empty
   (null reads as empty); `put` deletes an exclusion of the topic in the same transaction and audits
   `DEAD_LETTER_INCLUDE` with `reason: "mapped"`; update the class comment (ADR-0273). Verify with
   `<test>/feature/messages/DeadLetterMappingsTest` (empty origins stored; exclusion lifted and audited).
-- [ ] 1.7 In `MessagesProblems` add `INVALID_DEAD_LETTER_RULE` (`invalid-dead-letter-rule`, 400 and 409) and
+- [x] 1.7 In `MessagesProblems` add `INVALID_DEAD_LETTER_RULE` (`invalid-dead-letter-rule`, 400 and 409) and
   `DEAD_LETTER_TOPIC_MAPPED` (`dead-letter-topic-mapped`, 409) with the titles and descriptions in design.md; raise
   them through the existing field-carrying exception (`DeadLetterMappingException` takes a type, field and detail).
   Verify `./mvnw -Dtest=ProblemCatalogueTest test` and commit the regenerated `docs/problems.json`.
-- [ ] 1.8 In `MessageViews` add `DeadLetterNaming`, `DeadLetterRule`, `DeadLetterRuleRequest`,
+- [x] 1.8 In `MessageViews` add `DeadLetterNaming`, `DeadLetterRule`, `DeadLetterRuleRequest`,
   `DeadLetterRuleSwitch`, `DeadLetterRulePreview`, `DeadLetterRuleMatch`, `DeadLetterExclusion`,
   `DeadLetterExclusionRequest`; extend `DeadLetterDestination` (`source` allowable values, `evidence`, `rule`,
   `nameOrigin`) and `DeadLetterView` (`naming`); drop `@NotEmpty` from `DeadLetterMappingRequest.origins`;
@@ -59,7 +59,7 @@ Files: `<pkg>/feature/messages/{DeadLetterConventions,DeadLetterExclusions,DeadL
   `<test>/feature/messages/web/DeadLetterControllerTest` and `DeadLetterMappingEndpointsTest` updated, plus a new
   `DeadLetterRuleEndpointsTest` (403 without manage, 400 field `pattern`, 409 built-in delete, 404 unknown rule,
   preview hides an unreadable topic, every response checked by the API contract extension).
-- [ ] 1.9 Regenerate the contract: `./mvnw -Dtest=OpenApiSnapshotTest test` (updates `web/openapi.json`), then
+- [x] 1.9 Regenerate the contract: `./mvnw -Dtest=OpenApiSnapshotTest test` (updates `web/openapi.json`), then
   `(cd web && npm run gen:api)`; verify `git diff --stat web/openapi.json web/src/kernel/api/schema.d.ts` shows the
   new schemas and no `DeadLetterSuggestion`, and `./mvnw -Dtest=MessagesModuleTest test` passes. Commit this group
   before the web groups pick up the types.

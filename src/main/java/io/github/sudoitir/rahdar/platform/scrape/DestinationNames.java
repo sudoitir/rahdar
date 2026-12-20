@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +31,12 @@ public class DestinationNames {
             ORDER BY name, cluster_id, kind LIMIT :limit OFFSET :offset
             """;
 
+    private static final String OF_CLUSTER =
+            "SELECT cluster_id, kind, kind_label, name FROM destination_name WHERE cluster_id = :clusterId ORDER BY name, kind";
+
+    private static final String STATUS =
+            "SELECT destinations_read_at, destinations_failure FROM discovery_status WHERE cluster_id = :clusterId";
+
     private static final String UPSERT_ROW = """
             INSERT INTO destination_name (read_at, name, kind, kind_label, cluster_id)
             VALUES (now(), :name, :kind, :kindLabel, :clusterId)
@@ -50,6 +58,40 @@ public class DestinationNames {
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
+
+    /** When the cluster's names were last listed and why the last listing failed; both null when it never ran. */
+    public record Status(Instant readAt, String failure) {
+
+        /** Whether the names were ever listed, which is not the same as there being none. */
+        public boolean listed() {
+            return readAt != null;
+        }
+    }
+
+    /** Every name of the cluster, by name, in one query. */
+    @Transactional(readOnly = true)
+    public List<Name> ofCluster(UUID clusterId) {
+        return jdbc.query(
+                OF_CLUSTER,
+                Map.of("clusterId", clusterId),
+                (rs, row) -> new Name(
+                        rs.getObject("cluster_id", UUID.class),
+                        rs.getString("kind"),
+                        rs.getString("kind_label"),
+                        rs.getString("name")));
+    }
+
+    /** What the last listing of the cluster's names did. */
+    @Transactional(readOnly = true)
+    public Status status(UUID clusterId) {
+        return jdbc.query(STATUS, Map.of("clusterId", clusterId), rs -> {
+            if (!rs.next()) {
+                return new Status(null, null);
+            }
+            Timestamp readAt = rs.getTimestamp("destinations_read_at");
+            return new Status(readAt == null ? null : readAt.toInstant(), rs.getString("destinations_failure"));
+        });
+    }
 
     /**
      * The names that contain the text, case-insensitively, on the given clusters, by name; at most {@code limit}.

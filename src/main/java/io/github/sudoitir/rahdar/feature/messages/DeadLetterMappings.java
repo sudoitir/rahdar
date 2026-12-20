@@ -1,13 +1,12 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
-import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceId;
-import io.github.sudoitir.openbroker.model.ResourcePath;
+import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity.Key;
+import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionRepository;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterMappingEntity;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterMappingRepository;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMapping;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMappingRequest;
-import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterSuggestion;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterWatermark;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
@@ -18,26 +17,21 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
-import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * An operator's mapping of a dead-letter topic to the topics it collects for, and the re-drive watermark kept with it
- * (ADR-0242). A mapping is a statement, audited as {@code DEAD_LETTER_MAP}; removing it never touches a topic. Name
- * patterns are offered as suggestions and are never read as mappings until an operator confirms one.
+ * (ADR-0242, amended by ADR-0273). A mapping is a statement, audited as {@code DEAD_LETTER_MAP}; removing it never
+ * touches a topic. Its origins may be empty: a re-drive then resolves records from their headers alone. A topic a
+ * naming rule matches is listed without a mapping and is never read as one; mapping a topic lifts its exclusion.
  */
 @Service
 @RequiredArgsConstructor
@@ -46,21 +40,13 @@ public class DeadLetterMappings {
     static final String MAP = "DEAD_LETTER_MAP";
     static final String UNMAP = "DEAD_LETTER_UNMAP";
 
-    /** The name patterns that suggest a dead-letter topic, each with how its origin is named. */
-    private static final Map<String, Pattern> PATTERNS = Map.of(
-            "*.dlt", Pattern.compile("^(.+)\\.dlt$", Pattern.CASE_INSENSITIVE),
-            "*-dlq", Pattern.compile("^(.+)-dlq$", Pattern.CASE_INSENSITIVE),
-            "dlq.*", Pattern.compile("^dlq\\.(.+)$", Pattern.CASE_INSENSITIVE));
-
-    private static final int SEARCH = 500;
-
     private final DeadLetterMappingRepository mappings;
+    private final DeadLetterExclusionRepository exclusions;
     private final ClusterAccessGuard access;
     private final ActorResolver actors;
     private final AuditService audit;
     private final ClusterKinds kinds;
     private final SystemExtensions extensions;
-    private final DestinationNames names;
 
     @Transactional(readOnly = true)
     public List<DeadLetterMapping> list(UUID clusterId) {
@@ -97,43 +83,6 @@ public class DeadLetterMappings {
                         new Mapped(m.getDeadLetter(), List.copyOf(m.getOrigins()), Map.copyOf(m.getRedrivenThrough())));
     }
 
-    /** Topics whose names look like dead-letter topics of another topic that exists. Never a mapping. */
-    @Transactional(readOnly = true)
-    public List<DeadLetterSuggestion> suggestions(UUID clusterId) {
-        access.requireVisible(clusterId);
-        Set<String> mapped = new HashSet<>();
-        mappings.findByClusterIdOrderByDeadLetterAsc(clusterId).forEach(m -> mapped.add(m.getDeadLetter()));
-        Map<String, DeadLetterSuggestion> found = new LinkedHashMap<>();
-        for (String needle : List.of("dlt", "dlq")) {
-            for (DestinationNames.Name candidate : names.matching(Set.of(clusterId), needle, SEARCH)) {
-                suggest(clusterId, candidate, mapped).ifPresent(s -> found.putIfAbsent(s.deadLetter(), s));
-            }
-        }
-        return List.copyOf(found.values());
-    }
-
-    private Optional<DeadLetterSuggestion> suggest(
-            UUID clusterId, DestinationNames.Name candidate, Set<String> mapped) {
-        ResourceId deadLetter = new ResourceId(KindId.of(candidate.kind()), ResourcePath.of(candidate.name()));
-        if (mapped.contains(deadLetter.format())) {
-            return Optional.empty();
-        }
-        for (Map.Entry<String, Pattern> pattern : PATTERNS.entrySet()) {
-            Matcher m = pattern.getValue().matcher(candidate.name());
-            if (m.matches()) {
-                String origin = m.group(1);
-                boolean exists = names.matching(Set.of(clusterId), origin, SEARCH).stream()
-                        .anyMatch(n -> n.name().equals(origin) && n.kind().equals(candidate.kind()));
-                if (exists) {
-                    ResourceId originId = new ResourceId(KindId.of(candidate.kind()), ResourcePath.of(origin));
-                    return Optional.of(new DeadLetterSuggestion(
-                            deadLetter.format(), List.of(originId.format()), pattern.getKey()));
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
     /** Maps the dead-letter topic to its origin topics, replacing the earlier mapping of the same topic. */
     @Transactional
     public DeadLetterMapping put(UUID clusterId, DeadLetterMappingRequest request) {
@@ -141,8 +90,9 @@ public class DeadLetterMappings {
         access.requireResource(
                 clusterId, ResourceRef.destination(deadLetter.name()), MessagePermissions.DEAD_LETTER_MANAGE);
         List<String> origins = new ArrayList<>();
-        for (int i = 0; i < request.origins().size(); i++) {
-            ResourceId origin = topic(clusterId, request.origins().get(i), "origins[" + i + "]");
+        List<String> requested = request.originsOrEmpty();
+        for (int i = 0; i < requested.size(); i++) {
+            ResourceId origin = topic(clusterId, requested.get(i), "origins[" + i + "]");
             if (!origins.contains(origin.format())) {
                 origins.add(origin.format());
             }
@@ -165,12 +115,32 @@ public class DeadLetterMappings {
                             actors.resolve().displayName()));
             entity.origins(origins);
             DeadLetterMapping saved = view(mappings.save(entity));
+            liftExclusion(clusterId, deadLetter);
             audit.succeed(event, origins.size());
             return saved;
         } catch (RuntimeException e) {
             audit.fail(event, e.getClass().getSimpleName());
             throw e;
         }
+    }
+
+    /** A mapped topic is listed as the operator's, so an exclusion of it goes, audited as an inclusion. */
+    private void liftExclusion(UUID clusterId, ResourceId deadLetter) {
+        Key key = new Key(clusterId, deadLetter.format());
+        if (!exclusions.existsById(key)) {
+            return;
+        }
+        AuditEvent event = audit.begin(
+                actors.resolve(),
+                DeadLetterExclusions.INCLUDE,
+                "DESTINATION",
+                deadLetter.name(),
+                clusterId,
+                null,
+                Map.of("topic", deadLetter.format(), "reason", "mapped"),
+                false);
+        exclusions.deleteById(key);
+        audit.succeed(event, 1);
     }
 
     /** Removes the mapping. The topic and its records are not touched. */

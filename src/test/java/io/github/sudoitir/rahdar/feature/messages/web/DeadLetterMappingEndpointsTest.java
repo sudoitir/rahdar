@@ -12,11 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterExclusions;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.DlqService;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMapping;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMappingRequest;
-import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterSuggestion;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterWatermark;
 import java.time.Instant;
 import java.util.List;
@@ -25,7 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** The dead-letter mapping endpoints: list, suggest, map by hand and unmap, each handed to the mappings. */
+/** The dead-letter mapping endpoints: list, map by hand and unmap, each handed to the mappings. */
 class DeadLetterMappingEndpointsTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();
@@ -36,7 +37,11 @@ class DeadLetterMappingEndpointsTest {
 
     @BeforeEach
     void setUp() {
-        mvc = standaloneSetup(new DeadLetterController(mock(DlqService.class), mappings))
+        mvc = standaloneSetup(new DeadLetterController(
+                        mock(DlqService.class),
+                        mappings,
+                        mock(DeadLetterConventions.class),
+                        mock(DeadLetterExclusions.class)))
                 .build();
     }
 
@@ -61,19 +66,6 @@ class DeadLetterMappingEndpointsTest {
     }
 
     @Test
-    void suggestionsAreListedAndMapNothing() throws Exception {
-        when(mappings.suggestions(CLUSTER))
-                .thenReturn(List.of(
-                        new DeadLetterSuggestion("kafka.topic/orders.dlt", List.of("kafka.topic/orders"), "*.dlt")));
-
-        mvc.perform(get(BASE + "/suggestions"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].pattern").value("*.dlt"));
-
-        verify(mappings, never()).put(any(), any());
-    }
-
-    @Test
     void anOperatorMapsATopicByHandAndTheMappingComesBack() throws Exception {
         when(mappings.put(any(), any())).thenReturn(mapping(UUID.randomUUID()));
 
@@ -88,8 +80,21 @@ class DeadLetterMappingEndpointsTest {
     }
 
     @Test
-    void aMappingWithNoOriginsIsRejectedBeforeItReachesTheMappings() throws Exception {
+    void aMappingWithNoOriginsOrNoOriginsFieldReachesTheMappings() throws Exception {
+        when(mappings.put(any(), any())).thenReturn(mapping(UUID.randomUUID()));
+
         mvc.perform(put(BASE).contentType("application/json").content("{\"deadLetter\":\"x\",\"origins\":[]}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(BASE).contentType("application/json").content("{\"deadLetter\":\"x\"}"))
+                .andExpect(status().isOk());
+
+        verify(mappings).put(CLUSTER, new DeadLetterMappingRequest("x", List.of()));
+        verify(mappings).put(CLUSTER, new DeadLetterMappingRequest("x", null));
+    }
+
+    @Test
+    void aMappingWithoutADeadLetterTopicIsRejectedBeforeItReachesTheMappings() throws Exception {
+        mvc.perform(put(BASE).contentType("application/json").content("{\"origins\":[]}"))
                 .andExpect(status().isBadRequest());
 
         verify(mappings, never()).put(any(), any());

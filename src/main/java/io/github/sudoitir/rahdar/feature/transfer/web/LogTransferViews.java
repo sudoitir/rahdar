@@ -72,7 +72,8 @@ public final class LogTransferViews {
 
     public enum Resolution {
         HEADER,
-        MAPPING
+        MAPPING,
+        NAME
     }
 
     public record LogTarget(

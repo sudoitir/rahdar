@@ -61,7 +61,7 @@ public class DlqService {
         // A system that keeps no default dead-letter destinations in its brokers' configuration has none to show.
         List<DeadLetterMappingEntity> mapped = deadLetterMappings.entities(clusterId);
         if (!cached.applicable() || (!cached.read() && mapped.isEmpty())) {
-            return new DeadLetterView(List.of(), false);
+            return new DeadLetterView(List.of(), false, null);
         }
         ResourceFilter readableQueues = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         ResourceFilter readableAddresses = permissions.filter(clusterId, ResourceType.DESTINATION);
@@ -72,7 +72,7 @@ public class DlqService {
         List<KindInfo> kinds = clusterKinds.registered(clusterId);
         if (kinds.isEmpty()) {
             // The settings were read but no replica has stored the cluster's kinds yet: nothing can be named.
-            return new DeadLetterView(List.of(), false);
+            return new DeadLetterView(List.of(), false, null);
         }
 
         Map<String, DeadLetterMappingEntity> mappingByName = new LinkedHashMap<>();
@@ -99,10 +99,13 @@ public class DlqService {
                         mapping == null ? List.of() : mapping.getOrigins(),
                         depthOf(clusterId, id),
                         mapping == null ? List.of() : DeadLetterMappings.watermarks(mapping.getRedrivenThrough()),
-                        mapping == null ? null : mapping.getId()));
+                        mapping == null ? null : mapping.getId(),
+                        null,
+                        null,
+                        null));
             }
         }
-        return new DeadLetterView(destinations, true);
+        return new DeadLetterView(destinations, true, null);
     }
 
     /** The records in a log destination, from its partitions' bounds; null when not a log or not readable now. */
