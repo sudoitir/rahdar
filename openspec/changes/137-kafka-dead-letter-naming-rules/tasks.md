@@ -68,7 +68,7 @@ Files: `<pkg>/feature/messages/{DeadLetterConventions,DeadLetterExclusions,DeadL
 
 Files: `<pkg>/feature/messages/DlqService.java`, `<test>/feature/messages/DlqServiceTest.java`.
 
-- [ ] 2.1 In `DlqService.view`, on a cluster with `DeadLetterTopics`: read declared topics, mappings, exclusions,
+- [x] 2.1 In `DlqService.view`, on a cluster with `DeadLetterTopics`: read declared topics, mappings, exclusions,
   rule matches over `DestinationNames.ofCluster` (partitioned kinds only) and `dead_letter_probe` results; build one
   row per topic with the precedence mapping > exclusion > broker > rule; fill `evidence`, `rule`, `nameOrigin`,
   header `origins` (as canonical ids of the dead-letter topic's kind); compute `settingsAvailable` and `naming` as
