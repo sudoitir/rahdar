@@ -157,6 +157,7 @@ public class CaptureReconciler {
                         if (subscriptionId.equals(CaptureNames.subscriptionOf(name))) {
                             consumers.stop(node.getId(), name);
                             tap.remove(clusterId, node.getId(), instance.id(), name);
+                            forgetOffset(clusterId, subscriptionId);
                         }
                     }
                 } catch (RuntimeException e) {
@@ -485,6 +486,16 @@ public class CaptureReconciler {
                 .orElse(forNode);
     }
 
+    /**
+     * A cluster-wide stream capture keeps its offset on the subscription. The holding log is deleted with the tap and a
+     * re-created one starts at offset zero, so the old offset would skip that many messages.
+     */
+    private void forgetOffset(UUID clusterId, UUID subscriptionId) {
+        if (tap.clusterWide(clusterId)) {
+            subscriptions.clearReadOffset(subscriptionId);
+        }
+    }
+
     /** Whether the tap is gone from the node. A failure is audited and retried on the next pass. */
     private boolean removeOrphan(UUID clusterId, ClusterNode node, String name) {
         AuditEvent event = audit.begin(
@@ -495,6 +506,7 @@ public class CaptureReconciler {
             UUID subscriptionId = CaptureNames.subscriptionOf(name);
             if (subscriptionId != null) {
                 captureNodes.deleteBySubscriptionIdAndNodeId(subscriptionId, node.getId());
+                forgetOffset(clusterId, subscriptionId);
                 if (subscriptions.findById(subscriptionId).isEmpty()) {
                     bus.forget(subscriptionId);
                 }

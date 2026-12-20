@@ -19,4 +19,10 @@ public interface MessageIndexSubscriptionRepository extends JpaRepository<Messag
     @Transactional
     @Query("update MessageIndexSubscriptionEntity s set s.readOffset = :offset where s.id = :subscription")
     void saveReadOffset(@Param("subscription") UUID subscriptionId, @Param("offset") long offset);
+
+    /** Forgets the offset once the log it counted in is gone: a re-created log starts again at zero. */
+    @Modifying
+    @Transactional
+    @Query("update MessageIndexSubscriptionEntity s set s.readOffset = null where s.id = :subscription")
+    void clearReadOffset(@Param("subscription") UUID subscriptionId);
 }

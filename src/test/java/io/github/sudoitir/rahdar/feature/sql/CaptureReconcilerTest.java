@@ -189,6 +189,28 @@ class CaptureReconcilerTest {
     }
 
     @Test
+    void aClusterWideStreamRemovedAsAnOrphanForgetsItsOffsetSoARecreatedLogIsReadFromItsStart() {
+        when(subscriptions.findByEnabledTrue()).thenReturn(List.of());
+        when(tap.installedNames(any(), any(), eq(INSTANCE))).thenReturn(List.of(WANTED));
+        when(tap.clusterWide(CLUSTER)).thenReturn(true);
+
+        reconciler.reconcileCluster(CLUSTER);
+
+        verify(subscriptions).clearReadOffset(SUBSCRIPTION);
+    }
+
+    @Test
+    void aTapThatReadsPerNodeLeavesTheSubscriptionsOffsetAloneWhenRemoved() {
+        when(subscriptions.findByEnabledTrue()).thenReturn(List.of());
+        when(tap.installedNames(any(), any(), eq(INSTANCE))).thenReturn(List.of(WANTED));
+        when(tap.clusterWide(CLUSTER)).thenReturn(false);
+
+        reconciler.reconcileCluster(CLUSTER);
+
+        verify(subscriptions, never()).clearReadOffset(any());
+    }
+
+    @Test
     void aClusterWhoseLastTapWasRemovedIsNotVisitedAgain() {
         when(nodeEntity.getClusterId()).thenReturn(CLUSTER);
         when(nodes.allNodes()).thenReturn(List.of(nodeEntity));
