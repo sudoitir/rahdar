@@ -114,7 +114,7 @@ function Details({ label, children }: Readonly<{ label: string; children: ReactN
       <Button
         size="compact-xs"
         variant="subtle"
-        color="gray"
+        color="var(--as-text-dimmed)"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         rightSection={<IconChevronDown size={ICON.sm} aria-hidden className={open ? classes.open : undefined} />}
@@ -270,7 +270,7 @@ function CaptureBounds({
         <Button
           size="compact-xs"
           variant="subtle"
-          color="gray"
+          color="var(--as-text-dimmed)"
           aria-expanded={open}
           onClick={onToggle}
           rightSection={<IconChevronDown size={ICON.sm} aria-hidden className={open ? classes.open : undefined} />}

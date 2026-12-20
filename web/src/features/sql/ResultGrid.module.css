@@ -55,5 +55,5 @@ div.open {
 
 /* The open row also carries a bar on its start edge, so it is told from a hovered one by more than a tint. */
 div.open > :first-child {
-  box-shadow: inset 3px 0 0 var(--as-accent);
+  box-shadow: inset var(--as-border-w-strong) 0 0 var(--as-accent);
 }
