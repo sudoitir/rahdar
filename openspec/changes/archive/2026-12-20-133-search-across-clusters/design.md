@@ -107,7 +107,7 @@ type ClusterPlanView = {
   scanned: string[];                                   // predicate texts Rahdar evaluates
   timeBound: 'SEEK' | 'SELECTOR' | 'SCAN' | 'NONE';
   estimate: Estimate;
-  notices: { code: string; message: string }[];        // per-system words (body cut, browse window, default exchange)
+  notices: { code: string; message: string }[];        // per-system words (body cut, browse window, default exchange, log column absent)
 };
 ```
 
@@ -136,28 +136,34 @@ Answer 202 `{ queryId: string; ticket: string; expiresAt: string; plan: PlanView
 
 | Event | Data | When |
 | --- | --- | --- |
-| `cluster` | `{ clusterId, state: 'QUEUED'\|'RUNNING'\|'COMPLETE'\|'PARTIAL'\|'FAILED'\|'NOT_SEARCHED'\|'NOT_SUPPORTED', reason: 'PERMISSION'\|'BUDGET'\|'BUSY'\|'REVOKED'\|null, source, examined, matched, cause: { code, message, next } \| null, retryable: boolean, notices: { code, message }[] }` | on every state change of a cluster |
+| `cluster` | `{ clusterId, state: 'QUEUED'\|'RUNNING'\|'COMPLETE'\|'PARTIAL'\|'FAILED'\|'NOT_SEARCHED'\|'NOT_SUPPORTED', reason: 'PERMISSION'\|'UNREADABLE'\|'UNMATCHED'\|'NO_COLUMN'\|'BUDGET'\|'BUSY'\|'REVOKED'\|null, source, examined, matched, cause: { code, message, next } \| null, retryable: boolean, notices: { code, message }[] }` | on every state change of a cluster |
 | `rows` | `{ rows: RowView[] }` | batches of at most 200 rows or every 250 ms |
 | `progress` | `{ examined, matched, elapsedMs, clustersDone, clustersTotal }` | every 500 ms while running |
 | `histogram` | `{ from, to, bucketMs, series: { clusterId, counts: number[] }[], other: number[] }` | every 1 s and once at the end (MESSAGES only) |
 | `groups` | `{ columns: string[], groups: { key: (string\|number\|null)[], count: number }[], countedOver: number, capped: boolean }` | every 1 s and at the end (COUNT only) |
 | `tail` | `{ held: number, gap: Estimate }` | tail only: rows held back by the rate cap, and the unobserved estimate |
-| `done` | `{ status: 'COMPLETE'\|'PARTIAL'\|'STOPPED', bound: 'SCAN_CAP'\|'ROW_CAP'\|'TIMEOUT'\|'USER'\|'LIFETIME'\|null, matchedAtLeast: number, more: { cursor: string } \| null }` | last event |
+| `done` | `{ status: 'COMPLETE'\|'PARTIAL'\|'STOPPED', bound: 'SCAN_CAP'\|'ROW_CAP'\|'TIMEOUT'\|'USER'\|'LIFETIME'\|null, matchedAtLeast: number, more: { cursor: string } \| null, order: string[] \| null }` | last event. `order` is set when the query has an `ORDER BY`: the keys of the rows that are the answer, in the query's order across every cluster, cut to the LIMIT (3.4) |
 | `error` | a problem body | the stream failed before `done` |
 
 `RowView` is today's row view plus `clusterId`, `clusterName`, `system`, and `ext: { kafka?: { partition, offset,
 key, timestampType: 'CreateTime'|'LogAppendTime'|null }, rabbitmq?: { exchange, routingKey } }`. A row whose body
-could not be decoded carries `body.decoded = false` and `body.reason`.
+could not be decoded carries `body.decoded = false` and `body.reason`. Every row carries `key`, its identity, made by the
+server in the one place that also writes `done.order` (a Kafka row's key includes the partition, because an offset
+counts within a partition); the web uses it as it is and never rebuilds it. `messageId` and `sourceMessageId` are
+strings, because a Classic message id is a 64-bit number a JSON number would round; the verify request's `messageId`
+is a string too (BREAKING, marked in the commit). `reason` of a `cluster` event is `UNMATCHED` when FROM matched
+nothing there, `NO_COLUMN` when the query needs key, partition or offset and the cluster has none (3.5), and
+`UNREADABLE` when the cluster cannot be read at all; none of the first two is a problem of the search.
 
 ### 1.5 The rest
 
 | Method and path | Request | Answer |
 | --- | --- | --- |
-| `POST /sql/queries/{queryId}/stop` | — | 202 always: the request goes to the replica that holds the search over the bus, and the stream ends with `done` `status: 'STOPPED', bound: 'USER'`. It is the same answer when the search is not the caller's or has ended, so nothing is learned about another operator's searches |
+| `POST /sql/queries/{queryId}/stop` | — | 202 always (a stop is sent, never answered with the search's state): the request goes to the replica that holds the search over the bus, and the stream ends with `done` `status: 'STOPPED', bound: 'USER'`. It is the same answer when the search is not the caller's or has ended, so nothing is learned about another operator's searches |
 | `POST /sql/verify` | `{ clusterId, nodeId, subscription, messageId }` | `VerifyView` as today |
 | `GET /sql/catalogue` | — | `{ columns: { name, type, systems, pushdown, description }[], functions: { name, signature, description }[], keywords: string[], wildcards: { system, rule, example }[], examples: { title, query, systems }[] }` |
 | `POST /sql/fields` | `{ from: string, clusterIds: string[] \| null, kind: 'HEADER'\|'PROPERTY'\|'JSON_PATH'\|'VALUE', field: string \| null, prefix: string }` | `{ items: { label, detail, masked: boolean }[], sampled: number, clusters: number }`; at most 50 items |
-| `GET /sql/saved` | — | `SavedQueryView[]`: `{ id, name, query, visibility: 'PRIVATE'\|'SHARED', owner: { id, name }, mine, updatedAt, hiddenClusters: number }` (own first, then shared by name) |
+| `GET /sql/saved` | — | the paged envelope of the other lists (`PagedView`: `data`, `page` 1, `pageSize`, `total`, no next page) of `SavedQueryView`: `{ id, name, query, visibility: 'PRIVATE'\|'SHARED', owner: { id, name }, mine, updatedAt, hiddenClusters: number }` (own first, then shared by name) |
 | `POST /sql/saved` | `{ name, query, visibility }` | 201 `SavedQueryView`; 409 `sql-saved-name-taken` |
 | `PUT /sql/saved/{id}` | `{ name, query, visibility }` | 200; 403 when not the owner |
 | `DELETE /sql/saved/{id}` | — | 204; 403 when not the owner |
@@ -463,6 +469,7 @@ from, where, groupBy, orderBy, limit }: Range|null`), so the web never parses SQ
 | --- | --- |
 | `BODY_TRUNCATED` (Artemis) | "Bodies longer than the broker's management-message-attribute-size-limit were cut, so a body condition may have missed messages on <node>." |
 | `BROWSE_WINDOW` (ActiveMQ) | "<queue> holds more than the broker returns to a browse (maxBrowsePageSize <n>, <m> returned). Turn on capture to search all of it." |
+| `LOG_COLUMN_ABSENT` | "This cluster's messages have no key; the query needs one." (or partition, offset; per queue when only some are left out). The cluster reads "Cannot match" in the strip and is not counted as left out |
 | `NOT_BROWSABLE` (RabbitMQ) | "<queue> is a <classic/quorum> queue; RabbitMQ can read only streams without taking messages. Use a stream, or turn on capture." |
 | `DEFAULT_EXCHANGE` (RabbitMQ capture) | "Messages published to the default exchange straight to <queue> are not captured." |
 | `TIME_SECOND` (RabbitMQ) | "The stream was read from the whole second before the start time." |
@@ -524,9 +531,13 @@ info button (`aria-describedby`). Targets ≥ 24 × 24 px. Contrast from tokens 
 query       = "SELECT" select "FROM" source [ "WHERE" expr ] [ "GROUP BY" groupItem { "," groupItem } ]
               [ "ORDER BY" order { "," order } ] [ "LIMIT" int ] ;
 select      = "*" | column { "," column } | groupItem { "," groupItem } "," "COUNT(*)" ;
-source      = pattern [ "." qualifier ] | "regex" "(" string ")" ;      (* qualifier: broker | index, as today *)
+source      = pattern [ "." qualifier ] | "regex" "(" string ")" ;      (* qualifier: broker | index, as today;
+                                                                          regex() is matched against subscription names
+                                                                          on every system, unanchored, with a step bound *)
 pattern     = name with each system's wildcards: Kafka and RabbitMQ "*" any characters; Artemis "*" one word, "#" any;
-              ActiveMQ "*" one segment, ">" the rest ;
+              ActiveMQ "*" one segment, ">" the rest; a lone "*" is every queue or topic on every system;
+              a bare name (no quotes) such as FROM * or FROM orders.# is read, and "/*" or "--" inside it is not
+              a comment ;
 expr        = term { "OR" term } ;  term = factor { "AND" factor } ;  factor = [ "NOT" ] ( "(" expr ")" | predicate ) ;
 predicate   = operand cmp operand | operand [ "NOT" ] "IN" "(" literal { "," literal } ")"
             | operand [ "NOT" ] "BETWEEN" operand "AND" operand | operand "IS" [ "NOT" ] "NULL"
@@ -536,7 +547,10 @@ func        = "now()" | "lower(" operand ")" | "upper(" operand ")" | "now()" "-
 groupItem   = column | "cluster" | "system" | "props." name | "body->>'" path "'" ;
 ```
 
-New columns: `cluster` (text, every system, a target predicate: `=`, `<>`, `IN`, `NOT IN` only), `system` (text,
+New columns: `key`, `partition` and `offset` (log-only: a Kafka record has a key, a partition and an offset, a RabbitMQ
+stream record an offset; on a queue and in the index they are NULL, so `key = 'x'` leaves the row out and `key IS NULL`
+keeps it; allowed in WHERE, SELECT, GROUP BY and ORDER BY; a key a masking rule covers is refused for a caller without
+clear access like any masked field), `cluster` (text, every system, a target predicate: `=`, `<>`, `IN`, `NOT IN` only), `system` (text,
 target predicate), `timestamp_type` (Kafka), `exchange` and `routing_key` (RabbitMQ). `cluster` and `system` are
 resolved by the planner and never reach a broker or the index as text. A `cluster` reference under `OR` or `NOT` is
 legal and evaluated by the planner over the cluster set (scope kind `CUSTOM`).
@@ -564,6 +578,27 @@ path the fold is one `GROUP BY` SQL statement over `cluster_id = ANY(?)`. The hi
 5 min, 15 min, 1 h, 6 h, 1 d to fit the time clause, or the data's extent when there is none; the index path uses
 `date_bin`.
 
+### 3.4 ORDER BY across clusters
+
+A query with `ORDER BY` reads every cluster before it cuts: the rows arrive cluster by cluster, so a LIMIT must not keep
+the first rows to arrive. The coordinator ranks the rows of all clusters by the query's order (`ORDER BY cluster`
+sorts by the cluster's name and `system` by its system, on the live and the index path; `lower(cluster)` and
+`upper(system)` are refused with the fix, since names compare exactly; `match_rank` ranks by the relevance the index
+returns with each row), keeps the top N and states the answer in `done.order`, the row keys. The grid places the rows
+in that order, or, once the operator has scrolled or opened a row, only drops the rows outside the answer so nothing
+moves under them. A COUNT on a live broker is bounded by the scan cap, not the row cap, and says so when it stops there.
+
+### 3.5 A condition that needs a log column plans only the targets that have it
+
+When a top-level AND conjunct of WHERE is never true on NULL (a comparison, `IN`, `LIKE`, `BETWEEN` or `IS NOT NULL`
+on `key`, `partition` or `offset`), a target without that column cannot match: a queue, the index, and, for `key` and
+`partition`, an unpartitioned log. The planner leaves such targets out, so no queue is read and no budget is spent on
+them, and says so in a `LOG_COLUMN_ABSENT` notice ("This cluster's messages have no key; the query needs one."). A
+cluster left with nothing to read is reported `NOT_SEARCHED` with reason `NO_COLUMN` and cause code
+`LOG_COLUMN_ABSENT`; it is neutral in the status line and the strip, not a failure. `key IS NULL`, an `OR` with the
+column, and a condition under `NOT` keep every target; where a column is only named (SELECT, ORDER BY) the plan
+carries the notice that it is NULL there, and reads the target.
+
 ## 4. Coordinator, budget and permits
 
 - **`EstateQueryCoordinator`** (`feature/sql`): resolves the partition of clusters (5), builds one `QueryBudget`, and
@@ -577,14 +612,18 @@ path the fold is one `GROUP BY` SQL statement over `cluster_id = ANY(?)`. The hi
   (`scanCap` 50 000 total; a broker page reserves `min(pageSize, remaining)` before it reads, so no cluster
   overspends), rows (`maxRows` 2 000), and the wall clock (`timeout` 30 s). A cluster that cannot reserve is
   reported `NOT_SEARCHED`/`BUDGET` if it never started, or `PARTIAL` if it had. "Load next" sends `after`, a signed
-  cursor of per-target positions, and runs a fresh budget of the same size.
+  cursor that records, per node of each cluster, how many rows were delivered (the nodes of a cluster are read in
+  parallel, so a count per cluster could name different rows) and the instant a relative time clause was resolved at,
+  and runs a fresh budget of the same size: each node skips its own count and the window is the first run's. A cursor
+  from an older release is refused and the search is run again.
 - **Permits**: one `HeavyRequests` permit per query for the user (existing `maxConcurrentQueries` 2, across replicas,
   ADR-0196) and one per cluster under the key `sql:cluster:<id>` (`rahdar.sql.permits-per-cluster` 3). A cluster whose
   permits are taken is `NOT_SEARCHED`/`BUSY` with `retryAfterSeconds`; the others run. Per-node management permits
   stay as today.
 - **Lifecycle**: the replica that redeems the ticket holds the whole query (ADR-0064). `SseEmitter` `onCompletion`,
   `onError` and `onTimeout` cancel the token, release every permit, and close receivers; `/stop` does the same and
-  sends `done`. The stream lifetime is `timeout` for RUN and `rahdar.sql.tail-lifetime` (30 min) for TAIL.
+  sends `done`; it reaches the replica that holds the search over the bus and answers 202 either way, and a search
+  still starting when it arrives is dropped and ends as stopped. The stream lifetime is `timeout` for RUN and `rahdar.sql.tail-lifetime` (30 min) for TAIL.
 - **Tail**: allowed when the scope is one cluster, or every target is index-covered. Rows are rate-limited to
   `rahdar.sql.tail-max-rate` (50 rows/s, excess counted in `tail.held`). Permission is re-checked at open and on every
   poll; a revoked cluster sends `cluster` `NOT_SEARCHED`/`REVOKED` and stops.
@@ -639,7 +678,9 @@ shape; the preview lists each system's objects (`NodeOutcomeSummary`, one row pe
   stream name (names the user; snippet: the permission regex that excludes `^rahdar\.capture\.`).
 - **Reading**: `Messages.browse(stream, scope, BrowseRequest)` paged from `Position.AtOffsets({stream shard: read_offset + 1})` (a
   receiver has no start position in `ReceiverOptions`); after a batch is stored, the last row's `rabbitmq.x-stream-offset`
-  is written to `message_capture_node.read_offset`. When the driver refuses the offset because the stream was truncated
+  is written to `message_index_subscription.read_offset` (a capture that reads one log for the whole cluster keeps
+  it on the subscription, not on a node's `message_capture_node.read_offset`, because it must resume at the same offset when another node begins serving it); the offset is cleared when the tap
+  is removed, so a re-created stream is read from its start. When the driver refuses the offset because the stream was truncated
   past it, the reader restarts at `Position.Earliest()` and adds `firstOffset − read_offset − 1` to `dropped_estimate`;
   `dropped()` returns that sum.
 - **Coverage**: always carries `DEFAULT_EXCHANGE`.
@@ -688,11 +729,17 @@ shape; the preview lists each system's objects (`NodeOutcomeSummary`, one row pe
 | Pushdown | None | Selector | Selector | None |
 | Time | `AtTime` seek per partition | Selector bound | Selector bound | Stream `AtTime`, 1 s precision |
 | Limit stated | Scan cap on large topics | Body cut by the attribute size limit | `MaxBrowsePageSize` per queue | Default-exchange publishes not captured |
-| Own columns | key, partition, offset, timestamp_type | priority, type, group | priority, type, group | exchange, routing_key |
-| FROM wildcards | `*`, `regex()` | `*` one word, `#` any | `*`, `>` | `*`, `regex()` |
+| Own columns | key, partition, offset, timestamp_type | priority, type, group | priority, type, group | offset (streams), exchange, routing_key |
+| FROM wildcards | `*` any characters, `regex()` | `*` one word, `#` any | `*` one segment, `>` the rest | `*` any characters, `regex()` |
 | Capture | None (retained log) | Divert (exists) | Mirror topic → consumer queue | Stream bound like the queue |
 | Tail | Log tail | Capture bus or selector high-water mark | Selector high-water mark or capture | Stream tail or capture |
 | Real-broker test | `KafkaSqlRealBrokerTest` (extended) | `TimestampSelectorBrokerTest`, `CaptureTailRealBrokerTest` (existing) | new `ActiveMqSqlRealBrokerTest`, `ActiveMqCaptureRealBrokerTest` | `RabbitMqSqlRealBrokerTest` (extended), new `RabbitMqCaptureRealBrokerTest` |
+
+Capture, retention and coverage read an index pattern in the cluster's own wildcards, like a search of the same name. A
+Kafka record decoded through the schema registry carries its JSON as the body in a search, so body predicates, the
+summary and masking rules apply to its fields; a plain JSON record on a topic bound to the json serde, or to none, is
+shown as itself, not as "Not decoded: no-schema-id". A cluster down while its logs are listed is left out and the
+others are searched.
 
 ## 8. Schema (sql module, `.claude/rules/30-database.md`)
 
@@ -751,7 +798,14 @@ ALTER TABLE message_capture_node ADD COLUMN read_offset bigint;
 --rollback ALTER TABLE message_capture_node DROP COLUMN read_offset;
 ```
 
-All three are expand-only; the previous release ignores the new tables and the nullable column, so a rolling upgrade
+`changes/0005-subscription-read-offset.sql` — `--changeset rahdar:feature-sql-0005-subscription-read-offset`
+
+```sql
+ALTER TABLE message_index_subscription ADD COLUMN read_offset bigint;
+--rollback ALTER TABLE message_index_subscription DROP COLUMN read_offset;
+```
+
+All four are expand-only; the previous release ignores the new tables and the nullable column, so a rolling upgrade
 is safe. `ChangesetLintTest`, `SchemaLintTest` and `db-upgrade` check them.
 
 ## Decisions and rejected alternatives

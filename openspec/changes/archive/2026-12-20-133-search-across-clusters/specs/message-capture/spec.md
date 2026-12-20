@@ -40,6 +40,16 @@ refused when another user's read permission on the virtual host matches the stre
 - **WHEN** the capture stream was truncated past Rahdar's stored offset while Rahdar was stopped
 - **THEN** the capture reports the number of messages lost in the gap
 
+#### Scenario: A cluster-wide capture resumes where it was
+
+- **WHEN** another node begins serving a capture that reads one log for the whole cluster
+- **THEN** it resumes from the offset kept on the subscription and stores no message twice, and when the tap is removed the offset is cleared so a re-created stream is read from its start
+
+#### Scenario: A pattern is read in the cluster's own wildcards
+
+- **WHEN** an index subscription or capture pattern is set on a RabbitMQ or ActiveMQ Classic cluster
+- **THEN** capture, retention and coverage match it with that system's wildcard rules, as a search of the same name does
+
 #### Scenario: A readable capture stream is refused
 
 - **WHEN** another user's read permission on the virtual host would match the capture stream

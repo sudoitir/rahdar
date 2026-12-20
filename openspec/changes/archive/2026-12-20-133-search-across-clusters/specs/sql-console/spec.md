@@ -141,6 +141,65 @@ saved query SHALL check every cluster for the person who runs it.
 - **WHEN** an operator who does not own a shared query tries to edit or delete it
 - **THEN** the change is refused and the query is unchanged
 
+### Requirement: Key, partition and offset are columns of a log's records
+
+A query SHALL be able to use `key`, `partition` and `offset` in WHERE, SELECT, GROUP BY and ORDER BY. A Kafka record
+SHALL have all three and a RabbitMQ stream record an offset; on any other message, including every queue and the
+index, they SHALL be NULL. A target that lacks a column a top-level AND condition needs SHALL be left out of the plan
+before anything is read, and a cluster left with nothing to read SHALL be reported as not searched with the reason.
+
+#### Scenario: A key condition reads only the clusters that have keys
+
+- **WHEN** an operator searches a Kafka cluster and an Artemis cluster with `WHERE key = 'x'`
+- **THEN** only the Kafka topics are read, and the Artemis cluster is reported not searched because it has no key and the query needs one
+
+#### Scenario: A masked key is refused
+
+- **WHEN** a key is covered by a masking rule and the caller has no clear access
+- **THEN** a condition, grouping or ordering on it is refused like any masked field
+
+#### Scenario: A comparison leaves a NULL out
+
+- **WHEN** a condition compares a column the message lacks (`key = 'x'`, `IN`, `LIKE`, `BETWEEN` or `IS NOT NULL`)
+- **THEN** the row is left out, and `key IS NULL` keeps it
+
+#### Scenario: A condition that keeps NULL rows keeps every cluster
+
+- **WHEN** the condition is `key IS NULL`, or an OR that names `key`
+- **THEN** every cluster is read and the plan says which of them have no key
+
+### Requirement: ORDER BY orders the rows of every cluster together
+
+A query with ORDER BY SHALL read every cluster in scope before it cuts to its LIMIT, and SHALL order the rows of all
+clusters together, by cluster name and system name too, and by relevance for `match_rank`. The final event SHALL name
+the rows that are the answer, in order, and the grid SHALL show them in that order. Each row SHALL carry an identity
+made by the server, so the same message id on two partitions or two nodes is never one row, and a message id SHALL be
+sent as text.
+
+#### Scenario: A LIMIT keeps the best rows of the estate
+
+- **WHEN** an operator orders by timestamp descending with a LIMIT across three clusters
+- **THEN** the rows shown are the newest of all three clusters together, not the first rows to arrive
+
+#### Scenario: Two Kafka partitions with the same offset
+
+- **WHEN** records of partition 0 and partition 1 both have offset 7
+- **THEN** both rows are shown, each its own
+
+### Requirement: FROM and the Kafka body are read the way each system reads them
+
+FROM SHALL read Kafka and RabbitMQ `*` as any characters, Artemis `*` as one word and `#` as any words, ActiveMQ Classic `*` as one segment and `>` as the rest, and a lone `*` as every queue or topic. A bare wildcard name SHALL be read without quotes, and `regex('…')` SHALL be matched against subscription names on every system, bounded in steps. A Kafka record decoded through the schema registry SHALL be searched and shown as its JSON, and a plain JSON record as itself.
+
+#### Scenario: A lone star on ActiveMQ Classic
+
+- **WHEN** an operator searches `FROM *` on an ActiveMQ Classic cluster
+- **THEN** every queue of the cluster is searched
+
+#### Scenario: A plain JSON record on a cluster with a schema registry
+
+- **WHEN** a Kafka record was produced as plain JSON on a topic bound to the json serde or to none
+- **THEN** its body is shown and searched as that JSON, not reported as not decoded
+
 ### Requirement: Time is bounded the way each system can bound it
 
 A time predicate SHALL bound the read where the system allows it: Kafka SHALL start each partition at the first
@@ -337,6 +396,16 @@ SHALL issue no further read and keep the rows shown. Concurrent queries per oper
 
 - **WHEN** a result reads "first 2,000 of at least 5,400 matched" and the operator loads the next rows
 - **THEN** the next rows are read under a new budget and appended, and the order of the rows already shown does not change
+
+#### Scenario: The next rows continue each node where it stopped
+
+- **WHEN** the clusters were read in parallel and the operator loads the next rows, with a relative time window such as the last hour
+- **THEN** each node of each cluster skips the rows it already delivered, and the window is the one the first run used, so no row repeats or is dropped
+
+#### Scenario: Stopping a search
+
+- **WHEN** an operator stops a search, including one still starting, whichever replica holds it
+- **THEN** the answer is 202 in every case, the search ends as stopped, and nothing is learned about another operator's searches
 
 ### Requirement: A node that does not answer is reported, not omitted
 
