@@ -1732,6 +1732,30 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
         act: (page) => redriveWith(page, logRunOf({ ...REDRIVE, findings: [FINDINGS.warn] })),
       },
       {
+        id: 'redrive-name-stub',
+        act: (page) =>
+          redriveWith(
+            page,
+            logRunOf({
+              ...REDRIVE,
+              targets: [
+                { topic: 'kafka.topic/orders', count: 9, resolution: 'HEADER' },
+                { topic: 'kafka.topic/orders', count: 3, resolution: 'NAME' },
+              ],
+              unresolved: 0,
+              estimate: 12,
+              findings: [
+                {
+                  kind: 'WARN',
+                  code: 'name-resolved-records',
+                  words:
+                    "3 records name no origin. They go to orders, read from this topic's name by the rule {origin}.dlt.",
+                },
+              ],
+            }),
+          ),
+      },
+      {
         id: 'redrive-nothing-resolves-stub',
         act: (page) =>
           redriveWith(
