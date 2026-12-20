@@ -35,18 +35,21 @@ export function summaryOf(r: SearchRow): string {
   return (r.body ?? '').split('\n', 1)[0] ?? '';
 }
 
+/** A Kafka record's key: shown beside other systems' rows too, where it is blank, once a Kafka cluster is in scope. */
+const KEY_COLUMN: Column<SearchRow> = {
+  id: 'key',
+  header: COLUMN_LABELS.key,
+  accessor: (r) => r.ext?.kafka?.key ?? '',
+  kind: 'identifier',
+  priority: 'high',
+};
+
 /** The columns every system adds on its own, shown only when every cluster in the result is that system. */
 function systemColumns(system: SearchSystem): Column<SearchRow>[] {
   switch (system) {
     case 'kafka':
       return [
-        {
-          id: 'key',
-          header: COLUMN_LABELS.key,
-          accessor: (r) => r.ext?.kafka?.key ?? '',
-          kind: 'identifier',
-          priority: 'high',
-        },
+        KEY_COLUMN,
         {
           id: 'partition',
           header: COLUMN_LABELS.partition,
@@ -180,6 +183,7 @@ export function searchColumns({
       priority: 'high',
     },
     ...(only ? systemColumns(only).filter((c) => typed || c.id !== 'type') : []),
+    ...(!only && systems.has('kafka') ? [KEY_COLUMN] : []),
     ...added.map(propertyColumn),
     {
       id: 'source',

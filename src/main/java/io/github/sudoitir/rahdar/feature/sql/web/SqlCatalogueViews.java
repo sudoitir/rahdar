@@ -66,6 +66,10 @@ final class SqlCatalogueViews {
                             "SELECT * FROM regex('orders-.*') WHERE key = 'order-42'",
                             List.of("kafka")),
                     new ExampleView(
+                            "Kafka records with no key",
+                            "SELECT * FROM regex('orders-.*') WHERE key IS NULL ORDER BY partition, offset",
+                            List.of("kafka")),
+                    new ExampleView(
                             "A routing key on RabbitMQ",
                             "SELECT * FROM regex('events-.*') WHERE routing_key = 'order.created'",
                             List.of("rabbitmq"))));

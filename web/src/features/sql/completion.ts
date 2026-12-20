@@ -82,16 +82,32 @@ function note(label: string): Completion {
   return { label, type: 'text', apply: () => undefined, boost: -99 };
 }
 
+/** The columns of a log's records: offered only when a cluster in scope has them, since elsewhere they are NULL. */
+const LOG_COLUMNS: ReadonlySet<string> = new Set(['key', 'partition', 'offset']);
+
+/** The systems of the clusters a query reads: the scope, or every cluster the viewer can read. */
+function systemsInScope(data: CompletionData): ReadonlySet<string> {
+  const scope = data.scope();
+  return new Set(
+    data.clusters
+      .filter((c) => (scope ? scope.includes(c.cluster.id) : c.readable))
+      .map((c) => c.cluster.system as string),
+  );
+}
+
 function staticOptions(data: CompletionData): Completion[] {
   const catalogue = data.catalogue;
   if (!catalogue) return [];
+  const inScope = systemsInScope(data);
   return [
-    ...catalogue.columns.map<Completion>((c) => ({
-      label: c.name,
-      type: 'property',
-      detail: c.systems.map((s) => SYSTEM_WORD[s]).join(', '),
-      info: c.description,
-    })),
+    ...catalogue.columns
+      .filter((c) => !LOG_COLUMNS.has(c.name) || c.systems.some((s) => inScope.has(s)))
+      .map<Completion>((c) => ({
+        label: c.name,
+        type: 'property',
+        detail: c.systems.map((s) => SYSTEM_WORD[s]).join(', '),
+        info: c.description,
+      })),
     ...catalogue.functions.map<Completion>((f) => ({
       label: `${f.name}(`,
       type: 'function',

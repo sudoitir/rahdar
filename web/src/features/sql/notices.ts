@@ -30,6 +30,8 @@ const FIXED: Record<string, string> = {
     'Captured rows are what the destination routed; which queue received them is not recorded.',
   CAPTURE_NODE_GAP:
     'Capture is not running on every node this search read, so some nodes are complete and some sampled.',
+  LOG_COLUMN_ABSENT:
+    "This cluster's messages lack a key, partition or offset the query names, so it is NULL here: a comparison leaves the row out and IS NULL keeps it.",
   MASKED_AT_REST: 'The query compares a field the index stores masked, so it cannot find an original value.',
 };
 

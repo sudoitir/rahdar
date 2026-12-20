@@ -86,6 +86,27 @@ describe('optionsFor', () => {
     expect(out.find((o) => o.label === 'prod-eu')?.apply).toBe("'prod-eu'");
   });
 
+  it('offers key, partition and offset only when a log system is in scope', async () => {
+    const withLog = {
+      catalogue: {
+        ...dataWith().catalogue!,
+        columns: [
+          { name: 'key', type: 'string', systems: ['kafka'], pushdown: false, description: 'The key.' },
+          { name: 'offset', type: 'number', systems: ['kafka', 'rabbitmq'], pushdown: false, description: 'Offset.' },
+          { name: 'size', type: 'number', systems: ['kafka', 'artemis'], pushdown: true, description: 'Size.' },
+        ],
+      },
+    } as Partial<CompletionData>;
+    const labels = async (scope: string[] | null) =>
+      ((await optionsFor({ kind: 'general', prefix: 'k' }, dataWith({ ...withLog, scope: () => scope }))) ?? [])
+        .filter((o) => o.type === 'property')
+        .map((o) => o.label);
+
+    expect(await labels(null)).toEqual(['key', 'offset', 'size']);
+    expect(await labels(['c-eu'])).toEqual(['key', 'offset', 'size']);
+    expect(await labels(['c-us'])).toEqual(['size']);
+  });
+
   it('offers the four systems', async () => {
     const out = (await optionsFor({ kind: 'system', prefix: '', quoted: false }, dataWith())) ?? [];
     expect(out.map((o) => o.label)).toEqual(['kafka', 'artemis', 'activemq', 'rabbitmq']);
