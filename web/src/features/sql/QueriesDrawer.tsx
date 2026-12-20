@@ -481,6 +481,7 @@ function ExamplesTab({
         <DataTable
           variant="static"
           label="Columns"
+          columnsMenu={false}
           storageKey="sql.catalogue.columns"
           columns={COLUMN_COLUMNS}
           empty={NOTHING}
@@ -503,6 +504,7 @@ function ExamplesTab({
         <DataTable
           variant="static"
           label="Functions"
+          columnsMenu={false}
           storageKey="sql.catalogue.functions"
           columns={FUNCTION_COLUMNS}
           empty={NOTHING}
