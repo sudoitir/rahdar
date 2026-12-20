@@ -174,7 +174,7 @@ Its text names no consumer.
   run by another user; the fragment link that does not run; the old address redirect; Kafka time seek; Classic browse
   window and capture; RabbitMQ classic-queue refusal and capture armed by hold. axe clean in each, nothing outside its
   box. Captures under the session's scratch directory
-- [ ] G.2 (not ticked: the repository records the fixes the review led to, for example `d248b7183` and `8efff8222`, but not the `ux-reviewer`'s findings; the PR body lists them) The Opus `ui-designer` reviews the captures and the code and applies its improvements; the `ux-reviewer`
+- [x] G.2 Three review rounds ran (Opus `ui-designer` pass, `ux-reviewer` on each round, every blocking finding fixed and recaptured); the PR lists the findings. The Opus `ui-designer` reviews the captures and the code and applies its improvements; the `ux-reviewer`
   judges captures and flows; every blocking finding fixed; capture again until none remain. The PR lists the flows,
   the captures and the findings with their fixes
 - [x] G.3 `openspec validate 133-search-across-clusters --strict` passes
