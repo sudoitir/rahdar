@@ -43,6 +43,13 @@ class ActiveMqTapsTest {
     }
 
     @Test
+    void flowControlThatIsOnOrNotReportedRefusesTheTap() {
+        assertThat(ActiveMqTaps.blocksProducers(true)).isTrue();
+        assertThat(ActiveMqTaps.blocksProducers(null)).isTrue();
+        assertThat(ActiveMqTaps.blocksProducers(false)).isFalse();
+    }
+
+    @Test
     void theSnippetShowsMirroringTheFlowControlPolicyAndTheAuthorizationEntry() {
         String snippet = taps.settingsSnippet(new MessageTaps.TapSpec(
                 null, null, "x", null, null, 1000, 1, java.time.Duration.ofDays(1), "rahdar-app"));

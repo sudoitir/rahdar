@@ -160,14 +160,20 @@ class ActiveMqTaps implements MessageTaps {
         ResourceId holding = queue(spec.queue());
         execute(connection, holding, new Operation.Create(Attributes.empty()), nodeId);
         Boolean flowControl = flowControl(connection, spec.queue(), nodeId);
-        if (Boolean.TRUE.equals(flowControl)) {
+        if (blocksProducers(flowControl)) {
             execute(connection, holding, new Operation.Delete(false, true), nodeId);
             throw new TapRefusal(
-                    "The holding queue " + spec.queue() + " reports producer flow control on, so when Rahdar falls"
+                    "The holding queue " + spec.queue()
+                            + " does not report producer flow control off, so when Rahdar falls"
                             + " behind it would block the producers of " + source + ". It was removed again."
                             + " Add the policy entry that turns flow control off for the holding queues.",
                     settingsSnippet(spec));
         }
+    }
+
+    /** An unknown setting is refused as well as an on one: a tap must never be able to block the producers it watches. */
+    static boolean blocksProducers(Boolean flowControl) {
+        return !Boolean.FALSE.equals(flowControl);
     }
 
     /** Whether the queue blocks its producers when full; null when the broker does not report it. */
