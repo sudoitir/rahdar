@@ -16,6 +16,7 @@ import io.github.sudoitir.openbroker.model.Shard;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
 import io.github.sudoitir.rahdar.platform.broker.BodyEncoding;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrowsedMessage;
@@ -83,6 +84,7 @@ public class CaptureConsumer {
     private final CaptureBus bus;
     private final MessageIndexWriter writer;
     private final MessageCaptureNodeRepository captureNodes;
+    private final MessageIndexSubscriptionRepository subscriptions;
 
     /**
      * Running drains, by node and tap name.
@@ -117,7 +119,9 @@ public class CaptureConsumer {
             /** The holding log, for a {@link Reading#STREAM} drain. */
             ResourceId holding,
             /** The offset of the last message stored, or null when none was. */
-            Long readOffset) {
+            Long readOffset,
+            /** True when one log serves the whole cluster: the offset is kept on the subscription, not on the node. */
+            boolean offsetOnSubscription) {
 
         /** A queue drained by consuming it. */
         public Spec(
@@ -142,7 +146,8 @@ public class CaptureConsumer {
                     maxRate,
                     Reading.CONSUME,
                     null,
-                    null);
+                    null,
+                    false);
         }
     }
 
@@ -726,7 +731,11 @@ public class CaptureConsumer {
         @Override
         public void commit() {
             if (last >= 0) {
-                captureNodes.saveReadOffset(spec.subscriptionId(), spec.nodeId(), last);
+                if (spec.offsetOnSubscription()) {
+                    subscriptions.saveReadOffset(spec.subscriptionId(), last);
+                } else {
+                    captureNodes.saveReadOffset(spec.subscriptionId(), spec.nodeId(), last);
+                }
                 committed = last;
             }
         }

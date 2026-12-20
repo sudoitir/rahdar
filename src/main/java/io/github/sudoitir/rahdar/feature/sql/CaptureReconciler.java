@@ -448,6 +448,7 @@ public class CaptureReconciler {
     private void startDraining(UUID clusterId, ClusterNode node, Desired desired) {
         MessageTaps.Reading reading = tap.reading(clusterId);
         boolean stream = reading == MessageTaps.Reading.STREAM;
+        boolean offsetOnSubscription = stream && tap.clusterWide(clusterId);
         consumers.start(new CaptureConsumer.Spec(
                 clusterId,
                 node.getId(),
@@ -460,13 +461,28 @@ public class CaptureReconciler {
                 desired.subscription().getMaxRate(),
                 reading,
                 stream ? tap.holdingLog(clusterId, desired.name()) : null,
-                stream
-                        ? captureNodes
-                                .findBySubscriptionIdAndNodeId(
-                                        desired.subscription().getId(), node.getId())
-                                .map(MessageCaptureNodeEntity::getReadOffset)
-                                .orElse(null)
-                        : null));
+                stream ? readOffset(node, desired, offsetOnSubscription) : null,
+                offsetOnSubscription));
+    }
+
+    /**
+     * Where a stream capture resumes. A cluster-wide one reads one log whichever node serves it, so its offset is on the
+     * subscription and a change of serving node carries on from it; the node's own offset is only the answer for a
+     * capture stored before that was kept.
+     */
+    private Long readOffset(ClusterNode node, Desired desired, boolean onSubscription) {
+        UUID subscriptionId = desired.subscription().getId();
+        Long forNode = captureNodes
+                .findBySubscriptionIdAndNodeId(subscriptionId, node.getId())
+                .map(MessageCaptureNodeEntity::getReadOffset)
+                .orElse(null);
+        if (!onSubscription) {
+            return forNode;
+        }
+        return subscriptions
+                .findById(subscriptionId)
+                .map(MessageIndexSubscriptionEntity::getReadOffset)
+                .orElse(forNode);
     }
 
     /** Whether the tap is gone from the node. A failure is audited and retried on the next pass. */
@@ -544,8 +560,13 @@ public class CaptureReconciler {
         if (!candidates.isEmpty() && tap.clusterWide(clusterId)) {
             // One holding object serves the cluster: tapping and draining it from every node would store each
             // message once per node. The cluster is read as one, so its nodes need no management URL of their own.
+            // The node already draining stays the one while it answers: moving the tap for no reason would only
+            // reinstall it somewhere else.
+            Comparator<ClusterNode> byName = Comparator.comparing(ClusterNode::getName);
             return List.of(candidates.stream()
-                    .min(Comparator.comparing(ClusterNode::getName))
+                    .filter(n -> !consumers.drainingOn(n.getId()).isEmpty())
+                    .min(byName)
+                    .or(() -> candidates.stream().min(byName))
                     .orElseThrow());
         }
         return ServingNodes.from(candidates);

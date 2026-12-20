@@ -88,4 +88,11 @@ public class MessageIndexSubscriptionEntity {
 
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
+
+    /**
+     * For a capture that reads one log for the whole cluster: the offset of the last message stored, whichever node
+     * served it. Null until one is, and for a capture that reads per node.
+     */
+    @Column(name = "read_offset")
+    private Long readOffset;
 }

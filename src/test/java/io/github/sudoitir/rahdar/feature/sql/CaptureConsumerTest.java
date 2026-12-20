@@ -20,6 +20,7 @@ import io.github.sudoitir.openbroker.messaging.Receiver;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Shard;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.support.ArtemisIntegrationTest;
@@ -69,7 +70,11 @@ class CaptureConsumerTest extends ArtemisIntegrationTest {
         when(gateway.cluster(any())).thenAnswer(invocation -> connection);
         writer = mock(MessageIndexWriter.class);
         consumer = new CaptureConsumer(
-                new BrokerMessages(gateway), new CaptureBus(), writer, mock(MessageCaptureNodeRepository.class));
+                new BrokerMessages(gateway),
+                new CaptureBus(),
+                writer,
+                mock(MessageCaptureNodeRepository.class),
+                mock(MessageIndexSubscriptionRepository.class));
     }
 
     @AfterEach

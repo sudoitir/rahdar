@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeEntity;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionEntity;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
@@ -18,6 +19,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.settings.RahdarInstance;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
+import io.github.sudoitir.rahdar.platform.broker.MessageTaps;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
@@ -250,6 +252,53 @@ class CaptureReconcilerTest {
         reconciler.reconcile();
 
         verify(tap).remove(CLUSTER, unanswering, INSTANCE, WANTED);
+    }
+
+    @Test
+    void aClusterWideTapStaysOnTheNodeThatIsDrainingAndResumesFromTheSubscriptionsOffsetWhenItMoves() {
+        BrokerNodeEntity second = mock(BrokerNodeEntity.class);
+        UUID secondId = UUID.randomUUID();
+        when(second.getId()).thenReturn(secondId);
+        when(second.getName()).thenReturn("second");
+        when(second.getManagementUrl()).thenReturn("http://second:8161/console/jolokia");
+        when(second.getDataUrl()).thenReturn("tcp://second:61616");
+        when(second.getActive()).thenReturn(true);
+        when(second.getClusterId()).thenReturn(CLUSTER);
+        when(nodeEntity.getClusterId()).thenReturn(CLUSTER);
+        when(nodes.nodes(CLUSTER)).thenReturn(List.of(nodeEntity, second));
+        when(tap.clusterWide(CLUSTER)).thenReturn(true);
+        when(tap.reading(CLUSTER)).thenReturn(MessageTaps.Reading.STREAM);
+        // The first node by name is not the one already draining; the second is, and is healthy.
+        when(consumers.drainingOn(secondId)).thenReturn(Set.of("some-other-tap"));
+        MessageIndexSubscriptionEntity stored = subscription();
+        stored.setReadOffset(42L);
+        when(subscriptions.findById(SUBSCRIPTION)).thenReturn(Optional.of(stored));
+        MessageCaptureNodeEntity staleRow = new MessageCaptureNodeEntity();
+        staleRow.setReadOffset(7L);
+        when(captureNodes.findBySubscriptionIdAndNodeId(SUBSCRIPTION, secondId)).thenReturn(Optional.of(staleRow));
+
+        reconciler.reconcile();
+
+        // Sticky: the tap is not moved to "primary", which merely sorts first.
+        verify(tap, never()).install(any(), eq(NODE), any(), any());
+        verify(consumers)
+                .start(Mockito.argThat(spec -> spec.nodeId().equals(secondId)
+                        && spec.offsetOnSubscription()
+                        && Long.valueOf(42L).equals(spec.readOffset())));
+    }
+
+    @Test
+    void aTapThatReadsPerNodeKeepsEachNodesOwnOffset() {
+        when(tap.reading(CLUSTER)).thenReturn(MessageTaps.Reading.STREAM);
+        MessageCaptureNodeEntity row = new MessageCaptureNodeEntity();
+        row.setReadOffset(7L);
+        when(captureNodes.findBySubscriptionIdAndNodeId(SUBSCRIPTION, NODE)).thenReturn(Optional.of(row));
+
+        reconciler.reconcile();
+
+        verify(consumers)
+                .start(Mockito.argThat(
+                        spec -> !spec.offsetOnSubscription() && Long.valueOf(7L).equals(spec.readOffset())));
     }
 
     /** The first node's id, which reports {@link #WANTED} as an orphan; the second reports nothing. */
