@@ -51,7 +51,7 @@ describe('Sparkline', () => {
     expect(screen.getByText('3 of 4 samples')).toBeVisible();
   });
 
-  it('reads each interval with the arrow keys, from the latest, and announces it', async () => {
+  it('reads each interval with the arrow keys, from the latest, as a slider whose value is the reading', async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <Sparkline
@@ -62,10 +62,12 @@ describe('Sparkline', () => {
       />,
     );
     await user.tab();
-    const plot = screen.getByRole('img', { name: 'Messages added. Use the arrow keys to read each interval.' });
+    const plot = screen.getByRole('slider', { name: 'Messages added.' });
     expect(plot).toHaveFocus();
+    expect(plot).toHaveAttribute('aria-valuetext', '11:04 · 3 msg/s');
     expect(screen.getAllByText('11:04 · 3 msg/s').length).toBeGreaterThan(0);
     await user.keyboard('{ArrowLeft}');
+    expect(plot).toHaveAttribute('aria-valuetext', '11:02 · no sample');
     expect(screen.getAllByText('11:02 · no sample').length).toBeGreaterThan(0);
     await user.keyboard('{Home}');
     expect(screen.getAllByText('11:00 · 1 msg/s').length).toBeGreaterThan(0);

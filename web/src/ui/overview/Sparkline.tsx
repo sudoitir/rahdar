@@ -1,5 +1,4 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { VisuallyHidden } from '@mantine/core';
 
 import classes from './Sparkline.module.css';
 import { knownSamples, MIN_SPARK_SAMPLES } from './samples.ts';
@@ -34,7 +33,6 @@ const lastKnown = (values: readonly (number | null)[]) => {
  */
 export function Sparkline({ values, description, caption, readouts, loading = false }: Readonly<SparklineProps>) {
   const [active, setActive] = useState<number | null>(null);
-  const [spoken, setSpoken] = useState('');
   const known = knownSamples(values);
   const drawable = !loading && known >= MIN_SPARK_SAMPLES;
   const readable = drawable && readouts !== undefined && readouts.length === values.length;
@@ -46,22 +44,20 @@ export function Sparkline({ values, description, caption, readouts, loading = fa
     words = `${known} of ${values.length} samples`;
   const readout = readable && active !== null ? readouts[active] : null;
 
-  const move = (index: number, speak: boolean) => {
-    const next = Math.min(values.length - 1, Math.max(0, index));
-    setActive(next);
-    if (speak && readouts) setSpoken(readouts[next]);
+  const move = (index: number) => {
+    setActive(Math.min(values.length - 1, Math.max(0, index)));
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
-    move(Math.round(((event.clientX - box.left) / box.width) * (values.length - 1)), false);
+    move(Math.round(((event.clientX - box.left) / box.width) * (values.length - 1)));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const from = active ?? lastKnown(values);
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (step !== undefined) move(from + step, true);
-    else if (event.key === 'Home') move(0, true);
-    else if (event.key === 'End') move(values.length - 1, true);
+    if (step !== undefined) move(from + step);
+    else if (event.key === 'Home') move(0);
+    else if (event.key === 'End') move(values.length - 1);
     else return;
     event.preventDefault();
   };
@@ -72,18 +68,21 @@ export function Sparkline({ values, description, caption, readouts, loading = fa
   return (
     <div className={classes.root}>
       {readable ? (
+        // A cursor the arrow keys move over the intervals: a slider, whose value text a screen reader announces.
         <div
           className={classes.plot}
-          role="img"
-          aria-label={`${description} Use the arrow keys to read each interval.`}
+          role="slider"
+          aria-label={description}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={values.length - 1}
+          aria-valuenow={active ?? lastKnown(values)}
+          aria-valuetext={readouts[active ?? lastKnown(values)]}
           tabIndex={0}
           onPointerMove={onPointerMove}
           onPointerLeave={() => setActive(null)}
-          onFocus={() => move(active ?? lastKnown(values), true)}
-          onBlur={() => {
-            setActive(null);
-            setSpoken('');
-          }}
+          onFocus={() => move(active ?? lastKnown(values))}
+          onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
         >
           <Drawing geometry={geometry} cursor={cursor} point={point} />
@@ -101,7 +100,6 @@ export function Sparkline({ values, description, caption, readouts, loading = fa
       <span className={classes.caption} aria-hidden={readout !== null || undefined}>
         {readout ?? (words || '\u00a0')}
       </span>
-      {readable ? <VisuallyHidden aria-live="polite">{spoken}</VisuallyHidden> : null}
     </div>
   );
 }
