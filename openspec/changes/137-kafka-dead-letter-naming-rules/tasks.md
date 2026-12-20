@@ -85,11 +85,11 @@ Files: `src/main/resources/db/changelog/feature/messages/changes/0004-dead-lette
 `DeadLetterCache`), `<pkg>/feature/messages/package-info.java` (add `kernel.jobs` to `allowedDependencies`),
 `<test>/feature/messages/DeadLetterProbeTest.java`.
 
-- [ ] 3.1 Add changeset `0004-dead-letter-probe.sql` as in design.md (storage parameters in the same changeset);
+- [x] 3.1 Add changeset `0004-dead-letter-probe.sql` as in design.md (storage parameters in the same changeset);
   verify `./mvnw -Dtest=ChangesetLintTest test`.
-- [ ] 3.2 Add the probe store (read results per cluster for the view, upsert one topic, delete rows not in a given set)
+- [x] 3.2 Add the probe store (read results per cluster for the view, upsert one topic, delete rows not in a given set)
   and expose a read method `DlqService` uses; verify through `DeadLetterProbeTest` and `DlqServiceTest`.
-- [ ] 3.3 Add `DeadLetterProbe` exactly as design.md (Header check): due selection, 10 topics per cluster per run,
+- [x] 3.3 Add `DeadLetterProbe` exactly as design.md (Header check): due selection, 10 topics per cluster per run,
   bounds first, at most 3 partitions with records, 5 newest records each through `BrokerMessages.browseLog`, origin
   through the cluster's `DeadLetterOrigins`, the topic-name check on every value, at most 5 origins, sticky
   `confirmed`, failures logged at debug without the header value, stale rows deleted. Register it as
@@ -99,7 +99,7 @@ Files: `src/main/resources/db/changelog/feature/messages/changes/0004-dead-lette
   evidence; 40 topics x 12 partitions read at most 10 topics, 3 partitions, 5 records; unchanged ends read no record;
   a confirmed topic probed 2 h ago is skipped; a value `orders; DROP TABLE x` and a 300-character value are dropped;
   excluded and mapped topics are never read; a failure keeps the row; a topic that stopped matching is deleted.
-- [ ] 3.4 Verify `./mvnw -Dtest=MessagesModuleTest test` and `./mvnw -Dtest=ModularityTest,BoundaryRulesTest test`
+- [x] 3.4 Verify `./mvnw -Dtest=MessagesModuleTest test` and `./mvnw -Dtest=ModularityTest,BoundaryRulesTest test`
   pass with the new dependency.
 
 ## 4. Backend: re-drive from the topic's name (implementer: backend)
