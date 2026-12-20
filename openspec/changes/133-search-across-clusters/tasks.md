@@ -182,4 +182,4 @@ Its text names no consumer.
 ## Workflow follow-up
 
 - Archive the change with its PR (deltas into `openspec/specs/sql-console` and `message-capture`).
-- Move the issue through In Review and Done as the workspace rules say.
+- Move the issue through In Review and Done.
