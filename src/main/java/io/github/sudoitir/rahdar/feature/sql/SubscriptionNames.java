@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.feature.sql.QueryMark.Range;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -53,8 +54,8 @@ final class SubscriptionNames {
         if (!QueueNamePattern.isPattern(system, pattern)) {
             return pattern::equals;
         }
-        Pattern compiled = QueueNamePattern.compile(system, pattern);
-        return name -> compiled.matcher(name).matches();
+        Predicate<String> compiled = QueueNamePattern.matcher(system, pattern);
+        return compiled::test;
     }
 
     /** A regular expression over names, with one step budget for all of them. */

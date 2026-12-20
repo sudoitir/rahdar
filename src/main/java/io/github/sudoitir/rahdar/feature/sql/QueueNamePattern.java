@@ -1,6 +1,6 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 
 /**
  * Matches a {@code FROM} target against real queue names using the wildcard syntax of the
@@ -21,19 +21,6 @@ public final class QueueNamePattern {
         return pattern.indexOf('*') >= 0 || pattern.indexOf('#') >= 0;
     }
 
-    static Pattern compile(String pattern) {
-        StringBuilder regex = new StringBuilder();
-        for (int i = 0; i < pattern.length(); i++) {
-            char c = pattern.charAt(i);
-            switch (c) {
-                case '*' -> regex.append("[^.]*");
-                case '#' -> regex.append(".*");
-                default -> regex.append(Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return Pattern.compile(regex.toString());
-    }
-
     /**
      * Each system's own wildcards in a {@code FROM} name: Kafka and RabbitMQ {@code *} any characters; ActiveMQ Classic
      * {@code *} one segment and {@code >} the rest; Artemis, and a system not known, {@code *} one word and {@code #}
@@ -47,25 +34,63 @@ public final class QueueNamePattern {
         };
     }
 
-    /** The expression for a pattern in a system's own wildcards; see {@link #isPattern(String, String)}. */
-    static Pattern compile(String system, String pattern) {
+    /**
+     * A matcher for a pattern in a system's own wildcards; see {@link #isPattern(String, String)}. It is linear in the
+     * length of the name and of the pattern, so a pattern such as {@code *a*a*a*b} cannot hold a thread on a long
+     * name the way the same pattern as a regular expression could. Runs of the same wildcard count once.
+     */
+    static Predicate<String> matcher(String system, String pattern) {
         String dialect = system == null ? "" : system;
-        if (!dialect.equals("kafka") && !dialect.equals("rabbitmq") && !dialect.equals("activemq")) {
-            return compile(pattern);
-        }
-        boolean anyCharacters = !dialect.equals("activemq");
-        StringBuilder regex = new StringBuilder();
+        boolean anyCharacters = dialect.equals("kafka") || dialect.equals("rabbitmq");
+        boolean classic = dialect.equals("activemq");
+        int[] tokens = new int[pattern.length()];
+        int count = 0;
         for (int i = 0; i < pattern.length(); i++) {
             char c = pattern.charAt(i);
+            int token;
             if (c == '*') {
-                regex.append(anyCharacters ? ".*" : "[^.]*");
-            } else if (c == '>' && !anyCharacters) {
-                regex.append(".*");
+                token = anyCharacters ? ANY : WORD;
+            } else if ((c == '#' && !anyCharacters && !classic) || (c == '>' && classic)) {
+                token = ANY;
             } else {
-                regex.append(Pattern.quote(String.valueOf(c)));
+                token = c;
+            }
+            if (token < 0x10000 || count == 0 || tokens[count - 1] != token) {
+                tokens[count++] = token;
             }
         }
-        return Pattern.compile(regex.toString());
+        int length = count;
+        return name -> globMatches(tokens, length, name);
+    }
+
+    /** A wildcard token, above the range of a character. */
+    private static final int ANY = 0x10000;
+
+    private static final int WORD = 0x10001;
+
+    private static boolean globMatches(int[] tokens, int count, String name) {
+        int n = name.length();
+        boolean[] previous = new boolean[n + 1];
+        boolean[] current = new boolean[n + 1];
+        previous[0] = true;
+        for (int t = 0; t < count; t++) {
+            int token = tokens[t];
+            current[0] = previous[0] && token >= ANY;
+            for (int j = 1; j <= n; j++) {
+                char c = name.charAt(j - 1);
+                if (token == ANY) {
+                    current[j] = previous[j] || current[j - 1];
+                } else if (token == WORD) {
+                    current[j] = previous[j] || (current[j - 1] && c != '.');
+                } else {
+                    current[j] = previous[j - 1] && c == token;
+                }
+            }
+            boolean[] swap = previous;
+            previous = current;
+            current = swap;
+        }
+        return previous[n];
     }
 
     /**
@@ -81,6 +106,6 @@ public final class QueueNamePattern {
         if (!isPattern(system, pattern)) {
             return pattern.equals(queueName);
         }
-        return compile(system, pattern).matcher(queueName).matches();
+        return matcher(system, pattern).test(queueName);
     }
 }
