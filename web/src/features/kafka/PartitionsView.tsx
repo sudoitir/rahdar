@@ -15,7 +15,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
-import { usePartitions } from './placement.ts';
+import { isAuthorizationReason, unansweredOf, usePartitions } from './placement.ts';
 
 /**
  * One topic's partitions. Replicas stay in the cluster's order, bytes are the bytes on that broker,
@@ -68,6 +68,8 @@ export function PartitionsView() {
     );
   }
   const misses = logDirMisses(rows);
+  // Not every broker answered: an empty list then is an absence of answers, not a topic without partitions.
+  const unanswered = unansweredOf(partitions.data.pages);
   return (
     <Page fill>
       <PageHeader
@@ -79,6 +81,21 @@ export function PartitionsView() {
         }
         description="Where each partition's replicas sit, in the cluster's order, and how far each one is behind."
       />
+      {unanswered ? (
+        isAuthorizationReason(unanswered) ? (
+          <KafkaAclNotice
+            clusterId={clusterId}
+            what={`read every partition of ${topic}`}
+            needs="Describe on the topic"
+            resource={`topic ${topic}`}
+            detail={unanswered}
+          />
+        ) : (
+          <Notice tone="warning" title="Not every broker answered">
+            {unanswered} Partitions on brokers that did not answer are not listed.
+          </Notice>
+        )
+      ) : null}
       {misses.map((miss) =>
         isLogDirRefusal(miss) ? (
           <KafkaAclNotice
@@ -112,11 +129,19 @@ export function PartitionsView() {
           ) : undefined,
         }}
         empty={
-          <EmptyState
-            kind="empty"
-            title="No partitions"
-            description="The cluster reported no partition for this topic."
-          />
+          unanswered ? (
+            <EmptyState
+              kind="empty"
+              title="No partition could be read"
+              description="The brokers that answered reported none. The notice above says what the others did not answer."
+            />
+          ) : (
+            <EmptyState
+              kind="empty"
+              title="No partitions"
+              description="The cluster reported no partition for this topic."
+            />
+          )
         }
       />
     </Page>

@@ -16,7 +16,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
-import { useReplication, type PartitionRow } from './placement.ts';
+import { isAuthorizationReason, unansweredOf, useReplication, type PartitionRow } from './placement.ts';
 import { Reassignments, ReplicationActions } from './ReplicaMoves.tsx';
 import type { ReplicationSearch } from './search.ts';
 
@@ -98,8 +98,27 @@ export function ReplicationView() {
   }
 
   const misses = logDirMisses(rows);
+  // Not every broker answered: what is listed is what the others said, and "in sync" is never claimed of it.
+  const unanswered = unansweredOf(list.data.pages);
+  let partial = null;
+  if (unanswered) {
+    partial = isAuthorizationReason(unanswered) ? (
+      <KafkaAclNotice
+        clusterId={clusterId}
+        what="read replication in full"
+        needs="Describe on the cluster resource"
+        detail={unanswered}
+      />
+    ) : (
+      <Notice tone="warning" title="Replication was not read in full">
+        {unanswered} Partitions on brokers that did not answer are not listed, so this is not a sign they are in sync.
+      </Notice>
+    );
+  }
   let body;
-  if (!filtered && rows.length === 0) {
+  if (!filtered && rows.length === 0 && unanswered) {
+    body = null;
+  } else if (!filtered && rows.length === 0) {
     body = <EmptyState kind="empty" title="In sync" description={IN_SYNC} />;
   } else if (rows.length === 0) {
     body = (
@@ -182,6 +201,7 @@ export function ReplicationView() {
           <Notice key={miss} tone="warning" title={miss} />
         ),
       )}
+      {partial}
       {body}
       <Reassignments clusterId={clusterId} />
     </Page>
