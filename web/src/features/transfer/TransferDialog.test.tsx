@@ -245,14 +245,14 @@ describe('TransferDialog target nodes', () => {
     nodes: [
       { artemisNodeId: 'n1', splitBrain: 'NONE', replicationBehind: false, endpoints: [endpoint('n1', 'node-a')] },
       {
-        artemisNodeId: null,
+        artemisNodeId: 'b1',
         splitBrain: 'NONE',
         replicationBehind: false,
         // A Kafka broker has no management URL and is still a node messages can go to.
         endpoints: [endpoint('b1', 'broker-1', { jolokiaUrl: null, coreUrl: null })],
       },
       {
-        artemisNodeId: null,
+        artemisNodeId: 'b2',
         splitBrain: 'NONE',
         replicationBehind: false,
         endpoints: [endpoint('b2', 'broker-2', { manageable: false })],
