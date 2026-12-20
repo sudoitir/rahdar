@@ -214,7 +214,7 @@ describe.each(SCHEMES)('Message search in the %s scheme at 1280 px', (scheme) =>
       other: Array.from({ length: 24 }, () => 0),
     });
     emit('done', done());
-    const band = await screen.findByRole('group', { name: /Matches over time/ });
+    const band = await screen.findByRole('slider', { name: /Matches over time/ });
     await settle(() => `${band.getBoundingClientRect().width}:${band.scrollWidth}`);
     const box = band.getBoundingClientRect();
     const frame = container.getBoundingClientRect();
