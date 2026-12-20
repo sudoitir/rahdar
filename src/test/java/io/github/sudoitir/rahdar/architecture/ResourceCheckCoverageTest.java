@@ -97,6 +97,10 @@ class ResourceCheckCoverageTest {
                     "feature.messages.MessageService.actionRequest",
                     "writes a request body from names for the MCP tool; execute checks the queues it names"),
             Map.entry(
+                    "feature.messages.DeadLetterQueues.knownNotDeadLetter",
+                    "answers one yes or no from the discovery cache and returns no data of the queue; its caller,"
+                            + " the retry, has checked the queue"),
+            Map.entry(
                     "system.artemis.QueueLifecycleOperations",
                     "broker primitives; QueueLifecycleService checks before it calls them"),
             Map.entry(
