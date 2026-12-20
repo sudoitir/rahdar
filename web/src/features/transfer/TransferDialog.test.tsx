@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { paged } from '../../kernel/api/paging.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
@@ -146,6 +147,43 @@ describe('TransferDialog destination', () => {
     expect(
       await within(dialog).findByText(/to orders-dr on node-a \(dr-site\)\. They leave the source subscription\./),
     ).toBeInTheDocument();
+  });
+
+  it('does not offer a target cluster whose system cannot take a queue transfer', async () => {
+    server.use(
+      meHandler(),
+      http.get('*/api/v1/clusters', () =>
+        HttpResponse.json(
+          paged([
+            {
+              id: 'c1',
+              name: 'primary',
+              nodeCount: 2,
+              updatedAt: '2026-09-21T10:00:00Z',
+              environmentId: null,
+              features: {},
+            },
+            {
+              id: 'c2',
+              name: 'dr-site',
+              nodeCount: 2,
+              updatedAt: '2026-09-21T10:00:00Z',
+              environmentId: null,
+              features: { 'transfers.queues': 'UNAVAILABLE' },
+            },
+          ]),
+        ),
+      ),
+      ...clusterHandlers(),
+    );
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Target cluster' }));
+
+    expect(await screen.findByRole('option', { name: 'primary' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'dr-site' })).toBeNull();
   });
 
   it('asks for a subscription name when it is emptied, focuses it, and clears the complaint once one is typed', async () => {

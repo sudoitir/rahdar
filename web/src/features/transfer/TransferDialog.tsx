@@ -416,8 +416,11 @@ function sendOptions(
   maySend: (clusterId: string) => boolean,
 ) {
   const canReceive = (c: { features: Record<string, string> }) => {
-    const state = c.features[FEATURE.messagesSend];
-    return state !== 'UNAVAILABLE' && state !== 'NOT_APPLICABLE';
+    // A cluster takes a queue transfer only where it can receive messages and its system lands them on a queue.
+    return [FEATURE.messagesSend, FEATURE.transfersToQueues].every((id) => {
+      const state = c.features[id];
+      return state !== 'UNAVAILABLE' && state !== 'NOT_APPLICABLE';
+    });
   };
   const options = (list ?? []).filter(canReceive).map((c) => {
     const allowed = maySend(c.id);

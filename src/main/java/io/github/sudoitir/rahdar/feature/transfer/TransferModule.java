@@ -44,6 +44,13 @@ public final class TransferModule {
                     "messaging",
                     ClusterFeatureDef.anyOf(
                             ClusterFeatureDef.verb("move-messages"), ClusterFeatureDef.verb("copy-messages"))))
+            // A queue transfer lands its messages on a queue of the target; a system that cannot take them
+            // (a topic is copied to with a log copy, not a queue transfer) is not offered as a target.
+            .clusterFeature(ClusterFeatureDef.read(
+                    ClusterFeatureIds.TRANSFERS_TO_QUEUES,
+                    "Transfers to queues",
+                    "messaging",
+                    ClusterFeatureDef.extension("queue-transfers")))
             .build();
 
     private TransferModule() {}

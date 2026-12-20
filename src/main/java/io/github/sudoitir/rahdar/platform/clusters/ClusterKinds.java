@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import java.time.Clock;
@@ -162,12 +163,18 @@ public class ClusterKinds {
                 .toList();
     }
 
+    /** The extension of a system that can receive the messages of a queue transfer. */
+    static final String QUEUE_TRANSFERS = "queue-transfers";
+
     /** The extensions the cluster's system declares that a feature can require, such as {@code dead-letters}. */
     public Set<String> extensionsOf(UUID clusterId) {
         Set<String> out = new java.util.HashSet<>();
         if (extensions.forCluster(clusterId, DeadLetterDestinations.class).isPresent()
                 || extensions.forCluster(clusterId, DeadLetterTopics.class).isPresent()) {
             out.add("dead-letters");
+        }
+        if (extensions.forCluster(clusterId, TransferAcceptance.class).isPresent()) {
+            out.add(QUEUE_TRANSFERS);
         }
         return out;
     }
@@ -178,6 +185,9 @@ public class ClusterKinds {
         if (extensions.forSystem(systemId, DeadLetterDestinations.class).isPresent()
                 || extensions.forSystem(systemId, DeadLetterTopics.class).isPresent()) {
             out.add("dead-letters");
+        }
+        if (extensions.forSystem(systemId, TransferAcceptance.class).isPresent()) {
+            out.add(QUEUE_TRANSFERS);
         }
         return out;
     }

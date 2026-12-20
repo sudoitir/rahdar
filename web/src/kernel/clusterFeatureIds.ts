@@ -26,6 +26,7 @@ export const FEATURE = {
   eventsLive: 'events.live',
   deadLetters: 'dead-letters',
   transfers: 'transfers',
+  transfersToQueues: 'transfers.queues',
   flowArtemisLinks: 'flow.artemis-links',
   kafkaGroups: 'kafka.groups',
   kafkaReplication: 'kafka.replication',
