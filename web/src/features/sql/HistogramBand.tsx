@@ -216,7 +216,7 @@ export function HistogramBand({
             gridProps={{ stroke: 'var(--as-chart-grid)' }}
             barChartProps={{ barCategoryGap: '12%' }}
             // A few wide buckets read as columns, not slabs; many narrow ones keep their own width.
-            barProps={{ isAnimationActive: false, maxBarSize: 40 }}
+            barProps={{ isAnimationActive: false, maxBarSize: 28 }}
           />
           {range ? (
             <span
