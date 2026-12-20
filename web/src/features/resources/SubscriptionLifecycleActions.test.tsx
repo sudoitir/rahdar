@@ -579,6 +579,23 @@ describe('the edit form', () => {
     ];
   }
 
+  it('states no destination for a subscription that is bound to none', async () => {
+    server.use(...editHandlers({ 'max-consumers': -1, 'ring-size': -1, 'filter-string': null }, vi.fn()));
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SubscriptionLifecycleActions
+        clusterId="c1"
+        subscription={subscription({ destination: null })}
+        onClose={() => {}}
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: /Edit orders/ });
+    expect(within(dialog).getByText('Routing type')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Destination')).not.toBeInTheDocument();
+  });
+
   it('opens on what the subscription runs, sends only what changed, and shows the applied value again', async () => {
     const patched = vi.fn();
     server.use(...editHandlers({ 'max-consumers': -1, 'ring-size': -1, 'filter-string': null }, patched));

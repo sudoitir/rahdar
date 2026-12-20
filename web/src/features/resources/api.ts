@@ -27,11 +27,14 @@ export type SubscriptionConfiguration = Schemas['SubscriptionConfiguration'];
 export type SubscriptionView = Schemas['SubscriptionView'];
 export type UpdateResourceRequest = Schemas['UpdateResourceRequest'];
 
+/** The name of the destination a subscription is bound to; empty when it is bound to none (an ActiveMQ Classic queue). */
+export const destinationOf = (q: SubscriptionView): string => nameOf(q.destination);
+
 /**
- * The name of the destination a subscription is bound to; the subscription's own name when it is bound to none (an
- * ActiveMQ Classic queue), so nothing that lists destinations is ever nameless.
+ * What a list of destinations calls a subscription: its destination, or its own name when it has none, so an option in
+ * a picker is never nameless. Not for a column or a fact, which state the absence instead.
  */
-export const destinationOf = (q: SubscriptionView): string => nameOf(q.destination) || q.name;
+export const destinationLabelOf = (q: SubscriptionView): string => destinationOf(q) || q.name;
 
 /** The routing type the system reports for a subscription, in the case it reports it. */
 export const routingTypeOf = (q: SubscriptionView): string => q.nativeAttributes.routingType ?? '';

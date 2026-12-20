@@ -229,6 +229,16 @@ describe('SubscriptionsView rows', () => {
     expect(screen.getByText('1–3 of 3 subscriptions')).toBeInTheDocument();
   });
 
+  it('says a queue bound to no destination has none, instead of repeating its own name', async () => {
+    search = {};
+    serve({ subscriptions: [{ ...subscription('orders'), destination: null }] as never });
+    renderWithProviders(<SubscriptionsView />);
+
+    const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
+    expect(await within(grid).findByText('None')).toBeInTheDocument();
+    expect(within(grid).getAllByText('orders')).toHaveLength(1);
+  });
+
   it('puts the sort in the destination and starts again at the first page', async () => {
     search = {};
     serve({ subscriptions: [subscription('a')] });

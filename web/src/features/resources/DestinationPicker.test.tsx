@@ -263,7 +263,7 @@ describe('DestinationPicker choosing a subscription', () => {
     expect(picked.at(-1)).toBeNull();
   });
 
-  it('names a subscription that has no destination by its own name', async () => {
+  it('names a subscription that has no destination by its own name, without a destination part', async () => {
     serve([subscription({ ...subscriptionIdentity('ORDERS', ''), destination: null })]);
     const user = userEvent.setup();
     renderWithProviders(<Pick />);

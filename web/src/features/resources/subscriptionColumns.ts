@@ -50,7 +50,8 @@ export function subscriptionColumns(
       : {
           id: 'destination',
           header: 'Destination',
-          accessor: (r) => destinationOf(r),
+          // A queue bound to no destination (ActiveMQ Classic) says so, rather than leaving a blank to read as missing data.
+          accessor: (r) => destinationOf(r) || 'None',
           kind: 'identifier',
           priority: 'essential',
           sortKey: 'destination',

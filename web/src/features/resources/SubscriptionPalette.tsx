@@ -33,7 +33,7 @@ export const SubscriptionPalette: PaletteSource = ({ clusterId, query, opened, r
         group: 'Subscriptions',
         actions: [
           ...data.map((q) => {
-            const where = destinationOf(q) === q.name ? '' : `on ${destinationOf(q)} · `;
+            const where = !destinationOf(q) || destinationOf(q) === q.name ? '' : `on ${destinationOf(q)} · `;
             return {
               id: `subscription-${destinationOf(q)}-${q.name}`,
               label: q.name,

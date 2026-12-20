@@ -5,7 +5,14 @@ import { useDebouncedValue } from '@mantine/hooks';
 
 import styles from './DestinationPicker.module.css';
 
-import { destinationOf, routingTypeOf, useDestinationOptions, useSubscriptions, type SubscriptionView } from './api.ts';
+import {
+  destinationLabelOf,
+  destinationOf,
+  routingTypeOf,
+  useDestinationOptions,
+  useSubscriptions,
+  type SubscriptionView,
+} from './api.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { backlogPhrase } from '../../ui/backlog.ts';
 import { useTruncated } from '../../ui/useTruncated.ts';
@@ -148,7 +155,7 @@ export function DestinationPicker({
     return new Set(destinations.data.data.filter((a) => !a.allowedActions.includes(permission)).map((a) => a.name));
   }, [destinations.data, subscriptions.data, permission, pick]);
 
-  const labelOf = (row: SubscriptionView) => (pick === 'subscription' ? row.name : destinationOf(row));
+  const labelOf = (row: SubscriptionView) => (pick === 'subscription' ? row.name : destinationLabelOf(row));
   const permitted = useMemo(
     () => (subscriptions.data?.data ?? []).filter((r) => !barred.has(labelOf(r))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,7 +168,7 @@ export function DestinationPicker({
       if (wanted && !wanted.has(routingTypeOf(row))) continue;
       // A destination is one thing to whoever picks it, wherever it is held: keep the busiest row and count the rest
       // as coverage. A subscription is its own row.
-      const key = pick === 'subscription' ? row.id : destinationOf(row);
+      const key = pick === 'subscription' ? row.id : destinationLabelOf(row);
       const seen = entries.get(key);
       if (!seen || (row.backlog.value ?? 0) > (seen.row.backlog.value ?? 0)) {
         entries.set(key, { key, label: labelOf(row), row });

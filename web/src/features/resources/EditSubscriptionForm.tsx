@@ -173,7 +173,8 @@ export function EditSubscriptionForm({
           <DescriptionList
             label="Fixed for the life of the subscription"
             items={[
-              { term: 'Destination', value: destinationOf(subscription) },
+              // A subscription bound to no destination (an ActiveMQ Classic queue) has no such fact to state.
+              ...(destinationOf(subscription) ? [{ term: 'Destination', value: destinationOf(subscription) }] : []),
               { term: 'Routing type', value: routingTypeOf(subscription) },
               { term: 'Durable', value: subscription.durable ? 'yes' : 'no' },
             ]}
