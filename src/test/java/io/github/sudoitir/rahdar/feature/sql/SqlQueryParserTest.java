@@ -63,6 +63,15 @@ class SqlQueryParserTest {
         }
 
         @Test
+        void aBareNameMayHoldTheCharactersThatOpenAComment() {
+            assertThat(parser.parse("SELECT * FROM prod/* WHERE priority > 1").subscriptionPattern())
+                    .isEqualTo("prod/*");
+            assertThat(parser.parse("SELECT * FROM orders--dlq* WHERE priority > 1")
+                            .subscriptionPattern())
+                    .isEqualTo("orders--dlq*");
+        }
+
+        @Test
         void aBareWildcardKeepsItsSourceQualifier() {
             assertThat(parser.parse("SELECT * FROM index.* LIMIT 5").source()).isEqualTo(Source.INDEX);
             assertThat(parser.parse("SELECT cluster, COUNT(*) FROM * GROUP BY cluster")

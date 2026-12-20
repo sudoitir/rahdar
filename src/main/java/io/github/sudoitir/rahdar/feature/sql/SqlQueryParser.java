@@ -141,14 +141,14 @@ public class SqlQueryParser {
                 }
                 blank(out, i, Math.min(end + 1, out.length));
                 i = end + 1;
-            } else if (c == '-' && i + 1 < out.length && out[i + 1] == '-') {
+            } else if (c == '-' && i + 1 < out.length && out[i + 1] == '-' && startsToken(out, i)) {
                 int end = i;
                 while (end < out.length && out[end] != '\n') {
                     end++;
                 }
                 blank(out, i, end);
                 i = end;
-            } else if (c == '/' && i + 1 < out.length && out[i + 1] == '*') {
+            } else if (c == '/' && i + 1 < out.length && out[i + 1] == '*' && startsToken(out, i)) {
                 int end = sql.indexOf("*/", i + 2);
                 end = end < 0 ? out.length : end + 2;
                 blank(out, i, end);
@@ -158,6 +158,18 @@ public class SqlQueryParser {
             }
         }
         return new String(out);
+    }
+
+    /**
+     * A comment opens only where a token can start, so a bare name such as {@code prod/*} or {@code orders--dlq*} keeps
+     * its {@code /*} and {@code --} as part of the name.
+     */
+    private static boolean startsToken(char[] text, int at) {
+        if (at == 0) {
+            return true;
+        }
+        char before = text[at - 1];
+        return Character.isWhitespace(before) || before == ';' || before == '(' || before == ',';
     }
 
     private static void blank(char[] text, int from, int to) {
