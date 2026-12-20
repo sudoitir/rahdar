@@ -158,7 +158,7 @@ function ruleColumns(
           <ManageGate verdict={gate} what={`removing rule ${r.pattern}`}>
             <ActionIcon
               variant="subtle"
-              size={24}
+              size="sm"
               aria-label={`Remove rule ${r.pattern}`}
               disabled={gate.kind === 'blocked'}
               onClick={() => onRemove(r)}
@@ -231,7 +231,7 @@ function Preview({
       <div aria-live="polite">
         {status ? (
           <Stack gap="xxs">
-            <Text size="sm" fw={500}>
+            <Text size="sm" fw="medium">
               Topics this rule matches
             </Text>
             {typeof status === 'string' ? <Text size="sm">{status}</Text> : status}
