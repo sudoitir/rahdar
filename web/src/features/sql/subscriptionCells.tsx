@@ -16,7 +16,7 @@ const CAPTURE_STATE_WORDS: Record<string, string> = {
 };
 
 function captureStateWords(node: CaptureNode): string {
-  if (node.state === 'ACTIVE') return `capturing since ${when(node.capturedFrom)}`;
+  if (node.state === 'ACTIVE') return `capturing (tap installed ${when(node.capturedFrom)})`;
   return CAPTURE_STATE_WORDS[node.state ?? ''] ?? 'not reached yet';
 }
 
@@ -86,7 +86,7 @@ export function SubscriptionsCell({ subscription }: Readonly<{ subscription: Sql
       </Text>
       <Text size="xs" c="dimmed">
         {subscription.mode === 'CAPTURE' ? 'capturing' : 'sampling'} since {when(subscription.captureFrom)}
-        {subscription.createdBy ? ` · created by ${subscription.createdBy}` : ''}
+        {subscription.createdBy ? <span className={classes.nowrap}> · by {subscription.createdBy}</span> : null}
         {subscription.filterString ? ` · filter ${subscription.filterString}` : ''}
       </Text>
       <SubscriptionNotes subscription={subscription} />

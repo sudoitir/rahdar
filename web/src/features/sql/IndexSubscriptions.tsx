@@ -99,27 +99,75 @@ function captureWords(system: CaptureSystem, target: string): { title: string; h
   }
 }
 
+/** One line of what a capture changes on the brokers, in the words of the system, for the summary above Details. */
+const CHANGE_LINE: Record<CaptureSystem, string> = {
+  artemis: 'Adds a divert and a capture subscription on every live node, and changes the routing configuration.',
+  activemq: "Adds a consumer queue on the broker's mirror of each destination, on every live node.",
+  rabbitmq: 'Adds a stream beside each queue and binds it wherever the queue is bound.',
+};
+
+/** A disclosure: a button that says what it opens, with aria-expanded, and the content kept out of sight until asked for. */
+function Details({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        size="compact-xs"
+        variant="subtle"
+        color="gray"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        rightSection={<IconChevronDown size={ICON.sm} aria-hidden className={open ? classes.open : undefined} />}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        {label}
+      </Button>
+      <Collapse expanded={open}>{children}</Collapse>
+    </>
+  );
+}
+
 /**
- * What a capture tap creates, in the words of the cluster's own system and the operator needs
- * before agreeing to it. Not documentation: this is the last screen before Rahdar
- * starts mutating broker routing on a schedule, so the whole blast radius is here.
+ * What this does, once: three lines the operator reads before agreeing (what is stored, who can search it, what
+ * changes on the broker), then the full explanation, the rollback and the masking rules behind Details. This is the
+ * last screen before Rahdar starts storing payload, so the summary is always on the form and never behind a link.
  */
-function CaptureBlastRadius({
+function WhatThisDoes({
   system,
   pattern,
-  retentionDays,
-}: Readonly<{ system: CaptureSystem; pattern: string; retentionDays: number }>) {
-  const words = captureWords(system, pattern.trim() || 'these subscriptions');
+  retention,
+  capture,
+}: Readonly<{ system: CaptureSystem; pattern: string; retention: number; capture: boolean }>) {
+  const target = pattern.trim() || 'these subscriptions';
+  const words = captureWords(system, target);
+  const days = `${retention} day${retention === 1 ? '' : 's'}`;
   return (
-    <Notice tone="warning" title={words.title}>
-      <Stack gap="sm">
-        <Text size="sm">{words.how}</Text>
-        <Text size="sm">
-          Every message the destination routes is stored — headers, properties and the body — for {retentionDays} day
-          {retentionDays === 1 ? '' : 's'} or until the size bound is reached, whichever comes first, and is searchable
-          by anyone who can read messages on this cluster.
-        </Text>
-        <Text size="sm">{words.stays}</Text>
+    <Notice tone="warning" title={capture ? words.title : 'This stores message bodies'}>
+      <Stack gap="xs">
+        <ul className={classes.summary}>
+          <li>
+            {capture
+              ? `Stores every message ${target} routes (headers, properties and body) for ${days} or until the size bound, then deletes it.`
+              : `Keeps a copy of what Rahdar sees on ${target} (headers, application properties and body) for ${days}, then deletes it.`}
+          </li>
+          <li>Searchable by anyone who can read messages on this cluster.</li>
+          <li>
+            {capture ? CHANGE_LINE[system] : 'Sampling records what was seen, not everything that passed through.'}
+          </li>
+        </ul>
+        <Details label="Details">
+          <Stack gap="sm" pt="xs">
+            {capture ? <Text size="sm">{words.how}</Text> : null}
+            <Text size="sm">
+              {capture
+                ? 'Capture records everything the destination routed, up to its bounds; anything past them is counted as missed, never silently dropped.'
+                : 'Sampling polls and records what it saw; a message consumed between two polls is never recorded.'}{' '}
+              Sensitive values are stored masked and credentials are never stored; the originals of other masked values
+              are sealed, and only users with <code>message:clear</code> can see them.
+            </Text>
+            {capture ? <Text size="sm">{words.stays}</Text> : null}
+          </Stack>
+        </Details>
       </Stack>
     </Notice>
   );
@@ -270,36 +318,40 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
   const destinations = (preview.destinations ?? []).map(nameOf);
   const nodes = preview.nodes ?? [];
   return (
-    <Stack gap="sm" role="status" aria-live="polite">
+    <Stack gap="xs" role="status" aria-live="polite">
       <Text size="sm">
         Covers {destinations.length} destination{destinations.length === 1 ? '' : 's'}: {destinations.join(', ')}
       </Text>
       <Text size="sm">
         Installed on {nodes.length} live node{nodes.length === 1 ? '' : 's'}: {nodes.join(', ')}
       </Text>
-      <Text size="sm">
-        Each capture subscription holds at most {(preview.ringMessages ?? 0).toLocaleString()} messages or{' '}
-        {bytes(preview.ringBytes ?? 0)}, whichever is reached first. Past that the broker drops the oldest copy and
-        Rahdar reports it as missed.
-      </Text>
-      <Text size="xs" fw="strong">
-        Created on every listed node
-      </Text>
-      <Stack gap="xxs">
-        {(preview.brokerObjects ?? []).map((object) => (
-          <Code key={object}>{object}</Code>
-        ))}
-      </Stack>
-      {preview.brokerXml ? (
-        <>
-          <Text size="xs" fw="strong">
-            The configuration this capture relies on
+      <Details label="Objects and configuration">
+        <Stack gap="sm" pt="xs">
+          <Text size="sm">
+            Each capture subscription holds at most {(preview.ringMessages ?? 0).toLocaleString()} messages or{' '}
+            {bytes(preview.ringBytes ?? 0)}, whichever is reached first. Past that the broker drops the oldest copy and
+            Rahdar reports it as missed.
           </Text>
-          <Code block tabIndex={0} role="region" aria-label="Configuration, scrollable" className={classes.config}>
-            {preview.brokerXml}
-          </Code>
-        </>
-      ) : null}
+          <Text size="xs" fw="strong">
+            Created on every listed node
+          </Text>
+          <Stack gap="xxs">
+            {(preview.brokerObjects ?? []).map((object) => (
+              <Code key={object}>{object}</Code>
+            ))}
+          </Stack>
+          {preview.brokerXml ? (
+            <>
+              <Text size="xs" fw="strong">
+                The configuration this capture relies on
+              </Text>
+              <Code block tabIndex={0} role="region" aria-label="Configuration, scrollable" className={classes.config}>
+                {preview.brokerXml}
+              </Code>
+            </>
+          ) : null}
+        </Stack>
+      </Details>
     </Stack>
   );
 }
@@ -346,29 +398,6 @@ function blockedReason(permitted: boolean, capture: boolean, pattern: string, in
   }
   if (pattern.trim().length === 0) return 'Enter a subscription or pattern first.';
   return invalid ? 'Correct the highlighted fields first.' : null;
-}
-
-/** What will be kept, and for how long — stated on the form, because the operator cannot consent to what they were never told. */
-function StoresBodiesNotice({
-  pattern,
-  retention,
-  capture,
-}: Readonly<{ pattern: string; retention: number; capture: boolean }>) {
-  return (
-    <Notice tone="warning" title="This stores message bodies">
-      <Text size="sm">
-        Rahdar will keep a copy of every message it observes on {pattern.trim() || 'these subscriptions'} — headers,
-        application properties and the body — in its own database for {retention} day
-        {retention === 1 ? '' : 's'}, and then delete it. That copy is searchable by anyone who can read messages on
-        this cluster.{' '}
-        {capture
-          ? 'Capture records everything the destination routed, up to its bounds; anything past them is counted as missed, never silently dropped.'
-          : 'Sampling records what was seen, not everything that passed through.'}{' '}
-        Sensitive values are stored masked and credentials are never stored; the originals of other masked values are
-        sealed, and only users with <code>message:clear</code> can see them.
-      </Text>
-    </Notice>
-  );
 }
 
 /** Sampling starts at once; capture is previewed first, then armed by typing the pattern. */
@@ -575,10 +604,9 @@ function CreateSubscription({
             onChange={(field, v) => setBounds((prev) => ({ ...prev, [field]: v }))}
             onBlur={(field) => check(field, rangeError(LIMITS[field], bounds[field]))}
           />
-          <CaptureBlastRadius system={system} pattern={pattern} retentionDays={retention} />
         </>
       ) : null}
-      <StoresBodiesNotice pattern={pattern} retention={retention} capture={capture} />
+      <WhatThisDoes system={system} pattern={pattern} retention={retention} capture={capture} />
 
       {create.isError ? <ErrorState variant="inline" error={create.error} /> : null}
       {previewCapture.isError ? <ErrorState variant="inline" error={previewCapture.error} /> : null}
