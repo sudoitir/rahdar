@@ -211,15 +211,18 @@ function Preview({
         ? `Matches ${total.toLocaleString()} topics. The first ${matches.length.toLocaleString()}, by name:`
         : `Matches ${total.toLocaleString()} ${total === 1 ? 'topic' : 'topics'}:`;
       list = (
-        <Rows label="Matching topics" bounded>
-          {matches.map((m) => (
-            <li key={m.topic} className={classes.match}>
-              <Text size="sm" component="span">
-                {matchLine(m)}
-              </Text>
-            </li>
-          ))}
-        </Rows>
+        // Eight lines tall at most, then it scrolls in place: the form and the table above stay where they are.
+        <section className={classes.matches} tabIndex={0} aria-label="Matching topics, scrollable">
+          <Rows label="Matching topics">
+            {matches.map((m) => (
+              <li key={m.topic} className={classes.match}>
+                <Text size="sm" component="span">
+                  {matchLine(m)}
+                </Text>
+              </li>
+            ))}
+          </Rows>
+        </section>
       );
     }
   }
