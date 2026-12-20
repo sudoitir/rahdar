@@ -361,10 +361,12 @@ function Workspace({
         <EmptyState
           kind="unreachable"
           title="No cluster could be searched"
-          description="Every cluster was left out or failed. Each cause is in the Outcome tab."
-          nodes={stream.clusters.map(
-            (c) => `${names.get(c.clusterId) ?? c.clusterId}: ${c.cause?.message ?? 'not searched'}`,
-          )}
+          description={
+            stream.clusters.length === 1 && stream.clusters[0]?.cause
+              ? `${stream.clusters[0].cause.message} The cause is also in the Outcome tab.`
+              : 'Every cluster was left out or failed. Each cause is in the Outcome tab.'
+          }
+          nodes={stream.clusters.map((c) => names.get(c.clusterId) ?? c.clusterId)}
         />
       );
     }

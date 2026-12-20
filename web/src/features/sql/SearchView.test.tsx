@@ -200,7 +200,7 @@ describe('SearchView: the page', () => {
     expect(screen.queryByText('No rows from prod-us in this result')).not.toBeInTheDocument();
   });
 
-  it('lists each cluster and its cause when none could be searched', async () => {
+  it('lists each cluster that could not be searched', async () => {
     openLink();
     renderWithProviders(<SearchView />);
     await run();
@@ -216,7 +216,9 @@ describe('SearchView: the page', () => {
     );
     emit('done', done({ status: 'PARTIAL' }));
     expect(await screen.findByText('No cluster could be searched')).toBeInTheDocument();
-    expect(screen.getByText(/prod-us: Connection refused/)).toBeInTheDocument();
+    const list = within(screen.getByRole('list', { name: 'Nodes that could not be reached' }));
+    expect(list.getByText('prod-us')).toBeInTheDocument();
+    expect(list.getByText('prod-eu')).toBeInTheDocument();
   });
 
   it('names the pattern when no subscription matched', async () => {

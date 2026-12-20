@@ -81,13 +81,17 @@ function say(
       return { word: 'Complete', tone: 'neutral', note: null };
     case 'partial': {
       const failed = failedCount(clusters);
+      const noneSearched =
+        clusters.length > 0 && clusters.every((c) => c.state === 'NOT_SEARCHED' || c.state === 'NOT_SUPPORTED');
       return {
         word: 'Partial',
         tone: 'warning',
         note:
           failed > 0
             ? `${failed} of ${clusters.length} clusters failed`
-            : (done?.bound && boundNote(done, shown)) || 'Some clusters answered in part',
+            : noneSearched
+              ? 'No cluster could be searched'
+              : (done?.bound && boundNote(done, shown)) || 'Some clusters answered in part',
       };
     }
     case 'stopped': {
