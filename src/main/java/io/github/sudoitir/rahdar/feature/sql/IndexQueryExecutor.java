@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -109,7 +110,7 @@ public class IndexQueryExecutor {
         // same rows again on every poll.
         Sql order = since != null
                 ? new Sql(" ORDER BY observed_at ASC", List.of())
-                : orderBy(plan.ast().orderBy(), matchTerms(plan.ast().where()));
+                : orderBy(plan.ast().orderBy(), matchTerms(plan.ast().where()), List.of());
         sql.append(order.text());
         binds.addAll(order.binds());
         sql.append(" LIMIT ?");
@@ -216,7 +217,7 @@ public class IndexQueryExecutor {
         binds.add(new UuidArray(pairClusters));
         binds.add(new TextArray(pairQueues));
         appendWhere(sql, binds, ast, byId.values());
-        Sql order = orderBy(ast.orderBy(), matchTerms(ast.where()));
+        Sql order = orderBy(ast.orderBy(), matchTerms(ast.where()), clusters);
         sql.append(order.text());
         binds.addAll(order.binds());
         long room = Math.max(0, budget.maxRows() - budget.rows());
@@ -545,7 +546,7 @@ public class IndexQueryExecutor {
      * nothing to rank against, so silently ordering by something else would answer a
      * different question than the one asked.
      */
-    private Sql orderBy(List<Order> orders, String matchTerms) {
+    private Sql orderBy(List<Order> orders, String matchTerms, Collection<ClusterQuery> clusters) {
         if (orders.isEmpty()) {
             return new Sql(" ORDER BY observed_at DESC", List.of());
         }
@@ -562,6 +563,19 @@ public class IndexQueryExecutor {
                 }
                 fragments.add("ts_rank_cd(to_tsvector('simple', body), websearch_to_tsquery('simple', ?))" + direction);
                 binds.add(matchTerms);
+            } else if (order.term() instanceof Term.ColumnTerm(var column)
+                    && (column == Column.CLUSTER || column == Column.SYSTEM)) {
+                // The index holds a cluster's id, not its name or system, so they are ordered by what the planner
+                // resolved for each cluster of the statement. A search of one cluster has the same value on every row.
+                if (!clusters.isEmpty()) {
+                    StringBuilder by = new StringBuilder("(CASE cluster_id");
+                    for (ClusterQuery cluster : clusters) {
+                        by.append(" WHEN ? THEN ?::text");
+                        binds.add(cluster.clusterId());
+                        binds.add(column == Column.CLUSTER ? cluster.name() : cluster.system());
+                    }
+                    fragments.add(by.append(" END)").append(direction).toString());
+                }
             } else if (order.term() instanceof Term.ColumnTerm(var column)) {
                 fragments.add(columnName(column) + direction);
             }

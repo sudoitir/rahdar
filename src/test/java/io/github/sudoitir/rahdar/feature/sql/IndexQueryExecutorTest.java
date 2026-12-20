@@ -601,6 +601,35 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
                 .satisfies(o -> assertThat(o.matched()).isEqualTo(1));
     }
 
+    private List<UUID> orderOf(String sql, List<IndexQueryExecutor.ClusterQuery> clusters) {
+        List<UUID> order = new ArrayList<>();
+        executor.executeAcross(clusters, parser.parse(sql), (id, row) -> order.add(id), budget(100));
+        return order;
+    }
+
+    @Test
+    void orderingByClusterSortsByTheClustersNameAndBySystemByItsSystem() {
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "a"), Instant.now());
+        writer.observe(OTHER, messageOn("ORDER.IN", 2, "b"), Instant.now());
+        String byCluster = "SELECT * FROM index.\"ORDER.IN\" ORDER BY cluster ASC";
+        String bySystem = "SELECT * FROM index.\"ORDER.IN\" ORDER BY system DESC";
+        QueryPlan zetaPlan = query(CLUSTER, "zeta", byCluster, "ORDER.IN").plan();
+        QueryPlan alphaPlan = query(OTHER, "alpha", byCluster, "ORDER.IN").plan();
+
+        assertThat(orderOf(
+                        byCluster,
+                        List.of(
+                                new IndexQueryExecutor.ClusterQuery(CLUSTER, "zeta", "artemis", zetaPlan),
+                                new IndexQueryExecutor.ClusterQuery(OTHER, "alpha", "kafka", alphaPlan))))
+                .containsExactly(OTHER, CLUSTER);
+        assertThat(orderOf(
+                        bySystem,
+                        List.of(
+                                new IndexQueryExecutor.ClusterQuery(CLUSTER, "zeta", "artemis", zetaPlan),
+                                new IndexQueryExecutor.ClusterQuery(OTHER, "alpha", "kafka", alphaPlan))))
+                .containsExactly(OTHER, CLUSTER);
+    }
+
     @Test
     void aConditionOnTheClusterNarrowsTheStatementToThoseClusters() {
         writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "a"), Instant.now());
