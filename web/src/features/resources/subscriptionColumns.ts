@@ -2,7 +2,7 @@ import { createElement } from 'react';
 
 import { BacklogCell } from '../../ui/BacklogCell.tsx';
 import { backlogWords } from '../../ui/backlog.ts';
-import { kindColumn, type Column } from '../../ui/table/index.ts';
+import { kindColumn, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import { virtualHostOf } from '../../kernel/api/resourceId.ts';
 import { destinationOf, routingTypeOf, type SubscriptionView } from './api.ts';
 import { OwnerChip } from '../../kernel/auth/OwnerChip.tsx';
@@ -52,7 +52,11 @@ export function subscriptionColumns(
           header: 'Destination',
           // A queue bound to no destination (ActiveMQ Classic) says so, rather than leaving a blank to read as missing data.
           accessor: (r) => destinationOf(r) || 'None',
-          cell: (r) => destinationOf(r) || createElement(NoDestination),
+          // A custom cell skips the identifier column's middle truncation, so a destination keeps it here.
+          cell: (r) => {
+            const destination = destinationOf(r);
+            return destination ? createElement(MiddleTruncate, { text: destination }) : createElement(NoDestination);
+          },
           kind: 'identifier',
           priority: 'essential',
           sortKey: 'destination',
