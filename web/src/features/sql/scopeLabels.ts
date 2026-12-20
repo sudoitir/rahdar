@@ -89,7 +89,8 @@ export function clustersLabel(plan: SearchPlan): string {
   if (scope.kind === 'CUSTOM') return 'Custom (set in query)';
   if (scope.kind === 'ALL') {
     const n = scope.searched.length;
-    return `All ${n} cluster${n === 1 ? '' : 's'}`;
+    // "All 1 cluster" reads as a slip: one readable cluster is still every cluster, and the popover names it.
+    return n === 1 ? 'All clusters' : `All ${n} clusters`;
   }
   const names = scope.searched.map((c) => c.name);
   if (names.length === 0) return 'No cluster you can read';

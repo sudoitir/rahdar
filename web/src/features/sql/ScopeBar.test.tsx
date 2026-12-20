@@ -52,6 +52,7 @@ describe('the scope bar labels', () => {
     expect(clustersLabel(planOf())).toBe('All 2 clusters');
     const one = planOf({ scope: { ...planOf().scope, kind: 'LIST', searched: [PROD_EU] } });
     expect(clustersLabel(one)).toBe('prod-eu');
+    expect(clustersLabel(planOf({ scope: { ...planOf().scope, searched: [PROD_EU] } }))).toBe('All clusters');
     const three = planOf({ scope: { ...planOf().scope, kind: 'LIST', searched: [PROD_EU, PROD_US, STG] } });
     expect(clustersLabel(three)).toBe('prod-eu, prod-us +1');
     expect(clustersLabel(planOf({ scope: { ...planOf().scope, kind: 'CUSTOM' } }))).toBe('Custom (set in query)');
