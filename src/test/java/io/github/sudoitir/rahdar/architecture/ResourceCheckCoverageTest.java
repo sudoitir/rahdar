@@ -141,6 +141,14 @@ class ResourceCheckCoverageTest {
                     "broker primitive behind MessageTaps; the capture and plugin messaging services check before they"
                             + " call it"),
             Map.entry(
+                    "system.activemq.ActiveMqTaps",
+                    "broker primitive behind MessageTaps; the capture and plugin messaging services check before they"
+                            + " call it"),
+            Map.entry(
+                    "system.rabbitmq.RabbitMqTaps",
+                    "broker primitive behind MessageTaps; the capture and plugin messaging services check before they"
+                            + " call it"),
+            Map.entry(
                     "system.artemis.ArtemisTransferAcceptance",
                     "broker primitive behind TransferAcceptance; the transfer services check before they call it"),
             Map.entry(
