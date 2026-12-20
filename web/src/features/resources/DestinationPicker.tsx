@@ -367,30 +367,33 @@ export function DestinationPicker({
             </div>
           ) : null}
 
-          <Combobox.Options>
-            <div className={styles.options}>
-              {notice ??
-                options.map((o) => {
-                  const p = partsOf(o, pick);
-                  const second = [p.destination, p.routing, p.nodes].filter(Boolean).join(', ');
-                  return (
-                    <Combobox.Option
-                      value={o.key}
-                      key={o.key}
-                      // Built explicitly: the visual row separates these with flex
-                      // gaps, which a screen reader reads as one run-on word.
-                      aria-label={p.spoken}
-                    >
-                      <div className={styles.option}>
-                        <OptionName text={o.label} />
-                        <span className={styles.figure}>{backlogPhrase(o.row.backlog, 'msg')}</span>
-                        <span className={styles.meta}>{second}</span>
-                      </div>
-                    </Combobox.Option>
-                  );
-                })}
-            </div>
-          </Combobox.Options>
+          {/* A notice in place of the options is not an option, so it sits outside the listbox; the listbox is named,
+              and it is the box that scrolls. */}
+          {notice ? (
+            <div className={styles.options}>{notice}</div>
+          ) : (
+            <Combobox.Options className={styles.options} aria-label={`${label ?? 'Target'} suggestions`} tabIndex={0}>
+              {options.map((o) => {
+                const p = partsOf(o, pick);
+                const second = [p.destination, p.routing, p.nodes].filter(Boolean).join(', ');
+                return (
+                  <Combobox.Option
+                    value={o.key}
+                    key={o.key}
+                    // Built explicitly: the visual row separates these with flex
+                    // gaps, which a screen reader reads as one run-on word.
+                    aria-label={p.spoken}
+                  >
+                    <div className={styles.option}>
+                      <OptionName text={o.label} />
+                      <span className={styles.figure}>{backlogPhrase(o.row.backlog, 'msg')}</span>
+                      <span className={styles.meta}>{second}</span>
+                    </div>
+                  </Combobox.Option>
+                );
+              })}
+            </Combobox.Options>
+          )}
         </Combobox.Dropdown>
       </Combobox>
     </div>
