@@ -68,6 +68,13 @@
   justify-self: end;
 }
 
+/* The cause every stalled row shares, said once above them. */
+.sharedCause {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
 .entryCause {
   grid-column: 1 / -1;
   color: var(--as-text-dimmed);
