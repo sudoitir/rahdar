@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -130,13 +131,18 @@ public class QueryPlanner {
         List<Target> targets = resolveTargets(clusterId, ast, split, notices);
         Source source = resolveSource(clusterId, ast, targets);
         rejectIndexOnlyColumnsOnBroker(ast, source);
-        noteAbsentLogColumns(clusterId, ast, source, targets, notices);
+        List<Target> readable = withoutTargetsLackingRequiredColumns(clusterId, ast, source, targets, notices);
+        boolean leftOut = readable.size() < targets.size();
+        targets = readable;
+        if (!leftOut) {
+            noteAbsentLogColumns(clusterId, ast, source, targets, notices);
+        }
 
         String selector = renderSelector(split.pushdown(), targets);
         int limit = effectiveLimit(ast);
         long estimate = estimate(targets, split, limit);
 
-        if (source == Source.INDEX) {
+        if (source == Source.INDEX && !(leftOut && targets.isEmpty())) {
             notices.addAll(coverage.check(clusterId, ast, targets));
         }
 
@@ -436,6 +442,76 @@ public class QueryPlanner {
                     Notice.Kind.LOG_COLUMN_ABSENT,
                     "This cluster's messages have no " + String.join(", ", absent)
                             + ", so it is NULL here: a comparison leaves the row out and IS NULL keeps it."));
+        }
+    }
+
+    /**
+     * A top-level AND condition that is never true on NULL (a comparison, IN, LIKE, BETWEEN, IS NOT NULL) on key,
+     * partition or offset needs the column to exist. A queue and the index have none of them, so such a target cannot
+     * match: it is left out of the plan, so no queue is read and no budget is spent on it, and the notice says why.
+     */
+    private List<Target> withoutTargetsLackingRequiredColumns(
+            UUID clusterId, QueryAst ast, Source source, List<Target> targets, List<Notice> notices) {
+        Set<Column> required = requiredLogColumns(ast.where());
+        if (required.isEmpty() || targets.isEmpty()) {
+            return targets;
+        }
+        boolean partitioned = source == Source.BROKER && logs.partitioned(clusterId);
+        Set<String> missing = new LinkedHashSet<>();
+        List<Target> readable = new ArrayList<>();
+        List<String> left = new ArrayList<>();
+        for (Target target : targets) {
+            boolean log = source == Source.BROKER && target.isLog();
+            List<String> lacking = required.stream()
+                    .filter(c -> !(log && (c == Column.OFFSET || partitioned)))
+                    .map(Column::sqlName)
+                    .toList();
+            if (lacking.isEmpty()) {
+                readable.add(target);
+            } else {
+                missing.addAll(lacking);
+                left.add(target.subscription());
+            }
+        }
+        if (!left.isEmpty()) {
+            String what = String.join(", ", missing);
+            notices.add(new Notice(
+                    Notice.Kind.LOG_COLUMN_ABSENT,
+                    readable.isEmpty()
+                            ? "This cluster's messages have no " + what + "; the query needs one."
+                            : String.join(", ", left) + " have no " + what + "; the query needs one, so "
+                                    + (left.size() == 1 ? "it was" : "they were") + " not read."));
+        }
+        return readable;
+    }
+
+    /** The log columns a top-level AND condition cannot be true without. */
+    private static Set<Column> requiredLogColumns(Predicate where) {
+        Set<Column> required = new LinkedHashSet<>();
+        collectRequired(where, required);
+        return required;
+    }
+
+    private static void collectRequired(Predicate predicate, Set<Column> into) {
+        Term term = null;
+        if (predicate instanceof Predicate.And(var parts)) {
+            parts.forEach(p -> collectRequired(p, into));
+        } else if (predicate instanceof Predicate.Compare compare) {
+            term = compare.term();
+        } else if (predicate instanceof Predicate.In in) {
+            term = in.term();
+        } else if (predicate instanceof Predicate.Like like) {
+            term = like.term();
+        } else if (predicate instanceof Predicate.Between between) {
+            term = between.term();
+        } else if (predicate instanceof Predicate.IsNull isNull && isNull.negated()) {
+            term = isNull.term();
+        }
+        while (term instanceof Term.CaseFold(var inner, var upper)) {
+            term = inner;
+        }
+        if (term instanceof Term.ColumnTerm(var column) && column.logOnly()) {
+            into.add(column);
         }
     }
 

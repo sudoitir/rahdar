@@ -90,6 +90,8 @@ public class EstateQueryCoordinator {
         UNREADABLE,
         /** The name in FROM matched nothing on the cluster: there was nothing to read, which is not an empty read. */
         UNMATCHED,
+        /** The query needs key, partition or offset, which this cluster's messages do not have: nothing there can match. */
+        NO_COLUMN,
         BUDGET,
         BUSY,
         REVOKED
@@ -354,31 +356,36 @@ public class EstateQueryCoordinator {
 
         /** A cluster read live whose plan holds no queue to read: it was not searched, and a zero would claim it was. */
         private static boolean nothingToRead(ClusterPlan c) {
-            return c.source() == EstatePlan.Source.BROKER
-                    && c.targets().stream().noneMatch(t -> t.refused() == null);
+            return c.targets().stream().noneMatch(t -> t.refused() == null)
+                    && (c.source() == EstatePlan.Source.BROKER
+                            || c.notices().stream().anyMatch(n -> n.kind() == Notice.Kind.LOG_COLUMN_ABSENT));
         }
 
         /** Reports a cluster with nothing to read as not searched, with the planner's own reason. */
         private void skip(ClusterPlan c) {
             Notice why = c.notices().stream()
-                    .filter(n ->
-                            n.kind() == Notice.Kind.NOT_BROWSABLE || n.kind() == Notice.Kind.NO_SUBSCRIPTION_MATCHED)
+                    .filter(n -> n.kind() == Notice.Kind.NOT_BROWSABLE
+                            || n.kind() == Notice.Kind.NO_SUBSCRIPTION_MATCHED
+                            || n.kind() == Notice.Kind.LOG_COLUMN_ABSENT)
                     .findFirst()
                     .orElse(null);
             boolean refused = why != null && why.kind() == Notice.Kind.NOT_BROWSABLE;
+            boolean noColumn = why != null && why.kind() == Notice.Kind.LOG_COLUMN_ABSENT;
             emit(new ClusterEvent(
                     c.cluster().id(),
                     ClusterState.NOT_SEARCHED,
-                    refused ? Reason.UNREADABLE : Reason.UNMATCHED,
+                    refused ? Reason.UNREADABLE : noColumn ? Reason.NO_COLUMN : Reason.UNMATCHED,
                     c.source(),
                     0,
                     0,
                     new Cause(
-                            refused ? "NOT_BROWSABLE" : "NO_SUBSCRIPTION_MATCHED",
+                            refused ? "NOT_BROWSABLE" : noColumn ? "LOG_COLUMN_ABSENT" : "NO_SUBSCRIPTION_MATCHED",
                             why == null ? "Nothing on this cluster matched FROM." : why.detail(),
                             refused
                                     ? "Use a stream, or turn on capture."
-                                    : "Check the name in FROM; each system reads wildcards its own way (see Examples)."),
+                                    : noColumn
+                                            ? "Only a Kafka topic has a key and a partition, and a Kafka topic or a RabbitMQ stream an offset. Drop that condition to search this cluster."
+                                            : "Check the name in FROM; each system reads wildcards its own way (see Examples)."),
                     false,
                     c.notices()));
         }
@@ -1007,7 +1014,9 @@ public class EstateQueryCoordinator {
             boolean unfinished = last.values().stream()
                     .anyMatch(e -> e.state() != ClusterState.COMPLETE
                             && !(e.state() == ClusterState.NOT_SEARCHED
-                                    && (e.reason() == Reason.PERMISSION || e.reason() == Reason.UNMATCHED)));
+                                    && (e.reason() == Reason.PERMISSION
+                                            || e.reason() == Reason.UNMATCHED
+                                            || e.reason() == Reason.NO_COLUMN)));
             if (bound == null && !unfinished) {
                 return new Done(Status.COMPLETE, null, total, false, deliveredNow, order);
             }

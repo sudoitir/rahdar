@@ -179,7 +179,10 @@ public final class SqlViews {
             @Schema(description = "QUEUED, RUNNING, COMPLETE, PARTIAL, FAILED, NOT_SEARCHED or NOT_SUPPORTED.")
             String state,
 
-            @Schema(nullable = true, description = "PERMISSION, BUDGET, BUSY or REVOKED, when the state says why.")
+            @Schema(
+                    nullable = true,
+                    description =
+                            "PERMISSION, UNREADABLE, UNMATCHED, NO_COLUMN, BUDGET, BUSY or REVOKED, when the state says why.")
             String reason,
 
             @Schema(nullable = true, description = "BROKER, INDEX or MIXED.")

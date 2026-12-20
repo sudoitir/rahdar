@@ -8,6 +8,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
@@ -55,6 +58,7 @@ class QueryPlannerTest {
     private MessageIndexCoverage coverage;
     private QueueLocator locator;
     private QueryPlanner planner;
+    private LogTargets logs;
 
     @BeforeEach
     void setUp() {
@@ -63,6 +67,7 @@ class QueryPlannerTest {
         clocks = mock(ClockOffsetService.class);
         coverage = mock(MessageIndexCoverage.class);
         locator = mock(QueueLocator.class);
+        logs = mock(LogTargets.class);
         when(clocks.offsetFor(any())).thenReturn(Optional.of(new ClockOffset(0, 5, 10, 3, NOW)));
         when(coverage.isCaptured(any(), any())).thenReturn(false);
         when(coverage.check(any(), any(), any())).thenReturn(List.of());
@@ -80,7 +85,7 @@ class QueryPlannerTest {
                 clocks,
                 properties,
                 coverage,
-                mock(LogTargets.class),
+                logs,
                 mock(BrowseWindows.class),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -1069,5 +1074,90 @@ class QueryPlannerTest {
             assertThat(r.cluster().name()).isEqualTo("b");
             assertThat(r.message()).contains("did not accept the connection");
         });
+    }
+
+    // ---- a condition that needs a log column ----------------------------------
+
+    /** OTHER is a Kafka cluster holding one topic, ORDER.IN; CLUSTER is an Artemis cluster holding a queue of that name. */
+    private void kafkaAsOther() {
+        oneQueue(10);
+        BrokerNodeEntity n = instantiate(BrokerNodeEntity.class);
+        set(n, "id", UUID.randomUUID());
+        set(n, "name", "kafka-1");
+        set(n, "clusterId", OTHER);
+        when(nodes.nodes(OTHER)).thenReturn(new ArrayList<>(List.of(n)));
+        when(logs.applies(OTHER)).thenReturn(true);
+        when(logs.node(OTHER)).thenReturn(n);
+        when(logs.partitioned(OTHER)).thenReturn(true);
+        when(logs.resolve(eq(OTHER), any(), any()))
+                .thenReturn(List.of(new LogTargets.Log(
+                        new ResourceId(KindId.of("kafka.topic"), ResourcePath.of("ORDER.IN")), "ORDER.IN", 5L)));
+    }
+
+    private EstatePlan kafkaAndArtemis(String where) {
+        return estate(
+                "SELECT * FROM \"ORDER.IN\" WHERE " + where,
+                scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a"), scoped(OTHER, "k")));
+    }
+
+    private static EstatePlan.ClusterPlan of(EstatePlan plan, String name) {
+        return plan.clusters().stream()
+                .filter(c -> c.cluster().name().equals(name))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void aConditionThatNeedsAKeyPlansOnlyTheKafkaTargets() {
+        kafkaAsOther();
+
+        EstatePlan plan = kafkaAndArtemis("key = 'x'");
+
+        assertThat(of(plan, "k").targets()).hasSize(1);
+        EstatePlan.ClusterPlan artemis = of(plan, "a");
+        assertThat(artemis.targets()).isEmpty();
+        assertThat(artemis.estimate().messages()).isZero();
+        assertThat(artemis.notices()).anySatisfy(n -> {
+            assertThat(n.kind()).isEqualTo(Notice.Kind.LOG_COLUMN_ABSENT);
+            assertThat(n.detail()).contains("no key").contains("the query needs one");
+        });
+    }
+
+    @Test
+    void everyConjunctShapeThatIsNeverTrueOnNullShortcutsAQueue() {
+        kafkaAsOther();
+
+        for (String where : List.of(
+                "key <> 'x'",
+                "key LIKE 'x%'",
+                "key IN ('x', 'y')",
+                "partition BETWEEN 0 AND 3",
+                "offset > 4",
+                "key IS NOT NULL",
+                "body LIKE '%a%' AND key = 'x'")) {
+            assertThat(of(kafkaAndArtemis(where), "a").targets()).as(where).isEmpty();
+            assertThat(of(kafkaAndArtemis(where), "k").targets()).as(where).hasSize(1);
+        }
+    }
+
+    @Test
+    void aConditionThatKeepsNullRowsKeepsBothClusters() {
+        kafkaAsOther();
+
+        for (String where : List.of("key IS NULL", "key = 'x' OR body LIKE '%a%'", "body LIKE '%a%'")) {
+            assertThat(of(kafkaAndArtemis(where), "a").targets()).as(where).hasSize(1);
+            assertThat(of(kafkaAndArtemis(where), "k").targets()).as(where).hasSize(1);
+        }
+    }
+
+    @Test
+    void anOffsetStaysOnAnUnpartitionedLogAndAPartitionDoesNot() {
+        kafkaAsOther();
+        when(logs.partitioned(OTHER)).thenReturn(false);
+
+        assertThat(of(kafkaAndArtemis("offset >= 1"), "k").targets()).hasSize(1);
+        EstatePlan plan = kafkaAndArtemis("partition = 0");
+        assertThat(of(plan, "k").targets()).isEmpty();
+        assertThat(of(plan, "k").notices()).extracting(Notice::kind).contains(Notice.Kind.LOG_COLUMN_ABSENT);
     }
 }
