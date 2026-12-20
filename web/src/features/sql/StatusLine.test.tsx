@@ -65,6 +65,16 @@ describe('StatusLine', () => {
     expect(screen.getByText('176 shown of 200 matched')).toBeInTheDocument();
   });
 
+  it('says Partial, not Complete, when a cluster in scope was left out', () => {
+    line('complete', {
+      done: done(),
+      clusters: [clusterEventOf('a'), clusterEventOf('b', { state: 'NOT_SEARCHED', reason: 'PERMISSION' })],
+    });
+    expect(screen.getByText('Partial')).toBeInTheDocument();
+    expect(screen.queryByText('Complete')).not.toBeInTheDocument();
+    expect(screen.getByText(/Searched 1 of 2 clusters; 1 left out/)).toBeInTheDocument();
+  });
+
   it('shows no figures, and a word of its own, when no cluster was searched', () => {
     line('partial', {
       done: done({ status: 'PARTIAL' }),

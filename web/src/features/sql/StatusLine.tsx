@@ -65,6 +65,20 @@ export function noneSearched(clusters: readonly SearchClusterEvent[]): boolean {
   return clusters.length > 0 && clusters.every((c) => c.state === 'NOT_SEARCHED' || c.state === 'NOT_SUPPORTED');
 }
 
+/** Clusters left out of a search that otherwise finished: no permission, needs capture, busy, over budget. Not a FROM that named nothing. */
+function leftOut(clusters: readonly SearchClusterEvent[]): number {
+  return clusters.filter((c) => c.state === 'NOT_SEARCHED' && c.reason !== 'UNMATCHED').length;
+}
+
+function windowLimited(clusters: readonly SearchClusterEvent[]): boolean {
+  return clusters.some((c) => c.notices.some((n) => n.code === 'BROWSE_WINDOW'));
+}
+
+/** A finished search is Complete only when every cluster in scope was read in full. */
+function readInFull(clusters: readonly SearchClusterEvent[]): boolean {
+  return leftOut(clusters) === 0 && !windowLimited(clusters);
+}
+
 function say(
   status: StreamStatus,
   clusters: readonly SearchClusterEvent[],
@@ -93,14 +107,18 @@ function say(
           ? 'Captured: every message routed while capture was active'
           : 'Sample: messages consumed between reads are not shown',
       };
-    case 'complete':
-      return {
-        word: 'Complete',
-        tone: 'neutral',
-        note: clusters.some((c) => c.notices.some((n) => n.code === 'BROWSE_WINDOW'))
-          ? 'A queue holds more than the broker returns to a browse, so it may not be fully searched. See Outcome.'
-          : null,
-      };
+    case 'complete': {
+      if (readInFull(clusters)) return { word: 'Complete', tone: 'neutral', note: null };
+      const left = leftOut(clusters);
+      const parts: string[] = [];
+      if (left > 0) {
+        parts.push(`Searched ${clusters.length - left} of ${clusters.length} clusters; ${left} left out.`);
+      }
+      if (windowLimited(clusters)) {
+        parts.push('A queue holds more than the broker returns to a browse, so it may not be fully searched.');
+      }
+      return { word: 'Partial', tone: 'warning', note: `${parts.join(' ')} See Outcome.` };
+    }
     case 'partial': {
       const failed = failedCount(clusters);
       return {
@@ -134,7 +152,7 @@ function say(
 }
 
 /** What a screen reader hears when the status changes, and never when only the figures do. */
-function announcement(status: StreamStatus, done: SearchDoneEvent | null, failed: number): string {
+function announcement(status: StreamStatus, done: SearchDoneEvent | null, failed: number, fullRead: boolean): string {
   switch (status) {
     case 'starting':
     case 'running':
@@ -142,7 +160,7 @@ function announcement(status: StreamStatus, done: SearchDoneEvent | null, failed
     case 'tailing':
       return 'Tail started';
     case 'complete':
-      return 'Search complete';
+      return fullRead ? 'Search complete' : 'Search finished in part';
     case 'partial':
       return failed > 0 ? `Search finished with ${failed} cluster${failed === 1 ? '' : 's'} failed` : 'Search partial';
     case 'stopped':
@@ -202,7 +220,8 @@ export function StatusLine({
   onDetails: () => void;
 }>) {
   const failed = failedCount(clusters);
-  const spoken = useMemo(() => announcement(status, done, failed), [status, done, failed]);
+  const fullRead = readInFull(clusters);
+  const spoken = useMemo(() => announcement(status, done, failed, fullRead), [status, done, failed, fullRead]);
   if (status === 'idle') return null;
   const what = say(status, clusters, done, progress, shown, captured);
   const retryable = clusters.filter((c) => c.state === 'FAILED' && c.retryable).length;
@@ -232,6 +251,7 @@ export function StatusLine({
         <StatusBadge tone={what.tone}>{what.word}</StatusBadge>
         {status === 'tailing' ? <span className={classes.live} aria-hidden /> : null}
       </span>
+      {what.note ? <span className={classes.note}>{what.note}</span> : null}
       <span className={classes.figures}>
         {progress && none ? <span>{seconds(progress.elapsedMs)}</span> : null}
         {progress && !none ? (
@@ -251,7 +271,6 @@ export function StatusLine({
           <span>{number.format(tail.held)} held back by the rate cap</span>
         ) : null}
       </span>
-      {what.note ? <span className={classes.note}>{what.note}</span> : null}
       <span className={classes.actions}>
         {status === 'partial' && retryable > 0 ? (
           <Button size="compact-xs" variant="default" onClick={onRetryFailed}>
