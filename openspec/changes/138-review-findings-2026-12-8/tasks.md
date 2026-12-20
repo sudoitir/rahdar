@@ -123,7 +123,7 @@ anything outside Rahdar.
 - [x] 3.15 R7: "Send message…" on a destination row where `messages.send` is offered. Check: `npx vitest run
   src/features/resources/ResourceActions.test.tsx` (or the row-menu test of destinations).
 - [x] 3.16 R21: `transfer/nodes.ts` uses `transferable`. Check: `npx vitest run src/features/transfer/TransferDialog.test.tsx`.
-- [ ] 3.17 R13: Pause, Resume, Update and Reset hidden by the kind's verbs (`useKindVerbRefusal`). Check: `npx vitest run
+- [x] 3.17 R13: Pause, Resume, Update and Reset hidden by the kind's verbs (`useKindVerbRefusal`). Check: `npx vitest run
   src/features/lifecycle/` test of the subscription actions (the nearest existing file).
 
 ## 4. Tests and regression checks (session)
