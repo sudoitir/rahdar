@@ -13,7 +13,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { logDirMisses, partitionColumns } from './partitionColumns.tsx';
+import { KafkaAclNotice } from './KafkaAclNotice.tsx';
+import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
 import { useReplication, type PartitionRow } from './placement.ts';
 import { Reassignments, ReplicationActions } from './ReplicaMoves.tsx';
 import type { ReplicationSearch } from './search.ts';
@@ -159,9 +160,18 @@ export function ReplicationView() {
         }
       />
       <ReplicationActions clusterId={clusterId} chosen={chosen} />
-      {misses.map((miss) => (
-        <Notice key={miss} tone="warning" title={miss} />
-      ))}
+      {misses.map((miss) =>
+        isLogDirRefusal(miss) ? (
+          <KafkaAclNotice
+            key={miss}
+            clusterId={clusterId}
+            what="describe log directories, so replica sizes and lag are not shown"
+            needs="Describe on the cluster resource"
+          />
+        ) : (
+          <Notice key={miss} tone="warning" title={miss} />
+        ),
+      )}
       {body}
       <Reassignments clusterId={clusterId} />
     </Page>

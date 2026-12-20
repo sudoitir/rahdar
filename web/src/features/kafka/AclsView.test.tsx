@@ -27,6 +27,34 @@ function serve(list: object, handlers: Parameters<typeof server.use> = []) {
   );
 }
 
+describe('the ACLs when Kafka refuses the account', () => {
+  it('says so in place of the table, keeps the controls visible and disabled, and names the grant', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/acls', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar.example/problems/kafka-acl-refused',
+            title: 'Kafka refused this account',
+            status: 403,
+            detail: 'The account needs the Describe operation on the Cluster resource.',
+          },
+          { status: 403, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/acls');
+
+    expect(await screen.findByText('Kafka does not let this account list ACLs')).toBeInTheDocument();
+    expect(screen.queryByRole('grid', { name: 'ACLs' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Principal' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add an ACL' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Why adding an ACL is unavailable' }));
+    expect(await screen.findByText('Kafka does not let this account list ACLs.')).toBeInTheDocument();
+  });
+});
+
 describe('the ACLs', () => {
   it('lists them with their permission in words', async () => {
     serve({ items: [ACL, { ...ACL, principal: 'User:bad', permission: 'deny' }], next: null });

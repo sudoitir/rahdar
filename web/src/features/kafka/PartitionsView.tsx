@@ -12,7 +12,8 @@ import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { logDirMisses, partitionColumns } from './partitionColumns.tsx';
+import { KafkaAclNotice } from './KafkaAclNotice.tsx';
+import { isLogDirRefusal, logDirMisses, partitionColumns } from './partitionColumns.tsx';
 import { usePartitions } from './placement.ts';
 
 /**
@@ -67,9 +68,18 @@ export function PartitionsView() {
         }
         description="Where each partition's replicas sit, in the cluster's order, and how far each one is behind."
       />
-      {misses.map((miss) => (
-        <Notice key={miss} tone="warning" title={miss} />
-      ))}
+      {misses.map((miss) =>
+        isLogDirRefusal(miss) ? (
+          <KafkaAclNotice
+            key={miss}
+            clusterId={clusterId}
+            what="describe log directories, so replica sizes and lag are not shown"
+            needs="Describe on the cluster resource"
+          />
+        ) : (
+          <Notice key={miss} tone="warning" title={miss} />
+        ),
+      )}
       <DataTable
         label={`Partitions of ${topic}`}
         storageKey="kafka.partitions"

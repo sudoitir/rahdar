@@ -57,6 +57,27 @@ describe('replication', () => {
     expect(screen.queryByText(/unclean/i)).not.toBeInTheDocument();
   });
 
+  it('says Kafka refused the account above the table, and never reads an unreadable size as zero', async () => {
+    serve([
+      partition({
+        sizeBytes: null,
+        replicasOnBroker: [{ broker: 2, bytes: null, offsetLag: null, future: false }],
+        logDirsUnavailable:
+          'refused: the account needs the Describe operation on the Cluster resource to read log directories',
+      }),
+    ]);
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    const grid = await screen.findByRole('grid', { name: 'Partitions out of sync' });
+    expect(
+      screen.getByText(
+        'Kafka does not let this account describe log directories, so replica sizes and lag are not shown',
+      ),
+    ).toBeInTheDocument();
+    expect(within(grid).getAllByText('Not readable').length).toBeGreaterThan(0);
+    expect(within(grid).queryByText('0 bytes')).not.toBeInTheDocument();
+  });
+
   it('says every partition is in sync, and shows no table, when the API returns nothing', async () => {
     serve([]);
     renderAppAt('/clusters/k1/kafka/replication');

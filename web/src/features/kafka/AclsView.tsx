@@ -14,6 +14,8 @@ import { ChangeFailure, OutcomeBanner, StaleBanner, isStale } from './ChangeFail
 import { CauseText, causeOf } from './causeWords.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { isKafkaAclRefusal } from './aclRefusal.ts';
+import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { HeldRequestLink } from '../../ui/HeldRequestLink.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -318,7 +320,14 @@ export function AclsView() {
   const previewAcls = usePreviewAcls(clusterId);
   const applyAcls = useApplyAcls(clusterId);
   const { can, loading } = useCan();
-  const gate = permissionGate(can('access-rule:write', clusterId), 'Change ACLs', { loading });
+  // Kafka refusing the account its own ACL list is a fact about the account, said once and kept beside every control.
+  const refused = acls.isError && isKafkaAclRefusal(acls.error);
+  const refusal = 'Kafka does not let this account list ACLs.';
+  const permitted = permissionGate(can('access-rule:write', clusterId), 'Change ACLs', { loading });
+  const gate: GateVerdict = useMemo(
+    () => (refused ? { kind: 'blocked', reason: refusal } : permitted),
+    [refused, permitted],
+  );
   const [principal, setPrincipal] = useState(search.principal ?? '');
   const [resource, setResource] = useState(search.resource ?? '');
   const [adds, setAdds] = useState<Acl[]>([]);
@@ -454,6 +463,7 @@ export function AclsView() {
               label="Principal"
               size="xs"
               w="13rem"
+              disabled={refused}
               value={principal}
               placeholder="e.g. User:app"
               onChange={(e) => {
@@ -465,6 +475,7 @@ export function AclsView() {
               label="Resource name"
               size="xs"
               w="13rem"
+              disabled={refused}
               value={resource}
               onChange={(e) => {
                 setResource(e.currentTarget.value);
@@ -531,21 +542,27 @@ export function AclsView() {
         </Notice>
       ) : null}
       {previewAcls.isError ? <ErrorState variant="inline" error={previewAcls.error} /> : null}
-      <DataTable
-        label="ACLs"
-        storageKey="kafka.acls"
-        height="fill"
-        columns={columns}
-        data={rows}
-        rowKey={key}
-        loading={acls.isPending}
-        error={acls.isError ? <ErrorState error={acls.error} onRetry={() => void acls.refetch()} /> : undefined}
-        empty={aclEmpty(filtered, () => {
-          setPrincipal('');
-          setResource('');
-          write({ principal: undefined, resource: undefined });
-        })}
-      />
+      {refused ? (
+        <KafkaAclNotice clusterId={clusterId} what="list ACLs" needs="Describe on the cluster resource" />
+      ) : (
+        <DataTable
+          label="ACLs"
+          storageKey="kafka.acls"
+          height="fill"
+          columns={columns}
+          data={rows}
+          rowKey={key}
+          loading={acls.isPending}
+          error={
+            acls.isError && !refused ? <ErrorState error={acls.error} onRetry={() => void acls.refetch()} /> : undefined
+          }
+          empty={aclEmpty(filtered, () => {
+            setPrincipal('');
+            setResource('');
+            write({ principal: undefined, resource: undefined });
+          })}
+        />
+      )}
       {acls.hasNextPage ? (
         <Button size="xs" variant="default" loading={acls.isFetchingNextPage} onClick={() => void acls.fetchNextPage()}>
           Load more ACLs
