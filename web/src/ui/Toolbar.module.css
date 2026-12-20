@@ -1,10 +1,14 @@
 /* The controls above a view: what acts on the view on the start side, what acts on the page or
-   shows its state on the end side. Both sides wrap by size. */
+   shows its state on the end side. Both sides wrap by size.
+
+   Items line up on their last baseline: a labelled filter's input, a button, a segmented control and
+   a line of status text then share one text line, whether or not each has a label above it. Centring
+   put a button half a label higher than the input beside it. */
 
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: last baseline;
   justify-content: space-between;
   gap: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
 }
@@ -13,7 +17,7 @@
 .end {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: last baseline;
   gap: var(--mantine-spacing-sm);
   min-inline-size: 0;
 }
