@@ -106,15 +106,9 @@ export const messagesFeature = defineFeature({
     'subscription.actions': [
       { id: 'messages.browse', order: 20, section: 'open', Component: BrowseSubscriptionMessages },
     ],
-    // Only where the system's destinations take messages directly and have no publish of their own (a Classic topic).
+    // Offered for a destination kind the system gives the send verb (a Classic topic); the item itself reads the verb.
     'destination.actions': [
-      {
-        id: 'messages.destination.send',
-        order: 30,
-        section: 'operate',
-        feature: FEATURE.systemActivemq,
-        Component: SendToDestination,
-      },
+      { id: 'messages.destination.send', order: 30, section: 'operate', Component: SendToDestination },
     ],
     'message.actions': [
       { id: 'messages.open', order: 10, section: 'open', Component: OpenMessage },

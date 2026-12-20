@@ -97,6 +97,14 @@ describe('Send message… on a destination row', () => {
     expect(host.open).not.toHaveBeenCalled();
   });
 
+  it('is not offered on a cluster whose kind has no send verb, whatever the system', async () => {
+    serve(['create', 'delete'], ['*']);
+    row(hostOf());
+
+    await screen.findByRole('button', { name: 'Row actions' });
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Send message…' })).not.toBeInTheDocument());
+  });
+
   it('is not offered for a kind that cannot be sent to', async () => {
     serve(['create'], ['*']);
     row(hostOf());
