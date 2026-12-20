@@ -19,6 +19,7 @@ const progress: SearchProgressEvent = {
 const done = (over: Partial<SearchDoneEvent> = {}): SearchDoneEvent => ({
   status: 'COMPLETE',
   bound: null,
+  order: null,
   matchedAtLeast: 212,
   more: null,
   ...over,

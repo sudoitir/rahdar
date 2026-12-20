@@ -349,13 +349,19 @@ export function useSqlStream() {
     if (!id || state.status === 'starting') {
       token.current += 1;
       close();
-      dispatch({ type: 'done', event: { status: 'STOPPED', bound: 'USER', matchedAtLeast: 0, more: null } });
+      dispatch({
+        type: 'done',
+        event: { status: 'STOPPED', bound: 'USER', matchedAtLeast: 0, more: null, order: null },
+      });
       return;
     }
     apiRequest<void>(`/sql/queries/${encodeURIComponent(id)}/stop`, { method: 'POST' }).catch(() => {
       // The search is not the caller's any more, or already over: the stream says how it ended; if it is gone, say it here.
       if (source.current === null) {
-        dispatch({ type: 'done', event: { status: 'STOPPED', bound: 'USER', matchedAtLeast: 0, more: null } });
+        dispatch({
+          type: 'done',
+          event: { status: 'STOPPED', bound: 'USER', matchedAtLeast: 0, more: null, order: null },
+        });
       }
     });
   }, [state.queryId, state.status, close]);

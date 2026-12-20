@@ -40,6 +40,7 @@ const catalogue: SearchCatalogue = {
 const done = (over: Partial<SearchDoneEvent> = {}): SearchDoneEvent => ({
   status: 'COMPLETE',
   bound: null,
+  order: null,
   matchedAtLeast: 0,
   more: null,
   ...over,
