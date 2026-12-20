@@ -567,7 +567,7 @@ class ResourceEnforcementIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aSearchOfAnotherTeamsQueuesNamesNoClusterAndNoQueueToATeamMember() throws Exception {
+    void aSearchOfAnotherTeamsQueuesIsNotRunAndOneOfTheirOwnIs() throws Exception {
         String sameQueryAsPlatform = "{\"query\":\"SELECT * FROM \\\"billing.in\\\"\"}";
         // The control: whoever holds the permission on the cluster is told which queue the search would read.
         assertThat(body(postJson("/api/v1/sql/plan", sameQueryAsPlatform, platformOperator))
@@ -575,20 +575,30 @@ class ResourceEnforcementIntegrationTest extends PostgresIntegrationTest {
                         .asString())
                 .isEqualTo("billing.in");
 
-        // A team member holds nothing on the cluster as a whole, so it is not in their estate search: no cluster, no
-        // queue and no count, whether the query names another team's queue, every queue or one of their own.
-        for (String queue : List.of("billing.in", "#", "orders.in")) {
+        // A team member sees the cluster through their team, as everywhere else, but may read only their own team's
+        // queues: another team's queue and every queue leave the cluster not searched, with nothing planned and no
+        // queue name in the answer.
+        for (String queue : List.of("billing.in", "#")) {
             String query = "{\"query\":\"SELECT * FROM \\\"" + queue + "\\\"\"}";
             MockHttpServletResponse plan = postJson("/api/v1/sql/plan", query, ordersViewer);
 
             assertThat(plan.getStatus()).as(queue).isEqualTo(200);
             JsonNode view = body(plan);
             assertThat(view.at("/scope/searched")).as(queue).isEmpty();
-            assertThat(view.at("/scope/notReadable")).as(queue).isEmpty();
+            assertThat(view.at("/scope/notReadable")).as(queue).hasSize(1);
             assertThat(view.at("/clusters")).as(queue).isEmpty();
             assertThat(view.at("/estimate/targets").asInt()).as(queue).isZero();
             assertThat(plan.getContentAsString()).as(queue).doesNotContain("billing.in", "billing.payments");
         }
+
+        // Their own team's queue is planned and searched.
+        MockHttpServletResponse own =
+                postJson("/api/v1/sql/plan", "{\"query\":\"SELECT * FROM \\\"orders.in\\\"\"}", ordersViewer);
+        assertThat(own.getStatus()).isEqualTo(200);
+        JsonNode ownView = body(own);
+        assertThat(ownView.at("/scope/searched")).hasSize(1);
+        assertThat(ownView.at("/scope/notReadable")).isEmpty();
+        assertThat(ownView.at("/clusters/0/targets/0/subscription").asString()).isEqualTo("orders.in");
     }
 
     // ---- request-reply ---------------------------------------------------------------------------------
