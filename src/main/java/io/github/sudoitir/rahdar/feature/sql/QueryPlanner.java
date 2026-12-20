@@ -567,10 +567,13 @@ public class QueryPlanner {
             } catch (SqlSyntaxException e) {
                 firstRefusal = firstRefusal == null ? e : firstRefusal;
                 leftOut++;
-            } catch (ConflictException | BrokerConnectionException e) {
+            } catch (BrokerConnectionException e) {
                 // A cluster that is down while its logs are listed is not searched; the others still are.
                 leftOut++;
-                refused.add(new EstatePlan.Refused(cluster, e.getMessage()));
+                refused.add(new EstatePlan.Refused(cluster, e.getMessage(), true));
+            } catch (ConflictException e) {
+                leftOut++;
+                refused.add(new EstatePlan.Refused(cluster, e.getMessage(), false));
             }
         }
         if (clusters.isEmpty() && firstRefusal != null && firstRefusal.mark() != null) {

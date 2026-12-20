@@ -76,7 +76,7 @@ public record EstatePlan(
      * A readable cluster the search cannot read at all, with the reason the planner gave: it is reported as not
      * searched, never as a complete read of nothing.
      */
-    public record Refused(ScopedCluster cluster, String message) {}
+    public record Refused(ScopedCluster cluster, String message, boolean unreachable) {}
 
     /** How a cluster is read: its live brokers, the index, or both. */
     public enum Source {

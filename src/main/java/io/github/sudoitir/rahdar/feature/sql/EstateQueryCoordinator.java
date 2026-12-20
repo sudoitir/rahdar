@@ -295,7 +295,9 @@ public class EstateQueryCoordinator {
                     new Cause(
                             refused ? "NOT_BROWSABLE" : "NO_SUBSCRIPTION_MATCHED",
                             why == null ? "Nothing on this cluster matched FROM." : why.detail(),
-                            refused ? "Use a stream, or turn on capture." : "Check the name in FROM."),
+                            refused
+                                    ? "Use a stream, or turn on capture."
+                                    : "Check the name in FROM; each system reads wildcards its own way (see Examples)."),
                     false,
                     c.notices()));
         }
@@ -320,7 +322,12 @@ public class EstateQueryCoordinator {
                             null,
                             0,
                             0,
-                            new Cause("NOT_BROWSABLE", r.message(), "Use a stream, or turn on capture."),
+                            r.unreachable()
+                                    ? new Cause(
+                                            "UNREACHABLE",
+                                            r.message(),
+                                            "Check that the broker is running and reachable, then run the search again.")
+                                    : new Cause("NOT_BROWSABLE", r.message(), "Use a stream, or turn on capture."),
                             false,
                             List.of()));
                 }
