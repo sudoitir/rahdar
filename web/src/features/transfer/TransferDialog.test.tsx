@@ -239,6 +239,42 @@ describe('TransferDialog redistribution', () => {
   });
 });
 
+describe('TransferDialog target nodes', () => {
+  const brokers = (clusterId: string) => ({
+    clusterId,
+    nodes: [
+      { artemisNodeId: 'n1', splitBrain: 'NONE', replicationBehind: false, endpoints: [endpoint('n1', 'node-a')] },
+      {
+        artemisNodeId: null,
+        splitBrain: 'NONE',
+        replicationBehind: false,
+        // A Kafka broker has no management URL and is still a node messages can go to.
+        endpoints: [endpoint('b1', 'broker-1', { jolokiaUrl: null, coreUrl: null })],
+      },
+      {
+        artemisNodeId: null,
+        splitBrain: 'NONE',
+        replicationBehind: false,
+        endpoints: [endpoint('b2', 'broker-2', { manageable: false })],
+      },
+    ],
+  });
+
+  it('offers a node the server says is manageable, with no "not managed" claim, and says why another is not', async () => {
+    server.use(meHandler(), ...clusterHandlers(brokers));
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
+
+    expect(await screen.findByRole('option', { name: 'broker-1' })).not.toHaveAttribute('aria-disabled', 'true');
+    const refused = screen.getByRole('option', { name: /^broker-2: not managed by Rahdar/ });
+    expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('option', { name: /broker-1:/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('TransferDialog what may not be done', () => {
   it('says there is nothing to read from when no node is live and managed, and offers no preview', async () => {
     const backupOnly = (clusterId: string) => ({
