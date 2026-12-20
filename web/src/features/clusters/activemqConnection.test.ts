@@ -63,7 +63,7 @@ describe('the message stores of an ActiveMQ Classic connection', () => {
 
   it('sends the group on each node of a pair and none on a node with its own store', () => {
     const update = activeMqUpdate(fields(row('a'), row('b', 'a'), row('c')));
-    expect(update.nodes.map((n) => n.storeGroup)).toEqual(['a', 'a', undefined]);
+    expect(update.nodes?.map((n) => n.storeGroup)).toEqual(['a', 'a', undefined]);
   });
 
   it('reads a stored group back as links: the first node to the second, the others to the first', () => {
