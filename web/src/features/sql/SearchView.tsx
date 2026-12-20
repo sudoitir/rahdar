@@ -35,7 +35,7 @@ import {
 import { ActionLine } from './ActionLine.tsx';
 import { useAddedColumns } from './addedColumns.ts';
 import { ChartTab } from './ChartTab.tsx';
-import { ClusterStrip } from './ClusterStrip.tsx';
+import { ClusterStrip, stateWords } from './ClusterStrip.tsx';
 import { clearLegacyHistory } from './useQueryHistory.ts';
 import type { CompletionData } from './completion.ts';
 import { toCsv, toJson } from './exportRows.ts';
@@ -112,6 +112,24 @@ export function SearchView() {
     body = <ErrorState error={clusters.error} onRetry={() => void clusters.refetch()} />;
   } else if (clusters.data.length === 0) {
     body = <NoClusters action={<RegisterCluster />} />;
+  } else if (!grantsLoading && readable.length === 0) {
+    // The viewer reads no cluster: there is nothing to search, so there is no editor to leave out of reach.
+    body = (
+      <EmptyState
+        kind="empty"
+        title="Searching needs message:read on a cluster"
+        description={
+          <>
+            Your account holds it on none of the {clusters.data.length}{' '}
+            {clusters.data.length === 1 ? 'cluster' : 'clusters'} here. An administrator gives it in{' '}
+            <a href="/admin?tab=teams" className={linkClasses.link} onClick={(e) => followInApp(e, '/admin?tab=teams')}>
+              Administration → Teams
+            </a>
+            .
+          </>
+        }
+      />
+    );
   } else {
     workspace = true;
     body = (
@@ -119,7 +137,6 @@ export function SearchView() {
         all={all}
         readable={new Set(readable.map((c) => c.id))}
         systems={new Map(readable.map((c) => [c.id, c.system.id as SearchSystem] as const))}
-        locked={!grantsLoading && readable.length === 0}
       />
     );
   }
@@ -135,13 +152,10 @@ function Workspace({
   all,
   readable,
   systems,
-  locked = false,
 }: Readonly<{
   all: readonly SearchClusterRef[];
   readable: ReadonlySet<string>;
   systems: ReadonlyMap<string, SearchSystem>;
-  /** The viewer can read no cluster: the editor stays in view, out of reach, with the reason above it. */
-  locked?: boolean;
 }>) {
   const qc = useQueryClient();
   const costId = useId();
@@ -344,6 +358,27 @@ function Workspace({
 
   const emptyResult = () => {
     if (filter && rows.length > 0) {
+      const asked = stream.clusters.find((c) => c.clusterId === filter);
+      if (asked && (asked.state === 'NOT_SEARCHED' || asked.state === 'FAILED' || asked.state === 'NOT_SUPPORTED')) {
+        // The filtered cluster was never read: not "searched, nothing found".
+        return (
+          <EmptyState
+            kind="empty"
+            title={`${filterName} was not searched`}
+            description={`${asked.cause?.message ?? stateWords(asked)} The cause is in the Outcome tab.`}
+            action={
+              <>
+                <Button variant="default" size="sm" onClick={() => setTab('outcome')}>
+                  See Outcome
+                </Button>
+                <Button variant="default" size="sm" onClick={clearFilter}>
+                  Show every cluster
+                </Button>
+              </>
+            }
+          />
+        );
+      }
       return (
         <EmptyState
           kind="filtered"
@@ -359,14 +394,18 @@ function Workspace({
     if (status !== 'failed' && unreadable && (stream.done || status === 'disconnected')) {
       return (
         <EmptyState
-          kind="unreachable"
+          kind="empty"
           title="No cluster could be searched"
           description={
             stream.clusters.length === 1 && stream.clusters[0]?.cause
-              ? `${stream.clusters[0].cause.message} The cause is also in the Outcome tab.`
-              : 'Every cluster was left out or failed. Each cause is in the Outcome tab.'
+              ? `${names.get(stream.clusters[0].clusterId) ?? stream.clusters[0].clusterId}: ${stream.clusters[0].cause.message}`
+              : `Every cluster was left out or failed: ${stream.clusters.map((c) => names.get(c.clusterId) ?? c.clusterId).join(', ')}. Each cause is in the Outcome tab.`
           }
-          nodes={stream.clusters.map((c) => names.get(c.clusterId) ?? c.clusterId)}
+          action={
+            <Button variant="default" size="sm" onClick={() => setTab('outcome')}>
+              See Outcome
+            </Button>
+          }
         />
       );
     }
@@ -510,6 +549,7 @@ function Workspace({
       );
     }
     const tail = status === 'tailing' || stream.mode === 'TAIL';
+    const count = (stream.plan ?? plan)?.statement === 'COUNT';
     return (
       <div className={classes.results}>
         <ClusterStrip
@@ -527,10 +567,10 @@ function Workspace({
           done={stream.done}
           tail={stream.tail}
           shown={shown.length}
+          loaded={count ? null : rows.length}
           loadStep={(stream.plan ?? plan)?.budget.maxRows ?? 0}
           captured={tail && stream.clusters.some((c) => c.source !== 'BROKER')}
           waiting={stream.waiting.length}
-          onShowWaiting={stream.showNew}
           filterName={filterName}
           onClearFilter={clearFilter}
           onRetryFailed={() => stream.retry(failedIds)}
@@ -552,8 +592,8 @@ function Workspace({
         <div className={classes.zone} data-inspector={inspector ? 'open' : undefined}>
           <div className={classes.main}>
             <ResultTabs
-              count={(stream.plan ?? plan)?.statement === 'COUNT'}
-              matched={stream.progress?.matched ?? rows.length}
+              count={count}
+              matched={rows.length}
               clusters={stream.clusters}
               value={tab}
               onChange={setTab}
@@ -574,6 +614,7 @@ function Workspace({
                     added={added}
                     openKey={openKey}
                     newCount={stream.waiting.length}
+                    live={running}
                     loading={(status === 'starting' || status === 'running') && rows.length === 0}
                     empty={emptyResult()}
                     onOpen={(row: SearchRow) => setOpenKey(searchRowKey(row))}
@@ -654,20 +695,8 @@ function Workspace({
           </>
         }
       />
-      {locked ? (
-        <Notice tone="warning" title="Searching needs message:read on a cluster">
-          Your account holds it on none of the {all.length} {all.length === 1 ? 'cluster' : 'clusters'} here. An
-          administrator can grant it in{' '}
-          <a href="/admin?tab=teams" className={linkClasses.link} onClick={(e) => followInApp(e, '/admin?tab=teams')}>
-            Administration → Teams
-          </a>
-          .
-        </Notice>
-      ) : null}
       <div
         className={classes.body}
-        inert={locked}
-        data-locked={locked || undefined}
         onKeyDownCapture={() => {
           how.current = 'keyboard';
         }}

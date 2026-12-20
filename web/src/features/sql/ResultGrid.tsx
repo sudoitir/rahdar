@@ -19,6 +19,7 @@ export function ResultGrid({
   added,
   openKey,
   newCount,
+  live = true,
   loading = false,
   freshKeys,
   empty,
@@ -38,6 +39,8 @@ export function ResultGrid({
   openKey?: string | null;
   /** Rows that arrived and wait to be merged. */
   newCount: number;
+  /** The search is still delivering rows: the pill says "new". Once it has ended it offers to load them. */
+  live?: boolean;
   loading?: boolean;
   freshKeys?: ReadonlySet<string>;
   /** Says why there are no rows and what to do next. */
@@ -96,7 +99,7 @@ export function ResultGrid({
           start:
             newCount > 0 ? (
               <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
-                {`${new Intl.NumberFormat('en-US').format(newCount)} new`}
+                {`${live ? '' : 'Load '}${new Intl.NumberFormat('en-US').format(newCount)} ${live ? 'new' : 'more'}`}
               </Button>
             ) : null,
           end:

@@ -53,10 +53,25 @@ describe('ClusterStrip', () => {
       clusterEventOf('e', { state: 'COMPLETE', matched: 7, source: 'INDEX' }),
     ]);
     expect(screen.getByRole('button', { name: 'prod-eu Running 1,204' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'prod-us Not searched: permission' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'prod-us Not searched: no permission' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'stg-1 Partial 18 matched' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'kafka-1 Not supported' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'qa-legacy 7 matched Index' })).toBeInTheDocument();
+  });
+
+  it('tells an unreachable broker, a missing capture and an unmatched FROM apart', () => {
+    strip([
+      clusterEventOf('a', {
+        state: 'NOT_SEARCHED',
+        reason: 'UNREADABLE',
+        cause: { code: 'UNREACHABLE', message: 'Connection refused', next: 'Start it' },
+      }),
+      clusterEventOf('b', { state: 'NOT_SEARCHED', reason: 'UNREADABLE' }),
+      clusterEventOf('c', { state: 'NOT_SEARCHED', reason: 'UNMATCHED' }),
+    ]);
+    expect(screen.getByRole('button', { name: 'prod-eu Unreachable' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'prod-us Not searched: needs capture' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'stg-1 Not matched' })).toBeInTheDocument();
   });
 
   it('folds the complete clusters into one chip beyond eight, and lists them in a popover', async () => {

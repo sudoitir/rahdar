@@ -55,6 +55,16 @@ function boundNote(done: SearchDoneEvent, shown: number): string {
   }
 }
 
+/** Clusters that did not answer for a reason of their own: down, or failed while reading. */
+export function downCount(clusters: readonly SearchClusterEvent[]): number {
+  return clusters.filter((c) => c.state === 'FAILED' || c.cause?.code === 'UNREACHABLE').length;
+}
+
+/** Every cluster was left out, so no figure of the search says anything about any cluster. */
+export function noneSearched(clusters: readonly SearchClusterEvent[]): boolean {
+  return clusters.length > 0 && clusters.every((c) => c.state === 'NOT_SEARCHED' || c.state === 'NOT_SUPPORTED');
+}
+
 function say(
   status: StreamStatus,
   clusters: readonly SearchClusterEvent[],
@@ -63,6 +73,12 @@ function say(
   shown: number,
   captured: boolean,
 ): Say {
+  if ((status === 'complete' || status === 'partial') && noneSearched(clusters)) {
+    const matchless = clusters.every((c) => c.reason === 'UNMATCHED');
+    return matchless
+      ? { word: 'Not matched', tone: 'neutral', note: 'FROM names nothing on the clusters in scope.' }
+      : { word: 'Not searched', tone: 'warning', note: 'No cluster could be searched. The causes are in Outcome.' };
+  }
   switch (status) {
     case 'idle':
       return { word: '', tone: 'neutral', note: null };
@@ -78,20 +94,22 @@ function say(
           : 'Sample: messages consumed between reads are not shown',
       };
     case 'complete':
-      return { word: 'Complete', tone: 'neutral', note: null };
+      return {
+        word: 'Complete',
+        tone: 'neutral',
+        note: clusters.some((c) => c.notices.some((n) => n.code === 'BROWSE_WINDOW'))
+          ? 'A queue holds more than the broker returns to a browse, so it may not be fully searched. See Outcome.'
+          : null,
+      };
     case 'partial': {
       const failed = failedCount(clusters);
-      const noneSearched =
-        clusters.length > 0 && clusters.every((c) => c.state === 'NOT_SEARCHED' || c.state === 'NOT_SUPPORTED');
       return {
         word: 'Partial',
         tone: 'warning',
         note:
           failed > 0
             ? `${failed} of ${clusters.length} clusters failed`
-            : noneSearched
-              ? 'No cluster could be searched'
-              : (done?.bound && boundNote(done, shown)) || 'Some clusters answered in part',
+            : (done?.bound && boundNote(done, shown)) || 'Some clusters answered in part',
       };
     }
     case 'stopped': {
@@ -151,10 +169,10 @@ export function StatusLine({
   done,
   tail,
   shown,
+  loaded = null,
   loadStep,
   captured = false,
   waiting = 0,
-  onShowWaiting,
   filterName,
   onClearFilter,
   onRetryFailed,
@@ -166,15 +184,16 @@ export function StatusLine({
   progress: SearchProgressEvent | null;
   done: SearchDoneEvent | null;
   tail: SearchTailEvent | null;
-  /** Rows the grid holds. */
+  /** Rows the grid shows, after the view filter. */
   shown: number;
+  /** Rows the grid holds before the view filter, or null for a COUNT, which has no rows to compare with. */
+  loaded?: number | null;
   /** How many more "Load next" fetches, from the plan's row cap. */
   loadStep: number;
   /** A tail read from capture, not from a sample. */
   captured?: boolean;
-  /** Rows that arrived and wait behind the grid's "N new" pill, and the way to merge them. */
+  /** Rows that arrived and wait behind the grid's pill: matched, not yet shown. */
   waiting?: number;
-  onShowWaiting?: () => void;
   /** The cluster the grid is narrowed to, when it is. */
   filterName?: string | null;
   onClearFilter: () => void;
@@ -187,6 +206,9 @@ export function StatusLine({
   if (status === 'idle') return null;
   const what = say(status, clusters, done, progress, shown, captured);
   const retryable = clusters.filter((c) => c.state === 'FAILED' && c.retryable).length;
+  const none = noneSearched(clusters);
+  const down = downCount(clusters);
+  const matched = progress ? Math.max(progress.matched, (loaded ?? 0) + waiting) : 0;
   const rate = progress && progress.elapsedMs > 0 ? Math.round((progress.matched * 1000) / progress.elapsedMs) : null;
   return (
     <div className={classes.line}>
@@ -211,22 +233,25 @@ export function StatusLine({
         {status === 'tailing' ? <span className={classes.live} aria-hidden /> : null}
       </span>
       <span className={classes.figures}>
-        {progress ? (
+        {progress && none ? (
           <>
-            <span>{number.format(progress.examined)} examined</span>
-            <span>{number.format(progress.matched)} matched</span>
+            <span>Not searched</span>
             <span>{seconds(progress.elapsedMs)}</span>
           </>
         ) : null}
-        {status === 'tailing' && rate !== null ? <span>{number.format(rate)} rows/s</span> : null}
-        {waiting > 0 && onShowWaiting ? (
-          <span>
-            {`${number.format(waiting)} held back`}{' '}
-            <Button size="compact-xs" variant="subtle" onClick={onShowWaiting}>
-              Show
-            </Button>
-          </span>
+        {progress && !none ? (
+          <>
+            <span>{number.format(progress.examined)} examined</span>
+            <span>
+              {loaded === null || loaded === matched
+                ? `${number.format(matched)} matched`
+                : `${number.format(loaded)} shown of ${number.format(matched)} matched`}
+            </span>
+            <span>{seconds(progress.elapsedMs)}</span>
+          </>
         ) : null}
+        {down > 0 ? <span className={classes.down}>{`${number.format(down)} down`}</span> : null}
+        {status === 'tailing' && rate !== null ? <span>{number.format(rate)} rows/s</span> : null}
         {status === 'tailing' && tail && tail.held > 0 ? (
           <span>{number.format(tail.held)} held back by the rate cap</span>
         ) : null}

@@ -8,9 +8,18 @@ export type ResultTab = 'messages' | 'chart' | 'outcome' | 'plan';
 
 const number = new Intl.NumberFormat('en-US');
 
-/** Clusters that did not give a full answer: failed, partial or not searched. Not supported is a fact, not a problem. */
+/**
+ * Clusters that did not give a full answer: failed, partial or not searched. Not supported is a fact, not a problem, and
+ * neither is a cluster whose FROM matched nothing: it was asked and has nothing by that name.
+ */
 export function problemCount(clusters: readonly SearchClusterEvent[]): number {
-  return clusters.filter((c) => c.state === 'FAILED' || c.state === 'PARTIAL' || c.state === 'NOT_SEARCHED').length;
+  return clusters.filter(
+    (c) =>
+      c.state === 'FAILED' ||
+      c.state === 'PARTIAL' ||
+      (c.state === 'NOT_SEARCHED' && c.reason !== 'UNMATCHED') ||
+      (c.state === 'COMPLETE' && c.notices.some((n) => n.code === 'BROWSE_WINDOW')),
+  ).length;
 }
 
 /**
@@ -30,6 +39,7 @@ export function ResultTabs({
 }: Readonly<{
   /** Whether the statement is a COUNT, which adds the Chart tab and makes it the default. */
   count: boolean;
+  /** The rows the grid holds, so the tab says what is on screen. */
   matched: number;
   clusters: readonly SearchClusterEvent[];
   /** Controlled when the page wants to open a tab itself, as Details does. */

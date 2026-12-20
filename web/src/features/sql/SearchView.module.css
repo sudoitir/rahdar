@@ -1,8 +1,4 @@
 /* The part of the page under the header: the query zone above the results zone, which takes what is left. */
-.body[data-locked] {
-  opacity: 0.55;
-}
-
 .body {
   display: flex;
   flex-direction: column;

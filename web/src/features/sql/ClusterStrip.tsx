@@ -19,8 +19,8 @@ const ORDER: Record<SearchClusterState, number> = {
 };
 
 const REASON_WORD = {
-  PERMISSION: 'permission',
-  UNREADABLE: 'cannot be read',
+  PERMISSION: 'no permission',
+  UNREADABLE: 'needs capture',
   UNMATCHED: 'nothing matched FROM',
   BUDGET: 'budget',
   BUSY: 'busy',
@@ -29,7 +29,7 @@ const REASON_WORD = {
 
 const number = new Intl.NumberFormat('en-US');
 
-/** The state in words, after the cluster's name: "Running 1,204", "18 matched", "Not searched: permission". */
+/** The state in words, after the cluster's name: "Running 1,204", "18 matched", "Unreachable", "Not searched: no permission", "Not matched". */
 export function stateWords(c: SearchClusterEvent): string {
   switch (c.state) {
     case 'RUNNING':
@@ -45,6 +45,8 @@ export function stateWords(c: SearchClusterEvent): string {
     case 'NOT_SUPPORTED':
       return 'Not supported';
     case 'NOT_SEARCHED':
+      if (c.reason === 'UNMATCHED') return 'Not matched';
+      if (c.cause?.code === 'UNREACHABLE') return 'Unreachable';
       return c.reason ? `Not searched: ${REASON_WORD[c.reason]}` : 'Not searched';
   }
 }
@@ -58,7 +60,7 @@ export function strippedOrder(clusters: readonly SearchClusterEvent[]): SearchCl
 }
 
 function tone(c: SearchClusterEvent): 'danger' | 'warning' | undefined {
-  if (c.state === 'FAILED') return 'danger';
+  if (c.state === 'FAILED' || c.cause?.code === 'UNREACHABLE') return 'danger';
   if (
     c.state === 'PARTIAL' ||
     (c.state === 'NOT_SEARCHED' && (c.reason === 'BUDGET' || c.reason === 'BUSY' || c.reason === 'UNREADABLE'))

@@ -43,6 +43,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.down {
+  color: var(--as-tone-danger-fg);
+  font-weight: var(--as-font-weight-strong);
+}
+
 .note {
   min-inline-size: 0;
   color: var(--as-text-dimmed);

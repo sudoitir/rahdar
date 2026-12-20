@@ -95,14 +95,14 @@ async function run() {
 }
 
 describe('SearchView: the page', () => {
-  it('says what is needed when no cluster can be read, and keeps the editor in view but out of reach', async () => {
+  it('says what is needed when no cluster can be read, and offers no editor', async () => {
     denied = ['c-eu', 'c-us'];
     renderWithProviders(<SearchView />);
     expect(await screen.findByText('Searching needs message:read on a cluster')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Administration → Teams' })).toHaveAttribute('href', '/admin?tab=teams');
-    // The controls stay in the page, inert: the permission is stated, not the screen taken away.
-    expect(screen.getByRole('button', { name: 'Queries' }).closest('[inert]')).toBeNull();
-    expect(screen.getByLabelText('Search scope', { exact: false }).closest('[inert]')).not.toBeNull();
+    // Nothing to search: no editor, no scope, no Examples to press.
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    expect(screen.queryByLabelText('Search scope', { exact: false })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Message search' })).toBeInTheDocument();
   });
 
@@ -216,9 +216,8 @@ describe('SearchView: the page', () => {
     );
     emit('done', done({ status: 'PARTIAL' }));
     expect(await screen.findByText('No cluster could be searched')).toBeInTheDocument();
-    const list = within(screen.getByRole('list', { name: 'Nodes that could not be reached' }));
-    expect(list.getByText('prod-us')).toBeInTheDocument();
-    expect(list.getByText('prod-eu')).toBeInTheDocument();
+    expect(screen.getByText(/prod-us, prod-eu|prod-eu, prod-us/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See Outcome' })).toBeInTheDocument();
   });
 
   it('names the pattern when no subscription matched', async () => {

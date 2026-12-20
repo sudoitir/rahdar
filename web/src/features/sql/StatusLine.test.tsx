@@ -55,6 +55,35 @@ describe('StatusLine', () => {
     expect(screen.getByText('2.1 s')).toBeInTheDocument();
   });
 
+  it('names the rows on screen against the matches, so the line and the grid say one thing', () => {
+    line('partial', {
+      loaded: 176,
+      shown: 176,
+      done: done({ status: 'PARTIAL' }),
+      progress: { ...progress, matched: 200 },
+    });
+    expect(screen.getByText('176 shown of 200 matched')).toBeInTheDocument();
+  });
+
+  it('shows no figures, and a word of its own, when no cluster was searched', () => {
+    line('partial', {
+      done: done({ status: 'PARTIAL' }),
+      progress: { ...progress, examined: 0, matched: 0 },
+      clusters: [clusterEventOf('a', { state: 'NOT_SEARCHED', reason: 'UNREADABLE' })],
+    });
+    expect(screen.getAllByText('Not searched')).toHaveLength(2);
+    expect(screen.queryByText(/0 matched/)).toBeNull();
+    expect(screen.queryByText('Partial')).toBeNull();
+  });
+
+  it('counts a down cluster in words', () => {
+    line('partial', {
+      done: done({ status: 'PARTIAL' }),
+      clusters: [clusterEventOf('a', { state: 'FAILED' }), clusterEventOf('b', {})],
+    });
+    expect(screen.getByText('1 down')).toBeInTheDocument();
+  });
+
   it('reads Stopped, never Complete, for a search the operator stopped, and keeps the rows', () => {
     line('stopped', { done: done({ status: 'STOPPED', bound: 'USER' }) });
     expect(screen.getByText('Stopped')).toBeInTheDocument();
