@@ -111,7 +111,7 @@ anything outside Rahdar.
 - [x] 3.10 R15: retry gate from the dead-letter view, the reason copy, the selector item too. Check: `npx vitest run
   src/features/messages/MessageMutations.test.tsx` (disabled with reason on a queue, enabled on the DLQ, enabled while
   loading).
-- [ ] 3.11 R22: the mode group in Supported features. Check: `npx vitest run
+- [x] 3.11 R22: the mode group in Supported features. Check: `npx vitest run
   src/features/clusters/SupportedFeatures.test.tsx`.
 - [x] 3.12 R23: `KafkaAclNotice`, ACLs, Replication and Partitions permission states, "Not readable" cells. Check:
   `npx vitest run src/features/kafka/AclsView.test.tsx`, `src/features/kafka/ReplicationView.test.tsx`,

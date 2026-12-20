@@ -218,6 +218,70 @@ describe('SupportedFeatures', () => {
     });
   });
 
+  describe('features a ZooKeeper cluster does not have', () => {
+    const KRAFT_ONLY = {
+      'kafka.quorum': {
+        label: 'Controller quorum',
+        group: 'observe',
+        state: 'NOT_APPLICABLE',
+        reason: 'Only on KRaft clusters: ZooKeeper has no controller quorum.',
+        remedy: { kind: 'CONFIGURATION', text: '', snippet: null, mediaType: null, cause: 'mode' },
+      },
+      'kafka.fenced-brokers': {
+        label: 'Fenced brokers',
+        group: 'observe',
+        state: 'NOT_APPLICABLE',
+        reason: 'Only on KRaft clusters: brokers are not fenced in ZooKeeper mode.',
+        remedy: { kind: 'CONFIGURATION', text: '', snippet: null, mediaType: null, cause: 'mode' },
+      },
+    } as const;
+
+    it('lists them in a group of their own, with why, after the features the cluster can offer', async () => {
+      const user = userEvent.setup();
+      serve({ ...SCHEMAS, ...KRAFT_ONLY }, { mode: 'ZooKeeper' });
+      open();
+
+      const group = await screen.findByRole('region', { name: 'Not in ZooKeeper mode' });
+      expect(within(group).getByRole('heading', { level: 3, name: 'Not in ZooKeeper mode' })).toBeInTheDocument();
+      expect(
+        within(group).getByText(
+          'This cluster runs in ZooKeeper mode. These features exist only on KRaft clusters, so they are not offered here.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(group).getAllByText('Not in this mode')).toHaveLength(2);
+      await user.click(within(group).getByRole('button', { name: /Controller quorum/ }));
+      expect(
+        within(group).getByText('Only on KRaft clusters: ZooKeeper has no controller quorum.'),
+      ).toBeInTheDocument();
+      // They are not a gap an operator can close: "Not available" does not list them.
+      await user.click(screen.getByRole('radio', { name: 'Not available' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Not in ZooKeeper mode' })).not.toBeInTheDocument(),
+      );
+    });
+
+    it('keeps the features of other systems apart, under a heading that fits any cluster', async () => {
+      serve(
+        {
+          ...KRAFT_ONLY,
+          'routing.other': {
+            label: 'Routes',
+            group: 'resources',
+            state: 'NOT_APPLICABLE',
+            reason: 'Kafka has no routing.',
+          },
+        },
+        { mode: 'ZooKeeper' },
+      );
+      open();
+
+      await screen.findByRole('region', { name: 'Not in ZooKeeper mode' });
+      expect(screen.getByRole('button', { name: /^Not on this cluster · \d+ features/ })).toBeInTheDocument();
+      const mode = screen.getByRole('region', { name: 'Not in ZooKeeper mode' });
+      expect(within(mode).queryByText('Routes')).not.toBeInTheDocument();
+    });
+  });
+
   it('explains a feature the mode rules out without an empty paragraph', async () => {
     const user = userEvent.setup();
     serve({
