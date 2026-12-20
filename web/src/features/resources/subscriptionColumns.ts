@@ -6,7 +6,7 @@ import { kindColumn, type Column } from '../../ui/table/index.ts';
 import { virtualHostOf } from '../../kernel/api/resourceId.ts';
 import { destinationOf, routingTypeOf, type SubscriptionView } from './api.ts';
 import { OwnerChip } from '../../kernel/auth/OwnerChip.tsx';
-import { StaleBadge } from './subscriptionCells.tsx';
+import { NoDestination, StaleBadge } from './subscriptionCells.tsx';
 
 type NodeCell = SubscriptionView['perNode'][number];
 
@@ -52,6 +52,7 @@ export function subscriptionColumns(
           header: 'Destination',
           // A queue bound to no destination (ActiveMQ Classic) says so, rather than leaving a blank to read as missing data.
           accessor: (r) => destinationOf(r) || 'None',
+          cell: (r) => destinationOf(r) || createElement(NoDestination),
           kind: 'identifier',
           priority: 'essential',
           sortKey: 'destination',
