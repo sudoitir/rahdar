@@ -1722,7 +1722,7 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
         id: 'unmap-review-stub',
         act: async (page) => {
           await stubGet(page, /\/dead-letters$/, DEAD_LETTERS);
-          await page.getByRole('button', { name: /^Actions for dead-letter topic payments.dlt/ }).click();
+          await page.getByRole('button', { name: /^Actions for dead-letter topic payments\.dlt/ }).click();
           await page.getByRole('menuitem', { name: /^Remove mapping/ }).click();
           await dialogOf(page).waitFor();
         },
