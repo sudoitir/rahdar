@@ -101,7 +101,7 @@ export function ChartTab({
           withTooltip
           gridAxis="x"
           gridProps={{ stroke: 'var(--as-chart-grid)' }}
-          yAxisProps={{ width: 140 }}
+          yAxisProps={{ width: 140, interval: 0 }}
           valueFormatter={(v) => (atLeast ? `≥ ${number.format(v)}` : number.format(v))}
           xAxisLabel={atLeast ? 'Count (at least)' : 'Count'}
           barProps={{ isAnimationActive: false }}

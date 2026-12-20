@@ -275,7 +275,9 @@ export function Inspector({
 
   // A reader finds a message by where it is and what the application calls it, never by the broker's internal number.
   const tail = (row.subscription ?? '').replace(/^[^/]*\//, '');
-  const label = row.correlationId || row.ext?.kafka?.key || `#${row.messageId}`;
+  const named = row.correlationId || row.ext?.kafka?.key || `#${row.messageId}`;
+  // An application id can be as long as a body line; the title keeps its start, and the header below holds the rest.
+  const label = named.length > 28 ? `${named.slice(0, 28)}…` : named;
   const title = [row.clusterName, tail, label].filter(Boolean).join(', ');
 
   const header: DescriptionItem[] = [

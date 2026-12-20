@@ -379,6 +379,24 @@ function Workspace({
       );
     }
     const examined = stream.progress?.examined ?? 0;
+    if (
+      stream.clusters.length > 0 &&
+      stream.clusters.every((c) => c.state === 'NOT_SEARCHED' && c.reason === 'UNMATCHED')
+    ) {
+      // Every cluster answered that FROM names nothing it has: say so, with its words, instead of a read that found no rows.
+      return (
+        <EmptyState
+          kind="empty"
+          title={`Nothing matches ${sourceOf(query, stream.plan?.clauses?.from ?? plan?.clauses?.from)} on the searched clusters`}
+          description={`${stream.clusters[0]?.cause?.message ?? ''} Check the name, or see Examples for each system's wildcards.`.trim()}
+          action={
+            <Button variant="default" size="sm" onClick={unfold}>
+              Edit query
+            </Button>
+          }
+        />
+      );
+    }
     const skipped = stream.clusters.filter((c) => c.state === 'NOT_SEARCHED' && c.reason === 'UNREADABLE');
     const read = stream.clusters.filter((c) => !(c.state === 'NOT_SEARCHED' && c.reason !== 'PERMISSION')).length;
     const skippedNote =
@@ -388,7 +406,7 @@ function Workspace({
     // Nothing examined is not "searched and found nothing": say whether the source was empty or never read.
     const cause =
       examined === 0
-        ? `No message was read from ${read} cluster${read === 1 ? '' : 's'}: the queues may be empty, or the broker returned none to a browse.`
+        ? `No message was read from ${read} cluster${read === 1 ? '' : 's'}. What the query names may hold nothing in this window, or the broker returned nothing to read.`
         : `Searched ${new Intl.NumberFormat('en-US').format(examined)} messages in ${read} cluster${read === 1 ? '' : 's'}. Widen the time window or remove a filter.`;
     return (
       <EmptyState
