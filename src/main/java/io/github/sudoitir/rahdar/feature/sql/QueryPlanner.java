@@ -199,14 +199,14 @@ public class QueryPlanner {
         Map<UUID, ClusterNode> nodesById = new LinkedHashMap<>();
         nodes.nodes(clusterId).forEach(n -> nodesById.put(n.getId(), n));
 
-        SubscriptionNames.Names names = SubscriptionNames.of(ast);
+        SubscriptionNames.Names names = SubscriptionNames.of(ast, logs.systemId(clusterId));
         List<QueueLocation> matched = snapshots.forCluster(clusterId).stream()
                 .filter(s -> names.matches(s.queueName()))
                 .map(s -> new QueueLocation(s.nodeId(), s.queueName(), s.address(), s.routingType(), s.messageCount()))
                 .toList();
         if (matched.isEmpty()
                 && ast.patternKind() != QueryAst.PatternKind.REGEX
-                && !QueueNamePattern.isPattern(ast.subscriptionPattern())) {
+                && !QueueNamePattern.isPattern(logs.systemId(clusterId), ast.subscriptionPattern())) {
             // A queue named outright that the scrape has not reached yet — created a moment
             // ago — is looked up live, rather than reported as not existing.
             matched = locator.locate(clusterId, ast.subscriptionPattern());
@@ -218,11 +218,7 @@ public class QueryPlanner {
             // answer to the question the operator asked.
             notices.add(new Notice(
                     Notice.Kind.NO_SUBSCRIPTION_MATCHED,
-                    "No subscription on this cluster matches " + ast.subscriptionPattern() + "."
-                            + ("*".equals(ast.subscriptionPattern())
-                                    ? " A lone * stands for one name level here, not for every subscription; use the"
-                                            + " system's multi-level wildcard to match them all."
-                                    : "")));
+                    "No subscription on this cluster matches " + ast.subscriptionPattern() + "."));
             return List.of();
         }
 
@@ -275,7 +271,7 @@ public class QueryPlanner {
         ClusterNode node = null;
         Instant now = clock.instant();
         List<Target> found = new ArrayList<>();
-        SubscriptionNames.Names queues = SubscriptionNames.ofQueue(ast);
+        SubscriptionNames.Names queues = SubscriptionNames.ofQueue(ast, logs.systemId(clusterId));
         for (QueueSnapshot row : snapshots.forCluster(clusterId)) {
             if ((row.kind() != null && row.kind().endsWith(".stream")) || !queues.matches(row.queueName())) {
                 continue;
@@ -302,7 +298,8 @@ public class QueryPlanner {
      * this purpose, Rahdar's: a record's time is the producer's, not a node's.
      */
     private List<Target> resolveLogs(UUID clusterId, QueryAst ast, Split split, List<Notice> notices) {
-        List<LogTargets.Log> matched = logs.resolve(clusterId, SubscriptionNames.of(ast), notices);
+        List<LogTargets.Log> matched =
+                logs.resolve(clusterId, SubscriptionNames.of(ast, logs.systemId(clusterId)), notices);
         if (matched.isEmpty()) {
             notices.add(new Notice(
                     Notice.Kind.NO_SUBSCRIPTION_MATCHED,

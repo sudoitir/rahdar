@@ -34,6 +34,40 @@ public final class QueueNamePattern {
         return Pattern.compile(regex.toString());
     }
 
+    /**
+     * Each system's own wildcards in a {@code FROM} name: Kafka and RabbitMQ {@code *} any characters; ActiveMQ Classic
+     * {@code *} one segment and {@code >} the rest; Artemis, and a system not known, {@code *} one word and {@code #}
+     * any number of words. A lone {@code *} is every name on every system.
+     */
+    static boolean isPattern(String system, String pattern) {
+        return switch (system == null ? "" : system) {
+            case "kafka", "rabbitmq" -> pattern.indexOf('*') >= 0;
+            case "activemq" -> pattern.indexOf('*') >= 0 || pattern.indexOf('>') >= 0;
+            default -> isPattern(pattern);
+        };
+    }
+
+    /** The expression for a pattern in a system's own wildcards; see {@link #isPattern(String, String)}. */
+    static Pattern compile(String system, String pattern) {
+        String dialect = system == null ? "" : system;
+        if (!dialect.equals("kafka") && !dialect.equals("rabbitmq") && !dialect.equals("activemq")) {
+            return compile(pattern);
+        }
+        boolean anyCharacters = !dialect.equals("activemq");
+        StringBuilder regex = new StringBuilder();
+        for (int i = 0; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '*') {
+                regex.append(anyCharacters ? ".*" : "[^.]*");
+            } else if (c == '>' && !anyCharacters) {
+                regex.append(".*");
+            } else {
+                regex.append(Pattern.quote(String.valueOf(c)));
+            }
+        }
+        return Pattern.compile(regex.toString());
+    }
+
     /** Whether a pattern names a queue, by its path (`vhost/name`, where a system has namespaces) or by its own name. */
     public static boolean matchesQueue(String pattern, String queueName) {
         return matches(pattern, queueName) || matches(pattern, queueName.substring(queueName.lastIndexOf('/') + 1));

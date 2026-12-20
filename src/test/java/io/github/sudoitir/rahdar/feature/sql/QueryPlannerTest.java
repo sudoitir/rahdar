@@ -796,6 +796,42 @@ class QueryPlannerTest {
         });
     }
 
+    @Test
+    void anActiveMqClassicClusterReadsFromStarAsEveryQueueAndGreaterThanAsTheRest() {
+        LogTargets classic = mock(LogTargets.class);
+        when(classic.systemId(CLUSTER)).thenReturn("activemq");
+        QueryPlanner onClassic = new QueryPlanner(
+                snapshots,
+                locator,
+                nodes,
+                splitter,
+                renderer,
+                clocks,
+                defaults(),
+                coverage,
+                classic,
+                mock(BrowseWindows.class),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        BrokerNodeEntity a = node("primary", "n1");
+        when(nodes.nodes(CLUSTER)).thenReturn(List.of(a));
+        when(snapshots.forCluster(CLUSTER))
+                .thenReturn(List.of(snapshot(a, "orders.deep", 700), snapshot(a, "orders.in.eu", 5)));
+
+        assertThat(onClassic.plan(CLUSTER, parser.parse("SELECT * FROM \"*\"")).targets())
+                .extracting(QueryPlan.Target::subscription)
+                .containsExactly("orders.deep", "orders.in.eu");
+        assertThat(onClassic
+                        .plan(CLUSTER, parser.parse("SELECT * FROM orders.>"))
+                        .targets())
+                .extracting(QueryPlan.Target::subscription)
+                .containsExactly("orders.deep", "orders.in.eu");
+        assertThat(onClassic
+                        .plan(CLUSTER, parser.parse("SELECT * FROM orders.*"))
+                        .targets())
+                .extracting(QueryPlan.Target::subscription)
+                .containsExactly("orders.deep");
+    }
+
     // ---- the plan across clusters -----------------------------------------------
 
     private static final UUID OTHER = UUID.randomUUID();

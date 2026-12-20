@@ -83,6 +83,11 @@ public class LogTargets {
         }
     }
 
+    /** The system a cluster is, by its id such as {@code kafka}, or null when it is not known. */
+    public String systemId(UUID clusterId) {
+        return kinds.systemId(clusterId);
+    }
+
     /** The node that answers for the cluster as a whole. */
     public ClusterNode node(UUID clusterId) {
         return nodes.nodes(clusterId).stream()

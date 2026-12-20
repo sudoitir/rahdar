@@ -26,29 +26,35 @@ final class SubscriptionNames {
 
     private SubscriptionNames() {}
 
-    /** The names the query's FROM stands for. */
-    static Names of(QueryAst ast) {
-        return of(ast, STEP_BUDGET);
+    /** The names the query's FROM stands for on a system, which reads wildcards its own way (null: not known). */
+    static Names of(QueryAst ast, String system) {
+        return of(ast, system, STEP_BUDGET);
     }
 
-    /** As {@link #of(QueryAst)}, with a regular expression's budget of {@code steps} characters. */
-    static Names of(QueryAst ast, long steps) {
+    /** As {@link #of(QueryAst, String)}, with a regular expression's budget of {@code steps} characters. */
+    static Names of(QueryAst ast, String system, long steps) {
         if (ast.patternKind() != QueryAst.PatternKind.REGEX) {
-            String pattern = ast.subscriptionPattern();
-            return name -> QueueNamePattern.matches(pattern, name);
+            return wildcard(ast.subscriptionPattern(), system);
         }
         Search search = new Search(ast, steps);
         return search::finds;
     }
 
     /** As {@link #of}, for a queue that may be written as a path ({@code vhost/name}): its own name counts too. */
-    static Names ofQueue(QueryAst ast) {
-        if (ast.patternKind() != QueryAst.PatternKind.REGEX) {
-            String pattern = ast.subscriptionPattern();
-            return name -> QueueNamePattern.matchesQueue(pattern, name);
-        }
-        Names names = of(ast);
+    static Names ofQueue(QueryAst ast, String system) {
+        Names names = of(ast, system);
         return name -> names.matches(name) || names.matches(name.substring(name.lastIndexOf('/') + 1));
+    }
+
+    private static Names wildcard(String pattern, String system) {
+        if ("*".equals(pattern)) {
+            return name -> true;
+        }
+        if (!QueueNamePattern.isPattern(system, pattern)) {
+            return pattern::equals;
+        }
+        Pattern compiled = QueueNamePattern.compile(system, pattern);
+        return name -> compiled.matcher(name).matches();
     }
 
     /** A regular expression over names, with one step budget for all of them. */
