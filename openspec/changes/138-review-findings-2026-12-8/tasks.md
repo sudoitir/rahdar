@@ -45,7 +45,7 @@ anything outside Rahdar.
   `-Dtest=DlqServiceTest`.
 - [x] 1.12 R7: `MessagesMcpActionTools` `send_message` accepts a destination via `MessageService.sendById`;
   `produce_record`'s refusal text. Check: `./mvnw -Dtest=MessagesMcpActionToolsTest test`.
-- [ ] 1.13 R8: `MessageService.requireAllowed`/`addressOf` check `message:send` on an address-less target, 403 not
+- [x] 1.13 R8: `MessageService.requireAllowed`/`addressOf` check `message:send` on an address-less target, 403 not
   NotFound. Check: `./mvnw -Dtest=MessageServiceTest test`.
 - [x] 1.14 R9: one helper derives the write-evidence capabilities; `FeatureFactsReader.live` applies it for
   `SystemRegistration` systems, `CapabilityAssessments` keeps using it. Check: `./mvnw -Dtest=FeatureFactsReaderTest test`.
@@ -128,21 +128,21 @@ anything outside Rahdar.
 
 ## 4. Tests and regression checks (session)
 
-- [ ] 4.1 R6: `npx vitest run src/features/messages/EstateSubscriptionsRoute.test.tsx` passes on the branch (fixed on main).
-- [ ] 4.2 R28: `npx vitest run src/kernel/shell/ClusterViewNav.test.tsx` and `src/kernel/nav/registry.test.ts` pass with
+- [x] 4.1 R6: `npx vitest run src/features/messages/EstateSubscriptionsRoute.test.tsx` passes on the branch (fixed on main).
+- [x] 4.2 R28: `npx vitest run src/kernel/shell/ClusterViewNav.test.tsx` and `src/kernel/nav/registry.test.ts` pass with
   Resources above Messaging (fixed on main by 97fef3bb3).
-- [ ] 4.3 R1 send: `./mvnw -Dtest=MessageServiceTest test` covers a Classic queue send (fixed on main by 2571fcccb).
-- [ ] 4.4 `npx tsc -p web --noEmit` and `npx eslint` on the changed web files; `npm run format:check` on them;
+- [x] 4.3 R1 send: `./mvnw -Dtest=MessageServiceTest test` covers a Classic queue send (fixed on main by 2571fcccb).
+- [x] 4.4 `npx tsc -p web --noEmit` and `npx eslint` on the changed web files; `npm run format:check` on them;
   `npx vitest run src/designSystem.guard.test.ts` (no raw values in the new CSS).
 
 ## 5. QA sweep (session, on this machine)
 
-- [ ] 5.1 `df -h / /tmp`, then `just qa-up` with an ActiveMQ Classic network (broker-a and broker-b, a duplex network
+- [x] 5.1 `df -h / /tmp`, then `just qa-up` with an ActiveMQ Classic network (broker-a and broker-b, a duplex network
   connector), an Artemis cluster and a ZooKeeper-mode Kafka cluster with SASL and an account that has no cluster ACL.
-- [ ] 5.2 Drive every path of design.md's states table in the composed app, and R1, R2, R5, R7, R8, R14–R21 and R27 end to
+- [x] 5.2 Drive every path of design.md's states table in the composed app, and R1, R2, R5, R7, R8, R14–R21 and R27 end to
   end in the browser and through MCP. Capture each state in light and dark at 1280, 1440 and 1920; open and judge every
   capture; fix and recapture.
-- [ ] 5.3 axe on each state in both schemes; check each page stays inside its box at 1280 and at 200% zoom.
+- [x] 5.3 axe on each state in both schemes; check each page stays inside its box at 1280 and at 200% zoom.
 - [x] 5.4 Add the new screens and states to the sweep (Create destination steps, picker states, permission states, mode
   group).
 - [ ] 5.5 `ui-designer` (Opus) reviews the captures and code and applies its improvements; then `ux-reviewer` reviews
