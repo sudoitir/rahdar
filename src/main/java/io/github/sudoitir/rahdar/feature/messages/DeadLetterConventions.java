@@ -217,8 +217,10 @@ public class DeadLetterConventions {
 
     // ---- the rules of a cluster --------------------------------------------
 
-    /** The cluster's rules in matching order: the built-ins as switched, then its own by when they were added. */
-    @Transactional(readOnly = true)
+    /**
+     * The cluster's rules in matching order: the built-ins as switched, then its own by when they were added. One
+     * repository read, so no transaction of its own: {@link #matches} calls it before it asks which kinds are logs.
+     */
     public List<Rule> effective(UUID clusterId) {
         List<DeadLetterRuleEntity> rows = rules.findByClusterIdOrderByCreatedAtAsc(clusterId);
         Map<String, Boolean> switched = new HashMap<>();

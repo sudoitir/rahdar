@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -112,7 +113,7 @@ class DeadLetterRuleEndpointsTest extends PostgresIntegrationTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        String id = body.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+        String id = JsonPath.read(body, "$.id");
 
         mvc.perform(put(base + "/rules/{id}", id)
                         .contentType("application/json")
