@@ -53,7 +53,7 @@ class ActiveMqScrapeTest {
     private static final UUID CLUSTER = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
     private static final UUID A = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
     private static final UUID B = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
-    private static final String PAIR_KEY = "shared-store@tcp://a:61616,tcp://b:61616";
+    private static final String PAIR_KEY = "store@tcp://a:61616,tcp://b:61616";
 
     private final BrokerGateway gateway = mock(BrokerGateway.class);
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
@@ -74,7 +74,12 @@ class ActiveMqScrapeTest {
             Clock.fixed(Instant.parse("2026-12-16T12:00:00Z"), ZoneOffset.UTC));
 
     private static ClusterNode stored(String name, UUID id, SplitBrainStatus splitBrain) {
+        return stored(name, id, splitBrain, PAIR_KEY);
+    }
+
+    private static ClusterNode stored(String name, UUID id, SplitBrainStatus splitBrain, String nativeId) {
         ClusterNode node = mock(ClusterNode.class);
+        when(node.getNativeNodeId()).thenReturn(nativeId);
         when(node.getId()).thenReturn(id);
         when(node.getName()).thenReturn(name);
         when(node.getSplitBrain()).thenReturn(splitBrain);
@@ -125,6 +130,30 @@ class ActiveMqScrapeTest {
         assertThat(health.getValue().liveEndpointNames()).containsExactly("a");
         verify(loads).record(eq(A), any());
         verify(loads).record(eq(B), any());
+    }
+
+    @Test
+    void theBrokersOfANetworkAreEachStoredUnderTheirOwnKeyAndOneServingNodeEachIsHealthy() {
+        List<ClusterNode> rows = List.of(
+                stored("a", A, SplitBrainStatus.NONE, "node@tcp://a:61616"),
+                stored("b", B, SplitBrainStatus.NONE, "node@tcp://b:61616"));
+        when(clusters.nodes(CLUSTER)).thenReturn(rows);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.nodes()).thenReturn(nodes);
+        when(nodes.describe(Scope.node(BrokerGateway.idOf(A))))
+                .thenReturn(Partial.complete(List.of(described(A, Serving.ACTIVE)), List.of(NodeId.of(A.toString()))));
+        when(nodes.describe(Scope.node(BrokerGateway.idOf(B))))
+                .thenReturn(Partial.complete(List.of(described(B, Serving.ACTIVE)), List.of(NodeId.of(B.toString()))));
+
+        scrape.nodes(CLUSTER, 4L);
+
+        verify(recorder).applyTierA(eq(A), any(NodeDescription.class), eq(4L), eq("node@tcp://a:61616"));
+        verify(recorder).applyTierA(eq(B), any(NodeDescription.class), eq(4L), eq("node@tcp://b:61616"));
+        ArgumentCaptor<ClusterHealth> health = ArgumentCaptor.forClass(ClusterHealth.class);
+        verify(store).write(health.capture(), any());
+        assertThat(health.getValue().level()).isEqualTo(Level.OK);
+        assertThat(health.getValue().liveEndpointNames()).containsExactly("a", "b");
     }
 
     @Test

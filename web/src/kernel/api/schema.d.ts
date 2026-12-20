@@ -6567,6 +6567,8 @@ export interface components {
             openwireUrl: string;
             /** @description http(s)://host:port/api/jolokia; every node is asked who is live. */
             jolokiaUrl: string;
+            /** @description Nodes with the same non-blank value share one message store (a shared-store pair); absent, null or blank means the node has its own store. 1 to 64 characters of letters, digits, '.', '-' or '_'. */
+            storeGroup?: string | null;
         };
         ArtemisConnection: {
             /**
@@ -6831,6 +6833,8 @@ export interface components {
             name: string;
             openwireUrl: string;
             jolokiaUrl: string;
+            /** @description For a node that shares its message store with others, the name of the first node of that group; null for a node with its own store. */
+            storeGroup?: string | null;
         };
         ClusterConnectionDetail: {
             managementUrlPattern?: string | null;
@@ -10721,7 +10725,7 @@ export interface components {
             from: string;
             to: string;
             /** @enum {string} */
-            kind: "replication" | "co-replication" | "partition" | "federation" | "shovel";
+            kind: "replication" | "co-replication" | "partition" | "federation" | "shovel" | "network";
             /** @enum {string} */
             tone: "ok" | "warn" | "danger" | "unknown";
             words: string;

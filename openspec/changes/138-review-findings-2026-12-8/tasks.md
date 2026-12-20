@@ -18,15 +18,15 @@ anything outside Rahdar.
   writes `openapi.json`).
 - [ ] 1.2 `pom.xml` `openbroker.version` 0.23.0 (a local `-SNAPSHOT` from `~/.m2` until the release; CI refuses a
   SNAPSHOT, so the PR merges after 0.23.0 is on Central). Check: `./mvnw -q -DskipTests compile`.
-- [ ] 1.3 R4 registration: `ActiveMqRegistrar.found` uses store groups (native id and pair per design.md), the topology
+- [x] 1.3 R4 registration: `ActiveMqRegistrar.found` uses store groups (native id and pair per design.md), the topology
   label table, removes its all-nodes two-serving failure, and words the per-group failure; `ActiveMqPairKey` gains the
   `store@`/`node@` forms and reads `shared-store@` as a group. Check: `./mvnw -Dtest=ActiveMqRegistrarTest test` (a
   network, a pair, a network with a pair, a pair with two serving, a legacy `shared-store@` cluster).
-- [ ] 1.4 R4 options: `ActiveMqConnectionOptions.spec` puts `activemq.store_groups` from stored native ids. Check:
+- [x] 1.4 R4 options: `ActiveMqConnectionOptions.spec` puts `activemq.store_groups` from stored native ids. Check:
   `./mvnw -Dtest=ActiveMqConnectionOptionsTest test` (create it if absent).
-- [ ] 1.5 R4 topology: `ActiveMqTopologyGraph` draws a group per store group, `network` edges from
+- [x] 1.5 R4 topology: `ActiveMqTopologyGraph` draws a group per store group, `network` edges from
   `activemq.network-bridge`, the strip items of design.md. Check: `./mvnw -Dtest=ActiveMqTopologyGraphTest test`.
-- [ ] 1.6 R4 coverage: confirm `ActiveMqHealth`, `ActiveMqScrape`, the transfer node lists and browse/send/lifecycle pass
+- [x] 1.6 R4 coverage: confirm `ActiveMqHealth`, `ActiveMqScrape`, the transfer node lists and browse/send/lifecycle pass
   the node scope and cover every broker; fix any that use the whole scope for a node action. Check:
   `./mvnw -Dtest=ActiveMqScrapeTest test` and `-Dtest=ActiveMqHealthTest`.
 - [ ] 1.7 R3 discovery: `ClusterService.rediscover` (857–870) and `ProbeSession.node` (51–57) seed every stored
@@ -55,7 +55,7 @@ anything outside Rahdar.
   any broker call. Check: `./mvnw -Dtest=MessageServiceTest test`.
 - [ ] 1.17 R22: `KafkaRegistrar.finding` sets `applicable=false` for `UNAVAILABLE` with cause `MODE`; the feature entry
   exposes `cause`. Check: `./mvnw -Dtest=KafkaRegistrarTest test`.
-- [ ] 1.18 Write `docs/adr/0275-an-activemq-classic-cluster-may-be-a-network-of-brokers.md` (design.md, "ADR").
+- [x] 1.18 Write `docs/adr/0275-an-activemq-classic-cluster-may-be-a-network-of-brokers.md` (design.md, "ADR").
 
 ## 2. Backend: transfer, Kafka and jobs (implementer B)
 

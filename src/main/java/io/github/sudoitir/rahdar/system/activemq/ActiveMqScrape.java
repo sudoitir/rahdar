@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,10 +47,11 @@ import org.springframework.stereotype.Component;
 /**
  * An ActiveMQ Classic cluster's nodes on the scrape schedule. Every declared node is asked on its own, never the pair as
  * one, because the driver refuses a read that finds two serving nodes and that is exactly what must be seen. Each
- * node's answer is stored under the pair's key, so the pair is one logical node whose two live members are a split
- * brain, corroborated over two cycles as an Artemis pair is. A node that did not answer keeps its last state with the
- * error. The queues are carried by the first declared node: the driver reaches whichever node serves, so the carrier
- * never moves with a failover and leaves no stale rows behind.
+ * node's answer is stored under its store's key, so a shared-store pair is one logical node whose two live members are
+ * a split brain, corroborated over two cycles as an Artemis pair is, and a network of brokers is one logical node per
+ * broker. A node that did not answer keeps its last state with the error. A queue is carried by the first node of the
+ * store that lists it: the driver reaches whichever node serves, so the carrier never moves with a failover and
+ * leaves no stale rows behind.
  */
 @Component
 @RequiredArgsConstructor
@@ -89,7 +91,6 @@ class ActiveMqScrape implements ClusterScrape {
                 .toList();
         ClusterConnection connection = gateway.cluster(clusterId);
         List<Answer> answers = ask(connection, stored);
-        String pairKey = pairKey(stored, answers);
         List<ActiveMqHealth.Reading> readings = new ArrayList<>();
         for (Answer answer : answers) {
             String name = answer.node().getName();
@@ -98,12 +99,13 @@ class ActiveMqScrape implements ClusterScrape {
                 readings.add(ActiveMqHealth.Reading.silent(name, wordsOf(answer.failure())));
                 continue;
             }
-            recorder.applyTierA(answer.node().getId(), answer.description(), cycle, pairKey);
+            String store = storeOf(answer.node());
+            recorder.applyTierA(answer.node().getId(), answer.description(), cycle, store);
             loads.record(answer.node().getId(), answer.description().attributes());
             readings.add(
                     answer.description().membership().serving() == Serving.ACTIVE
-                            ? ActiveMqHealth.Reading.serving(name)
-                            : ActiveMqHealth.Reading.standby(name));
+                            ? ActiveMqHealth.Reading.serving(name).inStore(store)
+                            : ActiveMqHealth.Reading.standby(name).inStore(store));
         }
         cycles.corroborate(clusterId, recorder.endpoints(clusterId));
         SplitBrainStatus splitBrain = splitBrainOf(clusterId);
@@ -141,18 +143,18 @@ class ActiveMqScrape implements ClusterScrape {
         }
     }
 
-    /** The pair's key: the group a node reported, else the driver's, with the declared OpenWire addresses. */
-    private static String pairKey(List<ClusterNode> stored, List<Answer> answers) {
-        String group = answers.stream()
-                .map(Answer::description)
-                .filter(d -> d != null)
-                .flatMap(d -> d.membership().group().stream())
-                .findFirst()
-                .orElse(ActiveMqPairKey.GROUP);
+    /**
+     * The key of the message store a node uses: the id it was registered under, which the nodes of one store hold in
+     * common, so a network of brokers is one pair per store and never one pair of all. A node stored without one is
+     * a store of its own.
+     */
+    private static String storeOf(ClusterNode node) {
+        if (node.getNativeNodeId() != null) {
+            return node.getNativeNodeId();
+        }
         return ActiveMqPairKey.of(
-                group,
-                stored.stream()
-                        .flatMap(node -> node.getEndpoints().stream())
+                ActiveMqPairKey.NODE,
+                node.getEndpoints().stream()
                         .filter(e -> e.plane() == Plane.DATA && ActiveMqOptions.OPENWIRE.equals(e.protocol()))
                         .map(e -> e.address())
                         .toList());
@@ -212,14 +214,37 @@ class ActiveMqScrape implements ClusterScrape {
     }
 
     /**
-     * Every queue and topic subscription of the cluster, read as one from the serving node and carried by the first
-     * declared node.
+     * The node that carries a row: the first node, by name, of the store whose serving node listed it, so it never
+     * moves with a failover and a node action on it reaches that broker; the first declared node when no stored node
+     * listed it.
      */
+    private static UUID carrierOf(Resource queue, Map<String, UUID> byNode, UUID fallback) {
+        return queue.placements().stream()
+                .map(p -> byNode.get(p.node().value()))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(fallback);
+    }
+
+    /** Every queue and topic subscription of the cluster, read from the serving node of every broker of it. */
     @Override
     public List<QueueRow> subscriptions(UUID clusterId) {
         ClusterNode carrier = clusters.nodes(clusterId).stream()
                 .min(Comparator.comparing(ClusterNode::getName))
                 .orElseThrow(() -> new NotFoundException("node", clusterId));
+        Map<String, UUID> byNode = new HashMap<>();
+        List<ClusterNode> all = clusters.nodes(clusterId).stream()
+                .sorted(Comparator.comparing(ClusterNode::getName))
+                .toList();
+        for (ClusterNode node : all) {
+            UUID first = all.stream()
+                    .filter(n -> ActiveMqPairKey.isGroup(node.getNativeNodeId())
+                            && node.getNativeNodeId().equals(n.getNativeNodeId()))
+                    .findFirst()
+                    .orElse(node)
+                    .getId();
+            byNode.put(BrokerGateway.idOf(node.getId()).value(), first);
+        }
         List<QueueRow> rows = new ArrayList<>();
         Optional<String> next = Optional.empty();
         try {
@@ -231,7 +256,7 @@ class ActiveMqScrape implements ClusterScrape {
                         .read(next.map(query::continueFrom).orElse(query))
                         .orThrow();
                 for (Resource queue : page.items()) {
-                    rows.add(QueueRow.of(clusterId, carrier.getId(), queue));
+                    rows.add(QueueRow.of(clusterId, carrierOf(queue, byNode, carrier.getId()), queue));
                 }
                 next = page.continueToken();
             } while (next.isPresent());

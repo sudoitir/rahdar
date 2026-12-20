@@ -65,12 +65,31 @@ class ActiveMqRegistrarTest {
             new ActiveMqRegistrar(gateway, drivers, connections, settings, directory);
 
     private static ActiveMqNode node(String name, int port) {
-        return new ActiveMqNode(name, "tcp://" + name + ":" + port, "http://" + name + ":8161/api/jolokia");
+        return node(name, port, null);
     }
 
+    private static ActiveMqNode node(String name, int port, String storeGroup) {
+        return new ActiveMqNode(name, "tcp://" + name + ":" + port, "http://" + name + ":8161/api/jolokia", storeGroup);
+    }
+
+    private static ActiveMqConnection connection(ActiveMqNode... nodes) {
+        return new ActiveMqConnection(ActiveMqModule.SYSTEM, List.of(nodes), LOGIN, null, null);
+    }
+
+    /** Two nodes that share one message store. */
     private static ActiveMqConnection pair() {
-        return new ActiveMqConnection(
-                ActiveMqModule.SYSTEM, List.of(node("a", 61616), node("b", 61616)), LOGIN, null, null);
+        return connection(node("a", 61616, "s"), node("b", 61616, "s"));
+    }
+
+    private static NodeDirectory.KnownNode known(String name, String nativeId) {
+        return new NodeDirectory.KnownNode(
+                UUID.nameUUIDFromBytes(name.getBytes()),
+                CLUSTER,
+                name,
+                List.of(
+                        new Endpoint(Plane.MANAGEMENT, ActiveMqOptions.JOLOKIA, "http://" + name + ":8161/api/jolokia"),
+                        new Endpoint(Plane.DATA, ActiveMqOptions.OPENWIRE, "tcp://" + name + ":61616")),
+                nativeId);
     }
 
     private static NodeDescription described(String name, Serving serving) {
@@ -132,12 +151,13 @@ class ActiveMqRegistrarTest {
                 .containsExactly("ACTIVE", "STANDBY");
         assertThat(checked.nodes())
                 .extracting(ClusterRegistrar.DiscoveredNode::pair)
-                .containsOnly("shared-store@tcp://a:61616,tcp://b:61616");
+                .containsOnly("store@tcp://a:61616,tcp://b:61616");
+        assertThat(checked.view().version().mode()).isEqualTo("Shared-store pair");
         assertThat(checked.view().nodes().get(1).message()).contains("standby");
         assertThat(checked.view().clusterId()).isEqualTo("tcp://a:61616,tcp://b:61616");
         assertThat(checked.nodes())
                 .extracting(ClusterRegistrar.DiscoveredNode::nativeId)
-                .containsOnly("shared-store@tcp://a:61616,tcp://b:61616");
+                .containsOnly("store@tcp://a:61616,tcp://b:61616");
         assertThat(checked.nodes().getFirst().endpoints())
                 .extracting(e -> e.plane() + ":" + e.protocol())
                 .containsExactly("MANAGEMENT:" + ActiveMqOptions.JOLOKIA, "DATA:" + ActiveMqOptions.OPENWIRE);
@@ -152,9 +172,86 @@ class ActiveMqRegistrarTest {
 
         assertThat(checked.passed()).isFalse();
         assertThat(checked.view().failure().cause()).isEqualTo(ClusterRegistrar.TWO_SERVING);
-        assertThat(checked.view().failure().message()).contains("a and b");
+        assertThat(checked.view().failure().message())
+                .isEqualTo(
+                        "Nodes a and b both serve, but they share one store, in which only one node holds the lock.");
+        assertThat(checked.view().failure().next()).contains("give each its own store");
         assertThat(checked.nodes()).isEmpty();
         assertThat(checked.view().nodes()).hasSize(2);
+    }
+
+    @Test
+    void aNetworkOfBrokersWithTheirOwnStoresPassesWithEveryBrokerServing() {
+        answer(Map.of("a", described("a", Serving.ACTIVE), "b", described("b", Serving.ACTIVE)));
+
+        Checked checked = registrar.check(connection(node("a", 61616), node("b", 61616)));
+
+        assertThat(checked.passed()).isTrue();
+        assertThat(checked.view().failure()).isNull();
+        assertThat(checked.view().version().mode()).isEqualTo("Network of 2 brokers");
+        assertThat(checked.nodes())
+                .extracting(ClusterRegistrar.DiscoveredNode::nativeId)
+                .containsExactly("node@tcp://a:61616", "node@tcp://b:61616");
+        assertThat(checked.nodes())
+                .extracting(ClusterRegistrar.DiscoveredNode::pair)
+                .containsOnlyNulls();
+    }
+
+    @Test
+    void aNetworkWithAPairPassesWithOneServingNodePerStore() {
+        answer(Map.of(
+                "a1", described("a1", Serving.ACTIVE),
+                "a2", described("a2", Serving.STANDBY),
+                "b", described("b", Serving.ACTIVE)));
+
+        Checked checked = registrar.check(connection(node("a1", 61616, "x"), node("a2", 61616, "x"), node("b", 61616)));
+
+        assertThat(checked.passed()).isTrue();
+        assertThat(checked.view().version().mode()).isEqualTo("Network of 2 brokers, one with a shared-store standby");
+        assertThat(checked.nodes())
+                .extracting(ClusterRegistrar.DiscoveredNode::nativeId)
+                .containsExactly(
+                        "store@tcp://a1:61616,tcp://a2:61616",
+                        "store@tcp://a1:61616,tcp://a2:61616",
+                        "node@tcp://b:61616");
+    }
+
+    @Test
+    void twoServingNodesInOneStoreOfANetworkFailOnlyThatStore() {
+        answer(Map.of(
+                "a1", described("a1", Serving.ACTIVE),
+                "a2", described("a2", Serving.ACTIVE),
+                "b", described("b", Serving.ACTIVE)));
+
+        Checked checked = registrar.check(connection(node("a1", 61616, "x"), node("a2", 61616, "x"), node("b", 61616)));
+
+        assertThat(checked.passed()).isFalse();
+        assertThat(checked.view().failure().message()).startsWith("Nodes a1 and a2 both serve");
+    }
+
+    @Test
+    void aStoreGroupHeldByOneNodeOrMalformedIsRefused() {
+        assertThatThrownBy(() -> registrar.check(connection(node("a", 61616, "x"), node("b", 61616))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("nodes[0].storeGroup: No other node shares this store. Choose a node to share with, or"
+                        + " give this node its own store.");
+        assertThatThrownBy(() -> registrar.check(connection(node("a", 61616, "x y"), node("b", 61616, "x y"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("nodes[0].storeGroup: Use letters, digits, '.', '-' or '_'.");
+    }
+
+    @Test
+    void aClusterRegisteredBeforeStoresWereNamedStaysOneSharedStoreGroup() {
+        when(connections.findById(CLUSTER)).thenReturn(Optional.of(new ActiveMqConnectionEntity(CLUSTER, 10)));
+        when(settings.coreSettings(CLUSTER))
+                .thenReturn(new CoreConnectionSettings(CLUSTER, "admin", "stored", null, true));
+        String legacy = "shared-store@tcp://a:61616,tcp://b:61616";
+        when(directory.nodes())
+                .thenReturn(List.of(known("a", legacy), known("b", legacy), known("c", "node@tcp://c:61616")));
+
+        assertThat(registrar.detail(CLUSTER).nodes())
+                .extracting(n -> n.name() + ":" + n.storeGroup())
+                .containsExactly("a:a", "b:a", "c:null");
     }
 
     @Test
@@ -207,7 +304,7 @@ class ActiveMqRegistrarTest {
     @Test
     void aNodeWithoutAJolokiaUrlIsRefusedBeforeAnythingIsAsked() {
         ActiveMqConnection connection = new ActiveMqConnection(
-                ActiveMqModule.SYSTEM, List.of(new ActiveMqNode("a", "tcp://a:61616", " ")), LOGIN, null, null);
+                ActiveMqModule.SYSTEM, List.of(new ActiveMqNode("a", "tcp://a:61616", " ", null)), LOGIN, null, null);
 
         assertThatThrownBy(() -> registrar.check(connection))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -237,7 +334,8 @@ class ActiveMqRegistrarTest {
                         "a",
                         List.of(
                                 new Endpoint(Plane.MANAGEMENT, ActiveMqOptions.JOLOKIA, "http://a:8161/api/jolokia"),
-                                new Endpoint(Plane.DATA, ActiveMqOptions.OPENWIRE, "tcp://a:61616")))));
+                                new Endpoint(Plane.DATA, ActiveMqOptions.OPENWIRE, "tcp://a:61616")),
+                        null)));
 
         ActiveMqConnectionUpdate keep = new ActiveMqConnectionUpdate(ActiveMqModule.SYSTEM, null, null, null, 30);
         ClusterRegistrar.Resolved kept = registrar.edited(CLUSTER, keep);

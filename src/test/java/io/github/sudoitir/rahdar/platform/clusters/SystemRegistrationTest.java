@@ -213,9 +213,9 @@ class SystemRegistrationTest {
                 new ActiveMqConnection(
                         "activemq",
                         List.of(
-                                new ActiveMqNode("a", "tcp://10.0.0.1:61616", "http://10.0.0.1:8161/api/jolokia"),
+                                new ActiveMqNode("a", "tcp://10.0.0.1:61616", "http://10.0.0.1:8161/api/jolokia", null),
                                 new ActiveMqNode(
-                                        "b", "tcp://10.0.0.2:61616", "http://169.254.169.254:8161/api/jolokia")),
+                                        "b", "tcp://10.0.0.2:61616", "http://169.254.169.254:8161/api/jolokia", null)),
                         new ActiveMqCredentials("admin", "pw"),
                         null,
                         null));

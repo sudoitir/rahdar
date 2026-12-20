@@ -396,7 +396,14 @@ public final class ClusterRequests {
             String openwireUrl,
 
             @NotBlank @Schema(description = "http(s)://host:port/api/jolokia; every node is asked who is live.")
-            String jolokiaUrl) {}
+            String jolokiaUrl,
+
+            @Schema(
+                    nullable = true,
+                    description = "Nodes with the same non-blank value share one message store (a shared-store"
+                            + " pair); absent, null or blank means the node has its own store. 1 to 64"
+                            + " characters of letters, digits, '.', '-' or '_'.")
+            String storeGroup) {}
 
     /** Limits and checks the ActiveMQ Classic connection shares with the module that reaches the cluster. */
     static final class ActiveMqLimits {

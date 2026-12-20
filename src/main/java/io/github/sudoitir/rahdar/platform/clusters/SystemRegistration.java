@@ -279,10 +279,20 @@ class SystemRegistration {
     /** The nodes the check reached are added or refreshed; one it did not reach stays, as it may only be down. */
     private void mergeNodes(UUID clusterId, List<DiscoveredNode> reached) {
         Map<String, BrokerNodeEntity> stored = new HashMap<>();
-        nodes.findByClusterIdOrderByNameAsc(clusterId).forEach(n -> stored.put(n.getNativeNodeId(), n));
+        Map<String, BrokerNodeEntity> byName = new HashMap<>();
+        nodes.findByClusterIdOrderByNameAsc(clusterId).forEach(n -> {
+            stored.put(n.getNativeNodeId(), n);
+            byName.put(n.getName(), n);
+        });
         for (DiscoveredNode node : reached) {
             BrokerNodeEntity existing = stored.get(node.nativeId());
             if (existing == null) {
+                // A node whose id changed (an edit moved it between message stores) is the same node by name.
+                BrokerNodeEntity renamed = byName.get(node.name());
+                if (renamed != null) {
+                    renamed.mergeReported(node.name(), node.nativeId(), node.endpoints());
+                    continue;
+                }
                 nodes.save(BrokerNodeEntity.reported(clusterId, node.name(), node.nativeId(), node.endpoints()));
             } else {
                 existing.mergeReported(node.name(), node.endpoints());

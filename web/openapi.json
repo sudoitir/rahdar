@@ -44473,6 +44473,10 @@
             "type" : "string",
             "description" : "http(s)://host:port/api/jolokia; every node is asked who is live.",
             "minLength" : 1
+          },
+          "storeGroup" : {
+            "type" : [ "string", "null" ],
+            "description" : "Nodes with the same non-blank value share one message store (a shared-store pair); absent, null or blank means the node has its own store. 1 to 64 characters of letters, digits, '.', '-' or '_'."
           }
         },
         "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
@@ -45197,6 +45201,10 @@
           },
           "jolokiaUrl" : {
             "type" : "string"
+          },
+          "storeGroup" : {
+            "type" : [ "string", "null" ],
+            "description" : "For a node that shares its message store with others, the name of the first node of that group; null for a node with its own store."
           }
         },
         "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
@@ -54540,7 +54548,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "replication", "co-replication", "partition", "federation", "shovel" ]
+            "enum" : [ "replication", "co-replication", "partition", "federation", "shovel", "network" ]
           },
           "tone" : {
             "type" : "string",

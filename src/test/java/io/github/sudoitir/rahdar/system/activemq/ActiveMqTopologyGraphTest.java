@@ -21,6 +21,9 @@ import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
 import io.github.sudoitir.openbroker.model.Nodes;
+import io.github.sudoitir.openbroker.model.ResourcePage;
+import io.github.sudoitir.openbroker.model.ResourceQuery;
+import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -65,7 +68,27 @@ class ActiveMqTopologyGraphTest {
                 List.of(),
                 attributes,
                 Optional.empty());
-        return new Seen(name, UUID.nameUUIDFromBytes(name.getBytes()), "tcp://" + name + ":61616", description, null);
+        return new Seen(
+                name, UUID.nameUUIDFromBytes(name.getBytes()), "tcp://" + name + ":61616", description, null, STORE);
+    }
+
+    private static final String STORE = "store@tcp://a:61616,tcp://b:61616";
+
+    /** A broker of a network: its own store, and the broker name it answers to. */
+    private static Seen broker(String name, Serving serving) {
+        Seen shared = node(name, serving);
+        NodeDescription d = shared.description();
+        NodeDescription named = new NodeDescription(
+                d.node(),
+                name,
+                d.membership(),
+                d.functions(),
+                d.endpoints(),
+                d.version(),
+                d.conditions(),
+                d.attributes(),
+                d.serverTime());
+        return new Seen(name, shared.id(), shared.address(), named, null, null);
     }
 
     private static Seen silent(String name) {
@@ -74,7 +97,8 @@ class ActiveMqTopologyGraphTest {
                 UUID.nameUUIDFromBytes(name.getBytes()),
                 "tcp://" + name + ":61616",
                 null,
-                "the broker could not be reached");
+                "the broker could not be reached",
+                STORE);
     }
 
     private static TopologyNode named(TopologyGraphView view, String name) {
@@ -86,8 +110,8 @@ class ActiveMqTopologyGraphTest {
 
     @Test
     void aHealthyPairIsOneGroupWithOneServingAndOneStandby() {
-        TopologyGraphView view =
-                ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE), node("b", Serving.STANDBY)), AT);
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(node("a", Serving.ACTIVE), node("b", Serving.STANDBY)), List.of(), AT);
 
         assertThat(view.system()).isEqualTo("activemq");
         assertThat(view.groups()).singleElement().satisfies(group -> {
@@ -104,8 +128,8 @@ class ActiveMqTopologyGraphTest {
 
     @Test
     void theServingNodeShowsItsStoreAndMemoryLoad() {
-        TopologyGraphView view =
-                ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE), node("b", Serving.STANDBY)), AT);
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(node("a", Serving.ACTIVE), node("b", Serving.STANDBY)), List.of(), AT);
 
         List<TopologyMeasure> serving = named(view, "a").measures();
         TopologyMeasure store = serving.stream()
@@ -132,20 +156,21 @@ class ActiveMqTopologyGraphTest {
 
     @Test
     void twoServingNodesAreADangerousSplitPair() {
-        TopologyGraphView view =
-                ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE), node("b", Serving.ACTIVE)), AT);
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(node("a", Serving.ACTIVE), node("b", Serving.ACTIVE)), List.of(), AT);
 
         assertThat(view.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
         assertThat(view.groups().getFirst().words()).isEqualTo("Two nodes serve one store");
         assertThat(named(view, "a").mark()).isEqualTo(TopologyMark.SPLIT);
         assertThat(named(view, "b").mark()).isEqualTo(TopologyMark.SPLIT);
         assertThat(view.strip().tone()).isEqualTo(TopologyTone.DANGER);
-        assertThat(view.attention()).extracting(a -> a.id()).contains(ActiveMqTopologyGraph.PAIR_GROUP);
+        assertThat(view.attention()).extracting(a -> a.id()).contains("store:a");
     }
 
     @Test
     void aStandbyThatIsDownIsAWarningAndTheViewIsIncomplete() {
-        TopologyGraphView view = ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE), silent("b")), AT);
+        TopologyGraphView view =
+                ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE), silent("b")), List.of(), AT);
 
         assertThat(named(view, "b").mark()).isEqualTo(TopologyMark.DOWN);
         assertThat(named(view, "b").tone()).isEqualTo(TopologyTone.WARN);
@@ -157,7 +182,8 @@ class ActiveMqTopologyGraphTest {
 
     @Test
     void aPairWhereNothingServesIsDanger() {
-        TopologyGraphView view = ActiveMqTopologyGraph.build(List.of(node("a", Serving.STANDBY), silent("b")), AT);
+        TopologyGraphView view =
+                ActiveMqTopologyGraph.build(List.of(node("a", Serving.STANDBY), silent("b")), List.of(), AT);
 
         assertThat(view.groups().getFirst().tone()).isEqualTo(TopologyTone.DANGER);
         assertThat(named(view, "b").tone()).isEqualTo(TopologyTone.DANGER);
@@ -165,7 +191,7 @@ class ActiveMqTopologyGraphTest {
 
     @Test
     void aSingleBrokerIsNotCalledAPair() {
-        TopologyGraphView view = ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE)), AT);
+        TopologyGraphView view = ActiveMqTopologyGraph.build(List.of(node("a", Serving.ACTIVE)), List.of(), AT);
 
         assertThat(view.groups().getFirst().label()).isEqualTo("Broker");
     }
@@ -176,6 +202,7 @@ class ActiveMqTopologyGraphTest {
     private final ClusterDirectory clusters = Mockito.mock(ClusterDirectory.class);
     private final ClusterConnection connection = Mockito.mock(ClusterConnection.class);
     private final Nodes nodes = Mockito.mock(Nodes.class);
+    private final Resources resources = Mockito.mock(Resources.class);
     private final ActiveMqTopologyGraph graph = new ActiveMqTopologyGraph(gateway, clusters);
 
     private ClusterNode stored(String name, List<Endpoint> endpoints) {
@@ -193,6 +220,9 @@ class ActiveMqTopologyGraphTest {
     private void wire(ClusterNode... declared) {
         Mockito.when(gateway.cluster(CLUSTER)).thenReturn(connection);
         Mockito.when(connection.nodes()).thenReturn(nodes);
+        Mockito.when(connection.resources()).thenReturn(resources);
+        Mockito.when(resources.read(Mockito.any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(new ResourcePage(List.of(), Optional.empty()), List.of()));
         Mockito.when(clusters.nodes(CLUSTER)).thenReturn(List.of(declared));
     }
 
@@ -264,7 +294,7 @@ class ActiveMqTopologyGraphTest {
     void aNodeWhoseServingStateIsUnknownIsDrawnAsUnknownNotAsServing() {
         Seen unknown = node("a", Serving.UNKNOWN);
 
-        TopologyGraphView view = ActiveMqTopologyGraph.build(List.of(unknown), AT);
+        TopologyGraphView view = ActiveMqTopologyGraph.build(List.of(unknown), List.of(), AT);
 
         TopologyNode only = named(view, "a");
         assertThat(only.state()).isEqualTo("State unknown");
@@ -285,5 +315,70 @@ class ActiveMqTopologyGraphTest {
         assertThat(store.label()).isEqualTo("Store used");
         assertThat(store.value()).isNull();
         assertThat(store.limit()).isNull();
+    }
+
+    @Test
+    void aNetworkOfTwoBrokersIsOneGroupEachJoinedByTheirBridge() {
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(broker("a", Serving.ACTIVE), broker("b", Serving.ACTIVE)),
+                List.of(new ActiveMqTopologyGraph.Bridge("a", "b", "nc", true)),
+                AT);
+
+        assertThat(view.groups()).extracting(g -> g.id()).containsExactly("store:a", "store:b");
+        assertThat(view.groups()).allSatisfy(g -> {
+            assertThat(g.label()).isEqualTo("Broker");
+            assertThat(g.tone()).isEqualTo(TopologyTone.OK);
+        });
+        assertThat(named(view, "a").mark()).isEqualTo(TopologyMark.LIVE);
+        assertThat(named(view, "b").mark()).isEqualTo(TopologyMark.LIVE);
+        assertThat(view.edges()).singleElement().satisfies(edge -> {
+            assertThat(edge.kind()).isEqualTo(TopologyGraphView.TopologyEdgeKind.NETWORK);
+            assertThat(edge.from()).isEqualTo("activemq:node:a");
+            assertThat(edge.to()).isEqualTo("activemq:node:b");
+            assertThat(edge.directed()).isFalse();
+            assertThat(edge.words()).isEqualTo("Network connector nc, duplex");
+        });
+        assertThat(view.strip().items()).anySatisfy(item -> {
+            assertThat(item.label()).isEqualTo("Network links");
+            assertThat(item.value()).isEqualTo(1.0);
+        });
+        assertThat(view.strip().tone()).isEqualTo(TopologyTone.OK);
+    }
+
+    @Test
+    void aNetworkWithNoBridgeWarnsThatNothingFlowsBetweenTheBrokers() {
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(broker("a", Serving.ACTIVE), broker("b", Serving.ACTIVE)), List.of(), AT);
+
+        assertThat(view.edges()).isEmpty();
+        assertThat(view.strip().items()).anySatisfy(item -> {
+            assertThat(item.label()).isEqualTo("Network links");
+            assertThat(item.tone()).isEqualTo(TopologyTone.WARN);
+        });
+    }
+
+    @Test
+    void aBridgeToABrokerThatIsNotANodeDrawsNoEdgeAndSaysSo() {
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(broker("a", Serving.ACTIVE), broker("b", Serving.ACTIVE)),
+                List.of(new ActiveMqTopologyGraph.Bridge("a", "elsewhere", "nc", false)),
+                AT);
+
+        assertThat(view.edges()).isEmpty();
+        assertThat(named(view, "a").facts())
+                .anySatisfy(fact -> assertThat(fact.label()).isEqualTo("Network link to elsewhere"));
+    }
+
+    @Test
+    void aServingNodeInEachStoreOfANetworkWithAPairIsNotASplit() {
+        TopologyGraphView view = ActiveMqTopologyGraph.build(
+                List.of(node("a1", Serving.ACTIVE), node("a2", Serving.STANDBY), broker("b", Serving.ACTIVE)),
+                List.of(),
+                AT);
+
+        assertThat(view.groups()).extracting(g -> g.label()).containsExactly("Shared-store pair", "Broker");
+        assertThat(view.groups()).allSatisfy(g -> assertThat(g.tone()).isEqualTo(TopologyTone.OK));
+        assertThat(named(view, "a1").mark()).isEqualTo(TopologyMark.LIVE);
+        assertThat(named(view, "b").mark()).isEqualTo(TopologyMark.LIVE);
     }
 }
