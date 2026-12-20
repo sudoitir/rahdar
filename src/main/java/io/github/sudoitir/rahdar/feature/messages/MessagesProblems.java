@@ -24,6 +24,12 @@ public final class MessagesProblems {
             "The filter reads a field the content policy masks, and the caller has no clear access to it. Remove the field from the filter or ask for clear access.",
             FORBIDDEN);
 
+    public static final ProblemType RETRY_NOT_DEAD_LETTER = ProblemType.define(
+            "retry-not-dead-letter",
+            "Retry needs a dead-letter queue",
+            "Retry sends dead letters back where they came from, so it applies only to a dead-letter queue. Use Move to send messages from another queue.",
+            CONFLICT);
+
     public static final ProblemType INVALID_RECORD = ProblemType.define(
             "invalid-record",
             "That record does not fit",

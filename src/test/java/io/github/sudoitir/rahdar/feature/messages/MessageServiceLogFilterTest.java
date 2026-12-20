@@ -107,7 +107,8 @@ class MessageServiceLogFilterTest {
                 new WholeClusterPurge(mock(WholeClusterOperations.class)),
                 scan,
                 properties,
-                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class),
+                mock(io.github.sudoitir.rahdar.feature.messages.DeadLetterQueues.class));
     }
 
     private static LogPage page(int partition, Position at, int size) {

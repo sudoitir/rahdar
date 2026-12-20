@@ -919,6 +919,12 @@
     "statuses" : [ 403 ],
     "title" : "Access denied"
   }, {
+    "description" : "Retry sends dead letters back where they came from, so it applies only to a dead-letter queue. Use Move to send messages from another queue.",
+    "module" : "feature.messages",
+    "slug" : "retry-not-dead-letter",
+    "statuses" : [ 409 ],
+    "title" : "Retry needs a dead-letter queue"
+  }, {
     "description" : "The role is still granted to a user or used by a team member or share, so the change is refused. Remove those uses first.",
     "module" : "kernel.security",
     "slug" : "role-in-use",

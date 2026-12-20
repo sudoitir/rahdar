@@ -14,6 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.NodeId;
@@ -137,6 +138,7 @@ class MessageServiceTest {
     private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final WholeClusterOperations wholeCluster = mock(WholeClusterOperations.class);
     private final LogBounds logBounds = mock(LogBounds.class);
+    private final DeadLetterQueues deadLetterQueues = mock(DeadLetterQueues.class);
     private final AuditEvent event = mock(AuditEvent.class);
     private final ClusterNode nodeA = node(NODE_A, "node-a", "http://a/jolokia", "tcp://a", true);
     private final ClusterNode nodeB = node(NODE_B, "node-b", "http://b/jolokia", "tcp://b", true);
@@ -165,7 +167,8 @@ class MessageServiceTest {
                 new WholeClusterPurge(wholeCluster),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
-                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class),
+                deadLetterQueues);
         when(locator.locate(CLUSTER, "target"))
                 .thenReturn(List.of(new QueueLocation(NODE_A, "target", "target", "ANYCAST", 1L)));
         when(locator.locate(CLUSTER, "t")).thenReturn(List.of(new QueueLocation(NODE_A, "t", "t", "ANYCAST", 1L)));
@@ -1901,5 +1904,28 @@ class MessageServiceTest {
 
     private static MessageFilter fromOrigin(String address) {
         return MessageFilter.portable("header.origin = '" + address + "'");
+    }
+
+    @Test
+    void aRetryOfAQueueThatIsNotADeadLetterQueueIsRefusedBeforeAnyBrokerCallOrAudit() {
+        when(deadLetterQueues.knownNotDeadLetter(CLUSTER, "orders", "orders.addr"))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.execute(
+                        CLUSTER,
+                        "orders",
+                        null,
+                        MessageAction.RETRY,
+                        MessageRequestFixtures.of(null, null, null),
+                        false,
+                        false))
+                .isInstanceOfSatisfying(ConflictException.class, e -> {
+                    assertThat(e.type()).isEqualTo(MessagesProblems.RETRY_NOT_DEAD_LETTER);
+                    assertThat(e.getMessage())
+                            .isEqualTo(
+                                    "Retry sends dead letters back where they came from, and orders is not a dead-letter queue.");
+                });
+
+        verifyNoInteractions(audit, gate);
     }
 }

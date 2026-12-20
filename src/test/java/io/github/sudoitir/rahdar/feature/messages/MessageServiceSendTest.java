@@ -59,7 +59,8 @@ class MessageServiceSendTest {
                 new WholeClusterPurge(mock(WholeClusterOperations.class)),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, Duration.ofSeconds(1)),
-                kinds);
+                kinds,
+                mock(DeadLetterQueues.class));
         ResourceId topic = ResourceId.of("kafka.topic", "orders");
 
         assertThatThrownBy(() -> service.sendById(

@@ -82,7 +82,8 @@ class MessageServiceLogAccessTest {
                 new WholeClusterPurge(mock(WholeClusterOperations.class)),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, Duration.ofSeconds(1)),
-                mock(ClusterKinds.class));
+                mock(ClusterKinds.class),
+                mock(DeadLetterQueues.class));
     }
 
     private static void forbiddenOnDestinationRead(Throwable e) {

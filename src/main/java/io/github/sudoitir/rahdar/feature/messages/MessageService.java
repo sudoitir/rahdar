@@ -152,6 +152,7 @@ public class MessageService {
     private final LogFilterScan logFilter;
     private final MessageProperties properties;
     private final ClusterKinds kinds;
+    private final DeadLetterQueues deadLetterQueues;
 
     /** Resolved (node, address, routingType) for a queue name on a cluster. */
     record ResolvedQueue(ClusterNode node, String address, String routingType) {}
@@ -1244,6 +1245,9 @@ public class MessageService {
         // broker call.
         requireOffered(clusterId, action);
         requireAllowed(clusterId, queueName, action, req);
+        if (action == MessageAction.RETRY) {
+            requireDeadLetterQueue(clusterId, queueName);
+        }
         if (dryRun) {
             return run(clusterId, queueName, nodeId, action, req, true, override);
         }
@@ -1253,6 +1257,21 @@ public class MessageService {
             case DELETE -> delete(new MessageDeleteParams(clusterId, queueName, nodeId, req, override));
             case EXPIRE -> expire(new MessageExpireParams(clusterId, queueName, nodeId, req, override));
         };
+    }
+
+    /** Refuses a retry of a queue the cluster is known not to keep dead letters in, before any broker call. */
+    private void requireDeadLetterQueue(UUID clusterId, String queueName) {
+        List<QueueLocation> locations = queueLocator.locate(clusterId, queueName);
+        if (locations.isEmpty()) {
+            return;
+        }
+        if (deadLetterQueues.knownNotDeadLetter(
+                clusterId, queueName, locations.get(0).address())) {
+            throw new ConflictException(
+                    MessagesProblems.RETRY_NOT_DEAD_LETTER,
+                    "Retry sends dead letters back where they came from, and %s is not a dead-letter queue."
+                            .formatted(queueName));
+        }
     }
 
     @Gated("message.move")

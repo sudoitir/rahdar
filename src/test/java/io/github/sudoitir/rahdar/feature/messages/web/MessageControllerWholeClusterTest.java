@@ -87,7 +87,8 @@ class MessageControllerWholeClusterTest {
                 mock(WholeClusterPurge.class),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
-                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class),
+                mock(io.github.sudoitir.rahdar.feature.messages.DeadLetterQueues.class));
         when(kinds.readAsOne(CLUSTER)).thenReturn(true);
         mvc = standaloneSetup(new MessageController(service, targets, kinds))
                 .setControllerAdvice(new ApiExceptionHandler(), new MessageProblemAdvice())
