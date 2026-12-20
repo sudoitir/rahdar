@@ -72,8 +72,17 @@
   color: var(--as-text-dimmed);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* The action, in words, at the row's end: the whole row is the button, and this says what it does. */
+.use {
+  margin-inline-start: auto;
+  color: var(--as-link);
+  font-size: var(--mantine-font-size-xs);
 }
 
 .meta {

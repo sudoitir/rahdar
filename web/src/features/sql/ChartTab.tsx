@@ -39,12 +39,15 @@ export function ChartTab({
 }>) {
   const rows = useMemo<Group[]>(
     () =>
-      (groups?.groups ?? []).map((g, i) => ({
-        key: `${i}:${labelOf(g.key)}`,
-        label: labelOf(g.key),
-        parts: g.key,
-        count: g.count,
-      })),
+      (groups?.groups ?? [])
+        .map((g, i) => ({
+          key: `${i}:${labelOf(g.key)}`,
+          label: labelOf(g.key),
+          parts: g.key,
+          count: g.count,
+        }))
+        // The bars and the table list the groups the same way: the biggest first.
+        .sort((a, b) => b.count - a.count),
     [groups],
   );
   const atLeast = partial || Boolean(groups?.capped);
@@ -102,6 +105,8 @@ export function ChartTab({
           gridAxis="x"
           gridProps={{ stroke: 'var(--as-chart-grid)' }}
           yAxisProps={{ width: 140, interval: 0 }}
+          // A tick is a position on the axis, not a floor: the "at least" is in the title and the values.
+          xAxisProps={{ tickFormatter: (v: number) => number.format(v) }}
           valueFormatter={(v) => (atLeast ? `≥ ${number.format(v)}` : number.format(v))}
           xAxisLabel={atLeast ? 'Count (at least)' : 'Count'}
           barProps={{ isAnimationActive: false }}

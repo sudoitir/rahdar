@@ -469,8 +469,16 @@ function ExamplesTab({
         <ul className={classes.list}>
           {shown.map((example) => (
             <li key={example.title} className={classes.row}>
-              <button type="button" className={classes.load} onClick={() => onLoad(example.query)}>
-                <span className={classes.title}>{example.title}</span>
+              <button
+                type="button"
+                className={classes.load}
+                title={example.query}
+                onClick={() => onLoad(example.query)}
+              >
+                <span className={classes.title}>
+                  {example.title}
+                  <span className={classes.use}>Use</span>
+                </span>
                 <span className={classes.query}>{firstLine(example.query)}</span>
               </button>
             </li>
@@ -487,7 +495,7 @@ function ExamplesTab({
           empty={NOTHING}
           data={columns}
           rowKey={(c) => c.name}
-          height={{ maxRows: 8 }}
+          height={{ maxRows: Math.max(columns.length, 1) }}
         />
       </Section>
       <Section title="Wildcards" headingLevel={3}>
@@ -510,7 +518,7 @@ function ExamplesTab({
           empty={NOTHING}
           data={functions}
           rowKey={(f) => f.name}
-          height={{ maxRows: 8 }}
+          height={{ maxRows: Math.max(functions.length, 1) }}
         />
       </Section>
     </>

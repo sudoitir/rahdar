@@ -206,7 +206,11 @@ function ClustersPopover({
             ) : null}
             <ul className={classes.list}>
               <li className={classes.row}>
-                <Checkbox label="All clusters" checked={plan.scope.kind === 'ALL'} onChange={() => write(null)} />
+                <Checkbox
+                  label={unreadable.size > 0 ? 'All readable clusters' : 'All clusters'}
+                  checked={plan.scope.kind === 'ALL'}
+                  onChange={() => write(null)}
+                />
               </li>
               {groups.map(([environment, members]) => (
                 <li key={environment} aria-label={environment}>
@@ -220,10 +224,15 @@ function ClustersPopover({
                             label={c.name}
                             checked={checked.has(c.id)}
                             disabled={blocked}
+                            aria-describedby={blocked ? `scope-reason-${c.id}` : undefined}
                             onChange={(e) => toggle(c, e.currentTarget.checked)}
                           />
                           <span className={classes.system}>{SYSTEM_WORD[c.system]}</span>
-                          {blocked ? <span className={classes.reason}>Needs message:read on {c.name}</span> : null}
+                          {blocked ? (
+                            <span id={`scope-reason-${c.id}`} className={classes.reason}>
+                              Needs message:read on {c.name}
+                            </span>
+                          ) : null}
                         </li>
                       );
                     })}
@@ -378,7 +387,7 @@ function TimePopover({
             </Text>
           ) : null}
           {between ? null : (
-            <Text size="xs" c="dimmed">
+            <Text size="sm" c="dimmed">
               {from || to
                 ? 'Enter both a start and an end to search between.'
                 : 'Enter a start and an end to search between.'}
@@ -395,6 +404,7 @@ function TimePopover({
           <SegmentedControl
             size="xs"
             fullWidth
+            className={classes.zone}
             aria-label="Time zone"
             value={zone}
             onChange={(v) => onZone(v === 'local' ? 'local' : 'utc')}

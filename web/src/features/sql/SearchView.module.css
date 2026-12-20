@@ -44,8 +44,11 @@
   color: var(--as-text-dimmed);
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Two lines before it is cut, so a normal query shows whole; the full text is in the element for assistive technology. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .idle {

@@ -98,7 +98,7 @@ describe('SearchView: the page', () => {
   it('says what is needed when no cluster can be read, and offers no editor', async () => {
     denied = ['c-eu', 'c-us'];
     renderWithProviders(<SearchView />);
-    expect(await screen.findByText('Searching needs message:read on a cluster')).toBeInTheDocument();
+    expect(await screen.findByText('You cannot read messages on any cluster')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Administration → Teams' })).toHaveAttribute('href', '/admin?tab=teams');
     // Nothing to search: no editor, no scope, no Examples to press.
     expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();

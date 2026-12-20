@@ -80,7 +80,7 @@
   padding-inline-start: calc(var(--mantine-spacing-md) + var(--mantine-spacing-sm));
   padding-block-end: var(--mantine-spacing-xs);
   color: var(--as-text-dimmed);
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .footer {
@@ -169,4 +169,11 @@
   align-items: center;
   gap: inherit;
   opacity: 0.55;
+}
+
+/* The chosen zone is told from the other by the accent edge and the selected fill, not by a shade of white. */
+.zone :global(.mantine-SegmentedControl-indicator) {
+  border: var(--as-border-w) solid var(--as-accent);
+  background: var(--as-selected);
+  box-shadow: none;
 }

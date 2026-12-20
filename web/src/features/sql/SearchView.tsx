@@ -117,12 +117,18 @@ export function SearchView() {
     body = (
       <EmptyState
         kind="empty"
-        title="Searching needs message:read on a cluster"
+        title="You cannot read messages on any cluster"
         description={
           <>
-            Your account holds it on none of the {clusters.data.length}{' '}
-            {clusters.data.length === 1 ? 'cluster' : 'clusters'} here. An administrator gives it in{' '}
-            <a href="/admin?tab=teams" className={linkClasses.link} onClick={(e) => followInApp(e, '/admin?tab=teams')}>
+            Searching needs the permission to read messages on at least one cluster, and your account has it on none of
+            the {clusters.data.length} {clusters.data.length === 1 ? 'cluster' : 'clusters'} here. An administrator
+            grants it in{' '}
+            <a
+              href="/admin?tab=teams"
+              className={linkClasses.link}
+              style={{ whiteSpace: 'nowrap' }}
+              onClick={(e) => followInApp(e, '/admin?tab=teams')}
+            >
               Administration → Teams
             </a>
             .
@@ -524,7 +530,9 @@ function Workspace({
               Review it, then press Run.
               {plan?.time.kind === 'RELATIVE' ? ' The time window is relative to now.' : ''}
               {plan && plan.scope.hiddenNamed + plan.scope.notReadable.length > 0
-                ? ` ${plan.scope.hiddenNamed + plan.scope.notReadable.length} of ${plan.scope.searched.length + plan.scope.notReadable.length + plan.scope.hiddenNamed} clusters in this query cannot be read by you.`
+                ? plan.scope.hiddenNamed + plan.scope.notReadable.length === 1
+                  ? ' A cluster in this link is unavailable to you.'
+                  : ` ${plan.scope.hiddenNamed + plan.scope.notReadable.length} clusters in this link are unavailable to you.`
                 : ''}
             </Notice>
           ) : null}

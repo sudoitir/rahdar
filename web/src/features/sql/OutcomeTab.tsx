@@ -3,14 +3,12 @@ import { Button, Group, Text } from '@mantine/core';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { OutcomeSummary, type OutcomeRow } from '../../ui/NodeOutcomeSummary.tsx';
-import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { SearchClusterEvent, SearchClusterRef, SearchRow, SearchTailEvent } from './api.ts';
 import { stateWords } from './ClusterStrip.tsx';
 import { noticeLine } from './notices.ts';
 import { SYSTEM_WORD } from './scopeLabels.ts';
-import classes from './OutcomeTab.module.css';
 
 const number = new Intl.NumberFormat('en-US');
 
@@ -25,7 +23,7 @@ interface Row {
 
 /** The state's words as the State column shows them, so the column is measured at the width it will draw. */
 function stateLabel(c: SearchClusterEvent): string {
-  return c.state === 'COMPLETE' && toneOf(c) === 'warning' ? 'Complete, window limited' : stateWords(c);
+  return c.state === 'COMPLETE' && toneOf(c) === 'warning' ? 'Window limited' : stateWords(c);
 }
 
 /** What to do about a cluster that was not searched, in words: the fix, not the cause. */
@@ -169,16 +167,16 @@ export function OutcomeTab({
           if (!r.event) return null;
           const open = openId === r.key;
           return (
-            <button
-              type="button"
-              className={`${linkClasses.link} ${classes.toggle}`}
+            <Button
+              size="compact-xs"
+              variant={open ? 'light' : 'default'}
               aria-expanded={open}
               aria-controls={panelId}
               aria-label={`Nodes of ${r.name}`}
               onClick={() => setOpenId(open ? null : r.key)}
             >
               {open ? 'Hide nodes' : 'Nodes'}
-            </button>
+            </Button>
           );
         },
         kind: 'text',

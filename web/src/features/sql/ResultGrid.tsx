@@ -79,7 +79,8 @@ export function ResultGrid({
       <DataTable
         label="Messages found"
         storageKey="sql.search"
-        height="fill"
+        // A few rows take their own height; a long result fills the zone and scrolls.
+        height={ordered.length <= 10 ? { maxRows: 10 } : 'fill'}
         loading={loading}
         columns={columns}
         data={ordered}

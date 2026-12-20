@@ -1,8 +1,0 @@
-/* A toggle that reads as a link, so the one filled control of the table is not a button that looks selected. */
-.toggle {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
