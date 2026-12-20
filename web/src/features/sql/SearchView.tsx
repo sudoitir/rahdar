@@ -65,7 +65,8 @@ const EXPORT: ActionVerb = { verb: 'Export', past: 'Exported', progressive: 'Exp
 const UNREAD = new Set(['FAILED', 'NOT_SEARCHED', 'NOT_SUPPORTED']);
 
 /** A cluster the search could not look at, as opposed to one whose FROM matched nothing, which the empty state names. */
-const unread = (c: { state: string; reason: string | null }) => UNREAD.has(c.state) && c.reason !== 'UNMATCHED' && c.reason !== 'NO_COLUMN';
+const unread = (c: { state: string; reason: string | null }) =>
+  UNREAD.has(c.state) && c.reason !== 'UNMATCHED' && c.reason !== 'NO_COLUMN';
 
 const MESSAGE_READ = 'message:read';
 
