@@ -216,8 +216,31 @@ describe('SearchView: the page', () => {
     );
     emit('done', done({ status: 'PARTIAL' }));
     expect(await screen.findByText('No cluster could be searched')).toBeInTheDocument();
-    expect(screen.getByText(/prod-us, prod-eu|prod-eu, prod-us/)).toBeInTheDocument();
+    expect(screen.getByText(/prod-us: Connection refused\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See Outcome' })).toBeInTheDocument();
+  });
+
+  it('gives the causes from the plan when no cluster event arrived', async () => {
+    openLink();
+    startedPlan = planOf({
+      marks: [{ severity: 'error', code: 'SYNTAX', message: 'regex() is not valid.', range: null, fixes: [] }],
+      scope: {
+        kind: 'ALL',
+        clause: null,
+        searched: [],
+        notReadable: [{ id: 'c-eu', name: 'prod-eu', system: 'artemis', environment: null }],
+        leftOut: 1,
+        hiddenNamed: 0,
+      },
+    });
+    renderWithProviders(<SearchView />);
+    await run();
+    emit('done', done({ status: 'PARTIAL' }));
+    expect(await screen.findByText('No cluster could be searched')).toBeInTheDocument();
+    expect(
+      screen.getByText(/regex\(\) is not valid\. prod-eu: you cannot read messages on this cluster\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/failed: \./)).not.toBeInTheDocument();
   });
 
   it('names the pattern when no subscription matched', async () => {

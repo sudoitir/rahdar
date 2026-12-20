@@ -27,8 +27,10 @@ import {
   useSearchCatalogue,
   useSearchPlan,
   type SavedSearch,
+  type SearchClusterEvent,
   type SearchClusterRef,
   type SearchFix,
+  type SearchPlan,
   type SearchRow,
   type SearchSystem,
 } from './api.ts';
@@ -66,6 +68,29 @@ const UNREAD = new Set(['FAILED', 'NOT_SEARCHED', 'NOT_SUPPORTED']);
 const unread = (c: { state: string; reason: string | null }) => UNREAD.has(c.state) && c.reason !== 'UNMATCHED';
 
 const MESSAGE_READ = 'message:read';
+
+/**
+ * Why no cluster was searched, in words: each cluster's own cause, or when the search never reached a cluster (every one
+ * refused it at planning), the plan's refusals and the clusters the caller may not read.
+ */
+function noClusterCauses(
+  clusters: readonly SearchClusterEvent[],
+  plan: SearchPlan | null | undefined,
+  names: ReadonlyMap<string, string>,
+): string {
+  const sentences = clusters.map(
+    (c) => `${names.get(c.clusterId) ?? c.clusterId}: ${(c.cause?.message ?? stateWords(c)).replace(/\.$/, '')}.`,
+  );
+  if (sentences.length === 0 && plan) {
+    for (const mark of plan.marks) {
+      if (mark.severity === 'error' && mark.message) sentences.push(mark.message);
+    }
+    for (const c of plan.scope.notReadable ?? []) {
+      sentences.push(`${c.name}: you cannot read messages on this cluster.`);
+    }
+  }
+  return sentences.length > 0 ? sentences.join(' ') : 'No cluster in scope could be read.';
+}
 
 function refOf(cluster: ClusterSummary, environments: ReadonlyMap<string, string>): SearchClusterRef {
   return {
@@ -425,7 +450,7 @@ function Workspace({
           description={
             stream.clusters.length === 1 && stream.clusters[0]?.cause
               ? `${names.get(stream.clusters[0].clusterId) ?? stream.clusters[0].clusterId}: ${stream.clusters[0].cause.message}`
-              : `Every cluster was left out or failed: ${stream.clusters.map((c) => names.get(c.clusterId) ?? c.clusterId).join(', ')}. Each cause is in the Outcome tab.`
+              : `Every cluster was left out or failed. ${noClusterCauses(stream.clusters, stream.plan, names)} Each cause is in the Outcome tab.`
           }
           action={
             <Button variant="default" size="sm" onClick={() => setTab('outcome')}>
