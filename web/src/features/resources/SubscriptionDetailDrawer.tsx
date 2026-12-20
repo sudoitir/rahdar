@@ -40,7 +40,7 @@ export function SubscriptionDetailDrawer({
   const nodeColumns = useMemo(subscriptionNodeColumns, []);
   const cluster = useCluster(clusterId);
   // Message search is offered only where the cluster can read messages; the page itself checks the permission.
-  const searchable = useClusterFeature(clusterId, FEATURE.sql).visible;
+  const searchable = useClusterFeature(clusterId, FEATURE.messagesBrowse).visible;
 
   return (
     <Drawer

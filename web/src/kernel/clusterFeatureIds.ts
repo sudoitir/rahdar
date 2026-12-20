@@ -24,7 +24,6 @@ export const FEATURE = {
   routing: 'routing',
   requestReply: 'request-reply',
   eventsLive: 'events.live',
-  sql: 'sql',
   deadLetters: 'dead-letters',
   transfers: 'transfers',
   flowArtemisLinks: 'flow.artemis-links',

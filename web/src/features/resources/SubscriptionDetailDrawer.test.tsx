@@ -153,7 +153,7 @@ describe('SubscriptionDetailDrawer', () => {
           id: 'c1',
           name: 'c1',
           topology: { nodes: [] },
-          features: ledger({ [FEATURE.sql]: 'UNAVAILABLE' }),
+          features: ledger({ [FEATURE.messagesBrowse]: 'UNAVAILABLE' }),
         }),
       ),
     );
