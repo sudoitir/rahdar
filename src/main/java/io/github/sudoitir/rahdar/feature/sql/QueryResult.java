@@ -75,6 +75,14 @@ public record QueryResult(
             /** A log record's key as text (base64 when it is binary); null for a queue row or a record with none. */
             String key) {
 
+        /**
+         * The partition a log record was read from, for a system that has them; null otherwise. A coordinate of the
+         * record, not its content, so a view may name a row by it without reading the properties.
+         */
+        public Long partition() {
+            return properties != null && properties.get("partition") instanceof Number n ? n.longValue() : null;
+        }
+
         /** A row with no record key, which is every row but a log record's. */
         public Row(
                 UUID nodeId,

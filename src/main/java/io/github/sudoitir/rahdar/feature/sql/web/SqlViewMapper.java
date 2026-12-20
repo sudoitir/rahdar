@@ -209,7 +209,7 @@ public class SqlViewMapper {
      */
     public String rowKey(Of ids, UUID clusterId, QueryResult.Row row) {
         // A Kafka offset counts within its partition, so offset 7 of partition 0 and of partition 1 are two records.
-        String partition = row.properties().get(PARTITION) instanceof Number n ? "/p" + n.longValue() : "";
+        String partition = row.partition() == null ? "" : "/p" + row.partition();
         return clusterId + "/" + row.nodeId() + "/" + subscription(ids, row.log(), row.subscription()) + partition + "/"
                 + row.messageId();
     }
