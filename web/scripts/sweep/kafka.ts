@@ -1754,7 +1754,8 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
           await openSection(page, 'Add a dead-letter topic');
           await press(page, 'Add dead-letter topic');
           await page.waitForTimeout(500);
-          await page.getByRole('heading', { name: 'Add a dead-letter topic' }).click();
+          // The invalid picker takes focus and opens its list, which can cover the form near the bottom of the window.
+          await page.keyboard.press('Escape');
           await page.waitForTimeout(200);
         },
       },
@@ -1769,7 +1770,8 @@ export const KAFKA_COPY_ROUTES: RouteSpec[] = [
           await page.getByRole('option', { name: 'orders', exact: true }).click();
           await press(page, 'Add dead-letter topic');
           await page.waitForTimeout(500);
-          await page.getByRole('heading', { name: 'Add a dead-letter topic' }).click();
+          // The invalid picker takes focus and opens its list, which can cover the form near the bottom of the window.
+          await page.keyboard.press('Escape');
           await page.waitForTimeout(200);
         },
       },
