@@ -892,6 +892,23 @@ export function MessagesView() {
     messages.isPending,
   );
 
+  const onTopicLog = topicLogOf(partitioned, singleLog);
+  const filterField = (
+    <TextInput
+      ref={filterRef}
+      className={onTopicLog ? classes.logFilter : undefined}
+      label={selector.label}
+      placeholder={selector.placeholder}
+      description={selector.description}
+      disabled={singleLog}
+      error={filterProblemOf(messages.error)}
+      value={selector.value}
+      onChange={(e) => setFilter(e.currentTarget.value)}
+      w={selector.width}
+      size="xs"
+    />
+  );
+
   return (
     <Page fill>
       {header}
@@ -901,30 +918,7 @@ export function MessagesView() {
         start={
           <>
             {logBrowseControls(partitioned, singleLog, browse, messages.data, setBrowse)}
-            {topicLogOf(partitioned, singleLog) ? <div className={classes.rowBreak} aria-hidden /> : null}
-            <TextInput
-              ref={filterRef}
-              className={topicLogOf(partitioned, singleLog) ? classes.logFilter : undefined}
-              label={selector.label}
-              placeholder={selector.placeholder}
-              description={selector.description}
-              disabled={singleLog}
-              error={filterProblemOf(messages.error)}
-              value={selector.value}
-              onChange={(e) => setFilter(e.currentTarget.value)}
-              w={selector.width}
-              size="xs"
-            />
-            {topicLogOf(partitioned, singleLog) && !following ? (
-              <div className={classes.scanSlot}>
-                {logNotices(partitioned, messages.data, browse)}
-                {scanNotice(
-                  Boolean(search.filter) && !filterProblemOf(messages.error),
-                  messages.isPlaceholderData || messages.isPending,
-                  messages.data?.scan,
-                )}
-              </div>
-            ) : null}
+            {onTopicLog ? null : filterField}
             <NodePicker endpoints={endpoints} partitioned={partitioned} value={search.node} onChange={setNode} />
           </>
         }
@@ -957,6 +951,28 @@ export function MessagesView() {
           </Group>
         }
       />
+      {/* A topic's record filter is a line of its own under the controls, so the controls and the actions at the end
+          share the first line instead of the actions wrapping under a wide filter. */}
+      {onTopicLog ? (
+        <Toolbar
+          label="Record filter"
+          start={
+            <>
+              {filterField}
+              {following ? null : (
+                <div className={classes.scanSlot}>
+                  {logNotices(partitioned, messages.data, browse)}
+                  {scanNotice(
+                    Boolean(search.filter) && !filterProblemOf(messages.error),
+                    messages.isPlaceholderData || messages.isPending,
+                    messages.data?.scan,
+                  )}
+                </div>
+              )}
+            </>
+          }
+        />
+      ) : null}
       {partitioned && !singleLog ? <div className={classes.helper}>{position.note}</div> : null}
 
       <MessageActions

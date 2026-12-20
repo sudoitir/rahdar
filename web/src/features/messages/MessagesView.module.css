@@ -9,14 +9,6 @@
   display: block;
 }
 
-/* A line break in a wrapping toolbar: the filter always sits on its own row, so the browse controls
-   growing a button when the page arrives cannot wrap it. The negative margin cancels the extra gap. */
-.rowBreak {
-  flex-basis: 100%;
-  block-size: 0;
-  margin-block-start: calc(-1 * var(--mantine-spacing-sm));
-}
-
 /* Follow is a 24px target the height of the buttons beside it, so the row of controls is one line. */
 .follow {
   display: flex;
