@@ -211,6 +211,39 @@ class LogQueryTest {
     }
 
     @Test
+    void aRecordsKeyIsOnItsRow() {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 3L)));
+        TreeMap<Integer, Bounds> partitions = new TreeMap<>();
+        partitions.put(0, new Bounds(0, 3));
+        when(logs.partitions(CLUSTER, TOPIC)).thenReturn(partitions);
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                new LogRecord(record(0, "a").message(), false, "order-0"),
+                                new LogRecord(record(1, "b").message(), false, "order-1"),
+                                new LogRecord(record(2, "c").message(), false, null)),
+                        null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+
+        QueryResult all = executor.execute(
+                CLUSTER,
+                planner.plan(CLUSTER, parser.parse("SELECT * FROM orders")),
+                new BrokerQueryExecutorTest.CountingSink());
+
+        assertThat(all.rows()).extracting(Row::key).containsExactly("order-0", "order-1", null);
+        assertThat(all.rows().getFirst().properties()).doesNotContainKey("record_key");
+    }
+
+    @Test
     void aTimeBoundSeeksEachPartitionInsteadOfReadingFromTheStart() {
         givenTopic();
         when(logs.partitioned(CLUSTER)).thenReturn(true);

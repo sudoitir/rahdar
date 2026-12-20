@@ -27,6 +27,7 @@ public class SqlGovernance {
     private static final String HEADER_GROUP_ID = "groupId";
     private static final String HEADER_USER_ID = "userId";
     private static final String HEADER_REPLY_TO = "replyTo";
+    private static final String HEADER_KEY = "key";
 
     private final ContentPolicy policy;
     private final FilterGovernance filter;
@@ -100,7 +101,8 @@ public class SqlGovernance {
                 row.sourceMessageId(),
                 row.log(),
                 content.decoded() != null ? content.decoded() : row.decoded(),
-                content.decodedKey() != null ? content.decodedKey() : row.decodedKey());
+                content.decodedKey() != null ? content.decodedKey() : row.decodedKey(),
+                content.headers().getOrDefault(HEADER_KEY, row.key()));
     }
 
     static MessageContent content(Row row) {
@@ -109,6 +111,9 @@ public class SqlGovernance {
         headers.put(HEADER_GROUP_ID, row.groupId());
         headers.put(HEADER_USER_ID, row.userId());
         headers.put(HEADER_REPLY_TO, row.replyTo());
+        if (row.key() != null) {
+            headers.put(HEADER_KEY, row.key());
+        }
         return new MessageContent(
                 headers, row.properties(), row.body(), row.bodyBase64(), null, row.decoded(), row.decodedKey());
     }

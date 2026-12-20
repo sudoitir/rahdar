@@ -71,7 +71,7 @@ public class SqlViewMapper {
     public RowView toView(
             Of ids, QueryScopeResolver.ScopedCluster cluster, QueryResult.Row row, GovernedMessage governed) {
         Map<String, Object> shown = new java.util.LinkedHashMap<>(governed.properties());
-        RowExtView ext = ext(cluster.system(), row, shown);
+        RowExtView ext = ext(cluster.system(), row, shown, governed.headers().get("key"));
         return new RowView(
                 rowKey(ids, cluster.id(), row),
                 cluster.id(),
@@ -112,7 +112,7 @@ public class SqlViewMapper {
      * What the system stamped on the row is taken out of the properties, where the read left it, so a message's own
      * property of the same name is never mistaken for it.
      */
-    private static RowExtView ext(String system, QueryResult.Row row, Map<String, Object> properties) {
+    private static RowExtView ext(String system, QueryResult.Row row, Map<String, Object> properties, String key) {
         Object timestampType = properties.remove(TIMESTAMP_TYPE);
         Object exchange = properties.remove("exchange");
         Object routingKey = properties.remove("routing_key");
@@ -122,7 +122,7 @@ public class SqlViewMapper {
                         new KafkaExtView(
                                 properties.get(PARTITION) instanceof Number n ? n.longValue() : null,
                                 row.messageId(),
-                                null,
+                                key,
                                 kafkaTime(timestampType)),
                         null);
             case "rabbitmq" ->

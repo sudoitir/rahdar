@@ -113,6 +113,18 @@ class SqlViewMapperTest {
     }
 
     @Test
+    void aKafkaRecordsKeyShowsInExtAsTheGovernedHeaderSaysIt() {
+        Row record = row(NODE, "shop.orders.apac", 7L, Map.of("partition", 0));
+        GovernedMessage governed = new GovernedMessage(
+                Map.of("key", "order-17"), record.properties(), record.body(), List.of(), List.of(), Map.of(), 1);
+
+        RowView view = mapper.toView(IDS, new ScopedCluster(CLUSTER, "c", "kafka"), record, governed);
+
+        assertThat(view.ext().kafka().key()).isEqualTo("order-17");
+        assertThat(view("kafka", record).ext().kafka().key()).isNull();
+    }
+
+    @Test
     void aRabbitMqStreamOffsetIsTheKeyWithNoPartition() {
         Row first = row(NODE, "orders-stream", 0L, Map.of());
         Row second = row(NODE, "orders-stream", 1L, Map.of());

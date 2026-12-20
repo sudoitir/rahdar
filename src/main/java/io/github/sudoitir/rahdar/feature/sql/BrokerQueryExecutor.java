@@ -58,6 +58,9 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class BrokerQueryExecutor {
 
+    /** The string property a log read stamps a record's key under, until the row takes it out of the properties. */
+    private static final String RECORD_KEY = "record_key";
+
     /** The broker will not return more than this per browse, whatever we ask for. */
     static final int PAGE_SIZE = BrokerMessages.PAGE_CAP;
 
@@ -439,6 +442,9 @@ public class BrokerQueryExecutor {
             for (var column : record.ext().entrySet()) {
                 message = message.withStringProperty(column.getKey(), column.getValue());
             }
+            if (record.key() != null) {
+                message = message.withStringProperty(RECORD_KEY, record.key());
+            }
             if (partitioned) {
                 message = message.withLongProperty("partition", partition);
             }
@@ -582,6 +588,7 @@ public class BrokerQueryExecutor {
         private Row toRow(BrowsedMessage message, ClusterNode node, Target target) {
             Map<String, Object> merged = new HashMap<>();
             merged.putAll(message.stringProperties());
+            Object key = merged.remove(RECORD_KEY);
             merged.putAll(message.intProperties());
             merged.putAll(message.longProperties());
             merged.putAll(message.doubleProperties());
@@ -615,7 +622,8 @@ public class BrokerQueryExecutor {
                     null,
                     target.log(),
                     message.decoded(),
-                    message.decodedKey());
+                    message.decodedKey(),
+                    key == null ? null : String.valueOf(key));
         }
     }
 
