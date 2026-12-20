@@ -42,7 +42,8 @@ class RelayLinkTest {
     private final Receiver receiver = mock(Receiver.class);
     private final Sender sender = mock(Sender.class);
 
-    private OutboundMessage relayedOneClassicMessage(Optional<DeduplicationWindow> targetWindow) throws IOException {
+    private OutboundMessage relayedOneClassicMessage(Optional<DeduplicationWindow> targetWindow, boolean sameSystem)
+            throws IOException {
         Message source = new Message(
                 new MessageRef(ResourceId.of("activemq.queue", "q"), Shard.node(NodeId.of("n")), "7"),
                 MessageHeaders.builder().id(CLASSIC_ID).build(),
@@ -61,7 +62,8 @@ class RelayLinkTest {
                         null,
                         Optional.empty(),
                         "t",
-                        new Provenance(UUID.randomUUID(), UUID.randomUUID(), "node-1", "q", true)));
+                        new Provenance(UUID.randomUUID(), UUID.randomUUID(), "node-1", "q", true)),
+                sameSystem);
 
         link.relay(10, new RelayLink.Hooks() {});
 
@@ -73,7 +75,7 @@ class RelayLinkTest {
     @Test
     void aSourceMessageIdOfAnotherSystemIsNotCarriedToTheTarget() throws IOException {
         OutboundMessage out = relayedOneClassicMessage(
-                Optional.of(new DeduplicationWindow(OptionalLong.of(100), Optional.empty(), false)));
+                Optional.of(new DeduplicationWindow(OptionalLong.of(100), Optional.empty(), false)), false);
 
         assertThat(out.headers().id()).isEmpty();
         assertThat(out.headers().deduplicationId()).isPresent();
@@ -81,9 +83,16 @@ class RelayLinkTest {
 
     @Test
     void aTargetThatDoesNotDeduplicateGetsNoDeduplicationId() throws IOException {
-        OutboundMessage out = relayedOneClassicMessage(Optional.empty());
+        OutboundMessage out = relayedOneClassicMessage(Optional.empty(), false);
 
         assertThat(out.headers().deduplicationId()).isEmpty();
         assertThat(out.headers().id()).isEmpty();
+    }
+
+    @Test
+    void aSourceMessageIdIsCarriedWhenBothEndsAreOneSystem() throws IOException {
+        OutboundMessage out = relayedOneClassicMessage(Optional.empty(), true);
+
+        assertThat(out.headers().id()).contains(CLASSIC_ID);
     }
 }
