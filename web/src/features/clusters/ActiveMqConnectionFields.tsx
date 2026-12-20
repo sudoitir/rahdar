@@ -107,7 +107,7 @@ export function ActiveMqConnectionFields({
               <Button
                 variant="subtle"
                 size="compact-sm"
-                className={classes.start}
+                className={classes.startText}
                 leftSection={<IconX size={ICON.sm} aria-hidden />}
                 onClick={() => remove(i)}
               >
@@ -125,7 +125,7 @@ export function ActiveMqConnectionFields({
       <Button
         variant="subtle"
         size="compact-sm"
-        className={classes.start}
+        className={classes.startText}
         disabled={atMost}
         onClick={() => form.insertListItem('nodes', nodeRow())}
       >
