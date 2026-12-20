@@ -21,6 +21,7 @@ import {
   relativeInterval,
   SYSTEM_WORD,
   timeLabel,
+  unparsed,
   useSearchZone,
   type SearchZone,
 } from './scopeLabels.ts';
@@ -56,7 +57,13 @@ export function ScopeBar({
   onShowInQuery: () => void;
 }>) {
   const [zone, setZone] = useSearchZone();
-  if (!plan) {
+  // Text that does not parse says nothing about its clusters or time, so the bar keeps the last scope that did, dimmed
+  // and out of reach; the error itself is the status line's and the editor's to say.
+  const lastValid = useRef<SearchPlan | undefined>(undefined);
+  if (plan && !unparsed(plan)) lastValid.current = plan;
+  const stale = plan !== undefined && unparsed(plan) && lastValid.current !== undefined;
+  const scoped = stale ? lastValid.current : plan;
+  if (!scoped) {
     return (
       <Toolbar
         label="Search scope"
@@ -69,21 +76,30 @@ export function ScopeBar({
       />
     );
   }
+  const controls = (
+    <>
+      <ClustersPopover
+        plan={scoped}
+        query={query}
+        clusters={clusters}
+        onQueryChange={onQueryChange}
+        onShowInQuery={onShowInQuery}
+      />
+      <TimePopover plan={scoped} query={query} zone={zone} onZone={setZone} onQueryChange={onQueryChange} />
+      <AddFilterPopover plan={scoped} query={query} onQueryChange={onQueryChange} />
+    </>
+  );
   return (
     <Toolbar
       label="Search scope"
       start={
-        <>
-          <ClustersPopover
-            plan={plan}
-            query={query}
-            clusters={clusters}
-            onQueryChange={onQueryChange}
-            onShowInQuery={onShowInQuery}
-          />
-          <TimePopover plan={plan} query={query} zone={zone} onZone={setZone} onQueryChange={onQueryChange} />
-          <AddFilterPopover plan={plan} query={query} onQueryChange={onQueryChange} />
-        </>
+        stale ? (
+          <div className={classes.stale} inert>
+            {controls}
+          </div>
+        ) : (
+          controls
+        )
       }
     />
   );
@@ -339,6 +355,7 @@ function TimePopover({
           <div className={classes.between}>
             <DateTimePicker
               label="From"
+              placeholder="DD MMM HH:mm"
               value={from}
               onChange={(v) => pickBetween(v, to)}
               clearable
@@ -346,6 +363,7 @@ function TimePopover({
             />
             <DateTimePicker
               label="To"
+              placeholder="DD MMM HH:mm"
               value={to}
               onChange={(v) => pickBetween(from, v)}
               clearable
@@ -357,6 +375,13 @@ function TimePopover({
               The end must come after the start.
             </Text>
           ) : null}
+          {between ? null : (
+            <Text size="xs" c="dimmed">
+              {from || to
+                ? 'Pick both a start and an end to search between.'
+                : 'Pick a start and an end to search between.'}
+            </Text>
+          )}
           <Button
             variant="default"
             size="compact-sm"

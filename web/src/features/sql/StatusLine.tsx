@@ -33,11 +33,11 @@ function failedCount(clusters: readonly SearchClusterEvent[]): number {
 function boundNote(done: SearchDoneEvent, shown: number): string {
   switch (done.bound) {
     case 'SCAN_CAP':
-      if (shown === 0) return `Scan cap reached at ${number.format(done.matchedAtLeast)} matched`;
-      return `Scan cap reached: first ${number.format(shown)} of at least ${number.format(done.matchedAtLeast)} matched`;
+      if (shown === 0) return 'Scan cap reached before any row matched. Narrow the search.';
+      return `Scan cap reached. Showing ${number.format(shown)}. More may match.`;
     case 'ROW_CAP':
-      if (shown === 0) return `Row cap reached at ${number.format(done.matchedAtLeast)} matched`;
-      return `Row cap reached: first ${number.format(shown)} of at least ${number.format(done.matchedAtLeast)} matched`;
+      if (shown === 0) return 'Row cap reached before a row could be shown. Narrow the search.';
+      return `Row cap reached. Showing ${number.format(shown)}. More may match.`;
     case 'TIMEOUT':
       return `Time limit reached with ${number.format(shown)} shown`;
     case 'LIFETIME':
@@ -141,6 +141,8 @@ export function StatusLine({
   shown,
   loadStep,
   captured = false,
+  waiting = 0,
+  onShowWaiting,
   filterName,
   onClearFilter,
   onRetryFailed,
@@ -158,6 +160,9 @@ export function StatusLine({
   loadStep: number;
   /** A tail read from capture, not from a sample. */
   captured?: boolean;
+  /** Rows that arrived and wait behind the grid's "N new" pill, and the way to merge them. */
+  waiting?: number;
+  onShowWaiting?: () => void;
   /** The cluster the grid is narrowed to, when it is. */
   filterName?: string | null;
   onClearFilter: () => void;
@@ -202,6 +207,14 @@ export function StatusLine({
           </>
         ) : null}
         {status === 'tailing' && rate !== null ? <span>{number.format(rate)} rows/s</span> : null}
+        {waiting > 0 && onShowWaiting ? (
+          <span>
+            {`${number.format(waiting)} held back`}{' '}
+            <Button size="compact-xs" variant="subtle" onClick={onShowWaiting}>
+              Show
+            </Button>
+          </span>
+        ) : null}
         {status === 'tailing' && tail && tail.held > 0 ? (
           <span>{number.format(tail.held)} held back by the rate cap</span>
         ) : null}

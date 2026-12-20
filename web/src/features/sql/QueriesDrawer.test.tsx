@@ -9,7 +9,7 @@ import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 
 import type { SavedSearch, SearchHistoryPage } from './api.ts';
-import { groupByDay, QueriesDrawer } from './QueriesDrawer.tsx';
+import { collapseRuns, groupByDay, QueriesDrawer } from './QueriesDrawer.tsx';
 
 const mine: SavedSearch = {
   id: 's1',
@@ -155,5 +155,19 @@ describe('QueriesDrawer', () => {
       now,
     );
     expect(groups.map((g) => g.day)).toEqual(['Today', 'Yesterday', '10 Dec']);
+  });
+
+  it('collapses consecutive identical runs into one entry that stands for all of them', () => {
+    const entry = (id: string, query: string) => ({
+      id,
+      query,
+      ranAt: '2026-12-19T09:00:00Z',
+      outcome: 'COMPLETE' as const,
+      rows: 1,
+      clusters: 1,
+      durationMs: 1,
+    });
+    const runs = collapseRuns([entry('a', 'Q1'), entry('b', 'Q1'), entry('c', 'Q2'), entry('d', 'Q1')]);
+    expect(runs.map((r) => r.ids)).toEqual([['a', 'b'], ['c'], ['d']]);
   });
 });

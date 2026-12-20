@@ -25,6 +25,7 @@ const done = (over: Partial<SearchDoneEvent> = {}): SearchDoneEvent => ({
 });
 
 type Props = Parameters<typeof StatusLine>[0];
+
 function line(status: StreamStatus, props: Partial<Props> = {}) {
   const handlers = { onClearFilter: vi.fn(), onRetryFailed: vi.fn(), onLoadMore: vi.fn(), onDetails: vi.fn() };
   const ui = (p: Partial<Props>) => (
@@ -66,7 +67,7 @@ describe('StatusLine', () => {
       done: done({ status: 'STOPPED', bound: 'SCAN_CAP', matchedAtLeast: 5400, more: { cursor: 'c' } }),
       shown: 2000,
     });
-    expect(screen.getByText('Scan cap reached: first 2,000 of at least 5,400 matched')).toBeInTheDocument();
+    expect(screen.getByText('Scan cap reached. Showing 2,000. More may match.')).toBeInTheDocument();
     expect(screen.queryByText('Complete')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Load next 2,000' }));
     expect(onLoadMore).toHaveBeenCalled();
@@ -77,7 +78,7 @@ describe('StatusLine', () => {
       done: done({ status: 'PARTIAL', bound: 'ROW_CAP', matchedAtLeast: 2600, more: { cursor: 'c' } }),
       shown: 2000,
     });
-    expect(screen.getByText('Row cap reached: first 2,000 of at least 2,600 matched')).toBeInTheDocument();
+    expect(screen.getByText('Row cap reached. Showing 2,000. More may match.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load next 2,000' }));
     expect(onLoadMore).toHaveBeenCalled();
   });

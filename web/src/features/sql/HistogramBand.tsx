@@ -72,8 +72,11 @@ export function HistogramBand({
   names,
   query,
   plan,
+  untimed = 0,
   onQueryChange,
 }: Readonly<{
+  /** Rows with no timestamp: they have no place on the axis, so the band counts them in words instead. */
+  untimed?: number;
   histogram: SearchHistogramEvent | null;
   names: ReadonlyMap<string, string>;
   query: string;
@@ -164,6 +167,13 @@ export function HistogramBand({
             </li>
           ))}
         </ul>
+        {untimed > 0 ? (
+          <span className={classes.untimed}>
+            {untimed === 1
+              ? '1 row has no time'
+              : `${new Intl.NumberFormat('en-US').format(untimed)} rows have no time`}
+          </span>
+        ) : null}
         <Tooltip label={asTable ? 'Show as chart' : 'Show as table'}>
           <ActionIcon
             variant="subtle"

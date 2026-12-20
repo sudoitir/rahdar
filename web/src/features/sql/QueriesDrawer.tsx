@@ -70,6 +70,23 @@ function timeOf(iso: string, zone: SearchZone): string {
   }).format(new Date(iso));
 }
 
+/** A run of identical queries, newest first: the entry to show and how many runs it stands for. */
+export interface HistoryRun {
+  entry: SearchHistoryEntry;
+  ids: string[];
+}
+
+/** Consecutive runs of the same query text collapse into one row with a count, so a repeated run is one line. */
+export function collapseRuns(items: readonly SearchHistoryEntry[]): HistoryRun[] {
+  const runs: HistoryRun[] = [];
+  for (const item of items) {
+    const last = runs.at(-1);
+    if (last && last.entry.query === item.query) last.ids.push(item.id);
+    else runs.push({ entry: item, ids: [item.id] });
+  }
+  return runs;
+}
+
 /** The groups of a newest-first list, in order, by the day each entry ran. */
 export function groupByDay(items: readonly SearchHistoryEntry[], zone: SearchZone, now = new Date()) {
   const groups: { day: string; items: SearchHistoryEntry[] }[] = [];
@@ -309,7 +326,10 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
   const [zone] = useSearchZone();
   const [clearing, setClearing] = useState(false);
   const items = useMemo(() => history.data?.pages.flatMap((p) => p.items) ?? [], [history.data]);
-  const groups = useMemo(() => groupByDay(items, zone), [items, zone]);
+  const groups = useMemo(
+    () => groupByDay(items, zone).map((g) => ({ day: g.day, runs: collapseRuns(g.items) })),
+    [items, zone],
+  );
   if (history.isPending) return <LoadingState label="Loading history" blockSize="10rem" />;
   if (history.isError) return <ErrorState error={history.error} onRetry={() => void history.refetch()} />;
   if (items.length === 0) {
@@ -329,13 +349,15 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
       {groups.map((group) => (
         <Section key={group.day} title={group.day} headingLevel={3}>
           <ul className={classes.list}>
-            {group.items.map((entry) => (
+            {group.runs.map(({ entry, ids }) => (
               <li key={entry.id} className={classes.row}>
                 <button type="button" className={classes.load} onClick={() => onLoad(entry.query)}>
                   <span className={classes.meta}>
                     {`${timeOf(entry.ranAt, zone)} · ${OUTCOME_WORD[entry.outcome]} · ${number.format(entry.rows)} ${
                       entry.rows === 1 ? 'row' : 'rows'
-                    } · ${entry.clusters} ${entry.clusters === 1 ? 'cluster' : 'clusters'}`}
+                    } · ${entry.clusters} ${entry.clusters === 1 ? 'cluster' : 'clusters'}${
+                      ids.length > 1 ? ` · run ${ids.length} times` : ''
+                    }`}
                   </span>
                   <span className={classes.query}>{firstLine(entry.query)}</span>
                 </button>
@@ -343,8 +365,8 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
                   variant="subtle"
                   size="sm"
                   className={classes.remove}
-                  aria-label={`Delete the entry from ${timeOf(entry.ranAt, zone)}: ${firstLine(entry.query)}`}
-                  onClick={() => remove.mutate(entry.id)}
+                  aria-label={`Delete ${ids.length > 1 ? `the ${ids.length} entries` : 'the entry'} from ${timeOf(entry.ranAt, zone)}: ${firstLine(entry.query)}`}
+                  onClick={() => ids.forEach((id) => remove.mutate(id))}
                 >
                   <IconTrash size={ICON.sm} aria-hidden />
                 </ActionIcon>

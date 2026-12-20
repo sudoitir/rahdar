@@ -27,6 +27,8 @@ export function fixOf(c: SearchClusterEvent, name: string): string | null {
   switch (c.reason) {
     case 'PERMISSION':
       return `Ask for message:read on ${name}`;
+    case 'UNREADABLE':
+      return 'Use a stream, or turn on capture';
     case 'BUDGET':
       return 'Narrow the time window';
     case 'BUSY':
@@ -157,7 +159,7 @@ export function OutcomeTab({
           return (
             <Button
               size="compact-xs"
-              variant={open ? 'light' : 'subtle'}
+              variant="subtle"
               aria-expanded={open}
               aria-controls={panelId}
               aria-label={`Nodes of ${r.name}`}

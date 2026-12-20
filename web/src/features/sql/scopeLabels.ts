@@ -77,7 +77,7 @@ export function formatAbsoluteRange(from: string, to: string, zone: SearchZone):
 const UNKNOWN_SCOPE = 'Unknown: query invalid';
 
 /** Whether the plan is for text that did not parse, so it says nothing about clusters or time. */
-function unparsed(plan: SearchPlan): boolean {
+export function unparsed(plan: SearchPlan): boolean {
   return plan.verdict === 'INVALID' && plan.clauses === null;
 }
 
@@ -89,6 +89,9 @@ export function clustersLabel(plan: SearchPlan): string {
   if (scope.kind === 'CUSTOM') return 'Custom (set in query)';
   if (scope.kind === 'ALL') {
     const n = scope.searched.length;
+    // A scope the viewer cannot read in full says so on the trigger itself, not only in the popover.
+    const hidden = scope.notReadable.length;
+    if (hidden > 0) return `All readable (${n} of ${n + hidden})`;
     // "All 1 cluster" reads as a slip: one readable cluster is still every cluster, and the popover names it.
     return n === 1 ? 'All clusters' : `All ${n} clusters`;
   }

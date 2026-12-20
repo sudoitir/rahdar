@@ -9,6 +9,7 @@ import { resourceSearch } from '../../kernel/api/paging.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { download } from '../../ui/download.ts';
+import { followInApp } from '../../ui/inAppNavigation.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FocusableScroll } from '../../ui/FocusableScroll.tsx';
@@ -16,6 +17,7 @@ import { ICON } from '../../ui/icons.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { NoClusters, RegisterCluster, useClusters, useEnvironments, type ClusterSummary } from '../clusters/index.ts';
@@ -107,14 +109,6 @@ export function SearchView() {
     body = <ErrorState error={clusters.error} onRetry={() => void clusters.refetch()} />;
   } else if (clusters.data.length === 0) {
     body = <NoClusters action={<RegisterCluster />} />;
-  } else if (!grantsLoading && readable.length === 0) {
-    body = (
-      <EmptyState
-        kind="empty"
-        title="Searching needs message:read on a cluster"
-        description="An administrator gives it in Administration → Teams."
-      />
-    );
   } else {
     workspace = true;
     body = (
@@ -122,6 +116,7 @@ export function SearchView() {
         all={all}
         readable={new Set(readable.map((c) => c.id))}
         systems={new Map(readable.map((c) => [c.id, c.system.id as SearchSystem] as const))}
+        locked={!grantsLoading && readable.length === 0}
       />
     );
   }
@@ -137,10 +132,13 @@ function Workspace({
   all,
   readable,
   systems,
+  locked = false,
 }: Readonly<{
   all: readonly SearchClusterRef[];
   readable: ReadonlySet<string>;
   systems: ReadonlyMap<string, SearchSystem>;
+  /** The viewer can read no cluster: the editor stays in view, out of reach, with the reason above it. */
+  locked?: boolean;
 }>) {
   const qc = useQueryClient();
   const costId = useId();
@@ -378,11 +376,22 @@ function Workspace({
       );
     }
     const examined = stream.progress?.examined ?? 0;
+    const skipped = stream.clusters.filter((c) => c.state === 'NOT_SEARCHED' && c.reason === 'UNREADABLE');
+    const read = stream.clusters.length - skipped.length;
+    const skippedNote =
+      skipped.length > 0
+        ? ` ${skipped.map((c) => names.get(c.clusterId) ?? c.clusterId).join(', ')} could not be read at all, so nothing there was searched.`
+        : '';
+    // Nothing examined is not "searched and found nothing": say whether the source was empty or never read.
+    const cause =
+      examined === 0
+        ? `No message was read from ${read} cluster${read === 1 ? '' : 's'}: the queues may be empty, or the broker returned none to a browse.`
+        : `Searched ${new Intl.NumberFormat('en-US').format(examined)} messages in ${read} cluster${read === 1 ? '' : 's'}. Widen the time window or remove a filter.`;
     return (
       <EmptyState
         kind="empty"
         title="No messages matched"
-        description={`Searched ${new Intl.NumberFormat('en-US').format(examined)} messages in ${stream.clusters.length} cluster${stream.clusters.length === 1 ? '' : 's'}. Widen the time window or remove a filter.`}
+        description={cause + skippedNote}
         action={
           <Button variant="default" size="sm" onClick={unfold}>
             Edit query
@@ -497,6 +506,8 @@ function Workspace({
           shown={shown.length}
           loadStep={(stream.plan ?? plan)?.budget.maxRows ?? 0}
           captured={tail && stream.clusters.some((c) => c.source !== 'BROKER')}
+          waiting={stream.waiting.length}
+          onShowWaiting={stream.showNew}
           filterName={filterName}
           onClearFilter={clearFilter}
           onRetryFailed={() => stream.retry(failedIds)}
@@ -530,10 +541,12 @@ function Workspace({
                     names={names}
                     query={query}
                     plan={stream.plan ?? plan ?? null}
+                    untimed={rows.filter((r) => !r.timestamp).length}
                     onQueryChange={edit}
                   />
                   <ResultGrid
                     rows={shown}
+                    queryOrdered={(stream.plan ?? plan)?.clauses?.orderBy != null}
                     systems={resultSystems}
                     added={added}
                     openKey={openKey}
@@ -545,7 +558,7 @@ function Workspace({
                   />
                 </>
               }
-              chart={<ChartTab groups={stream.groups} />}
+              chart={<ChartTab groups={stream.groups} partial={status === 'partial' || status === 'stopped'} />}
               outcome={
                 <OutcomeTab
                   clusters={stream.clusters}
@@ -618,8 +631,20 @@ function Workspace({
           </>
         }
       />
+      {locked ? (
+        <Notice tone="warning" title="Searching needs message:read on a cluster">
+          Your account holds it on none of the {all.length} {all.length === 1 ? 'cluster' : 'clusters'} here. An
+          administrator can grant it in{' '}
+          <a href="/admin?tab=teams" className={linkClasses.link} onClick={(e) => followInApp(e, '/admin?tab=teams')}>
+            Administration → Teams
+          </a>
+          .
+        </Notice>
+      ) : null}
       <div
         className={classes.body}
+        inert={locked}
+        data-locked={locked || undefined}
         onKeyDownCapture={() => {
           how.current = 'keyboard';
         }}

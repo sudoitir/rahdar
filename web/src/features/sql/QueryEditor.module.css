@@ -22,7 +22,8 @@
 }
 
 .host :global(.cm-editor) {
-  block-size: 100%;
+  min-block-size: 5.5rem;
+  max-block-size: clamp(7.5rem, 38dvh, 24rem);
 }
 
 .host :global(.cm-scroller) {

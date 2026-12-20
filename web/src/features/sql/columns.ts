@@ -13,7 +13,7 @@ const number = new Intl.NumberFormat('en-US');
 
 /** An instant to the second in the search's zone, with the day: "19 Dec 10:00:05". */
 export function instantLabel(at: number | null | undefined, zone: SearchZone): string {
-  if (at === null || at === undefined) return '—';
+  if (!at) return '—';
   const date = new Date(at);
   const parts = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -128,7 +128,10 @@ export function searchColumns({
   zone,
   systems,
   added = [],
+  typed = true,
 }: Readonly<{
+  /** Whether any row carries a message type: an all-blank Type column says nothing, so it is left out. */
+  typed?: boolean;
   zone: SearchZone;
   /** The systems of the clusters in the result. */
   systems: ReadonlySet<SearchSystem>;
@@ -141,6 +144,11 @@ export function searchColumns({
       id: 'time',
       header: COLUMN_LABELS.time,
       accessor: (r) => instantLabel(r.timestamp, zone),
+      cell: (r) =>
+        r.timestamp
+          ? instantLabel(r.timestamp, zone)
+          : createElement('span', { 'aria-label': 'No timestamp', title: 'No timestamp' }, '—'),
+      sortKey: 'time',
       description: `When the message was enqueued, in ${zoneName(zone)}`,
       kind: 'time',
       priority: 'essential',
@@ -170,7 +178,7 @@ export function searchColumns({
       min: 28,
       priority: 'high',
     },
-    ...(only ? systemColumns(only) : []),
+    ...(only ? systemColumns(only).filter((c) => typed || c.id !== 'type') : []),
     ...added.map(propertyColumn),
     {
       id: 'source',

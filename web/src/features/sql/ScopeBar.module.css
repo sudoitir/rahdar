@@ -150,3 +150,11 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: var(--mantine-spacing-sm);
 }
+
+/* The last valid scope while the text does not parse: dimmed and inert, so nothing edits a range that is gone. */
+.stale {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  opacity: 0.55;
+}

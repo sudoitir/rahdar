@@ -25,6 +25,14 @@
   list-style: none;
 }
 
+/* Rows with no timestamp are named beside the plot and drawn nowhere. */
+.untimed {
+  margin-inline-start: auto;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .key {
   display: inline-flex;
   align-items: center;

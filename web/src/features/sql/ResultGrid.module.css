@@ -37,3 +37,23 @@ div.fresh {
 div.open {
   --row-tint: var(--as-selected);
 }
+
+/* No rows: the empty state stands alone and fills the zone, with no header row or Columns control above it. */
+.bare {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: 0;
+}
+
+.untimed {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  white-space: nowrap;
+}
+
+/* The open row also carries a bar on its start edge, so it is told from a hovered one by more than a tint. */
+div.open > :first-child {
+  box-shadow: inset 3px 0 0 var(--as-accent);
+}

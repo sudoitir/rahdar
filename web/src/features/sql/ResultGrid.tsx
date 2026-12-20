@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from '@mantine/core';
 
 import { DataTable } from '../../ui/table/index.ts';
@@ -25,8 +25,11 @@ export function ResultGrid({
   onOpen,
   onShowNew,
   onAtTopChange,
+  queryOrdered = false,
 }: Readonly<{
   rows: SearchRow[];
+  /** The query has its own ORDER BY: the grid then keeps the server's order and offers no sort of its own. */
+  queryOrdered?: boolean;
   /** The systems of the clusters in the result, for the columns each system adds. */
   systems: ReadonlySet<SearchSystem>;
   /** Property names added as columns. */
@@ -44,13 +47,30 @@ export function ResultGrid({
   onAtTopChange?: (atTop: boolean) => void;
 }>) {
   const [zone] = useSearchZone();
-  const columns = useMemo(() => searchColumns({ zone, systems, added }), [zone, systems, added]);
+  // Newest first, and a row with no timestamp last, however the clusters interleaved them. The sort is the grid's own, so
+  // it is stated on the Time header; a query that orders its rows is shown as the server sent them.
+  const [sort, setSort] = useState<string | undefined>('-time');
+  const typed = useMemo(() => rows.some((r) => Boolean(r.jmsType)), [rows]);
+  const columns = useMemo(() => searchColumns({ zone, systems, added, typed }), [zone, systems, added, typed]);
+  const ordered = useMemo(() => {
+    if (queryOrdered) return rows;
+    return [...rows].sort((a, b) => {
+      const x = a.timestamp || 0;
+      const y = b.timestamp || 0;
+      if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1);
+      if (!sort) return 0;
+      return sort === 'time' ? x - y : y - x;
+    });
+  }, [rows, sort, queryOrdered]);
+  const untimed = useMemo(() => rows.filter((r) => !r.timestamp).length, [rows]);
   const frame = useRef<HTMLDivElement>(null);
   const showNew = () => {
     onShowNew();
     // The merged rows are at the top; the grid's scroller is the parent of the grid role.
     requestAnimationFrame(() => frame.current?.querySelector('[role="grid"]')?.parentElement?.scrollTo?.({ top: 0 }));
   };
+  // Nothing to list: the state stands alone, without a column header and a Columns control over an empty box.
+  if (rows.length === 0 && !loading) return <div className={classes.bare}>{empty}</div>;
   return (
     <div ref={frame} className={classes.frame}>
       <DataTable
@@ -59,7 +79,9 @@ export function ResultGrid({
         height="fill"
         loading={loading}
         columns={columns}
-        data={rows}
+        data={ordered}
+        sort={queryOrdered ? undefined : sort}
+        onSortChange={queryOrdered ? undefined : setSort}
         rowKey={searchRowKey}
         onRowClick={onOpen}
         empty={empty}
@@ -76,6 +98,12 @@ export function ResultGrid({
               <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
                 {`${new Intl.NumberFormat('en-US').format(newCount)} new`}
               </Button>
+            ) : null,
+          end:
+            untimed > 0 && !queryOrdered ? (
+              <span className={classes.untimed}>
+                {untimed === 1 ? '1 row has no time, listed last' : `${untimed} rows have no time, listed last`}
+              </span>
             ) : null,
         }}
       />

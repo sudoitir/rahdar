@@ -18,7 +18,13 @@ const ORDER: Record<SearchClusterState, number> = {
   COMPLETE: 6,
 };
 
-const REASON_WORD = { PERMISSION: 'permission', BUDGET: 'budget', BUSY: 'busy', REVOKED: 'revoked' } as const;
+const REASON_WORD = {
+  PERMISSION: 'permission',
+  UNREADABLE: 'cannot be read',
+  BUDGET: 'budget',
+  BUSY: 'busy',
+  REVOKED: 'revoked',
+} as const;
 
 const number = new Intl.NumberFormat('en-US');
 
@@ -52,7 +58,10 @@ export function strippedOrder(clusters: readonly SearchClusterEvent[]): SearchCl
 
 function tone(c: SearchClusterEvent): 'danger' | 'warning' | undefined {
   if (c.state === 'FAILED') return 'danger';
-  if (c.state === 'PARTIAL' || (c.state === 'NOT_SEARCHED' && (c.reason === 'BUDGET' || c.reason === 'BUSY'))) {
+  if (
+    c.state === 'PARTIAL' ||
+    (c.state === 'NOT_SEARCHED' && (c.reason === 'BUDGET' || c.reason === 'BUSY' || c.reason === 'UNREADABLE'))
+  ) {
     return 'warning';
   }
   return undefined;

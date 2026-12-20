@@ -66,7 +66,7 @@ export type SearchClusterEvent = With<
   Settled<Schemas['ClusterEventView']>,
   {
     state: SearchClusterState;
-    reason: 'PERMISSION' | 'BUDGET' | 'BUSY' | 'REVOKED' | null;
+    reason: 'PERMISSION' | 'UNREADABLE' | 'BUDGET' | 'BUSY' | 'REVOKED' | null;
     source: SearchSource | null;
   }
 >;

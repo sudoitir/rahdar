@@ -95,12 +95,14 @@ async function run() {
 }
 
 describe('SearchView: the page', () => {
-  it('says what is needed when no cluster can be read, and shows no editor', async () => {
+  it('says what is needed when no cluster can be read, and keeps the editor in view but out of reach', async () => {
     denied = ['c-eu', 'c-us'];
     renderWithProviders(<SearchView />);
     expect(await screen.findByText('Searching needs message:read on a cluster')).toBeInTheDocument();
-    expect(screen.getByText('An administrator gives it in Administration → Teams.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Administration → Teams' })).toHaveAttribute('href', '/admin?tab=teams');
+    // The controls stay in the page, inert: the permission is stated, not the screen taken away.
+    expect(screen.getByRole('button', { name: 'Queries' }).closest('[inert]')).toBeNull();
+    expect(screen.getByLabelText('Search scope', { exact: false }).closest('[inert]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Message search' })).toBeInTheDocument();
   });
 

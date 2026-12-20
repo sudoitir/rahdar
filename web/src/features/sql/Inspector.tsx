@@ -273,6 +273,11 @@ export function Inspector({
     else if (e.key === 'k') onStep(-1);
   };
 
+  // A reader finds a message by where it is and what the application calls it, never by the broker's internal number.
+  const tail = (row.subscription ?? '').replace(/^[^/]*\//, '');
+  const label = row.correlationId || row.ext?.kafka?.key || `#${row.messageId}`;
+  const title = [row.clusterName, tail, label].filter(Boolean).join(', ');
+
   const header: DescriptionItem[] = [
     { term: 'Subscription', value: row.subscription ?? '' },
     { term: 'Cluster', value: `${row.clusterName} ${SYSTEM_WORD[row.system]}` },
@@ -287,7 +292,7 @@ export function Inspector({
     >
       <Section
         headingLevel={2}
-        title={`Message ${row.messageId}`}
+        title={title}
         actions={
           <ActionIcon variant="subtle" size="sm" aria-label="Close message" onClick={close}>
             <IconX size={ICON.md} aria-hidden />

@@ -29,7 +29,14 @@ function labelOf(parts: readonly (string | number | null)[]): string {
  * The answer to a COUNT query: the top groups as bars, then every group in a table (design 2.5). The line above both says
  * what the counts are over, and a capped answer says so with a badge rather than showing a short list as if it were whole.
  */
-export function ChartTab({ groups }: Readonly<{ groups: SearchGroupsEvent | null }>) {
+export function ChartTab({
+  groups,
+  partial = false,
+}: Readonly<{
+  groups: SearchGroupsEvent | null;
+  /** The read stopped at a cap, was cut short or left a cluster out: every count is a floor, not a total. */
+  partial?: boolean;
+}>) {
   const rows = useMemo<Group[]>(
     () =>
       (groups?.groups ?? []).map((g, i) => ({
@@ -40,6 +47,7 @@ export function ChartTab({ groups }: Readonly<{ groups: SearchGroupsEvent | null
       })),
     [groups],
   );
+  const atLeast = partial || Boolean(groups?.capped);
   const columns = useMemo<Column<Group>[]>(() => {
     const names = groups?.columns ?? [];
     return [
@@ -50,9 +58,15 @@ export function ChartTab({ groups }: Readonly<{ groups: SearchGroupsEvent | null
         kind: 'identifier',
         priority: at === 0 ? 'essential' : 'high',
       })),
-      { id: 'count', header: 'Count', accessor: (r) => r.count, kind: 'number', priority: 'essential' },
+      {
+        id: 'count',
+        header: atLeast ? 'Count (at least)' : 'Count',
+        accessor: (r) => (atLeast ? `≥ ${number.format(r.count)}` : r.count),
+        kind: 'number',
+        priority: 'essential',
+      },
     ];
-  }, [groups]);
+  }, [groups, atLeast]);
 
   if (!groups) {
     return <EmptyState kind="empty" title="Counting" description="The groups appear here as clusters answer." />;
@@ -64,6 +78,12 @@ export function ChartTab({ groups }: Readonly<{ groups: SearchGroupsEvent | null
         <Text size="sm" c="var(--as-text-dimmed)">
           {`Counted over ${number.format(groups.countedOver)} messages examined.`}
         </Text>
+        {partial ? (
+          <>
+            <StatusBadge tone="warning">Partial</StatusBadge>
+            <Text size="sm">Counts cover only the rows read, so each is at least its figure.</Text>
+          </>
+        ) : null}
         {groups.capped ? (
           <>
             <StatusBadge tone="warning">Group cap reached</StatusBadge>
@@ -82,7 +102,8 @@ export function ChartTab({ groups }: Readonly<{ groups: SearchGroupsEvent | null
           gridAxis="x"
           gridProps={{ stroke: 'var(--as-chart-grid)' }}
           yAxisProps={{ width: 140 }}
-          valueFormatter={(v) => number.format(v)}
+          valueFormatter={(v) => (atLeast ? `≥ ${number.format(v)}` : number.format(v))}
+          xAxisLabel={atLeast ? 'Count (at least)' : 'Count'}
           barProps={{ isAnimationActive: false }}
         />
       ) : null}

@@ -109,9 +109,11 @@ export function AddFilterPopover({
             label="Field"
             placeholder="status, props.orderId, headers.type"
             data={fieldData}
-            // Tall enough for the usual list, so the dropdown is not a scroll region with nothing focusable in it.
-            maxDropdownHeight={360}
-            limit={10}
+            // Tall enough for the five it lists, so the dropdown is not a scroll region with nothing focusable in it.
+            maxDropdownHeight={200}
+            // Inside the popover's own frame: the list drops over the fields below it, not out of the frame as a second layer.
+            comboboxProps={{ withinPortal: false, shadow: 'none' }}
+            limit={5}
             data-autofocus
             required
             {...form.getInputProps('field')}

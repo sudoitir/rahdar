@@ -1,4 +1,8 @@
 /* The part of the page under the header: the query zone above the results zone, which takes what is left. */
+.body[data-locked] {
+  opacity: 0.55;
+}
+
 .body {
   display: flex;
   flex-direction: column;
@@ -15,7 +19,9 @@
 .editor {
   display: flex;
   flex-direction: column;
-  block-size: clamp(7.5rem, 38dvh, 24rem);
+  /* About four lines to start, growing with the query up to the editor's own ceiling: an empty box never pushes the
+     examples below the fold. */
+  block-size: auto;
 }
 
 .editor[data-folded] {
