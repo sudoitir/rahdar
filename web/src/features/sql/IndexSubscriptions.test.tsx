@@ -732,7 +732,10 @@ describe('IndexSubscriptions capture form', () => {
     });
     expect(await screen.findByText('Covers 2 destinations: ORDER.IN, ORDER.OUT')).toBeInTheDocument();
     expect(screen.getByText('Installed on 2 live nodes: primary, backup')).toBeInTheDocument();
-    expect(screen.getByText(/at most 10,000 messages or 500 B, whichever is reached first/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Objects and configuration' }));
+    await waitFor(() =>
+      expect(screen.getByText(/at most 10,000 messages or 500 B, whichever is reached first/)).toBeVisible(),
+    );
     expect(screen.getByText('divert rahdar.capture.abc.ORDER.IN.s1')).toBeInTheDocument();
     expect(screen.getByText('<diverts/>')).toBeInTheDocument();
     // The form is frozen on what was previewed until the operator asks to edit it.
