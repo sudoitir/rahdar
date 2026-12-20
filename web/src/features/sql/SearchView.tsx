@@ -62,6 +62,9 @@ const EXPORT: ActionVerb = { verb: 'Export', past: 'Exported', progressive: 'Exp
 /** Settled states of a cluster that did not read anything. */
 const UNREAD = new Set(['FAILED', 'NOT_SEARCHED', 'NOT_SUPPORTED']);
 
+/** A cluster the search could not look at, as opposed to one whose FROM matched nothing, which the empty state names. */
+const unread = (c: { state: string; reason: string | null }) => UNREAD.has(c.state) && c.reason !== 'UNMATCHED';
+
 const MESSAGE_READ = 'message:read';
 
 function refOf(cluster: ClusterSummary, environments: ReadonlyMap<string, string>): SearchClusterRef {
@@ -352,7 +355,7 @@ function Workspace({
       );
     }
     if (running) return null;
-    const unreadable = stream.clusters.length === 0 || stream.clusters.every((c) => UNREAD.has(c.state));
+    const unreadable = stream.clusters.length === 0 || stream.clusters.every(unread);
     if (status !== 'failed' && unreadable && (stream.done || status === 'disconnected')) {
       return (
         <EmptyState
@@ -377,7 +380,7 @@ function Workspace({
     }
     const examined = stream.progress?.examined ?? 0;
     const skipped = stream.clusters.filter((c) => c.state === 'NOT_SEARCHED' && c.reason === 'UNREADABLE');
-    const read = stream.clusters.length - skipped.length;
+    const read = stream.clusters.filter((c) => !(c.state === 'NOT_SEARCHED' && c.reason !== 'PERMISSION')).length;
     const skippedNote =
       skipped.length > 0
         ? ` ${skipped.map((c) => names.get(c.clusterId) ?? c.clusterId).join(', ')} could not be read at all, so nothing there was searched.`

@@ -87,6 +87,8 @@ public class EstateQueryCoordinator {
         PERMISSION,
         /** Readable by the caller, but the cluster cannot be read by a search at all (a queue that cannot be browsed). */
         UNREADABLE,
+        /** The name in FROM matched nothing on the cluster: there was nothing to read, which is not an empty read. */
+        UNMATCHED,
         BUDGET,
         BUSY,
         REVOKED
@@ -242,6 +244,10 @@ public class EstateQueryCoordinator {
                     .filter(c -> only == null || only.contains(c.cluster().id()))
                     .toList();
             announce(selected);
+            List<ClusterPlan> unmatched =
+                    selected.stream().filter(Execution::nothingToRead).toList();
+            unmatched.forEach(this::skip);
+            selected = selected.stream().filter(c -> !unmatched.contains(c)).toList();
             List<ClusterPlan> index = selected.stream()
                     .filter(c -> c.source() == EstatePlan.Source.INDEX)
                     .toList();
@@ -263,6 +269,35 @@ public class EstateQueryCoordinator {
                 events.histogram(histogram());
             }
             return finish();
+        }
+
+        /** A cluster read live whose plan holds no queue to read: it was not searched, and a zero would claim it was. */
+        private static boolean nothingToRead(ClusterPlan c) {
+            return c.source() == EstatePlan.Source.BROKER
+                    && c.targets().stream().noneMatch(t -> t.refused() == null);
+        }
+
+        /** Reports a cluster with nothing to read as not searched, with the planner's own reason. */
+        private void skip(ClusterPlan c) {
+            Notice why = c.notices().stream()
+                    .filter(n ->
+                            n.kind() == Notice.Kind.NOT_BROWSABLE || n.kind() == Notice.Kind.NO_SUBSCRIPTION_MATCHED)
+                    .findFirst()
+                    .orElse(null);
+            boolean refused = why != null && why.kind() == Notice.Kind.NOT_BROWSABLE;
+            emit(new ClusterEvent(
+                    c.cluster().id(),
+                    ClusterState.NOT_SEARCHED,
+                    refused ? Reason.UNREADABLE : Reason.UNMATCHED,
+                    c.source(),
+                    0,
+                    0,
+                    new Cause(
+                            refused ? "NOT_BROWSABLE" : "NO_SUBSCRIPTION_MATCHED",
+                            why == null ? "Nothing on this cluster matched FROM." : why.detail(),
+                            refused ? "Use a stream, or turn on capture." : "Check the name in FROM."),
+                    false,
+                    c.notices()));
         }
 
         private boolean budgetTimedOut() {
@@ -812,7 +847,8 @@ public class EstateQueryCoordinator {
             Bound bound = budget.exhausted();
             boolean unfinished = last.values().stream()
                     .anyMatch(e -> e.state() != ClusterState.COMPLETE
-                            && !(e.state() == ClusterState.NOT_SEARCHED && e.reason() == Reason.PERMISSION));
+                            && !(e.state() == ClusterState.NOT_SEARCHED
+                                    && (e.reason() == Reason.PERMISSION || e.reason() == Reason.UNMATCHED)));
             if (bound == null && !unfinished) {
                 return new Done(Status.COMPLETE, null, total);
             }

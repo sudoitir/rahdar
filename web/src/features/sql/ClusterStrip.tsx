@@ -21,6 +21,7 @@ const ORDER: Record<SearchClusterState, number> = {
 const REASON_WORD = {
   PERMISSION: 'permission',
   UNREADABLE: 'cannot be read',
+  UNMATCHED: 'nothing matched FROM',
   BUDGET: 'budget',
   BUSY: 'busy',
   REVOKED: 'revoked',

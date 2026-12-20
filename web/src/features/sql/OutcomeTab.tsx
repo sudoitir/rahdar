@@ -29,6 +29,8 @@ export function fixOf(c: SearchClusterEvent, name: string): string | null {
       return `Ask for message:read on ${name}`;
     case 'UNREADABLE':
       return 'Use a stream, or turn on capture';
+    case 'UNMATCHED':
+      return 'Check the name in FROM';
     case 'BUDGET':
       return 'Narrow the time window';
     case 'BUSY':

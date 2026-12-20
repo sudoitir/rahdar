@@ -106,7 +106,8 @@ class EstateQueryCoordinatorTest {
             plans.add(new EstatePlan.ClusterPlan(
                     c,
                     EstatePlan.Source.BROKER,
-                    List.of(),
+                    List.of(new EstatePlan.TargetPlan(
+                            "ORDER.IN", EstatePlan.Source.BROKER, EstatePlan.Estimate.of(10), null)),
                     List.of(),
                     List.of(),
                     EstatePlan.TimeBound.NONE,
@@ -226,6 +227,52 @@ class EstateQueryCoordinatorTest {
         assertThat(failed.state()).isEqualTo(ClusterState.FAILED);
         assertThat(failed.retryable()).isTrue();
         assertThat(failed.cause().message()).contains("connection refused");
+    }
+
+    @Test
+    void aClusterWithNothingToReadIsNotSearchedInsteadOfReadAsAZero() {
+        ScopedCluster read = cluster("read");
+        ScopedCluster none = cluster("none");
+        when(broker.execute(eq(read.id()), any(), any(), any(), anyInt(), any()))
+                .thenReturn(answered(1));
+        EstatePlan whole = planOf("SELECT * FROM q", read, none);
+        List<EstatePlan.ClusterPlan> adjusted = whole.clusters().stream()
+                .map(c -> c.cluster().id().equals(none.id())
+                        ? new EstatePlan.ClusterPlan(
+                                c.cluster(),
+                                c.source(),
+                                List.of(),
+                                c.pushed(),
+                                c.scanned(),
+                                c.timeBound(),
+                                c.estimate(),
+                                List.of(new QueryPlan.Notice(
+                                        QueryPlan.Notice.Kind.NO_SUBSCRIPTION_MATCHED, "Nothing matches q.")),
+                                c.plan())
+                        : c)
+                .toList();
+        EstatePlan plan = new EstatePlan(
+                whole.ast(),
+                whole.verdict(),
+                whole.marks(),
+                whole.scope(),
+                whole.time(),
+                adjusted,
+                whole.estimate(),
+                whole.budget(),
+                whole.fixes(),
+                whole.tail(),
+                whole.clauses());
+        Recorder events = new Recorder();
+
+        Done done = coordinator(4, Duration.ofSeconds(30)).run(new Request(plan, "u", null), events, new Token());
+
+        ClusterEvent skipped = events.finalOf(none.id());
+        assertThat(skipped.state()).isEqualTo(ClusterState.NOT_SEARCHED);
+        assertThat(skipped.reason()).isEqualTo(EstateQueryCoordinator.Reason.UNMATCHED);
+        assertThat(skipped.cause().message()).isEqualTo("Nothing matches q.");
+        verify(broker, never()).execute(eq(none.id()), any(), any(), any(), anyInt(), any());
+        assertThat(done.status()).isEqualTo(Status.COMPLETE);
     }
 
     @Test
