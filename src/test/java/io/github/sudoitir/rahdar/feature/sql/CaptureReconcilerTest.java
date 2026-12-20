@@ -74,6 +74,7 @@ class CaptureReconcilerTest {
         ownership = mock(ClusterOwnership.class);
         when(ownership.owns(CLUSTER)).thenReturn(true);
         tap = mock(CaptureTap.class);
+        when(tap.offered(any())).thenReturn(true);
         consumers = mock(CaptureConsumer.class);
         CaptureBus bus = mock(CaptureBus.class);
         RahdarInstance instance = mock(RahdarInstance.class);
@@ -119,6 +120,16 @@ class CaptureReconcilerTest {
                 addresses,
                 audit,
                 mock(CaptureLoss.class));
+    }
+
+    @Test
+    void aClusterWhoseSystemCannotTapIsLeftAloneWithoutAWarning() {
+        when(tap.offered(CLUSTER)).thenReturn(false);
+
+        reconciler.reconcileCluster(CLUSTER);
+
+        verify(tap, never()).installedNames(any(), any(), any());
+        verify(tap, never()).install(any(), any(), any(), any());
     }
 
     @Test
