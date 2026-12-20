@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Button, Group, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Button, Group, Select, Switch, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
@@ -311,7 +311,10 @@ function selectorField(partitioned: boolean, singleLog: boolean, filter: string)
   };
 }
 
-/** Where the browse stands: the group's offset on a log, or the page of a queue. */
+/**
+ * Where the browse stands. A queue's page number is a short status that stays beside the controls (`inline`); the
+ * group's offset on a log is a sentence, which is said on its own line under the toolbar (`note`).
+ */
 function browsePosition(
   partitioned: boolean,
   singleLog: boolean,
@@ -322,38 +325,34 @@ function browsePosition(
   pending: boolean,
 ) {
   // A stream is read by offset; no consumer group stands anywhere on it.
-  if (singleLog) return null;
+  if (singleLog) return { inline: null, note: null };
   if (partitioned) {
     // A merged page has no one offset for the group. Focusing a partition is what shows it.
     if (partition == null) {
-      return (
-        <Text size="xs" c="dimmed">
-          The group stands on each partition separately. Focus one partition to see its offset.
-        </Text>
-      );
+      return {
+        inline: null,
+        note: 'The group stands on each partition separately. Focus one partition to see its offset.',
+      };
     }
-    // Said in the toolbar, where its arrival moves nothing: the controls keep their place.
     if (log?.subscriptionPosition == null) {
-      return (
-        <Text size="xs" c="dimmed">
-          The group's position on this partition is unavailable.
-        </Text>
-      );
+      return { inline: null, note: "The group's position on this partition is unavailable." };
     }
-    return (
-      <Text size="xs" c="dimmed">
-        {`The group stands at offset ${log.subscriptionPosition.toLocaleString()} on partition ${log.partition ?? partition}: records from there on it has not read yet.`}
-      </Text>
-    );
+    return {
+      inline: null,
+      note: `The group stands at offset ${log.subscriptionPosition.toLocaleString()} on partition ${log.partition ?? partition}: records from there on it has not read yet.`,
+    };
   }
   // Until the first page answers nothing is known, so nothing is claimed; the box keeps the width of the settled text.
   let pages = `page ${page}`;
   if (!pending) pages = lastPage == null ? `page ${page} · total unavailable` : `page ${page} of ${lastPage}`;
-  return (
-    <Text size="xs" c="dimmed" miw="6rem" ta="end">
-      {pages}
-    </Text>
-  );
+  return {
+    inline: (
+      <Text size="xs" c="dimmed" miw="6rem" ta="end">
+        {pages}
+      </Text>
+    ),
+    note: null,
+  };
 }
 
 /** The node to browse, offered when more than one is manageable and the subscription is not a log. */
@@ -883,6 +882,16 @@ export function MessagesView() {
       search: (prev: Record<string, unknown>) => ({ ...prev, node: node || undefined, page: undefined }),
     });
 
+  const position = browsePosition(
+    partitioned,
+    singleLog,
+    browse.partition,
+    messages.data?.log,
+    page,
+    lastPage,
+    messages.isPending,
+  );
+
   return (
     <Page fill>
       {header}
@@ -920,40 +929,22 @@ export function MessagesView() {
           </>
         }
         end={
-          <>
+          // One row of controls, all the height of a toolbar control; what the position says is under it, not in it.
+          <Group gap="sm" wrap="nowrap" align="center">
             {followable ? (
-              // The controls, then the help under them: a sentence beside them would crowd them at a narrow width.
-              <Stack gap="xs" align="flex-end">
-                <Group gap="md" wrap="nowrap">
+              <>
+                <div className={classes.follow}>
                   <Switch
-                    size="xs"
+                    size="md"
                     label="Follow"
                     checked={following}
                     onChange={(e) => setFollow(e.currentTarget.checked)}
                   />
-                  <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
-                </Group>
-                {browsePosition(
-                  partitioned,
-                  singleLog,
-                  browse.partition,
-                  messages.data?.log,
-                  page,
-                  lastPage,
-                  messages.isPending,
-                )}
-              </Stack>
-            ) : (
-              browsePosition(
-                partitioned,
-                singleLog,
-                browse.partition,
-                messages.data?.log,
-                page,
-                lastPage,
-                messages.isPending,
-              )
-            )}
+                </div>
+                <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
+              </>
+            ) : null}
+            {position.inline}
             <SelectionSlots
               clusterId={clusterId}
               subscription={subscription}
@@ -963,9 +954,10 @@ export function MessagesView() {
               total={selectionTotal}
               onClear={() => setSelected(new Set())}
             />
-          </>
+          </Group>
         }
       />
+      {partitioned && !singleLog ? <div className={classes.helper}>{position.note}</div> : null}
 
       <MessageActions
         clusterId={clusterId}

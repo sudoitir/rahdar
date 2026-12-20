@@ -10,6 +10,7 @@ import { useRoleIds } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { Toolbar } from '../../ui/Toolbar.tsx';
+import classes from './MessageActions.module.css';
 import { useMessageAction, type MessageActionKind } from './api.ts';
 import { BulkActionPreview } from './BulkActionPreview.tsx';
 import { useActionGate } from './gates.ts';
@@ -187,7 +188,7 @@ export function MessageActions({
         end={
           selected.size > 0 ? (
             <>
-              <Text size="xs" fw="strong" role="status">
+              <Text size="xs" fw="strong" role="status" className={classes.count}>
                 {selected.size} selected
               </Text>
               {ACTIONS.map((a) => (

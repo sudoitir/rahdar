@@ -118,7 +118,7 @@ anything outside Rahdar.
   `src/features/kafka/PartitionsView.test.tsx`.
 - [x] 3.13 R25: `SendMessage` footer. Check: `npx vitest run src/features/messages/SendMessage.test.tsx` (button
   "Send message" by role; create the test if absent).
-- [ ] 3.14 R26: the group toolbar row, helper line, selection bar. Check: `npx vitest run
+- [x] 3.14 R26: the group toolbar row, helper line, selection bar. Check: `npx vitest run
   src/features/messages/MessagesView.test.tsx`, then the capture in 5.2.
 - [ ] 3.15 R7: "Send message…" on a destination row where `messages.send` is offered. Check: `npx vitest run
   src/features/resources/ResourceActions.test.tsx` (or the row-menu test of destinations).

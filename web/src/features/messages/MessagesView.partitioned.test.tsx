@@ -298,6 +298,28 @@ describe('MessagesView exporting a log page', () => {
   });
 });
 
+describe('MessagesView the toolbar of a group', () => {
+  it('keeps Follow and Export in the toolbar and says where the group stands on a line under it', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+
+    const toolbar = screen.getByRole('group', { name: 'Message filters' });
+    expect(within(toolbar).getByRole('switch', { name: 'Follow' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+
+    const note = screen.getByText(
+      'The group stands on each partition separately. Focus one partition to see its offset.',
+    );
+    expect(toolbar).not.toContainElement(note);
+    // The line is directly under the toolbar, before the table.
+    expect(toolbar.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      note.compareDocumentPosition(screen.getByRole('grid', { name: 'Messages' })) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 describe('MessagesView producing to a log', () => {
   it('offers Produce in place of Send, and opens the produce dialog', async () => {
     mockKafka(() => page([record(1)], mergedLog()));
