@@ -532,6 +532,20 @@ class MessageServiceTest {
     }
 
     @Test
+    void aSendToAQueueWithNoAddressGoesStraightToTheQueue() {
+        // ActiveMQ Classic's queue has no address: sending to a null destination was a 500.
+        when(locator.locate(CLUSTER, "classic.q"))
+                .thenReturn(List.of(new QueueLocation(NODE_A, "classic.q", null, "ANYCAST", 3L)));
+
+        Attempt<Outcome> result = service.send(CLUSTER, "classic.q", NODE_A, sendRequest(), false);
+
+        assertThat(result)
+                .isInstanceOfSatisfying(
+                        Attempt.Ok.class, ok -> assertThat(ok.value()).isEqualTo(new Outcome.Affected(1, NODE_A)));
+        verify(messages).sendTo(eq(CLUSTER), eq(NODE_A), eq(ResourceRef.subscription("classic.q")), any());
+    }
+
+    @Test
     void aSendThatTheBrokerRefusesIsReportedAndAuditedAsFailed() {
         doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.CREDENTIALS_REJECTED, "denied"))
                 .when(messages)
