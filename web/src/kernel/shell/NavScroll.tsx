@@ -4,8 +4,12 @@ import { useLocation } from '@tanstack/react-router';
 
 import styles from './NavScroll.module.css';
 
-/** Room kept between the open row and the list's edge when it is brought into view: about half a row. */
-const MARGIN_REM = 1.25;
+/**
+ * Room kept between the open row and the list's edge when it is brought into view: the depth of the fade at that edge
+ * (`NavScroll.module.css`) and a little more, so the open row is never drawn faded under it.
+ */
+const START_MARGIN_REM = 1.75;
+const END_MARGIN_REM = 4.25;
 
 /**
  * The sidebar's scrolling list. It says that it scrolls (its edges fade where rows are hidden past them, so the list
@@ -30,11 +34,15 @@ export function NavScroll({ children, className, ...rest }: Readonly<ComponentPr
     const el = viewport.current;
     const row = el?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!el || !row) return;
-    const margin = MARGIN_REM * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     const top = row.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
     const bottom = top + row.offsetHeight;
-    if (top - margin < el.scrollTop) el.scrollTop = Math.max(0, top - margin);
-    else if (bottom + margin > el.scrollTop + el.clientHeight) el.scrollTop = bottom + margin - el.clientHeight;
+    // The list's own end has no fade, so a row that sits there is already clear of it.
+    const room = el.scrollHeight - el.clientHeight;
+    if (top - START_MARGIN_REM * rem < el.scrollTop) el.scrollTop = Math.max(0, top - START_MARGIN_REM * rem);
+    else if (bottom + END_MARGIN_REM * rem > el.scrollTop + el.clientHeight && el.scrollTop < room) {
+      el.scrollTop = Math.min(room, bottom + END_MARGIN_REM * rem - el.clientHeight);
+    }
     measure();
   }, [place, measure]);
 
