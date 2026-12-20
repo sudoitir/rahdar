@@ -90,7 +90,7 @@
 }
 
 .hint {
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--mantine-font-size-sm);
   color: var(--as-text-dimmed);
 }
 

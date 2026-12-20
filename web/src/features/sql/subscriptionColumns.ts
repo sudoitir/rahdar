@@ -71,6 +71,8 @@ export function subscriptionColumns({
       accessor: () => '',
       cell: (s) => createElement(DeleteCell, { clusterId, subscription: s, canWrite: mayChange(s) }),
       kind: 'status',
+      // The button's own width, so the last column is never cut at the table's edge.
+      min: 9,
       priority: 'essential',
     },
   ];

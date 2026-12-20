@@ -7,3 +7,13 @@
 .form {
   max-inline-size: 32.5rem;
 }
+
+/* A configuration is read whole: long lines wrap instead of running off the block. */
+.config {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.open {
+  transform: rotate(180deg);
+}

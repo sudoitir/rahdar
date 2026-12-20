@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Button, Code, Collapse, Group, NumberInput, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import { useParams } from '@tanstack/react-router';
 
 import {
@@ -12,9 +13,11 @@ import {
 import classes from './IndexSubscriptions.module.css';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { useClusters } from '../clusters/index.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Notice } from '../../ui/Notice.tsx';
@@ -23,42 +26,131 @@ import { DataTable } from '../../ui/table/index.ts';
 import { bytes } from './subscriptionFormat.ts';
 import { subscriptionColumns } from './subscriptionColumns.ts';
 
+/** The systems a capture can run on; each names its own objects, so the screen never describes another system's. */
+type CaptureSystem = 'artemis' | 'activemq' | 'rabbitmq';
+
+/** What a system's capture is made of, in its own words: the title, how it copies, and what stays on the broker. */
+function captureWords(system: CaptureSystem, target: string): { title: string; how: ReactNode; stays: ReactNode } {
+  switch (system) {
+    case 'rabbitmq':
+      return {
+        title: 'This adds a stream and bindings to the cluster',
+        how: (
+          <>
+            Rahdar will create a <strong>stream</strong> in the queue&apos;s virtual host and a <strong>binding</strong>{' '}
+            from each exchange that routes to {target} to that stream, with the same routing key and arguments, so a
+            message published through an exchange reaches the stream as well as the queue. Nothing is taken from the
+            queue: the stream is read as a log from an offset Rahdar stores. A message published to the default exchange
+            straight to the queue passes no binding, so it is not captured.
+          </>
+        ),
+        stays: (
+          <>
+            The stream and its bindings survive a broker restart. Removing this subscription is what removes them;
+            nothing else will. The preview below shows the permission change that keeps the stream readable by Rahdar
+            alone: a user&apos;s read permission must not match <Code>rahdar.capture.*</Code>.
+          </>
+        ),
+      };
+    case 'activemq':
+      return {
+        title: 'This adds a mirror consumer queue on every live node',
+        how: (
+          <>
+            Rahdar will create a <strong>consumer queue</strong> on <Code>VirtualTopic.Mirror.&lt;queue&gt;</Code> for{' '}
+            {target}. The broker must run with <Code>useMirroredQueues</Code>: it then publishes every message sent to
+            the queue on that topic, and its virtual topic delivers a copy to Rahdar&apos;s queue. The application keeps
+            consuming the original undisturbed.
+          </>
+        ),
+        stays: (
+          <>
+            The consumer queue persists across a broker restart. ActiveMQ Classic cannot drop the oldest copy, so a
+            holding queue that passes its size bound is removed, and capture reports that it lost messages from then.
+            Removing this subscription is what removes the queue; nothing else will. The preview below shows the broker
+            configuration this relies on.
+          </>
+        ),
+      };
+    case 'artemis':
+      return {
+        title: 'This changes routing on every live node',
+        how: (
+          <>
+            On each live node Rahdar will create a <strong>non-exclusive divert</strong> from {target}, a{' '}
+            <strong>ring-bounded, non-durable subscription</strong> to hold the copies, an{' '}
+            <strong>address setting</strong> that stops the broker paging or blocking on Rahdar&apos;s account, and a{' '}
+            <strong>security setting</strong> restricting that subscription to Rahdar&apos;s own role. Production
+            routing is untouched — the divert copies, it does not take.
+          </>
+        ),
+        stays: (
+          <>
+            None of those objects disappears when the broker restarts. Removing this subscription is what removes them;
+            nothing else will. The equivalent, for an estate that deploys from <Code>broker.xml</Code>, is a{' '}
+            <Code>divert</Code> onto <Code>rahdar.capture.…</Code> with{' '}
+            <Code>&lt;exclusive&gt;false&lt;/exclusive&gt;</Code>, plus an <Code>address-setting</Code> for{' '}
+            <Code>rahdar.capture.&lt;instance&gt;.#</Code> with <Code>DROP</Code>, a <Code>ring-size</Code>, a{' '}
+            <Code>max-size-bytes</Code> and an <Code>expiry-delay</Code>. The preview below shows the exact
+            configuration.
+          </>
+        ),
+      };
+  }
+}
+
 /**
- * What a capture tap creates on every live node, in the words the operator needs
+ * What a capture tap creates, in the words of the cluster's own system and the operator needs
  * before agreeing to it. Not documentation: this is the last screen before Rahdar
  * starts mutating broker routing on a schedule, so the whole blast radius is here.
  */
-function CaptureBlastRadius({ pattern, retentionDays }: Readonly<{ pattern: string; retentionDays: number }>) {
-  const target = pattern.trim() || 'these subscriptions';
+function CaptureBlastRadius({
+  system,
+  pattern,
+  retentionDays,
+}: Readonly<{ system: CaptureSystem; pattern: string; retentionDays: number }>) {
+  const words = captureWords(system, pattern.trim() || 'these subscriptions');
   return (
-    <Notice tone="warning" title="This changes routing on every live node">
+    <Notice tone="warning" title={words.title}>
       <Stack gap="sm">
-        <Text size="sm">
-          On each live node Rahdar will create a <strong>non-exclusive divert</strong> from {target}, a{' '}
-          <strong>ring-bounded, non-durable subscription</strong> to hold the copies, an{' '}
-          <strong>address setting</strong> that stops the broker paging or blocking on Rahdar&apos;s account, and a{' '}
-          <strong>security setting</strong> restricting that subscription to Rahdar&apos;s own role. Production routing
-          is untouched — the divert copies, it does not take.
-        </Text>
-        <Text size="sm">
-          None of those objects disappears when the broker restarts. Removing this subscription is what removes them;
-          nothing else will.
-        </Text>
+        <Text size="sm">{words.how}</Text>
         <Text size="sm">
           Every message the destination routes is stored — headers, properties and the body — for {retentionDays} day
           {retentionDays === 1 ? '' : 's'} or until the size bound is reached, whichever comes first, and is searchable
           by anyone who can read messages on this cluster.
         </Text>
-        <Text size="sm">
-          The equivalent, for an estate that deploys from <Code>broker.xml</Code>, is a <Code>divert</Code> onto{' '}
-          <Code>rahdar.capture.…</Code> with <Code>&lt;exclusive&gt;false&lt;/exclusive&gt;</Code>, plus an{' '}
-          <Code>address-setting</Code> for <Code>rahdar.capture.&lt;instance&gt;.#</Code> with <Code>DROP</Code>, a{' '}
-          <Code>ring-size</Code>, a <Code>max-size-bytes</Code> and an <Code>expiry-delay</Code>. The preview below
-          shows the exact configuration.
-        </Text>
+        <Text size="sm">{words.stays}</Text>
       </Stack>
     </Notice>
   );
+}
+
+/** The pattern field's words and the capture mode's one-line description, per system. */
+const PATTERN_WORDS: Record<CaptureSystem, { description: string; placeholder: string; capture: string }> = {
+  artemis: {
+    description: 'Artemis wildcards: * is one level, # is many. ORDER.# captures every ORDER subscription.',
+    placeholder: 'ORDER.IN',
+    capture:
+      "Rahdar installs a divert-fed tap on every live node and records everything the destination routed, whether or not anything consumed it. It changes the broker's routing configuration.",
+  },
+  activemq: {
+    description: 'ActiveMQ wildcards: * is one segment, > is the rest. ORDER.> captures every ORDER queue.',
+    placeholder: 'ORDER.IN',
+    capture:
+      "Rahdar adds a consumer queue on the broker's mirror of each destination, on every live node, and records everything sent to it, whether or not anything consumed it. The broker must run with useMirroredQueues.",
+  },
+  rabbitmq: {
+    description:
+      "RabbitMQ wildcards: * matches any characters, regex('…') a regular expression. A queue is vhost/name.",
+    placeholder: '/orders',
+    capture:
+      "Rahdar adds a stream beside each queue and binds it wherever the queue is bound, then records everything the exchanges route to the queue, whether or not anything consumed it. It changes the cluster's topology.",
+  },
+};
+
+/** The capture words of a system; an unknown system reads as Artemis, the one that was the screen's first. */
+function captureSystemOf(system: string | undefined): CaptureSystem {
+  return system === 'rabbitmq' || system === 'activemq' ? system : 'artemis';
 }
 
 /** A bound the server enforces, checked on blur with the same limits so a refusal is seen beside its field. */
@@ -126,9 +218,23 @@ function CaptureBounds({
 }>) {
   return (
     <>
-      <Button size="compact-xs" variant="subtle" aria-expanded={open} onClick={onToggle}>
-        {open ? 'Hide capture bounds' : 'Capture bounds (defaults apply when left empty)'}
-      </Button>
+      <Group gap="xs" wrap="nowrap">
+        <Button
+          size="compact-xs"
+          variant="subtle"
+          color="gray"
+          aria-expanded={open}
+          onClick={onToggle}
+          rightSection={<IconChevronDown size={ICON.sm} aria-hidden className={open ? classes.open : undefined} />}
+        >
+          {open ? 'Hide capture bounds' : 'Capture bounds'}
+        </Button>
+        {open ? null : (
+          <Text size="xs" c="dimmed">
+            Defaults apply when left empty.
+          </Text>
+        )}
+      </Group>
       <Collapse expanded={open}>
         <Stack gap="xs">
           {(Object.keys(LIMITS) as BoundField[]).map((field) => (
@@ -187,9 +293,9 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
       {preview.brokerXml ? (
         <>
           <Text size="xs" fw="strong">
-            The equivalent configuration
+            The configuration this capture relies on
           </Text>
-          <Code block tabIndex={0} role="region" aria-label="Equivalent configuration, scrollable">
+          <Code block tabIndex={0} role="region" aria-label="Configuration, scrollable" className={classes.config}>
             {preview.brokerXml}
           </Code>
         </>
@@ -340,10 +446,12 @@ function SubmitControls({
  */
 function CreateSubscription({
   clusterId,
+  system,
   canWrite,
   canCapture,
 }: Readonly<{
   clusterId: string;
+  system: CaptureSystem;
   canWrite: boolean;
   canCapture: boolean;
 }>) {
@@ -394,8 +502,8 @@ function CreateSubscription({
     <Stack gap="xs" className={classes.form}>
       <TextInput
         label="Subscription or pattern"
-        description="Artemis wildcards: * is one level, # is many. ORDER.# captures every ORDER subscription."
-        placeholder="ORDER.IN"
+        description={PATTERN_WORDS[system].description}
+        placeholder={PATTERN_WORDS[system].placeholder}
         value={pattern}
         readOnly={frozen}
         onChange={(e) => setPattern(e.currentTarget.value)}
@@ -414,9 +522,9 @@ function CreateSubscription({
       <Text size="xs" c="dimmed">
         {mode === 'SAMPLE'
           ? 'Just sampling: Rahdar polls these subscriptions and records what it saw. A message that arrives and is consumed between two polls is never recorded.'
-          : "Rahdar installs a divert-fed tap on every live node and records everything the destination routed, whether or not anything consumed it. It changes the broker's routing configuration."}
+          : PATTERN_WORDS[system].capture}
       </Text>
-      {capture ? (
+      {capture && system === 'artemis' ? (
         <TextInput
           label="Capture filter (optional)"
           description="An Artemis filter expression. Narrows both what the broker copies and what Rahdar stores."
@@ -467,7 +575,7 @@ function CreateSubscription({
             onChange={(field, v) => setBounds((prev) => ({ ...prev, [field]: v }))}
             onBlur={(field) => check(field, rangeError(LIMITS[field], bounds[field]))}
           />
-          <CaptureBlastRadius pattern={pattern} retentionDays={retention} />
+          <CaptureBlastRadius system={system} pattern={pattern} retentionDays={retention} />
         </>
       ) : null}
       <StoresBodiesNotice pattern={pattern} retention={retention} capture={capture} />
@@ -499,6 +607,8 @@ function CreateSubscription({
 export function IndexSubscriptions() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const subscriptions = useIndexSubscriptions(clusterId);
+  const clusters = useClusters();
+  const system = captureSystemOf(clusters.data?.find((c) => c.id === clusterId)?.system.id);
   const { can, loading } = useCan();
   // While grants are still loading the control is offered: refusing before the
   // answer has arrived is a claim that was never checked.
@@ -532,14 +642,14 @@ export function IndexSubscriptions() {
             <EmptyState
               kind="empty"
               title="Nothing is being indexed"
-              description="No subscription on this cluster is captured, so the SQL Console answers every query from the live brokers and cannot find a message that has already been consumed. Index a subscription below to change that — it stores message payload, so it is a deliberate choice rather than a default."
+              description="No subscription on this cluster is captured, so Message search answers every query from the live brokers and cannot find a message that has already been consumed. Index a subscription below to change that — it stores message payload, so it is a deliberate choice rather than a default."
             />
           }
         />
       </Section>
 
       <Section title="Index a subscription" headingLevel={3}>
-        <CreateSubscription clusterId={clusterId} canWrite={canWrite} canCapture={canCapture} />
+        <CreateSubscription clusterId={clusterId} system={system} canWrite={canWrite} canCapture={canCapture} />
       </Section>
     </Stack>
   );
