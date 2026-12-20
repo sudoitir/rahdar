@@ -8,22 +8,13 @@ import {
   IconFileText,
   IconLink,
   IconMail,
-  IconSend,
   IconTrash,
 } from '@tabler/icons-react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { subscriptionRef } from '../../kernel/api/resourceId.ts';
 import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
-import type {
-  ActionProps,
-  DestinationTarget,
-  HostedDialogProps,
-  MessageTarget,
-  SubscriptionTarget,
-} from '../../kernel/actions/types.ts';
-import { useKindVerbRefusal } from '../../kernel/auth/kindVerbs.ts';
-import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import type { ActionProps, HostedDialogProps, MessageTarget, SubscriptionTarget } from '../../kernel/actions/types.ts';
 import { absoluteHref, clusterHref } from '../../kernel/routing/href.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { useRoleIds } from '../clusters/index.ts';
@@ -31,8 +22,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify } from '../../ui/notify.ts';
 import { useMessageAction } from './api.ts';
-import { useActionGate, useMessageGate } from './gates.ts';
-import { SendMessage } from './SendMessage.tsx';
+import { useActionGate } from './gates.ts';
 import { announceFailure, VERBS } from './outcomes.ts';
 import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 
@@ -246,43 +236,6 @@ function OneMessageItem({
       verdict={gate}
       onExplain={(verdict) => host.explain(verdict, ONE[action].what)}
       onSelect={() => host.open(OneMessageDialog, { clusterId, target, action })}
-    />
-  );
-}
-
-function SendToDestinationDialog({
-  opened,
-  onClose,
-  clusterId,
-  target,
-}: HostedDialogProps & { clusterId: string; target: DestinationTarget }) {
-  return (
-    <SendMessage
-      clusterId={clusterId}
-      subscriptionName={target.name}
-      targetId={target.id}
-      subject={`destination "${target.name}"`}
-      opened={opened}
-      onClose={onClose}
-    />
-  );
-}
-
-/**
- * "Send message…" on a destination's row, where the destination's kind takes messages directly (an ActiveMQ Classic
- * topic): one message to the destination itself. A caller without `message:send` sees it disabled, with the reason.
- */
-export function SendToDestination({ clusterId, target, host }: Readonly<ActionProps<DestinationTarget>>) {
-  const refusal = useKindVerbRefusal(clusterId, target.kind, 'send');
-  const gate = useMessageGate(clusterId, 'message:send', 'Send messages', FEATURE.messagesSend);
-  if (refusal || !gate) return null;
-  return (
-    <ActionMenuItem
-      label="Send message…"
-      icon={<IconSend size="1rem" aria-hidden />}
-      verdict={gate}
-      onExplain={(verdict) => host.explain(verdict, 'sending a message to this destination')}
-      onSelect={() => host.open(SendToDestinationDialog, { clusterId, target })}
     />
   );
 }

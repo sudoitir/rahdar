@@ -5,6 +5,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { ActionHost, DestinationTarget } from '../../kernel/actions/types.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { ledger } from '../../test/features.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -15,8 +16,9 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => () => {},
 }));
 
-const { SendToDestination } = await import('./rowActions.tsx');
-const { SendMessage } = await import('./SendMessage.tsx');
+const { SendToDestination } = await import('./SendToDestination.tsx');
+const { activemqFeature } = await import('./feature.ts');
+const { SendMessage } = await import('../messages/index.ts');
 
 const topic: DestinationTarget = { id: 'activemq.topic/prices', kind: 'activemq.topic', name: 'prices' };
 
@@ -37,6 +39,13 @@ function serve(verbs: string[], permissions: string[]) {
         topology: { clusterId: 'c1', nodes: [] },
         system: { id: 'activemq', name: 'Apache ActiveMQ Classic' },
         kinds: [
+          {
+            id: 'activemq.queue',
+            resourceClass: 'SUBSCRIPTION',
+            partitioned: false,
+            label: { singular: 'Queue', plural: 'Queues' },
+            verbs: ['create', 'delete'],
+          },
           {
             id: 'activemq.topic',
             resourceClass: 'DESTINATION',
@@ -109,6 +118,42 @@ describe('Send message… on a destination row', () => {
     serve(['create'], ['*']);
     row(hostOf());
 
+    await screen.findByRole('button', { name: 'Row actions' });
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Send message…' })).not.toBeInTheDocument());
+  });
+});
+
+describe('who contributes the item', () => {
+  const entries = activemqFeature.slots?.['destination.actions'] ?? [];
+
+  it('is the ActiveMQ feature, for ActiveMQ clusters only', () => {
+    expect(entries.map((e) => e.id)).toEqual(['activemq.send']);
+    expect(entries.every((e) => e.feature === 'system.activemq')).toBe(true);
+  });
+
+  it('is left out of a RabbitMQ cluster, whose exchange has its own Publish', () => {
+    const rabbit = ledger({}, {}, 'rabbitmq');
+    expect(entries.some((e) => featureStatus(rabbit, e.feature).visible)).toBe(false);
+    expect(entries.every((e) => featureStatus(ledger({}, {}, 'activemq'), e.feature).visible)).toBe(true);
+  });
+
+  it('gives a Classic queue row nothing, since a queue has no send verb of its own', async () => {
+    serve(['create', 'delete'], ['*']);
+    renderWithProviders(
+      <Menu opened withinPortal={false}>
+        <Menu.Target>
+          <button>Row actions</button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <SendToDestination
+            clusterId="c1"
+            target={{ id: 'activemq.queue/orders', kind: 'activemq.queue', name: 'orders' }}
+            host={{ open: vi.fn(), explain: vi.fn(), copy: vi.fn() }}
+            mode="act"
+          />
+        </Menu.Dropdown>
+      </Menu>,
+    );
     await screen.findByRole('button', { name: 'Row actions' });
     await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Send message…' })).not.toBeInTheDocument());
   });

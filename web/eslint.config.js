@@ -8,6 +8,7 @@ import boundaries from 'eslint-plugin-boundaries';
 // Module boundaries (ADR-0074). A feature may import another only through its `index.ts`, and only
 // along these edges (design D5); every feature may use clusters, the platform they all work on.
 const featureEdges = {
+  activemq: ['messages'],
   apitokens: ['security'],
   audit: ['security'],
   brokerconfig: ['messages'],

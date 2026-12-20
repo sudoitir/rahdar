@@ -13,7 +13,6 @@ import {
   MoveMessage,
   OpenMessage,
   RetryMessage,
-  SendToDestination,
 } from './rowActions.tsx';
 
 /** Message-browse navigable state (ADR-0021). Selection stays ephemeral (D10), not in the URL. */
@@ -105,10 +104,6 @@ export const messagesFeature = defineFeature({
   slots: {
     'subscription.actions': [
       { id: 'messages.browse', order: 20, section: 'open', Component: BrowseSubscriptionMessages },
-    ],
-    // Offered for a destination kind the system gives the send verb (a Classic topic); the item itself reads the verb.
-    'destination.actions': [
-      { id: 'messages.destination.send', order: 30, section: 'operate', Component: SendToDestination },
     ],
     'message.actions': [
       { id: 'messages.open', order: 10, section: 'open', Component: OpenMessage },
