@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.feature.messages.FilterAst;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetRegistry.ClockOffset;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -1012,5 +1013,25 @@ class QueryPlannerTest {
         assertThat(two.tail().reason()).contains("2 clusters");
         assertThat(two.tail().fix().label()).isEqualTo("Search only a");
         assertThat(two.tail().fix().edits().getFirst().insert()).isEqualTo(" WHERE cluster = 'a'");
+    }
+
+    @Test
+    void aClusterThatIsDownWhenItsLogsAreListedIsNotSearchedAndTheOthersAre() {
+        oneQueue(10);
+        String sql = "SELECT * FROM \"ORDER.IN\"";
+        QueryPlanner spied = org.mockito.Mockito.spy(planner);
+        org.mockito.Mockito.doThrow(new BrokerConnectionException(
+                        BrokerConnectionException.Kind.UNREACHABLE, "RabbitMQ did not accept the connection in time."))
+                .when(spied)
+                .plan(eq(OTHER), any());
+
+        EstatePlan plan = spied.planEstate(
+                parser.parse(sql), scopeOf(QueryScopeResolver.Kind.ALL, scoped(CLUSTER, "a"), scoped(OTHER, "b")));
+
+        assertThat(plan.clusters()).hasSize(1);
+        assertThat(plan.scope().refused()).singleElement().satisfies(r -> {
+            assertThat(r.cluster().name()).isEqualTo("b");
+            assertThat(r.message()).contains("did not accept the connection");
+        });
     }
 }

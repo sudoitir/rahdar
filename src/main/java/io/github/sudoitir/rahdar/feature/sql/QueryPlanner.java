@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Target;
 import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.ScopedCluster;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetRegistry.ClockOffset;
 import io.github.sudoitir.rahdar.platform.broker.ClockOffsetService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -566,7 +567,8 @@ public class QueryPlanner {
             } catch (SqlSyntaxException e) {
                 firstRefusal = firstRefusal == null ? e : firstRefusal;
                 leftOut++;
-            } catch (ConflictException e) {
+            } catch (ConflictException | BrokerConnectionException e) {
+                // A cluster that is down while its logs are listed is not searched; the others still are.
                 leftOut++;
                 refused.add(new EstatePlan.Refused(cluster, e.getMessage()));
             }
