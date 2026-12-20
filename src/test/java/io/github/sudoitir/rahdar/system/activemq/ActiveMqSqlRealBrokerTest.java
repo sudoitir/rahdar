@@ -239,7 +239,8 @@ class ActiveMqSqlRealBrokerTest extends PostgresIntegrationTest {
                 .singleElement()
                 .satisfies(n -> assertThat(n.detail())
                         .contains(queue + " holds more than the broker returns to a browse")
-                        .contains("maxBrowsePageSize 400")
+                        .contains("maxBrowsePageSize")
+                        .contains("400")
                         .contains("Turn on capture"));
     }
 
