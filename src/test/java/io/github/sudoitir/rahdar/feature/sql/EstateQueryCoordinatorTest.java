@@ -5,9 +5,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -517,7 +517,8 @@ class EstateQueryCoordinatorTest {
         assertThat(done.status()).isEqualTo(Status.PARTIAL);
         assertThat(done.bound()).isEqualTo(EstateQueryCoordinator.EndBound.TIMEOUT);
         assertThat(events.finalOf(slow.id()).state()).isNotEqualTo(ClusterState.COMPLETE);
-        verify(permits.get(slow.id()), atLeastOnce()).close();
+        // The interrupted cluster releases its permit on its own thread, a moment after the fan-out has returned.
+        verify(permits.get(slow.id()), timeout(2_000).atLeastOnce()).close();
         verify(queryPermit).close();
     }
 
