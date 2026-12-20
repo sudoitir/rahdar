@@ -14,7 +14,6 @@ import io.github.sudoitir.rahdar.feature.sql.QueryMark.Fix;
 import io.github.sudoitir.rahdar.feature.sql.QueryMark.Severity;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
-import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
@@ -32,7 +31,8 @@ import org.springframework.stereotype.Component;
  * Chooses the clusters a search reads, for the person who asked (design 5 of the message-search change).
  *
  * <p>The registry is partitioned three ways, never refused as a whole: the clusters the caller may <em>see</em>
- * (they hold {@code cluster:read}), of those the ones they may <em>read</em> messages on (for the pattern the query
+ * (the same rule as the rest of the product: a grant on the cluster, or on a queue or address of it
+ * through a team or a share), of those the ones they may <em>read</em> messages on (for the pattern the query
  * names), and the rest, <em>not readable</em>. A cluster the query leaves out with a {@code cluster} or
  * {@code system} predicate is in none of them. The predicate is evaluated over the whole boolean tree, so a cluster
  * under {@code OR} or {@code NOT} narrows the set the same way a plain list does.
@@ -81,7 +81,7 @@ public class QueryScopeResolver {
     public Scope resolve(QueryAst ast) {
         List<ScopedCluster> visible = new ArrayList<>();
         for (RegisteredCluster cluster : directory.clusters()) {
-            if (access.holds(cluster.getId(), Permissions.CLUSTER_READ)) {
+            if (access.mayVisible(cluster.getId())) {
                 visible.add(new ScopedCluster(cluster.getId(), cluster.getName(), kinds.systemId(cluster.getId())));
             }
         }

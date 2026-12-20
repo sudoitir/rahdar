@@ -101,6 +101,14 @@ public class ClusterAccessGuard {
         }
     }
 
+    /**
+     * Whether {@link #requireVisible} would pass: the caller may read the cluster or some queue or address on it,
+     * through a grant, a team or a share. For filtering a list rather than refusing a request.
+     */
+    public boolean mayVisible(UUID clusterId) {
+        return perm.canSeeCluster(clusterId);
+    }
+
     /** {@link #requireAll} for one resource. */
     public void requireResource(UUID clusterId, ResourceRef resource, String permission) {
         requireAll(clusterId, List.of(new Requirement(resource, permission)));

@@ -15,7 +15,6 @@ import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.Scope;
 import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.ScopedCluster;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
-import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
@@ -59,7 +58,7 @@ class QueryScopeResolverTest {
         when(kinds.systemId(gamma)).thenReturn("rabbitmq");
         when(kinds.systemId(secret)).thenReturn("kafka");
         for (UUID id : List.of(alpha, beta, gamma)) {
-            when(access.holds(id, Permissions.CLUSTER_READ)).thenReturn(true);
+            when(access.mayVisible(id)).thenReturn(true);
         }
         for (UUID id : List.of(alpha, beta)) {
             when(access.mayOnAll(
