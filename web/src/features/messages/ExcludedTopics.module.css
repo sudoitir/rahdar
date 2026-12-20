@@ -1,0 +1,14 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* The disclosure's chevron turns to point at what it opened: one icon, rotated, in the fast duration. */
+.chevron {
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.root button[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}

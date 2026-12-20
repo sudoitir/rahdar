@@ -151,7 +151,7 @@ Files: `web/src/features/messages/{api.ts,kafkaDeadLetterWords.ts,kafkaDeadLette
 
 Files: `web/src/features/messages/{DeadLettersKafka.tsx,ExcludedTopics.tsx,feature.ts,DeadLettersView.kafka.test.tsx}`.
 
-- [ ] 7.1 `feature.ts`: give the dead-letters route a `validateSearch` that accepts `source` in
+- [x] 7.1 `feature.ts`: give the dead-letters route a `validateSearch` that accepts `source` in
   `all|broker|operator|rule` (anything else reads as `all`). `DeadLettersKafka.tsx`: layout of design.md (Page
   without fill, grid `height={{ maxRows: 12 }}`), the header copy, the Named by `SegmentedControl` in
   `toolbar.start` bound to `source` (navigate `to: '.'`, scroll kept), filtered-empty with Clear filters, the
@@ -164,7 +164,7 @@ Files: `web/src/features/messages/{DeadLettersKafka.tsx,ExcludedTopics.tsx,featu
   keyboard (focus on Cancel, Escape returns focus to the trigger, confirm moves focus to the disclosure); exclude
   failure toast; Map as an operator fills the form and focuses Origin topics; the manage controls disabled with a
   reason for a viewer.
-- [ ] 7.2 `ExcludedTopics.tsx`: the disclosure (`Button` + `Collapse` with the motion tokens, chevron rotation),
+- [x] 7.2 `ExcludedTopics.tsx`: the disclosure (`Button` + `Collapse` with the motion tokens, chevron rotation),
   the static table, loading and error states, Include again with busy state and notify. Verify in
   `DeadLettersView.kafka.test.tsx`: hidden at 0, "Excluded topics (1)" toggles `aria-expanded`, Include again calls
   `DELETE /exclusions?topic=…` and announces, error shows Retry, disabled with reason for a viewer.
@@ -182,9 +182,9 @@ Files: `web/src/features/messages/{MapDeadLetter.tsx,MapDeadLetter.test.tsx}`.
 
 Files: `web/src/features/messages/{NamingRules.tsx,namingRuleGrammar.ts,namingRuleGrammar.test.ts,NamingRules.test.tsx}`.
 
-- [ ] 9.1 `namingRuleGrammar.ts`: the same grammar and messages as the server, returning the first message or null.
+- [x] 9.1 `namingRuleGrammar.ts`: the same grammar and messages as the server, returning the first message or null.
   Verify `npx vitest run src/features/messages/namingRuleGrammar.test.ts` with the server test's grammar cases.
-- [ ] 9.2 `NamingRules.tsx`: the Section (`id="naming-rules"`, focusable heading for Review naming rules), the static
+- [x] 9.2 `NamingRules.tsx`: the Section (`id="naming-rules"`, focusable heading for Review naming rules), the static
   rules table (columns, Switch with busy and server state, Built in or Remove with its ConfirmDialog), the add-rule form
   (blur validation, server field errors, inline ErrorState, reset on success) and the live preview region with every
   state of design.md. Mount it at the end of `DeadLettersKafka.tsx`'s page (one line, owned by group 7; coordinate
