@@ -66,6 +66,25 @@ describe('RegisterClusterPage', () => {
     expect(screen.getByRole('radio', { name: /Apache ActiveMQ Classic/ })).toBeChecked();
   });
 
+  it('asks for a message store only once a second node is added, and names the topology', async () => {
+    const user = userEvent.setup();
+    renderAppAt('/clusters/new?system=activemq');
+    await screen.findByRole('textbox', { name: 'Node 1 OpenWire URL' });
+    expect(screen.queryByRole('combobox', { name: /message store/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add a node' }));
+    await user.type(screen.getByRole('textbox', { name: 'Node 1 name' }), 'a');
+    await user.type(screen.getByRole('textbox', { name: 'Node 2 name' }), 'b');
+
+    // Independent brokers by default: a network.
+    expect(screen.getByRole('combobox', { name: 'Node 2 message store' })).toHaveValue('Its own store');
+    expect(screen.getByText('Network of 2 brokers')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: 'Node 2 message store' }));
+    await user.click(await screen.findByRole('option', { name: 'Shared with a' }));
+    expect(await screen.findByText('Shared-store pair')).toBeInTheDocument();
+  });
+
   it('changes the form and the address when another system is chosen, by keyboard', async () => {
     const user = userEvent.setup();
     const { router } = renderAppAt('/clusters/new?system=artemis');

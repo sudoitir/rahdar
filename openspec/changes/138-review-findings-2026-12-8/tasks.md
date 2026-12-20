@@ -84,7 +84,7 @@ anything outside Rahdar.
 
 ## 3. Web (implementer C)
 
-- [ ] 3.1 R4: the message-store `Select`, `sharesStoreWith`, `storeGroupsOf`, `topologyWords`, validation and
+- [x] 3.1 R4: the message-store `Select`, `sharesStoreWith`, `storeGroupsOf`, `topologyWords`, validation and
   `activeMqFieldsOf` (design.md). Check: `cd web && npx vitest run src/features/clusters/ActiveMqConnectionSettings.test.tsx`
   and `src/features/clusters/registration/RegisterClusterForm.test.tsx`.
 - [ ] 3.2 R4: `network` edges render with their words; topology fixture. Check:
