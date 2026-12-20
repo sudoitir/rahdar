@@ -567,16 +567,28 @@ class ResourceEnforcementIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aQueryOfAnotherTeamsQueuesIsRefusedAndOneOfTheirOwnIsPlanned() throws Exception {
-        assertThat(postJson(base() + "/sql/plan", "{\"sql\":\"SELECT * FROM \\\"billing.in\\\"\"}", ordersViewer)
-                        .getStatus())
-                .isEqualTo(403);
-        assertThat(postJson(base() + "/sql/plan", "{\"sql\":\"SELECT * FROM \\\"#\\\"\"}", ordersViewer)
-                        .getStatus())
-                .isEqualTo(403);
-        assertThat(postJson(base() + "/sql/plan", "{\"sql\":\"SELECT * FROM \\\"orders.in\\\"\"}", ordersViewer)
-                        .getStatus())
-                .isEqualTo(200);
+    void aSearchOfAnotherTeamsQueuesNamesNoClusterAndNoQueueToATeamMember() throws Exception {
+        String sameQueryAsPlatform = "{\"query\":\"SELECT * FROM \\\"billing.in\\\"\"}";
+        // The control: whoever holds the permission on the cluster is told which queue the search would read.
+        assertThat(body(postJson("/api/v1/sql/plan", sameQueryAsPlatform, platformOperator))
+                        .at("/clusters/0/targets/0/subscription")
+                        .asString())
+                .isEqualTo("billing.in");
+
+        // A team member holds nothing on the cluster as a whole, so it is not in their estate search: no cluster, no
+        // queue and no count, whether the query names another team's queue, every queue or one of their own.
+        for (String queue : List.of("billing.in", "#", "orders.in")) {
+            String query = "{\"query\":\"SELECT * FROM \\\"" + queue + "\\\"\"}";
+            MockHttpServletResponse plan = postJson("/api/v1/sql/plan", query, ordersViewer);
+
+            assertThat(plan.getStatus()).as(queue).isEqualTo(200);
+            JsonNode view = body(plan);
+            assertThat(view.at("/scope/searched")).as(queue).isEmpty();
+            assertThat(view.at("/scope/notReadable")).as(queue).isEmpty();
+            assertThat(view.at("/clusters")).as(queue).isEmpty();
+            assertThat(view.at("/estimate/targets").asInt()).as(queue).isZero();
+            assertThat(plan.getContentAsString()).as(queue).doesNotContain("billing.in", "billing.payments");
+        }
     }
 
     // ---- request-reply ---------------------------------------------------------------------------------
