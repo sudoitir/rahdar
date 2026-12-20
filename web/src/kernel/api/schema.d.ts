@@ -9504,7 +9504,7 @@ export interface components {
         };
         /** @description One group and its count. */
         GroupView: {
-            key?: string[];
+            key?: (string | null)[];
             /** Format: int64 */
             count: number;
         };

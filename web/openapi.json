@@ -51024,7 +51024,8 @@
           "key" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "type" : [ "string", "null" ],
+              "description" : "One value per GROUP BY column, null where the message has none."
             }
           },
           "count" : {

@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.github.sudoitir.rahdar.kernel.core.DecodedRecordView;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.RedactionView;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.WithheldView;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
@@ -213,7 +214,15 @@ public final class SqlViews {
     public record GroupsView(List<String> columns, List<GroupView> groups, long countedOver, boolean capped) {}
 
     @Schema(description = "One group and its count.")
-    public record GroupView(List<String> key, long count) {}
+    public record GroupView(
+            @ArraySchema(
+                    schema =
+                            @Schema(
+                                    nullable = true,
+                                    description = "One value per GROUP BY column, null where the message has none."))
+            List<String> key,
+
+            long count) {}
 
     @Schema(description = "What a live tail has held back and cannot have seen.")
     public record TailEventView(
