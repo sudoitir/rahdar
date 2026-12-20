@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.feature.sql.EstatePlan.ClusterPlan;
 import io.github.sudoitir.rahdar.feature.sql.QueryScopeResolver.ScopedCluster;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,7 +61,18 @@ public class SqlSearchService {
      * @throws TailTooWideException when a tail is asked for and the search is too wide to follow
      */
     public EstatePlan prepare(String text, boolean tail) {
+        return prepare(text, tail, null);
+    }
+
+    /**
+     * As {@link #prepare(String, boolean)}, with a relative time clause held at {@code pinnedAt}, the instant the
+     * search first ran: a continuation reads the same window as the run it continues.
+     */
+    public EstatePlan prepare(String text, boolean tail, Instant pinnedAt) {
         QueryAst ast = parser.parse(text);
+        if (pinnedAt != null) {
+            ast = PinnedTime.at(ast, pinnedAt, Instant.now());
+        }
         EstatePlan plan = planner.planEstate(ast, scopes.resolve(ast));
         List<QueryMark> masked = maskedMarks(plan);
         if (!masked.isEmpty()) {

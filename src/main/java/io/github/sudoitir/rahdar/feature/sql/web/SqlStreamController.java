@@ -195,7 +195,7 @@ public class SqlStreamController {
         Ticketed asked = JSON.readValue(redeemed.payload(), Ticketed.class);
         EstatePlan plan;
         try {
-            plan = search.prepare(asked.query(), tail);
+            plan = search.prepare(asked.query(), tail, asked.pinned());
             session.start(plan, asked, search.clearAccess(plan));
         } catch (RuntimeException e) {
             session.recordHistory(asked.query(), QueryHistory.Outcome.REFUSED, 0, 0);
@@ -211,7 +211,7 @@ public class SqlStreamController {
                             plan,
                             session.owner(),
                             asked.only() == null ? null : new HashSet<>(asked.only()),
-                            asked.skip()),
+                            asked.skips()),
                     session,
                     token);
             session.flush();
@@ -568,7 +568,10 @@ public class SqlStreamController {
                         view.status(),
                         view.bound(),
                         view.matchedAtLeast(),
-                        new MoreView(cursors.issue(cursorOwner(), asked.query(), result.matchedAtLeast())));
+                        new MoreView(cursors.issue(
+                                cursorOwner(),
+                                asked.query(),
+                                new SearchCursors.Continuation(result.delivered(), asked.pinnedAt()))));
             }
             send(
                     "done",

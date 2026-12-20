@@ -124,10 +124,14 @@ public class EstateQueryCoordinator {
     }
 
     /** The last word on a search. */
-    public record Done(Status status, EndBound bound, long matchedAtLeast, boolean more) {
+    public record Done(Status status, EndBound bound, long matchedAtLeast, boolean more, Map<UUID, Long> delivered) {
+
+        public Done(Status status, EndBound bound, long matchedAtLeast, boolean more) {
+            this(status, bound, matchedAtLeast, more, Map.of());
+        }
 
         public Done(Status status, EndBound bound, long matchedAtLeast) {
-            this(status, bound, matchedAtLeast, false);
+            this(status, bound, matchedAtLeast, false, Map.of());
         }
     }
 
@@ -171,26 +175,28 @@ public class EstateQueryCoordinator {
      * @param plan what to run
      * @param owner whom the search is counted against, as the caller's endpoint permit
      * @param only run only these clusters of the plan (a retry), or null for all
-     * @param skip rows an earlier run of the same search already delivered, read again and not sent (a continuation)
+     * @param skips the rows an earlier run of the same search already delivered, per cluster, read again and not sent
+     *     (a continuation). Clusters are read in parallel, so only a count per cluster names the same rows again.
      */
-    public record Request(EstatePlan plan, String owner, Set<UUID> only, long skip) {
+    public record Request(EstatePlan plan, String owner, Set<UUID> only, Map<UUID, Long> skips) {
 
         public Request(EstatePlan plan, String owner, Set<UUID> only) {
-            this(plan, owner, only, 0);
+            this(plan, owner, only, Map.of());
         }
     }
 
     /** Runs the search to its end. Never throws for a cluster's failure: that is the cluster's event. */
     public Done run(Request request, Events events, Token token) {
         EstatePlan plan = request.plan();
-        long skip = plan.ast().statement() == QueryAst.Statement.COUNT ? 0 : Math.max(0, request.skip());
+        Map<UUID, Long> skips = plan.ast().statement() == QueryAst.Statement.COUNT ? Map.of() : request.skips();
+        long skip = skips.values().stream().mapToLong(n -> Math.max(0, n)).sum();
         QueryBudget budget = plan.ast().statement() == QueryAst.Statement.COUNT
                 ? QueryBudget.forCount(properties)
                 : QueryBudget.of(properties, effectiveRows(plan), skip, userLimit(plan));
         HeavyRequests.Endpoint endpoint = new HeavyRequests.Endpoint(
                 "SQL queries", properties.maxConcurrentQueries(), properties.timeout(), properties.maxRows());
         try (HeavyRequests.Run ignored = heavy.open(endpoint, request.owner())) {
-            return new Execution(plan, request.only(), events, token, budget, skip).run();
+            return new Execution(plan, request.only(), events, token, budget, skips).run();
         }
     }
 
@@ -228,11 +234,24 @@ public class EstateQueryCoordinator {
         private volatile long lastHistogram;
         private volatile boolean stoppedByUser;
         private final long skip;
-        private final AtomicLong skipLeft;
+        private final Map<UUID, AtomicLong> skipLeft = new ConcurrentHashMap<>();
+        private final Map<UUID, AtomicLong> delivered = new ConcurrentHashMap<>();
 
-        Execution(EstatePlan plan, Set<UUID> only, Events events, Token token, QueryBudget budget, long skip) {
-            this.skip = skip;
-            this.skipLeft = new AtomicLong(skip);
+        Execution(
+                EstatePlan plan,
+                Set<UUID> only,
+                Events events,
+                Token token,
+                QueryBudget budget,
+                Map<UUID, Long> skips) {
+            long total = 0;
+            for (var e : skips.entrySet()) {
+                long n = Math.max(0, e.getValue());
+                skipLeft.put(e.getKey(), new AtomicLong(n));
+                delivered.put(e.getKey(), new AtomicLong(n));
+                total += n;
+            }
+            this.skip = total;
             this.plan = plan;
             this.only = only;
             this.events = events;
@@ -604,7 +623,8 @@ public class EstateQueryCoordinator {
         }
 
         private void accept(UUID clusterId, ScopedCluster cluster, Row row) {
-            if (!count && skipLeft.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+            AtomicLong left = skipLeft.get(clusterId);
+            if (!count && left != null && left.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
                 return;
             }
             matched.incrementAndGet();
@@ -612,6 +632,7 @@ public class EstateQueryCoordinator {
                 fold(groupKey(row, cluster), 1);
                 return;
             }
+            delivered.computeIfAbsent(clusterId, k -> new AtomicLong()).incrementAndGet();
             events.row(clusterId, row);
             // A row with no timestamp (an index gap, a browse that carries none) has no place on the time axis:
             // counting
@@ -849,9 +870,13 @@ public class EstateQueryCoordinator {
         }
 
         private Done finish() {
-            long total = skip + matched.get();
+            Map<UUID, Long> deliveredNow = deliveredNow();
+            // Rows of an earlier run that this one has not read again yet still count as delivered.
+            long total = count
+                    ? matched.get()
+                    : deliveredNow.values().stream().mapToLong(Long::longValue).sum();
             if (stoppedByUser) {
-                return new Done(Status.STOPPED, EndBound.USER, total);
+                return new Done(Status.STOPPED, EndBound.USER, total, false, deliveredNow);
             }
             Bound bound = budget.exhausted();
             boolean unfinished = last.values().stream()
@@ -859,7 +884,7 @@ public class EstateQueryCoordinator {
                             && !(e.state() == ClusterState.NOT_SEARCHED
                                     && (e.reason() == Reason.PERMISSION || e.reason() == Reason.UNMATCHED)));
             if (bound == null && !unfinished) {
-                return new Done(Status.COMPLETE, null, total);
+                return new Done(Status.COMPLETE, null, total, false, deliveredNow);
             }
             EndBound end = bound == null
                     ? null
@@ -872,7 +897,14 @@ public class EstateQueryCoordinator {
                     && bound != null
                     && bound.kind() == Bound.Kind.ROW_LIMIT
                     && (userLimit(plan) == null || userLimit(plan) > total);
-            return new Done(Status.PARTIAL, end, total, more);
+            return new Done(Status.PARTIAL, end, total, more, deliveredNow);
+        }
+
+        /** What each cluster has delivered over this run and the ones it continues, for the next cursor. */
+        private Map<UUID, Long> deliveredNow() {
+            Map<UUID, Long> out = new LinkedHashMap<>();
+            delivered.forEach((id, n) -> out.put(id, n.get()));
+            return out;
         }
     }
 }

@@ -67,7 +67,23 @@ public class SqlController {
 
     /** What the stream needs to run the search again under the caller's own permissions. */
     public record Ticketed(
-            UUID queryId, String query, String mode, java.util.List<UUID> only, UUID parentId, long skip) {}
+            UUID queryId,
+            String query,
+            String mode,
+            java.util.List<UUID> only,
+            UUID parentId,
+            java.util.Map<UUID, Long> skips,
+            long pinnedAt) {
+
+        public Ticketed {
+            skips = skips == null ? java.util.Map.of() : skips;
+        }
+
+        /** The instant the first run of this search took as now, or null when none was recorded. */
+        public Instant pinned() {
+            return pinnedAt <= 0 ? null : Instant.ofEpochMilli(pinnedAt);
+        }
+    }
 
     /** Parse, validate and cost a search without running it. Answers 200 for an invalid text too. */
     @PostMapping("/plan")
@@ -87,11 +103,18 @@ public class SqlController {
     public QueryAcceptedView query(@RequestBody QueryRequest request) {
         boolean tail = "TAIL".equals(mode(request));
         String text = textOf(request);
-        long skip = skipOf(request, text, tail);
-        EstatePlan plan = search.prepare(text, tail);
+        SearchCursors.Continuation after = continuationOf(request, text, tail);
+        long pinnedAt = after == null ? System.currentTimeMillis() : after.pinnedAt();
+        EstatePlan plan = search.prepare(text, tail, Instant.ofEpochMilli(pinnedAt));
         UUID queryId = UUID.randomUUID();
-        String payload = JSON.writeValueAsString(
-                new Ticketed(queryId, text, mode(request), request.only(), request.parentId(), skip));
+        String payload = JSON.writeValueAsString(new Ticketed(
+                queryId,
+                text,
+                mode(request),
+                request.only(),
+                request.parentId(),
+                after == null ? java.util.Map.of() : after.delivered(),
+                pinnedAt));
         UUID ticket = tickets.issue(ESTATE, tail ? KIND_TAIL : KIND_QUERY, payload, tickets.currentOwner());
         return new QueryAcceptedView(
                 queryId, ticket, Instant.now().plusSeconds(60).toString(), mapper.toPlanView(plan));
@@ -106,10 +129,10 @@ public class SqlController {
         return hasText ? request.query() : saved.textToRun(request.savedId());
     }
 
-    /** The rows an earlier run of this very search delivered; zero for a first run. A tail has no next page. */
-    private long skipOf(QueryRequest request, String text, boolean tail) {
+    /** Where an earlier run of this very search stopped; null for a first run. A tail has no next page. */
+    private SearchCursors.Continuation continuationOf(QueryRequest request, String text, boolean tail) {
         if (request.after() == null || request.after().isBlank()) {
-            return 0;
+            return null;
         }
         if (tail) {
             throw new SqlSyntaxException("A live tail has no next rows to load.", text);

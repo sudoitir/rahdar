@@ -14,6 +14,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class SearchCursorsTest {
@@ -21,6 +23,11 @@ class SearchCursorsTest {
     private final SecretVault vault = mock(SecretVault.class);
     private static final Instant NOW = Instant.parse("2026-12-19T10:00:00Z");
     private static final Duration TTL = Duration.ofMinutes(15);
+
+    private static final UUID A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+    private static final UUID B = UUID.fromString("00000000-0000-0000-0000-00000000000b");
+    private static final SearchCursors.Continuation AT = new SearchCursors.Continuation(
+            Map.of(A, 1_200L, B, 800L), NOW.minusSeconds(30).toEpochMilli());
 
     private final SearchCursors cursors = cursorsAt(NOW);
 
@@ -51,18 +58,29 @@ class SearchCursorsTest {
     void aCursorContinuesTheSameSearchForTheSameOperator() {
         sealedWithItsAad();
 
-        String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
+        String cursor = cursors.issue("ana", "SELECT * FROM q", AT);
 
-        assertThat(cursors.redeem("ana", "SELECT * FROM q", cursor)).isEqualTo(2_000);
+        assertThat(cursors.redeem("ana", "SELECT * FROM q", cursor)).isEqualTo(AT);
+    }
+
+    @Test
+    void aCursorHoldsEachClustersCountAndTheInstantTheFirstRunTookAsNow() {
+        sealedWithItsAad();
+
+        var at = cursors.redeem("ana", "SELECT * FROM q", cursors.issue("ana", "SELECT * FROM q", AT));
+
+        assertThat(at.delivered()).containsEntry(A, 1_200L).containsEntry(B, 800L);
+        assertThat(at.total()).isEqualTo(2_000);
+        assertThat(at.pinnedAt()).isEqualTo(NOW.minusSeconds(30).toEpochMilli());
     }
 
     @Test
     void aCursorIsRefusedOnceItsTimeToLiveHasPassedAndAcceptedUntilThen() {
         sealedWithItsAad();
-        String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
+        String cursor = cursors.issue("ana", "SELECT * FROM q", AT);
 
         assertThat(cursorsAt(NOW.plus(TTL)).redeem("ana", "SELECT * FROM q", cursor))
-                .isEqualTo(2_000);
+                .isEqualTo(AT);
         assertThatThrownBy(() -> cursorsAt(NOW.plus(TTL).plusMillis(1)).redeem("ana", "SELECT * FROM q", cursor))
                 .isInstanceOf(InvalidCursorException.class);
     }
@@ -70,7 +88,7 @@ class SearchCursorsTest {
     @Test
     void aCursorIsRefusedForAnotherOperatorAnotherSearchOrAnEditedValue() {
         sealedWithItsAad();
-        String cursor = cursors.issue("ana", "SELECT * FROM q", 2_000);
+        String cursor = cursors.issue("ana", "SELECT * FROM q", AT);
         String edited = Base64.getUrlEncoder().withoutPadding().encodeToString("x".getBytes(StandardCharsets.UTF_8));
 
         assertThatThrownBy(() -> cursors.redeem("bo", "SELECT * FROM q", cursor))

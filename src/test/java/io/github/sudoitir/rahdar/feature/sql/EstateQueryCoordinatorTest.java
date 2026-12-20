@@ -442,13 +442,65 @@ class EstateQueryCoordinatorTest {
         Recorder events = new Recorder();
 
         var done = coordinator(4, Duration.ofSeconds(5))
-                .run(new Request(planOf("SELECT * FROM q", a), "u", null, 100), events, new Token());
+                .run(new Request(planOf("SELECT * FROM q", a), "u", null, Map.of(a.id(), 100L)), events, new Token());
 
         assertThat(events.rowClusters)
                 .as("only the hundred after the first hundred are sent")
                 .hasSize(100);
         assertThat(done.matchedAtLeast()).as("the first 200 of at least 200").isEqualTo(200);
         assertThat(done.more()).isTrue();
+    }
+
+    /** Each cluster has 150 rows, read in an order the scheduler picks; the rows say which cluster they came from. */
+    private void brokersWithRows(int each, ScopedCluster... clusters) {
+        for (ScopedCluster c : clusters) {
+            when(broker.execute(eq(c.id()), any(), any(), any(), anyInt(), any()))
+                    .thenAnswer(call -> {
+                        BrokerQueryExecutor.Sink sink = call.getArgument(2);
+                        QueryBudget budget = call.getArgument(5);
+                        long sent = 0;
+                        while (sent < each && budget.takeRow()) {
+                            sink.row(row(c.name()));
+                            sent++;
+                        }
+                        return answered(sent);
+                    });
+        }
+    }
+
+    @Test
+    void aContinuationSkipsEachClustersOwnDeliveredRowsWhicheverClusterReadsFirst() {
+        ScopedCluster a = cluster("a");
+        ScopedCluster b = cluster("b");
+        ScopedCluster c = cluster("c");
+        brokersWithRows(150, a, b, c);
+        Recorder first = new Recorder();
+        var firstDone = coordinator(4, Duration.ofSeconds(5))
+                .run(new Request(planOf("SELECT * FROM q", a, b, c), "u", null), first, new Token());
+        assertThat(firstDone.more()).isTrue();
+        assertThat(firstDone.delivered().values().stream()
+                        .mapToLong(Long::longValue)
+                        .sum())
+                .isEqualTo(100);
+
+        Recorder next = new Recorder();
+        var nextDone = coordinator(4, Duration.ofSeconds(5))
+                .run(
+                        new Request(planOf("SELECT * FROM q", a, b, c), "u", null, firstDone.delivered()),
+                        next,
+                        new Token());
+
+        // Per cluster, what the two runs delivered is a prefix of that cluster's 150 rows and never repeats one.
+        for (ScopedCluster x : List.of(a, b, c)) {
+            long once = first.rowClusters.stream().filter(x.id()::equals).count();
+            long again = next.rowClusters.stream().filter(x.id()::equals).count();
+            assertThat(once + again).isLessThanOrEqualTo(150);
+            assertThat(nextDone.delivered().getOrDefault(x.id(), 0L)).isEqualTo(once + again);
+        }
+        assertThat(nextDone.matchedAtLeast())
+                .isEqualTo(nextDone.delivered().values().stream()
+                        .mapToLong(Long::longValue)
+                        .sum());
     }
 
     @Test

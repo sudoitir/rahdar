@@ -94,6 +94,23 @@ public record QueryAst(
         layout = layout == null ? Layout.UNKNOWN : layout;
     }
 
+    /** The same query with another condition: used to move a relative time window, which reads the text as written. */
+    public QueryAst withWhere(Predicate predicate) {
+        return new QueryAst(
+                source,
+                subscriptionPattern,
+                patternKind,
+                statement,
+                projection,
+                predicate,
+                groupBy,
+                orderBy,
+                limit,
+                text,
+                clusterNames,
+                layout);
+    }
+
     /**
      * Where the query's parts stand in the text the operator typed, so the interface can replace a clause and the
      * planner can offer an edit that fits. Everything is null or {@code NONE} for a query not parsed from text.
