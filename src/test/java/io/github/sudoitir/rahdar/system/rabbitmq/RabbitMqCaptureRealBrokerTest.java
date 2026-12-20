@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.feature.sql.QueryResult.NodeOutcome;
 import io.github.sudoitir.rahdar.feature.sql.QueryResult.Row;
 import io.github.sudoitir.rahdar.feature.sql.SqlQueryParser;
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageCaptureNodeRepository;
+import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -85,6 +86,9 @@ class RabbitMqCaptureRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     MessageCaptureNodeRepository captureNodes;
+
+    @Autowired
+    MessageIndexSubscriptionRepository subscriptionRepository;
 
     private final String run = UUID.randomUUID().toString().substring(0, 8);
     private final String vhost = "cap-" + run;
@@ -212,8 +216,9 @@ class RabbitMqCaptureRealBrokerTest extends PostgresIntegrationTest {
         QueryPlan plan = plan();
         assertThat(plan.notices())
                 .anySatisfy(notice -> assertThat(notice.kind().name()).isEqualTo("DEFAULT_EXCHANGE"));
-        assertThat(captureNodes.findBySubscriptionId(subscription))
-                .allSatisfy(node -> assertThat(node.getReadOffset()).isNotNull());
+        // One log serves the whole cluster, so the offset is kept on the subscription (the node holds none).
+        assertThat(subscriptionRepository.findById(subscription).orElseThrow().getReadOffset())
+                .isNotNull();
     }
 
     @Test
