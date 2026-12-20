@@ -158,6 +158,8 @@ export const TOPOLOGY_ROUTES: RouteSpec[] = [
   topology('topology-artemis', 'cluster'),
   topology('topology-kafka', 'kafka'),
   topology('topology-rabbitmq', 'rabbit'),
+  // A Classic network of two brokers with a duplex network connector (scripts/qa-seed-activemq-network.sh)
+  topology('topology-activemq-network', 'network'),
 ];
 
 /* ------------------------------------------------------------------ built states, from typed fixtures */

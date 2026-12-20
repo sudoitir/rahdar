@@ -184,10 +184,16 @@ const matcher = (call: DataCall, clusterId: string) =>
 let kafkaCluster = '';
 /** The RabbitMQ cluster's id (`rabbit`), for the routes that name it as `:rabbit`; empty on a stack with none. */
 let rabbitCluster = '';
+/** The ActiveMQ Classic network (`activemq-network`), for the routes that name it as `:network`; empty on a stack with none. */
+let networkCluster = '';
 
-/** A path with the seeded clusters' ids in it: `:cluster` is the Artemis one, `:kafka` the Kafka one, `:rabbit` the RabbitMQ one. */
+/** A path with the seeded clusters' ids in it: `:cluster` is the Artemis one, `:kafka` the Kafka one, `:rabbit` the RabbitMQ one, `:network` the Classic network. */
 const ids = (path: string, clusterId: string) =>
-  path.replaceAll(':cluster', clusterId).replaceAll(':kafka', kafkaCluster).replaceAll(':rabbit', rabbitCluster);
+  path
+    .replaceAll(':cluster', clusterId)
+    .replaceAll(':kafka', kafkaCluster)
+    .replaceAll(':rabbit', rabbitCluster)
+    .replaceAll(':network', networkCluster);
 
 type Answer = 'hang' | 'error' | 'empty';
 
@@ -488,13 +494,15 @@ async function main() {
   const cluster = await clusterId(browser);
   kafkaCluster = await idNamed(browser, 'events');
   rabbitCluster = await idNamed(browser, 'rabbit');
+  networkCluster = await idNamed(browser, 'activemq-network');
   // A seeded cluster can be named in the address or in the filter-empty query.
   const names = (job: Job, id: string) => `${job.route.path}${job.route.filter ?? ''}`.includes(id);
   const needing = jobs.find(
     (job) =>
       (!cluster && names(job, ':cluster')) ||
       (!kafkaCluster && names(job, ':kafka')) ||
-      (!rabbitCluster && names(job, ':rabbit')),
+      (!rabbitCluster && names(job, ':rabbit')) ||
+      (!networkCluster && names(job, ':network')),
   );
   if (needing) throw new Error(`${needing.route.id} needs a registered cluster at ${BASE}`);
   if (jobs.some((job) => job.route.path.includes(':held:'))) await loadHeldIds(browser);

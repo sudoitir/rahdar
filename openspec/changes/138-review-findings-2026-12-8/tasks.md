@@ -143,7 +143,7 @@ anything outside Rahdar.
   end in the browser and through MCP. Capture each state in light and dark at 1280, 1440 and 1920; open and judge every
   capture; fix and recapture.
 - [ ] 5.3 axe on each state in both schemes; check each page stays inside its box at 1280 and at 200% zoom.
-- [ ] 5.4 Add the new screens and states to the sweep (Create destination steps, picker states, permission states, mode
+- [x] 5.4 Add the new screens and states to the sweep (Create destination steps, picker states, permission states, mode
   group).
 - [ ] 5.5 `ui-designer` (Opus) reviews the captures and code and applies its improvements; then `ux-reviewer` reviews
   captures and flows; fix its findings and recapture. Stop the QA stack and remove its volumes.
