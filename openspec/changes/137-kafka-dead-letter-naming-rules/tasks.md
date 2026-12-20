@@ -200,7 +200,7 @@ Files: `web/src/features/transfer/{LogCopyDialog.tsx,LogCopyDialog.test.tsx}`, `
 - [x] 10.1 `LogCopyDialog.tsx`: the `NAME` hint and the new REDRIVE lead text. Verify
   `npx vitest run src/features/transfer/LogCopyDialog.test.tsx` with a preview holding a NAME target and the
   `name-resolved-records` warning that must be acknowledged before Run is armed.
-- [ ] 10.2 `web/scripts/sweep/kafka.ts`: replace the suggestions stub with stubs for every state of design.md's
+- [x] 10.2 `web/scripts/sweep/kafka.ts`: replace the suggestions stub with stubs for every state of design.md's
   table (rows with each badge, empty, filtered-empty, unavailable, names not listed, excluded disclosure open, rules
   table, rule preview, a viewer without manage) so the sweep captures them. Verify `(cd web && npx tsc -p
   tsconfig.node.json --noEmit)` or the sweep's own type check.
