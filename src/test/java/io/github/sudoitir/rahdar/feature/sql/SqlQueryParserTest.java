@@ -44,6 +44,25 @@ class SqlQueryParserTest {
         }
 
         @Test
+        void aFromInsideALiteralIsNotTheQueryFrom() {
+            QueryAst ast = parser.parse("SELECT * FROM orders WHERE body = 'sent FROM a* here'");
+
+            assertThat(ast.subscriptionPattern()).isEqualTo("orders");
+            assertThat(ast.where()).isNotNull();
+            assertThat(ast.where().toString()).contains("sent FROM a* here");
+        }
+
+        @Test
+        void aFromInsideACommentIsNotTheQueryFrom() {
+            assertThat(parser.parse("SELECT * FROM orders -- FROM x*\nWHERE priority > 1")
+                            .subscriptionPattern())
+                    .isEqualTo("orders");
+            assertThat(parser.parse("SELECT * /* FROM y# */ FROM orders WHERE priority > 1")
+                            .subscriptionPattern())
+                    .isEqualTo("orders");
+        }
+
+        @Test
         void aBareWildcardKeepsItsSourceQualifier() {
             assertThat(parser.parse("SELECT * FROM index.* LIMIT 5").source()).isEqualTo(Source.INDEX);
             assertThat(parser.parse("SELECT cluster, COUNT(*) FROM * GROUP BY cluster")

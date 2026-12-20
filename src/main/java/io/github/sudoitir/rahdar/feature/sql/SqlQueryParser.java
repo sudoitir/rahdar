@@ -104,7 +104,7 @@ public class SqlQueryParser {
     private record Readable(String sql, BareFrom bare) {
 
         static Readable of(String sql) {
-            Matcher m = BARE_FROM.matcher(sql);
+            Matcher m = BARE_FROM.matcher(code(sql));
             if (!m.find()) {
                 return new Readable(sql, null);
             }
@@ -115,6 +115,56 @@ public class SqlQueryParser {
             Source kind =
                     source == null ? Source.DEFAULT : source.equalsIgnoreCase("index") ? Source.INDEX : Source.BROKER;
             return new Readable(replaced, new BareFrom(kind, m.group(4)));
+        }
+    }
+
+    /**
+     * The text with everything inside a quoted string, a quoted name or a comment blanked out, same length: only code is
+     * left to look for a bare FROM in, so a {@code FROM a*} in a literal or a comment is never read as the query's.
+     */
+    private static String code(String sql) {
+        char[] out = sql.toCharArray();
+        int i = 0;
+        while (i < out.length) {
+            char c = out[i];
+            if (c == '\'' || c == '"') {
+                int end = i + 1;
+                while (end < out.length) {
+                    if (out[end] == c) {
+                        if (end + 1 < out.length && out[end + 1] == c) {
+                            end += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    end++;
+                }
+                blank(out, i, Math.min(end + 1, out.length));
+                i = end + 1;
+            } else if (c == '-' && i + 1 < out.length && out[i + 1] == '-') {
+                int end = i;
+                while (end < out.length && out[end] != '\n') {
+                    end++;
+                }
+                blank(out, i, end);
+                i = end;
+            } else if (c == '/' && i + 1 < out.length && out[i + 1] == '*') {
+                int end = sql.indexOf("*/", i + 2);
+                end = end < 0 ? out.length : end + 2;
+                blank(out, i, end);
+                i = end;
+            } else {
+                i++;
+            }
+        }
+        return new String(out);
+    }
+
+    private static void blank(char[] text, int from, int to) {
+        for (int k = from; k < to; k++) {
+            if (text[k] != '\n') {
+                text[k] = ' ';
+            }
         }
     }
 
