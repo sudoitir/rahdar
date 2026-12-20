@@ -6,7 +6,7 @@ import { ReferenceArea } from 'recharts';
 
 import type { ApiError } from '../../kernel/api/request.ts';
 import { gridProps, labelFormatter, timeAxisProps, yAxisProps, formatInZone } from '../../kernel/metrics/axis.ts';
-import { CHART_HEIGHT, ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
+import { ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
 import { rangeSpec, type MetricRange } from '../../kernel/time/ranges.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -165,35 +165,39 @@ function TrendChart({
   return (
     <div className={classes.plot}>
       <span className={classes.caption}>{caption}</span>
-      <LineChart
-        h={CHART_HEIGHT}
-        data={rows}
-        dataKey="ts"
-        withDots={false}
-        connectNulls={false}
-        curveType="linear"
-        lineChartProps={{ syncId: TRENDS_SYNC_ID }}
-        lineProps={{ isAnimationActive: false }}
-        valueFormatter={format}
-        xAxisProps={timeAxisProps(range, from, to)}
-        yAxisProps={yAxisProps({ tickFormat: 'compact' })}
-        gridProps={gridProps()}
-        // Recharts renders its hidden tooltip before any point is hovered, with no label: say nothing, not "Invalid Date".
-        tooltipProps={{
-          labelFormatter: (label) =>
-            Number.isFinite(Number(label)) && label !== '' ? timeOf(range)(Number(label)) : '',
-        }}
-        series={lines.map((l) => ({
-          name: l.name,
-          label: l.label,
-          color: l.color,
-          ...(l.dashed ? { strokeDasharray: '4 4' } : {}),
-        }))}
-      >
-        {shaded.map(([x1, x2]) => (
-          <ReferenceArea key={x1} x1={x1} x2={x2} fill="var(--as-skeleton)" fillOpacity={0.5} ifOverflow="hidden" />
-        ))}
-      </LineChart>
+      {/* The plot takes what the caption and the legend leave of the panel's fixed height, so neither spills out of
+          it onto the notes under the chart. */}
+      <div className={classes.chart}>
+        <LineChart
+          h="100%"
+          data={rows}
+          dataKey="ts"
+          withDots={false}
+          connectNulls={false}
+          curveType="linear"
+          lineChartProps={{ syncId: TRENDS_SYNC_ID }}
+          lineProps={{ isAnimationActive: false }}
+          valueFormatter={format}
+          xAxisProps={timeAxisProps(range, from, to)}
+          yAxisProps={yAxisProps({ tickFormat: 'compact' })}
+          gridProps={gridProps()}
+          // Recharts renders its hidden tooltip before any point is hovered, with no label: say nothing, not "Invalid Date".
+          tooltipProps={{
+            labelFormatter: (label) =>
+              Number.isFinite(Number(label)) && label !== '' ? timeOf(range)(Number(label)) : '',
+          }}
+          series={lines.map((l) => ({
+            name: l.name,
+            label: l.label,
+            color: l.color,
+            ...(l.dashed ? { strokeDasharray: '4 4' } : {}),
+          }))}
+        >
+          {shaded.map(([x1, x2]) => (
+            <ReferenceArea key={x1} x1={x1} x2={x2} fill="var(--as-skeleton)" fillOpacity={0.5} ifOverflow="hidden" />
+          ))}
+        </LineChart>
+      </div>
       <ul className={classes.legend} aria-label="Legend">
         {lines.map((l) => (
           <li key={l.name} className={classes.legendItem}>
