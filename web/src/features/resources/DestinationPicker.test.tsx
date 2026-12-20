@@ -294,8 +294,54 @@ describe('DestinationPicker choosing a subscription', () => {
     expect(await screen.findByText('This cluster has no subscription yet.')).toBeInTheDocument();
   });
 
+  function serveSendOn(destination: string, allowedActions: string[]) {
+    server.use(
+      http.get('*/api/v1/clusters/c1/destinations', () =>
+        HttpResponse.json({
+          data: [
+            {
+              nodeId: 'n1',
+              nodeName: 'node-a',
+              ...destinationIdentity(destination),
+              routingTypes: 'ANYCAST',
+              subscriptionCount: 1,
+              messageCount: 0,
+              allowedActions,
+            },
+          ],
+          count: 1,
+          page: 1,
+          pageSize: 300,
+        }),
+      ),
+    );
+  }
+
+  it('offers a subscription whose destination the caller may send to, though its own row never lists sending', async () => {
+    serve([subscription({ ...subscriptionIdentity('ORDERS', 'orders.in'), allowedActions: ['subscription:read'] })]);
+    serveSendOn('orders.in', ['message:send']);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick permission="message:send" />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+
+    expect(await screen.findByRole('option', { name: /^ORDERS, orders\.in/ })).toBeInTheDocument();
+  });
+
+  it('offers a subscription with no destination, which the server checks when the messages are sent', async () => {
+    serve([subscription({ ...subscriptionIdentity('ORDERS', ''), destination: null, allowedActions: [] })]);
+    serveSendOn('other', []);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick permission="message:send" />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+
+    expect(await screen.findByRole('option', { name: /^ORDERS, / })).toBeInTheDocument();
+  });
+
   it('says none of the subscriptions lets the caller send when permission hides them all', async () => {
     serve([subscription({ ...subscriptionIdentity('ORDERS', 'ORDERS'), allowedActions: ['subscription:read'] })]);
+    serveSendOn('ORDERS', ['destination:read']);
     const user = userEvent.setup();
     renderWithProviders(<Pick permission="message:send" />);
 

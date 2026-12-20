@@ -136,23 +136,24 @@ export function DestinationPicker({
 
   const subscriptions = useSubscriptions(clusterId, { q: debounced || undefined, size: SUGGESTION_LIMIT });
 
-  // A destination is held back by the permission the caller has on it; a subscription carries its own.
+  // Sending is granted on a destination, so a target is held back by the permission the caller has on the destination
+  // it is bound to. A subscription's own row never lists it. A subscription the text matched may be bound to a
+  // destination the text does not name, so the subscription mode asks for the destinations unfiltered.
   const destinations = useDestinationOptions(
     clusterId,
-    { q: debounced || undefined, size: SUGGESTION_LIMIT },
-    Boolean(permission) && pick === 'destination',
+    { q: pick === 'destination' ? debounced || undefined : undefined, size: SUGGESTION_LIMIT },
+    Boolean(permission),
   );
   const rows = subscriptions.data?.data ?? [];
-  // Until the answer arrives nothing is withheld: an answer not yet known is no refusal.
+  // Until the answer arrives nothing is withheld: an answer not yet known is no refusal. A subscription with no
+  // destination (an ActiveMQ Classic queue) is sent to directly; the server checks it, so it is offered.
   const barred = useMemo(() => {
-    if (!permission) return new Set<string>();
-    if (pick === 'subscription') {
-      return new Set(
-        (subscriptions.data?.data ?? []).filter((r) => !r.allowedActions.includes(permission)).map((r) => r.name),
-      );
-    }
-    if (!destinations.data) return new Set<string>();
-    return new Set(destinations.data.data.filter((a) => !a.allowedActions.includes(permission)).map((a) => a.name));
+    if (!permission || !destinations.data) return new Set<string>();
+    const refused = new Set(
+      destinations.data.data.filter((a) => !a.allowedActions.includes(permission)).map((a) => a.name),
+    );
+    if (pick === 'destination') return refused;
+    return new Set((subscriptions.data?.data ?? []).filter((r) => refused.has(destinationOf(r))).map((r) => r.name));
   }, [destinations.data, subscriptions.data, permission, pick]);
 
   const labelOf = (row: SubscriptionView) => (pick === 'subscription' ? row.name : destinationLabelOf(row));
