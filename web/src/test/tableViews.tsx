@@ -732,7 +732,8 @@ export const VIEWS: TableView_[] = [
     rowKey: (r) => `${r.nodeId}/${r.name}`,
     menu: true,
     identifiers: ['name'],
-    visible1280: ['name', 'kind', 'owner', 'subscriptions', 'depth', 'node', 'action'],
+    // Closing consumers is in the row's menu, so there is no action column, and its width shows Delivery.
+    visible1280: ['name', 'kind', 'owner', 'delivery', 'subscriptions', 'depth', 'node'],
   }),
   view({
     name: 'consumers',
