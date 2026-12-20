@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryAcceptedView;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.QueryRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyRequest;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.VerifyView;
+import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.stream.StreamTickets;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import java.time.Instant;
@@ -106,7 +107,7 @@ public class SqlController {
         SearchCursors.Continuation after = continuationOf(request, text, tail);
         long pinnedAt = after == null ? System.currentTimeMillis() : after.pinnedAt();
         EstatePlan plan = search.prepare(text, tail, Instant.ofEpochMilli(pinnedAt));
-        UUID queryId = UUID.randomUUID();
+        UUID queryId = Ids.v7();
         String payload = JSON.writeValueAsString(new Ticketed(
                 queryId,
                 text,
