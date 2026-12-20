@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.Severi
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -26,6 +27,7 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
@@ -77,6 +79,7 @@ public class SetupReviewService {
     private final ActorResolver actorResolver;
     private final ObjectMapper mapper;
     private final ArtemisNodes artemisNodes;
+    private final ClusterKinds kinds;
 
     /** The latest review of a cluster, never running one. */
     @Transactional(readOnly = true)
@@ -119,6 +122,10 @@ public class SetupReviewService {
     /** The scheduled pass: every cluster this replica owns, under its lock, never throwing. */
     public void reviewAll() {
         for (RegisteredCluster cluster : clusters.owned()) {
+            if (!ClusterFeatureIds.ARTEMIS.equals(kinds.systemId(cluster.getId()))) {
+                // The review reads Artemis brokers only; a cluster of another system has nothing to review.
+                continue;
+            }
             try {
                 lock.runIfHeld(cluster.getId(), ClusterLock.Scope.SETUP_REVIEW, () -> review(cluster.getId()));
             } catch (RuntimeException e) {
