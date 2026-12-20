@@ -95,12 +95,12 @@ public class LogTargets {
      * The logs whose names match {@code pattern}. A queue that can only be consumed is not a log: named outright
      * it is refused with the reason, and matched by a pattern it is skipped and the notice says so.
      */
-    public List<Log> resolve(UUID clusterId, String pattern, List<Notice> notices) {
+    public List<Log> resolve(UUID clusterId, SubscriptionNames.Names names, List<Notice> notices) {
         boolean streams = streamsOnly(clusterId);
         Set<KindId> logKinds = logKinds(clusterId);
         List<Resource> matched =
                 list(clusterId, streams ? ResourceClass.SUBSCRIPTION : ResourceClass.DESTINATION).stream()
-                        .filter(r -> QueueNamePattern.matches(pattern, r.id().name()))
+                        .filter(r -> names.matches(r.id().name()))
                         .toList();
         List<Resource> readable = matched.stream()
                 .filter(r -> !streams || logKinds.contains(r.id().kind()))

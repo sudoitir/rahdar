@@ -121,10 +121,6 @@ public class QueryPlanner {
      * call is refused inside one. The reads of snapshots and nodes each carry their own.
      */
     public QueryPlan plan(UUID clusterId, QueryAst ast) {
-        // Parsed, but not yet read: a regular expression must not run as the wildcard it resembles.
-        if (ast.patternKind() == QueryAst.PatternKind.REGEX) {
-            throw new SqlSyntaxException("regex() in FROM is not read by this planner yet.", "regex");
-        }
         if (ast.source() == Source.INDEX) {
             logs.requireIndexable(clusterId);
         }
@@ -203,11 +199,14 @@ public class QueryPlanner {
         Map<UUID, ClusterNode> nodesById = new LinkedHashMap<>();
         nodes.nodes(clusterId).forEach(n -> nodesById.put(n.getId(), n));
 
+        SubscriptionNames.Names names = SubscriptionNames.of(ast);
         List<QueueLocation> matched = snapshots.forCluster(clusterId).stream()
-                .filter(s -> QueueNamePattern.matches(ast.subscriptionPattern(), s.queueName()))
+                .filter(s -> names.matches(s.queueName()))
                 .map(s -> new QueueLocation(s.nodeId(), s.queueName(), s.address(), s.routingType(), s.messageCount()))
                 .toList();
-        if (matched.isEmpty() && !QueueNamePattern.isPattern(ast.subscriptionPattern())) {
+        if (matched.isEmpty()
+                && ast.patternKind() != QueryAst.PatternKind.REGEX
+                && !QueueNamePattern.isPattern(ast.subscriptionPattern())) {
             // A queue named outright that the scrape has not reached yet — created a moment
             // ago — is looked up live, rather than reported as not existing.
             matched = locator.locate(clusterId, ast.subscriptionPattern());
@@ -276,9 +275,9 @@ public class QueryPlanner {
         ClusterNode node = null;
         Instant now = clock.instant();
         List<Target> found = new ArrayList<>();
+        SubscriptionNames.Names queues = SubscriptionNames.ofQueue(ast);
         for (QueueSnapshot row : snapshots.forCluster(clusterId)) {
-            if ((row.kind() != null && row.kind().endsWith(".stream"))
-                    || !QueueNamePattern.matchesQueue(ast.subscriptionPattern(), row.queueName())) {
+            if ((row.kind() != null && row.kind().endsWith(".stream")) || !queues.matches(row.queueName())) {
                 continue;
             }
             node = node == null ? logs.node(clusterId) : node;
@@ -303,7 +302,7 @@ public class QueryPlanner {
      * this purpose, Rahdar's: a record's time is the producer's, not a node's.
      */
     private List<Target> resolveLogs(UUID clusterId, QueryAst ast, Split split, List<Notice> notices) {
-        List<LogTargets.Log> matched = logs.resolve(clusterId, ast.subscriptionPattern(), notices);
+        List<LogTargets.Log> matched = logs.resolve(clusterId, SubscriptionNames.of(ast), notices);
         if (matched.isEmpty()) {
             notices.add(new Notice(
                     Notice.Kind.NO_SUBSCRIPTION_MATCHED,

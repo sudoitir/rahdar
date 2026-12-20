@@ -162,6 +162,27 @@ class LogQueryTest {
                 .thenReturn(new LogPage(List.of(record(0, "paid 3"), record(1, "late 4"), record(2, "paid 5")), null));
     }
 
+    /** A cluster whose topics are these: each is resolved the way the listing does, through the query's own names. */
+    private void givenTopics(String... topics) {
+        when(logs.resolve(any(), any(), anyList())).thenAnswer(call -> {
+            SubscriptionNames.Names names = call.getArgument(1);
+            return java.util.Arrays.stream(topics)
+                    .filter(names::matches)
+                    .map(t -> new LogTargets.Log(new ResourceId(KindId.of("kafka.topic"), ResourcePath.of(t)), t, 1L))
+                    .toList();
+        });
+    }
+
+    @Test
+    void aRegexInFromIsMatchedAgainstTheTopicNames() {
+        givenTopics("orders.eu", "orders.us", "payments", "audit.orders");
+
+        QueryPlan plan =
+                planner(props(50_000)).plan(CLUSTER, parser.parse("SELECT * FROM regex('^orders\\.(eu|us)$')"));
+
+        assertThat(plan.targets()).extracting(QueryPlan.Target::subscription).containsExactly("orders.eu", "orders.us");
+    }
+
     @Test
     void aTopicIsReadFromItsLogAndTheWholePredicateIsEvaluatedInRahdar() {
         givenTopic();
