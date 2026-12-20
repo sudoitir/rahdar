@@ -130,6 +130,7 @@ public class QueryPlanner {
         List<Target> targets = resolveTargets(clusterId, ast, split, notices);
         Source source = resolveSource(clusterId, ast, targets);
         rejectIndexOnlyColumnsOnBroker(ast, source);
+        noteAbsentLogColumns(clusterId, ast, source, targets, notices);
 
         String selector = renderSelector(split.pushdown(), targets);
         int limit = effectiveLimit(ast);
@@ -405,6 +406,39 @@ public class QueryPlanner {
      * the query would silently return nothing — which is exactly the failure this
      * feature exists to stop making.
      */
+    /**
+     * Key, partition and offset are columns of a log's records. Where the cluster's messages lack one it is NULL, and
+     * the plan says so for that cluster: only Kafka has a key and a partition, and a Kafka topic and a RabbitMQ stream
+     * have an offset.
+     */
+    private void noteAbsentLogColumns(
+            UUID clusterId, QueryAst ast, Source source, List<Target> targets, List<Notice> notices) {
+        List<Column> used = new ArrayList<>();
+        List<Term> terms = new ArrayList<>(FilterAst.terms(ast.where()));
+        if (ast.orderBy() != null) {
+            ast.orderBy().forEach(order -> terms.add(order.term()));
+        }
+        terms.addAll(ast.groupBy());
+        terms.forEach(term -> {
+            if (term instanceof Term.ColumnTerm(var column) && column.logOnly() && !used.contains(column)) {
+                used.add(column);
+            }
+        });
+        ast.projection().stream().filter(c -> c.logOnly() && !used.contains(c)).forEach(used::add);
+        boolean log = source == Source.BROKER && targets.stream().anyMatch(Target::isLog);
+        boolean partitioned = log && logs.partitioned(clusterId);
+        List<String> absent = used.stream()
+                .filter(c -> !(log && (c == Column.OFFSET || partitioned)))
+                .map(Column::sqlName)
+                .toList();
+        if (!absent.isEmpty()) {
+            notices.add(new Notice(
+                    Notice.Kind.LOG_COLUMN_ABSENT,
+                    "This cluster's messages have no " + String.join(", ", absent)
+                            + ", so it is NULL here: a comparison leaves the row out and IS NULL keeps it."));
+        }
+    }
+
     private void rejectIndexOnlyColumnsOnBroker(QueryAst ast, Source source) {
         if (source != Source.BROKER) {
             return;

@@ -71,6 +71,41 @@ class MessagePredicateTest {
     }
 
     @Test
+    void theLogColumnsAreNullOnAMessageThatIsNotALogRecord() {
+        var key = col(Column.KEY);
+        var partition = col(Column.PARTITION);
+        var offset = col(Column.OFFSET);
+
+        assertThat(matches(eq(key, new Literal.Str("ORD-1")), message("x"))).isFalse();
+        assertThat(matches(new Predicate.Not(eq(key, new Literal.Str("ORD-1"))), message("x")))
+                .isFalse();
+        assertThat(matches(new Predicate.IsNull(key, false), message("x"))).isTrue();
+        assertThat(matches(new Predicate.IsNull(key, true), message("x"))).isFalse();
+        assertThat(matches(new Predicate.IsNull(partition, false), message("x")))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(offset, false), message("x"))).isTrue();
+    }
+
+    @Test
+    void aLogRecordStampedByTheReadHasKeyPartitionAndOffset() {
+        BrowsedMessage record = message("x")
+                .withStringProperty(MessagePredicate.RECORD_KEY, "ORD-1")
+                .withLongProperty(MessagePredicate.PARTITION_PROPERTY, 2)
+                .withLongProperty(MessagePredicate.RECORD_OFFSET, 17);
+
+        assertThat(matches(eq(col(Column.KEY), new Literal.Str("ORD-1")), record))
+                .isTrue();
+        assertThat(matches(eq(col(Column.KEY), new Literal.Str("ORD-2")), record))
+                .isFalse();
+        assertThat(matches(eq(col(Column.PARTITION), new Literal.Num(2, true)), record))
+                .isTrue();
+        assertThat(matches(eq(col(Column.OFFSET), new Literal.Num(17, true)), record))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(col(Column.KEY), false), record))
+                .isFalse();
+    }
+
+    @Test
     void aNullPredicateSelectsEverything() {
         assertThat(predicate.compile(null, CONTEXT).test(message("x"))).isTrue();
     }

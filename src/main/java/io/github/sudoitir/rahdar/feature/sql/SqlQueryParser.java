@@ -2,7 +2,6 @@ package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue;
 import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
-import io.github.sudoitir.rahdar.feature.messages.FilterAst;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Predicate;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
 import io.github.sudoitir.rahdar.feature.messages.FilterSyntaxException;
@@ -224,7 +223,6 @@ public class SqlQueryParser {
         List<Order> orderBy = parseOrderBy(select);
         Integer limit = parseLimit(select, text);
 
-        rejectLogOnlyColumns(where, orderBy, shape, text);
         return new QueryAst(
                 from.source(),
                 from.pattern(),
@@ -625,28 +623,6 @@ public class SqlQueryParser {
             }
         }
         return List.copyOf(columns);
-    }
-
-    /** A log record's key, partition and offset are columns of a topic's browse and tail, not of this console. */
-    private static void rejectLogOnlyColumns(Predicate where, List<Order> orderBy, Shape shape, QueryText text) {
-        List<Term> terms = new ArrayList<>(FilterAst.terms(where));
-        orderBy.forEach(order -> terms.add(order.term()));
-        terms.addAll(shape.groupBy());
-        List<String> names = new ArrayList<>();
-        terms.forEach(term -> {
-            if (term instanceof Term.ColumnTerm(var column) && column.logOnly()) {
-                names.add(column.sqlName());
-            }
-        });
-        shape.projection().stream().filter(Column::logOnly).map(Column::sqlName).forEach(names::add);
-        if (!names.isEmpty()) {
-            Range place = text.word(names.getFirst());
-            throw refuse(
-                    NOT_IN_DIALECT,
-                    "'" + names.getFirst() + "' is a column of a log's browse and follow, not of this console.",
-                    names.getFirst(),
-                    place == null ? text.whole() : place);
-        }
     }
 
     private List<Order> parseOrderBy(PlainSelect select) {

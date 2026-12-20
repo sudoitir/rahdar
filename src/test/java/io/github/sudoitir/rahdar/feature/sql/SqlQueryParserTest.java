@@ -44,6 +44,17 @@ class SqlQueryParserTest {
         }
 
         @Test
+        void theLogColumnsAreUsableInWhereSelectAndOrderBy() {
+            QueryAst ast = parser.parse(
+                    "SELECT key, partition, offset FROM orders WHERE key = 'ORD-1' AND offset >= 10 ORDER BY partition, offset DESC");
+
+            assertThat(ast.projection()).containsExactly(Column.KEY, Column.PARTITION, Column.OFFSET);
+            assertThat(ast.orderBy()).hasSize(2);
+            assertThat(parser.parse("SELECT * FROM orders WHERE key IS NULL").where())
+                    .isInstanceOf(Predicate.IsNull.class);
+        }
+
+        @Test
         void aFromInsideALiteralIsNotTheQueryFrom() {
             QueryAst ast = parser.parse("SELECT * FROM orders WHERE body = 'sent FROM a* here'");
 

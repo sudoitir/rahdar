@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.feature.messages.ColumnCatalogue.Column;
 import io.github.sudoitir.rahdar.feature.messages.FilterAst.Term;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate;
 import io.github.sudoitir.rahdar.feature.messages.PredicateText;
 import io.github.sudoitir.rahdar.feature.sql.EstatePlan.ClusterPlan;
 import io.github.sudoitir.rahdar.feature.sql.IndexQueryExecutor.ClusterQuery;
@@ -813,6 +814,9 @@ public class EstateQueryCoordinator {
                 case REPLY_TO -> row.replyTo();
                 case MESSAGE_ID -> row.messageId();
                 case ORIGIN -> row.origin();
+                case KEY -> row.key();
+                case PARTITION -> row.properties().get(MessagePredicate.PARTITION_PROPERTY);
+                case OFFSET -> row.log() == null ? null : row.messageId();
                 default -> null;
             };
         }

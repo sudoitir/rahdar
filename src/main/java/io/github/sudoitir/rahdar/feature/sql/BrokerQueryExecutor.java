@@ -59,7 +59,7 @@ import org.springframework.stereotype.Component;
 public class BrokerQueryExecutor {
 
     /** The string property a log read stamps a record's key under, until the row takes it out of the properties. */
-    private static final String RECORD_KEY = "record_key";
+    private static final String RECORD_KEY = MessagePredicate.RECORD_KEY;
 
     /** The broker will not return more than this per browse, whatever we ask for. */
     static final int PAGE_SIZE = BrokerMessages.PAGE_CAP;
@@ -446,7 +446,10 @@ public class BrokerQueryExecutor {
                 message = message.withStringProperty(RECORD_KEY, record.key());
             }
             if (partitioned) {
-                message = message.withLongProperty("partition", partition);
+                message = message.withLongProperty(MessagePredicate.PARTITION_PROPERTY, partition);
+            }
+            if (message.messageId() != null && message.messageId().chars().allMatch(Character::isDigit)) {
+                message = message.withLongProperty(MessagePredicate.RECORD_OFFSET, Long.parseLong(message.messageId()));
             }
             if (record.tombstone()) {
                 message = message.withBooleanProperty("tombstone", true);
@@ -591,6 +594,7 @@ public class BrokerQueryExecutor {
             Object key = merged.remove(RECORD_KEY);
             merged.putAll(message.intProperties());
             merged.putAll(message.longProperties());
+            merged.remove(MessagePredicate.RECORD_OFFSET);
             merged.putAll(message.doubleProperties());
             merged.putAll(message.booleanProperties());
             return new Row(

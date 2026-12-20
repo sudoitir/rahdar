@@ -211,6 +211,51 @@ class LogQueryTest {
     }
 
     @Test
+    void theKeyAndTheOffsetAreColumnsToFilterOn() {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 3L)));
+        when(logs.partitioned(CLUSTER)).thenReturn(true);
+        TreeMap<Integer, Bounds> partitions = new TreeMap<>();
+        partitions.put(0, new Bounds(0, 3));
+        when(logs.partitions(CLUSTER, TOPIC)).thenReturn(partitions);
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                new LogRecord(record(0, "a").message(), false, "ORD-0"),
+                                new LogRecord(record(1, "b").message(), false, "ORD-1"),
+                                new LogRecord(record(2, "c").message(), false, null)),
+                        null));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor = new BrokerQueryExecutor(
+                nodes,
+                new MessagePredicate(),
+                planner,
+                properties,
+                BrokerQueryExecutorTest.clearGovernance(),
+                messages,
+                logs);
+
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE key = 'ORD-1'"))
+                .containsExactly("b");
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE key IS NULL"))
+                .containsExactly("c");
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE key <> 'ORD-1'"))
+                .containsExactly("a");
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE offset >= 1 AND partition = 0"))
+                .containsExactly("b", "c");
+        QueryPlan plan = planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE key = 'ORD-1'"));
+        assertThat(plan.notices())
+                .extracting(QueryPlan.Notice::kind)
+                .doesNotContain(QueryPlan.Notice.Kind.LOG_COLUMN_ABSENT);
+    }
+
+    private List<String> bodies(BrokerQueryExecutor executor, QueryPlanner planner, String sql) {
+        QueryResult result = executor.execute(
+                CLUSTER, planner.plan(CLUSTER, parser.parse(sql)), new BrokerQueryExecutorTest.CountingSink());
+        return result.rows().stream().map(Row::body).toList();
+    }
+
+    @Test
     void aRecordsKeyIsOnItsRow() {
         when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 3L)));
         TreeMap<Integer, Bounds> partitions = new TreeMap<>();

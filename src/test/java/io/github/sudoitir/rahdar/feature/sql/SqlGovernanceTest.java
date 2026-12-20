@@ -177,6 +177,25 @@ class SqlGovernanceTest {
     }
 
     @Test
+    void aMaskedKeyIsRefusedToFilterOrderAndGroupWithoutClearAccess() {
+        when(policy.classifies(Location.HEADER, "key")).thenReturn(true);
+        Term key = new Term.ColumnTerm(Column.KEY);
+
+        assertThat(governance.maskedField(where(eqStr(key, "ORD-1"), List.of())))
+                .isEqualTo("key");
+        assertThat(governance.maskedField(where(null, List.of(new QueryAst.Order(key, QueryAst.Direction.ASC)))))
+                .isEqualTo("key");
+        assertThatThrownBy(() -> governance.guardPredicates(CLUSTER, where(eqStr(key, "ORD-1"), List.of())))
+                .isInstanceOf(GovernanceRefusedException.class);
+        assertThat(governance.maskedField(where(eqStr(new Term.ColumnTerm(Column.PARTITION), "1"), List.of())))
+                .as("partition and offset are not masked fields")
+                .isNull();
+        clear(true);
+        assertThatCode(() -> governance.guardPredicates(CLUSTER, where(eqStr(key, "ORD-1"), List.of())))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void clearAccessMayFilterOnAMaskedField() {
         clear(true);
         QueryAst ast = where(eqStr(new Term.PropertyTerm("customerEmail"), "x"), List.of());

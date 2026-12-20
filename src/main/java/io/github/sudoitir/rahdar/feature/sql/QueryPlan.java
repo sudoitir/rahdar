@@ -146,7 +146,12 @@ public record QueryPlan(
             /** A stream seeks by whole seconds, so it was read from the second before the start time. */
             TIME_SECOND,
             /** A topic with no time bound holds more records than the scan cap, so the newest may not be reached. */
-            SCAN_LARGE_TOPIC
+            SCAN_LARGE_TOPIC,
+            /**
+             * The query names key, partition or offset, and this cluster's messages lack some of them, so they are
+             * NULL here: a comparison excludes the row and IS NULL keeps it.
+             */
+            LOG_COLUMN_ABSENT
         }
     }
 

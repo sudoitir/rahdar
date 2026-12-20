@@ -17,8 +17,7 @@ final class SqlCatalogueViews {
 
     private static final List<String> ALL = List.of("kafka", "artemis", "activemq", "rabbitmq");
     private static final List<String> INDEXED = List.of("artemis", "activemq", "rabbitmq");
-    private static final Set<Column> KAFKA_ONLY =
-            Set.of(Column.KEY, Column.PARTITION, Column.OFFSET, Column.TIMESTAMP_TYPE);
+    private static final Set<Column> KAFKA_ONLY = Set.of(Column.KEY, Column.PARTITION, Column.TIMESTAMP_TYPE);
     private static final Set<Column> RABBITMQ_ONLY = Set.of(Column.EXCHANGE, Column.ROUTING_KEY);
 
     private static final List<String> KEYWORDS = List.of(
@@ -85,6 +84,9 @@ final class SqlCatalogueViews {
     }
 
     private static List<String> systems(Column column) {
+        if (column == Column.OFFSET) {
+            return List.of("kafka", "rabbitmq");
+        }
         if (KAFKA_ONLY.contains(column)) {
             return List.of("kafka");
         }

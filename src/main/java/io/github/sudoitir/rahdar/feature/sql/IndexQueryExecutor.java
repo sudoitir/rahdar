@@ -513,8 +513,10 @@ public class IndexQueryExecutor {
             case ORIGIN -> "origin";
             case ORIG_DESTINATION -> "orig_destination";
             case SOURCE_MESSAGE_ID -> "source_message_id";
-            // The parser refuses these in a console query: they belong to a log's browse and follow.
-            case KEY, PARTITION, OFFSET -> throw new IllegalStateException(column.sqlName() + " is not indexed");
+            // The index holds queues' messages, which have no key, partition or offset: they are NULL here, as they
+            // are on any cluster whose messages lack them.
+            case KEY -> "NULL::text";
+            case PARTITION, OFFSET -> "NULL::bigint";
             // A cluster predicate becomes a list of cluster ids before it reaches here; the system one is resolved the
             // same way.
             case CLUSTER -> "cluster_id::text";

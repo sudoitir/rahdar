@@ -27,6 +27,15 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class MessagePredicate {
 
+    /**
+     * The properties a search's log read stamps on a record, because one compiled predicate sees many records: its
+     * key, its partition and its offset. A message that is not a log record has none, so the columns are NULL.
+     */
+    public static final String RECORD_KEY = "record_key";
+
+    public static final String PARTITION_PROPERTY = "partition";
+    public static final String RECORD_OFFSET = "record_offset";
+
     private final JsonMapper json = JsonMapper.builder().build();
 
     /**
@@ -216,9 +225,18 @@ public class MessagePredicate {
             case MESSAGE_TYPE -> (long) message.type();
             case REPLY_TO -> message.replyTo();
             case BODY -> message.body();
-            case KEY -> context.key();
-            case PARTITION -> context.partition() == null ? null : (long) context.partition();
-            case OFFSET -> context.partition() == null ? null : message.messageId();
+            case KEY ->
+                context.key() != null
+                        ? context.key()
+                        : message.stringProperties().get(RECORD_KEY);
+            case PARTITION ->
+                context.partition() != null
+                        ? (Object) (long) context.partition()
+                        : message.longProperties().get(PARTITION_PROPERTY);
+            case OFFSET ->
+                context.partition() != null
+                        ? message.messageId()
+                        : message.longProperties().get(RECORD_OFFSET);
             // An observation column has no meaning against a live broker; the planner
             // rejects the query before it gets here, so this is a backstop.
             case OBSERVED_AT, LAST_SEEN_AT, ORIGIN, ORIG_DESTINATION, SOURCE_MESSAGE_ID -> null;

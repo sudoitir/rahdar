@@ -431,6 +431,18 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theLogColumnsAreNullOnTheIndexInsteadOfThrowing() {
+        seedShapes();
+
+        assertThat(ids("key IS NULL AND partition IS NULL AND offset IS NULL")).containsExactly(1L, 2L, 3L);
+        assertThat(ids("key = 'ORD-1'")).isEmpty();
+        assertThat(ids("offset >= 0")).isEmpty();
+        assertThat(ids("partition = 1 OR key IS NULL")).containsExactly(1L, 2L, 3L);
+        assertThat(run("SELECT * FROM index.\"ORDER.IN\" ORDER BY key, partition, offset DESC LIMIT 10"))
+                .hasSize(3);
+    }
+
+    @Test
     void bindsRelativeWindowsToTheColumnsOwnUnit() {
         seedShapes();
 

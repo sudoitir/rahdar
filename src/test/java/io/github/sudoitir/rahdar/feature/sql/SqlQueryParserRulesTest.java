@@ -519,7 +519,7 @@ class SqlQueryParserRulesTest {
                 "SELECT * FROM \"q\" WHERE body ~ 'a'",
                 "SELECT * FROM \"q\" JOIN \"r\" ON 1 = 1",
                 "SELECT * FROM \"q\" LIMIT 0",
-                "SELECT key FROM \"q\"",
+                "SELECT keyy FROM \"q\"",
                 "SELECT * FROM \"q\" WHERE (1, 2) = 3",
                 "SELECT * FROM \"q\" WHERE props. = 1")) {
             QueryMark mark = mark(sql);
