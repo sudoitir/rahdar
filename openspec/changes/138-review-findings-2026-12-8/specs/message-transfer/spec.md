@@ -19,7 +19,8 @@ operator chose.
 
 A transfer target node SHALL be selectable when its system can receive the transfer on it: on Kafka every reachable
 broker, on the others a node with a live manageable endpoint. An ineligible node SHALL be shown disabled with its
-reason.
+reason. Target clusters SHALL be those that can take a queue transfer (the `transfers.queues` feature); Kafka is not
+offered as a queue-transfer target.
 
 #### Scenario: Kafka target
 

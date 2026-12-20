@@ -28,7 +28,7 @@ answer 403 naming it when missing, never "No such cluster".
 ### Requirement: Retry is for dead-letter subscriptions only
 
 Retry SHALL be disabled, with the reason, on a subscription that is not a dead-letter subscription, and the server
-SHALL refuse it with `not-dead-letter-subscription` before calling the broker.
+SHALL refuse it with `retry-not-dead-letter` before calling the broker.
 
 #### Scenario: Retry on an ordinary queue
 
@@ -43,7 +43,7 @@ SHALL refuse it with `not-dead-letter-subscription` before calling the broker.
 #### Scenario: A client bypasses the UI
 
 - **WHEN** a client posts a retry for `rd.compat.dlqtest`
-- **THEN** the answer is 409 `not-dead-letter-subscription` and no broker call is made
+- **THEN** the answer is 409 `retry-not-dead-letter` and no broker call is made
 
 ### Requirement: A retry reports every message it did not retry
 

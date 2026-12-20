@@ -46,13 +46,13 @@ ActiveMqNode {
   openwireUrl: string     // required, as today
   jolokiaUrl: string      // required, as today
   storeGroup?: string|null  // NEW. Nodes with the same non-blank value share one message store.
-                            // Absent, null or blank: the node has its own store. 1–64 chars, [A-Za-z0-9._-].
+                            // Absent, null or blank: the node has its own store. A node name of the cluster (any name, up to 255 characters, no control characters).
 }
 ```
 
 - Validation (400 `invalid-request`, field errors as today): a `storeGroup` held by one node only is refused on that
   node: "nodes[i].storeGroup: No other node shares this store. Choose a node to share with, or give this node its own
-  store." A malformed value: "nodes[i].storeGroup: Use letters, digits, '.', '-' or '_'."
+  store." A value longer than 255 characters or with a control character is refused the same way.
 - `ActiveMqConnectionDetail.nodes[]` gains `storeGroup: string|null`: for each group of two or more nodes, the name of
   its first node in declared order; `null` for a node with its own store.
 - **Stored as the native id, no schema change.** A node of a group of two or more gets native id and pair key
@@ -144,7 +144,7 @@ Classic and Supported features lists them with the reason the kind gives.
 
 - `MessageService` RETRY (≈1251) refuses, before any broker call, a subscription that is not in the cluster's
   dead-letter view (`DlqService`, including Classic's queue after R5): new `MessagesProblems.NOT_DEAD_LETTER`
-  (slug `not-dead-letter-subscription`, 409, title "Not a dead-letter subscription", detail "<name> is not a
+  (slug `retry-not-dead-letter`, 409, title "Not a dead-letter subscription", detail "<name> is not a
   dead-letter subscription, so it holds no dead-lettered messages to retry.").
 
 ### R5 — Dead-letter resource class
@@ -156,27 +156,26 @@ depth from the queue snapshot), and `depth` is its backlog. The shared `ActiveMQ
 
 ### R21 — Transfer target nodes
 
-Transfer node views (`TransferNodes`, the target-node list the dialog reads) gain `transferable: boolean` and
-`notTransferableReason: string|null`. Eligibility comes from the system: a system whose messages move over the data
+Transfer node views (`TransferNodes`, the target-node list the dialog reads) decide eligibility per system (the node
+DTO's `manageable`, see *As built*). Eligibility comes from the system: a system whose messages move over the data
 plane without management (Kafka) is transferable on every reachable node; the others need a live manageable endpoint
 (today's rule and text). `TransferService` (155–159) applies the same rule; `TRANSFER_NODE_UNMANAGED` stays for the
 systems that need management.
 
+*As built:* no new fields. The node DTO's existing `manageable` is true for Kafka (data plane, no management), so the
+dialog selects on it. Target clusters are filtered by the `transfers.queues` feature: a cluster that cannot take a
+queue transfer is not offered, and Kafka is not offered as a queue-transfer target (a queue to Kafka relay would need a
+transactional producer and its own acceptance: out of scope).
+
 ### R23 — Kafka authorization refusals
 
-- `BrokerProblemAdvice` copies the driver metadata onto `broker-not-authorized`: properties `refusedCall` (from
-  `kafka.api`), `aclOperation` (`kafka.acl_operation`, such as `DESCRIBE`) and `aclResource` (`kafka.acl_resource`,
-  such as `CLUSTER`), and `principal` when the cluster's account is known (`User:<sasl username>`), else absent.
-- `KafkaAcls.list` (65–86) lets a `NOT_AUTHORIZED` reach the client as that problem (it no longer only special-cases
-  "no authorizer").
-- `KafkaPartitionReads` (Partitions tab and Replication) returns the page with `unanswered: Unanswered[]`:
-
-```
-Unanswered { what: "replica-logs" | "reassignments"; reason: string; needs: string /* "Describe on the cluster resource" */ }
-```
-
-  built from `kafka.log_dirs_unavailable`/`kafka.log_dirs_permission` and
-  `kafka.reassignment_unavailable`/`kafka.reassignment_permission`; rows keep `size`/`lag` null (never 0).
+- *As built:* `KafkaProblemAdvice` answers an ACL read the account may not make with the problem
+  `kafka-acl-refused` (403, "Kafka refused this account"), handled before the generic broker problem advice, so the
+  web tells it from any other refusal. `KafkaAcls.list` lets the refusal through instead of special-casing "no
+  authorizer".
+- *As built:* a Kafka partition row carries `logDirsUnavailable` (the reason the broker's log directories could not
+  be described; absent when all answered). There is no `unanswered[]` field. Size and lag stay null (never 0), and
+  the web reads the reason from the rows.
 
 ### R22 — Mode-caused features are not applicable
 
@@ -201,8 +200,8 @@ answers `invalid-request` with `detail` "Field <name>: <reason>".
 ### Contract summary (breaking)
 
 `TopologyEdgeKind` + `network`; `ActiveMqNode.storeGroup`; `ActiveMqConnectionDetail.nodes[].storeGroup`;
-`not-dead-letter-subscription`; `broker-not-authorized` properties; partition page `unanswered`; transfer node
-`transferable`/`notTransferableReason`; feature entry `cause`. Regenerate `web/openapi.json`,
+`retry-not-dead-letter`; `broker-not-authorized` properties; the `kafka-acl-refused` problem; partition rows
+`logDirsUnavailable`; feature entry `cause`. Regenerate `web/openapi.json`,
 `web/src/kernel/api/schema.d.ts` and `docs/problems.json`. `Contract.VERSION` changes only if japicmp flags a plugin
 API (none expected: no `@PluginApi` type changes; `DeadLetterDestinations` is platform-internal — confirm).
 
@@ -416,16 +415,16 @@ New `features/kafka/KafkaAclNotice.tsx`: `Notice tone="info"`, props `what` (sen
   <Operation> --<resource>` (`--cluster` for CLUSTER), and the line "If your brokers map principals differently, use
   that principal." Action: `InlineLink` "Connection settings" to the cluster's connection settings ("or use an account
   that has it").
-- **ACLs** (`AclsView`): a `broker-not-authorized` read renders the page header, the toolbar disabled with the reason
+- **ACLs** (`AclsView`): a `kafka-acl-refused` read renders the page header, the toolbar disabled with the reason
   "Kafka does not let this account list ACLs", and `KafkaAclNotice what="list ACLs"` in place of the table. The create
   button stays visible and disabled with the same reason.
-- **Replication** (`ReplicationView`): rows render as usual; an `unanswered` entry `reassignments` puts
+- **Replication** (`ReplicationView`): rows render as usual; a read the account may not make puts
   `KafkaAclNotice what="list partition moves in progress"` above the table, and the moves column shows "Not readable"
   (dimmed, never empty or 0).
-- **Partitions** (`PartitionsView`): partitions listed; an `unanswered` `replica-logs` entry puts
+- **Partitions** (`PartitionsView`): partitions listed; partition rows with `logDirsUnavailable` put
   `KafkaAclNotice what="describe log directories, so replica sizes and lag are not shown"` above the table; Size and Lag
   cells read "Not readable" (dimmed).
-- A `broker-not-authorized` without `aclOperation` still renders `ErrorState` as today.
+- Any other failure still renders `ErrorState` as today.
 
 ### R25 — Send dialog footer
 
@@ -454,8 +453,8 @@ does for Kafka topics); the dialog sends to the destination id. Gated by `messag
 
 ### R21 — Transfer target nodes
 
-`features/transfer/nodes.ts`: a node is selectable when `transferable`; otherwise disabled with
-`notTransferableReason`. A target that has none transferable shows the reasons, never an invalid red field before the
+`features/transfer/nodes.ts`: a node is selectable when the node DTO's `manageable` is true (true for Kafka);
+otherwise disabled with its reason. Target clusters are those with the `transfers.queues` feature. A target that has none selectable shows the reasons, never an invalid red field before the
 operator touched it.
 
 ### States every changed screen must render (for the sweep)
@@ -520,7 +519,7 @@ Each is a task "reproduce on the QA stack, record the request and response, then
 - A Classic cluster registered as one "shared-store" group that is in fact a network keeps failing two-serving until
   its connection is edited; the release note says so ("Edit the connection and give each broker its own store").
 - Reading bridges adds one Jolokia search and read per serving node per topology read; the topology is read on demand.
-- `not-dead-letter-subscription` refuses a retry the driver would also refuse; the earlier refusal saves a broker call
+- `retry-not-dead-letter` refuses a retry the driver would also refuse; the earlier refusal saves a broker call
   and gives the UI's words.
 
 ## Migration
@@ -536,3 +535,22 @@ pair, ADR-0261; the review); decision (a network registers as one cluster, store
 links drawn from bridges, work per broker); consequences (no schema change, API additions, migration of a network
 registered as a pair); alternatives (decisions 1 to 4). Number 0275 is the next free one; renumber on a collision
 (`00-workflow.md`).
+
+## Deviations from the first design
+
+What was built differs from the text above in these places; the code is the authority.
+
+- The refusal of a retry on a non-dead-letter subscription is the problem `retry-not-dead-letter` (409), not
+  `not-dead-letter-subscription`.
+- Transfer node eligibility uses the node DTO's existing `manageable` (true for Kafka); there are no
+  `transferable`/`notTransferableReason` fields. Target clusters are filtered by the `transfers.queues` feature: a
+  cluster that cannot take a queue transfer is not offered. Kafka as a queue-transfer target is not offered: a queue to
+  Kafka relay would need a transactional producer and its own acceptance, so it is out of scope.
+- Kafka partition rows carry `logDirsUnavailable`; there is no `unanswered[]` field. An ACL refusal is the problem
+  `kafka-acl-refused` (403), handled first by `KafkaProblemAdvice`, not extra properties on `broker-not-authorized`.
+- The network bridge kind is `activemq.network-bridge`, with ids `<connector>/<remote>`.
+- The store-group label accepts any node name (up to 255 characters, no control characters), not only letters, digits,
+  `.`, `-` and `_`.
+- R6 and R28 shipped from `main` and this branch; no work of this change was needed beyond regression checks.
+- The empty commit `641013034` carries the `BREAKING CHANGE:` marker of the API break (a subscription's destination
+  may be absent; `TopologyEdgeKind` gains `NETWORK`).

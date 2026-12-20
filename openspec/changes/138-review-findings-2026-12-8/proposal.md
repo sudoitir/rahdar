@@ -43,7 +43,7 @@ whose button does not read as one, and wording that hides where Classic queues a
 
 **Kafka**
 - A missing Kafka ACL renders a permission state that names the ACL, not an error card, on ACLs, Replication and
-  Partitions; partitions stay listed with replica logs marked unanswered (R23).
+  Partitions; partitions stay listed with replica logs marked not readable (R23).
 - On a ZooKeeper cluster, KRaft-only features are not applicable, grouped in Supported features under the mode with
   the reason "Only on KRaft clusters" (R22).
 - The clock-offset job skips a node with no management URL (R24).
@@ -57,9 +57,9 @@ whose button does not read as one, and wording that hides where Classic queues a
 Messaging, commit 97fef3bb3) and the send half of R1 (2571fcccb). They get a regression check, not new code.
 
 **BREAKING** (HTTP API): `TopologyEdge.kind` gains `network`; `ActiveMqNode` gains `storeGroup`; the retry of a
-non-dead-letter subscription answers the new problem `not-dead-letter-subscription`; `broker-not-authorized` gains
-the properties `refusedCall`, `aclOperation` and `aclResource`; the partition page gains `unanswered`; transfer node
-views gain `transferable`. No database schema change: store groups are kept in the existing node native id.
+non-dead-letter subscription answers the new problem `retry-not-dead-letter`; a Kafka ACL refusal answers the
+new problem `kafka-acl-refused`; Kafka partition rows gain `logDirsUnavailable`; a subscription's `destination` may be
+absent. No database schema change: store groups are kept in the existing node native id.
 
 Builds on OpenBroker 0.23.0 (`activemq.store_groups`, the `activemq.network-bridge` kind, Classic dead-letter names,
 Artemis by-id outcomes, Kafka refusal metadata `kafka.api` / `kafka.acl_operation` / `kafka.acl_resource`, the
