@@ -151,14 +151,8 @@ public class TransferService {
 
         ClusterNode source = nodes.node(clusterId, request.sourceNodeId());
         ClusterNode target = nodes.node(request.targetClusterId(), request.targetNodeId());
-        for (ClusterNode node : List.of(source, target)) {
-            if (node.getNativeNodeId() == null || node.getManagementUrl() == null) {
-                throw new TransferRefusedException(
-                        TransferProblems.TRANSFER_NODE_UNMANAGED,
-                        "Node %s has not been read yet or has no management URL, so it cannot take part in a transfer."
-                                .formatted(node.getName()));
-            }
-        }
+        requireManaged(source);
+        requireManaged(target);
         QueueLocation from = locate(clusterId, sourceName, source)
                 .orElseThrow(() -> new NotFoundException("subscription", request.source()));
         Optional<QueueLocation> to = locate(request.targetClusterId(), named.name(), target);
@@ -316,6 +310,16 @@ public class TransferService {
             throw new TransferRefusedException(
                     TransferProblems.TRANSFER_NOT_A_SUBSCRIPTION,
                     "%s is not a subscription of this cluster.".formatted(id));
+        }
+    }
+
+    /** A node takes part when it has been read and Rahdar can manage it: by its management URL, or through the connection for Kafka. */
+    void requireManaged(ClusterNode node) {
+        if (node.getNativeNodeId() == null || !nodes.manageable(node)) {
+            throw new TransferRefusedException(
+                    TransferProblems.TRANSFER_NODE_UNMANAGED,
+                    "Node %s has not been read yet or has no management URL, so it cannot take part in a transfer."
+                            .formatted(node.getName()));
         }
     }
 

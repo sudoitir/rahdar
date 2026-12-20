@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.messages.MessagePermissions;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
@@ -15,6 +17,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard.Requirement;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +39,9 @@ class TransferTargetAuthorisationTest {
 
     @Mock
     ClusterAccessGuard access;
+
+    @Mock
+    TransferNodes nodes;
 
     @InjectMocks
     TransferService service;
@@ -108,5 +114,26 @@ class TransferTargetAuthorisationTest {
     void aQueueToBeCreatedWithNoAddressNamedIsBoundToAnAddressOfItsOwnName() {
         assertThat(service.authorisedTargetAddress(CLUSTER, target("orders.new", null), Optional.empty()))
                 .isEqualTo("orders.new");
+    }
+
+    @Test
+    void aNodeRahdarManagesThroughTheClusterConnectionTakesPartWithoutAManagementUrl() {
+        ClusterNode kafkaBroker = mock(ClusterNode.class);
+        when(kafkaBroker.getNativeNodeId()).thenReturn("1");
+        when(nodes.manageable(kafkaBroker)).thenReturn(true);
+
+        service.requireManaged(kafkaBroker);
+    }
+
+    @Test
+    void aNodeWithNoManagementUrlOnASystemThatNeedsOneIsRefused() {
+        ClusterNode node = mock(ClusterNode.class);
+        when(node.getNativeNodeId()).thenReturn("a");
+        when(node.getName()).thenReturn("broker-a");
+        when(nodes.manageable(node)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.requireManaged(node))
+                .isInstanceOf(TransferRefusedException.class)
+                .hasMessageContaining("broker-a");
     }
 }
