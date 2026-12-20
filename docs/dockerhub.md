@@ -70,9 +70,9 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 [![The re-drive preview of a Kafka dead-letter topic: how many records go back to which topic, how many stay because their origin is unknown, the partition rule, and a warning to acknowledge before the press-and-hold button.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dead-letters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dead-letters-light.webp)
 
-**One read-only SQL query across a cluster's subscriptions.**
+**One read-only query across Artemis, ActiveMQ Classic, Kafka and RabbitMQ, with each cluster's answer.**
 
-[![The SQL Console on an Artemis cluster: a query across the subscriptions under ORDERS.* whose predicate the brokers evaluate, each node's answer, and the rows found.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/sql-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/sql-light.webp)
+[![Message search across every cluster: a query over the shop.orders queues and topics of Artemis, ActiveMQ Classic, Kafka and RabbitMQ, each cluster's answer in the strip, a histogram of the matches over time, and the rows with their cluster.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)
 
 **Artemis topology, with HA roles polled from every node.**
 
