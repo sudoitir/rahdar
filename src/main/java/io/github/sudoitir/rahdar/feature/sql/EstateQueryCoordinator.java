@@ -867,11 +867,8 @@ public class EstateQueryCoordinator {
         /** Matched rows over time. The bucket step is the smallest of the fixed steps that fits the window in the cap. */
         private Histogram histogram() {
             Map<UUID, List<Long>> copy = new HashMap<>();
-            times.forEach((id, list) -> {
-                synchronized (list) {
-                    copy.put(id, new ArrayList<>(list));
-                }
-            });
+            // Each list is a synchronized list, whose toArray (what the copy reads) holds its own lock.
+            times.forEach((id, list) -> copy.put(id, new ArrayList<>(list)));
             long min = Long.MAX_VALUE;
             long max = Long.MIN_VALUE;
             for (List<Long> list : copy.values()) {
@@ -901,7 +898,7 @@ public class EstateQueryCoordinator {
             for (int i = 0; i < ranked.size(); i++) {
                 long[] counts = new long[buckets];
                 for (long t : ranked.get(i).getValue()) {
-                    int bucket = (int) Math.min(buckets - 1, Math.max(0, (t - from) / step));
+                    int bucket = (int) Math.min(buckets - 1L, Math.max(0L, (t - from) / step));
                     counts[bucket]++;
                 }
                 if (i < HISTOGRAM_SERIES) {
