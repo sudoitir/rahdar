@@ -129,6 +129,23 @@ class FieldSamplerTest {
     }
 
     @Test
+    void aLogRecordsKeyIsNotOfferedAsAPropertyName() {
+        doAnswer(i -> {
+                    BrokerQueryExecutor.Sink sink = i.getArgument(2);
+                    sink.row(logRow());
+                    return new QueryResult(List.of(), List.of(), List.of(), List.of());
+                })
+                .when(brokers)
+                .execute(any(), any(), any());
+        clear.set(true);
+
+        FieldSampler.Answer answer = sampler(10)
+                .complete(new FieldSampler.Request("orders.*", null, FieldSampler.Kind.PROPERTY, "props.", ""));
+
+        assertThat(answer.items()).extracting(FieldSampler.Item::label).doesNotContain("record_key", "record_offset");
+    }
+
+    @Test
     void aValueGovernanceReturnsNothingForIsDroppedForACallerWithoutClearAccess() {
         doAnswer(i -> {
                     MessageContent content = i.getArgument(3);
@@ -185,6 +202,41 @@ class FieldSamplerTest {
 
         verify(audit, times(1)).begin(any(), eq("sql.sample"), any(), any(), any(), any(), any(), eq(false));
         verify(audit, never()).fail(any(), any());
+    }
+
+    private static Row logRow() {
+        Row base = row("alice@example.com");
+        return new Row(
+                base.nodeId(),
+                base.nodeName(),
+                base.subscription(),
+                base.destination(),
+                base.messageId(),
+                base.messageType(),
+                base.durable(),
+                base.priority(),
+                base.timestamp(),
+                base.expiration(),
+                base.size(),
+                base.jmsType(),
+                base.correlationId(),
+                base.groupId(),
+                base.userId(),
+                base.replyTo(),
+                base.body(),
+                base.bodyTruncated(),
+                base.bodyBase64(),
+                base.bodyCompression(),
+                Map.of("partition", 1L),
+                base.source(),
+                null,
+                null,
+                null,
+                null,
+                "orders.log",
+                null,
+                null,
+                "ORD-1");
     }
 
     private static Row row(String email) {

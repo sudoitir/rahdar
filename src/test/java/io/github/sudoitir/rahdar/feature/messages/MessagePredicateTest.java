@@ -87,22 +87,54 @@ class MessagePredicateTest {
     }
 
     @Test
-    void aLogRecordStampedByTheReadHasKeyPartitionAndOffset() {
-        BrowsedMessage record = message("x")
-                .withStringProperty(MessagePredicate.RECORD_KEY, "ORD-1")
-                .withLongProperty(MessagePredicate.PARTITION_PROPERTY, 2)
-                .withLongProperty(MessagePredicate.RECORD_OFFSET, 17);
+    void aLogRecordReadBySearchHasKeyPartitionAndOffset() {
+        var fields = new MessagePredicate.LogFields("ORD-1", 2, 17L);
+        BrowsedMessage record = message("x");
 
-        assertThat(matches(eq(col(Column.KEY), new Literal.Str("ORD-1")), record))
+        assertThat(matchesLog(eq(col(Column.KEY), new Literal.Str("ORD-1")), record, fields))
                 .isTrue();
-        assertThat(matches(eq(col(Column.KEY), new Literal.Str("ORD-2")), record))
+        assertThat(matchesLog(eq(col(Column.KEY), new Literal.Str("ORD-2")), record, fields))
                 .isFalse();
-        assertThat(matches(eq(col(Column.PARTITION), new Literal.Num(2, true)), record))
+        assertThat(matchesLog(eq(col(Column.PARTITION), new Literal.Num(2, true)), record, fields))
                 .isTrue();
-        assertThat(matches(eq(col(Column.OFFSET), new Literal.Num(17, true)), record))
+        assertThat(matchesLog(eq(col(Column.OFFSET), new Literal.Num(17, true)), record, fields))
                 .isTrue();
-        assertThat(matches(new Predicate.IsNull(col(Column.KEY), false), record))
+        assertThat(matchesLog(new Predicate.IsNull(col(Column.KEY), false), record, fields))
                 .isFalse();
+    }
+
+    @Test
+    void theLogFieldsAreNotProperties() {
+        var fields = new MessagePredicate.LogFields("ORD-1", 2, 17L);
+        var property = new Term.PropertyTerm("record_key");
+
+        assertThat(matchesLog(new Predicate.IsNull(property, false), message("x"), fields))
+                .isTrue();
+        assertThat(matchesLog(new Predicate.Like(property, "ORD%", null, false, false), message("x"), fields))
+                .isFalse();
+    }
+
+    @Test
+    void aQueueMessagesOwnPropertyNamedLikeALogColumnIsNotTheColumn() {
+        BrowsedMessage queued = message("x")
+                .withLongProperty("partition", 3)
+                .withLongProperty("record_offset", 9)
+                .withStringProperty("record_key", "k");
+
+        assertThat(matches(new Predicate.IsNull(col(Column.PARTITION), false), queued))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(col(Column.OFFSET), false), queued))
+                .isTrue();
+        assertThat(matches(new Predicate.IsNull(col(Column.KEY), false), queued))
+                .isTrue();
+        assertThat(predicate
+                        .compileLog(new Predicate.IsNull(col(Column.PARTITION), false), CONTEXT)
+                        .test(queued, null))
+                .isTrue();
+    }
+
+    private boolean matchesLog(Predicate p, BrowsedMessage m, MessagePredicate.LogFields fields) {
+        return predicate.compileLog(p, CONTEXT).test(m, fields);
     }
 
     @Test

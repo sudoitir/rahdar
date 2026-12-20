@@ -27,14 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class MessagePredicate {
 
-    /**
-     * The properties a search's log read stamps on a record, because one compiled predicate sees many records: its
-     * key, its partition and its offset. A message that is not a log record has none, so the columns are NULL.
-     */
-    public static final String RECORD_KEY = "record_key";
-
+    /** The partition column's name on a row: a log row carries its partition among its properties. */
     public static final String PARTITION_PROPERTY = "partition";
-    public static final String RECORD_OFFSET = "record_offset";
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -50,7 +44,26 @@ public class MessagePredicate {
             String key,
             Integer partition,
             String cluster,
-            String system) {
+            String system,
+            LogFields log) {
+
+        /** A context with no per-record log fields: a message that is not read from a log, or one set per record. */
+        public EvalContext(
+                String subscription,
+                String destination,
+                String node,
+                Instant now,
+                String key,
+                Integer partition,
+                String cluster,
+                String system) {
+            this(subscription, destination, node, now, key, partition, cluster, system, null);
+        }
+
+        /** The same context for one record of a log: its key, partition and offset, which are never properties. */
+        EvalContext withLog(LogFields fields) {
+            return new EvalContext(subscription, destination, node, now, key, partition, cluster, system, fields);
+        }
 
         /** A context for a log record that is read outside a search: it names no cluster. */
         public EvalContext(
@@ -62,6 +75,22 @@ public class MessagePredicate {
         public EvalContext(String subscription, String destination, String node, Instant now) {
             this(subscription, destination, node, now, null, null);
         }
+    }
+
+    /**
+     * What a search's log read knows about one record besides the message: its key, its partition (null on a log
+     * that has none) and its offset. The key, partition and offset columns read these and nothing else, so a
+     * property that happens to share a name never stands in for them and a property filter cannot recover the key.
+     */
+    public record LogFields(String key, Integer partition, Long offset) {}
+
+    /** {@link #compile} for a read of a log: the test takes each record's {@link LogFields}, null for a queue message. */
+    public java.util.function.BiPredicate<BrowsedMessage, LogFields> compileLog(
+            Predicate predicate, EvalContext context) {
+        if (predicate == null) {
+            return (message, fields) -> true;
+        }
+        return (message, fields) -> matches(predicate, message, fields == null ? context : context.withLog(fields));
     }
 
     public java.util.function.Predicate<BrowsedMessage> compile(Predicate predicate, EvalContext context) {
@@ -228,15 +257,17 @@ public class MessagePredicate {
             case KEY ->
                 context.key() != null
                         ? context.key()
-                        : message.stringProperties().get(RECORD_KEY);
+                        : context.log() == null ? null : context.log().key();
             case PARTITION ->
                 context.partition() != null
                         ? (Object) (long) context.partition()
-                        : message.longProperties().get(PARTITION_PROPERTY);
+                        : context.log() == null || context.log().partition() == null
+                                ? null
+                                : (Object) (long) context.log().partition();
             case OFFSET ->
                 context.partition() != null
                         ? message.messageId()
-                        : message.longProperties().get(RECORD_OFFSET);
+                        : context.log() == null ? null : context.log().offset();
             // An observation column has no meaning against a live broker; the planner
             // rejects the query before it gets here, so this is a backstop.
             case OBSERVED_AT, LAST_SEEN_AT, ORIGIN, ORIG_DESTINATION, SOURCE_MESSAGE_ID -> null;

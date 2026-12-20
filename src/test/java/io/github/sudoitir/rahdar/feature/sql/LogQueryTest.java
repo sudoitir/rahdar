@@ -289,6 +289,36 @@ class LogQueryTest {
     }
 
     @Test
+    void aCallerWithoutClearAccessCannotRecoverTheKeyThroughAProperty() {
+        when(logs.resolve(any(), any(), anyList())).thenReturn(List.of(new LogTargets.Log(TOPIC, "orders", 2L)));
+        when(logs.partitioned(CLUSTER)).thenReturn(true);
+        TreeMap<Integer, Bounds> partitions = new TreeMap<>();
+        partitions.put(0, new Bounds(0, 2));
+        when(logs.partitions(CLUSTER, TOPIC)).thenReturn(partitions);
+        when(logs.page(eq(CLUSTER), eq(TOPIC), eq(0), anyLong(), anyInt()))
+                .thenReturn(new LogPage(
+                        List.of(
+                                new LogRecord(record(0, "a").message(), false, "ORD-0"),
+                                new LogRecord(record(1, "b").message(), false, "ORD-1")),
+                        null));
+        SqlGovernance masked = mock(SqlGovernance.class);
+        when(masked.clearAccess(any(), any())).thenReturn(false);
+        // The key header is masked, so the key column is refused; the evaluated copy keeps whatever properties exist.
+        when(masked.forEvaluation(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
+        SqlProperties properties = props(50_000);
+        QueryPlanner planner = planner(properties);
+        BrokerQueryExecutor executor =
+                new BrokerQueryExecutor(nodes, new MessagePredicate(), planner, properties, masked, messages, logs);
+
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE props.record_key = 'ORD-1'"))
+                .isEmpty();
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE props.record_key LIKE 'ORD-%'"))
+                .isEmpty();
+        assertThat(bodies(executor, planner, "SELECT * FROM orders WHERE props.partition = 0"))
+                .isEmpty();
+    }
+
+    @Test
     void aTimeBoundSeeksEachPartitionInsteadOfReadingFromTheStart() {
         givenTopic();
         when(logs.partitioned(CLUSTER)).thenReturn(true);
@@ -360,7 +390,7 @@ class LogQueryTest {
                 BrokerQueryExecutorTest.clearGovernance(),
                 messages,
                 logs);
-        QueryPlan plan = planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE props.partition = 1"));
+        QueryPlan plan = planner.plan(CLUSTER, parser.parse("SELECT * FROM orders WHERE partition = 1"));
 
         QueryResult result = executor.execute(CLUSTER, plan, new BrokerQueryExecutorTest.CountingSink());
 

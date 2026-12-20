@@ -822,7 +822,7 @@ public class EstateQueryCoordinator {
                 case MESSAGE_ID -> row.messageId();
                 case ORIGIN -> row.origin();
                 case KEY -> row.key();
-                case PARTITION -> row.properties().get(MessagePredicate.PARTITION_PROPERTY);
+                case PARTITION -> row.log() == null ? null : row.properties().get(MessagePredicate.PARTITION_PROPERTY);
                 case OFFSET -> row.log() == null ? null : row.messageId();
                 default -> null;
             };

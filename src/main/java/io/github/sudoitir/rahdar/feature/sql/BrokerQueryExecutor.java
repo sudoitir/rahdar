@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.sql;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.MessagePredicate;
 import io.github.sudoitir.rahdar.feature.messages.MessagePredicate.EvalContext;
+import io.github.sudoitir.rahdar.feature.messages.MessagePredicate.LogFields;
 import io.github.sudoitir.rahdar.feature.sql.PredicateSplitter.Split;
 import io.github.sudoitir.rahdar.feature.sql.QueryAst.Source;
 import io.github.sudoitir.rahdar.feature.sql.QueryPlan.Notice;
@@ -35,8 +36,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -59,7 +60,6 @@ import org.springframework.stereotype.Component;
 public class BrokerQueryExecutor {
 
     /** The string property a log read stamps a record's key under, until the row takes it out of the properties. */
-    private static final String RECORD_KEY = MessagePredicate.RECORD_KEY;
 
     /** The broker will not return more than this per browse, whatever we ask for. */
     static final int PAGE_SIZE = BrokerMessages.PAGE_CAP;
@@ -304,7 +304,7 @@ public class BrokerQueryExecutor {
                     node,
                     target,
                     selector,
-                    residuals.compile(
+                    residuals.compileLog(
                             split.scan(),
                             new EvalContext(
                                     target.subscription(),
@@ -329,7 +329,7 @@ public class BrokerQueryExecutor {
                         return fetched.failure();
                     }
                     List<BrowsedMessage> batch = fetched.page().messages();
-                    scan(read, batch, granted);
+                    scan(read, batch.stream().map(m -> new Scanned(m, null)).toList(), granted);
                     more = batch.size() >= PAGE_SIZE && budget.rows() < budget.maxRows() && page < maxPagesPerTarget;
                     page++;
                 }
@@ -347,7 +347,7 @@ public class BrokerQueryExecutor {
                     node,
                     target,
                     null,
-                    residuals.compile(
+                    residuals.compileLog(
                             split.scan(),
                             new EvalContext(
                                     target.subscription(),
@@ -436,25 +436,21 @@ public class BrokerQueryExecutor {
          * The partition is a column on a partitioned log. A tombstone is a null value, not an empty one, so it keeps
          * a property the row can be filtered on; the body alone cannot say which it is.
          */
-        private static BrowsedMessage stamped(LogPage.LogRecord record, boolean partitioned, int partition) {
+        private static Scanned stamped(LogPage.LogRecord record, boolean partitioned, int partition) {
             // A record the registry decoded is searched and shown as its schema reads it, the way browse shows it.
             BrowsedMessage message = record.message().readAsDecoded();
             for (var column : record.ext().entrySet()) {
                 message = message.withStringProperty(column.getKey(), column.getValue());
             }
-            if (record.key() != null) {
-                message = message.withStringProperty(RECORD_KEY, record.key());
-            }
-            if (partitioned) {
-                message = message.withLongProperty(MessagePredicate.PARTITION_PROPERTY, partition);
-            }
-            if (message.messageId() != null && message.messageId().chars().allMatch(Character::isDigit)) {
-                message = message.withLongProperty(MessagePredicate.RECORD_OFFSET, Long.parseLong(message.messageId()));
-            }
             if (record.tombstone()) {
                 message = message.withBooleanProperty("tombstone", true);
             }
-            return message;
+            // The key, partition and offset travel beside the message, never among its properties.
+            Long offset =
+                    message.messageId() != null && message.messageId().chars().allMatch(Character::isDigit)
+                            ? Long.parseLong(message.messageId())
+                            : null;
+            return new Scanned(message, new LogFields(record.key(), partitioned ? partition : null, offset));
         }
 
         /**
@@ -498,7 +494,7 @@ public class BrokerQueryExecutor {
          * Examines the page, at most as many messages as the budget granted for it; what it did not examine is given
          * back, so the scan cap is exact for every cluster that shares the budget.
          */
-        private void scan(TargetRead read, List<BrowsedMessage> messages, long granted) {
+        private void scan(TargetRead read, List<Scanned> messages, long granted) {
             long taken = 0;
             try {
                 scanGranted(read, messages, granted);
@@ -509,8 +505,9 @@ public class BrokerQueryExecutor {
             }
         }
 
-        private void scanGranted(TargetRead read, List<BrowsedMessage> messages, long granted) {
-            for (BrowsedMessage message : messages) {
+        private void scanGranted(TargetRead read, List<Scanned> messages, long granted) {
+            for (Scanned scanned : messages) {
+                BrowsedMessage message = scanned.message();
                 if (read.examinedHere - read.examinedBefore >= granted) {
                     recordBound(new Bound(Bound.Kind.SCAN_CAP, budget.scanCap()));
                     break;
@@ -523,13 +520,13 @@ public class BrokerQueryExecutor {
                 BrowsedMessage evaluated = split.scan() == null || clearAccess
                         ? message
                         : governance.forEvaluation(clusterId, read.target.destination(), message);
-                if (read.residual.test(evaluated)) {
+                if (read.residual.test(evaluated, scanned.log())) {
                     if (!budget.takeRow()) {
                         recordBound(new Bound(Bound.Kind.ROW_LIMIT, budget.maxRows()));
                         break;
                     }
                     read.matched++;
-                    Row row = toRow(message, read.node, read.target);
+                    Row row = toRow(message, scanned.log(), read.node, read.target);
                     rows.add(row);
                     sink.row(row);
                     if (budget.rows() >= budget.maxRows()) {
@@ -588,13 +585,15 @@ public class BrokerQueryExecutor {
             }
         }
 
-        private Row toRow(BrowsedMessage message, ClusterNode node, Target target) {
+        private Row toRow(BrowsedMessage message, LogFields log, ClusterNode node, Target target) {
             Map<String, Object> merged = new HashMap<>();
             merged.putAll(message.stringProperties());
-            Object key = merged.remove(RECORD_KEY);
             merged.putAll(message.intProperties());
             merged.putAll(message.longProperties());
-            merged.remove(MessagePredicate.RECORD_OFFSET);
+            // A log row names its partition among its properties; it is not one of the message's own.
+            if (log != null && log.partition() != null) {
+                merged.put(MessagePredicate.PARTITION_PROPERTY, (long) log.partition());
+            }
             merged.putAll(message.doubleProperties());
             merged.putAll(message.booleanProperties());
             return new Row(
@@ -627,21 +626,24 @@ public class BrokerQueryExecutor {
                     target.log(),
                     message.decoded(),
                     message.decodedKey(),
-                    key == null ? null : String.valueOf(key));
+                    log == null ? null : log.key());
         }
     }
+
+    /** A message read from a target, with the log fields of the record it came from; null for a queue message. */
+    private record Scanned(BrowsedMessage message, LogFields log) {}
 
     /** Where one target's read has got to: what it is reading with, and what it has seen so far. */
     private static final class TargetRead {
         private final ClusterNode node;
         private final Target target;
         private final String selector;
-        private final Predicate<BrowsedMessage> residual;
+        private final BiPredicate<BrowsedMessage, LogFields> residual;
         private long matched;
         private long examinedHere;
         private long examinedBefore;
 
-        TargetRead(ClusterNode node, Target target, String selector, Predicate<BrowsedMessage> residual) {
+        TargetRead(ClusterNode node, Target target, String selector, BiPredicate<BrowsedMessage, LogFields> residual) {
             this.node = node;
             this.target = target;
             this.selector = selector;
