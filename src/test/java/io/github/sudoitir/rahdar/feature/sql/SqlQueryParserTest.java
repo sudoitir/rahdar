@@ -27,6 +27,30 @@ class SqlQueryParserTest {
     @Nested
     class Accepts {
 
+        @ParameterizedTest
+        @ValueSource(strings = {"*", "orders.*", "ORDERS.#", "ORDERS.>", "orders.*.in"})
+        void aWildcardInFromNeedsNoQuotes(String name) {
+            String sql = "SELECT * FROM " + name + " WHERE priority > 1";
+
+            QueryAst ast = parser.parse(sql);
+
+            assertThat(ast.subscriptionPattern()).isEqualTo(name);
+            assertThat(ast.patternKind()).isEqualTo(QueryAst.PatternKind.WILDCARD);
+            assertThat(ast.source()).isEqualTo(Source.DEFAULT);
+            // A mark in the rest of the query still lands on its own text.
+            assertThat(ast.layout().clauses().where())
+                    .satisfies(where ->
+                            assertThat(sql.substring(where.from(), where.to())).contains("priority > 1"));
+        }
+
+        @Test
+        void aBareWildcardKeepsItsSourceQualifier() {
+            assertThat(parser.parse("SELECT * FROM index.* LIMIT 5").source()).isEqualTo(Source.INDEX);
+            assertThat(parser.parse("SELECT cluster, COUNT(*) FROM * GROUP BY cluster")
+                            .subscriptionPattern())
+                    .isEqualTo("*");
+        }
+
         @Test
         void aQuotedDottedQueueNameSurvivesTheParserSplittingIt() {
             // JSqlParser splits "ORDER.IN" into schema "ORDER" and table "IN" even

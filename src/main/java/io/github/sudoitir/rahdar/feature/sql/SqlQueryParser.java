@@ -91,6 +91,33 @@ public class SqlQueryParser {
 
     private final MessageFilterParser filter = new MessageFilterParser();
 
+    /**
+     * An unquoted FROM name that holds a wildcard ({@code FROM *}, {@code FROM orders.#}, {@code FROM broker.>}). The
+     * SQL parser reads none of them as a table, so the text it parses has the name replaced by underscores of the same
+     * length, which keeps every position in the operator's own text; the pattern is read from the original.
+     */
+    private static final Pattern BARE_FROM =
+            Pattern.compile("(?i)(\\bFROM\\s+)((?:(broker|index)\\.)?)([\\w./-]*[*#>][\\w.*#>/-]*)(?=\\s|;|$)");
+
+    private record BareFrom(Source source, String pattern) {}
+
+    private record Readable(String sql, BareFrom bare) {
+
+        static Readable of(String sql) {
+            Matcher m = BARE_FROM.matcher(sql);
+            if (!m.find()) {
+                return new Readable(sql, null);
+            }
+            int from = m.start(2);
+            int to = m.end(4);
+            String source = m.group(3);
+            String replaced = sql.substring(0, from) + "_".repeat(to - from) + sql.substring(to);
+            Source kind =
+                    source == null ? Source.DEFAULT : source.equalsIgnoreCase("index") ? Source.INDEX : Source.BROKER;
+            return new Readable(replaced, new BareFrom(kind, m.group(4)));
+        }
+    }
+
     public QueryAst parse(String sql) {
         QueryText text = new QueryText(sql);
         try {
@@ -111,9 +138,10 @@ public class SqlQueryParser {
         if (sql == null || sql.isBlank()) {
             throw refuse(SYNTAX, "The query is empty.", null, text.whole());
         }
+        Readable readable = Readable.of(sql);
         Statement statement;
         try {
-            statement = CCJSqlParserUtil.parse(sql);
+            statement = CCJSqlParserUtil.parse(readable.sql());
         } catch (JSQLParserException e) {
             throw syntaxError(e, text);
         }
@@ -126,7 +154,9 @@ public class SqlQueryParser {
         }
         rejectUnsupportedSelectClauses(select, text);
 
-        FromTarget from = parseFrom(select, text);
+        FromTarget from = readable.bare() != null
+                ? new FromTarget(readable.bare().source(), readable.bare().pattern(), PatternKind.WILDCARD)
+                : parseFrom(select, text);
         Predicate where = select.getWhere() == null ? null : predicate(select.getWhere());
         Shape shape = parseShape(select, text);
         List<Order> orderBy = parseOrderBy(select);
