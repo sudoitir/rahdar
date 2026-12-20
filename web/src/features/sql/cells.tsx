@@ -56,7 +56,8 @@ export function SummaryCell({ row, text }: Readonly<{ row: SearchRow; text: stri
         )}
       </Text>
       {row.bodyTruncated ? (
-        <span title="Cut by the management channel" style={{ flex: '0 1 auto', minInlineSize: 0, overflow: 'hidden' }}>
+        // The word is the mark: it keeps its letters, and the preview text gives way to it.
+        <span title="Cut by the management channel" style={{ flex: 'none' }}>
           <StatusBadge tone="warning">truncated</StatusBadge>
         </span>
       ) : null}
