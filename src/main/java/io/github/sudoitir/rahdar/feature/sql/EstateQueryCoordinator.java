@@ -123,15 +123,34 @@ public class EstateQueryCoordinator {
         USER
     }
 
-    /** The last word on a search. */
-    public record Done(Status status, EndBound bound, long matchedAtLeast, boolean more, Map<String, Long> delivered) {
+    /** A row of the answer, with the cluster that returned it. */
+    public record Placed(UUID clusterId, Row row) {}
+
+    /**
+     * The last word on a search.
+     *
+     * @param order for a query with {@code ORDER BY}, the rows that are the answer, in the query's order across every
+     *     cluster and cut to its {@code LIMIT}; null when the query does not order its rows. Rows were streamed as they
+     *     were read, so this is what places them, and what removes the ones the limit leaves out.
+     */
+    public record Done(
+            Status status,
+            EndBound bound,
+            long matchedAtLeast,
+            boolean more,
+            Map<String, Long> delivered,
+            List<Placed> order) {
+
+        public Done(Status status, EndBound bound, long matchedAtLeast, boolean more, Map<String, Long> delivered) {
+            this(status, bound, matchedAtLeast, more, delivered, null);
+        }
 
         public Done(Status status, EndBound bound, long matchedAtLeast, boolean more) {
-            this(status, bound, matchedAtLeast, more, Map.of());
+            this(status, bound, matchedAtLeast, more, Map.of(), null);
         }
 
         public Done(Status status, EndBound bound, long matchedAtLeast) {
-            this(status, bound, matchedAtLeast, false, Map.of());
+            this(status, bound, matchedAtLeast, false, Map.of(), null);
         }
     }
 
@@ -186,6 +205,20 @@ public class EstateQueryCoordinator {
         }
     }
 
+    /** Nulls are the largest value, the way PostgreSQL orders them; numbers by value, anything else by its text. */
+    private static int compareValues(Object a, Object b) {
+        if (a == null || b == null) {
+            return a == b ? 0 : a == null ? 1 : -1;
+        }
+        if (a instanceof Number x && b instanceof Number y) {
+            return Double.compare(x.doubleValue(), y.doubleValue());
+        }
+        if (a instanceof Boolean x && b instanceof Boolean y) {
+            return Boolean.compare(x, y);
+        }
+        return a.toString().compareTo(b.toString());
+    }
+
     /** The key a node of a cluster is counted under in {@link Done#delivered()} and {@link Request#skips()}. */
     public static String position(UUID clusterId, UUID nodeId) {
         return clusterId + "/" + (nodeId == null ? new UUID(0, 0) : nodeId);
@@ -203,12 +236,23 @@ public class EstateQueryCoordinator {
         long skip = skips.values().stream().mapToLong(n -> Math.max(0, n)).sum();
         QueryBudget budget = plan.ast().statement() == QueryAst.Statement.COUNT
                 ? QueryBudget.forCount(properties)
-                : QueryBudget.of(properties, effectiveRows(plan), skip, userLimit(plan));
+                : ordered(plan)
+                        // The top rows of an ordered query are known only once every cluster was read, so the query's
+                        // own LIMIT cannot stop the read at the first rows to arrive; it trims the merged answer.
+                        ? QueryBudget.of(properties, properties.maxRows(), skip, null)
+                        : QueryBudget.of(properties, effectiveRows(plan), skip, userLimit(plan));
         HeavyRequests.Endpoint endpoint = new HeavyRequests.Endpoint(
                 "SQL queries", properties.maxConcurrentQueries(), properties.timeout(), properties.maxRows());
         try (HeavyRequests.Run ignored = heavy.open(endpoint, request.owner())) {
             return new Execution(plan, request.only(), events, token, budget, skips).run();
         }
+    }
+
+    /** A query that orders its rows: what it returns is the top of every cluster's rows together, not the first. */
+    private static boolean ordered(EstatePlan plan) {
+        return plan.ast().statement() != QueryAst.Statement.COUNT
+                && plan.ast().orderBy() != null
+                && !plan.ast().orderBy().isEmpty();
     }
 
     /** The row limit the operator wrote, or null: reaching it is the answer, not a cap to continue past. */
@@ -236,6 +280,9 @@ public class EstateQueryCoordinator {
         private final Token token;
         private final QueryBudget budget;
         private final boolean count;
+        private final boolean ordered;
+        private final List<Ranked> ranked = new ArrayList<>();
+        private final AtomicLong arrivals = new AtomicLong();
         private final Map<UUID, ClusterEvent> last = new ConcurrentHashMap<>();
         private final Map<List<String>, Long> groups = new LinkedHashMap<>();
         private final Map<UUID, List<Long>> times = new ConcurrentHashMap<>();
@@ -269,6 +316,7 @@ public class EstateQueryCoordinator {
             this.token = token;
             this.budget = budget;
             this.count = plan.ast().statement() == QueryAst.Statement.COUNT;
+            this.ordered = ordered(plan);
         }
 
         Done run() {
@@ -645,6 +693,9 @@ public class EstateQueryCoordinator {
                 return;
             }
             delivered.computeIfAbsent(position, k -> new AtomicLong()).incrementAndGet();
+            if (ordered) {
+                rank(clusterId, cluster, row);
+            }
             events.row(clusterId, row);
             // A row with no timestamp (an index gap, a browse that carries none) has no place on the time axis:
             // counting
@@ -657,6 +708,54 @@ public class EstateQueryCoordinator {
             if (now - lastHistogram >= 1_000) {
                 lastHistogram = now;
                 events.histogram(histogram());
+            }
+        }
+
+        // ---- ORDER BY across clusters --------------------------------------------
+
+        /** One row with what the query orders by, read once. */
+        private record Ranked(UUID clusterId, Row row, Object[] keys, long arrival) {}
+
+        private void rank(UUID clusterId, ScopedCluster cluster, Row row) {
+            List<QueryAst.Order> orders = plan.ast().orderBy();
+            Object[] keys = new Object[orders.size()];
+            for (int i = 0; i < keys.length; i++) {
+                keys[i] = value(orders.get(i).term(), row, cluster);
+            }
+            Integer limit = userLimit(plan);
+            synchronized (ranked) {
+                ranked.add(new Ranked(clusterId, row, keys, arrivals.incrementAndGet()));
+                // Only the top rows can be the answer, so what falls out of them is dropped now and the list stays
+                // within twice the limit however many rows the clusters send.
+                if (limit != null && ranked.size() >= 2 * Math.max(1, limit)) {
+                    ranked.sort(this::byOrder);
+                    ranked.subList(limit, ranked.size()).clear();
+                }
+            }
+        }
+
+        /** The query's order, with nulls last for ASC and first for DESC as PostgreSQL has them, then arrival order. */
+        private int byOrder(Ranked a, Ranked b) {
+            List<QueryAst.Order> orders = plan.ast().orderBy();
+            for (int i = 0; i < orders.size(); i++) {
+                int c = compareValues(a.keys()[i], b.keys()[i]);
+                if (c != 0) {
+                    return orders.get(i).direction() == QueryAst.Direction.DESC ? -c : c;
+                }
+            }
+            return Long.compare(a.arrival(), b.arrival());
+        }
+
+        /** The answer of an ordered query: the rows of every cluster in the query's order, cut to its LIMIT. */
+        private List<Placed> top() {
+            Integer limit = userLimit(plan);
+            synchronized (ranked) {
+                List<Ranked> sorted = new ArrayList<>(ranked);
+                sorted.sort(this::byOrder);
+                return sorted.stream()
+                        .limit(limit == null ? Long.MAX_VALUE : limit)
+                        .map(r -> new Placed(r.clusterId(), r.row()))
+                        .toList();
             }
         }
 
@@ -887,8 +986,12 @@ public class EstateQueryCoordinator {
             long total = count
                     ? matched.get()
                     : deliveredNow.values().stream().mapToLong(Long::longValue).sum();
+            List<Placed> order = ordered ? top() : null;
+            if (order != null) {
+                total = order.size();
+            }
             if (stoppedByUser) {
-                return new Done(Status.STOPPED, EndBound.USER, total, false, deliveredNow);
+                return new Done(Status.STOPPED, EndBound.USER, total, false, deliveredNow, order);
             }
             Bound bound = budget.exhausted();
             boolean unfinished = last.values().stream()
@@ -896,7 +999,7 @@ public class EstateQueryCoordinator {
                             && !(e.state() == ClusterState.NOT_SEARCHED
                                     && (e.reason() == Reason.PERMISSION || e.reason() == Reason.UNMATCHED)));
             if (bound == null && !unfinished) {
-                return new Done(Status.COMPLETE, null, total, false, deliveredNow);
+                return new Done(Status.COMPLETE, null, total, false, deliveredNow, order);
             }
             EndBound end = bound == null
                     ? null
@@ -906,10 +1009,11 @@ public class EstateQueryCoordinator {
                         case ROW_LIMIT, TARGET_CAP -> EndBound.ROW_CAP;
                     };
             boolean more = !count
+                    && !ordered
                     && bound != null
                     && bound.kind() == Bound.Kind.ROW_LIMIT
                     && (userLimit(plan) == null || userLimit(plan) > total);
-            return new Done(Status.PARTIAL, end, total, more, deliveredNow);
+            return new Done(Status.PARTIAL, end, total, more, deliveredNow, order);
         }
 
         /** What each node has delivered over this run and the ones it continues, for the next cursor. */

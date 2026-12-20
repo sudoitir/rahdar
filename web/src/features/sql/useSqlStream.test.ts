@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 import { EventSourceStub, server } from '../../test/setup.ts';
 import type { SearchDoneEvent, SearchRequest } from './api.ts';
 import { clusterEventOf, planOf, searchRowOf } from './planFixture.ts';
-import { useSqlStream } from './useSqlStream.ts';
+import { searchRowKey, useSqlStream } from './useSqlStream.ts';
 
 const emit = (type: string, data: unknown, index?: number) => act(() => EventSourceStub.emit(type, data, index));
 
@@ -168,6 +168,25 @@ describe('useSqlStream: rows', () => {
     emit('done', done(), 1);
     expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2, 3, 4]);
     expect(hook.result.current.status).toBe('complete');
+  });
+
+  it('places the rows in the query order across clusters when the search is done, and drops the ones beyond the limit', async () => {
+    const hook = await started('RUN', 'SELECT * FROM orders ORDER BY timestamp DESC LIMIT 3');
+    const us = (id: number) => searchRowOf(id, { clusterId: 'c-us', clusterName: 'prod-us' });
+    emit('rows', { rows: [searchRowOf(1), searchRowOf(2)] });
+    emit('rows', { rows: [us(3), us(4)] });
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2, 3, 4]);
+    emit('done', done({ order: [searchRowKey(us(4)), searchRowKey(searchRowOf(1)), searchRowKey(us(3))] }));
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([4, 1, 3]);
+  });
+
+  it('keeps the rows where they are once the operator has scrolled, and removes only the ones outside the answer', async () => {
+    const hook = await started('RUN', 'SELECT * FROM orders ORDER BY timestamp DESC LIMIT 2');
+    emit('rows', { rows: [searchRowOf(1), searchRowOf(2)] });
+    act(() => hook.result.current.freeze());
+    emit('rows', { rows: [searchRowOf(3)] });
+    emit('done', done({ order: [searchRowKey(searchRowOf(3)), searchRowKey(searchRowOf(1))] }));
+    expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 3]);
   });
 
   it("holds a tail's new rows back and counts them until they are merged, newest first", async () => {

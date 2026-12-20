@@ -165,6 +165,37 @@ class EstateQueryCoordinatorTest {
                 null);
     }
 
+    private static Row rowAt(long timestamp, long messageId) {
+        Row base = row("q");
+        return new Row(
+                base.nodeId(),
+                base.nodeName(),
+                base.subscription(),
+                base.destination(),
+                messageId,
+                base.messageType(),
+                base.durable(),
+                base.priority(),
+                timestamp,
+                base.expiration(),
+                base.size(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                base.body(),
+                false,
+                false,
+                null,
+                Map.of(),
+                QueryAst.Source.BROKER,
+                null,
+                null,
+                null,
+                null);
+    }
+
     private static QueryResult answered(long rows) {
         return new QueryResult(
                 List.of(),
@@ -235,6 +266,63 @@ class EstateQueryCoordinatorTest {
         assertThat(failed.state()).isEqualTo(ClusterState.FAILED);
         assertThat(failed.retryable()).isTrue();
         assertThat(failed.cause().message()).contains("connection refused");
+    }
+
+    @Test
+    void anOrderedQueryReturnsTheTopRowsOfEveryClusterNotTheFirstToArrive() {
+        ScopedCluster a = cluster("a");
+        ScopedCluster b = cluster("b");
+        when(broker.execute(eq(a.id()), any(), any(), any(), anyInt(), any())).thenAnswer(call -> {
+            BrokerQueryExecutor.Sink sink = call.getArgument(2);
+            sink.row(rowAt(100, 1));
+            sink.row(rowAt(500, 2));
+            sink.row(rowAt(300, 3));
+            return answered(3);
+        });
+        when(broker.execute(eq(b.id()), any(), any(), any(), anyInt(), any())).thenAnswer(call -> {
+            BrokerQueryExecutor.Sink sink = call.getArgument(2);
+            sink.row(rowAt(400, 4));
+            sink.row(rowAt(200, 5));
+            sink.row(rowAt(600, 6));
+            return answered(3);
+        });
+
+        Done done = coordinator(4, Duration.ofSeconds(30))
+                .run(
+                        new Request(planOf("SELECT * FROM q ORDER BY timestamp DESC LIMIT 3", a, b), "u", null),
+                        new Recorder(),
+                        new Token());
+
+        assertThat(done.order()).extracting(p -> p.row().messageId()).containsExactly(6L, 2L, 4L);
+        assertThat(done.matchedAtLeast()).isEqualTo(3);
+        assertThat(done.more()).isFalse();
+    }
+
+    @Test
+    void anOrderedQueryReadsPastItsLimitSoTheLimitIsNotFirstComeFirstKept() {
+        ScopedCluster a = cluster("a");
+        when(broker.execute(any(), any(), any(), any(), anyInt(), any())).thenReturn(answered(0));
+
+        coordinator(4, Duration.ofSeconds(30))
+                .run(
+                        new Request(planOf("SELECT * FROM q ORDER BY timestamp LIMIT 3", a), "u", null),
+                        new Recorder(),
+                        new Token());
+
+        ArgumentCaptor<QueryBudget> budget = ArgumentCaptor.forClass(QueryBudget.class);
+        verify(broker).execute(any(), any(), any(), any(), anyInt(), budget.capture());
+        assertThat(budget.getValue().maxRows()).isGreaterThan(3);
+    }
+
+    @Test
+    void aQueryWithNoOrderByCarriesNoOrder() {
+        ScopedCluster a = cluster("a");
+        when(broker.execute(any(), any(), any(), any(), anyInt(), any())).thenReturn(answered(0));
+
+        Done done = coordinator(4, Duration.ofSeconds(30))
+                .run(new Request(planOf("SELECT * FROM q LIMIT 3", a), "u", null), new Recorder(), new Token());
+
+        assertThat(done.order()).isNull();
     }
 
     @Test

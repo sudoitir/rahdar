@@ -217,7 +217,14 @@ public final class SqlViews {
             long matchedAtLeast,
 
             @Schema(nullable = true, description = "Where to read on from when rows were left; null until then.")
-            MoreView more) {}
+            MoreView more,
+
+            @Schema(
+                    nullable = true,
+                    description = "For a query with ORDER BY: the keys of the rows that are the answer, in the query's"
+                            + " order across every cluster and cut to its LIMIT. Rows streamed that are not listed"
+                            + " are not part of it. Null when the query does not order its rows.")
+            List<String> order) {}
 
     @Schema(description = "A cursor to read the next rows from.")
     public record MoreView(String cursor) {}

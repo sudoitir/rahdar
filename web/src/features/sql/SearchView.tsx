@@ -679,7 +679,13 @@ function Workspace({
                     live={running}
                     loading={(status === 'starting' || status === 'running') && rows.length === 0}
                     empty={emptyResult()}
-                    onOpen={(row: SearchRow) => setOpenKey(searchRowKey(row))}
+                    onOpen={(row: SearchRow) => {
+                      stream.freeze();
+                      setOpenKey(searchRowKey(row));
+                    }}
+                    onAtTopChange={(atTop) => {
+                      if (!atTop) stream.freeze();
+                    }}
                     onShowNew={stream.showNew}
                   />
                 </>

@@ -55,6 +55,10 @@ export interface StreamState {
   discarding: boolean;
   /** Counts the searches started, and stays the same through a retry and a continuation. */
   runId: number;
+  /** The operator has scrolled or selected a row, so a row no longer moves under them. */
+  frozen: boolean;
+  /** This run is a fresh search whose rows the server's order places; a retry or a continuation keeps what is shown. */
+  placing: boolean;
 }
 
 export const INITIAL_STREAM: StreamState = {
@@ -73,11 +77,13 @@ export const INITIAL_STREAM: StreamState = {
   error: null,
   discarding: false,
   runId: 0,
+  frozen: false,
+  placing: false,
 };
 
 /** A row's identity: ids are node-local, so the cluster, node and subscription are part of it. */
 export function searchRowKey(row: SearchRow): string {
-  return `${row.clusterId}/${row.nodeId}/${row.subscription}/${row.messageId}`;
+  return `${row.clusterId}/${row.nodeId ?? null}/${row.subscription}/${row.messageId}`;
 }
 
 type Begin = { kind: 'fresh' } | { kind: 'retry'; only: string[] } | { kind: 'more' };
@@ -94,7 +100,8 @@ export type StreamAction =
   | { type: 'done'; event: SearchDoneEvent }
   | { type: 'fail'; error: ApiError }
   | { type: 'dropped' }
-  | { type: 'merge' };
+  | { type: 'merge' }
+  | { type: 'freeze' };
 
 const DONE_STATUS = { COMPLETE: 'complete', PARTIAL: 'partial', STOPPED: 'stopped' } as const;
 
@@ -115,11 +122,27 @@ function addRows(state: StreamState, incoming: SearchRow[]): StreamState {
   return { ...state, waiting: waiting.slice(0, MAX_TAIL_ROWS) };
 }
 
+/**
+ * A query with ORDER BY streams its rows as they are read, so the server's `done` says which rows are the answer and
+ * in what order across every cluster. Until then the rows are in arrival order. Once the operator has scrolled or
+ * selected, nothing moves: only the rows outside the answer go, and the rest keep their places.
+ */
+function place(state: StreamState, order: string[]): StreamState {
+  if (state.frozen) {
+    const wanted = new Set(order);
+    return { ...state, rows: state.rows.filter((r) => wanted.has(searchRowKey(r))) };
+  }
+  const byKey = new Map(state.rows.map((r) => [searchRowKey(r), r]));
+  return { ...state, rows: order.map((k) => byKey.get(k)).filter((r): r is SearchRow => r !== undefined) };
+}
+
 export function streamReducer(state: StreamState, action: StreamAction): StreamState {
   switch (action.type) {
     case 'begin': {
       const { begin, mode } = action;
-      if (begin.kind === 'fresh') return { ...INITIAL_STREAM, status: 'starting', mode, runId: state.runId + 1 };
+      if (begin.kind === 'fresh') {
+        return { ...INITIAL_STREAM, status: 'starting', mode, runId: state.runId + 1, placing: mode === 'RUN' };
+      }
       if (begin.kind === 'retry') {
         const only = new Set(begin.only);
         return {
@@ -127,13 +150,14 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
           status: 'starting',
           mode: 'RUN',
           rows: state.rows.filter((r) => !only.has(r.clusterId)),
+          placing: false,
           waiting: [],
           done: null,
           error: null,
           progress: null,
         };
       }
-      return { ...state, status: 'starting', mode: 'RUN', done: null, error: null };
+      return { ...state, status: 'starting', mode: 'RUN', done: null, error: null, placing: false };
     }
     case 'started':
       return {
@@ -159,14 +183,18 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
       return { ...state, groups: action.event };
     case 'tail':
       return { ...state, tail: action.event };
-    case 'done':
-      return { ...state, status: DONE_STATUS[action.event.status], done: action.event };
+    case 'done': {
+      const next = { ...state, status: DONE_STATUS[action.event.status], done: action.event };
+      return state.placing && action.event.order ? place(next, action.event.order) : next;
+    }
     case 'fail':
       return { ...state, status: 'failed', error: action.error };
     case 'dropped':
       return state.status === 'running' || state.status === 'tailing' || state.status === 'starting'
         ? { ...state, status: 'disconnected' }
         : state;
+    case 'freeze':
+      return state.frozen ? state : { ...state, frozen: true };
     case 'merge': {
       if (state.waiting.length === 0) return state;
       const merged = [...state.waiting, ...state.rows];
@@ -333,8 +361,9 @@ export function useSqlStream() {
   }, [state.queryId, state.status, close]);
 
   const showNew = useCallback(() => dispatch({ type: 'merge' }), []);
+  const freeze = useCallback(() => dispatch({ type: 'freeze' }), []);
 
-  return { ...state, start, retry, loadMore, stop, showNew };
+  return { ...state, start, retry, loadMore, stop, showNew, freeze };
 }
 
 export type SqlStream = ReturnType<typeof useSqlStream>;

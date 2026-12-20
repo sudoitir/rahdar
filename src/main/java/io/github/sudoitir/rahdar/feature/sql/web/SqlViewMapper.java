@@ -49,6 +49,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -193,7 +194,17 @@ public class SqlViewMapper {
 
     public DoneView toView(EstateQueryCoordinator.Done done) {
         return new DoneView(
-                done.status().name(), done.bound() == null ? null : done.bound().name(), done.matchedAtLeast(), null);
+                done.status().name(),
+                done.bound() == null ? null : done.bound().name(),
+                done.matchedAtLeast(),
+                null,
+                null);
+    }
+
+    /** A row's identity on the client: the cluster, node, subscription as the row shows it, and the message id. */
+    public String rowKey(Of ids, UUID clusterId, QueryResult.Row row) {
+        return clusterId + "/" + row.nodeId() + "/" + subscription(ids, row.log(), row.subscription()) + "/"
+                + row.messageId();
     }
 
     public FieldsView toView(FieldSampler.Answer answer) {

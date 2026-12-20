@@ -563,6 +563,16 @@ public class SqlStreamController {
             done.set(result);
             flush();
             DoneView view = mapper.toView(result);
+            if (result.order() != null) {
+                view = new DoneView(
+                        view.status(),
+                        view.bound(),
+                        view.matchedAtLeast(),
+                        view.more(),
+                        result.order().stream()
+                                .map(p -> mapper.rowKey(idTexts.of(p.clusterId()), p.clusterId(), p.row()))
+                                .toList());
+            }
             if (result.more()) {
                 view = new DoneView(
                         view.status(),
@@ -571,13 +581,15 @@ public class SqlStreamController {
                         new MoreView(cursors.issue(
                                 cursorOwner(),
                                 asked.query(),
-                                new SearchCursors.Continuation(result.delivered(), asked.pinnedAt()))));
+                                new SearchCursors.Continuation(result.delivered(), asked.pinnedAt()))),
+                        view.order());
             }
             send(
                     "done",
                     boundOverride == null
                             ? view
-                            : new DoneView(view.status(), boundOverride, view.matchedAtLeast(), view.more()));
+                            : new DoneView(
+                                    view.status(), boundOverride, view.matchedAtLeast(), view.more(), view.order()));
             recordAudit();
             recordHistory(
                     asked.query(), QueryHistory.Outcome.valueOf(result.status().name()), last.size(), matchedSoFar());
