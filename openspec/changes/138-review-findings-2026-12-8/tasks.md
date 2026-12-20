@@ -102,7 +102,7 @@ anything outside Rahdar.
   src/features/estate/ClusterGrid.test.tsx` (the four labelled controls by role and name).
 - [x] 3.7 R12 charts: compact ticks, caption, legend list, stretch, note slot; find and remove the floating card. Check:
   `npx vitest run src/kernel/metrics/axis.test.ts` and `src/features/estate/Trends.test.tsx`.
-- [ ] 3.8 R12 inline actions: `Disclosure` as an `InlineLink` button with the chevron. Check: `npx vitest run
+- [x] 3.8 R12 inline actions: `Disclosure` as an `InlineLink` button with the chevron. Check: `npx vitest run
   src/features/estate/Trends.test.tsx` (the toggles keep `aria-expanded`).
 - [ ] 3.9 R14, R17, R20, R18: `DestinationPicker` (`pick`, `onPick`, portal, chips rule, option layout, tooltip, empty
   states, motion), `destinationOf` fallback in `resources/api.ts`, `MessageActions` and `BulkActionPreview` send
