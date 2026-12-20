@@ -26,5 +26,6 @@ _Others_
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.s.a.ArtemisNodes` (in Artemis)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.p.c.ClusterFeatureService` (in Clusters)
 |===
