@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ActionIcon, Button, Drawer, Menu, Tabs, Text, TextInput } from '@mantine/core';
-import { IconDots } from '@tabler/icons-react';
+import { IconDots, IconTrash } from '@tabler/icons-react';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -339,14 +339,15 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
                   </span>
                   <span className={classes.query}>{firstLine(entry.query)}</span>
                 </button>
-                <Button
+                <ActionIcon
                   variant="subtle"
-                  size="compact-xs"
+                  size="sm"
+                  className={classes.remove}
                   aria-label={`Delete the entry from ${timeOf(entry.ranAt, zone)}: ${firstLine(entry.query)}`}
                   onClick={() => remove.mutate(entry.id)}
                 >
-                  Delete
-                </Button>
+                  <IconTrash size={ICON.sm} aria-hidden />
+                </ActionIcon>
               </li>
             ))}
           </ul>

@@ -40,6 +40,25 @@
   background: var(--as-row-hover);
 }
 
+/* One word repeated down the list is noise: the delete control shows on the row the pointer or focus is on. It stays in
+   the tab order, so the keyboard reaches it, and Delete is in its name. */
+.remove {
+  margin-block-start: var(--mantine-spacing-xs);
+  opacity: 0;
+  transition: opacity var(--as-duration-fast) var(--as-ease-out);
+}
+
+.row:hover .remove,
+.row:focus-within .remove {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .remove {
+    opacity: 1;
+  }
+}
+
 .title {
   display: flex;
   align-items: center;
