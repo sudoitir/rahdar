@@ -184,6 +184,10 @@ public class MessagesMcpActionTools {
             ResourceId target = resources
                     .require(id, TOPIC, topic, ResourceClass.DESTINATION)
                     .id();
+            if (!kinds.partitioned(id, target.kind().value())) {
+                throw McpErrors.invalidParams(target.format() + " is not a log, so there is no record to produce to it."
+                        + " Use send_message to send a message to it.");
+            }
             requireFeature(id, ClusterFeatureIds.MESSAGES_SEND);
             ProduceRequest request = new ProduceRequest(
                     partition,
@@ -268,17 +272,16 @@ public class MessagesMcpActionTools {
                 throw McpErrors.invalidParams(
                         SendIsNotProduceException.forTopic(subscription).getMessage());
             }
-            String q = resources
-                    .require(id, SUBSCRIPTION, subscription, ResourceClass.SUBSCRIPTION)
-                    .name();
+            // A queue, or a topic of a system that sends to it directly (ActiveMQ Classic's).
+            McpResources.Target target = resources.require(
+                    id, SUBSCRIPTION, subscription, ResourceClass.SUBSCRIPTION, ResourceClass.DESTINATION);
             requireFeature(id, ClusterFeatureIds.MESSAGES_SEND);
-            Attempt<Outcome> attempt = messages.send(
-                    id,
-                    q,
-                    null,
-                    new SendMessageRequest(messageKind, McpArgs.flag(durable, true), payload, Map.of(), Map.of()),
-                    dry);
-            return outcome("send", q, attempt);
+            SendMessageRequest request =
+                    new SendMessageRequest(messageKind, McpArgs.flag(durable, true), payload, Map.of(), Map.of());
+            Attempt<Outcome> attempt = target.resourceClass() == ResourceClass.SUBSCRIPTION
+                    ? messages.send(id, target.name(), null, request, dry)
+                    : messages.sendById(id, target.id(), target.resourceClass(), request, dry);
+            return outcome("send", target.name(), attempt);
         });
     }
 
