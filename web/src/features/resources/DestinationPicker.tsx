@@ -133,6 +133,8 @@ export function DestinationPicker({
   const input = useRef<HTMLInputElement | null>(null);
   const dropdown = useRef<HTMLDivElement>(null);
   const noun = pick;
+  // The hint about a name no subscription has is a validation message: it waits until the field has been left.
+  const [left, setLeft] = useState(false);
 
   const subscriptions = useSubscriptions(clusterId, { q: debounced || undefined, size: SUGGESTION_LIMIT });
 
@@ -183,7 +185,7 @@ export function DestinationPicker({
   const hasRoutingTypes = rows.some((r) => routingTypeOf(r) !== '');
 
   const matchesKnown = options.some((o) => o.label === value);
-  const unknown = Boolean(unknownHint) && value.trim() !== '' && !subscriptions.isFetching && !matchesKnown;
+  const unknown = left && Boolean(unknownHint) && value.trim() !== '' && !subscriptions.isFetching && !matchesKnown;
   const notAllowed =
     permission && barred.has(value) ? `You do not hold ${permission} on the ${noun} ${value}.` : undefined;
 
@@ -309,6 +311,7 @@ export function DestinationPicker({
               // Keep the dropdown open while focus moves to the routing types inside it.
               if (within(e.relatedTarget)) return;
               combobox.closeDropdown();
+              setLeft(true);
               onBlur?.();
             }}
             rightSection={

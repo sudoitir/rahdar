@@ -108,8 +108,9 @@ describe('DestinationPicker', () => {
     expect(screen.getByRole('option', { name: /orders\.events/ })).toBeInTheDocument();
   });
 
-  it('says so when the typed name matches nothing, without blocking it', async () => {
+  it('says nothing about a prefilled name until the field is left, then says so without blocking it', async () => {
     server.use(http.get('*/api/v1/clusters/c1/subscriptions', () => HttpResponse.json(page([]))));
+    const user = userEvent.setup();
     renderWithProviders(
       <DestinationPicker
         clusterId="c1"
@@ -119,6 +120,15 @@ describe('DestinationPicker', () => {
         unknownHint="No destination on this cluster has that name yet."
       />,
     );
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /request destination/i })).toHaveValue('not.a.real.destination'),
+    );
+    expect(screen.queryByText('No destination on this cluster has that name yet.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('textbox', { name: /request destination/i }));
+    await user.tab();
+    await user.tab();
 
     expect(await screen.findByText('No destination on this cluster has that name yet.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /request destination/i })).toHaveValue('not.a.real.destination');
