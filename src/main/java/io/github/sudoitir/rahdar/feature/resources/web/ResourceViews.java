@@ -146,9 +146,15 @@ public final class ResourceViews {
             @Schema(
                     nullable = true,
                     description = "The team whose patterns own this subscription; null when no team does.")
-            TeamRef ownerTeam) {
+            TeamRef ownerTeam,
 
-        public SubscriptionView withAccess(List<String> actions, TeamRef owner) {
+            @Schema(
+                    nullable = true,
+                    description = "True when this is a known dead-letter queue, false when the cluster's dead-letter"
+                            + " destinations are known and it is not one, absent while they are not known.")
+            Boolean deadLetter) {
+
+        public SubscriptionView withAccess(List<String> actions, TeamRef owner, Boolean deadLetter) {
             return new SubscriptionView(
                     id,
                     kind,
@@ -166,7 +172,8 @@ public final class ResourceViews {
                     paused,
                     perNode,
                     actions,
-                    owner);
+                    owner,
+                    deadLetter);
         }
 
         /** The name of the destination, which the permission checks and the broker calls are keyed by. */

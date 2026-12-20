@@ -51648,6 +51648,10 @@
               "type" : "null"
             } ],
             "description" : "The team whose patterns own this subscription; null when no team does."
+          },
+          "deadLetter" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known."
           }
         },
         "required" : [ "allowedActions", "backlog", "durable", "id", "kind", "kindLabel", "name", "nativeAttributes", "nodesPresent", "nodesTotal", "paused", "perNode", "totalConsumerCount", "totalDeliveringCount", "totalScheduledCount" ]

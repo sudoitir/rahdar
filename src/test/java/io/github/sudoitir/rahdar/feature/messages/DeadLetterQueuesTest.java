@@ -46,4 +46,21 @@ class DeadLetterQueuesTest {
 
         assertThat(queues.knownNotDeadLetter(CLUSTER, "orders", "orders")).isFalse();
     }
+
+    @Test
+    void theLookupSaysTrueFalseOrNothingForWhatItKnows() {
+        read(Map.of("DLQ", "dead-letter"));
+        DeadLetterQueues.Lookup lookup = queues.of(CLUSTER);
+
+        assertThat(lookup.deadLetter("DLQ", "DLQ")).isTrue();
+        assertThat(lookup.deadLetter("dlq.node-a", "DLQ")).isTrue();
+        assertThat(lookup.deadLetter("orders", "orders.addr")).isFalse();
+    }
+
+    @Test
+    void theLookupIsUnknownNotFalseWhenTheSettingsWereNeverRead() {
+        when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
+
+        assertThat(queues.of(CLUSTER).deadLetter("orders", "orders")).isNull();
+    }
 }

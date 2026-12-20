@@ -211,6 +211,7 @@ class BulkLogPurgeTest extends BulkTestSupport {
                 false,
                 List.of(new SubscriptionNodeCell(nodeA, "a", false, Instant.now(), messages, consumers, 0, 0, false)),
                 List.of(),
+                null,
                 null);
     }
 }

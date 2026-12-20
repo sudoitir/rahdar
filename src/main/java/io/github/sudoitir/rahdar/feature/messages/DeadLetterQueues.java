@@ -2,7 +2,10 @@ package io.github.sudoitir.rahdar.feature.messages;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -15,21 +18,36 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DeadLetterQueues {
 
+    /** What one cluster's dead-letter destinations were when asked; reads the stores once for many queues. */
+    public record Lookup(boolean known, Set<String> names) {
+
+        /** True or false when the destinations are known, null when they are not. A queue counts by its name or address. */
+        public Boolean deadLetter(String queueName, String address) {
+            if (!known) {
+                return null;
+            }
+            return names.contains(queueName) || (address != null && names.contains(address));
+        }
+    }
+
     private final DeadLetterCache deadLetters;
     private final DeadLetterMappings mappings;
 
-    /** True only when the cluster's dead-letter destinations are known and neither the queue nor its address is one. */
-    public boolean knownNotDeadLetter(UUID clusterId, String queueName, String address) {
+    /** The cluster's dead-letter destinations, once, for answering about many queues. */
+    public Lookup of(UUID clusterId) {
         DeadLetterCache.Entry cached = deadLetters.of(clusterId);
         if (!cached.applicable() || !cached.read()) {
-            return false;
+            return new Lookup(false, Set.of());
         }
-        if (cached.destinations().containsKey(queueName)
-                || (address != null && cached.destinations().containsKey(address))) {
-            return false;
-        }
-        return mappings.entities(clusterId).stream()
+        Set<String> names = mappings.entities(clusterId).stream()
                 .map(m -> ResourceId.parse(m.getDeadLetter()).name())
-                .noneMatch(name -> name.equals(queueName) || name.equals(address));
+                .collect(Collectors.toCollection(HashSet::new));
+        names.addAll(cached.destinations().keySet());
+        return new Lookup(true, Set.copyOf(names));
+    }
+
+    /** True only when the cluster's dead-letter destinations are known and neither the queue nor its address is one. */
+    public boolean knownNotDeadLetter(UUID clusterId, String queueName, String address) {
+        return Boolean.FALSE.equals(of(clusterId).deadLetter(queueName, address));
     }
 }

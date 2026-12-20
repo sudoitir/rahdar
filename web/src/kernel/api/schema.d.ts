@@ -9530,6 +9530,8 @@ export interface components {
             allowedActions: string[];
             /** @description The team whose patterns own this subscription; null when no team does. */
             ownerTeam?: components["schemas"]["TeamRef"] | null;
+            /** @description True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known. */
+            deadLetter?: boolean | null;
         };
         /** @description A team, by id and name. */
         TeamRef: {

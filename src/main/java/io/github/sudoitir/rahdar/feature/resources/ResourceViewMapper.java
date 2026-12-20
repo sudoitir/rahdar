@@ -108,6 +108,7 @@ public class ResourceViewMapper {
                 cells.stream().anyMatch(SubscriptionNodeCell::paused),
                 cells,
                 List.of(),
+                null,
                 null);
     }
 

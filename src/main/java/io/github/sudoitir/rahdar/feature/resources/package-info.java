@@ -10,6 +10,7 @@
             "kernel.plugin",
             "kernel.security",
             "kernel.stream",
+            "feature.messages",
             "platform.broker",
             "platform.clusters",
             "platform.clusters::web",
