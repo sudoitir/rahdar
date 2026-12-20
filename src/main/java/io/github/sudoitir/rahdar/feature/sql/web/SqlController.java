@@ -72,7 +72,7 @@ public class SqlController {
             String mode,
             java.util.List<UUID> only,
             UUID parentId,
-            java.util.Map<UUID, Long> skips,
+            java.util.Map<String, Long> skips,
             long pinnedAt) {
 
         public Ticketed {

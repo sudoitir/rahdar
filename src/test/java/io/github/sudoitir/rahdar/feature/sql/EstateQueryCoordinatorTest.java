@@ -129,9 +129,15 @@ class EstateQueryCoordinatorTest {
                 ast.layout().clauses());
     }
 
+    private static final UUID NODE = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
+
     private static Row row(String queue) {
+        return row(queue, NODE);
+    }
+
+    private static Row row(String queue, UUID node) {
         return new Row(
-                UUID.randomUUID(),
+                node,
                 "n",
                 queue,
                 queue,
@@ -171,6 +177,7 @@ class EstateQueryCoordinatorTest {
     private static final class Recorder implements Events {
         final List<ClusterEvent> clusterEvents = Collections.synchronizedList(new ArrayList<>());
         final List<UUID> rowClusters = Collections.synchronizedList(new ArrayList<>());
+        final List<UUID> rowNodes = Collections.synchronizedList(new ArrayList<>());
         volatile boolean cancelled;
 
         @Override
@@ -181,6 +188,7 @@ class EstateQueryCoordinatorTest {
         @Override
         public void row(UUID clusterId, Row row) {
             rowClusters.add(clusterId);
+            rowNodes.add(row.nodeId());
         }
 
         @Override
@@ -442,7 +450,14 @@ class EstateQueryCoordinatorTest {
         Recorder events = new Recorder();
 
         var done = coordinator(4, Duration.ofSeconds(5))
-                .run(new Request(planOf("SELECT * FROM q", a), "u", null, Map.of(a.id(), 100L)), events, new Token());
+                .run(
+                        new Request(
+                                planOf("SELECT * FROM q", a),
+                                "u",
+                                null,
+                                Map.of(EstateQueryCoordinator.position(a.id(), NODE), 100L)),
+                        events,
+                        new Token());
 
         assertThat(events.rowClusters)
                 .as("only the hundred after the first hundred are sent")
@@ -466,6 +481,48 @@ class EstateQueryCoordinatorTest {
                         return answered(sent);
                     });
         }
+    }
+
+    private static long deliveredBy(Done done, ScopedCluster cluster) {
+        return done.delivered().entrySet().stream()
+                .filter(e -> EstateQueryCoordinator.clusterOf(e.getKey()).equals(cluster.id()))
+                .mapToLong(Map.Entry::getValue)
+                .sum();
+    }
+
+    @Test
+    void aContinuationSkipsEachNodesOwnDeliveredRowsWhicheverNodeReadsFirst() {
+        ScopedCluster a = cluster("a");
+        UUID first = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+        UUID second = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
+        when(broker.execute(eq(a.id()), any(), any(), any(), anyInt(), any())).thenAnswer(call -> {
+            BrokerQueryExecutor.Sink sink = call.getArgument(2);
+            // The second node answers first, then they interleave: the order a run of parallel node reads may take.
+            for (int i = 0; i < 5; i++) {
+                sink.row(row("q", second));
+                sink.row(row("q", first));
+            }
+            return answered(10);
+        });
+        Recorder events = new Recorder();
+
+        var done = coordinator(4, Duration.ofSeconds(5))
+                .run(
+                        new Request(
+                                planOf("SELECT * FROM q", a),
+                                "u",
+                                null,
+                                Map.of(
+                                        EstateQueryCoordinator.position(a.id(), first), 2L,
+                                        EstateQueryCoordinator.position(a.id(), second), 3L)),
+                        events,
+                        new Token());
+
+        assertThat(events.rowNodes.stream().filter(first::equals).count()).isEqualTo(3);
+        assertThat(events.rowNodes.stream().filter(second::equals).count()).isEqualTo(2);
+        assertThat(done.delivered())
+                .containsEntry(EstateQueryCoordinator.position(a.id(), first), 5L)
+                .containsEntry(EstateQueryCoordinator.position(a.id(), second), 5L);
     }
 
     @Test
@@ -495,7 +552,7 @@ class EstateQueryCoordinatorTest {
             long once = first.rowClusters.stream().filter(x.id()::equals).count();
             long again = next.rowClusters.stream().filter(x.id()::equals).count();
             assertThat(once + again).isLessThanOrEqualTo(150);
-            assertThat(nextDone.delivered().getOrDefault(x.id(), 0L)).isEqualTo(once + again);
+            assertThat(deliveredBy(nextDone, x)).isEqualTo(once + again);
         }
         assertThat(nextDone.matchedAtLeast())
                 .isEqualTo(nextDone.delivered().values().stream()

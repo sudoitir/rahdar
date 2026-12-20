@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * The cursor that lets an operator load the next rows of a search that stopped at its row cap. It holds the rows each cluster delivered and the instant the first run took as now. It is sealed with the
+ * The cursor that lets an operator load the next rows of a search that stopped at its row cap. It holds the rows each node of each cluster delivered and the instant the first run took as now. It is sealed with the
  * instance's secret key and bound to the operator and the exact text of the search, so it is opaque, cannot be
  * edited, and cannot be carried to another search or another user. Any replica can open one, until
  * {@code rahdar.sql.cursor-ttl} has passed since it was issued.
@@ -31,12 +31,13 @@ public class SearchCursors {
     /**
      * Where a search stopped.
      *
-     * @param delivered the rows each cluster has delivered so far; clusters are read in parallel, so only a count per
-     *     cluster says which rows a re-run has already sent
+     * @param delivered the rows each node of each cluster has delivered so far, under
+     *     {@link EstateQueryCoordinator#position}; clusters and nodes are read in parallel, so only a count per node
+     *     says which rows a re-run has already sent
      * @param pinnedAt the moment the first run took as "now", in epoch milliseconds, so a relative time clause reads
      *     the same window again
      */
-    public record Continuation(Map<UUID, Long> delivered, long pinnedAt) {
+    public record Continuation(Map<String, Long> delivered, long pinnedAt) {
 
         public Continuation {
             delivered = Map.copyOf(delivered);
@@ -69,14 +70,17 @@ public class SearchCursors {
             String[] parts = vault.open(aad(owner, query), blob).split(":", 3);
             long pinnedAt = Long.parseLong(parts[0]);
             long issuedAt = Long.parseLong(parts[1]);
-            Map<UUID, Long> delivered = new LinkedHashMap<>();
+            Map<String, Long> delivered = new LinkedHashMap<>();
             for (String entry : parts[2].isEmpty() ? new String[0] : parts[2].split(",")) {
                 String[] pair = entry.split("=");
                 long rows = Long.parseLong(pair[1]);
                 if (rows < 0) {
                     throw new InvalidCursorException();
                 }
-                delivered.put(UUID.fromString(pair[0]), rows);
+                String[] position = pair[0].split("/");
+                UUID.fromString(position[0]);
+                UUID.fromString(position[1]);
+                delivered.put(pair[0], rows);
             }
             if (clock.millis() - issuedAt > properties.cursorTtl().toMillis()) {
                 throw new InvalidCursorException();

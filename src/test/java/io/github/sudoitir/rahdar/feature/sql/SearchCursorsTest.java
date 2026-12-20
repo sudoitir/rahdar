@@ -26,8 +26,9 @@ class SearchCursorsTest {
 
     private static final UUID A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     private static final UUID B = UUID.fromString("00000000-0000-0000-0000-00000000000b");
+    private static final UUID N = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
     private static final SearchCursors.Continuation AT = new SearchCursors.Continuation(
-            Map.of(A, 1_200L, B, 800L), NOW.minusSeconds(30).toEpochMilli());
+            Map.of(A + "/" + N, 1_200L, B + "/" + N, 800L), NOW.minusSeconds(30).toEpochMilli());
 
     private final SearchCursors cursors = cursorsAt(NOW);
 
@@ -69,7 +70,7 @@ class SearchCursorsTest {
 
         var at = cursors.redeem("ana", "SELECT * FROM q", cursors.issue("ana", "SELECT * FROM q", AT));
 
-        assertThat(at.delivered()).containsEntry(A, 1_200L).containsEntry(B, 800L);
+        assertThat(at.delivered()).containsEntry(A + "/" + N, 1_200L).containsEntry(B + "/" + N, 800L);
         assertThat(at.total()).isEqualTo(2_000);
         assertThat(at.pinnedAt()).isEqualTo(NOW.minusSeconds(30).toEpochMilli());
     }
