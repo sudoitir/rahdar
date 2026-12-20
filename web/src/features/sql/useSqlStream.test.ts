@@ -202,6 +202,23 @@ describe('useSqlStream: rows', () => {
     expect(hook.result.current.rows).toHaveLength(2);
   });
 
+  it('keeps Kafka records that share an offset on different partitions, and orders them by time', async () => {
+    const hook = await started('RUN', 'SELECT * FROM "shop.orders.apac" ORDER BY timestamp DESC');
+    const record = (partition: number, offset: number, timestamp: number) =>
+      searchRowOf(offset, {
+        key: `c-eu/n1/kafka.topic/orders/p${partition}/${offset}`,
+        timestamp,
+        ext: { kafka: { partition, offset, timestampType: 'CreateTime' } },
+      });
+    const p0 = record(0, 0, 1_000);
+    const p1 = record(1, 0, 3_000);
+    const p2 = record(2, 0, 2_000);
+    emit('rows', { rows: [p0, p1, p2] });
+    expect(hook.result.current.rows).toHaveLength(3);
+    emit('done', done({ order: [p1.key, p2.key, p0.key] }));
+    expect(hook.result.current.rows.map((r) => r.timestamp)).toEqual([3_000, 2_000, 1_000]);
+  });
+
   it('keeps the rows where they are once the operator has scrolled, and removes only the ones outside the answer', async () => {
     const hook = await started('RUN', 'SELECT * FROM orders ORDER BY timestamp DESC LIMIT 2');
     emit('rows', { rows: [searchRowOf(1), searchRowOf(2)] });

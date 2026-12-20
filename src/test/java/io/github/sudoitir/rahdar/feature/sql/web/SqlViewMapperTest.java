@@ -100,6 +100,29 @@ class SqlViewMapperTest {
     }
 
     @Test
+    void aKafkaOffsetIsPerPartitionSoThePartitionIsPartOfTheKey() {
+        Row zero = row(NODE, "shop.orders.apac", 7L, Map.of("partition", 0));
+        Row one = row(NODE, "shop.orders.apac", 7L, Map.of("partition", 1));
+        Row nextOffset = row(NODE, "shop.orders.apac", 8L, Map.of("partition", 0));
+
+        assertThat(view("kafka", zero).key()).isNotEqualTo(view("kafka", one).key());
+        assertThat(view("kafka", zero).key())
+                .isNotEqualTo(view("kafka", nextOffset).key());
+        assertThat(view("kafka", one).key()).isEqualTo(mapper.rowKey(IDS, CLUSTER, one));
+        assertThat(view("kafka", zero).messageId()).isEqualTo("7");
+    }
+
+    @Test
+    void aRabbitMqStreamOffsetIsTheKeyWithNoPartition() {
+        Row first = row(NODE, "orders-stream", 0L, Map.of());
+        Row second = row(NODE, "orders-stream", 1L, Map.of());
+
+        assertThat(view("rabbitmq", first).key())
+                .isNotEqualTo(view("rabbitmq", second).key());
+        assertThat(view("rabbitmq", second).key()).isEqualTo(mapper.rowKey(IDS, CLUSTER, second));
+    }
+
+    @Test
     void aCapturedRowsSourceIdIsExactToo() {
         Row captured = new Row(
                 NODE,

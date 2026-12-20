@@ -203,11 +203,14 @@ public class SqlViewMapper {
     }
 
     /**
-     * A row's identity: the cluster, node, subscription as the row shows it, and the message id. The row and the
-     * search's {@code done} order both carry this text, so the browser never rebuilds it.
+     * A row's identity: the cluster, node, subscription as the row shows it, the partition where the system has
+     * them, and the message id. The row and the search's {@code done} order both carry this text, so the browser
+     * never rebuilds it.
      */
     public String rowKey(Of ids, UUID clusterId, QueryResult.Row row) {
-        return clusterId + "/" + row.nodeId() + "/" + subscription(ids, row.log(), row.subscription()) + "/"
+        // A Kafka offset counts within its partition, so offset 7 of partition 0 and of partition 1 are two records.
+        String partition = row.properties().get(PARTITION) instanceof Number n ? "/p" + n.longValue() : "";
+        return clusterId + "/" + row.nodeId() + "/" + subscription(ids, row.log(), row.subscription()) + partition + "/"
                 + row.messageId();
     }
 
