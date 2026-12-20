@@ -78,6 +78,7 @@ import org.springframework.stereotype.Service;
 public class QueueLifecycleService {
 
     private static final String CLASSIC = "activemq";
+    private static final String ARTEMIS = "artemis";
     private static final String ADDRESS = "address";
     private static final String DURABLE = "durable";
     private static final String QUEUES_TOPIC = "subscriptions";
@@ -119,10 +120,11 @@ public class QueueLifecycleService {
         // The queue is created as a name the caller's patterns cover, on an address they may also create:
         // a queue bound to someone else's address would receive what is sent to it.
         access.requireCreate(clusterId, ResourceRef.subscription(req.name()), ResourcePermissions.SUBSCRIPTION_CREATE);
-        // A queue of ActiveMQ Classic has no destination above it, so there is none to check or to bind to.
-        if (!classic(clusterId)) {
+        // Only Artemis queues carry a routing type; the other systems have no such attribute.
+        if (ARTEMIS.equals(kinds.systemId(clusterId))) {
             req.routingType();
         }
+        // A queue of ActiveMQ Classic has no destination above it, so there is none to check or to bind to.
         if (req.hasDestination() || !classic(clusterId)) {
             access.requireCreate(
                     clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
