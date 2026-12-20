@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip, Combobox, Group, Text, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 
@@ -48,6 +48,11 @@ export interface DestinationPickerProps {
   permission?: string;
   /** Shown under the field when what was typed matches nothing on the broker. */
   unknownHint?: string;
+  /**
+   * A subscription not to offer, by its id: the source of a move, which cannot be its own target. A name typed by hand
+   * is still the caller's to check.
+   */
+  exclude?: string;
   w?: number | string;
   disabled?: boolean;
   /** So a form can move focus here when this is the first invalid field. */
@@ -117,6 +122,7 @@ export function DestinationPicker({
   placeholder,
   permission,
   unknownHint,
+  exclude,
   w,
   disabled,
   inputRef,
@@ -160,9 +166,9 @@ export function DestinationPicker({
 
   const labelOf = (row: SubscriptionView) => (pick === 'subscription' ? row.name : destinationLabelOf(row));
   const permitted = useMemo(
-    () => (subscriptions.data?.data ?? []).filter((r) => !barred.has(labelOf(r))),
+    () => (subscriptions.data?.data ?? []).filter((r) => r.id !== exclude && !barred.has(labelOf(r))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [subscriptions.data, barred, pick],
+    [subscriptions.data, barred, pick, exclude],
   );
   const options = useMemo<Entry[]>(() => {
     const wanted = types.length === 0 ? null : new Set<string>(types);
@@ -264,12 +270,36 @@ export function DestinationPicker({
   };
   const within = (target: EventTarget | null) => target instanceof Node && Boolean(dropdown.current?.contains(target));
 
+  // The dropdown hangs under the field's message, not under the input: a message under an open dropdown was hidden
+  // exactly when it mattered, while the operator was still choosing.
+  const root = useRef<HTMLDivElement>(null);
+  const message = error ?? notAllowed ?? (unknown ? unknownHint : undefined);
+  const [offset, setOffset] = useState(4);
+  useLayoutEffect(() => {
+    const field = input.current?.getBoundingClientRect();
+    const box = root.current?.getBoundingClientRect();
+    setOffset(message && field && box ? Math.max(4, Math.round(box.bottom - field.bottom) + 2) : 4);
+  }, [message]);
+
   return (
-    <div className={styles.root}>
+    <div className={styles.root} ref={root}>
       <Combobox
         store={combobox}
         withinPortal
         position="bottom-start"
+        offset={offset}
+        // It turns above the field when there is more room there, and never runs past the window: at 200% zoom it
+        // held more options than the window, and the last ones could not be reached.
+        middlewares={{
+          flip: true,
+          shift: true,
+          size: {
+            padding: 8,
+            apply: ({ availableHeight, elements }) => {
+              elements.floating.style.setProperty('--picker-room', `${Math.max(availableHeight, 96)}px`);
+            },
+          },
+        }}
         width="target"
         transitionProps={{ duration: 0 }}
         onOptionSubmit={choose}
@@ -325,7 +355,7 @@ export function DestinationPicker({
               )
             }
             rightSectionPointerEvents="none"
-            error={error ?? notAllowed ?? (unknown ? unknownHint : undefined)}
+            error={message}
             classNames={{ error: styles.error }}
           />
         </Combobox.Target>

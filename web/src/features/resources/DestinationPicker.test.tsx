@@ -240,7 +240,15 @@ describe('DestinationPicker choosing a subscription', () => {
     server.use(http.get('*/api/v1/clusters/c1/subscriptions', () => HttpResponse.json(page(rows))));
   }
 
-  function Pick({ onPick = () => {}, permission }: { onPick?: (row: unknown) => void; permission?: string }) {
+  function Pick({
+    onPick = () => {},
+    permission,
+    exclude,
+  }: {
+    onPick?: (row: unknown) => void;
+    permission?: string;
+    exclude?: string;
+  }) {
     const [value, setValue] = useState('');
     return (
       <DestinationPicker
@@ -250,10 +258,23 @@ describe('DestinationPicker choosing a subscription', () => {
         onChange={setValue}
         onPick={onPick}
         permission={permission}
+        exclude={exclude}
         label="Target subscription"
       />
     );
   }
+
+  it('never offers the subscription a move starts from as its own target', async () => {
+    const source = archive();
+    serve([source, subscription()]);
+    const user = userEvent.setup();
+    renderWithProviders(<Pick exclude={source.id} />);
+
+    await user.click(screen.getByRole('textbox', { name: 'Target subscription' }));
+
+    expect(await screen.findByRole('option', { name: /^orders\.request, / })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^ARCHIVE-Q, / })).toBeNull();
+  });
 
   it('offers a subscription by its own name and reports the row it was picked from', async () => {
     serve([archive()]);

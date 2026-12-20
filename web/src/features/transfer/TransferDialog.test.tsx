@@ -47,6 +47,9 @@ async function pickNode(user: ReturnType<typeof userEvent.setup>, name: string) 
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
   await user.click(await screen.findByRole('option', { name }));
+  // The target starts empty (a transfer goes to another subscription); these tests name one by hand.
+  const subscription = within(dialog).queryByRole('textbox', { name: 'Target subscription' });
+  if (subscription && (subscription as HTMLInputElement).value === '') await user.type(subscription, 'orders');
   return dialog;
 }
 

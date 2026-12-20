@@ -234,6 +234,7 @@ export function MessageActions({
                 permission="message:send"
                 {...form.getInputProps('target')}
                 value={form.values.target}
+                exclude={subscriptionId}
               />
             ) : null}
           </Stack>

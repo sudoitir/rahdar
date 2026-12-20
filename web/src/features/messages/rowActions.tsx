@@ -207,6 +207,7 @@ function OneMessageDialog({
               permission="message:send"
               {...form.getInputProps('destination')}
               value={form.values.destination}
+              exclude={target.subscription.id}
             />
           ) : null}
         </Stack>

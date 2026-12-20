@@ -154,9 +154,14 @@ function DestinationForm({
   onCancel,
   onPreview,
   onPick,
+  sourceClusterId,
+  sourceSubscriptionId,
 }: Readonly<{
   subscriptionName: string;
   redistribute: boolean;
+  /** The source, which is never offered as its own target; its id is unknown until the cluster's kinds load. */
+  sourceClusterId: string;
+  sourceSubscriptionId: string | undefined;
   form: UseFormReturnType<Destination>;
   clusterOptions: { value: string; label: string; disabled: boolean }[];
   /** How many clusters cannot receive messages and so are not listed. */
@@ -225,6 +230,11 @@ function DestinationForm({
                 if (!v) return;
                 form.setFieldValue('targetClusterId', v);
                 form.setFieldValue('targetNodeId', null);
+                // A name picked on one cluster means nothing on another: the target starts empty again.
+                if (v !== targetClusterId) {
+                  form.setFieldValue('targetSubscription', '');
+                  onPick(null);
+                }
               }}
             />
           </>
@@ -248,6 +258,7 @@ function DestinationForm({
             description="The subscription on the target node. A subscription that does not exist is checked in the preview."
             {...form.getInputProps('targetSubscription')}
             value={form.values.targetSubscription}
+            exclude={targetClusterId === sourceClusterId ? sourceSubscriptionId : undefined}
             unknownHint="No subscription by that name on this cluster yet. The preview says whether the broker would create it."
           />
         )}
@@ -496,7 +507,9 @@ export function TransferDialog({
       mode: 'MOVE',
       targetClusterId: clusterId,
       targetNodeId: null,
-      targetSubscription: subscriptionName,
+      // Empty, not the source's name: a transfer goes to another subscription (moving to the same one on another node
+      // is Redistribute), and the source is not offered.
+      targetSubscription: redistribute ? subscriptionName : '',
     },
     validateInputOnBlur: true,
     validate: {
@@ -512,6 +525,13 @@ export function TransferDialog({
   const target = useCluster(targetClusterId);
   const sourceIds = useRoleIds(clusterId);
   const targetIds = useRoleIds(redistribute ? clusterId : targetClusterId);
+  // The source's own id, once the cluster's kinds say how to build it, so the picker never offers it as the target.
+  let sourceSubscriptionId: string | undefined;
+  try {
+    sourceSubscriptionId = sourceIds.loaded ? sourceIds.subscription(subscriptionName) : undefined;
+  } catch {
+    sourceSubscriptionId = undefined;
+  }
   const sourceEndpoints = endpointsOf(source.data?.topology);
   const sourceNode = sourceEndpoints.find((e) => e.id === node) ?? sourceEndpoints.find(serving);
   const clusterName = (id: string) => nameOfCluster(clusters.data, id, source.data?.name);
@@ -631,6 +651,8 @@ export function TransferDialog({
             onCancel={close}
             onPreview={() => takePreview()}
             onPick={setPicked}
+            sourceClusterId={clusterId}
+            sourceSubscriptionId={sourceSubscriptionId}
           />
         ) : null}
 

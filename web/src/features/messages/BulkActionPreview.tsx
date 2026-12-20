@@ -137,6 +137,7 @@ export function BulkActionPreview({
                 permission="message:send"
                 {...form.getInputProps('target')}
                 value={form.values.target}
+                exclude={ids.loaded ? ids.subscription(subscriptionName) : undefined}
               />
             ) : null}
             <div>

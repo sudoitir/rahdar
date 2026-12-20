@@ -44,7 +44,10 @@
    name needs; it is as wide as the field when that is wider. It fades in and does not scale: it opens tens of times
    a day. */
 .dropdown {
+  display: flex;
+  flex-direction: column;
   min-inline-size: 24rem;
+  max-block-size: var(--picker-room, 22rem);
   animation: open var(--as-duration-fast) var(--as-ease-out);
 }
 
@@ -71,7 +74,9 @@
    native scrollbar is the accessible one, and it keeps the option rows in the
    accessibility tree where a virtualised viewport does not. */
 .options {
-  max-block-size: 18rem;
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: 15rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
