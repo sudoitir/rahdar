@@ -579,11 +579,7 @@ function Workspace({
     const tail = status === 'tailing' || stream.mode === 'TAIL';
     const count = (stream.plan ?? plan)?.statement === 'COUNT';
     const sampleOf = stream.progress?.matched ?? 0;
-    const sampled =
-      !count &&
-      !filter &&
-      (status === 'tailing' || status === 'stopped') &&
-      sampleOf > rows.length + stream.waiting.length;
+    const sampled = !count && !filter && (status === 'tailing' || status === 'stopped') && sampleOf > rows.length;
     return (
       <div className={classes.results}>
         <ClusterStrip
@@ -643,7 +639,7 @@ function Workspace({
                     onlyCluster={filter}
                     caption={
                       sampled
-                        ? `Bars count all ${sampleOf.toLocaleString('en-US')} matched. The grid holds a sample of ${rows.length.toLocaleString('en-US')}.`
+                        ? `Bars count all ${sampleOf.toLocaleString('en-US')} matched. The grid shows ${rows.length.toLocaleString('en-US')}.`
                         : null
                     }
                     onQueryChange={edit}
