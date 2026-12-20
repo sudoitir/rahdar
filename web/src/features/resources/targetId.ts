@@ -10,5 +10,5 @@ export function targetIdOf(
   subscriptionId: (name: string) => string,
 ): string {
   const name = typed.trim();
-  return picked && picked.name === name ? picked.id : subscriptionId(name);
+  return picked?.name === name ? picked.id : subscriptionId(name);
 }

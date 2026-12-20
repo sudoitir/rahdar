@@ -24,9 +24,10 @@ function consequenceOf(action: MessageActionKind, count: number, subscription: s
   const selected = messageCount(count);
   // The subscription by its name, never by its id with the kind in front.
   const subscriptionName = subscriptionRefWords(subscription);
+  const nodeWords = node ? `${node}, the node they were read from` : 'the node they were read from';
   switch (action) {
     case 'move':
-      return `Moves the ${selected} selected from ${subscriptionName} to the subscription you pick, on ${node ? `${node}, the node they were read from` : 'the node they were read from'}.`;
+      return `Moves the ${selected} selected from ${subscriptionName} to the subscription you pick, on ${nodeWords}.`;
     case 'retry':
       return `Sends the ${selected} selected, dead-lettered, back to the subscription each came from.`;
     case 'delete':

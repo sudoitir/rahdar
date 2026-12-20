@@ -42,7 +42,12 @@ export const nodeRow = (init: Partial<Omit<ActiveMqNodeRow, 'key'>> = {}): Activ
 export function storeGroupsOf(values: ActiveMqFields): Map<number, string> {
   const rows = values.nodes;
   const parent = rows.map((_, i) => i);
-  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const find = (i: number): number => {
+    if (parent[i] === i) return i;
+    const root = find(parent[i]);
+    parent[i] = root;
+    return root;
+  };
   rows.forEach((row, i) => {
     const target = row.sharesStoreWith.trim();
     if (!target) return;

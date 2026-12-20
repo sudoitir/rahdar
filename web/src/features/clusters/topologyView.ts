@@ -328,8 +328,8 @@ export function bridgesOf(graph: TopologyGraph, groups: GroupView[]): Bridges {
     const here = groups[i].group.id;
     const next = groups[i + 1].group.id;
     const joining = graph.edges.filter((e) => {
-      const ends = [placing.get(e.from), placing.get(e.to)];
-      return e.kind === 'network' && ends.includes(here) && ends.includes(next) && here !== next;
+      const ends = new Set([placing.get(e.from), placing.get(e.to)]);
+      return e.kind === 'network' && ends.has(here) && ends.has(next) && here !== next;
     });
     if (joining.length > 0) {
       between.set(here, joining);
@@ -338,7 +338,7 @@ export function bridgesOf(graph: TopologyGraph, groups: GroupView[]): Bridges {
   }
   const chains: GroupView[][] = [];
   for (const [i, view] of groups.entries()) {
-    if (i > 0 && between.has(groups[i - 1].group.id)) chains[chains.length - 1].push(view);
+    if (i > 0 && between.has(groups[i - 1].group.id)) chains.at(-1)?.push(view);
     else chains.push([view]);
   }
   return { chains, between, ids };
@@ -416,7 +416,7 @@ export function moveFocus(
   const at = order.indexOf(current);
   if (at < 0 || order.length === 0) return null;
   if (key === 'Home') return order[0];
-  if (key === 'End') return order[order.length - 1];
+  if (key === 'End') return order.at(-1) ?? null;
   if (key === 'ArrowLeft') return order[Math.max(0, at - 1)];
   if (key === 'ArrowRight') return order[Math.min(order.length - 1, at + 1)];
   if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;

@@ -85,6 +85,8 @@ export function SendMessage({
 
   const submit = form.onSubmit(({ kind, durable, body, props, routingKey }) => {
     const properties = Object.fromEntries(props.map((p) => [p.k.trim(), p.v]));
+    const target = subjectOf ?? `subscription "${subscriptionName}"`;
+    const subject = `a message to ${target}`;
     send.mutate(
       {
         body: {
@@ -99,7 +101,6 @@ export function SendMessage({
       },
       {
         onSuccess: (result) => {
-          const subject = `a message to ${subjectOf ?? `subscription "${subscriptionName}"`}`;
           onClose();
           if ('inDoubt' in result) {
             // The message may or may not be there: keep what was typed, so sending it again after a look is one step.
@@ -114,7 +115,7 @@ export function SendMessage({
         onError: (e) => {
           // Not routed stays in the dialog, beside the routing key it names, so the key can be corrected.
           if (isNotRouted(e)) return;
-          announceFailure('send', `a message to ${subjectOf ?? `subscription "${subscriptionName}"`}`, e);
+          announceFailure('send', subject, e);
         },
       },
     );

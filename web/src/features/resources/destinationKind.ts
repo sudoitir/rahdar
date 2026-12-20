@@ -18,5 +18,5 @@ export function destinationKindLabelOf(cluster: ClusterDetail | undefined): Kind
 export function joinedPlurals(labels: readonly { plural: string }[]): string {
   const plurals = labels.map((l) => l.plural);
   if (plurals.length < 2) return plurals.join('');
-  return `${plurals.slice(0, -1).join(', ')} and ${plurals[plurals.length - 1]}`;
+  return `${plurals.slice(0, -1).join(', ')} and ${plurals.at(-1) ?? ''}`;
 }
