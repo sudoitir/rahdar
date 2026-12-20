@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ActionIcon, Button, CopyButton, Group, Menu, Tabs, Text } from '@mantine/core';
 import { IconDots, IconX } from '@tabler/icons-react';
 
@@ -9,6 +9,7 @@ import { RedactionMarks } from '../../ui/RedactedValue.tsx';
 import { redactionsAt } from '../../ui/redactions.ts';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { useKeysWithin } from './useKeysWithin.ts';
 import { BodyCode, HexDump } from '../messages/index.ts';
 import { useVerifyMessage, type SearchRow } from './api.ts';
 import { quoteLiteral } from './queryEdits.ts';
@@ -259,12 +260,13 @@ export function Inspector({
     if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+  const region = useRef<HTMLElement>(null);
+  useKeysWithin(region, (e) => {
     const target = e.target as HTMLElement;
     if (e.key === 'Escape') {
       // A menu or popover inside closes on its own Escape first.
       if (e.defaultPrevented) return;
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       close();
       return;
     }
@@ -272,7 +274,7 @@ export function Inspector({
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'j') onStep(1);
     else if (e.key === 'k') onStep(-1);
-  };
+  });
 
   // A reader finds a message by where it is and what the application calls it, never by the broker's internal number.
   const tail = subscriptionLabel(row.subscription ?? '');
@@ -288,11 +290,7 @@ export function Inspector({
   ];
 
   return (
-    <aside
-      aria-label={`Message ${row.messageId} on ${row.clusterName}`}
-      className={classes.inspector}
-      onKeyDown={onKeyDown}
-    >
+    <aside aria-label={`Message ${row.messageId} on ${row.clusterName}`} ref={region} className={classes.inspector}>
       <Section
         headingLevel={2}
         title={title}
