@@ -117,9 +117,9 @@ describe('the compact value axis', () => {
     const props = yAxisProps({ tickFormat: 'compact' });
     expect(props.tickCount).toBe(5);
     expect(props.domain).toEqual([0, 'auto']);
-    expect(props.tickFormatter(1_500_000)).toBe('1.5M');
-    expect(props.tickFormatter(4200)).toBe('4.2K');
-    expect(props.padding.top).toBeGreaterThan(0);
+    expect(props.tickFormatter?.(1_500_000)).toBe('1.5M');
+    expect(props.tickFormatter?.(4200)).toBe('4.2K');
+    expect(props.padding?.top).toBeGreaterThan(0);
   });
 
   it('keeps the other charts on the plain axis', () => {
