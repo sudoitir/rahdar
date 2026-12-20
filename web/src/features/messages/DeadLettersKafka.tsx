@@ -228,14 +228,6 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
         />
 
         {notice}
-        {readOnly ? (
-          <div id={noticeId}>
-            <Notice tone="neutral" title="View only">
-              You can see these topics and rules. Adding, mapping or excluding a topic and changing a naming rule need
-              Manage dead letters on this cluster; ask an administrator for it.
-            </Notice>
-          </div>
-        ) : null}
 
         <DataTable
           label="Dead-letter topics"
@@ -329,6 +321,17 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
           open={rulesOpen}
           onOpenChange={setRulesOpen}
         />
+
+        {/* Under the sections whose controls it explains, and last on the page: the grants arrive after the first paint,
+          and a notice inserted above the topics would push them down. */}
+        {readOnly ? (
+          <div id={noticeId}>
+            <Notice tone="neutral" title="View only">
+              You can see these topics and rules. Adding, mapping or excluding a topic and changing a naming rule need
+              Manage dead letters on this cluster; ask an administrator for it.
+            </Notice>
+          </div>
+        ) : null}
 
         <ConfirmDialog
           opened={removing !== null}
