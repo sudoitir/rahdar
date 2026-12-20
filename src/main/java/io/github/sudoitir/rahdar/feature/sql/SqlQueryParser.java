@@ -82,7 +82,8 @@ public class SqlQueryParser {
     private static final String OLD_COLUMN_NAME = "OLD_COLUMN_NAME";
 
     private static final Pattern PARSER_PLACE = Pattern.compile("at line (\\d+), column (\\d+)");
-    private static final Pattern PARSER_TOKEN = Pattern.compile("Encountered: <\\w+> / \"((?:[^\"\\\\]|\\\\.)*)\"");
+    private static final Pattern PARSER_TOKEN =
+            Pattern.compile("Encountered: <\\w+> / \"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"");
 
     /** Names the dialect used before the columns were renamed to subscription and destination. */
     private static final Map<String, String> OLD_COLUMN_NAMES =
