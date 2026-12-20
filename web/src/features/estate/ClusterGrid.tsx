@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Button, NativeSelect, SegmentedControl } from '@mantine/core';
+import { useId, useMemo, useState } from 'react';
+import { Button, Input, NativeSelect, SegmentedControl } from '@mantine/core';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
@@ -77,10 +77,10 @@ function SystemGroup({
   return (
     <section aria-label={group.name}>
       <h3 className={classes.groupTitle}>
-        {group.name}{' '}
-        <span>
-          · {total} {total === 1 ? 'cluster' : 'clusters'}
-          {needing > 0 ? ` · ${needing} ${needing === 1 ? 'needs' : 'need'} attention` : ''}
+        {group.name}
+        <span className={classes.groupCount}>
+          {total} {total === 1 ? 'cluster' : 'clusters'}
+          {needing > 0 ? `, ${needing} ${needing === 1 ? 'needs' : 'need'} attention` : ''}
         </span>
       </h3>
       {carded.length > 0 ? (
@@ -147,6 +147,8 @@ export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOvervi
   const folded = folds(healthyOnView, search.healthy);
   const filtered = Boolean(search.system || search.env || search.health);
   const clear = () => update({ system: undefined, env: undefined, health: undefined });
+  const healthLabel = useId();
+  const viewLabel = useId();
   const environments = overview.environments.filter((e) => all.some((c) => c.environmentId === e.id));
 
   let body;
@@ -179,7 +181,7 @@ export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOvervi
     <Panel
       title="Clusters by system"
       about="Every cluster you may read, grouped by system, the ones that need attention first. The filters here narrow this panel only: needs attention, the totals and the charts always cover the whole estate."
-      bound={`${count(visible.length)} of ${count(overview.totals.clusters)}`}
+      bound={`${count(visible.length)} of ${count(overview.totals.clusters)} clusters`}
       to="/clusters"
       linkLabel="Open clusters"
     >
@@ -187,6 +189,7 @@ export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOvervi
         <div className={classes.filterGroup}>
           <NativeSelect
             size="xs"
+            w="12rem"
             label="System"
             value={search.system ?? ''}
             onChange={(e) => update({ system: e.currentTarget.value || undefined })}
@@ -197,33 +200,40 @@ export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOvervi
           />
           <NativeSelect
             size="xs"
+            w="12rem"
             label="Environment"
             value={search.env ?? ''}
             onChange={(e) => update({ env: e.currentTarget.value || undefined })}
             data={[{ value: '', label: 'All' }, ...environments.map((e) => ({ value: e.id, label: e.name }))]}
           />
+          <Input.Wrapper size="xs" label="Health" labelProps={{ id: healthLabel }}>
+            <SegmentedControl
+              size="xs"
+              classNames={{ root: classes.segmented }}
+              aria-labelledby={healthLabel}
+              value={search.health ?? 'all'}
+              onChange={(v) => update({ health: v === 'all' ? undefined : (v as 'attention' | 'healthy') })}
+              data={[
+                { value: 'all', label: 'All' },
+                { value: 'attention', label: 'Needs attention' },
+                { value: 'healthy', label: 'Healthy' },
+              ]}
+            />
+          </Input.Wrapper>
+        </div>
+        <Input.Wrapper size="xs" label="View" labelProps={{ id: viewLabel }}>
           <SegmentedControl
             size="xs"
-            aria-label="Health"
-            value={search.health ?? 'all'}
-            onChange={(v) => update({ health: v === 'all' ? undefined : (v as 'attention' | 'healthy') })}
+            classNames={{ root: classes.segmented }}
+            aria-labelledby={viewLabel}
+            value={search.view}
+            onChange={(v) => update({ view: v === 'table' ? 'table' : undefined })}
             data={[
-              { value: 'all', label: 'All' },
-              { value: 'attention', label: 'Needs attention' },
-              { value: 'healthy', label: 'Healthy' },
+              { value: 'cards', label: 'Cards' },
+              { value: 'table', label: 'Table' },
             ]}
           />
-        </div>
-        <SegmentedControl
-          size="xs"
-          aria-label="View"
-          value={search.view}
-          onChange={(v) => update({ view: v === 'table' ? 'table' : undefined })}
-          data={[
-            { value: 'cards', label: 'Cards' },
-            { value: 'table', label: 'Table' },
-          ]}
-        />
+        </Input.Wrapper>
       </div>
       {overview.clustersTruncated > 0 ? (
         <Notice tone="info" title={`${count(all.length)} of ${count(overview.totals.clusters)} clusters are shown`}>

@@ -98,7 +98,7 @@ anything outside Rahdar.
   src/features/resources/ResourceView.test.tsx`.
 - [x] 3.5 R12 panels: `Overview.module.css` grid and stretch, `Panel` fill and header row. Check: `npx vitest run
   src/features/estate/Overview.test.tsx`, then the capture in 5.2.
-- [ ] 3.6 R12 filter bar: labelled wrappers, widths, one height, counts. Check: `npx vitest run
+- [x] 3.6 R12 filter bar: labelled wrappers, widths, one height, counts. Check: `npx vitest run
   src/features/estate/ClusterGrid.test.tsx` (the four labelled controls by role and name).
 - [ ] 3.7 R12 charts: compact ticks, caption, legend list, stretch, note slot; find and remove the floating card. Check:
   `npx vitest run src/kernel/metrics/axis.test.ts` and `src/features/estate/Trends.test.tsx`.
