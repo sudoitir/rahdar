@@ -1,15 +1,10 @@
-/* The band under the tabs, 88 px when it has a chart: legend and table toggle on top, the stacked bars below. */
+/* The band under the tabs, about 100 px: legend and table toggle on top, the stacked bars below. */
 
 .band {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
   min-block-size: 5.5rem;
-}
-
-/* No matches: one line of words, not the chart's height. */
-.band[data-empty] {
-  min-block-size: 0;
 }
 
 .bar {
@@ -61,7 +56,7 @@
 
 .brush {
   position: relative;
-  block-size: 4rem;
+  block-size: 4.75rem;
   cursor: crosshair;
   touch-action: none;
   user-select: none;
@@ -75,10 +70,4 @@
   border-inline: var(--as-border-w-strong) solid var(--as-accent);
   background: var(--as-selected);
   pointer-events: none;
-}
-
-.none {
-  margin: 0;
-  color: var(--as-text-dimmed);
-  font-size: var(--mantine-font-size-sm);
 }

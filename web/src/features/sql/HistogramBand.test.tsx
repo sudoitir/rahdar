@@ -6,7 +6,7 @@ import { Notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../test/render.tsx';
 
 import type { SearchHistogramEvent } from './api.ts';
-import { HistogramBand, shapeHistogram } from './HistogramBand.tsx';
+import { HistogramBand, shapeHistogram, tick } from './HistogramBand.tsx';
 import { planOf } from './planFixture.ts';
 
 const FROM = Date.UTC(2026, 11, 19, 10, 0, 0);
@@ -100,5 +100,24 @@ describe('HistogramBand', () => {
     screen.getByRole('group', { name: /Matches over time/ }).focus();
     await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}{Escape}{Enter}');
     expect(onQueryChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('the band when nothing matched', () => {
+  it('takes no room, as the grid says it once', () => {
+    const empty: SearchHistogramEvent = { ...histogram, series: [{ clusterId: 'a', counts: [0, 0] }], other: [0, 0] };
+    const { container } = renderWithProviders(
+      <HistogramBand histogram={empty} names={names} query={QUERY} plan={planOf()} onQueryChange={vi.fn()} />,
+    );
+    expect(container.querySelector('[role="group"]')).toBeNull();
+    expect(screen.queryByText(/No matches/)).toBeNull();
+  });
+});
+
+describe('the time ticks', () => {
+  it('name the year when the window is longer than a year', () => {
+    const day = 86_400_000;
+    expect(tick(Date.UTC(2026, 0, 1), day, 'utc', 30 * day)).toBe('1 Jan');
+    expect(tick(Date.UTC(2026, 0, 1), day, 'utc', 800 * day)).toBe('Jan 2026');
   });
 });

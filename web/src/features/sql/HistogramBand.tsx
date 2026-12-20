@@ -50,10 +50,15 @@ export function shapeHistogram(h: SearchHistogramEvent, names: ReadonlyMap<strin
   return { buckets, series };
 }
 
-function tick(at: number, bucketMs: number, zone: SearchZone): string {
+/** A window longer than this names the year on its ticks, so "1 Jan" is never read as this year's. */
+const YEAR_MS = 365 * 86_400_000;
+
+export function tick(at: number, bucketMs: number, zone: SearchZone, spanMs = 0): string {
   const options: Intl.DateTimeFormatOptions =
     bucketMs >= 86_400_000
-      ? { day: 'numeric', month: 'short' }
+      ? spanMs > YEAR_MS
+        ? { month: 'short', year: 'numeric' }
+        : { day: 'numeric', month: 'short' }
       : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(bucketMs < 60_000 ? { second: '2-digit' } : {}) };
   return new Intl.DateTimeFormat('en-GB', { ...options, ...(zone === 'utc' ? { timeZone: 'UTC' } : {}) }).format(at);
 }
@@ -84,17 +89,13 @@ export function HistogramBand({
   const [dragging, setDragging] = useState(false);
 
   const shaped = useMemo(() => (histogram ? shapeHistogram(histogram, names) : null), [histogram, names]);
-  // Nothing to draw yet: the band takes no room, so the grid is not pushed down when the first answer arrives.
+  // Nothing to draw yet: the band takes no room, so the grid is not pushed down when the first answer arrives. No match
+  // either: the grid's empty state says so once, with what to do, so the band does not repeat it in a second line.
   if (!histogram || !shaped) return null;
   const counted = shaped.buckets.some((b) => Object.entries(b).some(([key, value]) => key !== 'at' && value > 0));
-  if (!counted) {
-    return (
-      <div className={classes.band} data-empty>
-        <p className={classes.none}>No matches in this window</p>
-      </div>
-    );
-  }
+  if (!counted) return null;
   const count = shaped.buckets.length;
+  const span = count * histogram.bucketMs;
   const low = range ? Math.min(range.anchor, range.head) : 0;
   const high = range ? Math.max(range.anchor, range.head) : 0;
 
@@ -175,7 +176,7 @@ export function HistogramBand({
         </Tooltip>
       </div>
       {asTable ? (
-        <BucketTable shaped={shaped} bucketMs={histogram.bucketMs} zone={zone} />
+        <BucketTable shaped={shaped} bucketMs={histogram.bucketMs} zone={zone} span={span} />
       ) : (
         <div
           role="group"
@@ -211,9 +212,11 @@ export function HistogramBand({
             withLegend={false}
             gridAxis="y"
             series={visible.map((s) => ({ name: s.name, label: s.label, color: s.color }))}
-            xAxisProps={{ tickFormatter: (v: number) => tick(v, histogram.bucketMs, zone), minTickGap: 24 }}
+            xAxisProps={{ tickFormatter: (v: number) => tick(v, histogram.bucketMs, zone, span), minTickGap: 32 }}
             gridProps={{ stroke: 'var(--as-chart-grid)' }}
-            barProps={{ isAnimationActive: false }}
+            barChartProps={{ barCategoryGap: '12%' }}
+            // A few wide buckets read as columns, not slabs; many narrow ones keep their own width.
+            barProps={{ isAnimationActive: false, maxBarSize: 40 }}
           />
           {range ? (
             <span
@@ -228,13 +231,18 @@ export function HistogramBand({
   );
 }
 
-function BucketTable({ shaped, bucketMs, zone }: Readonly<{ shaped: Shaped; bucketMs: number; zone: SearchZone }>) {
+function BucketTable({
+  shaped,
+  bucketMs,
+  zone,
+  span,
+}: Readonly<{ shaped: Shaped; bucketMs: number; zone: SearchZone; span: number }>) {
   const columns = useMemo<Column<Bucket>[]>(
     () => [
       {
         id: 'at',
         header: 'Bucket start',
-        accessor: (b) => tick(b.at, bucketMs, zone),
+        accessor: (b) => tick(b.at, bucketMs, zone, span),
         kind: 'time',
         priority: 'essential',
       },
@@ -246,7 +254,7 @@ function BucketTable({ shaped, bucketMs, zone }: Readonly<{ shaped: Shaped; buck
         priority: 'high',
       })),
     ],
-    [shaped, bucketMs, zone],
+    [shaped, bucketMs, zone, span],
   );
   return (
     <DataTable
