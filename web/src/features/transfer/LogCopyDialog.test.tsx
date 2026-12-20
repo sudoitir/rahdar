@@ -184,6 +184,36 @@ describe('LogCopyDialog destination', () => {
     expect(screen.queryByLabelText(/Target topic/)).not.toBeInTheDocument();
   });
 
+  it('lets a re-drive give up keeping partitions, which an origin with another partition count needs', async () => {
+    mockWorld();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          logRun({
+            purpose: 'REDRIVE',
+            state: 'PREVIEWED',
+            target: { clusterId: 'c1', clusterName: 'primary', topic: null },
+            targets: [{ topic: 'kafka.topic/payments', count: 90, resolution: 'HEADER' }],
+            estimate: 90,
+          }),
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    open('REDRIVE');
+    const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
+    const keep = within(d).getByRole('switch', { name: /Keep partitions/ });
+    expect(keep).toBeChecked();
+    await user.click(keep);
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    await within(d).findByText('90 records');
+    expect(bodies[0]).toMatchObject({ purpose: 'REDRIVE', keepPartitions: false });
+  });
+
   it('says why it cannot preview when the caller may not read the source', async () => {
     mockWorld(['message:produce']);
     const user = userEvent.setup();

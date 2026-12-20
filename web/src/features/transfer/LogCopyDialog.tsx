@@ -178,14 +178,16 @@ function DestinationForm({
               onChange={(value) => form.setFieldValue('targetTopic', value ?? '')}
               required
             />
-            <Switch
-              label="Keep partitions when both topics have the same number"
-              description="Otherwise each record goes to the partition its key chooses. Records without a key are spread."
-              checked={form.values.keepPartitions}
-              onChange={(e) => form.setFieldValue('keepPartitions', e.currentTarget.checked)}
-            />
           </>
         )}
+        {/* A re-drive writes to the origin topics, which may have another partition count than the dead-letter topic:
+            the operator needs this switch there too, or such a re-drive is refused with no way to say otherwise. */}
+        <Switch
+          label="Keep partitions when both topics have the same number"
+          description="Otherwise each record goes to the partition its key chooses. Records without a key are spread."
+          checked={form.values.keepPartitions}
+          onChange={(e) => form.setFieldValue('keepPartitions', e.currentTarget.checked)}
+        />
         {blockedReason ? <Text size="sm">{blockedReason}</Text> : null}
         <Group>
           <Button type="submit" size="xs" loading={previewing}>
