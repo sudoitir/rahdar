@@ -197,7 +197,7 @@ Files: `web/src/features/messages/{NamingRules.tsx,namingRuleGrammar.ts,namingRu
 
 Files: `web/src/features/transfer/{LogCopyDialog.tsx,LogCopyDialog.test.tsx}`, `web/scripts/sweep/kafka.ts`.
 
-- [ ] 10.1 `LogCopyDialog.tsx`: the `NAME` hint and the new REDRIVE lead text. Verify
+- [x] 10.1 `LogCopyDialog.tsx`: the `NAME` hint and the new REDRIVE lead text. Verify
   `npx vitest run src/features/transfer/LogCopyDialog.test.tsx` with a preview holding a NAME target and the
   `name-resolved-records` warning that must be acknowledged before Run is armed.
 - [ ] 10.2 `web/scripts/sweep/kafka.ts`: replace the suggestions stub with stubs for every state of design.md's

@@ -305,6 +305,53 @@ describe('LogCopyDialog preview and confirmation', () => {
     expect(within(d).getByRole('button', { name: 'Re-drive 90 records' })).toBeInTheDocument();
   });
 
+  it('says which records go to the topic its name gives, and arms the run only once that warning is acknowledged', async () => {
+    mockWorld();
+    const executes: unknown[] = [];
+    const warning =
+      "40 records name no origin. They go to payments, read from this topic's name by the rule {origin}.dlq.";
+    server.use(
+      http.post('*/api/v1/clusters/c1/transfers/preview', () =>
+        HttpResponse.json(
+          logRun({
+            purpose: 'REDRIVE',
+            state: 'PREVIEWED',
+            target: { clusterId: 'c1', clusterName: 'primary', topic: null },
+            targets: [
+              { topic: 'kafka.topic/payments', count: 90, resolution: 'HEADER' },
+              { topic: 'kafka.topic/payments', count: 40, resolution: 'NAME' },
+            ],
+            findings: [finding('WARN', 'name-resolved-records', warning)],
+            estimate: 130,
+          }),
+          { status: 201 },
+        ),
+      ),
+      http.post('*/api/v1/clusters/c1/transfers/runs/r1/execute', async ({ request }) => {
+        executes.push(await request.json());
+        return HttpResponse.json(logRun({ state: 'RUNNING' }), { status: 202 });
+      }),
+    );
+    const user = userEvent.setup();
+    open('REDRIVE');
+    const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
+    expect(within(d).getByText(/else, once you acknowledge it, the one the topic's name gives/)).toBeInTheDocument();
+    await user.click(within(d).getByRole('button', { name: 'Preview' }));
+
+    expect(
+      await within(d).findByText("From the topic's name; acknowledge the warning below to send them"),
+    ).toBeInTheDocument();
+    expect(within(d).getByText("From the record's origin header")).toBeInTheDocument();
+    const hold = within(d).getByRole('button', { name: 'Re-drive 130 records' });
+    expect(hold).toBeDisabled();
+    expect(within(d).getByText(/Acknowledge the warning above to run this/)).toBeInTheDocument();
+
+    await user.click(within(d).getByRole('checkbox', { name: warning }));
+    expect(hold).toBeEnabled();
+    await holdButton(hold);
+    await waitFor(() => expect(executes).toEqual([{ planHash: 'hash-1', acknowledged: ['name-resolved-records'] }]));
+  });
+
   it('does not call a cluster another cluster while the cluster list is still loading', async () => {
     mockWorld();
     server.use(

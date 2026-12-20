@@ -40,6 +40,13 @@ const TOPIC_LIMIT = 50;
 
 const START = { verb: 'Start', past: 'Started', progressive: 'Starting' } as const;
 
+/** Where a re-drive's target came from; a name is only a guess the operator acknowledged. */
+const RESOLUTION_HINTS = {
+  HEADER: "From the record's origin header",
+  MAPPING: "From the operator's mapping",
+  NAME: "From the topic's name; acknowledge the warning below to send them",
+} as const;
+
 const GROUPS: { kind: Finding['kind']; title: string }[] = [
   { kind: 'REFUSE', title: 'Refused' },
   { kind: 'WARN', title: 'Needs your acknowledgement' },
@@ -136,8 +143,8 @@ function DestinationForm({
       <Stack gap="sm">
         {purpose === 'REDRIVE' ? (
           <Text size="sm">
-            Each record goes back to the topic it came from, on this cluster. Rahdar reads that from the record's origin
-            header, or from the mapping you made, and never guesses it.
+            Each record goes back to the topic it came from, on this cluster: the one its origin header names, else the
+            single origin you mapped, else, once you acknowledge it, the one the topic's name gives.
           </Text>
         ) : (
           <>
@@ -239,7 +246,7 @@ function PreviewPanel({
           ...run.targets.map((t) => ({
             term: `To ${nameOf(t.topic)}`,
             value: plural(t.count, 'record'),
-            hint: t.resolution === 'HEADER' ? "From the record's origin header" : "From the operator's mapping",
+            hint: RESOLUTION_HINTS[t.resolution ?? 'MAPPING'],
           })),
           ...(run.unresolved > 0
             ? [
