@@ -317,7 +317,8 @@ export function useSqlStream() {
   /** Ask the server to stop. Its stream ends with `done` STOPPED and the rows so far are kept. */
   const stop = useCallback(() => {
     const id = state.queryId;
-    if (!id) {
+    // A start still in flight (a fresh one, or a retry that kept the earlier id) has nothing to stop on the server yet.
+    if (!id || state.status === 'starting') {
       token.current += 1;
       close();
       dispatch({ type: 'done', event: { status: 'STOPPED', bound: 'USER', matchedAtLeast: 0, more: null } });
@@ -329,7 +330,7 @@ export function useSqlStream() {
         dispatch({ type: 'done', event: { status: 'STOPPED', bound: 'USER', matchedAtLeast: 0, more: null } });
       }
     });
-  }, [state.queryId, close]);
+  }, [state.queryId, state.status, close]);
 
   const showNew = useCallback(() => dispatch({ type: 'merge' }), []);
 

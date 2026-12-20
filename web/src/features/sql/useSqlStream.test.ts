@@ -79,6 +79,21 @@ describe('useSqlStream: events', () => {
     expect(hook.result.current.rows.map((r) => r.messageId)).toEqual([1, 2]);
   });
 
+  it('drops a retry still starting when it is stopped, and never opens its stream', async () => {
+    const hook = await started();
+    emit('cluster', clusterEventOf('c-us', { state: 'FAILED', retryable: true }));
+    emit('done', done({ status: 'PARTIAL' }));
+    act(() => hook.result.current.retry(['c-us']));
+    expect(hook.result.current.status).toBe('starting');
+    act(() => hook.result.current.stop());
+    expect(hook.result.current.status).toBe('stopped');
+    await vi.waitFor(() => expect(posted).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(EventSourceStub.instances).toHaveLength(1);
+    expect(stopped).toEqual([]);
+    expect(hook.result.current.status).toBe('stopped');
+  });
+
   it('says disconnected, and does not run again, when the stream drops before done', async () => {
     const hook = await started();
     emit('rows', { rows: [searchRowOf(1)] });
