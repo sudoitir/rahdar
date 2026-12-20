@@ -99,9 +99,10 @@ describe('the KPI band', () => {
     const totals = band({
       ...TOTALS,
       clusters: 24,
-      health: { ok: 21, degraded: 2, critical: 0, unknown: 0, unreachable: 1 },
+      health: { ok: 21, degraded: 2, critical: 0, unknown: 0, unreachable: 1, needsAttention: 3 },
     });
-    expect(within(totals).getByText('21 OK · 2 Degraded · 1 Unreachable')).toBeInTheDocument();
+    expect(within(totals).getByText('3 need attention · 21 healthy')).toBeInTheDocument();
+    expect(within(totals).getByText('2 Degraded · 1 Unreachable')).toBeInTheDocument();
   });
 
   it('compares the backlog with the previous window only when both are at least 80% sampled', () => {

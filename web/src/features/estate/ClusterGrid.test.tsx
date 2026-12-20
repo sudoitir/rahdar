@@ -92,6 +92,23 @@ describe('the clusters by system', () => {
     expect(screen.getByRole('button', { name: '1 more cause' })).toBeInTheDocument();
   });
 
+  it('never calls a cluster with a firing alert or a stalled subscription healthy', () => {
+    show([
+      row('a', 'alerting', { firingAlerts: 1 }),
+      row('s', 'stalling', { needsAttention: true, stalledSubscriptions: 1 }),
+      ...healthy(1),
+    ]);
+
+    const card = (name: string) => screen.getByRole('link', { name }).closest('li') as HTMLElement;
+    expect(within(card('alerting')).getByText('Warning')).toBeInTheDocument();
+    expect(within(card('stalling')).getByText('Warning')).toBeInTheDocument();
+    expect(within(card('alerting')).queryByText('Healthy')).toBeNull();
+    expect(within(card('stalling')).queryByText('Healthy')).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 3, name: /Apache ActiveMQ Artemis\s*3 clusters, 2 need attention/ }),
+    ).toBeInTheDocument();
+  });
+
   it('never gives a stale cluster a bare OK: the badge says it is stale and how long', () => {
     show([
       row('old', 'edge', {

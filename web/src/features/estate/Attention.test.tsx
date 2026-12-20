@@ -53,6 +53,8 @@ function overview(
     partialReasons: extra.partialReasons ?? [],
     totals: { clusters: extra.clusters ?? 24 },
     systems: [],
+    stalled: { items: [], truncated: 0 },
+    consumerHealthEnabled: true,
     attention: { items, truncated: extra.truncated ?? 0 },
   } as unknown as EstateOverview;
 }

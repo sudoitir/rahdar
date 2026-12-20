@@ -4,7 +4,7 @@ import { Button, Input, NativeSelect, SegmentedControl } from '@mantine/core';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { environmentNames as namesOf, type EstateOverview } from './api.ts';
-import type { AttentionRowData } from './attentionVerdict.ts';
+import { attentionRows, type AttentionRowData } from './attentionVerdict.ts';
 import { ClusterCard } from './ClusterCard.tsx';
 import { ClusterTable } from './ClusterTable.tsx';
 import {
@@ -12,8 +12,8 @@ import {
   cardIds,
   clustersOf,
   folds,
+  basisOf,
   groupBySystem,
-  stalledClusters,
   type Cluster,
   type SystemClusters,
 } from './clusterState.ts';
@@ -58,6 +58,7 @@ function SystemGroup({
   alertingEnabled,
   names,
   findings,
+  stalled,
 }: Readonly<{
   group: SystemClusters;
   cards: ReadonlySet<string>;
@@ -66,6 +67,7 @@ function SystemGroup({
   alertingEnabled: boolean;
   names: ReadonlyMap<string, string>;
   findings: ReadonlyMap<string, AttentionRowData>;
+  stalled: ReadonlyMap<string, readonly string[]>;
 }>) {
   const [shown, setShown] = useState(false);
   const total = group.attention.length + group.healthy.length;
@@ -93,6 +95,7 @@ function SystemGroup({
               now={now}
               alertingEnabled={alertingEnabled}
               finding={findings.get(c.id)}
+              stalled={stalled.get(c.id)}
             />
           ))}
         </ul>
@@ -100,7 +103,7 @@ function SystemGroup({
       {tiled.length > 0 ? (
         <ul className={classes.tiles}>
           {tiled.map((c) => (
-            <AttentionTile key={c.id} cluster={c} now={now} />
+            <AttentionTile key={c.id} cluster={c} now={now} finding={findings.get(c.id)} stalled={stalled.get(c.id)} />
           ))}
         </ul>
       ) : null}
@@ -131,10 +134,7 @@ function SystemGroup({
 export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOverview; now: number }>) {
   const { search, update } = useDashboardSearch();
   const names = useMemo(() => namesOf(overview), [overview]);
-  const basis = useMemo(
-    () => ({ stalled: stalledClusters(overview), consumerHealthEnabled: overview.consumerHealthEnabled }),
-    [overview],
-  );
+  const basis = useMemo(() => basisOf(overview), [overview]);
   const all = useMemo(() => clustersOf(overview), [overview]);
   const visible = useMemo(
     () => applyFilter(all, { system: search.system, env: search.env, health: search.health }, basis),
@@ -142,7 +142,7 @@ export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOvervi
   );
   const groups = useMemo(() => groupBySystem(visible, basis), [visible, basis]);
   const cards = useMemo(() => cardIds(groups), [groups]);
-  const findings = useMemo(() => findingsByCluster(overview.attention.items), [overview.attention.items]);
+  const findings = useMemo(() => findingsByCluster(attentionRows(overview, now)), [overview, now]);
   const healthyOnView = groups.reduce((n, g) => n + g.healthy.length, 0);
   const folded = folds(healthyOnView, search.healthy);
   const filtered = Boolean(search.system || search.env || search.health);
@@ -171,6 +171,7 @@ export function ClusterGrid({ overview, now }: Readonly<{ overview: EstateOvervi
             alertingEnabled={overview.alertingEnabled}
             names={names}
             findings={findings}
+            stalled={basis.stalled}
           />
         ))}
       </div>
