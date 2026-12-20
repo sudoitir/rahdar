@@ -100,12 +100,15 @@ export function MessageActions({
   subscriptionName,
   node,
   selected,
+  empty = false,
   onCleared,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
   node?: string;
   selected: ReadonlySet<string>;
+  /** The subscription holds no message, so no selector can match one: the selector actions wait, and say why. */
+  empty?: boolean;
   onCleared: () => void;
 }>) {
   const run = useMessageAction(clusterId, subscriptionName);
@@ -170,25 +173,39 @@ export function MessageActions({
         start={
           // Every item is unavailable on a system that offers none of these, and axe reports Mantine's focus
           // placeholder as a child a menu may not have; without it the first item takes the focus.
-          <Menu withInitialFocusPlaceholder={false} position="bottom-start">
-            <Menu.Target>
-              <Button size="xs" variant="default">
+          empty ? (
+            <PermissionGate
+              verdict={{
+                kind: 'blocked',
+                reason: 'This subscription holds no messages, so a selector has nothing to move, retry or delete.',
+              }}
+              what="acting by selector"
+            >
+              <Button size="xs" variant="default" disabled>
                 By selector…
               </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {ACTIONS.map((a) => (
-                <SelectorItem
-                  key={a}
-                  clusterId={clusterId}
-                  action={a}
-                  kindId={kindId}
-                  subscriptionId={subscriptionId}
-                  onSelect={() => setBulk(a)}
-                />
-              ))}
-            </Menu.Dropdown>
-          </Menu>
+            </PermissionGate>
+          ) : (
+            <Menu withInitialFocusPlaceholder={false} position="bottom-start">
+              <Menu.Target>
+                <Button size="xs" variant="default">
+                  By selector…
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {ACTIONS.map((a) => (
+                  <SelectorItem
+                    key={a}
+                    clusterId={clusterId}
+                    action={a}
+                    kindId={kindId}
+                    subscriptionId={subscriptionId}
+                    onSelect={() => setBulk(a)}
+                  />
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          )
         }
         end={
           selected.size > 0 ? (

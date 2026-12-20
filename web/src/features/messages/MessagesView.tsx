@@ -176,7 +176,7 @@ function MessagesEmpty({
     <EmptyState
       kind="empty"
       title="This subscription has no messages"
-      description="Messages wait in a subscription until a consumer takes them. Produce to the subscription, or use Send above to add one. Messages here are read over Jolokia as text — faithful binary bodies need the Core client."
+      description="Messages wait in a subscription until a consumer takes them, and leave it when one does. Use Send above to add one."
     />
   );
 }
@@ -980,6 +980,7 @@ export function MessagesView() {
         subscriptionName={subscriptionName}
         node={search.node}
         selected={selected}
+        empty={total === 0}
         onCleared={() => setSelected(new Set())}
       />
 
