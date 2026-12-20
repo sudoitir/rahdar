@@ -29,7 +29,7 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
 
   // The Overview and Topology open with a health summary that says the same with the same action, so the notice would
   // say it twice there; every other view of the cluster keeps it.
-  const pathname = useLocation({ select: (location) => location.pathname }).replace(/\/+$/, '');
+  const pathname = withoutTrailingSlash(useLocation({ select: (location) => location.pathname }));
   const showsHealth = pathname === `/clusters/${clusterId}` || pathname === `/clusters/${clusterId}/topology`;
 
   const critical = !showsHealth && data.health.splitBrain === 'CRITICAL';
@@ -70,4 +70,11 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
       ) : null}
     </>
   );
+}
+
+/** The path without its trailing slashes, without a regex that backtracks on a long run of them. */
+function withoutTrailingSlash(path: string): string {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end--;
+  return path.slice(0, end);
 }

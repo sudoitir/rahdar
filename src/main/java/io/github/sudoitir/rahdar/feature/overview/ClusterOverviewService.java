@@ -291,9 +291,15 @@ public class ClusterOverviewService {
 
     private void logOnce(UUID clusterId, String name, Throwable cause) {
         Instant now = Instant.now();
-        Instant last = logged.merge(
-                clusterId + ":" + name, now, (old, _) -> old.plus(LOG_EVERY).isBefore(now) ? now : old);
-        if (last == now) {
+        boolean[] due = {false};
+        logged.compute(clusterId + ":" + name, (_, old) -> {
+            if (old != null && !old.plus(LOG_EVERY).isBefore(now)) {
+                return old;
+            }
+            due[0] = true;
+            return now;
+        });
+        if (due[0]) {
             log.warn("The overview's {} of cluster {} could not be read: {}", name, clusterId, String.valueOf(cause));
         }
     }
