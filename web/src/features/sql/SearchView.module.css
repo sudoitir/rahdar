@@ -6,6 +6,11 @@
   min-block-size: 0;
 }
 
+/* Only the results zone gives way; a wrapped scope bar or action line keeps its rows instead of sliding under it. */
+.body > :not(.results) {
+  flex-shrink: 0;
+}
+
 /* The editor holds its height while composing and is hidden, not removed, once a result has folded it. */
 .editor {
   display: flex;
