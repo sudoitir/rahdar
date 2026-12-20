@@ -3,12 +3,14 @@ import { Button, Group, Text } from '@mantine/core';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { OutcomeSummary, type OutcomeRow } from '../../ui/NodeOutcomeSummary.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { SearchClusterEvent, SearchClusterRef, SearchRow, SearchTailEvent } from './api.ts';
 import { stateWords } from './ClusterStrip.tsx';
 import { noticeLine } from './notices.ts';
 import { SYSTEM_WORD } from './scopeLabels.ts';
+import classes from './OutcomeTab.module.css';
 
 const number = new Intl.NumberFormat('en-US');
 
@@ -30,7 +32,7 @@ export function fixOf(c: SearchClusterEvent, name: string): string | null {
     case 'UNREADABLE':
       return 'Use a stream, or turn on capture';
     case 'UNMATCHED':
-      return 'Check the name in FROM';
+      return 'Check the name in FROM; each system reads wildcards its own way (see Examples)';
     case 'BUDGET':
       return 'Narrow the time window';
     case 'BUSY':
@@ -43,8 +45,10 @@ export function fixOf(c: SearchClusterEvent, name: string): string | null {
 }
 
 function toneOf(c: SearchClusterEvent): 'neutral' | 'warning' | 'danger' {
-  if (c.state === 'FAILED') return 'danger';
+  if (c.state === 'FAILED' || c.cause?.code === 'UNREACHABLE') return 'danger';
+  if (c.state === 'NOT_SEARCHED' && c.reason === 'UNMATCHED') return 'neutral';
   if (c.state === 'PARTIAL' || c.state === 'NOT_SEARCHED') return 'warning';
+  if (c.notices.some((n) => n.code === 'BROWSE_WINDOW')) return 'warning';
   return 'neutral';
 }
 
@@ -122,7 +126,14 @@ export function OutcomeTab({
         id: 'state',
         header: 'State',
         accessor: (r) => (r.event ? stateWords(r.event) : ''),
-        cell: (r) => (r.event ? <StatusBadge tone={toneOf(r.event)}>{stateWords(r.event)}</StatusBadge> : null),
+        cell: (r) =>
+          r.event ? (
+            <StatusBadge tone={toneOf(r.event)}>
+              {r.event.state === 'COMPLETE' && toneOf(r.event) === 'warning'
+                ? 'Complete, window limited'
+                : stateWords(r.event)}
+            </StatusBadge>
+          ) : null,
         kind: 'status',
         badge: true,
         priority: 'essential',
@@ -150,6 +161,7 @@ export function OutcomeTab({
         accessor: (r) => r.gap ?? r.event?.cause?.message ?? r.event?.notices.map(noticeLine).join(' ') ?? '',
         kind: 'text',
         priority: 'high',
+        wrap: true,
       },
       {
         id: 'nodes',
@@ -159,16 +171,16 @@ export function OutcomeTab({
           if (!r.event) return null;
           const open = openId === r.key;
           return (
-            <Button
-              size="compact-xs"
-              variant="subtle"
+            <button
+              type="button"
+              className={`${linkClasses.link} ${classes.toggle}`}
               aria-expanded={open}
               aria-controls={panelId}
               aria-label={`Nodes of ${r.name}`}
               onClick={() => setOpenId(open ? null : r.key)}
             >
-              {open ? 'Hide' : 'Nodes'}
-            </Button>
+              {open ? 'Hide nodes' : 'Nodes'}
+            </button>
           );
         },
         kind: 'text',
@@ -183,7 +195,7 @@ export function OutcomeTab({
           const fix = fixOf(r.event, r.name);
           if (r.event.state !== 'FAILED' || !r.event.retryable) return fix;
           return (
-            <Group gap="xs" wrap="nowrap">
+            <Group gap="xs" wrap="wrap">
               {fix ? <span>{fix}</span> : null}
               <Button size="compact-xs" variant="default" onClick={() => onRetry(r.key)} aria-label={`Retry ${r.name}`}>
                 Retry
@@ -193,6 +205,7 @@ export function OutcomeTab({
         },
         kind: 'text',
         priority: 'essential',
+        wrap: true,
       },
     ],
     [onRetry, found, openId, panelId],
