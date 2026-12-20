@@ -463,6 +463,25 @@ class EstateQueryCoordinatorTest {
     }
 
     @Test
+    void aCountReadsUpToTheScanCapNotTheRowCap() {
+        ScopedCluster a = cluster("a");
+        when(broker.execute(eq(a.id()), any(), any(), any(), anyInt(), any())).thenReturn(answered(0));
+
+        coordinator(4, Duration.ofSeconds(5))
+                .run(new Request(planOf("SELECT COUNT(*) FROM q", a), "u", null), new Recorder(), new Token());
+
+        ArgumentCaptor<QueryBudget> budget = ArgumentCaptor.forClass(QueryBudget.class);
+        verify(broker).execute(eq(a.id()), any(), any(), any(), anyInt(), budget.capture());
+        long taken = 0;
+        while (taken < 10_000 && budget.getValue().takeRow()) {
+            taken++;
+        }
+        assertThat(taken)
+                .as("more matches than the 2000 row cap can be counted")
+                .isEqualTo(10_000);
+    }
+
+    @Test
     void aSearchThatEndedItselfHasNoNextRows() {
         ScopedCluster a = cluster("a");
         when(broker.execute(eq(a.id()), any(), any(), any(), anyInt(), any())).thenReturn(answered(0));

@@ -184,7 +184,9 @@ public class EstateQueryCoordinator {
     public Done run(Request request, Events events, Token token) {
         EstatePlan plan = request.plan();
         long skip = plan.ast().statement() == QueryAst.Statement.COUNT ? 0 : Math.max(0, request.skip());
-        QueryBudget budget = QueryBudget.of(properties, effectiveRows(plan), skip, userLimit(plan));
+        QueryBudget budget = plan.ast().statement() == QueryAst.Statement.COUNT
+                ? QueryBudget.forCount(properties)
+                : QueryBudget.of(properties, effectiveRows(plan), skip, userLimit(plan));
         HeavyRequests.Endpoint endpoint = new HeavyRequests.Endpoint(
                 "SQL queries", properties.maxConcurrentQueries(), properties.timeout(), properties.maxRows());
         try (HeavyRequests.Run ignored = heavy.open(endpoint, request.owner())) {

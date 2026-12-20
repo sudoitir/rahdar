@@ -42,6 +42,18 @@ public final class QueryBudget {
     }
 
     /**
+     * A budget for a {@code COUNT}: it returns no rows, so the row cap does not bound it and the scan cap does. Taking
+     * a row per match against {@code maxRows} would stop a live-broker count at the row cap, long before the scan cap.
+     */
+    public static QueryBudget forCount(SqlProperties properties) {
+        return new QueryBudget(
+                properties.maxTargets(),
+                properties.scanCap(),
+                (int) Math.min(properties.scanCap(), Integer.MAX_VALUE),
+                properties.timeout());
+    }
+
+    /**
      * The same budget for a continuation: the scan cap, the targets and the clock are the search's own, and the row
      * cap grows by the rows the earlier run delivered, which are read again and not sent. A limit the operator wrote
      * still bounds the total.
