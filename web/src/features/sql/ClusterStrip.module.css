@@ -66,8 +66,13 @@
   block-size: var(--as-border-w-strong);
   background: var(--as-accent);
   transform: scaleX(var(--progress, 0));
-  transform-origin: inline-start;
+  transform-origin: 0 50%;
   transition: transform var(--as-duration-base) var(--as-ease-out);
+}
+
+/* transform-origin has no logical keywords: the bar grows from the end edge in a right-to-left page. */
+.progress:dir(rtl) {
+  transform-origin: 100% 50%;
 }
 
 /* The target is 24px however small the icon is (WCAG 2.5.8); Mantine draws size sm at 22px. */
