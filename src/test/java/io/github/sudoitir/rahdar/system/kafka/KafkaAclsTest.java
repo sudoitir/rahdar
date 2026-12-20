@@ -15,6 +15,7 @@ import io.github.sudoitir.openbroker.ErrorInfo;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Status;
+import io.github.sudoitir.openbroker.kafka.admin.KafkaErrors;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
@@ -32,6 +33,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import org.apache.kafka.common.errors.ClusterAuthorizationException;
 import org.junit.jupiter.api.Test;
 
 /** An ACL preview reads the ACLs that decide the access it shows, however many pages that takes, and no more. */
@@ -110,6 +112,26 @@ class KafkaAclsTest {
                     assertThat(e.type()).isEqualTo(KafkaProblems.KAFKA_ACL_REFUSED);
                     assertThat(e.getMessage()).contains("Describe").contains("Cluster resource");
                 });
+    }
+
+    @Test
+    void theDriversOwnRefusalOfDescribeAclsGetsTheAclRefusedProblem() {
+        Resources resources = mock(Resources.class);
+        ClusterConnection connection = mock(ClusterConnection.class);
+        BrokerGateway gateway = mock(BrokerGateway.class);
+        when(gateway.cluster(CLUSTER)).thenReturn(connection);
+        when(connection.resources()).thenReturn(resources);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenThrow(KafkaErrors.of(
+                        new ClusterAuthorizationException("Request is not authorized."),
+                        null,
+                        KafkaErrors.Call.DESCRIBE_ACLS));
+        KafkaAcls acls = new KafkaAcls(gateway, mock(ClusterAccessGuard.class));
+
+        assertThatThrownBy(() -> acls.list(CLUSTER, null, null, null, null))
+                .isInstanceOfSatisfying(
+                        KafkaProblemException.class,
+                        e -> assertThat(e.type()).isEqualTo(KafkaProblems.KAFKA_ACL_REFUSED));
     }
 
     private static Resource rule(String principal, String operation, String permission, String pattern, String name) {
