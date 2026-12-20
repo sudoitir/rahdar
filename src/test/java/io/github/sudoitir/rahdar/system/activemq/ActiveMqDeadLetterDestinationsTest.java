@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.activemq.ActiveMqKinds;
 import io.github.sudoitir.openbroker.model.Resource;
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourcePath;
@@ -92,5 +93,10 @@ class ActiveMqDeadLetterDestinationsTest {
                         Status.UNAVAILABLE, ErrorInfo.of(ErrorReasons.UNREACHABLE), Dispatch.NOT_SENT, null, "down"));
 
         assertThat(destinations.defaults(CLUSTER, NODE)).isEmpty();
+    }
+
+    @Test
+    void theNamesAreQueuesWithNoDestinationAboveThem() {
+        assertThat(destinations.resourceClass()).isEqualTo(ResourceClass.SUBSCRIPTION);
     }
 }
