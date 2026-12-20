@@ -113,7 +113,7 @@ tail یک poll است و هیچ‌وقت مصرف نمی‌کند. وقتی دا
 
 ## تصمیم‌ها {#decisions}
 
-- [ADR-0273](/reference/adr/0273-message-search-spans-the-estate): یک جست‌وجو روی estate (English)
+- [ADR-0274](/reference/adr/0274-message-search-spans-the-estate): یک جست‌وجو روی estate (English)
 - [ADR-0058](/reference/adr/0058-sql-console-query-model): گویش، اعتبارسنجی AST و تقسیم predicate (English)
 - [ADR-0059](/reference/adr/0059-message-index-is-opt-in-and-disposable): ایندکس (English)
 - [ADR-0062](/reference/adr/0062-message-capture-is-a-divert-into-a-ring-bounded-queue): capture (English)

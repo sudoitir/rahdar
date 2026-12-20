@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Captures an ActiveMQ Classic queue through the broker's own mirror (ADR-0273).
+ * Captures an ActiveMQ Classic queue through the broker's own mirror (ADR-0274).
  *
  * <p>A broker with {@code useMirroredQueues} publishes every message sent to a queue to the topic
  * {@code VirtualTopic.Mirror.<queue>}, and its virtual topic delivers a topic message to every queue named

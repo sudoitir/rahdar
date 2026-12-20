@@ -9,7 +9,7 @@ import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { formatSearchFragment } from './searchFragment.ts';
 import { IndexSection } from './sections.tsx';
 
-/** Message search across the estate (ADR-0273). It has no search parameters: the fragment holds the query. */
+/** Message search across the estate (ADR-0274). It has no search parameters: the fragment holds the query. */
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',

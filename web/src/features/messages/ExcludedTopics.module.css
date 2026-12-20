@@ -1,0 +1,19 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* The disclosure is a button the size of its words, on the start edge under the grid, not a bar across the page. */
+.toggle {
+  align-self: flex-start;
+}
+
+/* The disclosure's chevron turns to point at what it opened: one icon, rotated, in the fast duration. */
+.chevron {
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.root button[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}

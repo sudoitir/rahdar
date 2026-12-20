@@ -130,6 +130,7 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters", clusterId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.settingsAvailable").value(true))
+                .andExpect(jsonPath("$.naming").doesNotExist())
                 .andExpect(
                         jsonPath("$.destinations[?(@.name == 'DLQ')].purpose").value(Matchers.hasItem("dead-letter")))
                 .andExpect(jsonPath("$..subscriptions[?(@.name == 'DLQ')].totalDepth")
@@ -160,9 +161,6 @@ class DeadLetterControllerTest extends PostgresIntegrationTest {
     @Test
     void theMappingsOfAClusterStartEmpty() throws Exception {
         mvc.perform(get("/api/v1/clusters/{c}/dead-letters/mappings", clusterId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(0));
-        mvc.perform(get("/api/v1/clusters/{c}/dead-letters/mappings/suggestions", clusterId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
     }

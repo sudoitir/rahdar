@@ -30,6 +30,12 @@ class StoreCoverageTest extends PostgresIntegrationTest {
     private static final Map<String, String> BOUNDED_BY_DESIGN = Map.ofEntries(
             Map.entry("app_user", "configuration: one row per user"),
             Map.entry(
+                    "dead_letter_rule", "configuration: at most 50 custom rules and one row per built-in per cluster"),
+            Map.entry("dead_letter_exclusion", "configuration: one row per topic an operator excluded"),
+            Map.entry(
+                    "dead_letter_probe",
+                    "cache: one row per rule-matched topic, pruned to the topics still matched on every probe pass"),
+            Map.entry(
                     "cluster_feature_ledger",
                     "current state: one row per cluster, rewritten in place by its owner's assessment and removed with its cluster"),
             Map.entry(

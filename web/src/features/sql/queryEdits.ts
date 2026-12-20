@@ -1,5 +1,5 @@
 /**
- * How the click paths of Message search change the query text (ADR-0273, design 2.9). Pure: every function takes the
+ * How the click paths of Message search change the query text (ADR-0274, design 2.9). Pure: every function takes the
  * text and the clause ranges the server's plan reported, and returns edits to apply. The web never parses SQL, so a
  * range always comes from `PlanView.clauses`, `scope.clause` or `time.clause`; the only reading done here is a
  * scan of one WHERE clause for a top-level `OR`, which decides whether to wrap it before appending.

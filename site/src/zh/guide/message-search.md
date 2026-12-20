@@ -113,7 +113,7 @@ tail 是一次 poll，绝不消费。范围是一个集群，或所有队列都�
 
 ## 决策 {#decisions}
 
-- [ADR-0273](/reference/adr/0273-message-search-spans-the-estate)：跨 estate 的一次搜索（英文）
+- [ADR-0274](/reference/adr/0274-message-search-spans-the-estate)：跨 estate 的一次搜索（英文）
 - [ADR-0058](/reference/adr/0058-sql-console-query-model)：方言、AST 校验、谓词拆分（英文）
 - [ADR-0059](/reference/adr/0059-message-index-is-opt-in-and-disposable)：索引（英文）
 - [ADR-0062](/reference/adr/0062-message-capture-is-a-divert-into-a-ring-bounded-queue)：capture（英文）

@@ -4002,6 +4002,215 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/dead-letters/rules/{ruleId}" : {
+      "put" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "switchRule",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "ruleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeadLetterRuleSwitch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeadLetterRule"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "removeRule",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "ruleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/dead-letters/mappings" : {
       "get" : {
         "tags" : [ "dead-letter-controller" ],
@@ -4130,6 +4339,293 @@
                 }
               }
             }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/dead-letters/exclusions" : {
+      "get" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "exclusions",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewDeadLetterExclusion"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "exclude",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeadLetterExclusionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeadLetterExclusion"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "include",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "topic",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           },
           "4XX" : {
             "description" : "Client error",
@@ -18898,6 +19394,198 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/dead-letters/rules" : {
+      "get" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "rules_1",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewDeadLetterRule"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "dead-letter-controller" ],
+        "operationId" : "addRule",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeadLetterRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeadLetterRule"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}/stop" : {
       "post" : {
         "tags" : [ "bulk-controller" ],
@@ -20203,7 +20891,7 @@
     "/api/v1/clusters/{clusterId}/alerts/rules" : {
       "get" : {
         "tags" : [ "alerts-controller" ],
-        "operationId" : "rules_1",
+        "operationId" : "rules_2",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33965,10 +34653,10 @@
         }
       }
     },
-    "/api/v1/clusters/{clusterId}/dead-letters/mappings/suggestions" : {
+    "/api/v1/clusters/{clusterId}/dead-letters/rules/preview" : {
       "get" : {
         "tags" : [ "dead-letter-controller" ],
-        "operationId" : "suggestions",
+        "operationId" : "preview_7",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33977,6 +34665,13 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "name" : "pattern",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -33984,7 +34679,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PagedViewDeadLetterSuggestion"
+                  "$ref" : "#/components/schemas/DeadLetterRulePreview"
                 }
               }
             }
@@ -41179,6 +41874,53 @@
           }
         }
       },
+      "DeadLetterRuleSwitch" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
+      "DeadLetterRule" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "builtin:<key> for a built-in rule, the row's id for a custom one."
+          },
+          "pattern" : {
+            "type" : "string",
+            "description" : "Such as {origin}.dlq."
+          },
+          "builtin" : {
+            "type" : "boolean"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "convention" : {
+            "type" : [ "string", "null" ],
+            "description" : "A built-in's convention: Common, Spring Kafka or Spring Cloud Stream."
+          },
+          "matches" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Topics the caller may read that this rule matches now, first match first; null when the topic names were never listed."
+          },
+          "createdBy" : {
+            "type" : [ "string", "null" ],
+            "description" : "A custom rule's author."
+          },
+          "createdAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When a custom rule was added."
+          }
+        },
+        "required" : [ "builtin", "enabled", "id", "pattern" ]
+      },
       "DeadLetterMappingRequest" : {
         "type" : "object",
         "properties" : {
@@ -41188,14 +41930,14 @@
           },
           "origins" : {
             "type" : "array",
+            "description" : "Optional: without origins a re-drive resolves records from their headers only.",
             "items" : {
               "type" : "string",
               "minLength" : 1
-            },
-            "minItems" : 1
+            }
           }
         },
-        "required" : [ "deadLetter", "origins" ]
+        "required" : [ "deadLetter" ]
       },
       "DeadLetterMapping" : {
         "type" : "object",
@@ -41243,6 +41985,36 @@
           }
         },
         "required" : [ "offset", "partition" ]
+      },
+      "DeadLetterExclusionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "topic" ]
+      },
+      "DeadLetterExclusion" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string",
+            "description" : "The topic's canonical id."
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "name", "topic" ]
       },
       "ConfigAddressSettingView" : {
         "type" : "object",
@@ -44977,7 +45749,7 @@
           },
           "resolution" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "HEADER", "MAPPING", null ]
+            "enum" : [ "HEADER", "MAPPING", "NAME", null ]
           }
         },
         "required" : [ "count", "topic" ]
@@ -47907,6 +48679,16 @@
             "type" : "string"
           }
         }
+      },
+      "DeadLetterRuleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pattern" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "pattern" ]
       },
       "BulkRunView" : {
         "type" : "object",
@@ -57681,11 +58463,12 @@
           },
           "source" : {
             "type" : "string",
-            "description" : "broker when the brokers declare it, operator when mapped."
+            "description" : "broker when the brokers declare it, operator when mapped, convention when a naming rule matches its name.",
+            "enum" : [ "broker", "operator", "convention" ]
           },
           "origins" : {
             "type" : "array",
-            "description" : "The canonical ids of the topics it collects for.",
+            "description" : "The canonical ids of the topics it collects for: an operator's mapping, or for a naming rule's row the origin topics seen in record headers. Empty for a broker's.",
             "items" : {
               "type" : "string"
             }
@@ -57706,9 +58489,46 @@
             "type" : [ "string", "null" ],
             "format" : "uuid",
             "description" : "The operator's mapping, when there is one."
+          },
+          "evidence" : {
+            "type" : [ "string", "null" ],
+            "description" : "A naming rule's row only: headers once a sampled record named an origin, name until then.",
+            "enum" : [ "name", "headers", null ]
+          },
+          "rule" : {
+            "type" : [ "string", "null" ],
+            "description" : "A naming rule's row only: the pattern that matched, such as {origin}.dlq."
+          },
+          "nameOrigin" : {
+            "type" : [ "string", "null" ],
+            "description" : "A naming rule's row only: the canonical id of the topic the rule reads from the name, when that topic exists; null when unknown."
           }
         },
         "required" : [ "id", "kind", "kindLabel", "name", "origins", "purpose", "redrivenThrough", "source", "subscriptions" ]
+      },
+      "DeadLetterNaming" : {
+        "type" : "object",
+        "properties" : {
+          "topicNamesListed" : {
+            "type" : "boolean",
+            "description" : "False when discovery has never listed the cluster's topics."
+          },
+          "topicNamesFailure" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why the last listing of the topic names failed."
+          },
+          "enabledRules" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Built-in rules switched on plus custom rules switched on."
+          },
+          "excluded" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Topics an operator excluded."
+          }
+        },
+        "required" : [ "enabledRules", "excluded", "topicNamesListed" ]
       },
       "DeadLetterSubscription" : {
         "type" : "object",
@@ -57762,9 +58582,85 @@
           },
           "settingsAvailable" : {
             "type" : "boolean"
+          },
+          "naming" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DeadLetterNaming"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Null on a system without dead-letter topics."
           }
         },
         "required" : [ "destinations", "settingsAvailable" ]
+      },
+      "PagedViewDeadLetterRule" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterRule"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "DeadLetterRuleMatch" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string",
+            "description" : "The topic's canonical id."
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : [ "string", "null" ],
+            "description" : "The canonical id of the {origin} topic when it exists."
+          },
+          "listedAs" : {
+            "type" : [ "string", "null" ],
+            "description" : "How the topic is shown today; null when it is not listed.",
+            "enum" : [ "broker", "operator", "convention", "excluded", null ]
+          }
+        },
+        "required" : [ "name", "topic" ]
+      },
+      "DeadLetterRulePreview" : {
+        "type" : "object",
+        "properties" : {
+          "matches" : {
+            "type" : "array",
+            "description" : "At most 20, by topic name.",
+            "items" : {
+              "$ref" : "#/components/schemas/DeadLetterRuleMatch"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Every match the caller may read."
+          }
+        },
+        "required" : [ "matches", "total" ]
       },
       "PagedViewDeadLetterMapping" : {
         "type" : "object",
@@ -57794,32 +58690,13 @@
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
-      "DeadLetterSuggestion" : {
-        "type" : "object",
-        "properties" : {
-          "deadLetter" : {
-            "type" : "string"
-          },
-          "origins" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "pattern" : {
-            "type" : "string",
-            "description" : "The name pattern that made the suggestion."
-          }
-        },
-        "required" : [ "deadLetter", "origins", "pattern" ]
-      },
-      "PagedViewDeadLetterSuggestion" : {
+      "PagedViewDeadLetterExclusion" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/DeadLetterSuggestion"
+              "$ref" : "#/components/schemas/DeadLetterExclusion"
             }
           },
           "page" : {

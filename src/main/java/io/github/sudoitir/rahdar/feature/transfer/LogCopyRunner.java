@@ -97,17 +97,19 @@ class LogCopyRunner {
     }
 
     /**
-     * The topic a record goes to on a re-drive: the one its headers name, else the mapping's single origin; null when
-     * neither says, which leaves the record unsent. The topic is given in canonical form, of the source's kind.
+     * The topic a record goes to on a re-drive: the one its headers name, else the mapping's single origin, else the one
+     * the dead-letter topic's name gives (only reached when the operator acknowledged it at the preview); null when none
+     * says, which leaves the record unsent. The topic is given in canonical form, of the source's kind.
      */
-    static String targetOf(DeadLetterOrigins origins, Message record, String mappingOrigin, ResourceId like) {
+    static String targetOf(
+            DeadLetterOrigins origins, Message record, String mappingOrigin, String nameOrigin, ResourceId like) {
         if (origins != null) {
             var named = origins.originTopic(headers(record));
             if (named.isPresent()) {
                 return LogTransferService.topicOf(like, named.get()).format();
             }
         }
-        return mappingOrigin;
+        return mappingOrigin != null ? mappingOrigin : nameOrigin;
     }
 
     /** Whether the record's own headers name its origin. */
@@ -254,7 +256,7 @@ class LogCopyRunner {
                 continue;
             }
             String topic = plan.purpose() == LogPurpose.REDRIVE
-                    ? targetOf(origins, record, plan.mappingOrigin(), source)
+                    ? targetOf(origins, record, plan.mappingOrigin(), plan.nameOrigin(), source)
                     : plan.targetTopic();
             if (topic == null) {
                 unresolved++;

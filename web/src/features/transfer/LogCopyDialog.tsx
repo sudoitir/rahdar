@@ -22,6 +22,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import {
   useLogTransferExecute,
   useLogTransferPreview,
@@ -30,7 +31,7 @@ import {
   type LogSelection,
   type LogTransferRunView,
 } from './api.ts';
-import { bytes, plural, PURPOSE } from './words.ts';
+import { bytes, plural, PURPOSE, RESOLUTION_BASIS, type Resolution } from './words.ts';
 
 /** A selection by id takes at most this many records; a range has no such limit. */
 const MAX_RECORD_IDS = 1000;
@@ -46,17 +47,17 @@ const GROUPS: { kind: Finding['kind']; title: string }[] = [
   { kind: 'UNKNOWN', title: 'Could not be checked, so not counted as passing' },
 ];
 
-/** What the copy reads, as a phrase that completes "From …". */
+/** What the copy reads, as a sentence without its full stop. A re-drive reads its own topic, which the title names. */
 function selectionWords(selection: LogSelection, topicName: string, purpose: LogPurpose): string {
-  if (selection.ids) return `the ${plural(selection.ids.length, 'selected record')} of ${topicName}`;
+  if (selection.ids) return `From the ${plural(selection.ids.length, 'selected record')} of ${topicName}`;
   const range = selection.range;
   const where = range?.partition == null ? '' : ` on partition ${range.partition}`;
   const from = range?.fromOffset == null ? '' : ` from offset ${range.fromOffset.toLocaleString()}`;
   const until = range?.untilOffset == null ? '' : ` up to offset ${range.untilOffset.toLocaleString()}`;
   const times = range?.fromTime || range?.untilTime ? ' within the chosen time range' : '';
   const filter = selection.filter ? ` matching ${selection.filter}` : '';
-  const what = purpose === 'REDRIVE' ? 'the records not yet re-driven' : 'every record';
-  return `${what} of ${topicName}${where}${from}${until}${times}${filter}`;
+  const what = purpose === 'REDRIVE' ? 'Only records not yet re-driven' : `From every record of ${topicName}`;
+  return `${what}${where}${from}${until}${times}${filter}`;
 }
 
 /** What the run would do, as one sentence an operator can check before arming it. */
@@ -65,10 +66,12 @@ function blastRadius(run: LogTransferRunView, clusterName: (id: string) => strin
     run.estimate == null
       ? 'the selected records (how many is not known until the run counts them)'
       : `${plural(run.estimate, 'record')} (${bytes(run.estimateBytes)})`;
-  const to = run.target.topic
-    ? `${nameOf(run.target.topic)} on ${clusterName(run.target.clusterId)}`
-    : `the topics they came from on ${clusterName(run.target.clusterId)}`;
-  return `${PURPOSE[run.purpose]} ${what} from ${nameOf(run.source.topic ?? '')} on ${clusterName(run.source.clusterId)} to ${to}. The source topic is unchanged: nothing is removed.`;
+  const source = nameOf(run.source.topic ?? '');
+  const unchanged = `${source} is unchanged; nothing is removed.`;
+  if (!run.target.topic) {
+    return `${PURPOSE[run.purpose]} ${what} from ${source} back to the topics they came from, on ${clusterName(run.target.clusterId)}. ${unchanged}`;
+  }
+  return `${PURPOSE[run.purpose]} ${what} from ${source} on ${clusterName(run.source.clusterId)} to ${nameOf(run.target.topic)} on ${clusterName(run.target.clusterId)}. ${unchanged}`;
 }
 
 /** The action the confirm control names: the verb and how many records it covers. */
@@ -136,8 +139,8 @@ function DestinationForm({
       <Stack gap="sm">
         {purpose === 'REDRIVE' ? (
           <Text size="sm">
-            Each record goes back to the topic it came from, on this cluster. Rahdar reads that from the record's origin
-            header, or from the mapping you made, and never guesses it.
+            Each record goes back to the topic it came from, on this cluster: the one its origin header names, else the
+            single origin you mapped, else, once you acknowledge it, the one the topic's name gives.
           </Text>
         ) : (
           <>
@@ -171,14 +174,16 @@ function DestinationForm({
               onChange={(value) => form.setFieldValue('targetTopic', value ?? '')}
               required
             />
-            <Switch
-              label="Keep partitions when both topics have the same number"
-              description="Otherwise each record goes to the partition its key chooses. Records without a key are spread."
-              checked={form.values.keepPartitions}
-              onChange={(e) => form.setFieldValue('keepPartitions', e.currentTarget.checked)}
-            />
           </>
         )}
+        {/* A re-drive writes to the origin topics, which may have another partition count than the dead-letter topic:
+            the operator needs this switch there too, or such a re-drive is refused with no way to say otherwise. */}
+        <Switch
+          label="Keep partitions when both topics have the same number"
+          description="Otherwise each record goes to the partition its key chooses. Records without a key are spread."
+          checked={form.values.keepPartitions}
+          onChange={(e) => form.setFieldValue('keepPartitions', e.currentTarget.checked)}
+        />
         {blockedReason ? <Text size="sm">{blockedReason}</Text> : null}
         <Group>
           <Button type="submit" size="xs" loading={previewing}>
@@ -236,11 +241,24 @@ function PreviewPanel({
       <DescriptionList
         label="What this copy does"
         items={[
-          ...run.targets.map((t) => ({
-            term: `To ${nameOf(t.topic)}`,
-            value: plural(t.count, 'record'),
-            hint: t.resolution === 'HEADER' ? "From the record's origin header" : "From the operator's mapping",
-          })),
+          ...run.targets.map((t) => {
+            const basis: Resolution = t.resolution ?? 'MAPPING';
+            const guessed = basis === 'NAME';
+            return {
+              // One topic can take records on two bases, so the basis is part of the term, which tells the rows apart.
+              term:
+                purpose === 'REDRIVE' ? `To ${nameOf(t.topic)} · ${RESOLUTION_BASIS[basis]}` : `To ${nameOf(t.topic)}`,
+              value: guessed ? (
+                <Group gap="xs" component="span">
+                  {plural(t.count, 'record')}
+                  <StatusBadge tone="warning">Guessed from the name</StatusBadge>
+                </Group>
+              ) : (
+                plural(t.count, 'record')
+              ),
+              hint: guessed ? 'Sent only once you acknowledge the warning below' : undefined,
+            };
+          }),
           ...(run.unresolved > 0
             ? [
                 {
@@ -326,7 +344,7 @@ function PreviewPanel({
       )}
 
       <Group>
-        <Button size="xs" variant="subtle" onClick={onChangeDestination}>
+        <Button size="xs" variant="default" onClick={onChangeDestination}>
           {purpose === 'REDRIVE' ? 'Back' : 'Change the destination'}
         </Button>
       </Group>
@@ -452,7 +470,7 @@ export function LogCopyDialog({
   return (
     <Modal opened={opened} onClose={close} title={title} size="xl">
       <Stack gap="md">
-        <Text size="sm">From {selectionWords(selection, topicName, purpose)}.</Text>
+        <Text size="sm">{selectionWords(selection, topicName, purpose)}.</Text>
 
         {data ? null : (
           <DestinationForm
@@ -467,38 +485,41 @@ export function LogCopyDialog({
           />
         )}
 
-        <div aria-live="polite">
-          {preview.isPending ? (
-            <LoadingState label="Reading the topic and checking the target" blockSize="6rem" />
-          ) : null}
-          {preview.isError ? (
-            <ErrorState
-              error={preview.error}
-              next={
-                purpose === 'REDRIVE'
-                  ? 'Nothing was re-driven. Preview again.'
-                  : 'Nothing was copied. Change the destination, or preview again.'
-              }
+        {/* The live region and the panel share one slot of the stack: an empty region would otherwise open a gap. */}
+        <div>
+          <div aria-live="polite">
+            {preview.isPending ? (
+              <LoadingState label="Reading the topic and checking the target" blockSize="6rem" />
+            ) : null}
+            {preview.isError ? (
+              <ErrorState
+                error={preview.error}
+                next={
+                  purpose === 'REDRIVE'
+                    ? 'Nothing was re-driven. Preview again.'
+                    : 'Nothing was copied. Change the destination, or preview again.'
+                }
+              />
+            ) : null}
+          </div>
+
+          {data ? (
+            <PreviewPanel
+              run={data}
+              acked={acked}
+              onAck={(code, on) => setAcked((prev) => withAck(prev, code, on))}
+              execute={execute}
+              clusterName={clusterName}
+              onStart={start}
+              onPreviewAgain={() => takePreview()}
+              purpose={purpose}
+              onChangeDestination={() => {
+                preview.reset();
+                execute.reset();
+              }}
             />
           ) : null}
         </div>
-
-        {data ? (
-          <PreviewPanel
-            run={data}
-            acked={acked}
-            onAck={(code, on) => setAcked((prev) => withAck(prev, code, on))}
-            execute={execute}
-            clusterName={clusterName}
-            onStart={start}
-            onPreviewAgain={() => takePreview()}
-            purpose={purpose}
-            onChangeDestination={() => {
-              preview.reset();
-              execute.reset();
-            }}
-          />
-        ) : null}
       </Stack>
     </Modal>
   );

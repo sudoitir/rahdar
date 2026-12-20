@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * What the address fragment of Message search holds (ADR-0273): the query text and whether to tail. The fragment is
+ * What the address fragment of Message search holds (ADR-0274): the query text and whether to tail. The fragment is
  * never sent to the server, so a link carries a query without putting its text in a request, a proxy log or a
  * Referer. It is read once when the page opens and written with `history.replaceState`, never a navigation, so
  * the router's scroll reset and its history entries are left alone.

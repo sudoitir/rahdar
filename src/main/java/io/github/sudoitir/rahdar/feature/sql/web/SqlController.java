@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Message search across the estate (ADR-0273), read only: the dialect can express no mutation, and acting on a result
+ * Message search across the estate (ADR-0274), read only: the dialect can express no mutation, and acting on a result
  * row goes back through the message operations, which already carry the dry run, the bulk cap and the audit record.
  *
  * <p>{@code /plan} contacts no broker and is safe to call while the operator types. {@code /query} is the one that

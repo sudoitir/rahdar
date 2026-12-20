@@ -114,7 +114,7 @@ function sourceOf(query: string, from: { from: number; to: number } | undefined)
 }
 
 /**
- * Message search (ADR-0273): one query over every cluster the viewer can read. The page reads as three zones: what I am
+ * Message search (ADR-0274): one query over every cluster the viewer can read. The page reads as three zones: what I am
  * asking (scope, editor, cost), what came back (strip, status, tabs) and this one message (the inspector). The fragment of
  * the address holds the query, so a link carries it without sending its text anywhere.
  */

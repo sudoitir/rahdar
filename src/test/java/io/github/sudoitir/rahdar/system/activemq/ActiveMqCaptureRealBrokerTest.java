@@ -49,7 +49,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Capture of an ActiveMQ Classic queue against real brokers (ADR-0273): on a broker that mirrors its queues, messages
+ * Capture of an ActiveMQ Classic queue against real brokers (ADR-0274): on a broker that mirrors its queues, messages
  * an application consumed at once are found by search; on one that does not, capture is refused with the
  * configuration that turns mirroring on.
  */

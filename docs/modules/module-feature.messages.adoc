@@ -5,6 +5,8 @@
 |Spring components
 |_Services_
 
+* `i.g.s.r.f.m.DeadLetterConventions`
+* `i.g.s.r.f.m.DeadLetterExclusions`
 * `i.g.s.r.f.m.DeadLetterMappings`
 * `i.g.s.r.f.m.DlqService`
 * `i.g.s.r.f.m.MessageService`
@@ -16,6 +18,8 @@ _Configuration properties_
 
 _Others_
 
+* `i.g.s.r.f.m.DeadLetterProbe`
+* `i.g.s.r.f.m.DeadLetterProbes`
 * `i.g.s.r.f.m.FilterGovernance`
 * `i.g.s.r.f.m.LogFilterScan`
 * `i.g.s.r.f.m.LogTails`
@@ -30,12 +34,12 @@ _Others_
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
 * `i.g.s.r.p.s.DestinationNames` (in Scraping)
-* `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
-* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
-* `i.g.s.r.p.s.DeadLetterCache` (in Scraping)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
-* `i.g.s.r.p.g.ContentPolicy` (in Data governance)
+* `i.g.s.r.p.s.DeadLetterCache` (in Scraping)
+* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.BrokerMessages` (in Broker connectivity)
+* `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
+* `i.g.s.r.p.g.ContentPolicy` (in Data governance)
 * `i.g.s.r.k.s.StreamTickets` (in Event stream)
 * `i.g.s.r.p.g.ClearViewAudit` (in Data governance)
 * `i.g.s.r.p.s.QueueLocator` (in Scraping)

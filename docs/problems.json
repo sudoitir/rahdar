@@ -277,6 +277,12 @@
     "statuses" : [ 403 ],
     "title" : "CSRF token missing or invalid"
   }, {
+    "description" : "A mapped dead-letter topic cannot be excluded. Remove the mapping first.",
+    "module" : "feature.messages",
+    "slug" : "dead-letter-topic-mapped",
+    "statuses" : [ 409 ],
+    "title" : "That topic is mapped by an operator"
+  }, {
     "description" : "A rejection needs a reason, which the requester sees. Send a reason with the vote.",
     "module" : "kernel.approval",
     "slug" : "decision-reason-required",
@@ -498,6 +504,12 @@
     "slug" : "invalid-credentials",
     "statuses" : [ 401 ],
     "title" : "Authentication failed"
+  }, {
+    "description" : "The pattern breaks the rule grammar (400, with field pattern), repeats an existing rule (409), exceeds the 50 custom rules a cluster keeps (409), or names a built-in rule to remove (409). The detail says which.",
+    "module" : "feature.messages",
+    "slug" : "invalid-dead-letter-rule",
+    "statuses" : [ 400, 409 ],
+    "title" : "That naming rule cannot be saved"
   }, {
     "description" : "The log filter is not in the filter dialect, or names a column a log record does not have. The detail names the construct and may suggest a fix; it never repeats the literals you wrote.",
     "module" : "feature.messages",

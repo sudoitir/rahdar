@@ -162,8 +162,8 @@ Its text names no consumer.
   `teams-and-permissions.md` (message:read gates the page), `activemq.md` and the RabbitMQ guide (capture); the
   `zh` and `fa` pages that link to the old path get the new link. `docs/architecture.md` and `docs/sizing.md` name
   Message search. Verify: `cd site && npm run build`
-- [x] F.2 ADR-0273 and the status lines on ADR-0058 and ADR-0086, README row (written with this change). Verify:
-  `git diff --stat docs/adr` shows only 0058, 0086, 0273 and README
+- [x] F.2 ADR-0274 and the status lines on ADR-0058 and ADR-0086, README row (written with this change). Verify:
+  `git diff --stat docs/adr` shows only 0058, 0086, 0274 and README
 
 ## G. Capture and review loop
 

@@ -409,7 +409,7 @@ request-reply samples by browsing and runs on its own.
 
 ## Message search, the message index and message capture
 
-Message search (ADR-0273, formerly the SQL Console) is one estate page and one editor over three sources of the same shape (ADR-0058): a live
+Message search (ADR-0274, formerly the SQL Console) is one estate page and one editor over three sources of the same shape (ADR-0058): a live
 broker read, the persisted `message_index`, and a live tail of either. `SELECT ...
 FROM broker."ORDER.#"` fans out to every serving node, pushes down what Artemis'
 own filter syntax can express, and evaluates the rest in Rahdar. Every bound it

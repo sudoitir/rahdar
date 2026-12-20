@@ -393,7 +393,7 @@ export const ROUTES: RouteSpec[] = [
     data: [{ path: cluster('transfers/runs/*') }],
     expectedStatus: [404],
   },
-  // Message search is an estate page (ADR-0273): the query lives in the address fragment, so a link opens a state.
+  // Message search is an estate page (ADR-0274): the query lives in the address fragment, so a link opens a state.
   ...[
     { id: 'search', path: '/search' },
     { id: 'search-query', path: '/search#q=SELECT%20*%20FROM%20*%20WHERE%20priority%20%3E%202%20LIMIT%2050' },

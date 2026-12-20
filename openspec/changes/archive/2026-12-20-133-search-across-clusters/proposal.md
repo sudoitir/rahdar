@@ -62,7 +62,7 @@ None.
 
 ## Impact
 
-- **Decisions:** ADR-0273 (message search spans the estate) supersedes in part ADR-0058 (single-cluster query model)
+- **Decisions:** ADR-0274 (message search spans the estate) supersedes in part ADR-0058 (single-cluster query model)
   and ADR-0086 (the unqualified source, per cluster), extends ADR-0062 (capture) to two more systems, keeps
   ADR-0064 (POST, then stream by reference) on the estate endpoints, and notes ADR-0270 (the header switcher reads
   "All clusters" here).

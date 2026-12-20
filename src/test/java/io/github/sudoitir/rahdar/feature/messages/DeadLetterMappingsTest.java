@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -17,11 +16,12 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.Mapped;
+import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity.Key;
+import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionRepository;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterMappingEntity;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterMappingRepository;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMapping;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMappingRequest;
-import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterSuggestion;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterWatermark;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
@@ -33,18 +33,15 @@ import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds.Bounds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
-import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
-import io.github.sudoitir.rahdar.platform.scrape.DestinationNames.Name;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
-/** An operator's mapping of a dead-letter topic to its origins: audited, per topic, and never guessed (ADR-0242). */
+/** An operator's mapping of a dead-letter topic to its origins: audited, per topic, origins optional (ADR-0242, ADR-0273). */
 class DeadLetterMappingsTest {
 
     private static final String DLT = "kafka.topic/orders.dlt";
@@ -52,16 +49,16 @@ class DeadLetterMappingsTest {
 
     private final UUID cluster = UUID.randomUUID();
     private final DeadLetterMappingRepository repository = mock(DeadLetterMappingRepository.class);
+    private final DeadLetterExclusionRepository exclusions = mock(DeadLetterExclusionRepository.class);
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
     private final ActorResolver actors = mock(ActorResolver.class);
     private final AuditService audit = mock(AuditService.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final SystemExtensions extensions = mock(SystemExtensions.class);
-    private final DestinationNames names = mock(DestinationNames.class);
     private final LogBounds bounds = mock(LogBounds.class);
     private final AuditEvent event = mock(AuditEvent.class);
     private final DeadLetterMappings mappings =
-            new DeadLetterMappings(repository, access, actors, audit, kinds, extensions, names);
+            new DeadLetterMappings(repository, exclusions, access, actors, audit, kinds, extensions);
 
     private DeadLetterMappingEntity stored;
 
@@ -104,6 +101,42 @@ class DeadLetterMappingsTest {
                         any(),
                         eq(false));
         verify(audit).succeed(event, 2);
+    }
+
+    @Test
+    void aMappingWithNoOriginsIsStoredEmptyAndANullListReadsAsEmpty() {
+        assertThat(mappings.put(cluster, request(DLT)).origins()).isEmpty();
+        assertThat(mappings.put(cluster, new DeadLetterMappingRequest(DLT, null))
+                        .origins())
+                .isEmpty();
+        assertThat(stored.getOrigins()).isEmpty();
+        verify(audit, times(2)).succeed(event, 0);
+    }
+
+    @Test
+    void mappingAnExcludedTopicLiftsItsExclusionAndAuditsAnInclusionWithTheReason() {
+        when(exclusions.existsById(new Key(cluster, DLT))).thenReturn(true);
+
+        mappings.put(cluster, request(DLT, ORDERS));
+
+        verify(exclusions).deleteById(new Key(cluster, DLT));
+        verify(audit)
+                .begin(
+                        any(),
+                        eq(DeadLetterExclusions.INCLUDE),
+                        eq("DESTINATION"),
+                        eq("orders.dlt"),
+                        eq(cluster),
+                        any(),
+                        eq(Map.of("topic", DLT, "reason", "mapped")),
+                        eq(false));
+    }
+
+    @Test
+    void mappingATopicThatIsNotExcludedTouchesNoExclusion() {
+        mappings.put(cluster, request(DLT, ORDERS));
+
+        verify(exclusions, never()).deleteById(any());
     }
 
     @Test
@@ -248,50 +281,5 @@ class DeadLetterMappingsTest {
 
         assertThat(a.getRedrivenThrough()).containsEntry("0", 30L).containsEntry("1", 4L);
         verify(repository, times(2)).save(a);
-    }
-
-    private void topicsNamed(Map<String, List<String>> byNeedle) {
-        when(names.matching(eq(Set.of(cluster)), any(), anyInt()))
-                .thenAnswer(call -> byNeedle.getOrDefault(call.<String>getArgument(1), List.of()).stream()
-                        .map(n -> new Name(cluster, "kafka.topic", "topic", n))
-                        .toList());
-    }
-
-    @Test
-    void aNameThatLooksLikeADeadLetterTopicOfAnExistingTopicIsSuggestedNeverMapped() {
-        topicsNamed(Map.of(
-                "dlt", List.of("orders.dlt", "ghost.dlt"),
-                "dlq", List.of("payments-dlq", "dlq.billing", "orders.dlt"),
-                "orders", List.of("orders", "orders.dlt"),
-                "payments", List.of("payments"),
-                "billing", List.of("billing")));
-
-        List<DeadLetterSuggestion> found = mappings.suggestions(cluster);
-
-        assertThat(found)
-                .extracting(DeadLetterSuggestion::deadLetter)
-                .containsExactly("kafka.topic/orders.dlt", "kafka.topic/payments-dlq", "kafka.topic/dlq.billing");
-        assertThat(found.getFirst().origins()).containsExactly(ORDERS);
-        assertThat(found.getFirst().pattern()).isEqualTo("*.dlt");
-        verify(repository, never()).save(any());
-    }
-
-    @Test
-    void aTopicAnOperatorAlreadyMappedIsNotSuggestedAgain() {
-        when(repository.findByClusterIdOrderByDeadLetterAsc(cluster))
-                .thenReturn(List.of(new DeadLetterMappingEntity(cluster, DLT, List.of(ORDERS), "bob")));
-        topicsNamed(Map.of("dlt", List.of("orders.dlt"), "orders", List.of("orders")));
-
-        assertThat(mappings.suggestions(cluster)).isEmpty();
-    }
-
-    @Test
-    void anOriginOfAnotherKindGivesNoSuggestion() {
-        when(names.matching(eq(Set.of(cluster)), eq("dlt"), anyInt()))
-                .thenReturn(List.of(new Name(cluster, "kafka.topic", "topic", "orders.dlt")));
-        when(names.matching(eq(Set.of(cluster)), eq("orders"), anyInt()))
-                .thenReturn(List.of(new Name(cluster, "kafka.group", "group", "orders")));
-
-        assertThat(mappings.suggestions(cluster)).isEmpty();
     }
 }

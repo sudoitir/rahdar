@@ -9,7 +9,7 @@ import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.RedactionVi
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.WithheldView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -669,10 +669,17 @@ public final class MessageViews {
                     description = "Empty on a log system, where the topic itself is the dead letters.")
             List<DeadLetterSubscription> subscriptions,
 
-            @Schema(requiredMode = REQUIRED, description = "broker when the brokers declare it, operator when mapped.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "broker when the brokers declare it, operator when mapped, convention when a naming"
+                            + " rule matches its name.",
+                    allowableValues = {"broker", "operator", "convention"})
             String source,
 
-            @Schema(requiredMode = REQUIRED, description = "The canonical ids of the topics it collects for.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The canonical ids of the topics it collects for: an operator's mapping, or for a"
+                            + " naming rule's row the origin topics seen in record headers. Empty for a broker's.")
             List<String> origins,
 
             @Schema(nullable = true, description = "The records in the topic; null when not known.")
@@ -682,7 +689,25 @@ public final class MessageViews {
             List<DeadLetterWatermark> redrivenThrough,
 
             @Schema(nullable = true, description = "The operator's mapping, when there is one.")
-            UUID mappingId) {}
+            UUID mappingId,
+
+            @Schema(
+                    nullable = true,
+                    description = "A naming rule's row only: headers once a sampled record named an origin, name"
+                            + " until then.",
+                    allowableValues = {"name", "headers"})
+            String evidence,
+
+            @Schema(
+                    nullable = true,
+                    description = "A naming rule's row only: the pattern that matched, such as {origin}.dlq.")
+            String rule,
+
+            @Schema(
+                    nullable = true,
+                    description = "A naming rule's row only: the canonical id of the topic the rule reads from the"
+                            + " name, when that topic exists; null when unknown.")
+            String nameOrigin) {}
 
     public record DeadLetterWatermark(
             @Schema(requiredMode = REQUIRED) int partition,
@@ -700,16 +725,101 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED) Instant createdAt) {}
 
     public record DeadLetterMappingRequest(
-            @NotBlank String deadLetter, @NotEmpty List<@NotBlank String> origins) {}
+            @NotBlank String deadLetter,
 
-    public record DeadLetterSuggestion(
-            @Schema(requiredMode = REQUIRED) String deadLetter,
-            @Schema(requiredMode = REQUIRED) List<String> origins,
+            @Schema(description = "Optional: without origins a re-drive resolves records from their headers only.")
+            List<@NotBlank String> origins) {
 
-            @Schema(requiredMode = REQUIRED, description = "The name pattern that made the suggestion.")
-            String pattern) {}
+        /** The origins, none when the request named none. */
+        public List<String> originsOrEmpty() {
+            return origins == null ? List.of() : origins;
+        }
+    }
+
+    public record DeadLetterNaming(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "False when discovery has never listed the cluster's topics.")
+            boolean topicNamesListed,
+
+            @Schema(nullable = true, description = "Why the last listing of the topic names failed.")
+            String topicNamesFailure,
+
+            @Schema(requiredMode = REQUIRED, description = "Built-in rules switched on plus custom rules switched on.")
+            int enabledRules,
+
+            @Schema(requiredMode = REQUIRED, description = "Topics an operator excluded.")
+            int excluded) {}
 
     public record DeadLetterView(
             @Schema(requiredMode = REQUIRED) List<DeadLetterDestination> destinations,
-            @Schema(requiredMode = REQUIRED) boolean settingsAvailable) {}
+            @Schema(requiredMode = REQUIRED) boolean settingsAvailable,
+
+            @Schema(nullable = true, description = "Null on a system without dead-letter topics.")
+            DeadLetterNaming naming) {}
+
+    public record DeadLetterRule(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "builtin:<key> for a built-in rule, the row's id for a custom one.")
+            String id,
+
+            @Schema(requiredMode = REQUIRED, description = "Such as {origin}.dlq.")
+            String pattern,
+
+            @Schema(requiredMode = REQUIRED) boolean builtin,
+            @Schema(requiredMode = REQUIRED) boolean enabled,
+
+            @Schema(
+                    nullable = true,
+                    description = "A built-in's convention: Common, Spring Kafka or Spring Cloud Stream.")
+            String convention,
+
+            @Schema(
+                    nullable = true,
+                    description = "Topics the caller may read that this rule matches now, first match first; null"
+                            + " when the topic names were never listed.")
+            Integer matches,
+
+            @Schema(nullable = true, description = "A custom rule's author.")
+            String createdBy,
+
+            @Schema(nullable = true, description = "When a custom rule was added.")
+            Instant createdAt) {}
+
+    public record DeadLetterRuleRequest(@NotBlank String pattern) {}
+
+    public record DeadLetterRuleSwitch(@NotNull Boolean enabled) {}
+
+    public record DeadLetterRuleMatch(
+            @Schema(requiredMode = REQUIRED, description = "The topic's canonical id.")
+            String topic,
+
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(nullable = true, description = "The canonical id of the {origin} topic when it exists.")
+            String origin,
+
+            @Schema(
+                    nullable = true,
+                    description = "How the topic is shown today; null when it is not listed.",
+                    allowableValues = {"broker", "operator", "convention", "excluded"})
+            String listedAs) {}
+
+    public record DeadLetterRulePreview(
+            @Schema(requiredMode = REQUIRED, description = "At most 20, by topic name.")
+            List<DeadLetterRuleMatch> matches,
+
+            @Schema(requiredMode = REQUIRED, description = "Every match the caller may read.")
+            int total) {}
+
+    public record DeadLetterExclusion(
+            @Schema(requiredMode = REQUIRED, description = "The topic's canonical id.")
+            String topic,
+
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) String createdBy,
+            @Schema(requiredMode = REQUIRED) Instant createdAt) {}
+
+    public record DeadLetterExclusionRequest(@NotBlank String topic) {}
 }

@@ -131,7 +131,7 @@ while that one is on — Rahdar refuses to start and says which.
 
 Message search (`rahdar.sql.*`) takes its bounds from these properties, set on the deploy plane or as
 `RAHDAR_SQL_<NAME>`. The cost ceiling is an operator setting. A raised default is recorded with its
-measurement in [ADR-0273](/reference/adr/0273-message-search-spans-the-estate).
+measurement in [ADR-0274](/reference/adr/0274-message-search-spans-the-estate).
 
 | Property | Default | What it bounds |
 |---|---|---|

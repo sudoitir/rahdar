@@ -350,6 +350,19 @@
   --menu-item-hover: var(--mantine-color-default-hover);
 }
 
+/* A disabled switch still says whether it is on. Mantine draws both states of a disabled switch as one faint track,
+   so a viewer who may not change a setting cannot read it (in the dark scheme the track all but disappears). The
+   track keeps its edge, and an on switch keeps a fill, in the dimmed text colour rather than the accent: it reads as
+   on, and as not for this reader to change. */
+:root .mantine-Switch-input:disabled + .mantine-Switch-track {
+  border: var(--as-border-w) solid var(--as-border-strong);
+}
+
+:root .mantine-Switch-input:disabled:checked + .mantine-Switch-track {
+  background-color: var(--as-text-dimmed);
+  border-color: var(--as-text-dimmed);
+}
+
 /* The smallest button is 24px tall, the target size WCAG 2.5.8 asks of a control however much
    room it has around it; Mantine draws compact-xs at 22px. */
 .mantine-Button-root,

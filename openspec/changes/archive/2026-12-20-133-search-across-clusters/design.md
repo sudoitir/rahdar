@@ -1,6 +1,6 @@
 # Design: message search spans the estate
 
-The why and the scope are in `proposal.md`; the decision record is ADR-0273. This file is the contract the backend
+The why and the scope are in `proposal.md`; the decision record is ADR-0274. This file is the contract the backend
 and the web build against at the same time: the API first, then the UI, then the engine, the coordinator, security,
 capture, the four systems and the schema. Every visual and interaction choice is made here; the implementer adds
 none.
@@ -630,7 +630,7 @@ carries the notice that it is NULL there, and reads the target.
 - **Properties** (`SqlProperties`, with `spring-configuration-metadata` descriptions): existing ones unchanged, plus
   `clusters-at-once` 4, `permits-per-cluster` 3, `max-groups` 1 000, `histogram-buckets` 120, `tail-max-rate` 50,
   `tail-lifetime` 30m, `history-retention` 30d, `max-saved-per-user` 200, `sample-cache-entries` 2 000,
-  `sample-ttl` 60s. A raise of any default is recorded with its measurement as an amendment to ADR-0273.
+  `sample-ttl` 60s. A raise of any default is recorded with its measurement as an amendment to ADR-0274.
 
 ## 5. Security
 
@@ -811,7 +811,7 @@ is safe. `ChangesetLintTest`, `SchemaLintTest` and `db-upgrade` check them.
 ## Decisions and rejected alternatives
 
 - **Clusters as a column, not a picker state** — one source of truth that saves, shares and audits; a picker beside
-  the text would drift from it (ADR-0273).
+  the text would drift from it (ADR-0274).
 - **The server reports clause ranges; the web never parses SQL** — one parser, so the scope bar and the engine cannot
   disagree. Rejected: a lezer-based client parse.
 - **Hotkey `g w` as a global sequence** — free in both letter maps; a search is wanted from inside a cluster as much as

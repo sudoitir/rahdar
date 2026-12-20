@@ -78,7 +78,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code GET /api/v1/sql/stream?ticket=…}: the search's one execution path (ADR-0058, ADR-0273), opened by reference
+ * {@code GET /api/v1/sql/stream?ticket=…}: the search's one execution path (ADR-0058, ADR-0274), opened by reference
  * (ADR-0064). The ticket is single use, lives a minute and belongs to the caller who got it from {@code /sql/query};
  * the search text is not in the URL, and cannot be.
  *

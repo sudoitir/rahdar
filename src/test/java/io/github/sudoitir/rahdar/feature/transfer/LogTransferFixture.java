@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.messaging.PropertyValue;
 import io.github.sudoitir.openbroker.model.PartitionId;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Shard;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.FilterGovernance;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunRepository;
@@ -61,6 +62,7 @@ final class LogTransferFixture {
     final BrokerMessages messages = mock(BrokerMessages.class);
     final BrokerRelay relay = mock(BrokerRelay.class);
     final DeadLetterMappings mappings = mock(DeadLetterMappings.class);
+    final DeadLetterConventions conventions = mock(DeadLetterConventions.class);
     final FilterGovernance governance = mock(FilterGovernance.class);
     final OperationGate gate = mock(OperationGate.class);
     final OperatorHandoff handoff = mock(OperatorHandoff.class);
@@ -89,7 +91,8 @@ final class LogTransferFixture {
             actors,
             settings,
             replicas,
-            json);
+            json,
+            conventions);
 
     LogTransferFixture() {
         when(kinds.partitioned(any(), any())).thenReturn(true);
@@ -104,6 +107,7 @@ final class LogTransferFixture {
         when(clusters.labelOf(any())).thenReturn("a-cluster");
         when(settings.intValue(BrokerSettings.BULK_CAP)).thenReturn(1_000_000);
         when(mappings.mappingOf(any(), any())).thenReturn(Optional.empty());
+        when(conventions.nameOrigin(any(), any())).thenReturn(Optional.empty());
         when(origins.originTopic(any())).thenAnswer(call -> {
             Map<String, byte[]> headers = call.getArgument(0);
             return Optional.ofNullable(headers.get("origin")).map(String::new);

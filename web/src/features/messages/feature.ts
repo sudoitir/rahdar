@@ -64,10 +64,24 @@ const messagesRoute = createRoute({
   validateSearch: validateMessagesSearch,
 });
 
+/** The dead-letter view's navigable state: which kind of naming to show (ADR-0021). Absent reads every row. */
+export interface DeadLettersSearch {
+  source?: 'broker' | 'operator' | 'rule';
+}
+
+const SOURCES: readonly string[] = ['broker', 'operator', 'rule'];
+
+function validateDeadLettersSearch(raw: Record<string, unknown>): DeadLettersSearch {
+  return typeof raw.source === 'string' && SOURCES.includes(raw.source)
+    ? { source: raw.source as DeadLettersSearch['source'] }
+    : {};
+}
+
 const deadLettersRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'dead-letters',
   component: lazyFeatureView('messages', () => import('./DeadLettersView.tsx'), 'DeadLettersView', FEATURE.deadLetters),
+  validateSearch: validateDeadLettersSearch,
 });
 
 /** Browsing, sending, moving and deleting messages, and the dead-letter view. */

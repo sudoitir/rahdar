@@ -5,7 +5,7 @@ import { formatSearchFragment } from './searchFragment.ts';
 const quoteSubscription = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /**
- * Where "Search messages" on a queue, topic or stream leads (ADR-0273): the search page with the query for that
+ * Where "Search messages" on a queue, topic or stream leads (ADR-0274): the search page with the query for that
  * destination on that cluster written into the editor. The query travels in the address fragment, so nothing is sent
  * to the server and nothing runs until the operator presses Run.
  */

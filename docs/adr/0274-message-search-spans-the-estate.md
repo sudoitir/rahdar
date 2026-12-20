@@ -1,4 +1,4 @@
-# ADR-0273: Message search spans the estate
+# ADR-0274: Message search spans the estate
 
 - **Status**: accepted
 - **Date**: 2026-12-19

@@ -1,6 +1,6 @@
 # ADR-0058: The SQL Console is a restricted dialect, validated on the AST, and read-only
 
-- **Status**: accepted; superseded in part by [ADR-0273](0273-message-search-spans-the-estate.md) (the console reads the estate, not one cluster)
+- **Status**: accepted; superseded in part by [ADR-0274](0274-message-search-spans-the-estate.md) (the console reads the estate, not one cluster)
 - **Date**: 2026-09-07
 - **Deciders**: Artemis Studio maintainers
 
