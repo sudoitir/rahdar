@@ -96,7 +96,7 @@ anything outside Rahdar.
   `src/features/resources/CreateSubscriptionForm.test.tsx`.
 - [x] 3.4 R10: Destinations and Subscriptions wording with links. Check: `npx vitest run
   src/features/resources/ResourceView.test.tsx`.
-- [ ] 3.5 R12 panels: `Overview.module.css` grid and stretch, `Panel` fill and header row. Check: `npx vitest run
+- [x] 3.5 R12 panels: `Overview.module.css` grid and stretch, `Panel` fill and header row. Check: `npx vitest run
   src/features/estate/Overview.test.tsx`, then the capture in 5.2.
 - [ ] 3.6 R12 filter bar: labelled wrappers, widths, one height, counts. Check: `npx vitest run
   src/features/estate/ClusterGrid.test.tsx` (the four labelled controls by role and name).

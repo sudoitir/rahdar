@@ -85,7 +85,7 @@ export function Panel({
           </Popover>
           <VisuallyHidden id={describedBy}>{about}</VisuallyHidden>
           {to ? (
-            <Link to={to} className={linkClasses.link}>
+            <Link to={to} className={`${linkClasses.link} ${classes.link}`}>
               {linkLabel ?? 'Open'}
             </Link>
           ) : null}

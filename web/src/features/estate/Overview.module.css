@@ -88,31 +88,35 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The lists and the recent changes: two columns, and at a wide frame the changes take a third. */
+/*
+ * The lists and the recent changes, by the frame's own width: one column, then two with the changes across both, then
+ * three. Each panel is a flex column, so a card stretched to its cell's height holds a panel whose content starts at
+ * the top and whose card edge lines up with its neighbours'.
+ */
 .bottom {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--mantine-spacing-md);
-  align-items: start;
+  align-items: stretch;
 }
 
-.bottom > :last-child {
-  grid-column: 1 / -1;
+@container (min-width: 45rem) {
+  .bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bottom > :last-child {
+    grid-column: 1 / -1;
+  }
 }
 
-@container (min-width: 110rem) {
+@container (min-width: 70rem) {
   .bottom {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .bottom > :last-child {
     grid-column: auto;
-  }
-}
-
-@container (max-width: 60rem) {
-  .bottom {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
