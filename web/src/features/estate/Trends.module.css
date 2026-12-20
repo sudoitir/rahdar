@@ -35,12 +35,46 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mantine-spacing-md);
-  align-items: start;
+  align-items: stretch;
 }
 
 /* The plot's own box reads left to right in a right-to-left page: time and the crosshair are not mirrored. */
 .plot {
   direction: ltr;
+}
+
+/* The axis's unit, once, above the plot at its inline start. */
+.caption {
+  display: block;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The legend sits under the plot, never over it, and names each line with a swatch of its own stroke. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 1rem;
+  border-block-start: 0.125rem solid;
+}
+
+.swatch[data-dashed] {
+  border-block-start-style: dashed;
 }
 
 .split {

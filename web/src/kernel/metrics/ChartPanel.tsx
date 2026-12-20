@@ -4,6 +4,7 @@ import type { ApiError } from '../api/request.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import classes from './ChartPanel.module.css';
 
 /** Every metric plot is this tall, whatever it is currently able to show. */
 export const CHART_HEIGHT = '13.75rem';
@@ -66,12 +67,13 @@ export function ChartPanel({
       {chartNotice(title, error, isPending, isEmpty, emptyLabel) ?? children}
     </div>
   );
+  const noted = note ? <div className={classes.note}>{note}</div> : null;
   if (bare) {
     return (
-      <Stack gap="xs">
+      <div className={classes.bare}>
         {plot}
-        {note}
-      </Stack>
+        {noted}
+      </div>
     );
   }
   return (
@@ -85,7 +87,7 @@ export function ChartPanel({
             {unit}
           </Text>
         </Group>
-        {note}
+        {noted}
         {plot}
       </Stack>
     </Card>

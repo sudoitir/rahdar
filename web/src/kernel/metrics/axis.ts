@@ -97,11 +97,22 @@ export function timeAxisProps(range: MetricRange, from: number, to: number) {
  * integer formatter renders every one of them as the same "0": an axis of five
  * identical labels beside bars of visibly different heights.
  */
-export function yAxisProps(options: { integral?: boolean } = {}) {
+export function yAxisProps(options: { integral?: boolean; tickFormat?: 'compact' } = {}) {
   return {
     stroke: 'var(--as-chart-axis)',
     width: 56,
     ...(options.integral ? { allowDecimals: false } : {}),
+    // A compact axis carries no unit and no "≈": the unit is a caption above the plot, and the tooltip and the
+    // window table keep the full figure. Five ticks, from zero, with room above the top one.
+    ...(options.tickFormat === 'compact'
+      ? {
+          width: 48,
+          tickCount: 5,
+          domain: [0, 'auto'] as [number, 'auto'],
+          padding: { top: 12, bottom: 0 },
+          tickFormatter: (value: number) => COMPACT.format(value),
+        }
+      : {}),
   };
 }
 

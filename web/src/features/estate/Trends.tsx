@@ -147,6 +147,7 @@ function TrendChart({
   lines,
   format,
   gapOf,
+  caption,
 }: Readonly<{
   series: EstateSeries;
   range: MetricRange;
@@ -154,6 +155,8 @@ function TrendChart({
   lines: LineSpec[];
   format: (n: number) => string;
   gapOf: string;
+  /** The axis's unit, said once above the plot instead of on every tick. */
+  caption: string;
 }>) {
   const from = Date.parse(series.from);
   const to = Date.parse(series.to);
@@ -161,11 +164,11 @@ function TrendChart({
   const shaded = gaps(rows, gapOf, stepMs);
   return (
     <div className={classes.plot}>
+      <span className={classes.caption}>{caption}</span>
       <LineChart
         h={CHART_HEIGHT}
         data={rows}
         dataKey="ts"
-        withLegend
         withDots={false}
         connectNulls={false}
         curveType="linear"
@@ -173,7 +176,7 @@ function TrendChart({
         lineProps={{ isAnimationActive: false }}
         valueFormatter={format}
         xAxisProps={timeAxisProps(range, from, to)}
-        yAxisProps={yAxisProps()}
+        yAxisProps={yAxisProps({ tickFormat: 'compact' })}
         gridProps={gridProps()}
         // Recharts renders its hidden tooltip before any point is hovered, with no label: say nothing, not "Invalid Date".
         tooltipProps={{
@@ -191,6 +194,19 @@ function TrendChart({
           <ReferenceArea key={x1} x1={x1} x2={x2} fill="var(--as-skeleton)" fillOpacity={0.5} ifOverflow="hidden" />
         ))}
       </LineChart>
+      <ul className={classes.legend} aria-label="Legend">
+        {lines.map((l) => (
+          <li key={l.name} className={classes.legendItem}>
+            <span
+              className={classes.swatch}
+              data-dashed={l.dashed || undefined}
+              style={{ borderBlockStartColor: l.color }}
+              aria-hidden
+            />
+            {l.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -282,6 +298,7 @@ function ThroughputPanel({ read, range }: Readonly<{ read: SeriesRead; range: Me
               range={range}
               rows={rows}
               gapOf="added"
+              caption="Messages per second"
               format={rate}
               lines={[
                 { name: 'added', label: 'Added/s', color: 'var(--as-chart-1)' },
@@ -372,6 +389,7 @@ function BacklogPanel({ read, range }: Readonly<{ read: SeriesRead; range: Metri
             range={range}
             rows={rows}
             gapOf="backlog"
+            caption={estimate ? 'Messages, estimated' : 'Messages'}
             format={format}
             lines={[
               { name: 'backlog', label: 'Backlog', color: 'var(--as-chart-1)' },

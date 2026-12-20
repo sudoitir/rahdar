@@ -100,7 +100,7 @@ anything outside Rahdar.
   src/features/estate/Overview.test.tsx`, then the capture in 5.2.
 - [x] 3.6 R12 filter bar: labelled wrappers, widths, one height, counts. Check: `npx vitest run
   src/features/estate/ClusterGrid.test.tsx` (the four labelled controls by role and name).
-- [ ] 3.7 R12 charts: compact ticks, caption, legend list, stretch, note slot; find and remove the floating card. Check:
+- [x] 3.7 R12 charts: compact ticks, caption, legend list, stretch, note slot; find and remove the floating card. Check:
   `npx vitest run src/kernel/metrics/axis.test.ts` and `src/features/estate/Trends.test.tsx`.
 - [ ] 3.8 R12 inline actions: `Disclosure` as an `InlineLink` button with the chevron. Check: `npx vitest run
   src/features/estate/Trends.test.tsx` (the toggles keep `aria-expanded`).
