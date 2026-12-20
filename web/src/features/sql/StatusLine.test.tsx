@@ -71,7 +71,7 @@ describe('StatusLine', () => {
       progress: { ...progress, examined: 0, matched: 0 },
       clusters: [clusterEventOf('a', { state: 'NOT_SEARCHED', reason: 'UNREADABLE' })],
     });
-    expect(screen.getAllByText('Not searched')).toHaveLength(2);
+    expect(screen.getAllByText('Not searched')).toHaveLength(1);
     expect(screen.queryByText(/0 matched/)).toBeNull();
     expect(screen.queryByText('Partial')).toBeNull();
   });

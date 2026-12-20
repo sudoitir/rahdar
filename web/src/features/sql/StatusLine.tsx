@@ -233,12 +233,7 @@ export function StatusLine({
         {status === 'tailing' ? <span className={classes.live} aria-hidden /> : null}
       </span>
       <span className={classes.figures}>
-        {progress && none ? (
-          <>
-            <span>Not searched</span>
-            <span>{seconds(progress.elapsedMs)}</span>
-          </>
-        ) : null}
+        {progress && none ? <span>{seconds(progress.elapsedMs)}</span> : null}
         {progress && !none ? (
           <>
             <span>{number.format(progress.examined)} examined</span>

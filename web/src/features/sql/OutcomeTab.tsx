@@ -23,6 +23,11 @@ interface Row {
   gap: string | null;
 }
 
+/** The state's words as the State column shows them, so the column is measured at the width it will draw. */
+function stateLabel(c: SearchClusterEvent): string {
+  return c.state === 'COMPLETE' && toneOf(c) === 'warning' ? 'Complete, window limited' : stateWords(c);
+}
+
 /** What to do about a cluster that was not searched, in words: the fix, not the cause. */
 export function fixOf(c: SearchClusterEvent, name: string): string | null {
   if (c.cause?.next) return c.cause.next;
@@ -125,15 +130,8 @@ export function OutcomeTab({
       {
         id: 'state',
         header: 'State',
-        accessor: (r) => (r.event ? stateWords(r.event) : ''),
-        cell: (r) =>
-          r.event ? (
-            <StatusBadge tone={toneOf(r.event)}>
-              {r.event.state === 'COMPLETE' && toneOf(r.event) === 'warning'
-                ? 'Complete, window limited'
-                : stateWords(r.event)}
-            </StatusBadge>
-          ) : null,
+        accessor: (r) => (r.event ? stateLabel(r.event) : ''),
+        cell: (r) => (r.event ? <StatusBadge tone={toneOf(r.event)}>{stateLabel(r.event)}</StatusBadge> : null),
         kind: 'status',
         badge: true,
         priority: 'essential',
