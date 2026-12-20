@@ -100,6 +100,7 @@ export function ExcludedTopics({
     <div className={classes.root}>
       <Button
         ref={button}
+        className={classes.toggle}
         variant="subtle"
         size="xs"
         aria-expanded={open}

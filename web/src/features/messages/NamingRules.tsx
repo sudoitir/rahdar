@@ -1,5 +1,5 @@
 import { useState, type Ref } from 'react';
-import { ActionIcon, Button, Group, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
 import { IconTrash } from '@tabler/icons-react';
@@ -8,6 +8,7 @@ import { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { FieldRow } from '../../ui/FieldRow.tsx';
 import { serverFieldErrors } from '../../ui/formErrors.ts';
 import { Rows } from '../../ui/ListRows.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -234,20 +235,19 @@ function AddRule({
   return (
     <form noValidate onSubmit={submit} aria-label="Add a naming rule">
       <Stack gap="sm">
-        <Group align="flex-start" wrap="nowrap">
+        <FieldRow>
           <TextInput
             label="Pattern"
             description="Use {origin} once and {group} at most once, with letters, digits, dots, hyphens and underscores."
             placeholder="{origin}.failed"
-            flex={1}
             {...form.getInputProps('pattern')}
           />
           <PermissionGate verdict={gate} what="adding a naming rule">
-            <Button type="submit" size="xs" mt={25} loading={add.isPending} disabled={gate.kind === 'blocked'}>
+            <Button type="submit" size="xs" loading={add.isPending} disabled={gate.kind === 'blocked'}>
               Add rule
             </Button>
           </PermissionGate>
-        </Group>
+        </FieldRow>
         {unplaced ? <ErrorState error={add.error} variant="inline" next="Nothing was added." /> : null}
         <Preview clusterId={clusterId} pattern={form.values.pattern.trim()} topicNamesListed={topicNamesListed} />
       </Stack>
@@ -294,6 +294,7 @@ export function NamingRules({
     <div id="naming-rules">
       <Section
         title="Naming rules"
+        variant="card"
         ref={sectionRef}
         description="Rahdar lists a topic whose name matches an enabled rule and checks a few of its newest records for headers that name the original topic. {origin} stands for the original topic's name, {group} for a consumer group's."
       >

@@ -285,7 +285,12 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
 
       <ExcludedTopics clusterId={clusterId} count={naming?.excluded ?? 0} focusAt={excludedFocus} />
 
-      <Section title="Add a dead-letter topic" ref={addSection}>
+      <Section
+        title="Add a dead-letter topic"
+        variant="card"
+        ref={addSection}
+        description="Add any topic as a dead-letter topic, whatever its name. Origins are optional: without them, a re-drive sends each record to the topic its headers name and leaves a record without one where it is."
+      >
         <MapDeadLetter clusterId={clusterId} preset={preset} />
         {mappings.isError ? (
           <ErrorState error={mappings.error} variant="inline" onRetry={() => void mappings.refetch()} />

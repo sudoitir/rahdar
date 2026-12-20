@@ -49,7 +49,7 @@ export function kafkaDeadLetterColumns(clusterId: string): Column<DeadLetterDest
       id: 'depth',
       header: 'Records',
       accessor: (d) => (d.depth == null ? 'Not known' : d.depth.toLocaleString()),
-      kind: 'text',
+      kind: 'number',
       priority: 'high',
     },
     {

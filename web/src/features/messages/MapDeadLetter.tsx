@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
+import { Button, Group, MultiSelect, Select, Stack } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
 
@@ -9,6 +9,7 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
 import { useRevalidatePairs } from '../../ui/formPairs.ts';
 import { notify } from '../../ui/notify.ts';
@@ -133,11 +134,7 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
   return (
     <form noValidate onSubmit={submit} aria-label="Add a dead-letter topic">
       <Stack gap="sm">
-        <Text size="sm">
-          Add any topic as a dead-letter topic, whatever its name. Origins are optional: without them, a re-drive sends
-          each record to the topic its headers name and leaves a record without one where it is.
-        </Text>
-        <Group align="flex-start" grow>
+        <FieldRow>
           <Select
             label="Dead-letter topic"
             description="The topic that holds the records consumers could not handle."
@@ -163,7 +160,7 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
             filter={({ options: all }) => all}
             {...form.getInputProps('origins')}
           />
-        </Group>
+        </FieldRow>
         {unplaced ? <ErrorState error={map.error} variant="inline" next="Nothing was added." /> : null}
         <Group>
           <PermissionGate verdict={gate} what="adding a dead-letter topic">
