@@ -200,6 +200,8 @@ export function OutcomeTab({
     <>
       <DataTable
         variant="static"
+        // As tall as its rows, so the nodes of an opened cluster sit right under the table.
+        height={{ maxRows: 50 }}
         label="Outcome per cluster"
         storageKey="sql.outcome"
         columns={columns}

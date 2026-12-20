@@ -26,6 +26,11 @@
   min-inline-size: 0;
 }
 
+/* The Edit button keeps its word however long the query is; the echo gives way. */
+.folded > button {
+  flex: none;
+}
+
 .echo {
   min-inline-size: 0;
   overflow: hidden;
