@@ -21,9 +21,12 @@
   max-inline-size: calc(100vw - 2 * var(--mantine-spacing-md));
 }
 
+/* Capped to the viewport, so at 200 % zoom the popover scrolls and its last button stays reachable. */
 .time {
   inline-size: 20rem;
   max-inline-size: calc(100vw - 2 * var(--mantine-spacing-md));
+  max-block-size: calc(100dvh - 8rem);
+  overflow-y: auto;
 }
 
 .body {
@@ -137,6 +140,15 @@
 
 .preset[aria-current='true'] {
   font-weight: var(--as-font-weight-strong);
+}
+
+/* The chosen preset carries a check as well as its weight. */
+.check {
+  visibility: hidden;
+}
+
+.preset[aria-current='true'] .check {
+  visibility: visible;
 }
 
 .note {

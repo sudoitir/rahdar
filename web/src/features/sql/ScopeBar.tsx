@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Popover, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
-import { IconChevronDown } from '@tabler/icons-react';
+import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 
 import { followInApp } from '../../ui/inAppNavigation.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -341,6 +341,7 @@ function TimePopover({
                 onClick={() => write(relativeTimePredicate(p.interval))}
               >
                 {p.label}
+                <IconCheck size={ICON.sm} aria-hidden="true" className={classes.check} />
               </button>
             ))}
             <button
@@ -350,6 +351,7 @@ function TimePopover({
               onClick={() => write(null)}
             >
               Any time
+              <IconCheck size={ICON.sm} aria-hidden="true" className={classes.check} />
             </button>
           </div>
           <div className={classes.between}>
@@ -378,8 +380,8 @@ function TimePopover({
           {between ? null : (
             <Text size="xs" c="dimmed">
               {from || to
-                ? 'Pick both a start and an end to search between.'
-                : 'Pick a start and an end to search between.'}
+                ? 'Enter both a start and an end to search between.'
+                : 'Enter a start and an end to search between.'}
             </Text>
           )}
           <Button
