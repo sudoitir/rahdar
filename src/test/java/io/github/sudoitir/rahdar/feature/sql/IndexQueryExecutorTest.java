@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -568,7 +569,8 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
         return executor.executeAcross(
                 clusters,
                 parser.parse(sql),
-                (id, row) -> into.computeIfAbsent(id, k -> new ArrayList<>()).add(row),
+                (id, row, rank) ->
+                        into.computeIfAbsent(id, k -> new ArrayList<>()).add(row),
                 budget);
     }
 
@@ -601,9 +603,27 @@ class IndexQueryExecutorTest extends PostgresIntegrationTest {
                 .satisfies(o -> assertThat(o.matched()).isEqualTo(1));
     }
 
+    @Test
+    void aSearchOrderedByMatchRankDeliversEachRowsRankAndOtherwiseNone() {
+        writer.observe(CLUSTER, messageOn("ORDER.IN", 1, "acme"), Instant.now());
+        writer.observe(OTHER, messageOn("ORDER.IN", 2, "acme acme acme widgets"), Instant.now());
+        String ranked = "SELECT * FROM index.\"ORDER.IN\" WHERE MATCH (body) AGAINST ('acme') ORDER BY match_rank DESC";
+        String plain = "SELECT * FROM index.\"ORDER.IN\" WHERE MATCH (body) AGAINST ('acme')";
+        List<IndexQueryExecutor.ClusterQuery> clusters =
+                List.of(query(CLUSTER, "a", ranked, "ORDER.IN"), query(OTHER, "b", ranked, "ORDER.IN"));
+        List<Double> ranks = new ArrayList<>();
+        List<Double> unranked = new ArrayList<>();
+
+        executor.executeAcross(clusters, parser.parse(ranked), (id, row, rank) -> ranks.add(rank), budget(100));
+        executor.executeAcross(clusters, parser.parse(plain), (id, row, rank) -> unranked.add(rank), budget(100));
+
+        assertThat(ranks).hasSize(2).doesNotContainNull().isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(unranked).hasSize(2).containsOnlyNulls();
+    }
+
     private List<UUID> orderOf(String sql, List<IndexQueryExecutor.ClusterQuery> clusters) {
         List<UUID> order = new ArrayList<>();
-        executor.executeAcross(clusters, parser.parse(sql), (id, row) -> order.add(id), budget(100));
+        executor.executeAcross(clusters, parser.parse(sql), (id, row, rank) -> order.add(id), budget(100));
         return order;
     }
 

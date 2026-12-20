@@ -88,6 +88,10 @@ class EstateQueryCoordinatorTest {
     }
 
     private EstatePlan planOf(String sql, ScopedCluster... clusters) {
+        return planOf(sql, EstatePlan.Source.BROKER, clusters);
+    }
+
+    private EstatePlan planOf(String sql, EstatePlan.Source source, ScopedCluster... clusters) {
         QueryAst ast = parser.parse(sql);
         List<EstatePlan.ClusterPlan> plans = new ArrayList<>();
         for (ScopedCluster c : clusters) {
@@ -105,9 +109,8 @@ class EstateQueryCoordinatorTest {
                     List.of());
             plans.add(new EstatePlan.ClusterPlan(
                     c,
-                    EstatePlan.Source.BROKER,
-                    List.of(new EstatePlan.TargetPlan(
-                            "ORDER.IN", EstatePlan.Source.BROKER, EstatePlan.Estimate.of(10), null)),
+                    source,
+                    List.of(new EstatePlan.TargetPlan("ORDER.IN", source, EstatePlan.Estimate.of(10), null)),
                     List.of(),
                     List.of(),
                     EstatePlan.TimeBound.NONE,
@@ -296,6 +299,37 @@ class EstateQueryCoordinatorTest {
         assertThat(done.order()).extracting(p -> p.row().messageId()).containsExactly(6L, 2L, 4L);
         assertThat(done.matchedAtLeast()).isEqualTo(3);
         assertThat(done.more()).isFalse();
+    }
+
+    @Test
+    void aFullTextSearchKeepsTheBestRankedRowsOfEveryClusterWhicheverArrivesFirst() {
+        ScopedCluster a = cluster("a");
+        ScopedCluster b = cluster("b");
+        // The worst rows arrive first, so keeping the first to arrive would keep the wrong two.
+        when(index.executeAcross(any(), any(), any(), any())).thenAnswer(call -> {
+            IndexQueryExecutor.ClusterRowSink sink = call.getArgument(2);
+            sink.row(a.id(), rowAt(100, 1), 0.1);
+            sink.row(b.id(), rowAt(100, 2), 0.2);
+            sink.row(a.id(), rowAt(100, 3), 0.9);
+            sink.row(b.id(), rowAt(100, 4), 0.5);
+            sink.row(a.id(), rowAt(100, 5), 0.7);
+            return new IndexQueryExecutor.IndexAnswer(Map.of(), List.of());
+        });
+
+        Done done = coordinator(4, Duration.ofSeconds(30))
+                .run(
+                        new Request(
+                                planOf(
+                                        "SELECT * FROM q WHERE MATCH (body) AGAINST ('order') ORDER BY match_rank DESC LIMIT 2",
+                                        EstatePlan.Source.INDEX,
+                                        a,
+                                        b),
+                                "u",
+                                null),
+                        new Recorder(),
+                        new Token());
+
+        assertThat(done.order()).extracting(p -> p.row().messageId()).containsExactly(3L, 5L);
     }
 
     @Test

@@ -460,7 +460,7 @@ public class EstateQueryCoordinator {
                     }
                 } else {
                     var answer = indexExecutor.executeAcross(
-                            queries, plan.ast(), (cluster, row) -> accept(cluster, row), budget);
+                            queries, plan.ast(), (cluster, row, rank) -> accept(cluster, row, rank), budget);
                     boolean rowCap = answer.bounds().stream().anyMatch(b -> b.kind() == Bound.Kind.ROW_LIMIT);
                     for (ClusterPlan c : clusters) {
                         long n = answer.outcomes().getOrDefault(c.cluster().id(), List.of()).stream()
@@ -658,7 +658,7 @@ public class EstateQueryCoordinator {
 
             @Override
             public void row(Row row) {
-                accept(cluster.cluster().id(), cluster.cluster(), row);
+                accept(cluster.cluster().id(), cluster.cluster(), row, null);
             }
 
             @Override
@@ -672,16 +672,17 @@ public class EstateQueryCoordinator {
             }
         }
 
-        private void accept(UUID clusterId, Row row) {
+        private void accept(UUID clusterId, Row row, Double rank) {
             ScopedCluster cluster = plan.clusters().stream()
                     .map(ClusterPlan::cluster)
                     .filter(c -> c.id().equals(clusterId))
                     .findFirst()
                     .orElseThrow();
-            accept(clusterId, cluster, row);
+            accept(clusterId, cluster, row, rank);
         }
 
-        private void accept(UUID clusterId, ScopedCluster cluster, Row row) {
+        /** @param rank the index's {@code ts_rank_cd} for the row when the query orders by {@code match_rank} */
+        private void accept(UUID clusterId, ScopedCluster cluster, Row row, Double rank) {
             String position = position(clusterId, row.nodeId());
             AtomicLong left = skipLeft.get(position);
             if (!count && left != null && left.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
@@ -694,7 +695,7 @@ public class EstateQueryCoordinator {
             }
             delivered.computeIfAbsent(position, k -> new AtomicLong()).incrementAndGet();
             if (ordered) {
-                rank(clusterId, cluster, row);
+                rank(clusterId, cluster, row, rank);
             }
             events.row(clusterId, row);
             // A row with no timestamp (an index gap, a browse that carries none) has no place on the time axis:
@@ -716,11 +717,11 @@ public class EstateQueryCoordinator {
         /** One row with what the query orders by, read once. */
         private record Ranked(UUID clusterId, Row row, Object[] keys, long arrival) {}
 
-        private void rank(UUID clusterId, ScopedCluster cluster, Row row) {
+        private void rank(UUID clusterId, ScopedCluster cluster, Row row, Double matchRank) {
             List<QueryAst.Order> orders = plan.ast().orderBy();
             Object[] keys = new Object[orders.size()];
             for (int i = 0; i < keys.length; i++) {
-                keys[i] = value(orders.get(i).term(), row, cluster);
+                keys[i] = value(orders.get(i).term(), row, cluster, matchRank);
             }
             Integer limit = userLimit(plan);
             synchronized (ranked) {
@@ -771,19 +772,24 @@ public class EstateQueryCoordinator {
         }
 
         private Object value(Term term, Row row, ScopedCluster cluster) {
+            return value(term, row, cluster, null);
+        }
+
+        /** @param matchRank what {@code match_rank} is for this row; null where the source has no relevance */
+        private Object value(Term term, Row row, ScopedCluster cluster, Double matchRank) {
             return switch (term) {
                 case Term.ColumnTerm(var column) -> column(column, row, cluster);
                 case Term.PropertyTerm(var name) -> row.properties().get(name);
                 case Term.JsonTerm(var path) -> jsonPath(row.body(), path);
                 case Term.CaseFold(var inner, var upper) -> {
-                    Object v = value(inner, row, cluster);
+                    Object v = value(inner, row, cluster, matchRank);
                     yield v == null
                             ? null
                             : upper
                                     ? v.toString().toUpperCase(Locale.ROOT)
                                     : v.toString().toLowerCase(Locale.ROOT);
                 }
-                case Term.MatchRank _ -> null;
+                case Term.MatchRank _ -> matchRank;
             };
         }
 

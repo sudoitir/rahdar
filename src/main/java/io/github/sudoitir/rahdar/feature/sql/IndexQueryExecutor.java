@@ -161,7 +161,8 @@ public class IndexQueryExecutor {
 
     /** Where a row of the index lands, with the cluster it belongs to. */
     public interface ClusterRowSink {
-        void row(UUID clusterId, Row row);
+        /** @param rank the row's {@code ts_rank_cd} when the query orders by {@code match_rank}, else null */
+        void row(UUID clusterId, Row row, Double rank);
     }
 
     /**
@@ -204,8 +205,17 @@ public class IndexQueryExecutor {
             }
         }
         List<Object> binds = new ArrayList<>();
-        StringBuilder sql = new StringBuilder("""
-                SELECT observed_at, last_seen_at, message_id, timestamp_ms, expiration_ms, size_bytes,
+        // The relevance the query orders by is also selected, so the coordinator ranks the rows of every cluster by
+        // it instead of by the order they arrive in.
+        String matchTerms = matchTerms(ast.where());
+        boolean ranked = matchTerms != null && ast.orderBy().stream().anyMatch(o -> o.term() instanceof Term.MatchRank);
+        StringBuilder sql = new StringBuilder("SELECT ");
+        if (ranked) {
+            sql.append("ts_rank_cd(to_tsvector('simple', body), websearch_to_tsquery('simple', ?)) AS match_rank, ");
+            binds.add(matchTerms);
+        }
+        sql.append("""
+                observed_at, last_seen_at, message_id, timestamp_ms, expiration_ms, size_bytes,
                        priority, message_type, subscription, destination, node_name, correlation_id, group_id,
                        user_id, reply_to, jms_type, body, props, cluster_id, node_id, durable,
                        origin, orig_destination, source_message_id, body_truncated, body_base64, body_compression, sealed
@@ -217,7 +227,7 @@ public class IndexQueryExecutor {
         binds.add(new UuidArray(pairClusters));
         binds.add(new TextArray(pairQueues));
         appendWhere(sql, binds, ast, byId.values());
-        Sql order = orderBy(ast.orderBy(), matchTerms(ast.where()), clusters);
+        Sql order = orderBy(ast.orderBy(), matchTerms, clusters);
         sql.append(order.text());
         binds.addAll(order.binds());
         long room = Math.max(0, budget.maxRows() - budget.rows());
@@ -233,9 +243,11 @@ public class IndexQueryExecutor {
         Map<UUID, Map<String, Long>> matched = new HashMap<>();
         List<Row> rows = new ArrayList<>();
         List<UUID> owners = new ArrayList<>();
+        List<Double> ranks = new ArrayList<>();
         jdbc.query(creator(sql.toString(), binds), (rs, n) -> {
             UUID cluster = rs.getObject("cluster_id", UUID.class);
             owners.add(cluster);
+            ranks.add(ranked ? rs.getDouble("match_rank") : null);
             rows.add(toRow(rs, cluster, clear.getOrDefault(cluster, false)));
             return null;
         });
@@ -246,7 +258,7 @@ public class IndexQueryExecutor {
             }
             Row row = rows.get(i);
             matched.computeIfAbsent(owners.get(i), k -> new HashMap<>()).merge(row.subscription(), 1L, Long::sum);
-            sink.row(owners.get(i), row);
+            sink.row(owners.get(i), row, ranks.get(i));
         }
         Map<UUID, List<NodeOutcome>> outcomes = new LinkedHashMap<>();
         for (ClusterQuery cluster : clusters) {
