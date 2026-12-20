@@ -155,12 +155,15 @@ function DestinationForm({
   onPreview,
   onPick,
   sourceClusterId,
+  sourceNodeId,
   sourceSubscriptionId,
 }: Readonly<{
   subscriptionName: string;
   redistribute: boolean;
   /** The source, which is never offered as its own target; its id is unknown until the cluster's kinds load. */
   sourceClusterId: string;
+  /** The node the messages are read from: the same subscription on it is the source itself. */
+  sourceNodeId: string | undefined;
   sourceSubscriptionId: string | undefined;
   form: UseFormReturnType<Destination>;
   clusterOptions: { value: string; label: string; disabled: boolean }[];
@@ -180,6 +183,9 @@ function DestinationForm({
   onPick: (row: SubscriptionView | null) => void;
 }>) {
   const { targetClusterId } = form.values;
+  const sameCluster = targetClusterId === sourceClusterId;
+  // The source is the one subscription on its own node of its own cluster; anywhere else the same name is a target.
+  const isSource = sameCluster && (chosenNode === null || chosenNode === sourceNodeId);
   return (
     <form
       noValidate
@@ -246,6 +252,18 @@ function DestinationForm({
           data={targetNodes}
           {...form.getInputProps('targetNodeId')}
           value={chosenNode}
+          onChange={(v) => {
+            form.setFieldValue('targetNodeId', v);
+            // The same queue on another node of this cluster is the usual target, so it is filled in; the source's own
+            // node and another cluster start empty.
+            const { targetSubscription } = form.values;
+            if (sameCluster && v && v !== sourceNodeId && targetSubscription === '') {
+              form.setFieldValue('targetSubscription', subscriptionName);
+            } else if (sameCluster && (!v || v === sourceNodeId) && targetSubscription === subscriptionName) {
+              form.setFieldValue('targetSubscription', '');
+              onPick(null);
+            }
+          }}
           nothingFoundMessage="This cluster has no nodes Rahdar knows of."
         />
         {redistribute ? null : (
@@ -258,7 +276,7 @@ function DestinationForm({
             description="The subscription on the target node. A subscription that does not exist is checked in the preview."
             {...form.getInputProps('targetSubscription')}
             value={form.values.targetSubscription}
-            exclude={targetClusterId === sourceClusterId ? sourceSubscriptionId : undefined}
+            exclude={isSource ? sourceSubscriptionId : undefined}
             unknownHint="No subscription by that name on this cluster yet. The preview says whether the broker would create it."
           />
         )}
@@ -652,6 +670,7 @@ export function TransferDialog({
             onPreview={() => takePreview()}
             onPick={setPicked}
             sourceClusterId={clusterId}
+            sourceNodeId={sourceNode?.id}
             sourceSubscriptionId={sourceSubscriptionId}
           />
         ) : null}

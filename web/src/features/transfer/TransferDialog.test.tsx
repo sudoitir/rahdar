@@ -9,6 +9,7 @@ import { server } from '../../test/setup.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
 import { clusterHandlers, endpoint, finding, meHandler, previewHandler, run } from './fixtures.ts';
 import { holdButton } from '../../test/hold.ts';
+import { subscriptionIdentity } from '../../test/wire.ts';
 
 const navigate = vi.fn();
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -47,9 +48,6 @@ async function pickNode(user: ReturnType<typeof userEvent.setup>, name: string) 
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
   await user.click(await screen.findByRole('option', { name }));
-  // The target starts empty (a transfer goes to another subscription); these tests name one by hand.
-  const subscription = within(dialog).queryByRole('textbox', { name: 'Target subscription' });
-  if (subscription && (subscription as HTMLInputElement).value === '') await user.type(subscription, 'orders');
   return dialog;
 }
 
@@ -95,6 +93,75 @@ describe('TransferDialog what it transfers', () => {
 
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ selection: { kind: 'FILTER', ids: null, filter: 'priority > 4' } });
+  });
+});
+
+function serveSubscriptions() {
+  const row = (name: string) => ({
+    ...subscriptionIdentity(name, name),
+    durable: true,
+    backlog: { value: 3, accuracy: 'EXACT', reason: null, breakdown: false },
+    totalConsumerCount: 0,
+    totalDeliveringCount: 0,
+    totalScheduledCount: 0,
+    nodesPresent: 1,
+    nodesTotal: 1,
+    perNode: [],
+  });
+  const rows = [row('orders'), row('billing')];
+  server.use(
+    http.get('*/api/v1/clusters/:id/subscriptions', () =>
+      HttpResponse.json({ data: rows, count: rows.length, page: 1, pageSize: 300 }),
+    ),
+  );
+}
+
+describe('TransferDialog the source as a target', () => {
+  it('starts empty and does not offer the source while no other node is chosen', async () => {
+    server.use(meHandler(), ...clusterHandlers());
+    serveSubscriptions();
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole('textbox', { name: 'Target subscription' });
+    expect(field).toHaveValue('');
+    await user.click(field);
+
+    expect(await screen.findByRole('option', { name: /^billing, / })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^orders, / })).toBeNull();
+  });
+
+  it('fills in the source name and offers it on another node of the same cluster', async () => {
+    server.use(meHandler(), ...clusterHandlers());
+    serveSubscriptions();
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await pickNode(user, 'node-b');
+    const field = within(dialog).getByRole('textbox', { name: 'Target subscription' });
+    expect(field).toHaveValue('orders');
+    await user.click(field);
+
+    expect(await screen.findByRole('option', { name: /^orders, / })).toBeInTheDocument();
+  });
+
+  it('starts empty on another cluster, and empties again when the cluster changes', async () => {
+    server.use(meHandler(), ...clusterHandlers());
+    serveSubscriptions();
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await pickNode(user, 'node-b');
+    const field = within(dialog).getByRole('textbox', { name: 'Target subscription' });
+    expect(field).toHaveValue('orders');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Target cluster' }));
+    await user.click(await screen.findByRole('option', { name: 'dr-site' }));
+    expect(field).toHaveValue('');
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
+    await user.click(await screen.findByRole('option', { name: 'node-a' }));
+    expect(field).toHaveValue('');
   });
 });
 
