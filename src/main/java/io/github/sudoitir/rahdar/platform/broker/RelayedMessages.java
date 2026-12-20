@@ -12,13 +12,15 @@ import java.util.UUID;
  * consumers, with the broker's own bookkeeping left behind by the transport, plus where it came from.
  *
  * <ul>
- *   <li><b>Copied:</b> the body and its type, priority, absolute expiration, timestamp, id, and every
+ *   <li><b>Copied:</b> the body and its type, priority, absolute expiration, timestamp, and every
  *       property, which keeps group, correlation, reply-to and last-value keys.
  *   <li><b>Made durable:</b> the target receives it in a transaction, and the broker SDK sends every
  *       transacted message durable (a non-durable one is refused), so a non-durable message arrives
  *       durable (ADR-0211).
- *   <li><b>Added:</b> a duplicate-detection id {@code rahdar:<run>:<source message id>}, so a batch
- *       relayed twice is dropped by the target, and the {@code _rahdar_*} provenance properties.
+ *   <li><b>Left to the target:</b> the message id. It is the source system's own (an ActiveMQ Classic id is not an
+ *       Artemis one), so the target assigns its own and the origin id travels in {@code _rahdar_orig_message_id}.
+ *   <li><b>Added:</b> where the target deduplicates, a duplicate-detection id {@code rahdar:<run>:<source message
+ *       id>}, so a batch relayed twice is dropped by the target; and the {@code _rahdar_*} provenance properties.
  * </ul>
  */
 public final class RelayedMessages {
@@ -52,7 +54,7 @@ public final class RelayedMessages {
         }
     }
 
-    public static OutboundMessage of(Message source, Provenance p) {
+    public static OutboundMessage of(Message source, Provenance p, boolean targetDeduplicates) {
         String sourceId = sourceId(source);
         String original = p.staged() ? source.headers().originId().orElse(sourceId) : sourceId;
         Map<String, PropertyValue> provenance = new LinkedHashMap<>();
@@ -63,7 +65,8 @@ public final class RelayedMessages {
         provenance.put(ORIG_MESSAGE_ID, originProperty(original));
         return OutboundMessage.copyOf(source)
                 .withHeaders(source.headers().toBuilder()
-                        .deduplicationId("rahdar:" + p.runId() + ":" + sourceId)
+                        .id(null)
+                        .deduplicationId(targetDeduplicates ? "rahdar:" + p.runId() + ":" + sourceId : null)
                         .durable(null)
                         .build())
                 .withProperties(provenance);
