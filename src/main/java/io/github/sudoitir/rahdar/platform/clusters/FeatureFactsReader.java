@@ -182,7 +182,7 @@ class FeatureFactsReader {
         return new NodeFact(e.id(), e.name(), e.version(), e.active());
     }
 
-    private static CapabilityFact fact(AccessFinding f) {
+    static CapabilityFact fact(AccessFinding f) {
         FeatureState state = !f.applicable() ? FeatureState.NOT_APPLICABLE : state(f.status());
         Remedy remedy = null;
         if (f.remedy() != null) {
@@ -201,11 +201,16 @@ class FeatureFactsReader {
                     mediaType(f.snippet()),
                     null,
                     f.cause());
-        } else if (f.cause() != null && state == FeatureState.UNAVAILABLE) {
-            // A cause with no remedy text still says what kind of gap it is.
+        } else if (f.cause() != null && (state == FeatureState.UNAVAILABLE || modeLacksIt(state, f.cause()))) {
+            // A cause with no remedy text still says what kind of gap it is, and a feature the cluster's mode lacks
+            // keeps its cause so Supported features can list it apart.
             remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null, f.cause());
         }
         return new CapabilityFact(state, f.reason(), remedy);
+    }
+
+    private static boolean modeLacksIt(FeatureState state, String cause) {
+        return state == FeatureState.NOT_APPLICABLE && "mode".equals(cause);
     }
 
     /** The Artemis probe's five assessments, under the ids the drivers of other systems use. */

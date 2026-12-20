@@ -41,7 +41,9 @@ final class ClusterFeatureViews {
                 .findFirst()
                 .map(e -> switch (e.state()) {
                     case AVAILABLE -> "KRaft";
-                    case UNAVAILABLE ->
+                    // The driver says the quorum is missing for the mode: unavailable, or not applicable once the
+                    // cluster's mode is settled as the one that lacks it.
+                    case UNAVAILABLE, NOT_APPLICABLE ->
                         e.remedy() != null && "mode".equals(e.remedy().cause()) ? "ZooKeeper" : null;
                     default -> null;
                 })
