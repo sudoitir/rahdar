@@ -162,15 +162,7 @@ describe('ClusterViewNav', () => {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
     // What the Kafka system does have is listed.
-    for (const name of [
-      'Topology',
-      'Destinations',
-      'Consumers',
-      'Channels',
-      'Producers',
-      'Consumer groups',
-      'ACLs',
-    ]) {
+    for (const name of ['Topology', 'Destinations', 'Consumers', 'Channels', 'Producers', 'Consumer groups', 'ACLs']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument());
@@ -199,14 +191,7 @@ describe('ClusterViewNav', () => {
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
 
     await screen.findByRole('link', { name: 'Channels' });
-    for (const name of [
-      'Topology',
-      'Subscriptions',
-      'Destinations',
-      'Consumers',
-      'Channels',
-      'Connections',
-    ]) {
+    for (const name of ['Topology', 'Subscriptions', 'Destinations', 'Consumers', 'Channels', 'Connections']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     // A RabbitMQ cluster has no producers, and none of the views that read one other system.

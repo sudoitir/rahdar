@@ -46,7 +46,9 @@ describe('the composed route tree', () => {
 
     renderAppAt('/clusters/c1/transfers');
 
-    expect(await screen.findByRole('heading', { name: 'transfer is disabled on this installation' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'transfer is disabled on this installation' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('rahdar.features.transfer.enabled=true')).toBeInTheDocument();
     // The place, in the header, still frames the page: the cluster's switcher, contributed by the clusters feature.
     expect(await screen.findByRole('button', { name: /^Cluster prod-eu/ })).toBeInTheDocument();
