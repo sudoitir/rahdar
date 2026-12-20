@@ -42,37 +42,153 @@ export type Position =
 
 // The name may be opened with a double quote: a wildcard has to be quoted (`FROM "orders.*"`).
 const FROM = /\bfrom\s+"?([\w.*#>$-]*)$/i;
-const CLUSTER = /\bcluster\s*(?:=|<>|!=|(?:not\s+)?in\s*\((?:[^)]*,)?)\s*('?)([^',()]*)$/i;
-const SYSTEM = /\bsystem\s*(?:=|<>|!=|(?:not\s+)?in\s*\((?:[^)]*,)?)\s*('?)([^',()]*)$/i;
 const PROPS = /\bprops\.([\w.-]*)$/i;
 const HEADERS = /\bheaders\.([\w.-]*)$/i;
 const JSON_PATH = /body\s*->>\s*'([^']*)$/i;
-const VALUE =
-  /((?:props|headers)\.[\w.-]+|[A-Za-z_]\w*|body\s*->>\s*'[^']*')\s*(?:=|<>|!=|>=|<=|>|<|like)\s*('?)([^'\s]*)$/i;
+
+// The three readings below end at the cursor, so each scans back from the end of the text: a pattern anchored there
+// retries from every start and backtracks on a long run of spaces.
+const SPACE = /\s/;
+const WORD = /\w/;
+const COMPARATORS = ['>=', '<=', '<>', '!=', '=', '>', '<'];
+
+function skipSpaceBack(text: string, at: number): number {
+  let i = at;
+  while (i > 0 && SPACE.test(text.charAt(i - 1))) i -= 1;
+  return i;
+}
+
+/** Where the whole word `word` that ends at `end` starts, in any case, or -1. */
+function wordEndingAt(text: string, end: number, word: string): number {
+  const start = end - word.length;
+  if (start < 0 || text.slice(start, end).toLowerCase() !== word) return -1;
+  return start > 0 && WORD.test(text.charAt(start - 1)) ? -1 : start;
+}
+
+/** Whether `head` ends with `word`, an operator that takes a value or a list, and the space after it. */
+function endsWithOperator(head: string, word: string): boolean {
+  const end = skipSpaceBack(head, head.length);
+  const last = head.charAt(end - 1);
+  let op = -1;
+  if (last === '=') op = head.charAt(end - 2) === '!' ? end - 2 : end - 1;
+  else if (last === '>' && head.charAt(end - 2) === '<') op = end - 2;
+  if (op >= 0) return wordEndingAt(head, skipSpaceBack(head, op), word) >= 0;
+  if (last !== '(' && last !== ',') return false;
+  // A list: back to its opening parenthesis, which a closed one in between rules out.
+  let open = end - 1;
+  while (open >= 0 && head.charAt(open) !== '(') {
+    if (head.charAt(open) === ')') return false;
+    open -= 1;
+  }
+  const inEnd = skipSpaceBack(head, open);
+  if (open < 0 || head.slice(inEnd - 2, inEnd).toLowerCase() !== 'in') return false;
+  const gap = skipSpaceBack(head, inEnd - 2);
+  const not = gap < inEnd - 2 ? wordEndingAt(head, gap, 'not') : -1;
+  if (not >= 0 && wordEndingAt(head, skipSpaceBack(head, not), word) >= 0) return true;
+  return wordEndingAt(head, gap, word) >= 0;
+}
+
+/** `word = x` with no quote or list before the cursor: the text after the operator. */
+function afterInlineOperator(segment: string, word: string): string | null {
+  const find = new RegExp(word, 'gi');
+  for (let hit = find.exec(segment); hit; hit = find.exec(segment)) {
+    if (hit.index > 0 && WORD.test(segment.charAt(hit.index - 1))) continue;
+    let i = hit.index + word.length;
+    while (SPACE.test(segment.charAt(i))) i += 1;
+    const op = ['<>', '!=', '='].find((o) => segment.startsWith(o, i));
+    if (op) return segment.slice(i + op.length).trimStart();
+  }
+  return null;
+}
+
+/** The value being typed after `cluster =`, `cluster IN (…, ` and the like, for the column `word`. */
+function scopeValue(before: string, word: string): { prefix: string; quoted: boolean } | null {
+  let mark = before.length - 1;
+  while (mark >= 0 && !"',()".includes(before.charAt(mark))) mark -= 1;
+  const char = before.charAt(mark);
+  if (char === "'" && endsWithOperator(before.slice(0, mark), word)) {
+    return { prefix: before.slice(mark + 1), quoted: true };
+  }
+  if ((char === ',' || char === '(') && endsWithOperator(before.slice(0, mark + 1), word)) {
+    return { prefix: before.slice(mark + 1).trimStart(), quoted: false };
+  }
+  const inline = afterInlineOperator(before.slice(mark + 1), word);
+  return inline === null ? null : { prefix: inline, quoted: false };
+}
+
+/** The field of a comparison, when `text` ends with it: `props.x`, `headers.x`, a column, or `body ->> 'path'`. */
+function fieldEndingText(text: string): string | null {
+  const end = text.length;
+  if (text.endsWith("'")) {
+    const open = end > 1 ? text.lastIndexOf("'", end - 2) : -1;
+    if (open < 0) return null;
+    const arrow = skipSpaceBack(text, open);
+    if (text.slice(arrow - 3, arrow) !== '->>') return null;
+    const body = wordEndingAt(text, skipSpaceBack(text, arrow - 3), 'body');
+    return body < 0 ? null : text.slice(body);
+  }
+  let start = end;
+  while (start > 0 && /[\w.-]/.test(text.charAt(start - 1))) start -= 1;
+  const run = text.slice(start).toLowerCase();
+  const named = ['props.', 'headers.']
+    .map((prefix) => ({ prefix, at: run.indexOf(prefix) }))
+    .filter(({ prefix, at }) => at >= 0 && run.length > at + prefix.length)
+    .map(({ at }) => at);
+  if (named.length > 0) return text.slice(start + Math.min(...named));
+  let id = end;
+  while (id > 0 && WORD.test(text.charAt(id - 1))) id -= 1;
+  while (id < end && !/[A-Za-z_]/.test(text.charAt(id))) id += 1;
+  return id < end ? text.slice(id) : null;
+}
+
+/** The field when `head` ends with it, a comparison operator and the space after. */
+function fieldOfComparison(head: string): string | null {
+  const end = skipSpaceBack(head, head.length);
+  const op = [...COMPARATORS, 'like'].find((c) => head.slice(end - c.length, end).toLowerCase() === c);
+  return op === undefined ? null : fieldEndingText(head.slice(0, skipSpaceBack(head, end - op.length)));
+}
+
+/** A value being typed after a comparison: its field, whether it is quoted, and what is typed so far. */
+function valueTyped(before: string): { field: string; quoted: boolean; prefix: string } | null {
+  let start = before.length;
+  while (start > 0 && !/[\s']/.test(before.charAt(start - 1))) start -= 1;
+  const prefix = before.slice(start);
+  const quoted = before.charAt(start - 1) === "'";
+  const head = before.slice(0, quoted ? start - 1 : start);
+  const field = fieldOfComparison(head);
+  if (field !== null) return { field, quoted, prefix };
+  // The operator is the first characters typed, or has no space around it: `x =` then `>1`, or `x=ab`.
+  for (let i = quoted ? 1 : 0; i < prefix.length; i += 1) {
+    // \`like\` is a word, so it is read as the operator only with its field before it, across a space.
+    for (const c of i === 0 ? [...COMPARATORS, 'like'] : COMPARATORS) {
+      if (prefix.slice(i, i + c.length).toLowerCase() !== c) continue;
+      const named =
+        i === 0 ? fieldEndingText(before.slice(0, skipSpaceBack(before, start))) : fieldEndingText(prefix.slice(0, i));
+      if (named !== null) return { field: named, quoted: false, prefix: prefix.slice(i + c.length) };
+    }
+  }
+  return null;
+}
 
 /** Reads the cursor's position in the query from the text before it. Pure. */
 export function positionIn(before: string): Position {
   const from = FROM.exec(before);
   if (from) return { kind: 'from', prefix: from[1] ?? '' };
-  const cluster = CLUSTER.exec(before);
-  if (cluster) return { kind: 'cluster', prefix: cluster[2] ?? '', quoted: cluster[1] === "'" };
-  const system = SYSTEM.exec(before);
-  if (system) return { kind: 'system', prefix: system[2] ?? '', quoted: system[1] === "'" };
+  const cluster = scopeValue(before, 'cluster');
+  if (cluster) return { kind: 'cluster', ...cluster };
+  const system = scopeValue(before, 'system');
+  if (system) return { kind: 'system', ...system };
   const json = JSON_PATH.exec(before);
   if (json) return { kind: 'names', field: 'JSON_PATH', prefix: json[1] ?? '' };
   const props = PROPS.exec(before);
   if (props) return { kind: 'names', field: 'PROPERTY', prefix: props[1] ?? '' };
   const headers = HEADERS.exec(before);
   if (headers) return { kind: 'names', field: 'HEADER', prefix: headers[1] ?? '' };
-  const value = VALUE.exec(before);
-  if (value)
-    return {
-      kind: 'value',
-      field: (value[1] ?? '').replace(/\s+/g, ''),
-      prefix: value[3] ?? '',
-      quoted: value[2] === "'",
-    };
-  return { kind: 'general', prefix: /[\w.]*$/.exec(before)?.[0] ?? '' };
+  const value = valueTyped(before);
+  if (value) return { kind: 'value', ...value, field: value.field.replace(/\s+/g, '') };
+  let word = before.length;
+  while (word > 0 && /[\w.]/.test(before.charAt(word - 1))) word -= 1;
+  return { kind: 'general', prefix: before.slice(word) };
 }
 
 const SYSTEMS = Object.keys(SYSTEM_WORD);

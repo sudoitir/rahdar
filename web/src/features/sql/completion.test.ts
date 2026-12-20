@@ -142,3 +142,33 @@ describe('optionsFor', () => {
     expect(await optionsFor({ kind: 'general', prefix: '' }, data)).toBeNull();
   });
 });
+
+describe('positionIn on long input', () => {
+  it('reads an operator, a list and a value, and finishes fast on adversarial text', () => {
+    expect(positionIn("SELECT * FROM t WHERE cluster NOT IN ('a', 'b', c")).toEqual({
+      kind: 'cluster',
+      prefix: 'c',
+      quoted: false,
+    });
+    expect(positionIn("WHERE system = 'ka")).toEqual({ kind: 'system', prefix: 'ka', quoted: true });
+    expect(positionIn("WHERE body ->> 'a' >= 5")).toEqual({
+      kind: 'value',
+      field: "body->>'a'",
+      prefix: '5',
+      quoted: false,
+    });
+    const started = performance.now();
+    const long = 200_000;
+    for (const text of [
+      'cluster'.repeat(long / 7),
+      `cluster =${' '.repeat(long)}x'`,
+      `cluster IN (${'a, '.repeat(long / 3)}')`,
+      `x${' '.repeat(long)}=${' '.repeat(long)}'`,
+      'a'.repeat(long) + ' ',
+      'cluster='.repeat(long / 8) + ')',
+    ]) {
+      positionIn(text);
+    }
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
