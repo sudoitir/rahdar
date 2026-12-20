@@ -87,7 +87,8 @@ class MessageControllerWholeClusterTest {
                 mock(WholeClusterPurge.class),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
-                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class),
+                mock(io.github.sudoitir.rahdar.feature.messages.DeadLetterQueues.class));
         when(kinds.readAsOne(CLUSTER)).thenReturn(true);
         mvc = standaloneSetup(new MessageController(service, targets, kinds))
                 .setControllerAdvice(new ApiExceptionHandler(), new MessageProblemAdvice())
@@ -137,6 +138,22 @@ class MessageControllerWholeClusterTest {
                 .andExpect(status().isBadRequest());
 
         verify(broker, never()).browseLog(any(), any(), anyInt(), any(), anyInt(), any());
+    }
+
+    @Test
+    void aSendToADestinationOfAClusterNotReadAsOneGoesByIdLikeAQueueSend() throws Exception {
+        ResourceId topic = ResourceId.of("activemq.topic", "orders");
+        when(kinds.readAsOne(CLUSTER)).thenReturn(false);
+        when(targets.require(eq(CLUSTER), eq("activemq.topic"), eq("orders"), any(ResourceClass[].class)))
+                .thenReturn(new Target(topic, ResourceClass.DESTINATION));
+
+        mvc.perform(post(BASE + "activemq.topic/orders/messages")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"TEXT\",\"durable\":true,\"body\":\"hello\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.affectedCount").value(1));
+
+        verify(broker).sendById(eq(CLUSTER), eq(topic), eq(ResourceClass.DESTINATION), any(), any());
     }
 
     @Test

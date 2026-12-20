@@ -27,7 +27,7 @@ export const RATE_OK: EstateClusterRow['rate'] = {
 };
 
 export function row(id: string, name: string, over: Partial<EstateClusterRow> = {}): EstateClusterRow {
-  return {
+  const base: EstateClusterRow = {
     id,
     name,
     environmentId: null,
@@ -46,13 +46,21 @@ export function row(id: string, name: string, over: Partial<EstateClusterRow> = 
     rate: RATE_OK,
     deadLetters: { state: 'OK', count: 0, reason: null },
     firingAlerts: 0,
+    needsAttention: false,
     ...over,
   };
+  // As the server decides it, unless a test says otherwise.
+  const needs =
+    base.health !== 'OK' ||
+    base.reachability !== 'REACHABLE' ||
+    (base.firingAlerts ?? 0) > 0 ||
+    (base.stalledSubscriptions ?? 0) > 0;
+  return over.needsAttention === undefined ? { ...base, needsAttention: needs } : base;
 }
 
 export const TOTALS: EstateOverview['totals'] = {
   clusters: 1,
-  health: { ok: 1, degraded: 0, critical: 0, unknown: 0, unreachable: 0 },
+  health: { ok: 1, degraded: 0, critical: 0, unknown: 0, unreachable: 0, needsAttention: 0 },
   nodes: { total: 2, reachable: 2, accuracy: 'EXACT', reason: null },
   backlog: measure(120),
   inFlight: measure(4),

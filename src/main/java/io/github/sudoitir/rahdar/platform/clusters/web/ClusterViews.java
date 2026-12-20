@@ -486,7 +486,13 @@ public interface ClusterViews {
     record ActiveMqNodeDetail(
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) String openwireUrl,
-            @Schema(requiredMode = REQUIRED) String jolokiaUrl) {}
+            @Schema(requiredMode = REQUIRED) String jolokiaUrl,
+
+            @Schema(
+                    nullable = true,
+                    description = "For a node that shares its message store with others, the name of the first"
+                            + " node of that group; null for a node with its own store.")
+            String storeGroup) {}
 
     /** How a RabbitMQ cluster is reached, as stored: never a secret. */
     record RabbitMqConnectionDetail(

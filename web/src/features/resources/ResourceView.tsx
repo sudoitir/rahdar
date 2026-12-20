@@ -1,7 +1,7 @@
 import { nameOf, refOf } from '../../kernel/api/resourceId.ts';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Button, TextInput } from '@mantine/core';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
 import {
@@ -32,7 +32,11 @@ import type { ApiError } from '../../kernel/api/request.ts';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { inSentence, verbRefusal } from '../../kernel/auth/kindVerbs.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
+import { destinationKindLabelOf, joinedPlurals } from './destinationKind.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
+import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
@@ -251,10 +255,10 @@ function ResourceEmpty({
 }
 
 /** Whether the create button works: refused for the cluster, allowed by a permission, or blocked for want of one. */
-function createGateOf(refusal: string | undefined, allowed: boolean): GateVerdict {
+function createGateOf(refusal: string | undefined, allowed: boolean, noun: string): GateVerdict {
   if (refusal) return { kind: 'blocked', reason: refusal };
   if (allowed) return { kind: 'allowed', uncertain: false };
-  return { kind: 'blocked', reason: 'Creating a destination needs the destination:create permission.' };
+  return { kind: 'blocked', reason: `Creating a ${noun} needs the destination:create permission.` };
 }
 
 /** The remaining five cross-node views, all from one column-spec-driven grid (ADR-0017). */
@@ -298,31 +302,31 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
   const cluster = useCluster(clusterId);
   const destinationKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'DESTINATION');
   // One destination kind uses that kind's label (Topics, New topic). Artemis and RabbitMQ keep the role words.
-  const systemId = cluster.data?.system?.id;
-  const kindLabel =
-    kind === 'destinations' &&
-    destinationKinds.length === 1 &&
-    systemId !== 'artemis' &&
-    systemId !== 'rabbitmq' &&
-    systemId
-      ? destinationKinds[0].label
-      : undefined;
-  const title = kindLabel?.plural ?? kind.charAt(0).toUpperCase() + kind.slice(1);
+  const kindLabel = kind === 'destinations' ? destinationKindLabelOf(cluster.data) : undefined;
+  const subscriptionKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'SUBSCRIPTION');
+  const nodeCount = cluster.data?.topology.nodes.length ?? 0;
+  // The title is the navigation's word for the page ("Destinations"); the description names the kinds it holds.
+  const title = kind.charAt(0).toUpperCase() + kind.slice(1);
   const createName = kindLabel ? `New ${inSentence(kindLabel.singular)}` : 'New destination';
   const noun = kindLabel ? inSentence(kindLabel.singular) : config.noun;
   const createRefusal =
     cluster.data?.system && destinationKinds.length > 0 && !destinationKinds.some((k) => k.verbs.includes('create'))
       ? verbRefusal(cluster.data.system.name, destinationKinds[0].label, 'create')
       : undefined;
-  const offerCreate = kind === 'destinations' && (createSlot.length > 0 || createRefusal !== undefined);
+  // A cluster whose ledger says it cannot manage destinations is not offered the control (ADR-0258).
+  const manageStatus = featureStatus(cluster.data?.features, FEATURE.destinationsManage);
+  const offerCreate =
+    kind === 'destinations' &&
+    (manageStatus.visible || !manageStatus.known) &&
+    (createSlot.length > 0 || createRefusal !== undefined);
   const mayCreate = can('destination:create', clusterId) || (createPatterns(clusterId, 'destination')?.length ?? 0) > 0;
-  const createGate = createGateOf(createRefusal, mayCreate);
+  const createGate = createGateOf(createRefusal, mayCreate, noun);
 
   const fetchedAt = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null;
   const system = cluster.data?.system?.id;
   const columns = useMemo(
-    () => config.columns({ clusterId, fetchedAt, system }),
-    [config, clusterId, fetchedAt, system],
+    () => config.columns({ clusterId, fetchedAt, system, oneKind: kindLabel !== undefined }),
+    [config, clusterId, fetchedAt, system, kindLabel],
   );
 
   const setSort = (sort: string | undefined) =>
@@ -343,7 +347,26 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
     <Page fill>
       <PageHeader
         title={title}
-        description={kindLabel ? `${kindLabel.plural} on this cluster, read live from the brokers.` : config.summary}
+        description={
+          kindLabel ? (
+            <>
+              {kindLabel.plural} on this cluster, read live from{' '}
+              {nodeCount > 1 ? `its ${nodeCount} brokers, one row for each broker that holds one` : 'its broker'}.
+              {subscriptionKinds.length > 0 ? (
+                <>
+                  {' '}
+                  {joinedPlurals(subscriptionKinds.map((k) => k.label))} are listed under{' '}
+                  <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
+                    Subscriptions
+                  </Link>
+                  .
+                </>
+              ) : null}
+            </>
+          ) : (
+            config.summary
+          )
+        }
       />
       <Toolbar
         label={`${title} filters`}
@@ -388,7 +411,11 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
               pageSize={PAGE_SIZE}
               total={total}
               onChange={setPage}
-              label={kindLabel ? inSentence(kindLabel.plural) : `${config.noun}s`}
+              label={
+                kindLabel
+                  ? `${inSentence(kindLabel.plural)}${nodeCount > 1 ? ' (rows, one per broker)' : ''}`
+                  : `${config.noun}s`
+              }
             />
           ) : undefined,
         }}

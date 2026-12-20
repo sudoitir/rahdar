@@ -44473,6 +44473,10 @@
             "type" : "string",
             "description" : "http(s)://host:port/api/jolokia; every node is asked who is live.",
             "minLength" : 1
+          },
+          "storeGroup" : {
+            "type" : [ "string", "null" ],
+            "description" : "Nodes with the same non-blank value share one message store (a shared-store pair); absent, null or blank means the node has its own store. A label of up to 255 characters with no control characters; the console uses the name of the group's first node."
           }
         },
         "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
@@ -45197,6 +45201,10 @@
           },
           "jolokiaUrl" : {
             "type" : "string"
+          },
+          "storeGroup" : {
+            "type" : [ "string", "null" ],
+            "description" : "For a node that shares its message store with others, the name of the first node of that group; null for a node with its own store."
           }
         },
         "required" : [ "jolokiaUrl", "name", "openwireUrl" ]
@@ -46299,8 +46307,7 @@
           },
           "destination" : {
             "type" : "string",
-            "description" : "The id of the destination this subscription binds to.",
-            "minLength" : 1
+            "description" : "The id of the destination this subscription binds to. A system whose subscriptions have no parent destination, such as an ActiveMQ Classic queue, takes none."
           },
           "attributes" : {
             "type" : "object",
@@ -46308,7 +46315,7 @@
             "description" : "The system's properties of the subscription: routingType (ANYCAST or MULTICAST), durable (default true), autoCreateAddress (default true), filter, maxConsumers, purgeOnNoConsumers, exclusive, nonDestructive, ringSize."
           }
         },
-        "required" : [ "destination", "kind", "name" ]
+        "required" : [ "kind", "name" ]
       },
       "LifecycleOutcomeView" : {
         "type" : "object",
@@ -51648,6 +51655,10 @@
               "type" : "null"
             } ],
             "description" : "The team whose patterns own this subscription; null when no team does."
+          },
+          "deadLetter" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known."
           }
         },
         "required" : [ "allowedActions", "backlog", "durable", "id", "kind", "kindLabel", "name", "nativeAttributes", "nodesPresent", "nodesTotal", "paused", "perNode", "totalConsumerCount", "totalDeliveringCount", "totalScheduledCount" ]
@@ -53460,7 +53471,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "APPROVAL" ]
+            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "STALLED_SUBSCRIPTIONS", "APPROVAL" ]
           },
           "severity" : {
             "type" : "string",
@@ -53569,9 +53580,18 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "Null without alert:read on the cluster."
+          },
+          "stalledSubscriptions" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Stalled subscriptions the caller may read. Null when consumer health is off or the cluster's figures could not be read."
+          },
+          "needsAttention" : {
+            "type" : "boolean",
+            "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy."
           }
         },
-        "required" : [ "backlog", "deadLetters", "freshness", "health", "healthNotes", "healthNotesTruncated", "id", "inFlight", "name", "nodes", "rate", "reachability", "subscriptions" ]
+        "required" : [ "backlog", "deadLetters", "freshness", "health", "healthNotes", "healthNotesTruncated", "id", "inFlight", "name", "needsAttention", "nodes", "rate", "reachability", "subscriptions" ]
       },
       "DeadLetters" : {
         "type" : "object",
@@ -53666,9 +53686,14 @@
           "unreachable" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "needsAttention" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok."
           }
         },
-        "required" : [ "critical", "degraded", "ok", "unknown", "unreachable" ]
+        "required" : [ "critical", "degraded", "needsAttention", "ok", "unknown", "unreachable" ]
       },
       "Measure" : {
         "type" : "object",
@@ -54537,7 +54562,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "replication", "co-replication", "partition", "federation", "shovel" ]
+            "enum" : [ "replication", "co-replication", "partition", "federation", "shovel", "network" ]
           },
           "tone" : {
             "type" : "string",
@@ -57195,6 +57220,10 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "The cursor of the next page; absent on the last."
+          },
+          "unanswered" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered."
           }
         },
         "required" : [ "items" ]
@@ -58549,8 +58578,8 @@
             "type" : "string"
           },
           "destination" : {
-            "type" : "string",
-            "description" : "The id of the destination it is bound to."
+            "type" : [ "string", "null" ],
+            "description" : "The id of the destination it is bound to; null for a queue with no destination above it."
           },
           "totalDepth" : {
             "type" : [ "integer", "null" ],
@@ -58569,7 +58598,7 @@
             }
           }
         },
-        "required" : [ "destination", "id", "kind", "kindLabel", "name", "perNode", "unknownDepthNodes" ]
+        "required" : [ "id", "kind", "kindLabel", "name", "perNode", "unknownDepthNodes" ]
       },
       "DeadLetterView" : {
         "type" : "object",

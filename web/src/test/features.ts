@@ -12,7 +12,7 @@ type State = Entry['state'];
 export function ledger(
   states: Record<string, State | Partial<Entry>> = {},
   over: Partial<Features> = {},
-  system: 'artemis' | 'kafka' | 'rabbitmq' = 'artemis',
+  system: 'artemis' | 'kafka' | 'rabbitmq' | 'activemq' = 'artemis',
 ): Features {
   // The server always says what cannot exist on the cluster's system; a test cluster says it too.
   states = { ...notApplicableOn(system), ...states };
@@ -47,11 +47,12 @@ export function stateMap(states: Record<string, State> = {}): Record<string, Sta
   return states;
 }
 
-const SYSTEMS = ['artemis', 'kafka', 'rabbitmq'] as const;
+const SYSTEMS = ['artemis', 'kafka', 'rabbitmq', 'activemq'] as const;
 const ARTEMIS_ONLY: string[] = [FEATURE.routing, FEATURE.routingManage, FEATURE.requestReply, FEATURE.sqlIndex];
 /** What each system's kinds lack (resource classes it has no resource of). */
 const KINDS_LACK: Record<(typeof SYSTEMS)[number], string[]> = {
   artemis: [],
+  activemq: [],
   kafka: [FEATURE.resourcesConnections],
   rabbitmq: [FEATURE.resourcesProducers, FEATURE.deadLetters, FEATURE.transfers],
 };

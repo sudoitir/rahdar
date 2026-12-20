@@ -9,12 +9,19 @@
   display: block;
 }
 
-/* A line break in a wrapping toolbar: the filter always sits on its own row, so the browse controls
-   growing a button when the page arrives cannot wrap it. The negative margin cancels the extra gap. */
-.rowBreak {
-  flex-basis: 100%;
-  block-size: 0;
-  margin-block-start: calc(-1 * var(--mantine-spacing-sm));
+/* Follow is a 24px target the height of the buttons beside it, so the row of controls is one line. */
+.follow {
+  display: flex;
+  align-items: center;
+  block-size: var(--as-control-h-xs);
+}
+
+/* Where the group stands, on its own line under the toolbar at its start edge. The line is held while it is empty or
+   changing, so the table below never moves. */
+.helper {
+  min-block-size: calc(var(--mantine-font-size-xs) * var(--mantine-line-height));
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
 }
 
 /* Rows a resume releases fade in, opacity only; rows that arrive while following do not animate. */
@@ -61,4 +68,9 @@ div.released {
   min-inline-size: 0;
   align-self: flex-start;
   margin-block-start: 1rem;
+}
+
+/* Nothing scanned yet: no slot, so an empty box does not wrap under the filter and open a gap above the next line. */
+.scanSlot:empty {
+  display: none;
 }

@@ -12,6 +12,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class BrokerSystems {
 
+    /** The systems that have no per-node management URL: Rahdar manages them through the cluster connection. */
+    private static final Set<String> CONNECTION_MANAGED = Set.of("kafka");
+
     private final BrokerDrivers drivers;
     private final NodeDirectory directory;
 
@@ -37,6 +40,15 @@ public class BrokerSystems {
     /** The id of the system the cluster runs. */
     public String idOf(UUID clusterId) {
         return directory.system(clusterId);
+    }
+
+    /**
+     * Whether Rahdar holds what it needs to manage a node of this cluster. A system whose management API is the
+     * cluster connection itself (Kafka's Admin API) needs no management URL on the node; every other system manages a
+     * node through the URL it holds for it, so a node without one is found but not manageable.
+     */
+    public boolean canManage(UUID clusterId, String managementUrl) {
+        return managementUrl != null || CONNECTION_MANAGED.contains(idOf(clusterId));
     }
 
     /** The system the cluster runs, as its driver describes it; empty when no installed driver serves it. */

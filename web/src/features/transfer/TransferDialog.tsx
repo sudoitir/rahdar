@@ -8,7 +8,7 @@ import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useNavigate } from '@tanstack/react-router';
 
 import { useCluster, useClusters, useRoleIds } from '../clusters/index.ts';
-import { DestinationPicker } from '../resources/index.ts';
+import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
@@ -153,9 +153,18 @@ function DestinationForm({
   previewing,
   onCancel,
   onPreview,
+  onPick,
+  sourceClusterId,
+  sourceNodeId,
+  sourceSubscriptionId,
 }: Readonly<{
   subscriptionName: string;
   redistribute: boolean;
+  /** The source, which is never offered as its own target; its id is unknown until the cluster's kinds load. */
+  sourceClusterId: string;
+  /** The node the messages are read from: the same subscription on it is the source itself. */
+  sourceNodeId: string | undefined;
+  sourceSubscriptionId: string | undefined;
   form: UseFormReturnType<Destination>;
   clusterOptions: { value: string; label: string; disabled: boolean }[];
   /** How many clusters cannot receive messages and so are not listed. */
@@ -170,8 +179,13 @@ function DestinationForm({
   previewing: boolean;
   onCancel: () => void;
   onPreview: () => void;
+  /** The row the target subscription was picked from, or `null` once it is typed by hand. */
+  onPick: (row: SubscriptionView | null) => void;
 }>) {
   const { targetClusterId } = form.values;
+  const sameCluster = targetClusterId === sourceClusterId;
+  // The source is the one subscription on its own node of its own cluster; anywhere else the same name is a target.
+  const isSource = sameCluster && (chosenNode === null || chosenNode === sourceNodeId);
   return (
     <form
       noValidate
@@ -222,6 +236,11 @@ function DestinationForm({
                 if (!v) return;
                 form.setFieldValue('targetClusterId', v);
                 form.setFieldValue('targetNodeId', null);
+                // A name picked on one cluster means nothing on another: the target starts empty again.
+                if (v !== targetClusterId) {
+                  form.setFieldValue('targetSubscription', '');
+                  onPick(null);
+                }
               }}
             />
           </>
@@ -233,16 +252,31 @@ function DestinationForm({
           data={targetNodes}
           {...form.getInputProps('targetNodeId')}
           value={chosenNode}
+          onChange={(v) => {
+            form.setFieldValue('targetNodeId', v);
+            // The same queue on another node of this cluster is the usual target, so it is filled in; the source's own
+            // node and another cluster start empty.
+            const { targetSubscription } = form.values;
+            if (sameCluster && v && v !== sourceNodeId && targetSubscription === '') {
+              form.setFieldValue('targetSubscription', subscriptionName);
+            } else if (sameCluster && (!v || v === sourceNodeId) && targetSubscription === subscriptionName) {
+              form.setFieldValue('targetSubscription', '');
+              onPick(null);
+            }
+          }}
           nothingFoundMessage="This cluster has no nodes Rahdar knows of."
         />
         {redistribute ? null : (
           <DestinationPicker
             clusterId={targetClusterId}
+            pick="subscription"
+            onPick={onPick}
             label="Target subscription"
             permission="message:send"
             description="The subscription on the target node. A subscription that does not exist is checked in the preview."
             {...form.getInputProps('targetSubscription')}
             value={form.values.targetSubscription}
+            exclude={isSource ? sourceSubscriptionId : undefined}
             unknownHint="No subscription by that name on this cluster yet. The preview says whether the broker would create it."
           />
         )}
@@ -411,8 +445,11 @@ function sendOptions(
   maySend: (clusterId: string) => boolean,
 ) {
   const canReceive = (c: { features: Record<string, string> }) => {
-    const state = c.features[FEATURE.messagesSend];
-    return state !== 'UNAVAILABLE' && state !== 'NOT_APPLICABLE';
+    // A cluster takes a queue transfer only where it can receive messages and its system lands them on a queue.
+    return [FEATURE.messagesSend, FEATURE.transfersToQueues].every((id) => {
+      const state = c.features[id];
+      return state !== 'UNAVAILABLE' && state !== 'NOT_APPLICABLE';
+    });
   };
   const options = (list ?? []).filter(canReceive).map((c) => {
     const allowed = maySend(c.id);
@@ -488,7 +525,9 @@ export function TransferDialog({
       mode: 'MOVE',
       targetClusterId: clusterId,
       targetNodeId: null,
-      targetSubscription: subscriptionName,
+      // Empty, not the source's name: a transfer goes to another subscription (moving to the same one on another node
+      // is Redistribute), and the source is not offered.
+      targetSubscription: redistribute ? subscriptionName : '',
     },
     validateInputOnBlur: true,
     validate: {
@@ -499,10 +538,18 @@ export function TransferDialog({
   });
   const { mode, targetClusterId, targetNodeId } = form.values;
   const [acked, setAcked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<SubscriptionView | null>(null);
 
   const target = useCluster(targetClusterId);
   const sourceIds = useRoleIds(clusterId);
   const targetIds = useRoleIds(redistribute ? clusterId : targetClusterId);
+  // The source's own id, once the cluster's kinds say how to build it, so the picker never offers it as the target.
+  let sourceSubscriptionId: string | undefined;
+  try {
+    sourceSubscriptionId = sourceIds.loaded ? sourceIds.subscription(subscriptionName) : undefined;
+  } catch {
+    sourceSubscriptionId = undefined;
+  }
   const sourceEndpoints = endpointsOf(source.data?.topology);
   const sourceNode = sourceEndpoints.find((e) => e.id === node) ?? sourceEndpoints.find(serving);
   const clusterName = (id: string) => nameOfCluster(clusters.data, id, source.data?.name);
@@ -512,6 +559,7 @@ export function TransferDialog({
     execute.reset();
     form.reset();
     setAcked(new Set());
+    setPicked(null);
     onClose();
   };
 
@@ -553,7 +601,9 @@ export function TransferDialog({
       selection: selectionRequest(selection),
       targetClusterId: redistribute ? clusterId : values.targetClusterId,
       targetNodeId: chosenNode,
-      target: targetIds.subscription(redistribute ? subscriptionName : values.targetSubscription.trim()),
+      target: redistribute
+        ? targetIds.subscription(subscriptionName)
+        : targetIdOf(picked, values.targetSubscription, targetIds.subscription),
     });
   }, focusFirstInvalid(form.getInputNode));
 
@@ -618,6 +668,10 @@ export function TransferDialog({
             previewing={preview.isPending}
             onCancel={close}
             onPreview={() => takePreview()}
+            onPick={setPicked}
+            sourceClusterId={clusterId}
+            sourceNodeId={sourceNode?.id}
+            sourceSubscriptionId={sourceSubscriptionId}
           />
         ) : null}
 

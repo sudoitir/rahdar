@@ -181,6 +181,36 @@ class EstateOverviewSwitchesTest {
     }
 
     @Test
+    void aClusterWithAFiringAlertOrAStalledSubscriptionNeedsAttentionEverywhereTheOverviewSaysIt() {
+        Overview o = overview(alertService, healthService);
+
+        assertThat(row(o).health()).isEqualTo(ClusterHealth.Level.OK);
+        assertThat(row(o).needsAttention()).isTrue();
+        assertThat(row(o).stalledSubscriptions()).isEqualTo(1);
+        assertThat(o.totals().health().ok()).isZero();
+        assertThat(o.totals().health().needsAttention()).isEqualTo(1);
+        assertThat(o.attention().items())
+                .extracting(i -> i.kind())
+                .contains(AttentionKind.ALERT, AttentionKind.STALLED_SUBSCRIPTIONS);
+    }
+
+    @Test
+    void aStalledSubscriptionAloneNeedsAttentionAndAQuietClusterDoesNot() {
+        when(alertService.firingCounts()).thenReturn(List.of());
+        Overview stalled = overview(alertService, healthService);
+        assertThat(row(stalled).needsAttention()).isTrue();
+        assertThat(stalled.attention().items())
+                .extracting(i -> i.kind())
+                .containsExactly(AttentionKind.STALLED_SUBSCRIPTIONS);
+
+        Overview quiet = overview(alertService, null);
+        assertThat(row(quiet).needsAttention()).isFalse();
+        assertThat(row(quiet).stalledSubscriptions()).isNull();
+        assertThat(quiet.totals().health().ok()).isEqualTo(1);
+        assertThat(quiet.totals().health().needsAttention()).isZero();
+    }
+
+    @Test
     void withConsumerHealthOffNothingIsListedAsStalledAndTheReadIsNotPartial() {
         Overview o = overview(alertService, null);
 

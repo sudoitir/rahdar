@@ -49,7 +49,9 @@ export function SubscriptionDetailDrawer({
       position="right"
       size="lg"
       title={
-        subscription ? [destinationOf(subscription), subscription.name].filter(Boolean).join(' / ') : (missing ?? '')
+        subscription
+          ? [...new Set([destinationOf(subscription), subscription.name].filter(Boolean))].join(' / ')
+          : (missing ?? '')
       }
     >
       {!subscription && missing ? (

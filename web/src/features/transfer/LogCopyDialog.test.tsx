@@ -277,7 +277,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     await holdButton(hold);
 
     await waitFor(() => expect(executes).toHaveLength(1));
-    expect(executes[0]).toEqual({ planHash: 'hash-1', acknowledged: ['partition-count-differs'] });
+    expect(executes[0]).toEqual({ planHash: 'hash-1', override: false, acknowledged: ['partition-count-differs'] });
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/transfers/r1' }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -385,7 +385,9 @@ describe('LogCopyDialog preview and confirmation', () => {
     await user.click(within(d).getByRole('checkbox', { name: warning }));
     expect(hold).toBeEnabled();
     await holdButton(hold);
-    await waitFor(() => expect(executes).toEqual([{ planHash: 'hash-1', acknowledged: ['name-resolved-records'] }]));
+    await waitFor(() =>
+      expect(executes).toEqual([{ planHash: 'hash-1', override: false, acknowledged: ['name-resolved-records'] }]),
+    );
   });
 
   it('does not call a cluster another cluster while the cluster list is still loading', async () => {

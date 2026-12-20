@@ -6,7 +6,7 @@ import { ReferenceArea } from 'recharts';
 
 import type { ApiError } from '../../kernel/api/request.ts';
 import { gridProps, labelFormatter, timeAxisProps, yAxisProps, formatInZone } from '../../kernel/metrics/axis.ts';
-import { CHART_HEIGHT, ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
+import { ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
 import { rangeSpec, type MetricRange } from '../../kernel/time/ranges.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -147,6 +147,7 @@ function TrendChart({
   lines,
   format,
   gapOf,
+  caption,
 }: Readonly<{
   series: EstateSeries;
   range: MetricRange;
@@ -154,6 +155,8 @@ function TrendChart({
   lines: LineSpec[];
   format: (n: number) => string;
   gapOf: string;
+  /** The axis's unit, said once above the plot instead of on every tick. */
+  caption: string;
 }>) {
   const from = Date.parse(series.from);
   const to = Date.parse(series.to);
@@ -161,36 +164,53 @@ function TrendChart({
   const shaded = gaps(rows, gapOf, stepMs);
   return (
     <div className={classes.plot}>
-      <LineChart
-        h={CHART_HEIGHT}
-        data={rows}
-        dataKey="ts"
-        withLegend
-        withDots={false}
-        connectNulls={false}
-        curveType="linear"
-        lineChartProps={{ syncId: TRENDS_SYNC_ID }}
-        lineProps={{ isAnimationActive: false }}
-        valueFormatter={format}
-        xAxisProps={timeAxisProps(range, from, to)}
-        yAxisProps={yAxisProps()}
-        gridProps={gridProps()}
-        // Recharts renders its hidden tooltip before any point is hovered, with no label: say nothing, not "Invalid Date".
-        tooltipProps={{
-          labelFormatter: (label) =>
-            Number.isFinite(Number(label)) && label !== '' ? timeOf(range)(Number(label)) : '',
-        }}
-        series={lines.map((l) => ({
-          name: l.name,
-          label: l.label,
-          color: l.color,
-          ...(l.dashed ? { strokeDasharray: '4 4' } : {}),
-        }))}
-      >
-        {shaded.map(([x1, x2]) => (
-          <ReferenceArea key={x1} x1={x1} x2={x2} fill="var(--as-skeleton)" fillOpacity={0.5} ifOverflow="hidden" />
+      <span className={classes.caption}>{caption}</span>
+      {/* The plot takes what the caption and the legend leave of the panel's fixed height, so neither spills out of
+          it onto the notes under the chart. */}
+      <div className={classes.chart}>
+        <LineChart
+          h="100%"
+          data={rows}
+          dataKey="ts"
+          withDots={false}
+          connectNulls={false}
+          curveType="linear"
+          lineChartProps={{ syncId: TRENDS_SYNC_ID }}
+          lineProps={{ isAnimationActive: false }}
+          valueFormatter={format}
+          xAxisProps={timeAxisProps(range, from, to)}
+          yAxisProps={yAxisProps({ tickFormat: 'compact' })}
+          gridProps={gridProps()}
+          // Recharts renders its hidden tooltip before any point is hovered, with no label: say nothing, not "Invalid Date".
+          tooltipProps={{
+            labelFormatter: (label) =>
+              Number.isFinite(Number(label)) && label !== '' ? timeOf(range)(Number(label)) : '',
+          }}
+          series={lines.map((l) => ({
+            name: l.name,
+            label: l.label,
+            color: l.color,
+            ...(l.dashed ? { strokeDasharray: '4 4' } : {}),
+          }))}
+        >
+          {shaded.map(([x1, x2]) => (
+            <ReferenceArea key={x1} x1={x1} x2={x2} fill="var(--as-skeleton)" fillOpacity={0.5} ifOverflow="hidden" />
+          ))}
+        </LineChart>
+      </div>
+      <ul className={classes.legend} aria-label="Legend">
+        {lines.map((l) => (
+          <li key={l.name} className={classes.legendItem}>
+            <span
+              className={classes.swatch}
+              data-dashed={l.dashed || undefined}
+              style={{ borderBlockStartColor: l.color }}
+              aria-hidden
+            />
+            {l.label}
+          </li>
         ))}
-      </LineChart>
+      </ul>
     </div>
   );
 }
@@ -282,6 +302,7 @@ function ThroughputPanel({ read, range }: Readonly<{ read: SeriesRead; range: Me
               range={range}
               rows={rows}
               gapOf="added"
+              caption="Messages per second"
               format={rate}
               lines={[
                 { name: 'added', label: 'Added/s', color: 'var(--as-chart-1)' },
@@ -372,6 +393,7 @@ function BacklogPanel({ read, range }: Readonly<{ read: SeriesRead; range: Metri
             range={range}
             rows={rows}
             gapOf="backlog"
+            caption={estimate ? 'Messages, estimated' : 'Messages'}
             format={format}
             lines={[
               { name: 'backlog', label: 'Backlog', color: 'var(--as-chart-1)' },

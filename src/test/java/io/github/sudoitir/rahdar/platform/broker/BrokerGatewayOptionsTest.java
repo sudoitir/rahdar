@@ -227,4 +227,23 @@ class BrokerGatewayOptionsTest {
                         .as("a probe that adds a node must not drop the cluster's security settings")
                         .containsAllEntriesOf(SECURITY));
     }
+
+    @Test
+    void aProbedNodeKeepsTheDataEndpointsRahdarAlreadyKnows() {
+        RecordingDriver driver = new RecordingDriver();
+        BrokerGateway gateway = gateway(driver, directory(List.of()), sasl());
+        Endpoint openwire = new Endpoint(Plane.DATA, "openwire", "tcp://broker-1:61616");
+
+        try (ProbeSession session = gateway.probe(CLUSTER)) {
+            session.node("https://broker-1:8161/console/jolokia", List.of(openwire));
+        }
+
+        assertThat(driver.connected)
+                .singleElement()
+                .satisfies(spec -> assertThat(spec.nodes())
+                        .singleElement()
+                        .satisfies(node -> assertThat(node.endpoints())
+                                .contains(openwire)
+                                .anyMatch(e -> e.plane() == Plane.MANAGEMENT)));
+    }
 }

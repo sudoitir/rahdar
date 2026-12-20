@@ -1,4 +1,11 @@
-export type GateVerdict = { kind: 'allowed'; uncertain: boolean } | { kind: 'blocked'; reason: string };
+export type GateVerdict =
+  | {
+      kind: 'allowed';
+      uncertain: boolean;
+      /** What is not established, when it is not the usual "not yet proven on this connection"; said under a menu label. */
+      note?: string;
+    }
+  | { kind: 'blocked'; reason: string };
 
 /** What a permission is held on: one cluster, or Rahdar itself. */
 export type GateScope = 'cluster' | 'installation';

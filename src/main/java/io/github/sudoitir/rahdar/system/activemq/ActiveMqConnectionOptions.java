@@ -6,16 +6,22 @@ import io.github.sudoitir.openbroker.Credentials;
 import io.github.sudoitir.openbroker.NodeSpec;
 import io.github.sudoitir.openbroker.activemq.ActiveMqOptions;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
+import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
+import io.github.sudoitir.rahdar.platform.broker.NodeDirectory.KnownNode;
 import io.github.sudoitir.rahdar.system.activemq.internal.persistence.ActiveMqConnectionRepository;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +39,7 @@ class ActiveMqConnectionOptions implements ConnectionOptions {
 
     private final ActiveMqConnectionRepository connections;
     private final ConnectionSettingsSource settings;
+    private final NodeDirectory directory;
 
     @Override
     public String system() {
@@ -51,14 +58,41 @@ class ActiveMqConnectionOptions implements ConnectionOptions {
                 .findById(clusterId)
                 .orElseThrow(() -> new NotFoundException("cluster", clusterId))
                 .getWatchIntervalSeconds();
-        return spec(nodes, seconds);
+        return spec(nodes, seconds, storeGroups(clusterId, nodes));
+    }
+
+    /**
+     * The nodes that share one message store, as the driver reads them: groups split by ';', node ids by ','. A
+     * group is the stored nodes that hold one native id in common; a node alone names none.
+     */
+    private String storeGroups(UUID clusterId, List<NodeSpec> nodes) {
+        Set<String> given = nodes.stream().map(n -> n.id().value()).collect(Collectors.toSet());
+        List<KnownNode> stored = directory.nodes().stream()
+                .filter(n -> n.clusterId().equals(clusterId))
+                .sorted(Comparator.comparing(KnownNode::name))
+                .toList();
+        return ActiveMqPairKey.storedGroups(stored).values().stream()
+                .map(group -> group.stream()
+                        .map(n -> BrokerGateway.idOf(n.id()).value())
+                        .filter(given::contains)
+                        .toList())
+                .filter(ids -> ids.size() > 1)
+                .map(ids -> String.join(",", ids))
+                .collect(Collectors.joining(";"));
     }
 
     /** The spec of declared nodes, shared with the check that registers a cluster. */
     static ClusterSpec spec(List<NodeSpec> nodes, int watchSeconds) {
+        return spec(nodes, watchSeconds, "");
+    }
+
+    private static ClusterSpec spec(List<NodeSpec> nodes, int watchSeconds, String storeGroups) {
         Map<String, String> options = new LinkedHashMap<>();
         options.put(
                 ActiveMqOptions.WATCH_INTERVAL, Duration.ofSeconds(watchSeconds).toString());
+        if (!storeGroups.isEmpty()) {
+            options.put(ActiveMqOptions.STORE_GROUPS, storeGroups);
+        }
         return new ClusterSpec(nodes, List.of(), options);
     }
 

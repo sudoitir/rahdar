@@ -434,6 +434,20 @@
   transform-origin: right bottom;
 }
 
+/* A disabled field says so by its edge as well as its fill: on dark, Mantine's disabled fill is one step from the
+   resting one and an empty disabled textarea read as an empty field to type in. A dashed edge reads the same on both
+   schemes and carries no colour. */
+:root .mantine-Input-input:disabled,
+:root .mantine-Input-input[data-disabled] {
+  border-style: dashed;
+}
+
+/* A dialog has an edge: on dark its surface is one step from the page under the overlay and the shadow does not show
+   there, so without one the dialog ran into the dimmed page. */
+.mantine-Modal-content {
+  border: var(--as-border-w) solid var(--as-border);
+}
+
 /* A pressed control gives a little under the pointer, rather than Mantine's 1px drop. A disabled one
    does not move: it did nothing. */
 .mantine-active {

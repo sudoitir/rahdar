@@ -1,10 +1,15 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Button, Collapse } from '@mantine/core';
+import { Collapse, UnstyledButton } from '@mantine/core';
+import { IconChevronRight } from '@tabler/icons-react';
+
+import { ICON } from '../../ui/icons.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
+import classes from './Disclosure.module.css';
 
 /**
- * A control that opens more detail under it, such as "Show this window as a table". The control stays where it is
- * and is the same element open and closed, so focus never leaves it; the detail opens with the base duration, which
- * is zero under reduced motion.
+ * A control that opens more detail under it, such as "Show this window as a table". It reads as the page's other
+ * inline actions (the link underline, a chevron that turns when open), and stays where it is as the same element open
+ * and closed, so focus never leaves it; the detail opens with the base duration, which is zero under reduced motion.
  */
 export function Disclosure({
   label,
@@ -15,15 +20,15 @@ export function Disclosure({
   const id = useId();
   return (
     <div>
-      <Button
-        variant="subtle"
-        size="compact-xs"
+      <UnstyledButton
+        className={`${linkClasses.link} ${classes.toggle}`}
         aria-expanded={opened}
         aria-controls={id}
         onClick={() => setOpened((o) => !o)}
       >
+        <IconChevronRight size={ICON.sm} aria-hidden className={classes.chevron} />
         {opened ? (openLabel ?? label) : label}
-      </Button>
+      </UnstyledButton>
       <Collapse expanded={opened} id={id}>
         {children}
       </Collapse>

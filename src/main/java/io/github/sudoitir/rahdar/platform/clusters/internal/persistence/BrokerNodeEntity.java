@@ -125,6 +125,12 @@ public class BrokerNodeEntity implements ClusterNode {
         return n;
     }
 
+    /** As above, for a node whose broker-reported id changed while its name did not. */
+    public void mergeReported(String name, String nativeId, List<Endpoint> reached) {
+        this.nativeNodeId = nativeId;
+        mergeReported(name, reached);
+    }
+
     /** Replaces what the driver reports of a node it already knows. */
     public void mergeReported(String name, List<Endpoint> reached) {
         this.name = name;

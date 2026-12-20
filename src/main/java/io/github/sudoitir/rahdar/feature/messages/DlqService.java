@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
@@ -36,7 +37,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -106,11 +109,17 @@ public class DlqService {
                 m -> mappingByName.put(ResourceId.parse(m.getDeadLetter()).name(), m));
         // One row per topic. A mapping wins over an exclusion, an exclusion over the brokers' own declaration, and a
         // declaration over a naming rule; the order is the brokers' declarations, the mappings, then the rule matches.
+        // The brokers' own names are of the class the system's dead-letter queue has: a destination, or on ActiveMQ
+        // Classic a queue.
+        ResourceClass nameClass = extensions
+                .forCluster(clusterId, DeadLetterDestinations.class)
+                .map(DeadLetterDestinations::resourceClass)
+                .orElse(ResourceClass.DESTINATION);
+        boolean queueNames = nameClass == ResourceClass.SUBSCRIPTION;
         Map<String, String> purposes = new LinkedHashMap<>();
         cached.destinations().forEach((name, purpose) -> {
             if (excluded.isEmpty()
-                    || !excluded.contains(
-                            idOf(kinds, ResourceClass.DESTINATION, name).format())
+                    || !excluded.contains(idOf(kinds, nameClass, name).format())
                     || mappingByName.containsKey(name)) {
                 purposes.put(name, purpose);
             }
@@ -121,9 +130,12 @@ public class DlqService {
         for (Map.Entry<String, String> entry : purposes.entrySet()) {
             String address = entry.getKey();
             DeadLetterMappingEntity mapping = mappingByName.get(address);
-            List<DeadLetterSubscription> queues = readableQueuesOn(kinds, address, all, nodeNames, readableQueues);
-            if (!queues.isEmpty() || readableAddresses.readable(address)) {
-                ResourceId id = idOf(kinds, ResourceClass.DESTINATION, address);
+            List<DeadLetterSubscription> queues = queueNames
+                    ? readableQueuesOn(kinds, null, s -> address.equals(s.queueName()), all, nodeNames, readableQueues)
+                    : readableQueuesOn(
+                            kinds, address, s -> address.equals(s.address()), all, nodeNames, readableQueues);
+            if (!queues.isEmpty() || (queueNames ? readableQueues : readableAddresses).readable(address)) {
+                ResourceId id = idOf(kinds, nameClass, address);
                 depthReads++;
                 destinations.add(new DeadLetterDestination(
                         id.format(),
@@ -134,7 +146,7 @@ public class DlqService {
                         queues,
                         mapping != null ? "operator" : "broker",
                         mapping == null ? List.of() : mapping.getOrigins(),
-                        depthOf(clusterId, id),
+                        queueNames ? queueDepth(queues) : depthOf(clusterId, id),
                         mapping == null ? List.of() : DeadLetterMappings.watermarks(mapping.getRedrivenThrough()),
                         mapping == null ? null : mapping.getId(),
                         null,
@@ -198,6 +210,11 @@ public class DlqService {
         }
     }
 
+    /** The depth of a dead-letter queue, from the nodes that reported one; null when none did. */
+    private static Long queueDepth(List<DeadLetterSubscription> queues) {
+        return queues.isEmpty() ? null : queues.getFirst().totalDepth();
+    }
+
     private static ResourceId idOf(List<KindInfo> kinds, ResourceClass resourceClass, String name) {
         KindId kind = ResourceIds.firstKind(kinds, resourceClass)
                 .orElseThrow(() -> new ConflictException(
@@ -209,13 +226,14 @@ public class DlqService {
 
     private static List<DeadLetterSubscription> readableQueuesOn(
             List<KindInfo> kinds,
-            String address,
+            @Nullable String address,
+            Predicate<QueueSnapshot> belongs,
             List<QueueSnapshot> all,
             Map<UUID, String> nodeNames,
             ResourceFilter readableQueues) {
         Map<String, List<QueueSnapshot>> byQueue = new LinkedHashMap<>();
         for (QueueSnapshot s : all) {
-            if (address.equals(s.address())) {
+            if (belongs.test(s)) {
                 byQueue.computeIfAbsent(s.queueName(), k -> new ArrayList<>()).add(s);
             }
         }
@@ -241,7 +259,9 @@ public class DlqService {
                     id.kind().value(),
                     ResourceIds.labelOrId(kinds, id.kind()),
                     queueName,
-                    idOf(kinds, ResourceClass.DESTINATION, address).format(),
+                    address == null
+                            ? null
+                            : idOf(kinds, ResourceClass.DESTINATION, address).format(),
                     totalDepth,
                     perNode.size() - known.size(),
                     perNode));

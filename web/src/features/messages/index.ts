@@ -3,3 +3,5 @@ export { BodyCode } from './BodyCode.tsx';
 export { HexDump } from './HexDump.tsx';
 export { MessageDetailPanel } from './MessageDetailPanel.tsx';
 export { useDeadLetters } from './api.ts';
+export { useMessageGate } from './gates.ts';
+export { SendMessage } from './SendMessage.tsx';

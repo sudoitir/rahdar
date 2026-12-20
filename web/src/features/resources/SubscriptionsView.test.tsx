@@ -229,6 +229,16 @@ describe('SubscriptionsView rows', () => {
     expect(screen.getByText('1–3 of 3 subscriptions')).toBeInTheDocument();
   });
 
+  it('says a queue bound to no destination has none, instead of repeating its own name', async () => {
+    search = {};
+    serve({ subscriptions: [{ ...subscription('orders'), destination: null }] as never });
+    renderWithProviders(<SubscriptionsView />);
+
+    const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
+    expect(await within(grid).findByText('No destination')).toBeInTheDocument();
+    expect(within(grid).getAllByText('orders')).toHaveLength(1);
+  });
+
   it('puts the sort in the destination and starts again at the first page', async () => {
     search = {};
     serve({ subscriptions: [subscription('a')] });
@@ -264,6 +274,30 @@ describe('SubscriptionsView rows', () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(nextSearch({ page: 5 })).toEqual({ page: undefined, q: 'ord' });
+  });
+
+  it('points a cluster with one named destination kind at where those destinations are listed', async () => {
+    search = {};
+    server.use(
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          system: KAFKA_SYSTEM,
+          kinds: KAFKA_KINDS,
+          topology: { nodes: [] },
+          features: ledger({}, {}, 'kafka'),
+        }),
+      ),
+      http.get('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 200, hasNext: false }),
+      ),
+    );
+    renderWithProviders(<SubscriptionsView />);
+
+    const link = await screen.findByRole('link', { name: 'Destinations' });
+    expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/destinations'));
+    expect(link.parentElement).toHaveTextContent(/Topics are listed under Destinations\.$/);
   });
 
   it('states why the subscriptions could not be listed instead of showing an empty grid', async () => {

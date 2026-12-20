@@ -35,7 +35,7 @@ const CHECK = {
   features: [],
 };
 
-function classicCluster(check: object = CHECK) {
+function classicCluster(check: object = CHECK, storeGroup: string | null = null) {
   server.use(
     http.get('*/api/v1/clusters/:id', () =>
       HttpResponse.json({
@@ -47,8 +47,8 @@ function classicCluster(check: object = CHECK) {
           seedUrls: [],
           activemq: {
             nodes: [
-              { name: 'a', openwireUrl: 'tcp://a:61616', jolokiaUrl: 'http://a:8161/api/jolokia' },
-              { name: 'b', openwireUrl: 'tcp://b:61616', jolokiaUrl: 'http://b:8161/api/jolokia' },
+              { name: 'a', openwireUrl: 'tcp://a:61616', jolokiaUrl: 'http://a:8161/api/jolokia', storeGroup },
+              { name: 'b', openwireUrl: 'tcp://b:61616', jolokiaUrl: 'http://b:8161/api/jolokia', storeGroup },
             ],
             username: 'admin',
             secretStored: true,
@@ -98,6 +98,47 @@ describe('ConnectionSection of an ActiveMQ Classic cluster', () => {
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Leave empty to keep the stored one.');
     expect(screen.getByText(/each node's OpenWire and Jolokia addresses/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Broker management URL/)).not.toBeInTheDocument();
+  });
+
+  it('reads a stored shared-store pair back as each node sharing with the other', async () => {
+    classicCluster(CHECK, 'a');
+    open();
+
+    expect(await screen.findByRole('combobox', { name: 'Node 1 message store' })).toHaveValue('Shared with b');
+    expect(screen.getByRole('combobox', { name: 'Node 2 message store' })).toHaveValue('Shared with a');
+    expect(screen.getByText('Shared-store pair')).toBeInTheDocument();
+  });
+
+  it('turns a pair into a network once both ends are given their own store', async () => {
+    classicCluster(CHECK, 'a');
+    const user = open();
+    await user.click(await screen.findByRole('combobox', { name: 'Node 2 message store' }));
+    await user.click(await screen.findByRole('option', { name: 'Its own store' }));
+
+    // Node 1 still names node 2, and a link from either end joins them: unlink both for a network.
+    expect(await screen.findByText('Shared-store pair')).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Node 1 message store' }));
+    await user.click(await screen.findByRole('option', { name: 'Its own store' }));
+    expect(await screen.findByText('Network of 2 brokers')).toBeInTheDocument();
+  });
+
+  it('says a link is stale when the node it names is renamed, and clears it when it is chosen again', async () => {
+    classicCluster(CHECK, 'a');
+    const user = open();
+    const name = await screen.findByRole('textbox', { name: 'Node 1 name' });
+    await user.clear(name);
+    await user.type(name, 'x');
+
+    expect(
+      await screen.findByText('a is no longer in this list. Choose another node, or Its own store.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Node 2 message store' }));
+    await user.click(await screen.findByRole('option', { name: 'Shared with x' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText('a is no longer in this list. Choose another node, or Its own store.'),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('asks for the password again when a node address changes, and says why', async () => {

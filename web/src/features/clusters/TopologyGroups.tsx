@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useId,
   useImperativeHandle,
@@ -29,6 +30,7 @@ import {
   pairLinkWords,
   OPEN_HEALTHY_UP_TO,
   tileFigure,
+  bridgesOf,
   linksByGroup,
   tileOrder,
   versionMark,
@@ -196,6 +198,25 @@ function PairBody({ view, links, wiring }: Readonly<{ view: GroupView; links: Gr
   );
 }
 
+/** The network link between two neighbouring groups, as a line from one box to the next with its words above it. */
+function Bridge({ links }: Readonly<{ links: GraphEdge[] }>) {
+  const tone = links.some((e) => e.tone === 'danger' || e.broken)
+    ? 'danger'
+    : links.some((e) => e.tone !== 'ok')
+      ? 'warn'
+      : 'ok';
+  return (
+    <ul className={styles.bridge} aria-label="Network links" data-tone={tone}>
+      {links.map((e) => (
+        <li key={linkKey(e)} className={styles.bridgeLink}>
+          <LinkEntry tone={e.tone} directed={e.directed} count={e.count} words={e.words} broken={e.broken} />
+          <span className={styles.bridgeLine} aria-hidden="true" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const MAJORITY = (m: boolean | null | undefined) =>
   m === true ? 'Majority: yes' : m === false ? 'No majority' : 'Majority not reported';
 
@@ -301,7 +322,15 @@ export function TopologyGroups({
   const keysId = useId();
   const elements = useRef(new Map<string, HTMLButtonElement>());
   const [focused, setFocused] = useState<string | null>(null);
-  const linkMap = linksByGroup(graph, views);
+  const bridges = useMemo(
+    () =>
+      bridgesOf(
+        graph,
+        views.filter((v) => !v.band),
+      ),
+    [graph, views],
+  );
+  const linkMap = linksByGroup(graph, views, bridges.ids);
   const shared = useMemo(() => clusterFigure(graph), [graph]);
   const majority = useMemo(() => clusterVersion(graph), [graph]);
   const root = useRef<HTMLDivElement>(null);
@@ -444,7 +473,20 @@ export function TopologyGroups({
       ) : null}
       {bands.map(box)}
       <div className={styles.groups} data-racks={groups.some((v) => v.group.kind === 'rack') || undefined}>
-        {groups.map(box)}
+        {bridges.chains.map((chain) =>
+          chain.length === 1 ? (
+            box(chain[0])
+          ) : (
+            <div key={chain[0].group.id} className={styles.chain}>
+              {chain.map((v, i) => (
+                <Fragment key={v.group.id}>
+                  {i > 0 ? <Bridge links={bridges.between.get(chain[i - 1].group.id) ?? []} /> : null}
+                  {box(v)}
+                </Fragment>
+              ))}
+            </div>
+          ),
+        )}
       </div>
       <Legend graph={graph} />
       <VisuallyHidden id={keysId}>

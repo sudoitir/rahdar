@@ -649,10 +649,17 @@ public class TopologyDiscovery {
         SeedReading ha = readHa(seed.managementUrl(), seed.attachable(), seed.target());
         List<TopologyEntry> entries = new ArrayList<>();
         for (ClusterMember m : seed.target().members()) {
+            String live = connector(m, "artemis.live_connector");
+            String primary = connector(m, "artemis.primary_connector");
+            if (live == null && primary == null) {
+                // A member that names no connector (an ActiveMQ Classic broker, whose nodes are all declared at
+                // registration) tells discovery of no other node.
+                continue;
+            }
             entries.add(new TopologyEntry(
                     m.nativeId().isEmpty() ? null : m.nativeId(),
-                    connector(m, "artemis.live_connector"),
-                    connector(m, "artemis.primary_connector"),
+                    live,
+                    primary,
                     connector(m, "artemis.backup_connector")));
         }
         return ha.withEntries(entries);

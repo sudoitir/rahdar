@@ -3,7 +3,9 @@ import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Group, Text, TextInput } from '@mantine/core';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import linkClasses from '../../ui/InlineLink.module.css';
+import { destinationKindLabelOf } from './destinationKind.ts';
 import { useDebouncedCallback } from '@mantine/hooks';
 
 import { useCluster } from '../clusters/index.ts';
@@ -323,6 +325,7 @@ export function SubscriptionsView() {
   // system none of whose subscription kinds can be created says so, instead of offering a form that cannot work.
   const createSlot = useClusterSlot('subscriptions.create', clusterId);
   const subscriptionKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'SUBSCRIPTION');
+  const destinationLabel = destinationKindLabelOf(cluster.data);
   const system = cluster.data?.system?.id;
   const kafka = system === 'kafka';
   const groupOnTopic =
@@ -379,9 +382,21 @@ export function SubscriptionsView() {
       <PageHeader
         title={title}
         description={
-          kafka
-            ? 'Each group on one topic, with its lag and its members. Select a row to open its detail and actions.'
-            : "Every subscription across the cluster's nodes, with its backlog and consumers. Select a row to open its detail and actions."
+          <>
+            {kafka
+              ? 'Each group on one topic, with its lag and its members. Select a row to open its detail and actions.'
+              : "Every subscription across the cluster's nodes, with its backlog and consumers. Select a row to open its detail and actions."}
+            {destinationLabel ? (
+              <>
+                {' '}
+                {destinationLabel.plural} are listed under{' '}
+                <Link to={`/clusters/${clusterId}/destinations`} className={linkClasses.link}>
+                  Destinations
+                </Link>
+                .
+              </>
+            ) : null}
+          </>
         }
       />
       <Toolbar

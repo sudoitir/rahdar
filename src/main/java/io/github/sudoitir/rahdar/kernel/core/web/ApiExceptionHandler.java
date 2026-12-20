@@ -12,12 +12,14 @@ import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
 
 /**
  * The failure modes every module shares, as problem details ({@link Problems}).
@@ -115,6 +118,48 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .toList();
         problem.setProperty("errors", errors);
         return handleExceptionInternal(e, problem, headers, status, request);
+    }
+
+    /**
+     * A body that cannot be read names the field it failed on, so a client sees what to send and the log shows
+     * which call sent it. The parser's own message is left out: it can quote the value.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        String field = fieldOf(e);
+        log.info(
+                "Unreadable request body on {}{}",
+                request.getDescription(false),
+                field == null ? "" : ", at field " + field);
+        ProblemDetail problem = Problems.of(
+                CoreProblems.BAD_REQUEST_TYPE,
+                HttpStatus.BAD_REQUEST,
+                field == null
+                        ? "The request body could not be read as JSON of the expected shape."
+                        : "The request body could not be read: field '" + field
+                                + "' is missing or has the wrong type.");
+        if (field != null) {
+            problem.setProperty("field", field);
+        }
+        return handleExceptionInternal(e, problem, headers, status, request);
+    }
+
+    static @Nullable String fieldOf(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof JacksonException je && !je.getPath().isEmpty()) {
+                StringBuilder path = new StringBuilder();
+                for (JacksonException.Reference ref : je.getPath()) {
+                    if (ref.getPropertyName() != null) {
+                        path.append(path.isEmpty() ? "" : ".").append(ref.getPropertyName());
+                    } else if (ref.getIndex() >= 0) {
+                        path.append('[').append(ref.getIndex()).append(']');
+                    }
+                }
+                return path.isEmpty() ? null : path.toString();
+            }
+        }
+        return null;
     }
 
     /** Gives every framework problem a type from the same scheme, keyed by its status. */

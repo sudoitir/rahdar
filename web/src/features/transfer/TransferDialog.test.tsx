@@ -3,11 +3,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { paged } from '../../kernel/api/paging.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
 import { clusterHandlers, endpoint, finding, meHandler, previewHandler, run } from './fixtures.ts';
 import { holdButton } from '../../test/hold.ts';
+import { subscriptionIdentity } from '../../test/wire.ts';
 
 const navigate = vi.fn();
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -94,6 +96,75 @@ describe('TransferDialog what it transfers', () => {
   });
 });
 
+function serveSubscriptions() {
+  const row = (name: string) => ({
+    ...subscriptionIdentity(name, name),
+    durable: true,
+    backlog: { value: 3, accuracy: 'EXACT', reason: null, breakdown: false },
+    totalConsumerCount: 0,
+    totalDeliveringCount: 0,
+    totalScheduledCount: 0,
+    nodesPresent: 1,
+    nodesTotal: 1,
+    perNode: [],
+  });
+  const rows = [row('orders'), row('billing')];
+  server.use(
+    http.get('*/api/v1/clusters/:id/subscriptions', () =>
+      HttpResponse.json({ data: rows, count: rows.length, page: 1, pageSize: 300 }),
+    ),
+  );
+}
+
+describe('TransferDialog the source as a target', () => {
+  it('starts empty and does not offer the source while no other node is chosen', async () => {
+    server.use(meHandler(), ...clusterHandlers());
+    serveSubscriptions();
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole('textbox', { name: 'Target subscription' });
+    expect(field).toHaveValue('');
+    await user.click(field);
+
+    expect(await screen.findByRole('option', { name: /^billing, / })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^orders, / })).toBeNull();
+  });
+
+  it('fills in the source name and offers it on another node of the same cluster', async () => {
+    server.use(meHandler(), ...clusterHandlers());
+    serveSubscriptions();
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await pickNode(user, 'node-b');
+    const field = within(dialog).getByRole('textbox', { name: 'Target subscription' });
+    expect(field).toHaveValue('orders');
+    await user.click(field);
+
+    expect(await screen.findByRole('option', { name: /^orders, / })).toBeInTheDocument();
+  });
+
+  it('starts empty on another cluster, and empties again when the cluster changes', async () => {
+    server.use(meHandler(), ...clusterHandlers());
+    serveSubscriptions();
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await pickNode(user, 'node-b');
+    const field = within(dialog).getByRole('textbox', { name: 'Target subscription' });
+    expect(field).toHaveValue('orders');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Target cluster' }));
+    await user.click(await screen.findByRole('option', { name: 'dr-site' }));
+    expect(field).toHaveValue('');
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
+    await user.click(await screen.findByRole('option', { name: 'node-a' }));
+    expect(field).toHaveValue('');
+  });
+});
+
 describe('TransferDialog destination', () => {
   it('copies instead of moving when the mode is switched', async () => {
     const bodies: unknown[] = [];
@@ -146,6 +217,43 @@ describe('TransferDialog destination', () => {
     expect(
       await within(dialog).findByText(/to orders-dr on node-a \(dr-site\)\. They leave the source subscription\./),
     ).toBeInTheDocument();
+  });
+
+  it('does not offer a target cluster whose system cannot take a queue transfer', async () => {
+    server.use(
+      meHandler(),
+      http.get('*/api/v1/clusters', () =>
+        HttpResponse.json(
+          paged([
+            {
+              id: 'c1',
+              name: 'primary',
+              nodeCount: 2,
+              updatedAt: '2026-09-21T10:00:00Z',
+              environmentId: null,
+              features: {},
+            },
+            {
+              id: 'c2',
+              name: 'dr-site',
+              nodeCount: 2,
+              updatedAt: '2026-09-21T10:00:00Z',
+              environmentId: null,
+              features: { 'transfers.queues': 'UNAVAILABLE' },
+            },
+          ]),
+        ),
+      ),
+      ...clusterHandlers(),
+    );
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Target cluster' }));
+
+    expect(await screen.findByRole('option', { name: 'primary' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'dr-site' })).toBeNull();
   });
 
   it('asks for a subscription name when it is emptied, focuses it, and clears the complaint once one is typed', async () => {
@@ -236,6 +344,42 @@ describe('TransferDialog redistribution', () => {
     const node = within(dialog).getByRole('combobox', { name: 'Target node' });
     await waitFor(() => expect(node).toHaveAttribute('placeholder', 'Choose a node'));
     expect(node).toHaveValue('');
+  });
+});
+
+describe('TransferDialog target nodes', () => {
+  const brokers = (clusterId: string) => ({
+    clusterId,
+    nodes: [
+      { artemisNodeId: 'n1', splitBrain: 'NONE', replicationBehind: false, endpoints: [endpoint('n1', 'node-a')] },
+      {
+        artemisNodeId: 'b1',
+        splitBrain: 'NONE',
+        replicationBehind: false,
+        // A Kafka broker has no management URL and is still a node messages can go to.
+        endpoints: [endpoint('b1', 'broker-1', { jolokiaUrl: null, coreUrl: null })],
+      },
+      {
+        artemisNodeId: 'b2',
+        splitBrain: 'NONE',
+        replicationBehind: false,
+        endpoints: [endpoint('b2', 'broker-2', { manageable: false })],
+      },
+    ],
+  });
+
+  it('offers a node the server says is manageable, with no "not managed" claim, and says why another is not', async () => {
+    server.use(meHandler(), ...clusterHandlers(brokers));
+    const user = userEvent.setup();
+    open();
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Target node' }));
+
+    expect(await screen.findByRole('option', { name: 'broker-1' })).not.toHaveAttribute('aria-disabled', 'true');
+    const refused = screen.getByRole('option', { name: /^broker-2: not managed by Rahdar/ });
+    expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('option', { name: /broker-1:/ })).not.toBeInTheDocument();
   });
 });
 

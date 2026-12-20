@@ -54,6 +54,26 @@ describe('the sidebar at 200% zoom', () => {
     expect(viewport.hasAttribute('data-fade-start') || viewport.hasAttribute('data-fade-end')).toBe(true);
   });
 
+  it("keeps the open row clear of the fade at the list's end, so it is never drawn dimmed", async () => {
+    // A row near the end, with rows below it, is the one a fade at the list's end reaches.
+    const first = renderApp('/settings', seeded(), 'light');
+    const listed = await within(await screen.findByRole('navigation', { name: /estate/i })).findAllByRole('link');
+    const last = listed.at(-3)!.getAttribute('href')!;
+    first.unmount();
+
+    renderApp(last, seeded(), 'light');
+    const nav = await screen.findByRole('navigation', { name: /estate/i });
+    const open = await within(nav).findByRole('link', { current: 'page' });
+    const viewport = open.closest<HTMLElement>('[data-scrollarea-viewport], .mantine-ScrollArea-viewport')!;
+    await settle(() => `${viewport.scrollTop}:${open.getBoundingClientRect().top}`);
+
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const list = viewport.getBoundingClientRect();
+    const row = open.getBoundingClientRect();
+    if (viewport.hasAttribute('data-fade-end')) expect(row.bottom).toBeLessThanOrEqual(list.bottom - 4 * rem);
+    if (viewport.hasAttribute('data-fade-start')) expect(row.top).toBeGreaterThanOrEqual(list.top + 1.5 * rem);
+  });
+
   it.each(['light', 'dark'] as const)(
     'is drawn on the sunken surface, as are its sticky headings, in the %s scheme',
     async (scheme) => {

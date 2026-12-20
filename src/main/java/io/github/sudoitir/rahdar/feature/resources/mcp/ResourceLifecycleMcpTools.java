@@ -146,16 +146,17 @@ public class ResourceLifecycleMcpTools {
     }
 
     private CreateSubscriptionRequest createRequest(UUID clusterId, ResourceId target, ResourceConfigBody body) {
-        if (body.destination() == null || body.routingType() == null) {
-            throw McpErrors.invalidParams(
-                    "create_subscription needs config with at least destination (a destination id) and routingType.");
-        }
-        ResourceId destination =
-                resources.newId(clusterId, "config.destination", body.destination(), ResourceClass.DESTINATION);
+        // The destination and routing type are checked by the lifecycle service, for the systems that have them: a
+        // queue of ActiveMQ Classic has neither.
+        String destination = body.destination() == null
+                ? null
+                : resources
+                        .newId(clusterId, "config.destination", body.destination(), ResourceClass.DESTINATION)
+                        .format();
         Map<String, Object> attributes = attributes(body);
-        attributes.put("routingType", body.routingType());
-        attributes.put("durable", body.durable());
-        return new CreateSubscriptionRequest(target.kind().value(), target.name(), destination.format(), attributes);
+        putIfSet(attributes, "routingType", body.routingType());
+        putIfSet(attributes, "durable", body.durable());
+        return new CreateSubscriptionRequest(target.kind().value(), target.name(), destination, attributes);
     }
 
     private static UpdateResourceRequest updateRequest(ResourceConfigBody body) {
@@ -163,10 +164,10 @@ public class ResourceLifecycleMcpTools {
     }
 
     private static CreateDestinationRequest destinationRequest(ResourceId target, ResourceConfigBody body) {
-        return new CreateDestinationRequest(
-                target.kind().value(),
-                target.name(),
-                Map.of("routingTypes", body.routingType() == null ? "ANYCAST" : body.routingType()));
+        Map<String, Object> attributes = new LinkedHashMap<>();
+        attributes.put("routingTypes", body.routingType() == null ? "ANYCAST" : body.routingType());
+        putIfSet(attributes, "durable", body.durable());
+        return new CreateDestinationRequest(target.kind().value(), target.name(), attributes);
     }
 
     /** The body's tuning fields that were sent. */

@@ -1,3 +1,4 @@
+import { Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -7,21 +8,22 @@ import type { PartitionRow, ReplicaOnBroker } from './placement.ts';
 const reported = (value: number | null): string => (value == null ? 'Not reported' : value.toLocaleString());
 
 /** One replica, in place: broker, bytes on this broker, offset lag, and future when it is one. */
-function replicaLine(replica: ReplicaOnBroker): string {
+function replicaLine(replica: ReplicaOnBroker, gap: Gap): string {
   const bytes =
-    replica.bytes == null
-      ? 'bytes on this broker not reported'
-      : `${replica.bytes.toLocaleString()} bytes on this broker`;
-  const lag =
-    replica.offsetLag == null ? 'offset lag not reported' : `offset lag ${replica.offsetLag.toLocaleString()}`;
+    replica.bytes == null ? `bytes on this broker ${gap}` : `${replica.bytes.toLocaleString()} bytes on this broker`;
+  const lag = replica.offsetLag == null ? `offset lag ${gap}` : `offset lag ${replica.offsetLag.toLocaleString()}`;
   const future = replica.future ? ', future' : '';
   return `Broker ${replica.broker}, ${bytes}, ${lag}${future}`;
 }
 
+/** Why a size or a lag is missing: the account may not read the log directories, or the figure was not reported. */
+type Gap = 'not readable' | 'not reported';
+const gapOf = (row: PartitionRow): Gap => (isLogDirRefusal(row.logDirsUnavailable) ? 'not readable' : 'not reported');
+
 /** The same facts, short enough that two replicas fit on the grid's one line. The long form is the reveal. */
-function replicaCompact(replica: ReplicaOnBroker): string {
-  const bytes = replica.bytes == null ? 'size not reported' : `${replica.bytes.toLocaleString()} bytes`;
-  const lag = replica.offsetLag == null ? 'lag not reported' : `lag ${replica.offsetLag.toLocaleString()}`;
+function replicaCompact(replica: ReplicaOnBroker, gap: Gap): string {
+  const bytes = replica.bytes == null ? `size ${gap}` : `${replica.bytes.toLocaleString()} bytes`;
+  const lag = replica.offsetLag == null ? `lag ${gap}` : `lag ${replica.offsetLag.toLocaleString()}`;
   return `${replica.broker}: ${bytes}, ${lag}${replica.future ? ', future' : ''}`;
 }
 
@@ -33,7 +35,8 @@ function replicasInOrder(row: PartitionRow): ReplicaOnBroker[] {
 
 /** Replica lines in the cluster's order. The leader is not moved to the front. */
 export function replicaLines(row: PartitionRow): string[] {
-  return replicasInOrder(row).map(replicaLine);
+  const gap = gapOf(row);
+  return replicasInOrder(row).map((replica) => replicaLine(replica, gap));
 }
 
 /** The tiered offset, or the reason it is absent. Never a blank and never a stand-in zero. */
@@ -42,6 +45,13 @@ export function tieredWords(row: PartitionRow): string {
   if (row.tieredOffsetReason) return row.tieredOffsetReason;
   return 'Not reported';
 }
+
+/** A log-directory miss that is Kafka refusing the account, as opposed to a broker that did not answer. */
+export const isLogDirRefusal = (miss: string | null | undefined): boolean => /^refused/i.test(miss ?? '');
+
+/** What stands where a figure could not be read: a refusal reads "Not readable", any other gap "Not reported". */
+const unread = (row: PartitionRow): string =>
+  isLogDirRefusal(row.logDirsUnavailable) ? 'Not readable' : 'Not reported';
 
 /** The same log-directory miss is named once, however many rows carry it. */
 export function logDirMisses(rows: readonly PartitionRow[]): string[] {
@@ -130,7 +140,10 @@ export function partitionColumns(options: {
       header: 'Replicas',
       description: 'Broker order, bytes on this broker, offset lag, and future when the replica is one',
       accessor: (row) => replicaLines(row).join(' · '),
-      cell: (row) => replicasInOrder(row).map(replicaCompact).join(' · '),
+      cell: (row) =>
+        replicasInOrder(row)
+          .map((replica) => replicaCompact(replica, gapOf(row)))
+          .join(' · '),
       kind: 'text',
       max: 72,
       grow: true,
@@ -168,7 +181,15 @@ export function partitionColumns(options: {
       id: 'bytes',
       header: 'Leader bytes',
       description: 'Bytes of the leader replica on its broker, not a record count',
-      accessor: (row) => (row.sizeBytes == null ? 'Not reported' : `${row.sizeBytes.toLocaleString()} bytes`),
+      accessor: (row) => (row.sizeBytes == null ? unread(row) : `${row.sizeBytes.toLocaleString()} bytes`),
+      cell: (row) =>
+        row.sizeBytes == null ? (
+          <Text component="span" inherit c="dimmed">
+            {unread(row)}
+          </Text>
+        ) : (
+          `${row.sizeBytes.toLocaleString()} bytes`
+        ),
       kind: 'number',
       priority: 'high',
     },

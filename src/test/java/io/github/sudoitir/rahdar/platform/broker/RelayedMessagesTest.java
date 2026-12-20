@@ -38,7 +38,9 @@ class RelayedMessagesTest {
     void aBrowsedCopyNamesItsOwnIdAsTheSourceAndKeepsWhatItCarries() {
         OutboundMessage out = RelayedMessages.of(
                 received("5", MessageHeaders.builder().correlationId("c-1").build()),
-                new Provenance(RUN, CLUSTER, "node-1", "SRC", false));
+                new Provenance(RUN, CLUSTER, "node-1", "SRC", false),
+                true,
+                false);
 
         assertThat(out.headers().deduplicationId()).contains("rahdar:" + RUN + ":5");
         assertThat(out.headers().correlationId()).contains("c-1");
@@ -55,7 +57,9 @@ class RelayedMessagesTest {
     void aStagedCopyKeepsItsSourceQueueIdAsItsOrigin() {
         OutboundMessage out = RelayedMessages.of(
                 received("77", MessageHeaders.builder().originId("12").build()),
-                new Provenance(RUN, CLUSTER, "node-1", "SRC", true));
+                new Provenance(RUN, CLUSTER, "node-1", "SRC", true),
+                true,
+                false);
 
         assertThat(out.headers().deduplicationId()).contains("rahdar:" + RUN + ":77");
         assertThat(out.properties()).containsEntry(RelayedMessages.ORIG_MESSAGE_ID, PropertyValue.of(12L));

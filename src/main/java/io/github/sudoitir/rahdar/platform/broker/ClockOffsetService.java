@@ -131,7 +131,9 @@ public class ClockOffsetService {
         Map<UUID, List<NodeSkew>> perCluster = new HashMap<>();
 
         for (NodeDirectory.KnownNode node : nodes.nodes()) {
-            ClockOffset offset = readings.get(node.managementUrl());
+            // A node with no management endpoint (a Kafka broker) takes no Jolokia readings, and the copied map
+            // refuses a null key.
+            ClockOffset offset = node.managementUrl() == null ? null : readings.get(node.managementUrl());
             if (offset == null) {
                 continue;
             }

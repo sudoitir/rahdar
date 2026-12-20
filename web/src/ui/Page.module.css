@@ -15,7 +15,24 @@
   min-block-size: 0;
 }
 
-.page[data-fill] > :last-child {
+/* The last child never shrinks below a readable height: at 200% zoom the controls above a grid can take the whole
+   window, and a grid squeezed to nothing hid every row. Then the page scrolls instead. A visually hidden live region
+   placed last takes no room, so the child before it is the one that fills. */
+.page[data-fill] > :last-child,
+.page[data-fill] > :nth-last-child(2):has(+ :global(.mantine-VisuallyHidden-root):last-child) {
   flex: 1 1 0;
+  min-block-size: 15rem;
+}
+
+.page[data-fill] > :global(.mantine-VisuallyHidden-root):last-child {
+  flex: none;
+  min-block-size: 0;
+}
+
+/* A notice is as tall as what it says. One that stands in for a refused grid (a permission the account lacks) took the
+   grid's place at the end of the page and stretched to the window's foot: three lines in a tinted box 600 px tall. */
+.page[data-fill] > [data-notice]:last-child,
+.page[data-fill] > [data-notice]:nth-last-child(2):has(+ :global(.mantine-VisuallyHidden-root):last-child) {
+  flex: none;
   min-block-size: 0;
 }

@@ -140,4 +140,32 @@ class ActiveMqHealthTest {
         assertThat(result.level()).isEqualTo(Level.DEGRADED);
         assertThat(result.notes()).singleElement().asString().contains("Checking");
     }
+
+    @Test
+    void oneServingNodeInEachStoreOfANetworkIsOkAndNotASplit() {
+        ClusterHealth judged = ActiveMqHealth.judge(
+                CLUSTER,
+                List.of(
+                        Reading.serving("a1").inStore("store@a"),
+                        Reading.standby("a2").inStore("store@a"),
+                        Reading.serving("b").inStore("node@b")),
+                SplitBrainStatus.NONE);
+
+        assertThat(judged.level()).isEqualTo(Level.OK);
+        assertThat(judged.liveEndpointNames()).containsExactly("a1", "b");
+        assertThat(judged.notes()).isEmpty();
+    }
+
+    @Test
+    void aStoreOfANetworkWithNoServingNodeDegradesTheClusterWhileAnotherStillServes() {
+        ClusterHealth judged = ActiveMqHealth.judge(
+                CLUSTER,
+                List.of(
+                        Reading.serving("a").inStore("node@a"),
+                        Reading.standby("b").inStore("node@b")),
+                SplitBrainStatus.NONE);
+
+        assertThat(judged.level()).isEqualTo(Level.DEGRADED);
+        assertThat(judged.notes()).singleElement().asString().contains("No node of a message store serves");
+    }
 }

@@ -317,6 +317,31 @@ class KafkaRegistrarTest {
                 .satisfies(f -> assertThat(f.applicable()).isTrue());
     }
 
+    @Test
+    void aFeatureTheClustersModeLacksIsNotApplicableWithTheModeReason() {
+        // A KRaft-only feature on a ZooKeeper cluster: not something this cluster could be given, so it is listed
+        // apart in Supported features with the driver's reason, and hidden everywhere else.
+        Map<io.github.sudoitir.openbroker.access.Capability, Assessment> assessed = Map.of(
+                io.github.sudoitir.openbroker.access.Capability.COPY_MESSAGES,
+                Assessment.unavailable("Only on KRaft clusters.", Assessment.Cause.MODE, Optional.empty()),
+                io.github.sudoitir.openbroker.access.Capability.MOVE_MESSAGES,
+                Assessment.unavailable("driver words", Assessment.Cause.VERSION, Optional.empty()));
+
+        var access = registrar.access(assessed);
+
+        assertThat(access)
+                .filteredOn(f -> f.capability().equals("messages.copy"))
+                .singleElement()
+                .satisfies(f -> {
+                    assertThat(f.applicable()).isFalse();
+                    assertThat(f.reason()).isEqualTo("Only on KRaft clusters.");
+                });
+        assertThat(access)
+                .filteredOn(f -> f.capability().equals("messages.move"))
+                .singleElement()
+                .satisfies(f -> assertThat(f.applicable()).isTrue());
+    }
+
     private static NodeDescription withVersion(NodeDescription node, String version) {
         return new NodeDescription(
                 node.node(),

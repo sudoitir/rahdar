@@ -9,6 +9,7 @@ import {
   rangeGrid,
   tickFormatter,
   timeAxisProps,
+  yAxisProps,
 } from './axis.ts';
 import { rangeSpec } from '../time/ranges.ts';
 
@@ -108,6 +109,22 @@ describe('the metric time axis', () => {
   it('compacts a depth an axis tick could not otherwise carry', () => {
     expect(formatCount(4200)).toBe('4.2K');
     expect(formatCount(1_500_000)).toBe('1.5M');
+  });
+});
+
+describe('the compact value axis', () => {
+  it('prints five unitless ticks from zero, with room above the top one', () => {
+    const props = yAxisProps({ tickFormat: 'compact' });
+    expect(props.tickCount).toBe(5);
+    expect(props.domain).toEqual([0, 'auto']);
+    expect(props.tickFormatter?.(1_500_000)).toBe('1.5M');
+    expect(props.tickFormatter?.(4200)).toBe('4.2K');
+    expect(props.padding?.top).toBeGreaterThan(0);
+  });
+
+  it('keeps the other charts on the plain axis', () => {
+    expect(yAxisProps()).not.toHaveProperty('tickFormatter');
+    expect(yAxisProps({ integral: true })).toMatchObject({ allowDecimals: false });
   });
 });
 

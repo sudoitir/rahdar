@@ -13,26 +13,16 @@ import { DataTable } from '../../ui/table/index.ts';
 import type { Column } from '../../ui/table/index.ts';
 import type { EstateOverview } from './api.ts';
 import classes from './Attention.module.css';
-import { verdictSentence, type AttentionRowData } from './attentionVerdict.ts';
+import { attentionRows, severityOf, verdictSentence, type AttentionRowData } from './attentionVerdict.ts';
 import { Panel } from './Panel.tsx';
 import { SystemMark } from './SystemMark.tsx';
 
 export type { AttentionRowData } from './attentionVerdict.ts';
 
-type Tone = 'neutral' | 'warning' | 'danger';
-
 /** Rows shown before "Show N more". */
 const ROWS = 8;
 
 const keyOf = (i: AttentionRowData) => `${i.kind}:${i.clusterId ?? ''}:${i.target.view}:${i.target.id}:${i.subject}`;
-
-/** A finding's severity as a word: a cluster nobody answers is unreachable, not merely critical. */
-function severityOf(item: AttentionRowData): { word: string; tone: Tone } {
-  if (item.kind === 'CLUSTER_UNREACHABLE') return { word: 'Unreachable', tone: 'danger' };
-  if (item.severity === 'critical') return { word: 'Critical', tone: 'danger' };
-  if (item.severity === 'warning') return { word: 'Warning', tone: 'warning' };
-  return { word: 'Notice', tone: 'neutral' };
-}
 
 /** Where an item opens: the alerts of its cluster, the cluster, or the held operation. */
 function Open({ item }: Readonly<{ item: AttentionRowData }>) {
@@ -97,7 +87,7 @@ export function Attention({
   environmentNames?: ReadonlyMap<string, string>;
 }>) {
   useDisplayZone();
-  const items: AttentionRowData[] = overview.attention.items;
+  const items = useMemo(() => attentionRows(overview, now), [overview, now]);
   const { truncated } = overview.attention;
   const [expanded, setExpanded] = useState(false);
 

@@ -102,6 +102,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -151,6 +152,7 @@ public class MessageService {
     private final LogFilterScan logFilter;
     private final MessageProperties properties;
     private final ClusterKinds kinds;
+    private final DeadLetterQueues deadLetterQueues;
 
     /** Resolved (node, address, routingType) for a queue name on a cluster. */
     record ResolvedQueue(ClusterNode node, String address, String routingType) {}
@@ -1243,6 +1245,9 @@ public class MessageService {
         // broker call.
         requireOffered(clusterId, action);
         requireAllowed(clusterId, queueName, action, req);
+        if (action == MessageAction.RETRY) {
+            requireDeadLetterQueue(clusterId, queueName);
+        }
         if (dryRun) {
             return run(clusterId, queueName, nodeId, action, req, true, override);
         }
@@ -1252,6 +1257,21 @@ public class MessageService {
             case DELETE -> delete(new MessageDeleteParams(clusterId, queueName, nodeId, req, override));
             case EXPIRE -> expire(new MessageExpireParams(clusterId, queueName, nodeId, req, override));
         };
+    }
+
+    /** Refuses a retry of a queue the cluster is known not to keep dead letters in, before any broker call. */
+    private void requireDeadLetterQueue(UUID clusterId, String queueName) {
+        List<QueueLocation> locations = queueLocator.locate(clusterId, queueName);
+        if (locations.isEmpty()) {
+            return;
+        }
+        if (deadLetterQueues.knownNotDeadLetter(
+                clusterId, queueName, locations.get(0).address())) {
+            throw new ConflictException(
+                    MessagesProblems.RETRY_NOT_DEAD_LETTER,
+                    "Retry sends dead letters back where they came from, and %s is not a dead-letter queue."
+                            .formatted(queueName));
+        }
     }
 
     @Gated("message.move")
@@ -1588,10 +1608,15 @@ public class MessageService {
         if (action == MessageAction.MOVE
                 && req.targetQueue() != null
                 && !req.targetQueue().isBlank()) {
-            // Messages go into the target queue, so it is read and sent to through the address it is bound to.
+            // Messages go into the target queue, so it is read and sent to through the address it is bound to. A
+            // queue with no address (ActiveMQ Classic's) is sent to directly, as a send to it is.
             needs.add(new Requirement(ResourceRef.subscription(req.targetQueue()), Permissions.SUBSCRIPTION_READ));
+            String targetAddress = addressOf(clusterId, req.targetQueue());
             needs.add(new Requirement(
-                    ResourceRef.destination(addressOf(clusterId, req.targetQueue())), MessagePermissions.MESSAGE_SEND));
+                    targetAddress == null
+                            ? ResourceRef.subscription(req.targetQueue())
+                            : ResourceRef.destination(targetAddress),
+                    MessagePermissions.MESSAGE_SEND));
         }
         clusterAccess.requireAll(clusterId, needs);
     }
@@ -1600,12 +1625,12 @@ public class MessageService {
      * The address the queue is bound to, found on the scrape or the live nodes. A queue no node has is refused
      * as one the caller may not read is, never guessed from its name.
      */
-    private String addressOf(UUID clusterId, String queueName) {
+    private @Nullable String addressOf(UUID clusterId, String queueName) {
         clusterAccess.requireVisible(clusterId);
-        return queueLocator.locate(clusterId, queueName).stream()
+        QueueLocation location = queueLocator.locate(clusterId, queueName).stream()
                 .findFirst()
-                .map(QueueLocation::address)
                 .orElseThrow(() -> clusterAccess.unreadableAmongSeveral(clusterId));
+        return location.address();
     }
 
     /**
@@ -1700,12 +1725,13 @@ public class MessageService {
     }
 
     /**
-     * The chosen ids that came from the addresses the caller was checked against: a message chosen by id
-     * that arrived from another address since the check is left out, as a retry of everything leaves it.
+     * The chosen ids that came from one of the addresses given. A message chosen by id that arrived from another
+     * address since the check, or that does not say where it came from, is left out: the broker leaves a
+     * dead letter with no original address in place and still counts it, so it is never offered to the retry.
      */
-    private List<String> fromCheckedOrigins(QueueAction call, List<String> chosen) {
+    private List<String> fromOrigins(QueueAction call, Set<String> origins, List<String> chosen) {
         Set<String> allowed = new HashSet<>();
-        for (String origin : call.scope().addresses()) {
+        for (String origin : origins) {
             allowed.addAll(
                     messages.ids(call.clusterId(), call.resolved().node().getId(), call.queue(), originFilter(origin)));
         }
@@ -1718,10 +1744,40 @@ public class MessageService {
 
     private BulkResult performByIds(QueueAction call) {
         MessageActionRequest req = call.req();
+        List<String> ids = req.ids();
+        List<String> skipped = List.of();
+        if (call.action() == MessageAction.RETRY) {
+            ids = fromOrigins(call, retryOrigins(call), req.ids());
+            Set<String> retriable = new HashSet<>(ids);
+            skipped = req.ids().stream().filter(id -> !retriable.contains(id)).toList();
+            if (ids.isEmpty()) {
+                return new BulkResult(0, skipped, skipped.isEmpty() ? null : NO_ORIGIN_REASON);
+            }
+        }
+        BulkResult result = performIds(call, ids);
+        if (skipped.isEmpty()) {
+            return result;
+        }
+        List<String> notDone = new ArrayList<>(result.notDone());
+        notDone.addAll(skipped);
+        return new BulkResult(result.affected(), notDone, result.error() == null ? NO_ORIGIN_REASON : result.error());
+    }
+
+    /** The addresses a retry's messages may come from: the ones the caller was checked against, or all the queue has. */
+    private Set<String> retryOrigins(QueueAction call) {
+        if (call.scope().restricted()) {
+            return call.scope().addresses();
+        }
+        Set<String> origins = new TreeSet<>(messages.countBy(
+                        call.clusterId(), call.resolved().node().getId(), call.queue(), MessageField.header("origin"))
+                .keySet());
+        origins.removeIf(o -> o.isBlank() || "null".equals(o));
+        return origins;
+    }
+
+    private BulkResult performIds(QueueAction call, List<String> ids) {
+        MessageActionRequest req = call.req();
         UUID node = call.resolved().node().getId();
-        List<String> ids = call.action() == MessageAction.RETRY && call.scope().restricted()
-                ? fromCheckedOrigins(call, req.ids())
-                : req.ids();
         if (call.action() == MessageAction.EXPIRE) {
             return expiry.byIds(call.clusterId(), node, call.queue(), ids);
         }
@@ -1738,6 +1794,9 @@ public class MessageService {
         return new BulkResult(
                 outcome.done(), notDone, outcome.notDoneReason().isEmpty() ? null : outcome.notDoneReason());
     }
+
+    private static final String NO_ORIGIN_REASON =
+            "this message does not say where it came from, so it cannot be retried; move it instead";
 
     /** A retry's reach: the addresses it was checked against, or none when {@code message:send} is cluster-wide. */
     private record RetryScope(boolean restricted, Set<String> addresses) {

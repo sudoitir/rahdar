@@ -48,11 +48,23 @@ public final class ProbeSession implements AutoCloseable {
     }
 
     /** The node at this management address, added to the session on first use. */
-    public synchronized BrokerTarget node(String managementUrl) {
+    public BrokerTarget node(String managementUrl) {
+        return node(managementUrl, List.of());
+    }
+
+    /**
+     * The node at this management address with the endpoints Rahdar already knows for it, added on first use. A
+     * system whose driver needs a data endpoint besides the management one (ActiveMQ Classic's openwire) refuses a
+     * node that has only the management address.
+     */
+    public synchronized BrokerTarget node(String managementUrl, List<Endpoint> known) {
         guard.accept(managementUrl);
         NodeId id = NodeId.of(managementUrl);
         if (nodes.stream().noneMatch(n -> n.id().equals(id))) {
-            nodes.add(new NodeSpec(id, List.of(new Endpoint(Plane.MANAGEMENT, BrokerGateway.JOLOKIA, managementUrl))));
+            List<Endpoint> endpoints = new ArrayList<>();
+            endpoints.add(new Endpoint(Plane.MANAGEMENT, BrokerGateway.JOLOKIA, managementUrl));
+            known.stream().filter(e -> e.plane() != Plane.MANAGEMENT).forEach(endpoints::add);
+            nodes.add(new NodeSpec(id, endpoints));
             ClusterSpec spec = complete.apply(ClusterSpec.ofNodes(nodes));
             if (connection == null) {
                 connection = connect.apply(spec);

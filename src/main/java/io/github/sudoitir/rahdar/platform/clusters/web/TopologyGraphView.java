@@ -241,7 +241,8 @@ public record TopologyGraphView(
         CO_REPLICATION("co-replication"),
         PARTITION("partition"),
         FEDERATION("federation"),
-        SHOVEL("shovel");
+        SHOVEL("shovel"),
+        NETWORK("network");
 
         private final String wire;
 

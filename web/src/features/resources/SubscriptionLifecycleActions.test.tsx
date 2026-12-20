@@ -22,7 +22,11 @@ function features(write: Write) {
 }
 
 /** The cluster detail carries the feature ledger the controls gate on. */
-function clusterHandler(write: Write, system: { id: string; name: string } = ARTEMIS_SYSTEM) {
+function clusterHandler(
+  write: Write,
+  system: { id: string; name: string } = ARTEMIS_SYSTEM,
+  kinds: object[] = ARTEMIS_KINDS,
+) {
   return http.get('*/api/v1/clusters/c1', () =>
     HttpResponse.json({
       id: 'c1',
@@ -30,7 +34,7 @@ function clusterHandler(write: Write, system: { id: string; name: string } = ART
       description: null,
       system,
       topology: { nodes: [] },
-      kinds: ARTEMIS_KINDS,
+      kinds,
       features: features(write),
       health: { level: 'OK', reasons: [] },
       environmentId: null,
@@ -114,6 +118,20 @@ describe('SubscriptionLifecycleActions feature gating', () => {
     expect(
       screen.queryByRole('button', { name: /Why deleting this subscription is unavailable/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it('hides Pause, Edit and the others a kind has no verb for, and offers the rest', async () => {
+    // A kind that can be deleted and nothing else, such as an ActiveMQ Classic queue.
+    const kinds = ARTEMIS_KINDS.map((k) => (k.id === 'artemis.queue' ? { ...k, verbs: ['create', 'delete'] } : k));
+    server.use(meHandler(), clusterHandler('AVAILABLE', ARTEMIS_SYSTEM, kinds));
+    renderWithProviders(<Harness />);
+
+    // Offered while the cluster's kinds are still unknown, and settled once they arrive.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Delete subscription' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Why (pausing|editing)/ })).not.toBeInTheDocument();
   });
 
   it('hides an action the caller cannot take anywhere on the cluster', async () => {
@@ -560,6 +578,23 @@ describe('the edit form', () => {
       }),
     ];
   }
+
+  it('states no destination for a subscription that is bound to none', async () => {
+    server.use(...editHandlers({ 'max-consumers': -1, 'ring-size': -1, 'filter-string': null }, vi.fn()));
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SubscriptionLifecycleActions
+        clusterId="c1"
+        subscription={subscription({ destination: null })}
+        onClose={() => {}}
+      />,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: /Edit orders/ });
+    expect(within(dialog).getByText('Routing type')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Destination')).not.toBeInTheDocument();
+  });
 
   it('opens on what the subscription runs, sends only what changed, and shows the applied value again', async () => {
     const patched = vi.fn();

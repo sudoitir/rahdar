@@ -45,24 +45,24 @@ public class BrokerRelay {
             ReceiverOptions options = route.staged()
                     ? ReceiverOptions.consume().withGuarantee(Guarantee.TRANSACTED)
                     : browse(from, route);
+            ResourceId sourceQueue = ResourceIds.of(from, ResourceClass.SUBSCRIPTION, route.sourceQueue());
+            ResourceId targetQueue = ResourceIds.of(to, ResourceClass.SUBSCRIPTION, route.targetQueue());
             String owner = "relay " + route.sourceQueue() + " to " + route.targetQueue();
             Supplier<Receiver> receivers = () -> {
-                Receiver receiver = transport(from)
-                        .receiver(
-                                ResourceIds.of(from, ResourceClass.SUBSCRIPTION, route.sourceQueue()),
-                                Scope.node(BrokerGateway.idOf(source.nodeId())),
-                                options);
+                Receiver receiver =
+                        transport(from).receiver(sourceQueue, Scope.node(BrokerGateway.idOf(source.nodeId())), options);
                 gateway.label(receiver.id(), owner);
                 return receiver;
             };
             Sender sender = transport(to)
                     .sender(
-                            SendTarget.subscription(
-                                    ResourceIds.of(to, ResourceClass.SUBSCRIPTION, route.targetQueue())),
+                            SendTarget.subscription(targetQueue),
                             Scope.node(BrokerGateway.idOf(target.nodeId())),
                             SenderOptions.defaults().withGuarantee(Guarantee.TRANSACTED));
             gateway.label(sender.id(), owner);
-            return new RelayLink(receivers, sender, route);
+            boolean sameSystem =
+                    sourceQueue.kind().system().equals(targetQueue.kind().system());
+            return new RelayLink(receivers, sender, route, sameSystem);
         } catch (BrokerException e) {
             throw new BrokerConnectionException(
                     BrokerConnectionException.Kind.UNREACHABLE, "Could not open a relay session: " + e.getMessage(), e);

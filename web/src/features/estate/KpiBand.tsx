@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Stat } from '../../ui/Stat.tsx';
 import type { MetricRange } from '../../kernel/time/ranges.ts';
 import type { EstateMeasure, EstateOverview } from './api.ts';
+import { basisOf, clustersOf, needsAttention } from './clusterState.ts';
 import { count, measure } from './figures.ts';
 import classes from './KpiBand.module.css';
 import { MiniLine } from './MiniLine.tsx';
@@ -103,9 +104,30 @@ function MeasureTile({
   );
 }
 
+/**
+ * The clusters line, in the Dashboard's one model of attention: how many need attention (the same clusters the Needs
+ * attention list and the cluster panel count), then the health words of the ones that are not OK.
+ */
+function clusterWords(overview: EstateOverview): string[] {
+  const basis = basisOf(overview);
+  const clusters = clustersOf(overview);
+  // The server's count, or the clusters the panel counts when it is the larger (figures that are not current).
+  const needing = Math.max(
+    overview.totals.health.needsAttention ?? 0,
+    clusters.filter((c) => needsAttention(c, basis)).length,
+  );
+  const total = overview.totals.clusters;
+  const first =
+    needing === 0
+      ? `All ${count(total)} healthy`
+      : `${count(needing)} ${needing === 1 ? 'needs' : 'need'} attention · ${count(Math.max(0, total - needing))} healthy`;
+  const rest = healthWords(overview.totals.health);
+  return rest ? [first, rest] : [first];
+}
+
+/** The health words of the clusters that are not OK: "1 Degraded · 2 Unreachable". */
 function healthWords(t: EstateOverview['totals']['health']): string {
   return [
-    [t.ok, 'OK'],
     [t.degraded, 'Degraded'],
     [t.critical, 'Critical'],
     [t.unknown, 'Unknown'],
@@ -173,7 +195,7 @@ export function KpiBand({
   const notReachable = totals.nodes.total - totals.nodes.reachable;
   return (
     <section className={classes.band} aria-label="Totals">
-      <Tile label="Clusters" value={count(totals.clusters)} lines={[healthWords(totals.health)]} />
+      <Tile label="Clusters" value={count(totals.clusters)} lines={clusterWords(overview)} />
       <Tile
         label="Nodes reachable"
         value={count(totals.nodes.reachable)}

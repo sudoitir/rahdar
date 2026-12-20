@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
+import io.github.sudoitir.openbroker.operation.Preview;
 import java.util.List;
 
 /**
@@ -34,6 +35,15 @@ public record BrokerTarget(ClusterConnection connection, NodeId node) {
     public List<ClusterMember> members() {
         try {
             return connection.nodes().members(scope()).orThrow();
+        } catch (BrokerException e) {
+            throw BrokerFailures.translate(e);
+        }
+    }
+
+    /** What an operation on this node would do, without doing it; a refusal surfaces as Rahdar's failure. */
+    public Preview preview(ResourceId resource, Operation operation) {
+        try {
+            return connection.operations().preview(resource, operation, scope());
         } catch (BrokerException e) {
             throw BrokerFailures.translate(e);
         }

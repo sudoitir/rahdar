@@ -47,6 +47,21 @@ export interface PartitionPage {
   items: PartitionRow[];
   /** The cursor of the next page; absent on the last. */
   next: string | null;
+  /**
+   * Why not every broker answered, in words; null or absent when they all did. A page with a reason here is not a
+   * whole answer, so an empty list on it never means "in sync" or "no partitions".
+   */
+  unanswered?: string | null;
+}
+
+/** The first reason a page of the read gave for not being whole, or null when every page was. */
+export function unansweredOf(pages: readonly PartitionPage[] | undefined): string | null {
+  return pages?.map((page) => page.unanswered).find((reason): reason is string => Boolean(reason)) ?? null;
+}
+
+/** Whether a reason reads as Kafka refusing the account, so the page shows the access to grant. */
+export function isAuthorizationReason(reason: string): boolean {
+  return /authori[sz]|not allowed|denied|\bACL/i.test(reason);
 }
 
 /** A rack suggestion. `label` is "suggestion": this list is not a move. */

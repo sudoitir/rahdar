@@ -49,8 +49,8 @@ export function badgeOf(c: EstateClusterRow, now: number): { word: string; tone:
 }
 
 export interface AttentionBasis {
-  /** Clusters with a stalled subscription among the ones the Dashboard lists. */
-  stalled: ReadonlySet<string>;
+  /** The names of the stalled subscriptions the Dashboard lists, by cluster. */
+  stalled: ReadonlyMap<string, readonly string[]>;
   consumerHealthEnabled: boolean;
 }
 
@@ -59,7 +59,10 @@ export interface AttentionBasis {
  * alert is firing on it, or a subscription on it has stalled (a criterion dropped when consumer health is off).
  */
 export function needsAttention(c: EstateClusterRow, basis: AttentionBasis): boolean {
+  // The server's verdict is the one model (a firing alert, a stalled subscription, health, reachability); figures that
+  // are not current are the console's own reason to look again.
   return (
+    c.needsAttention ||
     c.health !== 'OK' ||
     c.reachability !== 'REACHABLE' ||
     c.freshness.state !== 'LIVE' ||
@@ -77,8 +80,30 @@ export function urgency(c: EstateClusterRow): number {
   return 4;
 }
 
-/** The one line that says why a cluster is on the list. */
-export function causeLine(c: EstateClusterRow, now: number): string {
+/**
+ * The badge of a cluster that needs attention. It never says "Healthy": a cluster on the list for a firing alert or a
+ * stalled subscription wears the severity of its finding (the same word the Needs attention table shows), and one
+ * that is only partly reachable keeps its word in the warning tone.
+ */
+export function attentionBadgeOf(
+  c: EstateClusterRow,
+  now: number,
+  severity?: { word: string; tone: Tone },
+): { word: string; tone: Tone } {
+  const badge = badgeOf(c, now);
+  if (badge.tone !== 'neutral') return badge;
+  if (c.reachability === 'PARTIAL') return { word: badge.word, tone: 'warning' };
+  return severity && severity.tone !== 'neutral' ? severity : { word: 'Warning', tone: 'warning' };
+}
+
+/** "orders has stalled", or "3 subscriptions have stalled". */
+export function stalledWords(names: readonly string[] | undefined): string {
+  if (!names || names.length === 0) return 'A subscription has stalled';
+  return names.length === 1 ? `${names[0]} has stalled` : `${names.length} subscriptions have stalled`;
+}
+
+/** The one line that says why a cluster is on the list; `stalled` names its stalled subscriptions. */
+export function causeLine(c: EstateClusterRow, now: number, stalled?: readonly string[]): string {
   if (c.reachability === 'UNREACHABLE' || c.reachability === 'NEVER_CONTACTED' || c.health !== 'OK') {
     return c.healthCause ?? stateOf(c).word;
   }
@@ -91,7 +116,10 @@ export function causeLine(c: EstateClusterRow, now: number): string {
   }
   const firing = c.firingAlerts ?? 0;
   if (firing > 0) return `${firing} ${firing === 1 ? 'alert' : 'alerts'} firing`;
-  return 'A subscription has stalled';
+  if ((!stalled || stalled.length === 0) && (c.stalledSubscriptions ?? 0) > 1) {
+    return `${c.stalledSubscriptions} subscriptions have stalled`;
+  }
+  return stalledWords(stalled);
 }
 
 export interface ClusterFilter {
@@ -107,8 +135,15 @@ export function clustersOf(overview: EstateOverview): Cluster[] {
   );
 }
 
-export function stalledClusters(overview: EstateOverview): Set<string> {
-  return new Set(overview.stalled.items.map((s) => s.cluster.id));
+export function stalledClusters(overview: EstateOverview): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const s of overview.stalled.items) out.set(s.cluster.id, [...(out.get(s.cluster.id) ?? []), s.name]);
+  return out;
+}
+
+/** What the Dashboard counts as needing attention, read once from the overview. */
+export function basisOf(overview: EstateOverview): AttentionBasis {
+  return { stalled: stalledClusters(overview), consumerHealthEnabled: overview.consumerHealthEnabled };
 }
 
 export function applyFilter(clusters: Cluster[], filter: ClusterFilter, basis: AttentionBasis): Cluster[] {

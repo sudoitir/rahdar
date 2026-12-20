@@ -1,4 +1,12 @@
-import { destinationIdentity, KAFKA_KINDS, KAFKA_SYSTEM, RABBITMQ_KINDS, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import {
+  ARTEMIS_KINDS,
+  ARTEMIS_SYSTEM,
+  destinationIdentity,
+  KAFKA_KINDS,
+  KAFKA_SYSTEM,
+  RABBITMQ_KINDS,
+  RABBITMQ_SYSTEM,
+} from '../../test/wire.ts';
 import { ledger } from '../../test/features.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
@@ -62,7 +70,15 @@ function serve({
   permissions = ['*'],
   system,
   kinds,
-}: { consumers?: object[]; nodes?: object[]; permissions?: string[]; system?: object; kinds?: object[] } = {}) {
+  states = {},
+}: {
+  consumers?: object[];
+  nodes?: object[];
+  permissions?: string[];
+  system?: object;
+  kinds?: object[];
+  states?: Record<string, 'UNAVAILABLE'>;
+} = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
       HttpResponse.json({
@@ -80,7 +96,7 @@ function serve({
         kinds,
         topology: { nodes },
         features: ledger(
-          {},
+          states,
           {},
           ((system as { id?: string } | undefined)?.id ?? 'artemis') as 'artemis' | 'kafka' | 'rabbitmq',
         ),
@@ -255,6 +271,15 @@ describe('ResourceView page structure', () => {
     expect(screen.queryByText('No consumers right now')).not.toBeInTheDocument();
   });
 
+  it('leaves out the action column where no destination can have its consumers closed', async () => {
+    serve({ system: KAFKA_SYSTEM, kinds: KAFKA_KINDS });
+    renderWithProviders(<ResourceView kind="destinations" />);
+
+    const grid = await screen.findByRole('grid');
+    await waitFor(() => expect(within(grid).getByRole('columnheader', { name: 'Node' })).toBeInTheDocument());
+    expect(within(grid).queryByRole('columnheader', { name: 'Action' })).not.toBeInTheDocument();
+  });
+
   describe('the New destination action', () => {
     it("opens the cluster system's own form when it contributes one", async () => {
       serve({ system: RABBITMQ_SYSTEM, kinds: RABBITMQ_KINDS });
@@ -285,12 +310,62 @@ describe('ResourceView page structure', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'New destination' })).toBeDisabled());
     });
 
+    it('points a Classic cluster at where its queues are listed', async () => {
+      const kind = (id: string, resourceClass: string, singular: string, plural: string) => ({
+        id,
+        resourceClass,
+        partitioned: false,
+        label: { singular, plural },
+        verbs: ['create'],
+      });
+      serve({
+        system: { id: 'activemq', name: 'Apache ActiveMQ Classic' },
+        kinds: [
+          kind('activemq.topic', 'DESTINATION', 'Topic', 'Topics'),
+          kind('activemq.queue', 'SUBSCRIPTION', 'Queue', 'Queues'),
+          kind('activemq.durable', 'SUBSCRIPTION', 'Durable subscription', 'Durable subscriptions'),
+        ],
+        nodes: [{ endpoints: [] }, { endpoints: [] }],
+      });
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      const link = await screen.findByRole('link', { name: 'Subscriptions' });
+      expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/subscriptions'));
+      expect(link.parentElement).toHaveTextContent(
+        'Topics on this cluster, read live from its 2 brokers, one row for each broker that holds one. Queues and Durable subscriptions are listed under Subscriptions.',
+      );
+    });
+
+    it('names the destination kind in the reason when the caller may not create one', async () => {
+      serve({ system: ARTEMIS_SYSTEM, kinds: ARTEMIS_KINDS, permissions: ['destination:read'] });
+      const user = userEvent.setup();
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'New destination' })).toBeDisabled());
+      await user.click(screen.getByRole('button', { name: 'Why creating a destination is unavailable' }));
+      expect(
+        await screen.findByText('Creating a destination needs the destination:create permission.'),
+      ).toBeInTheDocument();
+    });
+
+    it('is not offered when the cluster cannot manage destinations', async () => {
+      serve({
+        system: ARTEMIS_SYSTEM,
+        kinds: ARTEMIS_KINDS,
+        states: { 'destinations.manage': 'UNAVAILABLE' },
+      });
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      await screen.findByRole('heading', { level: 1, name: 'Destinations' });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'New destination' })).not.toBeInTheDocument());
+    });
+
     it('opens the Kafka topic form, and is not offered on the other views', async () => {
       serve({ system: KAFKA_SYSTEM, kinds: KAFKA_KINDS });
       const user = userEvent.setup();
       const { unmount } = renderWithProviders(<ResourceView kind="destinations" />);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Topics' })).toBeInTheDocument();
-      expect(screen.getByText(/A topic is a destination on this cluster/)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Destinations' })).toBeInTheDocument();
+      expect(await screen.findByText(/A topic is a destination on this cluster/)).toBeInTheDocument();
       expect(screen.queryByText(/one request per node per load/)).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByRole('button', { name: 'New topic' })).toBeEnabled());
       expect(screen.queryByRole('button', { name: 'New destination' })).not.toBeInTheDocument();

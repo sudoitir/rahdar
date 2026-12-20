@@ -8,12 +8,14 @@ import { ApiError } from '../../kernel/api/request.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { logDirMisses, partitionColumns } from './partitionColumns.tsx';
+import { isKafkaAclRefusal } from './aclRefusal.ts';
+import { KafkaAclNotice } from './KafkaAclNotice.tsx';
+import { LogDirNotice } from './LogDirNotice.tsx';
+import { partitionColumns } from './partitionColumns.tsx';
 import { useReplication, type PartitionRow } from './placement.ts';
 import { Reassignments, ReplicationActions } from './ReplicaMoves.tsx';
 import type { ReplicationSearch } from './search.ts';
@@ -73,7 +75,16 @@ export function ReplicationView() {
     return (
       <Page>
         <PageHeader title="Replication" />
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        {isKafkaAclRefusal(list.error) ? (
+          <KafkaAclNotice
+            clusterId={clusterId}
+            what="read replication"
+            needs="Describe on the cluster resource"
+            detail={list.error.message}
+          />
+        ) : (
+          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        )}
       </Page>
     );
   }
@@ -86,7 +97,6 @@ export function ReplicationView() {
     );
   }
 
-  const misses = logDirMisses(rows);
   let body;
   if (!filtered && rows.length === 0) {
     body = <EmptyState kind="empty" title="In sync" description={IN_SYNC} />;
@@ -159,9 +169,7 @@ export function ReplicationView() {
         }
       />
       <ReplicationActions clusterId={clusterId} chosen={chosen} />
-      {misses.map((miss) => (
-        <Notice key={miss} tone="warning" title={miss} />
-      ))}
+      {rows.length > 0 ? <LogDirNotice clusterId={clusterId} pages={list.data.pages} rows={rows} /> : null}
       {body}
       <Reassignments clusterId={clusterId} />
     </Page>

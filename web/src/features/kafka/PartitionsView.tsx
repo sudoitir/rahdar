@@ -8,16 +8,18 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { logDirMisses, partitionColumns } from './partitionColumns.tsx';
+import { isKafkaAclRefusal } from './aclRefusal.ts';
+import { KafkaAclNotice } from './KafkaAclNotice.tsx';
+import { LogDirNotice } from './LogDirNotice.tsx';
+import { partitionColumns } from './partitionColumns.tsx';
 import { usePartitions } from './placement.ts';
 
 /**
  * One topic's partitions. Replicas stay in the cluster's order, bytes are the bytes on that broker,
- * and a log-directory miss is named once above the table.
+ * and why sizes and lag are missing is said once above the table.
  */
 export function PartitionsView() {
   const { clusterId, topic } = useParams({ strict: false }) as { clusterId: string; topic: string };
@@ -43,7 +45,17 @@ export function PartitionsView() {
     return (
       <Page>
         <PageHeader title={`Partitions of ${topic}`} />
-        <ErrorState error={partitions.error} onRetry={() => void partitions.refetch()} />
+        {isKafkaAclRefusal(partitions.error) ? (
+          <KafkaAclNotice
+            clusterId={clusterId}
+            what={`read the partitions of ${topic}`}
+            needs="Describe on the topic"
+            resource={`topic ${topic}`}
+            detail={partitions.error.message}
+          />
+        ) : (
+          <ErrorState error={partitions.error} onRetry={() => void partitions.refetch()} />
+        )}
       </Page>
     );
   }
@@ -55,7 +67,6 @@ export function PartitionsView() {
       </Page>
     );
   }
-  const misses = logDirMisses(rows);
   return (
     <Page fill>
       <PageHeader
@@ -67,9 +78,7 @@ export function PartitionsView() {
         }
         description="Where each partition's replicas sit, in the cluster's order, and how far each one is behind."
       />
-      {misses.map((miss) => (
-        <Notice key={miss} tone="warning" title={miss} />
-      ))}
+      <LogDirNotice clusterId={clusterId} pages={partitions.data.pages} rows={rows} />
       <DataTable
         label={`Partitions of ${topic}`}
         storageKey="kafka.partitions"

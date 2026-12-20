@@ -147,13 +147,13 @@ public class MessageController {
         if (kinds.partitioned(clusterId, kind)) {
             throw SendIsNotProduceException.forTopic(path);
         }
-        if (kinds.readAsOne(clusterId)) {
-            // A cluster read as one is sent to by id: straight to a queue, or to an exchange with a routing key.
-            Target target =
-                    targets.require(clusterId, kind, path, ResourceClass.SUBSCRIPTION, ResourceClass.DESTINATION);
+        // A cluster read as one is sent to by id: straight to a queue, or to an exchange with a routing key. On
+        // any cluster a destination (a topic ActiveMQ Classic sends to directly) is sent to by id as well.
+        Target target = targets.require(clusterId, kind, path, ResourceClass.SUBSCRIPTION, ResourceClass.DESTINATION);
+        if (kinds.readAsOne(clusterId) || target.resourceClass() == ResourceClass.DESTINATION) {
             return respond(messages.sendById(clusterId, target.id(), target.resourceClass(), request, dryRun));
         }
-        return respond(messages.send(clusterId, subscription(clusterId, kind, path), node, request, dryRun));
+        return respond(messages.send(clusterId, target.name(), node, request, dryRun));
     }
 
     @ApiResponse(

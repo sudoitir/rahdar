@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.Resource;
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
@@ -21,12 +22,14 @@ import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
+import io.github.sudoitir.openbroker.model.Verb;
 import io.github.sudoitir.openbroker.operation.Direction;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
@@ -148,6 +151,8 @@ class QueueLifecycleServiceTest extends PostgresIntegrationTest {
         when(gateway.cluster(clusterId)).thenReturn(live);
         when(live.resources()).thenReturn(liveResources);
         when(liveResources.read(any(ResourceQuery.class))).thenReturn(page());
+        // The extension registry reads each extension's system when it lists the cluster's kinds.
+        when(counters.system()).thenReturn(ArtemisModule.SYSTEM);
     }
 
     private static Partial<ResourcePage> page(Resource... items) {
@@ -954,5 +959,22 @@ class QueueLifecycleServiceTest extends PostgresIntegrationTest {
                 .findFirst()
                 .orElseThrow()
                 .error();
+    }
+
+    @Test
+    void aPauseResumeUpdateOrResetIsRefusedWhereTheSubscriptionKindsLackTheVerb() {
+        when(liveResources.kinds())
+                .thenReturn(List.of(
+                        Targets.kind("activemq.queue", ResourceClass.SUBSCRIPTION, Set.of(Verb.CREATE, Verb.DELETE))));
+
+        assertThatThrownBy(() -> lifecycle.setPaused(clusterId, QUEUE, true, true))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("cannot be paused");
+        assertThatThrownBy(() -> lifecycle.setPaused(clusterId, QUEUE, false, true))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> lifecycle.updateQueue(
+                        clusterId, QUEUE, LifecycleFixtures.updateQueue("a=1", null, null, null, null, null), true))
+                .isInstanceOf(ConflictException.class);
+        verify(ops, never()).execute(any(), any(), any());
     }
 }

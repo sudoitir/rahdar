@@ -1,9 +1,11 @@
-import { ActionIcon, Button, Fieldset, Group, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Fieldset, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { randomId } from '@mantine/hooks';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPlus, IconSend, IconTrash } from '@tabler/icons-react';
 
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify } from '../../ui/notify.ts';
 import { Notice } from '../../ui/Notice.tsx';
@@ -59,16 +61,22 @@ export function SendMessage({
   opened,
   onClose,
   routing = false,
+  targetId,
+  subject: subjectOf,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
   node?: string;
+  /** Send to this resource (a destination) instead of the subscription named above. */
+  targetId?: string;
+  /** What the toast calls the target, such as `topic "prices"`; defaults to the subscription. */
+  subject?: string;
   /** The target is an exchange: offer an optional routing key, and name it when nothing is bound for it. */
   routing?: boolean;
   opened: boolean;
   onClose: () => void;
 }>) {
-  const send = useSendMessage(clusterId, subscriptionName);
+  const send = useSendMessage(clusterId, subscriptionName, targetId);
   const form = useForm<FormState>({
     initialValues: { kind: 'TEXT', durable: true, body: '', props: [], routingKey: '' },
     validateInputOnBlur: true,
@@ -77,6 +85,8 @@ export function SendMessage({
 
   const submit = form.onSubmit(({ kind, durable, body, props, routingKey }) => {
     const properties = Object.fromEntries(props.map((p) => [p.k.trim(), p.v]));
+    const target = subjectOf ?? `subscription "${subscriptionName}"`;
+    const subject = `a message to ${target}`;
     send.mutate(
       {
         body: {
@@ -91,7 +101,6 @@ export function SendMessage({
       },
       {
         onSuccess: (result) => {
-          const subject = `a message to subscription "${subscriptionName}"`;
           onClose();
           if ('inDoubt' in result) {
             // The message may or may not be there: keep what was typed, so sending it again after a look is one step.
@@ -106,7 +115,7 @@ export function SendMessage({
         onError: (e) => {
           // Not routed stays in the dialog, beside the routing key it names, so the key can be corrected.
           if (isNotRouted(e)) return;
-          announceFailure('send', `a message to subscription "${subscriptionName}"`, e);
+          announceFailure('send', subject, e);
         },
       },
     );
@@ -188,14 +197,14 @@ export function SendMessage({
               </div>
             </Stack>
           </Fieldset>
-          <Group justify="flex-end">
-            <Button variant="default" size="xs" onClick={onClose}>
+          <DialogActions>
+            <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" size="xs" loading={send.isPending}>
-              Send
+            <Button type="submit" leftSection={<IconSend size={ICON.md} aria-hidden />} loading={send.isPending}>
+              Send message
             </Button>
-          </Group>
+          </DialogActions>
         </Stack>
       </form>
     </Modal>

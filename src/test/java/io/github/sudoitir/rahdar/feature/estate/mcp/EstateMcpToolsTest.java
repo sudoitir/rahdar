@@ -64,7 +64,9 @@ class EstateMcpToolsTest {
                 3,
                 new Rate(RateState.OK, null, 3600, 120, List.of(new RatePoint(AT, 1.0), new RatePoint(AT, 2.0))),
                 new DeadLetters(DeadLetterState.OK, 0L, null),
-                0);
+                0,
+                null,
+                false);
     }
 
     private static Overview overview() {
@@ -75,7 +77,7 @@ class EstateMcpToolsTest {
                 List.of(),
                 new Totals(
                         1,
-                        new HealthCounts(1, 0, 0, 0, 0),
+                        new HealthCounts(1, 0, 0, 0, 0, 0),
                         new NodeTotals(2, 2, EstateAccuracy.EXACT, null),
                         m,
                         m,

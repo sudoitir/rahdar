@@ -43,14 +43,14 @@ export const transferFeature = defineFeature({
     'subscription.actions': [
       {
         id: 'transfer.subscription',
-        feature: FEATURE.systemArtemis,
+        feature: FEATURE.transfersToQueues,
         order: 30,
         section: 'operate',
         Component: TransferSubscriptionMessages,
       },
     ],
     'messages.selection': [
-      { id: 'transfer-actions', feature: FEATURE.systemArtemis, order: 10, Component: TransferActions },
+      { id: 'transfer-actions', feature: FEATURE.transfersToQueues, order: 10, Component: TransferActions },
       { id: 'log-copy', feature: FEATURE.systemKafka, order: 10, Component: LogCopySelection },
     ],
     'dead-letters.actions': [{ id: 'log-copy', feature: FEATURE.systemKafka, order: 10, Component: LogCopyDeadLetter }],

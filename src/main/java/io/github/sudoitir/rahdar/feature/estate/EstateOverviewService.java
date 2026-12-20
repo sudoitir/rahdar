@@ -260,6 +260,8 @@ public class EstateOverviewService {
 
         boolean alertsOn = alerts.getIfAvailable() != null;
         boolean alertReader = clusterAccess.holds(id, AlertPermissions.ALERT_READ);
+        Integer firingAlerts = alertReader && alertsOn ? firing.getOrDefault(id, 0) : null;
+        Integer stalledCount = figures && consumerHealth.getIfAvailable() != null ? stalled.size() : null;
         ClusterRow row = new ClusterRow(
                 id,
                 d.name(),
@@ -278,8 +280,28 @@ public class EstateOverviewService {
                 figures ? readable.size() : 0,
                 rate(d, filter, figures),
                 deadLetters(d, readableRaw, destinations, figures),
-                alertReader && alertsOn ? firing.getOrDefault(id, 0) : null);
+                firingAlerts,
+                stalledCount,
+                needsAttention(Standing.of(d), firingAlerts, stalledCount));
         return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
+    }
+
+    /**
+     * The one rule for a cluster that needs attention: it is unreachable, degraded or critical, has an alert firing, or
+     * has a stalled subscription. The cards, the counts and the attention list all follow it.
+     */
+    private static boolean needsAttention(Standing d, Integer firingAlerts, Integer stalledSubscriptions) {
+        return needsAttention(d)
+                || (firingAlerts != null && firingAlerts > 0)
+                || (stalledSubscriptions != null && stalledSubscriptions > 0);
+    }
+
+    private static boolean needsAttention(Standing d) {
+        ClusterReach.ReachState reach = d.reach().state();
+        return reach == ClusterReach.ReachState.UNREACHABLE
+                || reach == ClusterReach.ReachState.NEVER_CONTACTED
+                || d.health() == ClusterHealth.Level.DEGRADED
+                || d.health() == ClusterHealth.Level.CRITICAL;
     }
 
     /** In flight for the readable subscriptions, or why there is none: unread, or never reported by the system. */
@@ -399,7 +421,11 @@ public class EstateOverviewService {
 
     private Totals totals(Scope scope, List<Seen> seen, int truncatedClusters) {
         int clusters = scope.visible().size();
-        HealthCounts health = health(scope.visible());
+        Set<UUID> flagged = seen.stream()
+                .filter(s -> s.row().needsAttention())
+                .map(s -> s.digest().clusterId())
+                .collect(Collectors.toSet());
+        HealthCounts health = health(scope.visible(), flagged);
         NodeTotals nodes = nodes(scope.visible());
         FiringTotal firingTotal = firingTotal(scope);
         List<Seen> readable = seen.stream().filter(Seen::figures).toList();
@@ -465,7 +491,8 @@ public class EstateOverviewService {
     }
 
     /** How many visible clusters are at each level; an unreachable cluster is counted only as unreachable. */
-    private static HealthCounts health(List<Standing> visible) {
+    private static HealthCounts health(List<Standing> visible, Set<UUID> flagged) {
+        int needsAttention = 0;
         int ok = 0;
         int degraded = 0;
         int critical = 0;
@@ -473,18 +500,21 @@ public class EstateOverviewService {
         int unreachable = 0;
         for (Standing d : visible) {
             ClusterReach.ReachState reach = d.reach().state();
+            if (needsAttention(d) || flagged.contains(d.clusterId())) {
+                needsAttention++;
+            }
             if (reach == ClusterReach.ReachState.UNREACHABLE || reach == ClusterReach.ReachState.NEVER_CONTACTED) {
                 unreachable++;
             } else {
                 switch (d.health()) {
-                    case OK -> ok++;
+                    case OK -> ok += flagged.contains(d.clusterId()) ? 0 : 1;
                     case DEGRADED -> degraded++;
                     case CRITICAL -> critical++;
                     case UNKNOWN -> unknown++;
                 }
             }
         }
-        return new HealthCounts(ok, degraded, critical, unknown, unreachable);
+        return new HealthCounts(ok, degraded, critical, unknown, unreachable, needsAttention);
     }
 
     private static NodeTotals nodes(List<Standing> visible) {
@@ -665,6 +695,20 @@ public class EstateOverviewService {
                         (critical ? "Critical" : "Degraded") + (d.healthCause() == null ? "." : ": " + d.healthCause()),
                         d.healthSince(),
                         SinceKind.FIRST_SEEN,
+                        new Target("cluster", id.toString())));
+            }
+            Integer stalledCount = s.row().stalledSubscriptions();
+            if (stalledCount != null && stalledCount > 0) {
+                items.add(new AttentionItem(
+                        AttentionKind.STALLED_SUBSCRIPTIONS,
+                        SEVERITY_WARNING,
+                        id,
+                        d.name(),
+                        d.name(),
+                        stalledCount
+                                + (stalledCount == 1 ? " subscription has stalled" : " subscriptions have stalled"),
+                        null,
+                        null,
                         new Target("cluster", id.toString())));
             }
             Integer alertsFiring =

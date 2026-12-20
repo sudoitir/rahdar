@@ -10,11 +10,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.Endpoint;
+import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.kafka.KafkaOptions;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.Attributes;
@@ -141,6 +146,73 @@ class KafkaPartitionReadsTest {
         assertThatThrownBy(() -> reads.partitions(CLUSTER, "orders", null, null))
                 .isInstanceOf(NotFoundException.class);
         verify(resources, never()).read(any(ResourceQuery.class));
+    }
+
+    private static BrokerException clusterRefused() {
+        return new BrokerException(
+                Status.PERMISSION_DENIED,
+                ErrorInfo.of(ErrorReasons.NOT_AUTHORIZED),
+                Dispatch.NOT_SENT,
+                null,
+                "Cluster authorization failed");
+    }
+
+    @Test
+    void anAccountWithoutDescribeOnTheClusterStillSeesTheTopicsPartitionsWithoutSizes() {
+        Resource placed = partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenThrow(clusterRefused())
+                .thenReturn(Partial.complete(new ResourcePage(List.of(placed), Optional.empty()), List.of()));
+
+        PartitionRow row =
+                reads.partitions(CLUSTER, "orders", null, null).items().getFirst();
+
+        assertThat(row.replicas()).containsExactly(1, 2);
+        assertThat(row.sizeBytes()).isNull();
+        assertThat(row.logDirsUnavailable()).startsWith("refused").contains("Cluster resource");
+    }
+
+    @Test
+    void replicationStillListsUnderReplicatedPartitionsWhenLogDirectoriesAreRefused() {
+        Resource lagging = partition("orders", 0, 2, List.of(1, 2), List.of(2), null);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenThrow(clusterRefused())
+                .thenReturn(Partial.complete(new ResourcePage(List.of(lagging), Optional.empty()), List.of()));
+
+        PartitionPage page = reads.replication(CLUSTER, null, null, null);
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().getFirst().logDirsUnavailable()).startsWith("refused");
+    }
+
+    @Test
+    void aReplicationListSaysWhySizesAreMissingWhenTheLogDirectoriesWereRefused() {
+        Resource healthy = partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null);
+        when(resources.read(any(ResourceQuery.class)))
+                .thenThrow(clusterRefused())
+                .thenReturn(Partial.complete(new ResourcePage(List.of(healthy), Optional.empty()), List.of()));
+
+        PartitionPage page = reads.replication(CLUSTER, null, null, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.unanswered()).startsWith("refused").contains("Cluster resource");
+    }
+
+    @Test
+    void aReplicationListSaysWhySizesAreMissingWhenABrokerDidNotAnswer() {
+        listing(partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), "broker 3: timed out"));
+
+        PartitionPage page = reads.replication(CLUSTER, null, null, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.unanswered()).isEqualTo("broker 3: timed out");
+    }
+
+    @Test
+    void aReplicationListSaysNothingIsMissingWhenEveryBrokerAnswered() {
+        listing(partition("orders", 0, 1, List.of(1, 2), List.of(1, 2), null));
+
+        assertThat(reads.replication(CLUSTER, null, null, null).unanswered()).isNull();
     }
 
     private void listing(Resource... items) {

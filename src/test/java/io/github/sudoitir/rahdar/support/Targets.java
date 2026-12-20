@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.BrokerSystem;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.ErrorInfo;
@@ -28,6 +29,7 @@ import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.RouteClass;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
+import io.github.sudoitir.openbroker.model.Verb;
 import io.github.sudoitir.openbroker.operation.OperationResult;
 import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
@@ -49,9 +51,10 @@ public final class Targets {
         ClusterConnection connection = mock(ClusterConnection.class);
         Resources resources = mock(Resources.class);
         when(connection.resources()).thenReturn(resources);
+        when(connection.system()).thenReturn(system("artemis"));
         when(resources.kinds())
                 .thenReturn(List.of(
-                        kind("artemis.queue", ResourceClass.SUBSCRIPTION),
+                        kind("artemis.queue", ResourceClass.SUBSCRIPTION, Set.of(Verb.UPDATE, Verb.PAUSE, Verb.RESUME)),
                         kind("artemis.address", ResourceClass.DESTINATION),
                         kind("artemis.connection", ResourceClass.CONNECTION),
                         kind("artemis.session", ResourceClass.CHANNEL),
@@ -64,6 +67,22 @@ public final class Targets {
         when(connection.operations()).thenReturn(operations);
         when(operations.execute(any(), any(), any())).thenReturn(done());
         return new BrokerTarget(connection, NodeId.of("node"));
+    }
+
+    /** A system of this id, as a driver describes itself. */
+    public static BrokerSystem system(String id) {
+        return new BrokerSystem(id, id, "[1,)", 1, Set.of(), List.of());
+    }
+
+    /** A node of an ActiveMQ Classic cluster: its creates and previews are recorded on {@code operations}. */
+    public static BrokerTarget classicTarget() {
+        BrokerTarget target = target();
+        when(target.connection().system()).thenReturn(system("activemq"));
+        when(target.connection().resources().kinds())
+                .thenReturn(List.of(
+                        kind("activemq.queue", ResourceClass.SUBSCRIPTION),
+                        kind("activemq.topic", ResourceClass.DESTINATION)));
+        return target;
     }
 
     /** The target answers every read with these resources, narrowed by the query's kind, name and fields. */
@@ -164,11 +183,16 @@ public final class Targets {
     }
 
     private static Kind kind(String id, ResourceClass resourceClass) {
+        return kind(id, resourceClass, Set.of());
+    }
+
+    /** A kind that offers these verbs. */
+    public static Kind kind(String id, ResourceClass resourceClass, Set<Verb> verbs) {
         return new Kind(
                 KindId.of(id),
                 KindLabel.of(id, id + "s"),
                 resourceClass,
-                Set.of(),
+                verbs,
                 Optional.empty(),
                 new AttributeSchema(List.of()),
                 Set.of());

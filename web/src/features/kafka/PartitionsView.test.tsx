@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -60,8 +61,57 @@ describe("a topic's partitions", () => {
     renderAppAt('/clusters/k1/kafka/topics/orders');
 
     const grid = await screen.findByRole('grid', { name: 'Partitions of orders' });
-    expect(screen.getAllByText(miss)).toHaveLength(1);
+    expect(screen.getAllByText(`Sizes and lag are not shown: ${miss}`)).toHaveLength(1);
     expect(within(grid).queryByText(miss)).not.toBeInTheDocument();
+  });
+
+  it('says once that sizes and lag are not shown when the page names why, and never that partitions are missing', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () =>
+        HttpResponse.json({
+          items: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          next: null,
+          unanswered: 'broker 3: timed out',
+        }),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/topics/orders');
+
+    await screen.findByRole('grid', { name: 'Partitions of orders' });
+    expect(screen.getAllByText('Sizes and lag are not shown: broker 3: timed out')).toHaveLength(1);
+    expect(screen.queryByText(/not listed|Not every broker answered/)).not.toBeInTheDocument();
+  });
+
+  it('says Kafka refused the account, with the command that grants it, and marks the sizes not readable', async () => {
+    serve([
+      partition({
+        partition: 0,
+        sizeBytes: null,
+        replicasOnBroker: [{ broker: 2, bytes: null, offsetLag: null, future: false }],
+        logDirsUnavailable:
+          'refused: the account needs the Describe operation on the Cluster resource to read log directories',
+      }),
+    ]);
+    const user = userEvent.setup();
+    renderAppAt('/clusters/k1/kafka/topics/orders');
+
+    const grid = await screen.findByRole('grid', { name: 'Partitions of orders' });
+    expect(
+      screen.getByText(
+        'Kafka does not let this account describe log directories, so replica sizes and lag are not shown',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/needs Describe on the cluster resource/)).toBeInTheDocument();
+    expect(within(grid).getAllByText('Not readable').length).toBeGreaterThan(0);
+    expect(within(grid).queryByText('Not reported')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show the command that grants it' }));
+    expect(await screen.findByText(/--operation Describe --cluster/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Connection settings' })).toHaveAttribute(
+      'href',
+      '/clusters/k1/settings?tab=clusters-connection',
+    );
   });
 
   it('shows the tiered-offset reason, not a made-up zero, when the partition is not tiered', async () => {
@@ -90,6 +140,33 @@ describe("a topic's partitions", () => {
     expect(within(grid).getByText('not tiered')).toBeInTheDocument();
     expect(within(grid).getByText(/size not reported/)).toBeInTheDocument();
     expect(within(grid).queryByText('0')).not.toBeInTheDocument();
+  });
+
+  it('shows the permission state, naming what Kafka said, when the broker refuses the account', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar.dev/problems/broker-not-authorized',
+            title: 'Broker refused this account',
+            status: 422,
+            brokerErrorKind: 'NOT_AUTHORIZED',
+            system: 'Kafka',
+            detail:
+              'The account may not describeLogDirs: Kafka needs the Describe operation on the cluster resource for it',
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderAppAt('/clusters/k1/kafka/topics/orders');
+
+    expect(
+      await screen.findByText('Kafka does not let this account read the partitions of orders'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/The account may not describeLogDirs/)).toBeInTheDocument();
+    expect(screen.queryByText('Broker refused this account')).not.toBeInTheDocument();
   });
 
   it('shows eligible leaders, in the order given, only when the field is present', async () => {

@@ -35,6 +35,7 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
@@ -59,6 +60,7 @@ class SetupReviewServiceTest {
     private static final UUID NODE = UUID.randomUUID();
 
     private final ArtemisNodes artemisNodes = mock(ArtemisNodes.class);
+    private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
     private final BrokerConnections connections = mock(BrokerConnections.class);
     private final SetupReader reader = mock(SetupReader.class);
@@ -93,7 +95,8 @@ class SetupReviewServiceTest {
                 audit,
                 actors,
                 mapper,
-                artemisNodes);
+                artemisNodes,
+                kinds);
         when(settings.duration(SetupReviewSettings.MIN_INTERVAL)).thenReturn(Duration.ofMinutes(1));
         when(clusters.nodes(CLUSTER)).thenReturn(List.of());
         when(reviews.findById(CLUSTER)).thenReturn(Optional.empty());
@@ -346,8 +349,10 @@ class SetupReviewServiceTest {
         UUID other = UUID.randomUUID();
         RegisteredCluster first = mock(RegisteredCluster.class);
         when(first.getId()).thenReturn(CLUSTER);
+        when(kinds.systemId(CLUSTER)).thenReturn("artemis");
         RegisteredCluster second = mock(RegisteredCluster.class);
         when(second.getId()).thenReturn(other);
+        when(kinds.systemId(other)).thenReturn("artemis");
         when(clusters.owned()).thenReturn(List.of(first, second));
         doThrow(new IllegalStateException("lock db down"))
                 .when(lock)
@@ -358,6 +363,19 @@ class SetupReviewServiceTest {
         service.reviewAll();
 
         verify(lock).runIfHeld(eq(other), eq(ClusterLock.Scope.SETUP_REVIEW), any());
+    }
+
+    @Test
+    void reviewAllSkipsAClusterOfASystemTheReviewDoesNotCover() {
+        RegisteredCluster classic = mock(RegisteredCluster.class);
+        when(classic.getId()).thenReturn(CLUSTER);
+        when(kinds.systemId(CLUSTER)).thenReturn("activemq");
+        when(clusters.owned()).thenReturn(List.of(classic));
+
+        service.reviewAll();
+
+        verify(lock, never()).runIfHeld(any(), any(), any());
+        verify(clusters, never()).nodes(any());
     }
 
     // ---- risk acceptance ------------------------------------------------------

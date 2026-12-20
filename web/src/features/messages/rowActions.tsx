@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Stack, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import {
@@ -23,7 +24,7 @@ import { notify } from '../../ui/notify.ts';
 import { useMessageAction } from './api.ts';
 import { useActionGate } from './gates.ts';
 import { announceFailure, VERBS } from './outcomes.ts';
-import { DestinationPicker } from '../resources/index.ts';
+import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 
 /** "Browse messages" on a subscription's row: the message browser for that subscription. */
 export function BrowseSubscriptionMessages({ clusterId, target }: Readonly<ActionProps<SubscriptionTarget>>) {
@@ -108,7 +109,7 @@ const ONE: Record<OneAction, { what: string; confirmLabel: string; intro: (subsc
     what: 'moving this message',
     confirmLabel: 'Move message',
     intro: (subscriptionName) =>
-      `Moves this one message from ${subscriptionName} to the subscription you name, on the node it was read from.`,
+      `Moves this one message from ${subscriptionName} to the subscription you pick, on the node it was read from.`,
   },
   retry: {
     what: 'retrying this message',
@@ -140,6 +141,7 @@ function OneMessageDialog({
 }: HostedDialogProps & { clusterId: string; target: MessageTarget; action: OneAction }) {
   const run = useMessageAction(clusterId, target.subscription.name);
   const ids = useRoleIds(clusterId);
+  const [picked, setPicked] = useState<SubscriptionView | null>(null);
   const form = useForm({
     initialValues: { destination: '' },
     validateInputOnBlur: true,
@@ -156,7 +158,10 @@ function OneMessageDialog({
     run.mutate(
       {
         action,
-        body: { positions: [target.position], target: action === 'move' ? ids.subscription(destination) : undefined },
+        body: {
+          positions: [target.position],
+          target: action === 'move' ? targetIdOf(picked, destination, ids.subscription) : undefined,
+        },
         node: target.node,
       },
       {
@@ -184,17 +189,25 @@ function OneMessageDialog({
       opened={opened}
       onClose={onClose}
       title={`${VERBS[action].verb} message ${target.position}`}
+      size="lg"
       consequence={
         <Stack gap="sm">
           <Text size="sm">{one.intro(target.subscription.name)}</Text>
           {action === 'move' ? (
             <DestinationPicker
               clusterId={clusterId}
+              pick="subscription"
+              onPick={setPicked}
               label="Target subscription"
-              description="The subscription receives the message on the same node."
+              description={
+                target.node
+                  ? `The message arrives on ${target.node}.`
+                  : 'The message arrives on the node it was read from.'
+              }
               permission="message:send"
               {...form.getInputProps('destination')}
               value={form.values.destination}
+              exclude={target.subscription.id}
             />
           ) : null}
         </Stack>
@@ -214,7 +227,7 @@ function OneMessageItem({
   action,
   icon,
 }: ActionProps<MessageTarget> & { action: OneAction; icon: React.ReactNode }) {
-  const gate = useActionGate(clusterId, action, target.subscription.kind);
+  const gate = useActionGate(clusterId, action, target.subscription.kind, target.subscription.id);
   if (!gate) return null;
   return (
     <ActionMenuItem

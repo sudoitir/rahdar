@@ -23,7 +23,12 @@ public interface NodeDirectory {
     String system(UUID clusterId);
 
     /** One registered node and the endpoints it is reached at; none on a plane Rahdar has no address for yet. */
-    record KnownNode(UUID id, UUID clusterId, String name, List<Endpoint> endpoints) {
+    record KnownNode(UUID id, UUID clusterId, String name, List<Endpoint> endpoints, String nativeNodeId) {
+
+        /** A node whose broker-reported id is not known to the caller. */
+        public KnownNode(UUID id, UUID clusterId, String name, List<Endpoint> endpoints) {
+            this(id, clusterId, name, endpoints, null);
+        }
 
         /** Where the node is managed, or {@code null} while Rahdar cannot manage it. */
         public String managementUrl() {

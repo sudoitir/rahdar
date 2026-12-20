@@ -71,11 +71,14 @@ describe('the transfers view as a view the system declares (ADR-0244)', () => {
     expect(screen.getByText('Not on this cluster')).toBeInTheDocument();
   });
 
-  it('offers the log copy beside a Kafka topic selection and a dead-letter topic, and the relay copy only on Artemis', () => {
+  it('offers the log copy beside a Kafka topic selection and a dead-letter topic, and the queue transfer wherever a cluster can take queue transfers', () => {
     const selection = transferFeature.slots?.['messages.selection'] ?? [];
     expect(selection.map((s) => [s.id, s.feature])).toEqual([
-      ['transfer-actions', 'system.artemis'],
+      ['transfer-actions', 'transfers.queues'],
       ['log-copy', 'system.kafka'],
+    ]);
+    expect(transferFeature.slots?.['subscription.actions']?.map((s) => [s.id, s.feature])).toEqual([
+      ['transfer.subscription', 'transfers.queues'],
     ]);
     expect(transferFeature.slots?.['dead-letters.actions']?.map((s) => [s.id, s.feature])).toEqual([
       ['log-copy', 'system.kafka'],

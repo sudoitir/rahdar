@@ -140,6 +140,10 @@ qa-up name port demo="": mounts
     [ -z "{{demo}}" ] || files+=(-f deploy/compose/dev/compose.isolated-demo.yaml)
     # QA_KAFKA21 adds a Kafka 2.1 cluster (ZooKeeper mode), registered as "legacy", for what an old cluster shows.
     [ -z "${QA_KAFKA21:-}" ] || files+=(-f deploy/compose/dev/compose.qa-kafka21.yaml)
+    # QA_ACTIVEMQ_NETWORK adds two ActiveMQ Classic brokers joined by a network connector, registered as "activemq-network".
+    [ -z "${QA_ACTIVEMQ_NETWORK:-}" ] || files+=(-f deploy/compose/dev/compose.qa-activemq-network.yaml)
+    # QA_KAFKA_ACL adds a Kafka 2.1 cluster that enforces ACLs, registered as "kafka-acl" under an account without Cluster Describe.
+    [ -z "${QA_KAFKA_ACL:-}" ] || files+=(-f deploy/compose/dev/compose.qa-kafka-acl.yaml)
     # QA_JAR runs a jar built on the host in the released runtime image, instead of building the image.
     # QA_NO_BUILD reuses the image an earlier run built (compose still builds it when there is none).
     build=--build
@@ -173,6 +177,8 @@ qa-up name port demo="": mounts
     if [ -n "{{demo}}" ]; then TRAFFIC_MINUTES=${TRAFFIC_MINUTES:-3} ./scripts/demo-seed.sh; fi
     ./scripts/qa-seed.sh
     if [ -n "${QA_KAFKA21:-}" ]; then ./scripts/qa-seed-kafka21.sh; fi
+    if [ -n "${QA_ACTIVEMQ_NETWORK:-}" ]; then ./scripts/qa-seed-activemq-network.sh; fi
+    if [ -n "${QA_KAFKA_ACL:-}" ]; then ./scripts/qa-seed-kafka-acl.sh; fi
     node --experimental-strip-types web/scripts/sweep/auth.ts
     echo "→ $RAHDAR   (sweep: RAHDAR=$RAHDAR npm --prefix web run sweep -- --label <name>)"
 

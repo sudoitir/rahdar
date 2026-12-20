@@ -56,7 +56,7 @@ describe('ClusterViewNav', () => {
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
 
     await screen.findByRole('link', { name: 'Topology' });
-    const names = ['Observe', 'Messaging', 'Resources', 'Configuration', 'Activity'];
+    const names = ['Observe', 'Resources', 'Messaging', 'Configuration', 'Activity'];
     expect(screen.getAllByRole('group')).toEqual(names.map((name) => screen.getByRole('group', { name })));
     // The page's headings are the page's own, starting at its one h1.
     expect(screen.queryAllByRole('heading')).toHaveLength(0);

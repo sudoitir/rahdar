@@ -635,7 +635,10 @@ public final class MessageViews {
 
             @Schema(requiredMode = REQUIRED) String name,
 
-            @Schema(requiredMode = REQUIRED, description = "The id of the destination it is bound to.")
+            @Schema(
+                    nullable = true,
+                    description =
+                            "The id of the destination it is bound to; null for a queue with no destination above it.")
             String destination,
 
             @Schema(nullable = true, description = "The depth over the nodes that reported one; null when none did.")

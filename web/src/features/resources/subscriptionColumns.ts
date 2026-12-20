@@ -2,11 +2,11 @@ import { createElement } from 'react';
 
 import { BacklogCell } from '../../ui/BacklogCell.tsx';
 import { backlogWords } from '../../ui/backlog.ts';
-import { kindColumn, type Column } from '../../ui/table/index.ts';
+import { kindColumn, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import { virtualHostOf } from '../../kernel/api/resourceId.ts';
 import { destinationOf, routingTypeOf, type SubscriptionView } from './api.ts';
 import { OwnerChip } from '../../kernel/auth/OwnerChip.tsx';
-import { StaleBadge } from './subscriptionCells.tsx';
+import { NoDestination, StaleBadge } from './subscriptionCells.tsx';
 
 type NodeCell = SubscriptionView['perNode'][number];
 
@@ -50,7 +50,14 @@ export function subscriptionColumns(
       : {
           id: 'destination',
           header: 'Destination',
-          accessor: (r) => destinationOf(r),
+          // A queue bound to no destination (ActiveMQ Classic) shows the table's missing-value mark, never a word that
+          // reads as a destination's name ("None"); a screen reader hears "No destination".
+          accessor: (r) => destinationOf(r) || '—',
+          // A custom cell skips the identifier column's middle truncation, so a destination keeps it here.
+          cell: (r) => {
+            const destination = destinationOf(r);
+            return destination ? createElement(MiddleTruncate, { text: destination }) : createElement(NoDestination);
+          },
           kind: 'identifier',
           priority: 'essential',
           sortKey: 'destination',
@@ -155,7 +162,8 @@ export function subscriptionColumns(
       priority: 'high',
     },
   ];
-  return rabbit ? columns.filter((c) => c.id !== 'routingType') : columns;
+  // Neither a RabbitMQ nor an ActiveMQ Classic queue has a routing type: a column that is blank on every row is left out.
+  return rabbit || system === 'activemq' ? columns.filter((c) => c.id !== 'routingType') : columns;
 }
 
 /** Groups on topics: no routing type, durability or pause. Lag keeps the backlog's estimate and unavailable states. */

@@ -3,6 +3,7 @@ import { useKindVerbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
+import { useSubscription, type SubscriptionView } from '../resources/index.ts';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import type { MessageActionKind } from './api.ts';
 
@@ -48,12 +49,41 @@ const ACTION_VERB: Record<MessageActionKind, string> = {
 };
 
 /**
- * The gate for moving, retrying, deleting or expiring messages; `null` when the cluster, or the subscription's kind,
- * cannot do it.
+ * Retry returns dead-lettered messages to where they came from, so it is blocked on a subscription the cluster says is
+ * not a dead-letter subscription, with the reason. A subscription that is not known to be one, or not, is offered:
+ * unknown is not unavailable, and the server refuses a retry that does not apply.
  */
-export function useActionGate(clusterId: string, action: MessageActionKind, kindId?: string): GateVerdict | null {
+function retryVerdict(gate: GateVerdict | null, subscription: SubscriptionView | undefined): GateVerdict | null {
+  if (!gate || gate.kind === 'blocked' || !subscription) return gate;
+  if (subscription.deadLetter === false) {
+    return {
+      kind: 'blocked',
+      reason: `Retry returns dead-lettered messages to where they came from. ${subscription.name} is not a dead-letter subscription, so it holds none to retry.`,
+    };
+  }
+  return subscription.deadLetter == null
+    ? {
+        kind: 'allowed',
+        uncertain: true,
+        note: 'Not established whether this is a dead-letter queue; the broker refuses a retry that does not apply.',
+      }
+    : gate;
+}
+
+/**
+ * The gate for moving, retrying, deleting or expiring messages; `null` when the cluster, or the subscription's kind,
+ * cannot do it. Retry also asks the subscription, when its id is given, whether it is a dead-letter subscription.
+ */
+export function useActionGate(
+  clusterId: string,
+  action: MessageActionKind,
+  kindId?: string,
+  subscriptionId?: string,
+): GateVerdict | null {
   const { permission, label } = ACTION_PERMISSION[action];
   const refusal = useKindVerbRefusal(clusterId, kindId, ACTION_VERB[action]);
   const gate = useMessageGate(clusterId, permission, label, ACTION_FEATURE[action]);
-  return refusal ? null : gate;
+  const { subscription } = useSubscription(clusterId, action === 'retry' ? subscriptionId : undefined);
+  if (refusal) return null;
+  return action === 'retry' ? retryVerdict(gate, subscription) : gate;
 }

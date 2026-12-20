@@ -13,6 +13,8 @@ export interface ActiveMqNodeRow {
   name: string;
   openwireUrl: string;
   jolokiaUrl: string;
+  /** The name of the node whose message store this one shares; empty for a node with its own store. */
+  sharesStoreWith: string;
 }
 
 export interface ActiveMqFields {
@@ -28,8 +30,54 @@ export const nodeRow = (init: Partial<Omit<ActiveMqNodeRow, 'key'>> = {}): Activ
   name: '',
   openwireUrl: '',
   jolokiaUrl: '',
+  sharesStoreWith: '',
   ...init,
 });
+
+/**
+ * The store groups the "shares with" links make: a node linked to another, or one another links to, is in that node's
+ * group. Returns each node's group label (the name of its first node in declared order) for every node of a group of
+ * two or more, by row index; a node with its own store is absent. A link to a name no node holds is ignored.
+ */
+export function storeGroupsOf(values: ActiveMqFields): Map<number, string> {
+  const rows = values.nodes;
+  const parent = rows.map((_, i) => i);
+  const find = (i: number): number => {
+    if (parent[i] === i) return i;
+    const root = find(parent[i]);
+    parent[i] = root;
+    return root;
+  };
+  rows.forEach((row, i) => {
+    const target = row.sharesStoreWith.trim();
+    if (!target) return;
+    const j = rows.findIndex((other, k) => k !== i && other.name.trim() === target);
+    if (j >= 0) parent[find(i)] = find(j);
+  });
+  const members = new Map<number, number[]>();
+  rows.forEach((_, i) => members.set(find(i), [...(members.get(find(i)) ?? []), i]));
+  const out = new Map<number, string>();
+  for (const group of members.values()) {
+    if (group.length < 2) continue;
+    const label = rows[Math.min(...group)].name.trim();
+    for (const i of group) out.set(i, label);
+  }
+  return out;
+}
+
+/** What the topology of these nodes is called, in the words the check and the topology page use. */
+export function topologyWords(values: ActiveMqFields): string {
+  const n = values.nodes.length;
+  if (n <= 1) return 'Single broker';
+  const grouped = storeGroupsOf(values);
+  const sizes = new Map<string, number>();
+  for (const label of grouped.values()) sizes.set(label, (sizes.get(label) ?? 0) + 1);
+  const shared = sizes.size;
+  if (shared === 0) return `Network of ${n} brokers`;
+  const brokers = n - grouped.size + shared;
+  if (brokers === 1) return n === 2 ? 'Shared-store pair' : `Shared-store group of ${n} nodes`;
+  return `Network of ${brokers} brokers, ${shared === 1 ? 'one' : shared} with a shared-store standby`;
+}
 
 export const activeMqEmpty = (): ActiveMqFields => ({
   nodes: [nodeRow()],
@@ -102,6 +150,12 @@ function nodeProblems(values: ActiveMqFields): Record<string, string> {
     else if (seen.has(name)) problems[`nodes.${i}.name`] = 'Another node has this name. Give each node its own.';
     seen.add(name);
 
+    const shares = n.sharesStoreWith.trim();
+    if (shares && !values.nodes.some((other, k) => k !== i && other.name.trim() === shares)) {
+      problems[`nodes.${i}.sharesStoreWith`] =
+        `${shares} is no longer in this list. Choose another node, or Its own store.`;
+    }
+
     const openwire = n.openwireUrl.trim();
     if (!openwire) problems[`nodes.${i}.openwireUrl`] = 'Enter the OpenWire URL: tcp:// or ssl://.';
     else {
@@ -153,12 +207,16 @@ export function activeMqProblems(
   };
 }
 
-const nodesOf = (values: ActiveMqFields) =>
-  values.nodes.map((n) => ({
+/** The nodes as sent: a node of a store group names its group; a node with its own store sends none. */
+const nodesOf = (values: ActiveMqFields) => {
+  const groups = storeGroupsOf(values);
+  return values.nodes.map((n, i) => ({
     name: n.name.trim(),
     openwireUrl: n.openwireUrl.trim(),
     jolokiaUrl: n.jolokiaUrl.trim(),
+    ...(groups.has(i) ? { storeGroup: groups.get(i) } : {}),
   }));
+};
 
 const intervalOf = (values: ActiveMqFields) => {
   const interval = values.watchIntervalSeconds.trim();
@@ -190,10 +248,26 @@ export function activeMqUpdate(values: ActiveMqFields): ActiveMqConnectionUpdate
   };
 }
 
+/**
+ * The rows of a stored connection. In each stored group the first node shares with the second and every other node with
+ * the first, so the links read back as the group they came from.
+ */
+function storedRows(stored: ActiveMqConnectionDetail): ActiveMqNodeRow[] {
+  const members = new Map<string, string[]>();
+  for (const n of stored.nodes)
+    if (n.storeGroup) members.set(n.storeGroup, [...(members.get(n.storeGroup) ?? []), n.name]);
+  return stored.nodes.map((n) => {
+    const group = n.storeGroup ? members.get(n.storeGroup) : undefined;
+    let shares = '';
+    if (group && group.length > 1) shares = n.name === group[0] ? group[1] : group[0];
+    return nodeRow({ name: n.name, openwireUrl: n.openwireUrl, jolokiaUrl: n.jolokiaUrl, sharesStoreWith: shares });
+  });
+}
+
 /** The form's starting values for a stored connection: never a secret. */
 export function activeMqFieldsOf(stored: ActiveMqConnectionDetail): ActiveMqFields {
   return {
-    nodes: stored.nodes.map((n) => nodeRow(n)),
+    nodes: storedRows(stored),
     username: stored.username ?? '',
     password: '',
     tlsBundle: stored.tlsBundle ?? '',
@@ -206,6 +280,7 @@ export function activeMqFieldsOf(stored: ActiveMqConnectionDetail): ActiveMqFiel
  * does not show.
  */
 export function activeMqFieldPath(field: string): string | null {
-  const match = /^nodes\[(\d+)\]\.(name|openwireUrl|jolokiaUrl)$/.exec(field);
-  return match ? `nodes.${match[1]}.${match[2]}` : null;
+  const match = /^nodes\[(\d+)\]\.(name|openwireUrl|jolokiaUrl|storeGroup)$/.exec(field);
+  if (!match) return null;
+  return `nodes.${match[1]}.${match[2] === 'storeGroup' ? 'sharesStoreWith' : match[2]}`;
 }

@@ -43,6 +43,12 @@
 }
 
 /* The preview and confirm stay at the foot of the dialog while the form scrolls under them. */
+.step {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block-start: var(--mantine-spacing-xs);
+}
+
 .footer {
   position: sticky;
   inset-block-end: calc(-1 * var(--mantine-spacing-md));

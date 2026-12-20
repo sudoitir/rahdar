@@ -43,6 +43,11 @@ class FeatureFactsReader {
     private final SystemRegistration systemRegistration;
     private final CapabilityAssessments assessments;
     private final TopologyDiscovery topology;
+    private final WriteEvidence writeEvidence;
+
+    /** The capabilities a management write settles: the write itself and the message actions that are writes. */
+    private static final List<String> SETTLED_BY_A_WRITE =
+            List.of(FeatureLedger.MANAGEMENT_WRITE, "messages.move", "messages.copy", "messages.delete");
 
     /**
      * Has the cluster's connection read its brokers again. Only Kafka's connection keeps what its brokers first
@@ -64,6 +69,9 @@ class FeatureFactsReader {
             Optional<List<AccessFinding>> findings = systemRegistration.probeFindings(clusterId);
             reached = findings.isPresent();
             findings.ifPresent(list -> list.forEach(f -> capabilities.put(f.capability(), fact(f))));
+            if (reached) {
+                overlayWriteEvidence(clusterId, capabilities);
+            }
         } else {
             CapabilityAssessments.Outcome outcome = assessments.outcome(clusterId);
             reached = outcome.failure() == null;
@@ -75,6 +83,21 @@ class FeatureFactsReader {
         return new Read(
                 facts(clusterId, systemId, !kindViews.isEmpty(), kindViews, capabilities),
                 reached && !kindViews.isEmpty());
+    }
+
+    /**
+     * A probe never writes to find out, so it leaves what a write settles unknown. A write Rahdar has made since is
+     * the answer, as for Artemis (ADR-0049 D5): it replaces an unknown, never a verdict the probe reached.
+     */
+    private void overlayWriteEvidence(UUID clusterId, Map<String, CapabilityFact> capabilities) {
+        writeEvidence.managementWrite(clusterId).ifPresent(assessment -> {
+            for (String id : SETTLED_BY_A_WRITE) {
+                CapabilityFact probed = capabilities.get(id);
+                if (probed != null && probed.state() == FeatureState.UNKNOWN) {
+                    capabilities.put(id, fact(id, assessment));
+                }
+            }
+        });
     }
 
     /** What is known without a broker: the system, and what was stored. Capabilities that need a probe are absent. */
@@ -159,7 +182,7 @@ class FeatureFactsReader {
         return new NodeFact(e.id(), e.name(), e.version(), e.active());
     }
 
-    private static CapabilityFact fact(AccessFinding f) {
+    static CapabilityFact fact(AccessFinding f) {
         FeatureState state = !f.applicable() ? FeatureState.NOT_APPLICABLE : state(f.status());
         Remedy remedy = null;
         if (f.remedy() != null) {
@@ -178,11 +201,16 @@ class FeatureFactsReader {
                     mediaType(f.snippet()),
                     null,
                     f.cause());
-        } else if (f.cause() != null && state == FeatureState.UNAVAILABLE) {
-            // A cause with no remedy text still says what kind of gap it is.
+        } else if (f.cause() != null && (state == FeatureState.UNAVAILABLE || modeLacksIt(state, f.cause()))) {
+            // A cause with no remedy text still says what kind of gap it is, and a feature the cluster's mode lacks
+            // keeps its cause so Supported features can list it apart.
             remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null, f.cause());
         }
         return new CapabilityFact(state, f.reason(), remedy);
+    }
+
+    private static boolean modeLacksIt(FeatureState state, String cause) {
+        return state == FeatureState.NOT_APPLICABLE && "mode".equals(cause);
     }
 
     /** The Artemis probe's five assessments, under the ids the drivers of other systems use. */

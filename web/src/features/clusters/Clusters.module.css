@@ -71,6 +71,18 @@
   align-self: flex-start;
 }
 
+/* A subtle button's label sits in from its box by the button's own padding; the box is pulled out by it, so the label
+   starts on the same edge as the field labels above it. */
+.startText {
+  align-self: flex-start;
+  margin-inline-start: calc(-1 * var(--button-padding-x));
+}
+
+/* With an icon at its start, Mantine pads the button less. */
+.startText[data-with-left-section] {
+  margin-inline-start: calc(-1 * var(--button-padding-x) / 1.5);
+}
+
 /* A node check's detail line: a URL or a NodeID is one long word, so it breaks anywhere inside its
    column instead of widening the table. */
 .probeDetail {

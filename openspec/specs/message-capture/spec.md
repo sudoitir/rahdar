@@ -347,3 +347,13 @@ from then.
 
 - **WHEN** the holding queue's depth exceeds the ring size
 - **THEN** the holding queue is removed, the capture reads degraded, and the loss is reported from that time
+
+### Requirement: Capture reconcile does not fail on Classic
+
+Capture reconcile SHALL finish on a Classic cluster: it uses the capture extension Classic provides, or skips what the
+system does not offer without failing.
+
+#### Scenario: Reconcile on broker-a
+
+- **WHEN** capture reconcile runs on a Classic cluster
+- **THEN** no "does not offer this" failure is logged and the cluster's captures are reconciled

@@ -6567,6 +6567,8 @@ export interface components {
             openwireUrl: string;
             /** @description http(s)://host:port/api/jolokia; every node is asked who is live. */
             jolokiaUrl: string;
+            /** @description Nodes with the same non-blank value share one message store (a shared-store pair); absent, null or blank means the node has its own store. A label of up to 255 characters with no control characters; the console uses the name of the group's first node. */
+            storeGroup?: string | null;
         };
         ArtemisConnection: {
             /**
@@ -6831,6 +6833,8 @@ export interface components {
             name: string;
             openwireUrl: string;
             jolokiaUrl: string;
+            /** @description For a node that shares its message store with others, the name of the first node of that group; null for a node with its own store. */
+            storeGroup?: string | null;
         };
         ClusterConnectionDetail: {
             managementUrlPattern?: string | null;
@@ -7277,8 +7281,8 @@ export interface components {
             kind: string;
             /** @description The subscription's name. */
             name: string;
-            /** @description The id of the destination this subscription binds to. */
-            destination: string;
+            /** @description The id of the destination this subscription binds to. A system whose subscriptions have no parent destination, such as an ActiveMQ Classic queue, takes none. */
+            destination?: string;
             /** @description The system's properties of the subscription: routingType (ANYCAST or MULTICAST), durable (default true), autoCreateAddress (default true), filter, maxConsumers, purgeOnNoConsumers, exclusive, nonDestructive, ringSize. */
             attributes?: {
                 [key: string]: unknown;
@@ -9530,6 +9534,8 @@ export interface components {
             allowedActions: string[];
             /** @description The team whose patterns own this subscription; null when no team does. */
             ownerTeam?: components["schemas"]["TeamRef"] | null;
+            /** @description True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known. */
+            deadLetter?: boolean | null;
         };
         /** @description A team, by id and name. */
         TeamRef: {
@@ -10260,7 +10266,7 @@ export interface components {
         };
         AttentionItem: {
             /** @enum {string} */
-            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "APPROVAL";
+            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "STALLED_SUBSCRIPTIONS" | "APPROVAL";
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
             /** Format: uuid */
@@ -10318,6 +10324,13 @@ export interface components {
              * @description Null without alert:read on the cluster.
              */
             firingAlerts?: number | null;
+            /**
+             * Format: int32
+             * @description Stalled subscriptions the caller may read. Null when consumer health is off or the cluster's figures could not be read.
+             */
+            stalledSubscriptions?: number | null;
+            /** @description True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy. */
+            needsAttention: boolean;
         };
         DeadLetters: {
             /** @enum {string} */
@@ -10367,6 +10380,11 @@ export interface components {
             unknown: number;
             /** Format: int32 */
             unreachable: number;
+            /**
+             * Format: int32
+             * @description Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok.
+             */
+            needsAttention: number;
         };
         Measure: {
             /** Format: int64 */
@@ -10719,7 +10737,7 @@ export interface components {
             from: string;
             to: string;
             /** @enum {string} */
-            kind: "replication" | "co-replication" | "partition" | "federation" | "shovel";
+            kind: "replication" | "co-replication" | "partition" | "federation" | "shovel" | "network";
             /** @enum {string} */
             tone: "ok" | "warn" | "danger" | "unknown";
             words: string;
@@ -11843,6 +11861,8 @@ export interface components {
             items: components["schemas"]["PartitionRow"][];
             /** @description The cursor of the next page; absent on the last. */
             next?: string | null;
+            /** @description Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered. */
+            unanswered?: string | null;
         };
         PartitionRow: {
             topic: string;
@@ -12400,8 +12420,8 @@ export interface components {
             /** @description The kind's name for people, singular and plural. */
             kindLabel: components["schemas"]["KindName"];
             name: string;
-            /** @description The id of the destination it is bound to. */
-            destination: string;
+            /** @description The id of the destination it is bound to; null for a queue with no destination above it. */
+            destination?: string | null;
             /**
              * Format: int64
              * @description The depth over the nodes that reported one; null when none did.

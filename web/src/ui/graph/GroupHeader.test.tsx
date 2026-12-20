@@ -44,6 +44,22 @@ describe('GroupHeader', () => {
     expect(screen.getByText('Rack az-c')).toBeInTheDocument();
   });
 
+  it('does not call a store with one node a pair, nor say its serving count twice', () => {
+    renderWithProviders(
+      <GroupHeader
+        group={{ id: 'store:a', kind: 'pair', label: 'Broker', tone: 'ok', words: '1 of 1 node serving', quorum: null }}
+        counts={countsOf([{ mark: null, tone: 'ok' }])}
+        nodeCount={1}
+        open
+        controls="x"
+        labelId="l"
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('pair')).toBeNull();
+    expect(screen.getAllByText(/1 of 1/)).toHaveLength(1);
+  });
+
   it('names a healthy group by its count alone, and a collapsed one adds how many nodes it holds', () => {
     draw(false, vi.fn(), { tone: 'ok', words: null });
     expect(screen.queryByText('Healthy')).toBeNull();

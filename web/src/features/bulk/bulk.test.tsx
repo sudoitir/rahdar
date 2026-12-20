@@ -184,6 +184,17 @@ describe('BulkActionBar', () => {
       expect(screen.getByRole('button', { name: label })).toBeDisabled();
     }
   });
+
+  it('explains an empty selection once, not beside each of the four actions', async () => {
+    server.use(meHandler(), clusterHandler());
+    const user = userEvent.setup();
+    renderWithProviders(<Bar selection={{ kind: 'ids', ids: [] }} count={0} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete…' })).toBeDisabled());
+
+    expect(screen.getAllByRole('button', { name: /^Why .* is unavailable$/ })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Why these actions is unavailable' }));
+    expect(await screen.findByText(/No subscriptions are selected/)).toBeInTheDocument();
+  });
 });
 
 describe('BulkPreviewDialog', () => {

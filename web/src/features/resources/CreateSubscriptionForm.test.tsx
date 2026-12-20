@@ -129,6 +129,81 @@ describe('CreateSubscriptionForm', () => {
     expect(screen.getByText('Nothing has been created yet. This is what would happen:')).toBeInTheDocument();
   });
 
+  it('sends autoCreateAddress, the key the server reads', async () => {
+    const bodies: { attributes?: Record<string, unknown> }[] = [];
+    server.use(
+      admin(),
+      emptySubscriptions(),
+      http.post('*/api/v1/clusters/c1/subscriptions', async ({ request }) => {
+        bodies.push((await request.json()) as { attributes?: Record<string, unknown> });
+        return HttpResponse.json({
+          dryRun: true,
+          cap: 1000,
+          overCap: false,
+          partial: false,
+          totalAffected: 0,
+          nodes: [],
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+
+    await user.type(await screen.findByRole('textbox', { name: /destination/i }), 'orders');
+    await user.type(screen.getByRole('textbox', { name: /subscription name/i }), 'orders');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].attributes).toMatchObject({ autoCreateAddress: true });
+    expect(bodies[0].attributes).not.toHaveProperty('autoCreateDestination');
+  });
+
+  it('asks an ActiveMQ Classic cluster for a name only, and sends no destination or attributes', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      admin(),
+      emptySubscriptions(),
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          system: { id: 'activemq', name: 'Apache ActiveMQ Classic' },
+          kinds: [
+            {
+              id: 'activemq.queue',
+              resourceClass: 'SUBSCRIPTION',
+              partitioned: false,
+              label: { singular: 'Queue', plural: 'Queues' },
+              verbs: ['create'],
+            },
+          ],
+          topology: { nodes: [] },
+        }),
+      ),
+      http.post('*/api/v1/clusters/c1/subscriptions', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({
+          dryRun: true,
+          cap: 1000,
+          overCap: false,
+          partial: false,
+          totalAffected: 0,
+          nodes: [],
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+
+    await user.type(await screen.findByRole('textbox', { name: /subscription name/i }), 'orders');
+    expect(screen.queryByRole('textbox', { name: /destination/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: /routing type/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ kind: 'activemq.queue', name: 'orders' });
+  });
+
   describe('for a member of a team', () => {
     it('shows the patterns they may create under, and checks the name as it is typed', async () => {
       server.use(teamMember({ subscription: ['orders.#'], destination: ['orders.#'] }), emptySubscriptions());

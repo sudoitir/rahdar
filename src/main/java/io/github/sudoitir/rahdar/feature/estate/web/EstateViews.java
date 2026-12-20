@@ -81,6 +81,7 @@ public final class EstateViews {
         ALERT,
         CLUSTER_UNREACHABLE,
         CLUSTER_DEGRADED,
+        STALLED_SUBSCRIPTIONS,
         APPROVAL
     }
 
@@ -106,7 +107,14 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) int degraded,
             @Schema(requiredMode = REQUIRED) int critical,
             @Schema(requiredMode = REQUIRED) int unknown,
-            @Schema(requiredMode = REQUIRED) int unreachable) {}
+            @Schema(requiredMode = REQUIRED) int unreachable,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Clusters that need attention for any reason: unreachable, degraded or critical, an alert"
+                                    + " firing, or a stalled subscription. A cluster counted here is not counted in ok.")
+            int needsAttention) {}
 
     /** Nodes across the visible clusters. */
     public record NodeTotals(
@@ -210,7 +218,19 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) DeadLetters deadLetters,
 
             @Schema(nullable = true, description = "Null without alert:read on the cluster.")
-            Integer firingAlerts) {}
+            Integer firingAlerts,
+
+            @Schema(
+                    nullable = true,
+                    description = "Stalled subscriptions the caller may read. Null when consumer health is off or the"
+                            + " cluster's figures could not be read.")
+            Integer stalledSubscriptions,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when the cluster is unreachable, degraded or critical, has an alert firing or"
+                            + " has a stalled subscription. A card never calls such a cluster healthy.")
+            boolean needsAttention) {}
 
     /** The same row without its rate points, for a reader that has no use for a series. */
     public static ClusterRow withoutPoints(ClusterRow r) {
@@ -233,7 +253,9 @@ public final class EstateViews {
                 r.subscriptions(),
                 new Rate(rate.state(), rate.reason(), rate.windowSeconds(), rate.stepSeconds(), List.of()),
                 r.deadLetters(),
-                r.firingAlerts());
+                r.firingAlerts(),
+                r.stalledSubscriptions(),
+                r.needsAttention());
     }
 
     public record SystemGroup(

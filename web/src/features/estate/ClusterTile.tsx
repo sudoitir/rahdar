@@ -4,7 +4,8 @@ import { VisuallyHidden } from '@mantine/core';
 
 import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import { badgeOf, causeLine, type Cluster } from './clusterState.ts';
+import { severityOf, type AttentionRowData } from './attentionVerdict.ts';
+import { attentionBadgeOf, badgeOf, causeLine, type Cluster } from './clusterState.ts';
 import classes from './Clusters.module.css';
 import { measure } from './figures.ts';
 
@@ -39,8 +40,13 @@ export function ClusterTile({
 }
 
 /** A cluster that needs attention beyond the cards' cap: its name, its state and its cause on one line. */
-export function AttentionTile({ cluster: c, now }: Readonly<{ cluster: Cluster; now: number }>) {
-  const badge = badgeOf(c, now);
+export function AttentionTile({
+  cluster: c,
+  now,
+  finding,
+  stalled,
+}: Readonly<{ cluster: Cluster; now: number; finding?: AttentionRowData; stalled?: readonly string[] }>) {
+  const badge = attentionBadgeOf(c, now, finding ? severityOf(finding) : undefined);
   return (
     <li className={classes.tile} data-tone={badge.tone}>
       <span className={classes.tileTop}>
@@ -50,7 +56,7 @@ export function AttentionTile({ cluster: c, now }: Readonly<{ cluster: Cluster; 
         <StatusBadge tone={badge.tone}>{badge.word}</StatusBadge>
       </span>
       <span className={classes.tileBottom}>
-        <span className={classes.cause}>{causeLine(c, now)}</span>
+        <span className={classes.cause}>{causeLine(c, now, stalled)}</span>
       </span>
     </li>
   );

@@ -1,12 +1,14 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.UpdateResourceRequest;
 import io.github.sudoitir.rahdar.feature.resources.QueueCalls.NodeQueues;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -20,6 +22,7 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.DivertRoute;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
@@ -31,6 +34,7 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Check;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Estimate;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodeAction;
+import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodePreflight;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
@@ -48,6 +52,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -72,6 +77,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class QueueLifecycleService {
 
+    private static final String CLASSIC = "activemq";
+    private static final String ARTEMIS = "artemis";
     private static final String ADDRESS = "address";
     private static final String DURABLE = "durable";
     private static final String QUEUES_TOPIC = "subscriptions";
@@ -113,21 +120,68 @@ public class QueueLifecycleService {
         // The queue is created as a name the caller's patterns cover, on an address they may also create:
         // a queue bound to someone else's address would receive what is sent to it.
         access.requireCreate(clusterId, ResourceRef.subscription(req.name()), ResourcePermissions.SUBSCRIPTION_CREATE);
-        access.requireCreate(
-                clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
+        // Only Artemis queues carry a routing type; the other systems have no such attribute.
+        if (ARTEMIS.equals(kinds.systemId(clusterId))) {
+            req.routingType();
+        }
+        // A queue of ActiveMQ Classic has no destination above it, so there is none to check or to bind to.
+        if (req.hasDestination() || !classic(clusterId)) {
+            access.requireCreate(
+                    clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
+        }
         if (kinds.readAsOne(clusterId)) {
             return createWhole(clusterId, req, dryRun);
         }
-        return run(clusterId, LifecycleKind.CREATE_SUBSCRIPTION, req.name(), params(req), dryRun, false, node -> {
-            // A queue that exists as asked is ALREADY; one that exists differently is refused, naming how.
-            return QueueCalls.createQueue(node, req);
-        });
+        return run(
+                clusterId,
+                LifecycleKind.CREATE_SUBSCRIPTION,
+                req.name(),
+                params(req),
+                dryRun,
+                false,
+                node -> {
+                    QueueCalls.previewCreateQueue(node, req);
+                    return Check.OK;
+                },
+                // A queue that exists as asked is ALREADY; one that exists differently is refused, naming how.
+                node -> QueueCalls.createQueue(node, req));
+    }
+
+    /**
+     * Refuses a verb none of the cluster's subscription kinds offers, so a dry run says what the real run would
+     * (ActiveMQ Classic has no pause, resume, update or counter reset). A cluster whose kinds are not known is left
+     * to the broker.
+     */
+    private void requireVerb(UUID clusterId, String verb) {
+        var subscriptions = kinds.kindsOf(clusterId).stream()
+                .filter(k -> ResourceClass.SUBSCRIPTION.name().equals(k.resourceClass()))
+                .toList();
+        if (!subscriptions.isEmpty()
+                && subscriptions.stream().noneMatch(k -> k.verbs().contains(verb))) {
+            throw new ConflictException(
+                    BrokerProblems.UNSUPPORTED_ON_KIND,
+                    "This cluster's subscriptions cannot be " + verbLabel(verb) + ".");
+        }
+    }
+
+    private static String verbLabel(String verb) {
+        return switch (verb) {
+            case "pause" -> "paused";
+            case "resume" -> "resumed";
+            case "update" -> "updated";
+            default -> "reset";
+        };
+    }
+
+    private boolean classic(UUID clusterId) {
+        return CLASSIC.equals(kinds.systemId(clusterId));
     }
 
     public Attempt<LifecycleOutcome> updateQueue(
             UUID clusterId, String queueName, UpdateResourceRequest req, boolean dryRun) {
         access.requireResource(
                 clusterId, ResourceRef.subscription(queueName), LifecycleKind.UPDATE_RESOURCE.permission());
+        requireVerb(clusterId, "update");
         Attributes patch = QueueCalls.patch(req);
         if (patch.isEmpty()) {
             throw new IllegalArgumentException("An update must change at least one field.");
@@ -293,7 +347,8 @@ public class QueueLifecycleService {
 
     private DeletePlan deletePlan(UUID clusterId, BrokerTarget node, ResolvedQueue queue) {
         NodeQueues state = QueueCalls.queues(node, queue.address(), queue.queueName());
-        if (!state.present()) {
+        if (!state.present() || queue.address() == null) {
+            // A queue with no address (ActiveMQ Classic's) has no diverts and no capture taps to sort.
             return new DeletePlan(queue, state, List.of(), List.of(), List.of(), List.of(), List.of());
         }
         List<DivertRoute> incoming = new ArrayList<>();
@@ -358,7 +413,8 @@ public class QueueLifecycleService {
         List<String> notes = new ArrayList<>();
         if (consumers > 0) {
             notes.add(counted + " will be disconnected. A client that reconnects can create the queue again if"
-                    + " auto-create is on for '" + queue.address() + "'.");
+                    + " auto-create is on for '" + (queue.address() == null ? queue.queueName() : queue.address())
+                    + "'.");
         }
         if (!plan.dependents().isEmpty()) {
             notes.add("Removed with the queue, because they forward into '" + queue.address()
@@ -454,6 +510,7 @@ public class QueueLifecycleService {
     public Attempt<LifecycleOutcome> setPaused(UUID clusterId, String queueName, boolean paused, boolean dryRun) {
         LifecycleKind kind = paused ? LifecycleKind.PAUSE_SUBSCRIPTION : LifecycleKind.RESUME_SUBSCRIPTION;
         access.requireResource(clusterId, ResourceRef.subscription(queueName), kind.permission());
+        requireVerb(clusterId, paused ? "pause" : "resume");
         resolveQueue(clusterId, queueName);
         return run(
                 clusterId,
@@ -468,6 +525,7 @@ public class QueueLifecycleService {
     public Attempt<LifecycleOutcome> resetCounter(UUID clusterId, String queueName, boolean dryRun) {
         access.requireResource(
                 clusterId, ResourceRef.subscription(queueName), LifecycleKind.RESET_COUNTERS.permission());
+        requireVerb(clusterId, "reset-counters");
         // Resolved first, so a queue no node has is not found rather than reset nowhere.
         resolveQueue(clusterId, queueName);
         return run(clusterId, LifecycleKind.RESET_COUNTERS, queueName, Map.of(), dryRun, false, node -> {
@@ -486,9 +544,13 @@ public class QueueLifecycleService {
                 clusterId,
                 LifecycleKind.CREATE_DESTINATION,
                 req.name(),
-                Map.of("routingTypes", req.routingTypes()),
+                classic(clusterId) ? Map.of("durable", req.durable()) : Map.of("routingTypes", req.routingTypes()),
                 dryRun,
                 false,
+                node -> {
+                    QueueCalls.previewCreateAddress(node, req);
+                    return Check.OK;
+                },
                 node -> QueueCalls.createAddress(node, req));
     }
 
@@ -600,6 +662,20 @@ public class QueueLifecycleService {
             boolean dryRun,
             boolean override,
             NodeAction action) {
+        return run(clusterId, kind, targetName, params, dryRun, override, null, action);
+    }
+
+    // The preflight is the driver's own check of the request, so a dry run refuses what the real run would.
+    @SuppressWarnings("java:S107")
+    private Attempt<LifecycleOutcome> run(
+            UUID clusterId,
+            LifecycleKind kind,
+            String targetName,
+            Map<String, ?> params,
+            boolean dryRun,
+            boolean override,
+            NodePreflight preflight,
+            NodeAction action) {
         List<ResourceRef> resources = List.of(kind.resource(targetName));
         return new Attempt.Ok<>(commands.run(Command.builder()
                 .clusterId(clusterId)
@@ -612,6 +688,7 @@ public class QueueLifecycleService {
                 .params(params)
                 .dryRun(dryRun)
                 .override(override)
+                .preflight(preflight)
                 .action(action)
                 .signal(() -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, resources))
                 .build()));
@@ -620,7 +697,10 @@ public class QueueLifecycleService {
     // ---- queue resolution ------------------------------------------------
 
     /** A queue's address and routing type, which the queue MBean object name needs. */
-    record ResolvedQueue(String queueName, String address, String routingType) {}
+    record ResolvedQueue(
+            String queueName,
+            @Nullable String address,
+            @Nullable String routingType) {}
 
     /**
      * The address and routing type for a queue name — never from the client, exactly as the
@@ -662,8 +742,12 @@ public class QueueLifecycleService {
 
     private static Map<String, Object> params(CreateSubscriptionRequest req) {
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put(ADDRESS, req.destinationName());
-        params.put("routingType", req.routingType());
+        if (req.hasDestination()) {
+            params.put(ADDRESS, req.destinationName());
+        }
+        if (req.attributes().containsKey("routingType")) {
+            params.put("routingType", req.routingType());
+        }
         params.put(DURABLE, req.durable());
         if (req.filter() != null && !req.filter().isBlank()) {
             params.put("filter", req.filter());

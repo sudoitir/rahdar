@@ -165,6 +165,11 @@ public class CaptureTap {
         return taps(clusterId).dataProtocol();
     }
 
+    /** Whether the cluster's system can tap its queues at all. */
+    public boolean offered(UUID clusterId) {
+        return extensions.forCluster(clusterId, MessageTaps.class).isPresent();
+    }
+
     /** What the cluster's system cannot copy, by notice code. */
     public List<String> blindSpots(UUID clusterId) {
         return extensions

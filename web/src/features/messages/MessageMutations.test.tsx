@@ -8,7 +8,7 @@ import { Notifications, notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { holdButton } from '../../test/hold.ts';
-import { ARTEMIS_KINDS } from '../../test/wire.ts';
+import { ARTEMIS_KINDS, subscriptionIdentity } from '../../test/wire.ts';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -251,6 +251,50 @@ describe('MessageActions', () => {
     expect(await screen.findByText('Moved 2 messages in subscription "ORDERS"')).toBeInTheDocument();
   });
 
+  it("moves to the picked subscription's own id, not one built from its address", async () => {
+    signedInWith(['*']);
+    const bodies: { target?: string }[] = [];
+    server.use(
+      http.get('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ...subscriptionIdentity('ARCHIVE-Q', 'archive.address'),
+              allowedActions: ['message:send'],
+              durable: true,
+              backlog: { value: 0, accuracy: 'EXACT', reason: null, breakdown: false },
+              totalConsumerCount: 0,
+              totalDeliveringCount: 0,
+              totalScheduledCount: 0,
+              nodesPresent: 1,
+              nodesTotal: 1,
+              nativeAttributes: { routingType: 'ANYCAST' },
+              perNode: [],
+            },
+          ],
+          count: 1,
+          page: 1,
+          pageSize: 300,
+        }),
+      ),
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages:move', async ({ request }) => {
+        bodies.push((await request.json()) as { target?: string });
+        return HttpResponse.json({ affectedCount: 2, node: 'n1' });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withToasts(selectTwo()));
+
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move 2 messages' });
+    await user.click(within(dialog).getByLabelText('Target subscription'));
+    await user.click(await screen.findByRole('option', { name: /^ARCHIVE-Q,/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Move 2 messages' }));
+
+    expect(await screen.findByText('Moved 2 messages in subscription "ORDERS"')).toBeInTheDocument();
+    expect(bodies[0].target).toBe('artemis.queue/ARCHIVE-Q');
+  });
+
   it('keeps every action visible but disabled, with the reason, for an operator who may only read', async () => {
     signedInWith(['message:read']);
     const user = userEvent.setup();
@@ -270,6 +314,88 @@ describe('MessageActions', () => {
     await user.click(item);
     const reason = await screen.findByRole('dialog', { name: 'Why delete by selector is unavailable' });
     expect(reason).toHaveTextContent('Delete or expire messages');
+  });
+});
+
+describe('Retry on a subscription that is or is not a dead-letter subscription', () => {
+  const selectTwo = () => (
+    <MessageActions clusterId="c1" subscriptionName="ORDERS" selected={new Set(['1', '2'])} onCleared={() => {}} />
+  );
+
+  function serveOrders(deadLetter: boolean | null | undefined) {
+    signedInWith(['*']);
+    server.use(
+      http.get('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ...subscriptionIdentity('ORDERS', 'ORDERS'),
+              allowedActions: [],
+              durable: true,
+              backlog: { value: 0, accuracy: 'EXACT', reason: null, breakdown: false },
+              totalConsumerCount: 0,
+              totalDeliveringCount: 0,
+              totalScheduledCount: 0,
+              nodesPresent: 1,
+              nodesTotal: 1,
+              nativeAttributes: {},
+              perNode: [],
+              ...(deadLetter === undefined ? {} : { deadLetter }),
+            },
+          ],
+          count: 1,
+          page: 1,
+          pageSize: 50,
+        }),
+      ),
+    );
+  }
+
+  it('is disabled, with the reason reachable by keyboard, on a queue that is not a dead-letter queue', async () => {
+    serveOrders(false);
+    const user = userEvent.setup();
+    renderWithProviders(selectTwo());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Why retrying the selected messages is unavailable' }));
+    expect(
+      await screen.findByText(
+        'Retry returns dead-lettered messages to where they came from. ORDERS is not a dead-letter subscription, so it holds none to retry.',
+      ),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // The by-selector entry says the same.
+    await user.click(screen.getByRole('button', { name: 'By selector…' }));
+    expect(await screen.findByRole('menuitem', { name: /^Retry by selector/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('is enabled on a dead-letter queue', async () => {
+    serveOrders(true);
+    renderWithProviders(selectTwo());
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+  });
+
+  it('is enabled while the subscription is still loading, and when the cluster has not said', async () => {
+    serveOrders(undefined);
+    renderWithProviders(selectTwo());
+
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+
+    // Said in its own words where an item can carry them, never as the connection being unproven.
+    await user.click(screen.getByRole('button', { name: 'By selector…' }));
+    const item = await screen.findByRole('menuitem', { name: /^Retry by selector/ });
+    expect(item).not.toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription(/Not established whether this is a dead-letter queue/);
+    expect(item).not.toHaveAccessibleDescription(/first attempt/);
   });
 });
 
@@ -363,7 +489,7 @@ describe('SendMessage', () => {
     open();
 
     await user.click(screen.getByRole('button', { name: 'Add property' }));
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     const key = screen.getByLabelText('Key');
     expect(key).toBeInvalid();
@@ -381,7 +507,7 @@ describe('SendMessage', () => {
     const [first, second] = screen.getAllByLabelText('Key');
     await user.type(first, 'region');
     await user.type(second, 'region');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(screen.getByText('Another property is already named "region".')).toBeInTheDocument();
     expect(second).toHaveFocus();
@@ -402,7 +528,7 @@ describe('SendMessage', () => {
     await user.click(screen.getByRole('button', { name: 'Add property' }));
     await user.type(screen.getByLabelText('Key'), ' region ');
     await user.type(screen.getByLabelText('Value'), 'eu');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('Sent a message to subscription "ORDERS"')).toBeInTheDocument();
     expect(posts).toEqual([{ kind: 'TEXT', durable: true, body: 'hello', headers: {}, properties: { region: 'eu' } }]);
@@ -421,7 +547,7 @@ describe('SendMessage', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Bytes (base64)' }));
     await user.type(screen.getByLabelText(/^Content/), 'CQgH');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('Sent a message to subscription "ORDERS"')).toBeInTheDocument();
     expect(posts).toEqual([{ kind: 'BYTES', durable: true, body: 'CQgH', headers: {}, properties: {} }]);
@@ -440,7 +566,7 @@ describe('SendMessage', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Bytes (base64)' }));
     await user.type(screen.getByLabelText(/^Content/), 'not base64!');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(screen.getByLabelText(/^Content/)).toBeInvalid();
     expect(screen.getByText('Enter the body as base64, or switch the body to text.')).toBeInTheDocument();
@@ -464,7 +590,7 @@ describe('SendMessage', () => {
     open();
 
     await user.type(screen.getByLabelText(/^Content/), 'hello');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Not confirmed: sending a message to subscription "ORDERS"');
@@ -483,7 +609,7 @@ describe('SendMessage', () => {
     open();
 
     await user.type(screen.getByLabelText(/^Content/), 'hello');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not send a message to subscription "ORDERS"');
@@ -509,7 +635,7 @@ describe('SendMessage', () => {
 
     await user.type(screen.getByLabelText(/^Content/), 'hello');
     await user.type(screen.getByLabelText('Routing key'), ' invoices.eu ');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
 
     expect(await screen.findByText('No queue received the message')).toBeInTheDocument();
     expect(screen.getByText(/orders has no binding that matches routing key "invoices.eu"/)).toBeInTheDocument();

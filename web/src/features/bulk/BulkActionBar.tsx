@@ -14,6 +14,11 @@ import { OPERATIONS } from './words.ts';
 
 const ORDER: BulkOperation[] = ['PAUSE', 'RESUME', 'PURGE', 'DELETE'];
 
+const NOTHING_SELECTED: GateVerdict = {
+  kind: 'blocked',
+  reason: 'No subscriptions are selected. Select subscriptions in the grid, or select all matching the filter.',
+};
+
 /** The status that decides a control needing two features: the one that hides it, else the one that is not established. */
 function firstStatus(a: FeatureStatus, b: FeatureStatus): FeatureStatus {
   if (a.known && !a.visible) return a;
@@ -34,45 +39,44 @@ export function BulkActionBar({ clusterId, selection, count, clear }: Readonly<S
   const [operation, setOperation] = useState<BulkOperation>('PAUSE');
   const [opened, setOpened] = useState(false);
 
+  const press = (each: BulkOperation) => {
+    setOperation(each);
+    setOpened(true);
+  };
+  const empty = count === 0;
+  const verdicts = ORDER.map((each) => {
+    const op = OPERATIONS[each];
+    // What the cluster cannot do is not offered; a purge also needs the purge feature.
+    const permitted = featureGate(
+      each === 'PURGE' ? firstStatus(manage, purge) : manage,
+      canAnywhere(op.permission, clusterId),
+      op.permissionLabel,
+      { loading },
+    );
+    return { each, op, permitted };
+  }).filter((v) => v.permitted !== null);
+
   return (
     <>
-      {ORDER.map((each) => {
-        const op = OPERATIONS[each];
-        // What the cluster cannot do is not offered; a purge also needs the purge feature.
-        const permitted = featureGate(
-          each === 'PURGE' ? firstStatus(manage, purge) : manage,
-          canAnywhere(op.permission, clusterId),
-          op.permissionLabel,
-          {
-            loading,
-          },
-        );
-        if (!permitted) return null;
-        // An empty selection is one more reason the control cannot act, explained the same way.
-        const gate: GateVerdict =
-          permitted.kind === 'allowed' && count === 0
-            ? {
-                kind: 'blocked',
-                reason:
-                  'No subscriptions are selected. Select subscriptions in the grid, or select all matching the filter.',
-              }
-            : permitted;
-        return (
-          <PermissionGate key={each} verdict={gate} what={`${op.gerund} these subscriptions`}>
-            <Button
-              size="xs"
-              variant="default"
-              disabled={gate.kind === 'blocked'}
-              onClick={() => {
-                setOperation(each);
-                setOpened(true);
-              }}
-            >
+      {empty ? (
+        // An empty selection is the one reason every control here cannot act, so it is said once, not beside each.
+        <PermissionGate verdict={NOTHING_SELECTED} what="these actions">
+          {verdicts.map(({ each, op }) => (
+            <Button key={each} size="xs" variant="default" disabled>
               {op.destructive ? `${op.verb}…` : op.verb}
             </Button>
-          </PermissionGate>
-        );
-      })}
+          ))}
+        </PermissionGate>
+      ) : null}
+      {empty
+        ? null
+        : verdicts.map(({ each, op, permitted }) => (
+            <PermissionGate key={each} verdict={permitted!} what={`${op.gerund} these subscriptions`}>
+              <Button size="xs" variant="default" disabled={permitted!.kind === 'blocked'} onClick={() => press(each)}>
+                {op.destructive ? `${op.verb}…` : op.verb}
+              </Button>
+            </PermissionGate>
+          ))}
       <BulkPreviewDialog
         clusterId={clusterId}
         operation={operation}

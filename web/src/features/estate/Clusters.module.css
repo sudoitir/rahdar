@@ -1,7 +1,7 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--mantine-spacing-sm);
 }
@@ -9,8 +9,17 @@
 .filterGroup {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
   gap: var(--mantine-spacing-sm);
+}
+
+/* The segmented controls stand as tall as the selects beside them, so the four controls share one baseline. Each is a
+   block of its own width under its label, as the selects are: inline, it sat beside its label. */
+.filters .segmented {
+  display: flex;
+  inline-size: fit-content;
+  align-items: center;
+  min-block-size: var(--as-control-h-xs);
 }
 
 .groups {
@@ -20,14 +29,20 @@
 }
 
 .groupTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mantine-spacing-xs);
   margin: 0 0 var(--mantine-spacing-xs);
   font-size: var(--mantine-font-size-sm);
   font-weight: var(--as-font-weight-strong);
 }
 
-.groupTitle span {
+/* How many clusters the system has and how many need attention, on the same scale as the panel's own count. */
+.groupCount {
   color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
   font-weight: var(--as-font-weight-regular);
+  font-variant-numeric: tabular-nums;
 }
 
 .cards,

@@ -21,6 +21,7 @@ import {
   groupSummary,
   groupViews,
   initialOpen,
+  bridgesOf,
   linksByGroup,
   moveFocus,
   pairLinkWords,
@@ -189,6 +190,42 @@ describe('the figure every tile states', () => {
       measures: [measure({ key: 'memory', label: 'Memory', reason: 'Standby' })],
     });
     expect(tileFigure(own)?.value).toBeNull();
+  });
+});
+
+describe('bridgesOf', () => {
+  const store = (id: string) => ({ id, kind: 'pair', label: 'Broker', tone: 'ok', words: null, quorum: null }) as const;
+  const network = () =>
+    graph({
+      system: 'activemq',
+      groups: [store('store:a'), store('store:b')],
+      nodes: [node({ id: 'a', name: 'a', groupIds: ['store:a'] }), node({ id: 'b', name: 'b', groupIds: ['store:b'] })],
+      edges: [edge({ from: 'b', to: 'a', kind: 'network', words: 'Network connector #0, duplex' })],
+    });
+
+  it('draws a network link between the two neighbouring groups it joins, as one chain', () => {
+    const g = network();
+    const views = groupViews(g);
+    const bridges = bridgesOf(g, views);
+
+    expect(bridges.chains.map((chain) => chain.map((v) => v.group.id))).toEqual([['store:a', 'store:b']]);
+    expect(bridges.between.get('store:a')).toHaveLength(1);
+    expect(bridges.ids.size).toBe(1);
+  });
+
+  it('states a drawn link nowhere else, so linksByGroup skips it', () => {
+    const g = network();
+    const views = groupViews(g);
+    const links = linksByGroup(g, views, bridgesOf(g, views).ids);
+
+    expect(links.get('store:a')!.inStep).toHaveLength(0);
+    expect(links.get('store:b')!.inStep).toHaveLength(0);
+  });
+
+  it('leaves groups with no network link between them as separate entries', () => {
+    const g = { ...network(), edges: [] };
+
+    expect(bridgesOf(g, groupViews(g)).chains).toHaveLength(2);
   });
 });
 

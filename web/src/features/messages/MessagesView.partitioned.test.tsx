@@ -92,7 +92,7 @@ function focusedLog(partition: number, extra: Record<string, unknown> = {}) {
 
 /** The data columns, in the order the grid announces them. */
 function dataHeaders(): string[] {
-  const wanted = ['Partition', 'Offset', 'Written', 'Key', 'Size', 'Body'];
+  const wanted = ['Partition', 'Offset', 'Written', 'Key', 'Size', 'Body preview'];
   return screen
     .getAllByRole('columnheader')
     .map((header) => (header.textContent ?? '').replace(/\s+/g, ' ').trim())
@@ -298,6 +298,28 @@ describe('MessagesView exporting a log page', () => {
   });
 });
 
+describe('MessagesView the toolbar of a group', () => {
+  it('keeps Follow and Export in the toolbar and says where the group stands on a line under it', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    renderWithProviders(<MessagesView />);
+    await screen.findByText('value-1');
+
+    const toolbar = screen.getByRole('group', { name: 'Message filters' });
+    expect(within(toolbar).getByRole('switch', { name: 'Follow' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+
+    const note = screen.getByText(
+      'The consumer group has read each partition to its own offset. Focus one partition to see how far.',
+    );
+    expect(toolbar).not.toContainElement(note);
+    // The line is directly under the toolbar, before the table.
+    expect(toolbar.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      note.compareDocumentPosition(screen.getByRole('grid', { name: 'Messages' })) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 describe('MessagesView producing to a log', () => {
   it('offers Produce in place of Send, and opens the produce dialog', async () => {
     mockKafka(() => page([record(1)], mergedLog()));
@@ -423,7 +445,7 @@ describe('MessagesView on a partitioned log', () => {
     expect(seen[0].searchParams.get('size')).toBe('200');
     expect(seen[0].searchParams.has('filter')).toBe(false);
     expect(seen[0].searchParams.has('at')).toBe(false);
-    expect(dataHeaders()).toEqual(['Partition', 'Offset', 'Written', 'Key', 'Size', 'Body']);
+    expect(dataHeaders()).toEqual(['Partition', 'Offset', 'Written', 'Key', 'Size', 'Body preview']);
     const zero = screen.getByText('value-0').closest('[role="row"]') as HTMLElement;
     const one = screen.getByText('Tombstone (no value)').closest('[role="row"]') as HTMLElement;
     expect(within(zero).getByRole('rowheader', { name: '2' })).toBeInTheDocument();
@@ -741,7 +763,7 @@ describe('MessagesView on a partitioned log', () => {
     );
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText(/The group stands at offset 640 on partition 0/)).toBeInTheDocument();
+    expect(await screen.findByText(/The consumer group has read partition 0 up to offset 640/)).toBeInTheDocument();
   });
 
   it('says the group position is unavailable when the read did not report one', async () => {
@@ -759,7 +781,9 @@ describe('MessagesView on a partitioned log', () => {
     );
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText(/The group's position on this partition is unavailable/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/How far the consumer group has read this partition is unavailable/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/undefined/)).toBeNull();
     expect(screen.queryByText(/stands at offset 0/)).toBeNull();
   });

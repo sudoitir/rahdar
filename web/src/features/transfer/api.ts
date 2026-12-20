@@ -64,7 +64,7 @@ export function useLogTransferPreview(clusterId: string) {
 }
 
 /** What executing a log run takes: the plan it was previewed with and every warning the operator acknowledged. */
-export type LogExecuteBody = Pick<TransferExecuteRequest, 'planHash' | 'acknowledged'>;
+export type LogExecuteBody = Pick<TransferExecuteRequest, 'planHash' | 'override' | 'acknowledged'>;
 
 /** A held response (the approval gate) arrives as an `OperationHeldError`, read with `heldOf`. */
 export function useLogTransferExecute(clusterId: string) {

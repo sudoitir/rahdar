@@ -1,0 +1,28 @@
+/* An inline action that opens detail under it: the link style of the page's other inline actions, with a chevron. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xxs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  cursor: pointer;
+}
+
+.chevron {
+  flex: none;
+  transition: transform var(--as-duration-fast) var(--as-ease-out);
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

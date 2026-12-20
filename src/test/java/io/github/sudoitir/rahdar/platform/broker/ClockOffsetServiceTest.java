@@ -106,6 +106,21 @@ class ClockOffsetServiceTest {
     }
 
     @Test
+    void aNodeWithNoManagementEndpointIsSkippedNotAFailure() {
+        // A Kafka broker has no Jolokia endpoint, so it has no reading; the refresh still judges the others.
+        NodeDirectory.KnownNode jolokia = node("broker-1", "http://broker-1/jolokia");
+        NodeDirectory.KnownNode kafka = new NodeDirectory.KnownNode(
+                UUID.randomUUID(), CLUSTER, "kafka-1", List.of(new Endpoint(Plane.DATA, "kafka", "kafka-1:9092")));
+        when(nodes.nodes()).thenReturn(List.of(kafka, jolokia));
+        reading("http://broker-1/jolokia", 0);
+
+        ClockOffsetService service = service();
+        service.refresh();
+
+        assertThat(service.assessmentFor(CLUSTER).verdict()).isEqualTo(ClockOffsetService.Verdict.IN_AGREEMENT);
+    }
+
+    @Test
     void oneWitnessIsNotCorroboration() {
         // A single skewed node cannot distinguish "this broker is wrong" from "Rahdar
         // is wrong", and the cheaper, likelier answer is named rather than the alarming one.

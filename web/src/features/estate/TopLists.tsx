@@ -45,6 +45,8 @@ function More({ truncated }: Readonly<{ truncated: number }>) {
 export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview; now: number }>) {
   const { topBacklogs, stalled, partial } = overview;
   const incomplete = partial ? ' Part of the estate could not be read, so this may not be everything.' : '';
+  const causes = new Set(stalled.items.map((item) => item.cause));
+  const sharedCause = stalled.items.length > 1 && causes.size === 1 ? stalled.items[0]?.cause : undefined;
   return (
     <>
       <Panel
@@ -95,18 +97,26 @@ export function TopLists({ overview, now }: Readonly<{ overview: EstateOverview;
         ) : stalled.items.length === 0 ? (
           <EmptyState kind="empty" title="Nothing stalled" description={`No subscription is stalled.${incomplete}`} />
         ) : (
-          <ul className={classes.list}>
-            {stalled.items.map((item) => (
-              <li key={`${item.cluster.id}:${item.subscriptionId}`} className={classes.entry}>
-                <span className={classes.entrySubject} title={item.name}>
-                  <SubscriptionLink clusterId={item.cluster.id} subscriptionId={item.subscriptionId} name={item.name} />
-                </span>
-                <span className={classes.dimmed}>{item.cluster.name}</span>
-                <StatusBadge tone={verdictWords(item.verdict).tone}>{verdictWords(item.verdict).label}</StatusBadge>
-                <span className={classes.entryCause}>{item.cause}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            {/* One cause said once when every row shares it, rather than the same sentence under each row. */}
+            {sharedCause ? <p className={classes.sharedCause}>{sharedCause}</p> : null}
+            <ul className={classes.list}>
+              {stalled.items.map((item) => (
+                <li key={`${item.cluster.id}:${item.subscriptionId}`} className={classes.entry}>
+                  <span className={classes.entrySubject} title={item.name}>
+                    <SubscriptionLink
+                      clusterId={item.cluster.id}
+                      subscriptionId={item.subscriptionId}
+                      name={item.name}
+                    />
+                  </span>
+                  <span className={classes.dimmed}>{item.cluster.name}</span>
+                  <StatusBadge tone={verdictWords(item.verdict).tone}>{verdictWords(item.verdict).label}</StatusBadge>
+                  {sharedCause ? null : <span className={classes.entryCause}>{item.cause}</span>}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {overview.consumerHealthEnabled ? <More truncated={stalled.truncated} /> : null}
       </Panel>

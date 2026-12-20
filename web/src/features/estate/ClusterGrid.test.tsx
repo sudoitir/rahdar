@@ -59,6 +59,16 @@ const written = (call = 0) => {
 };
 
 describe('the clusters by system', () => {
+  it('labels all four filters visibly, so they read on one line', () => {
+    show(healthy(2));
+
+    expect(screen.getByRole('combobox', { name: 'System' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Environment' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Health' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'View' })).toBeInTheDocument();
+    expect(screen.getByText('2 of 2 clusters')).toBeInTheDocument();
+  });
+
   it('lists the clusters that need attention first, as cards, and the healthy ones after them as tiles', () => {
     show([
       ...healthy(3),
@@ -76,10 +86,27 @@ describe('the clusters by system', () => {
     expect(links[0]).toBe('zz-degraded');
     expect(links.slice(1)).toEqual(['quiet-000', 'quiet-001', 'quiet-002']);
     expect(
-      screen.getByRole('heading', { level: 3, name: /Apache ActiveMQ Artemis · 4 clusters · 1 needs attention/ }),
+      screen.getByRole('heading', { level: 3, name: /Apache ActiveMQ Artemis\s*4 clusters, 1 needs attention/ }),
     ).toBeInTheDocument();
     expect(screen.getByText('A node is down.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1 more cause' })).toBeInTheDocument();
+  });
+
+  it('never calls a cluster with a firing alert or a stalled subscription healthy', () => {
+    show([
+      row('a', 'alerting', { firingAlerts: 1 }),
+      row('s', 'stalling', { needsAttention: true, stalledSubscriptions: 1 }),
+      ...healthy(1),
+    ]);
+
+    const card = (name: string) => screen.getByRole('link', { name }).closest('li') as HTMLElement;
+    expect(within(card('alerting')).getByText('Warning')).toBeInTheDocument();
+    expect(within(card('stalling')).getByText('Warning')).toBeInTheDocument();
+    expect(within(card('alerting')).queryByText('Healthy')).toBeNull();
+    expect(within(card('stalling')).queryByText('Healthy')).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 3, name: /Apache ActiveMQ Artemis\s*3 clusters, 2 need attention/ }),
+    ).toBeInTheDocument();
   });
 
   it('never gives a stale cluster a bare OK: the badge says it is stale and how long', () => {
@@ -219,7 +246,7 @@ describe('the clusters by system', () => {
   it('states the bound and the cut when 12 of 212 clusters are not listed', () => {
     const cut = healthy(200);
     show(cut, { totals: { ...TOTALS, clusters: 212 }, clustersTruncated: 12 });
-    expect(screen.getByText('200 of 212')).toBeInTheDocument();
+    expect(screen.getByText('200 of 212 clusters')).toBeInTheDocument();
     expect(screen.getByText('200 of 212 clusters are shown')).toBeInTheDocument();
     expect(screen.getByText(/The most urgent are listed first\. 12 more are not listed here/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show 200' })).toBeInTheDocument();

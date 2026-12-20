@@ -57,6 +57,53 @@ describe('replication', () => {
     expect(screen.queryByText(/unclean/i)).not.toBeInTheDocument();
   });
 
+  it('says Kafka refused the account above the table, and never reads an unreadable size as zero', async () => {
+    serve([
+      partition({
+        sizeBytes: null,
+        replicasOnBroker: [{ broker: 2, bytes: null, offsetLag: null, future: false }],
+        logDirsUnavailable:
+          'refused: the account needs the Describe operation on the Cluster resource to read log directories',
+      }),
+    ]);
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    const grid = await screen.findByRole('grid', { name: 'Partitions out of sync' });
+    expect(
+      screen.getByText(
+        'Kafka does not let this account describe log directories, so replica sizes and lag are not shown',
+      ),
+    ).toBeInTheDocument();
+    expect(within(grid).getAllByText('Not readable').length).toBeGreaterThan(0);
+    expect(within(grid).queryByText('0 bytes')).not.toBeInTheDocument();
+  });
+
+  it('shows the permission state, naming what Kafka said, when the broker refuses the account', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/replication', () =>
+        HttpResponse.json(
+          {
+            type: 'https://rahdar.dev/problems/broker-not-authorized',
+            title: 'Broker refused this account',
+            status: 422,
+            brokerErrorKind: 'NOT_AUTHORIZED',
+            system: 'Kafka',
+            detail:
+              'The account may not describeLogDirs: Kafka needs the Describe operation on the cluster resource for it',
+          },
+          { status: 422 },
+        ),
+      ),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    );
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    expect(await screen.findByText('Kafka does not let this account read replication')).toBeInTheDocument();
+    expect(screen.getByText(/The account may not describeLogDirs/)).toBeInTheDocument();
+    expect(screen.queryByText('Broker refused this account')).not.toBeInTheDocument();
+  });
+
   it('says every partition is in sync, and shows no table, when the API returns nothing', async () => {
     serve([]);
     renderAppAt('/clusters/k1/kafka/replication');
@@ -64,6 +111,38 @@ describe('replication', () => {
     expect(await screen.findByText(IN_SYNC)).toBeInTheDocument();
     expect(screen.queryByRole('grid', { name: 'Partitions out of sync' })).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('still says every partition is in sync when only the log directories were not answered', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/replication', () =>
+        HttpResponse.json({ items: [], next: null, unanswered: 'broker 3: timed out' }),
+      ),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    );
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    expect(await screen.findByText(IN_SYNC)).toBeInTheDocument();
+    expect(screen.queryByText(/not listed|not read in full/)).not.toBeInTheDocument();
+  });
+
+  it('shows one sizes-and-lag note above the table when a broker did not answer', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/replication', () =>
+        HttpResponse.json({
+          items: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          next: null,
+          unanswered: 'broker 3: timed out',
+        }),
+      ),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    );
+    renderAppAt('/clusters/k1/kafka/replication');
+
+    await screen.findByRole('grid', { name: 'Partitions out of sync' });
+    expect(screen.getAllByText('Sizes and lag are not shown: broker 3: timed out')).toHaveLength(1);
   });
 
   it('says when a topic filter matches nothing, which is not the in-sync sentence', async () => {

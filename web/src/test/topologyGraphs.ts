@@ -253,6 +253,45 @@ export const ARTEMIS_SPLIT = graph({
   ],
 });
 
+const STORE_A = group({ id: 'store:broker-a', kind: 'pair', label: 'Broker', words: '1 of 1 nodes serving' });
+const STORE_B = group({ id: 'store:broker-b', kind: 'pair', label: 'Broker', words: '1 of 1 nodes serving' });
+
+function classicNode(id: string, name: string, store: string): GraphNode {
+  return node({
+    id: `activemq:broker:${id}`,
+    name,
+    groupIds: [`store:${store}`],
+    endpointIds: [id],
+    role: 'Primary',
+    facts: [fact('address', 'Address', `${name}:61616`, { kind: 'code' })],
+  });
+}
+
+/** An ActiveMQ Classic network of two brokers, each with its own store, joined by one duplex network connector. */
+export const CLASSIC_NETWORK = graph({
+  system: 'activemq',
+  signature: 'classic-network',
+  groups: [STORE_A, STORE_B],
+  nodes: [classicNode('a', 'broker-a', 'broker-a'), classicNode('b', 'broker-b', 'broker-b')],
+  edges: [
+    edge({
+      from: 'activemq:broker:a',
+      to: 'activemq:broker:b',
+      kind: 'network',
+      words: 'Network connector a-to-b, duplex',
+    }),
+  ],
+  strip: {
+    tone: 'ok',
+    answered: 2,
+    total: 2,
+    items: [
+      { key: 'serving', label: 'Nodes serving', value: 2, unit: 'count', atLeast: false, tone: 'ok', reason: null },
+      { key: 'links', label: 'Network links', value: 1, unit: 'count', atLeast: false, tone: 'ok', reason: null },
+    ],
+  },
+});
+
 const KAFKA_COLUMNS: TopologyGraph['columns'] = [
   { key: 'version', label: 'Version', kind: 'status', priority: 'low' },
   { key: 'rack', label: 'Rack', kind: 'text', priority: 'high' },

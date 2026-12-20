@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { changesWords } from './featureEffects.ts';
-import { Button, Collapse, SegmentedControl, Text, TextInput } from '@mantine/core';
-import { IconChevronDown } from '@tabler/icons-react';
+import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -12,13 +12,15 @@ import { timesInWords } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { whenWords } from '../../kernel/time/whenWords.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
+import { ICON } from '../../ui/icons.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { RemedyBlock } from '../../ui/RemedyBlock.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { useCluster, useResetWriteEvidence } from './api.ts';
-import { expandable, isGap, partlyReported, stateWord } from './supportedFeatures.ts';
+import { expandable, isGap, partlyReported, stateWord, type StateWord } from './supportedFeatures.ts';
 import classes from './SupportedFeatures.module.css';
 
 type Search = { filter?: string; q?: string; feature?: string };
@@ -44,6 +46,7 @@ const rowId = (id: string) => `feature-${id}`;
 /** One feature: its state word, and, when there is more to say, its reason, its nodes and how to turn it on. */
 function FeatureRow({
   entry,
+  word: given,
   open,
   highlight,
   redacted,
@@ -51,13 +54,15 @@ function FeatureRow({
   onToggle,
 }: Readonly<{
   entry: FeatureEntry;
+  /** The state word, when the group says it better than the state does. */
+  word?: StateWord;
   open: boolean;
   highlight: boolean;
   redacted: boolean;
   clusterId: string;
   onToggle: () => void;
 }>) {
-  const word = stateWord(entry);
+  const word = given ?? stateWord(entry);
   const more = expandable(entry);
   const { can } = useCan();
   const reset = useResetWriteEvidence(clusterId);
@@ -176,8 +181,15 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
     e.id === target ||
     ((filter === 'all' || isGap(e)) &&
       (wanted === '' || e.label.toLowerCase().includes(wanted) || e.reason.toLowerCase().includes(wanted)));
+  // A feature the cluster's mode lacks is told apart by the driver's cause; it is the operator's mode, not another
+  // system's, so it has its own group. Every other not-applicable feature belongs to another kind of cluster.
+  const modeLacks = (e: FeatureEntry) => e.state === 'NOT_APPLICABLE' && e.remedy?.cause === 'mode';
   const ofSystem = features.entries.filter((e) => e.state !== 'NOT_APPLICABLE');
-  const elsewhere = features.entries.filter((e) => e.state === 'NOT_APPLICABLE');
+  const lacked = features.entries.filter(modeLacks);
+  const elsewhere = features.entries.filter((e) => e.state === 'NOT_APPLICABLE' && !modeLacks(e));
+  // The rows of the mode group are not gaps an operator can close, so "Not available" never lists them.
+  const modeShown = filter === 'all' ? lacked.filter(keeps) : [];
+  const modeName = features.mode ?? 'this';
   const shown = ofSystem.filter(keeps);
   const toggle = (id: string) =>
     setOpen((prev) => {
@@ -186,6 +198,31 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
       return next;
     });
   const system = cluster.data.system.name;
+  const modeGroup =
+    modeShown.length > 0 ? (
+      <section className={classes.group} aria-label={`Not in ${modeName} mode`}>
+        <h3 className={classes.groupTitle}>{`Not in ${modeName} mode`}</h3>
+        <Text size="sm" c="dimmed">
+          {features.mode === 'ZooKeeper'
+            ? 'This cluster runs in ZooKeeper mode. These features exist only on KRaft clusters, so they are not offered here.'
+            : "These features do not exist in this cluster's mode, so they are not offered here."}
+        </Text>
+        <ul className={classes.list}>
+          {modeShown.map((e) => (
+            <FeatureRow
+              key={e.id}
+              entry={e}
+              word={{ text: 'Not in this mode' }}
+              open={open.has(e.id)}
+              highlight={highlighted === e.id}
+              redacted={features.redacted}
+              clusterId={clusterId}
+              onToggle={() => toggle(e.id)}
+            />
+          ))}
+        </ul>
+      </section>
+    ) : null;
 
   const mode = features.entries.some((e) => e.id === FEATURE.kafkaQuorum && e.state !== 'NOT_APPLICABLE')
     ? modeWords(features.mode)
@@ -291,16 +328,18 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         }
       />
       {body}
+      {modeGroup}
       {elsewhere.length > 0 ? (
         <div className={classes.closing}>
-          <Button
-            variant="subtle"
-            size="compact-sm"
+          {/* An inline action on the rows' start edge, read as the page's other disclosures read. */}
+          <UnstyledButton
+            className={`${linkClasses.link} ${classes.toggle}`}
             aria-expanded={systemOpen}
             onClick={() => setSystemOpen((v) => !v)}
           >
-            Not on {system} · {elsewhere.length} features that belong to other systems
-          </Button>
+            <IconChevronRight size={ICON.sm} aria-hidden className={classes.toggleChevron} />
+            Not on this cluster · {elsewhere.length} features {system} does not have
+          </UnstyledButton>
           <Collapse expanded={systemOpen}>
             <ul className={classes.list}>
               {elsewhere.map((e) => (

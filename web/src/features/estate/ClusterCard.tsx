@@ -4,13 +4,13 @@ import { formatInZone } from '../../kernel/metrics/axis.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { EstateClusterRow } from './api.ts';
-import { ageOf, badgeOf, causeLine, type Cluster } from './clusterState.ts';
+import { severityOf, type AttentionRowData } from './attentionVerdict.ts';
+import { ageOf, attentionBadgeOf, causeLine, type Cluster } from './clusterState.ts';
 import classes from './Clusters.module.css';
 import { Disclosure } from './Disclosure.tsx';
 import { count, measureWords } from './figures.ts';
 import { RateSparkline } from './RateSparkline.tsx';
 import { Reasoned } from './Reasoned.tsx';
-import type { AttentionRowData } from './attentionVerdict.ts';
 
 /** When the finding on a cluster began, in words: an exact start, or the time this server first saw it. */
 function sinceWords(item: AttentionRowData | undefined): string | null {
@@ -69,14 +69,17 @@ export function ClusterCard({
   now,
   alertingEnabled,
   finding,
+  stalled,
 }: Readonly<{
   cluster: Cluster;
   environmentName?: string;
   now: number;
   alertingEnabled: boolean;
   finding?: AttentionRowData;
+  /** The names of its stalled subscriptions, for the cause line. */
+  stalled?: readonly string[];
 }>) {
-  const badge = badgeOf(c, now);
+  const badge = attentionBadgeOf(c, now, finding ? severityOf(finding) : undefined);
   const tone = badge.tone;
   const since = sinceWords(finding);
   const more = c.healthNotes.length > 1 ? c.healthNotes.slice(1) : [];
@@ -93,7 +96,7 @@ export function ClusterCard({
         </span>
         <StatusBadge tone={tone}>{badge.word}</StatusBadge>
       </div>
-      <p className={classes.cause}>{causeLine(c, now)}</p>
+      <p className={classes.cause}>{causeLine(c, now, stalled)}</p>
       {stale ? <p className={classes.dim}>Health when last read: Healthy</p> : null}
       {since ? <p className={classes.dim}>{since}</p> : null}
       {moreCount > 0 ? (

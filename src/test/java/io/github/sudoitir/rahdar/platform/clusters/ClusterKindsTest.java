@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KindView;
 import java.time.Clock;
 import java.time.Instant;
@@ -66,6 +67,17 @@ class ClusterKindsTest {
         when(connection.resources()).thenReturn(resources);
         when(resources.kinds()).thenReturn(List.of(driverKinds));
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
+    }
+
+    @Test
+    void aSystemThatAcceptsQueueTransfersDeclaresTheExtensionAndOneThatDoesNotDoesNot() {
+        when(extensions.forCluster(CLUSTER, TransferAcceptance.class))
+                .thenReturn(Optional.of(mock(TransferAcceptance.class)));
+        UUID other = UUID.randomUUID();
+        when(extensions.forCluster(other, TransferAcceptance.class)).thenReturn(Optional.empty());
+
+        assertThat(kinds.extensionsOf(CLUSTER)).contains("queue-transfers");
+        assertThat(kinds.extensionsOf(other)).doesNotContain("queue-transfers");
     }
 
     @Test

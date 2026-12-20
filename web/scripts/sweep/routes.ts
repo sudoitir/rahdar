@@ -26,6 +26,7 @@ import {
 } from './scenes.ts';
 import { DASHBOARD_DATA, DASHBOARD_SCENES } from './dashboard.ts';
 import { ESTATE_UNREACHABLE_SCENES, KAFKA_COPY_ROUTES, KAFKA_ROUTES, REGISTRATION_ROUTES } from './kafka.ts';
+import { REVIEW_FINDINGS_ROUTES } from './reviewFindings.ts';
 import { KAFKA_CHANGE_ROUTES } from './kafkaChange.ts';
 import { RABBITMQ_ROUTES, REGISTER_RABBITMQ_ROUTES } from './rabbitmq.ts';
 import { ACTIVEMQ_ROUTES } from './registration.ts';
@@ -285,6 +286,9 @@ export const ROUTES: RouteSpec[] = [
   ...KAFKA_ROUTES,
   ...KAFKA_COPY_ROUTES,
   ...KAFKA_CHANGE_ROUTES,
+
+  // The review-findings screens: Create destination, the picker, Kafka permission states, modes, Classic stores
+  ...REVIEW_FINDINGS_ROUTES,
 
   // A RabbitMQ cluster's own screens, and the shared ones on it (rabbitmq.ts)
   ...RABBITMQ_ROUTES,

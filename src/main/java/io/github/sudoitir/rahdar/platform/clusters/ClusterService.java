@@ -864,7 +864,8 @@ public class ClusterService {
             Set<String> seen = new HashSet<>();
             for (BrokerNodeEntity node : nodes.findByClusterIdOrderByNameAsc(clusterId)) {
                 if (node.getManagementUrl() != null && seen.add(node.getManagementUrl())) {
-                    seeds.add(new ProbedSeed(node.getManagementUrl(), session.node(node.getManagementUrl())));
+                    seeds.add(new ProbedSeed(
+                            node.getManagementUrl(), session.node(node.getManagementUrl(), node.getEndpoints())));
                 }
             }
             for (SeedExpander.Seed seed : extraSeeds) {

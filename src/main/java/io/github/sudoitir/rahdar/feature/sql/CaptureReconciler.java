@@ -206,6 +206,10 @@ public class CaptureReconciler {
      * half-way is simply repeated. Callers take the cluster lock ({@link #reconcileNow}).
      */
     void reconcileCluster(UUID clusterId) {
+        if (!tap.offered(clusterId)) {
+            // A system that cannot tap its queues has nothing to assert; asking it would fail on every pass.
+            return;
+        }
         List<ClusterNode> serving = servingNodes(clusterId);
         List<MessageIndexSubscriptionEntity> capturing = subscriptions.findByEnabledTrue().stream()
                 .filter(s -> clusterId.equals(s.getClusterId()))

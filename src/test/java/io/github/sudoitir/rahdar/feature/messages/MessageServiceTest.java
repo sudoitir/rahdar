@@ -14,6 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.NodeId;
@@ -137,6 +138,7 @@ class MessageServiceTest {
     private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final WholeClusterOperations wholeCluster = mock(WholeClusterOperations.class);
     private final LogBounds logBounds = mock(LogBounds.class);
+    private final DeadLetterQueues deadLetterQueues = mock(DeadLetterQueues.class);
     private final AuditEvent event = mock(AuditEvent.class);
     private final ClusterNode nodeA = node(NODE_A, "node-a", "http://a/jolokia", "tcp://a", true);
     private final ClusterNode nodeB = node(NODE_B, "node-b", "http://b/jolokia", "tcp://b", true);
@@ -165,7 +167,8 @@ class MessageServiceTest {
                 new WholeClusterPurge(wholeCluster),
                 mock(LogFilterScan.class),
                 new MessageProperties(5000, java.time.Duration.ofSeconds(1)),
-                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class));
+                mock(io.github.sudoitir.rahdar.platform.clusters.ClusterKinds.class),
+                deadLetterQueues);
         when(locator.locate(CLUSTER, "target"))
                 .thenReturn(List.of(new QueueLocation(NODE_A, "target", "target", "ANYCAST", 1L)));
         when(locator.locate(CLUSTER, "t")).thenReturn(List.of(new QueueLocation(NODE_A, "t", "t", "ANYCAST", 1L)));
@@ -750,6 +753,8 @@ class MessageServiceTest {
     @Test
     void byIdOperationsCallTheirOwnBrokerOperation() {
         when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins("a");
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1", "2"));
         when(messages.byIds(eq(CLUSTER), eq(NODE_B), eq("orders"), eq(List.of("1", "2")), any()))
                 .thenReturn(done(2));
         when(expiry.byIds(CLUSTER, NODE_B, "orders", List.of("1", "2"))).thenReturn(new BulkResult(2, List.of(), null));
@@ -970,6 +975,21 @@ class MessageServiceTest {
     }
 
     @Test
+    void movingToAQueueWithNoAddressNeedsMessageSendOnTheQueueItself() {
+        // An ActiveMQ Classic queue has no address: it is sent to directly.
+        when(locator.locate(CLUSTER, "classic.target"))
+                .thenReturn(List.of(new QueueLocation(NODE_A, "classic.target", null, null, 1L)));
+
+        service.execute(CLUSTER, "orders", null, MessageAction.MOVE, filter("f", "classic.target"), true, false);
+
+        assertThat(required())
+                .containsExactly(
+                        new Requirement(ResourceRef.subscription("orders"), MessagePermissions.MESSAGE_MOVE),
+                        new Requirement(ResourceRef.subscription("classic.target"), Permissions.SUBSCRIPTION_READ),
+                        new Requirement(ResourceRef.subscription("classic.target"), MessagePermissions.MESSAGE_SEND));
+    }
+
+    @Test
     void aMoveToAQueueNoNodeKnowsIsRefusedAsOneThatMayNotBeReadIsAndNothingIsGuessedFromItsName() {
         NotFoundException unknown = new NotFoundException("A queue or address named in the request does not exist.");
         when(access.unreadableAmongSeveral(CLUSTER)).thenReturn(unknown);
@@ -1006,6 +1026,55 @@ class MessageServiceTest {
                 CLUSTER, "orders", null, MessageAction.RETRY, MessageRequestFixtures.of(null, null, null), true, false);
 
         verify(messages, never()).countBy(any(), any(), any(), any());
+    }
+
+    @Test
+    void aRetryByIdsOfAMessageWithNoOriginalAddressIsSkippedWithAReasonAndNeverCounted() {
+        when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins("a");
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1"));
+        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of("1"), new Retry()))
+                .thenReturn(done(1));
+
+        Attempt<Outcome> result = service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(List.of(1L, 2L), null, null),
+                false,
+                false);
+
+        assertThat(result)
+                .isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Partial(
+                        1,
+                        List.of("2"),
+                        "this message does not say where it came from, so it cannot be retried; move it instead",
+                        NODE_B)));
+        verify(messages, never()).byIds(CLUSTER, NODE_B, "orders", List.of("1", "2"), new Retry());
+    }
+
+    @Test
+    void aRetryByIdsOfOnlyMessagesWithNoOriginalAddressCallsNoRetryAtTheBroker() {
+        when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins();
+
+        Attempt<Outcome> result = service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(List.of(7L), null, null),
+                false,
+                false);
+
+        assertThat(result)
+                .isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Partial(
+                        0,
+                        List.of("7"),
+                        "this message does not say where it came from, so it cannot be retried; move it instead",
+                        NODE_B)));
+        verify(messages, never()).byIds(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -1886,5 +1955,28 @@ class MessageServiceTest {
 
     private static MessageFilter fromOrigin(String address) {
         return MessageFilter.portable("header.origin = '" + address + "'");
+    }
+
+    @Test
+    void aRetryOfAQueueThatIsNotADeadLetterQueueIsRefusedBeforeAnyBrokerCallOrAudit() {
+        when(deadLetterQueues.knownNotDeadLetter(CLUSTER, "orders", "orders.addr"))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.execute(
+                        CLUSTER,
+                        "orders",
+                        null,
+                        MessageAction.RETRY,
+                        MessageRequestFixtures.of(null, null, null),
+                        false,
+                        false))
+                .isInstanceOfSatisfying(ConflictException.class, e -> {
+                    assertThat(e.type()).isEqualTo(MessagesProblems.RETRY_NOT_DEAD_LETTER);
+                    assertThat(e.getMessage())
+                            .isEqualTo(
+                                    "Retry sends dead letters back where they came from, and orders is not a dead-letter queue.");
+                });
+
+        verifyNoInteractions(audit, gate);
     }
 }

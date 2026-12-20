@@ -20,6 +20,7 @@ _Others_
 
 * `i.g.s.r.f.m.DeadLetterProbe`
 * `i.g.s.r.f.m.DeadLetterProbes`
+* `i.g.s.r.f.m.DeadLetterQueues`
 * `i.g.s.r.f.m.FilterGovernance`
 * `i.g.s.r.f.m.LogFilterScan`
 * `i.g.s.r.f.m.LogTails`

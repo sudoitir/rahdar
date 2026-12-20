@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.system.activemq;
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.activemq.ActiveMqKinds;
 import io.github.sudoitir.openbroker.model.Resource;
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Scope;
@@ -38,6 +39,12 @@ class ActiveMqDeadLetterDestinations implements DeadLetterDestinations {
     @Override
     public String system() {
         return ActiveMqModule.SYSTEM;
+    }
+
+    /** The dead-letter queues are queues: a subscription with no destination above it. */
+    @Override
+    public ResourceClass resourceClass() {
+        return ResourceClass.SUBSCRIPTION;
     }
 
     @Override

@@ -27,6 +27,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -140,6 +141,52 @@ class DlqServiceTest {
         assertThat(view.destinations())
                 .extracting(d -> d.name() + ":" + d.source() + ":" + d.origins())
                 .containsExactlyInAnyOrder("declared.dlt:broker:[]", "mapped.dlt:operator:[artemis.address/orders]");
+    }
+
+    @Test
+    void aQueueDeadLetterDestinationIsListedAsTheSubscriptionItIsWithItsDepth() {
+        when(kinds.registered(clusterId))
+                .thenReturn(List.of(
+                        kind("activemq.topic", ResourceClass.DESTINATION, "topic"),
+                        kind("activemq.queue", ResourceClass.SUBSCRIPTION, "queue")));
+        when(own.resourceClass()).thenReturn(ResourceClass.SUBSCRIPTION);
+        when(extensions.forCluster(clusterId, DeadLetterDestinations.class)).thenReturn(Optional.of(own));
+        when(cache.of(clusterId))
+                .thenReturn(
+                        new DeadLetterCache.Entry(Map.of("ActiveMQ.DLQ", "dead-letter"), Instant.now(), null, true));
+        UUID node = UUID.randomUUID();
+        when(snapshots.forCluster(clusterId))
+                .thenReturn(List.of(new QueueSnapshot(
+                        clusterId,
+                        node,
+                        "ActiveMQ.DLQ",
+                        null,
+                        null,
+                        true,
+                        false,
+                        Instant.now(),
+                        2L,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        "activemq.queue",
+                        Map.of())));
+
+        DeadLetterView view = service.view(clusterId);
+
+        assertThat(view.destinations()).singleElement().satisfies(d -> {
+            assertThat(d.id()).isEqualTo("activemq.queue/ActiveMQ.DLQ");
+            assertThat(d.kind()).isEqualTo("activemq.queue");
+            assertThat(d.depth()).isEqualTo(2L);
+            assertThat(d.subscriptions()).singleElement().satisfies(s -> {
+                assertThat(s.id()).isEqualTo("activemq.queue/ActiveMQ.DLQ");
+                assertThat(s.destination()).isNull();
+                assertThat(s.totalDepth()).isEqualTo(2L);
+            });
+        });
     }
 
     // ---- a log system (Kafka): declarations, mappings and naming rules in one list (ADR-0273) --------------------

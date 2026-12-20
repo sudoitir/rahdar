@@ -7,6 +7,8 @@ import { ToneGlyph } from './ToneGlyph.tsx';
 
 const MIXED = /^mixed versions:\s*/i;
 const ALL_SERVING = /^\d+ of \d+ serving$/;
+/** The server's words for how many nodes serve, which the counts line says already. */
+const SERVING_WORDS = /^\d+ of \d+ nodes? serving$/;
 
 const KIND_WORDS: Record<components['schemas']['TopologyGroup']['kind'], string> = {
   pair: 'pair',
@@ -61,11 +63,15 @@ export function GroupHeader({
   const mixed = group.tone === 'warn' && MIXED.test(group.words ?? '');
   const verdict = mixed ? 'Mixed versions' : TONE_WORDS[group.tone];
   // The verdict is in the counts' line already, so a troubled group with no words of its own does not repeat it here.
-  const words = group.kind === 'quorum' ? null : mixed ? group.words!.replace(MIXED, '') : (group.words ?? null);
+  const said = group.kind === 'quorum' || SERVING_WORDS.test(group.words ?? '');
+  const words = said ? null : mixed ? group.words!.replace(MIXED, '') : (group.words ?? null);
   const lines = open ? wordLines : 1;
   const quiet = words ? [] : summary.slice(0, lines);
   const countText = countWords(counts, external ? { unknown: 'not linked' } : {});
-  const kind = external || group.label.toLowerCase().includes(KIND_WORDS[group.kind]) ? null : KIND_WORDS[group.kind];
+  // A store with one node is a broker, not a pair of them.
+  const alone = group.kind === 'pair' && nodeCount === 1;
+  const kind =
+    external || alone || group.label.toLowerCase().includes(KIND_WORDS[group.kind]) ? null : KIND_WORDS[group.kind];
   const nodes = nodeCount + (nodeCount === 1 ? ' node' : ' nodes');
   return (
     <div className={classes.header} data-tone={group.tone}>

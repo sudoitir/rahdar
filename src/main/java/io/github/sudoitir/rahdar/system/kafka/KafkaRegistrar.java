@@ -601,8 +601,15 @@ class KafkaRegistrar implements ClusterRegistrar {
                         .remedy()
                         .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
                         .orElse(null),
-                true,
+                // A feature the cluster's mode lacks (a KRaft-only one on a ZooKeeper cluster) is not part of this
+                // kind of cluster: Supported features lists it apart, with the reason, rather than as unavailable.
+                !modeLacksIt(assessment),
                 assessment.cause().map(c -> c.name().toLowerCase(Locale.ROOT)).orElse(null));
+    }
+
+    private static boolean modeLacksIt(Assessment assessment) {
+        return assessment.status() == Assessment.Status.UNAVAILABLE
+                && assessment.cause().filter(c -> c == Assessment.Cause.MODE).isPresent();
     }
 
     private static boolean isTrue(NodeDescription node, String attribute) {

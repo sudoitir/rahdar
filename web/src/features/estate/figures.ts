@@ -77,3 +77,9 @@ export function signed(n: number): string {
   if (n === 0) return '0';
   return `${n > 0 ? '+' : '−'}${count(Math.abs(n))}`;
 }
+
+/** An audited action as words: "MOVE_MESSAGES" and "message.transfer" read "Move messages" and "Message transfer". */
+export function actionWords(action: string): string {
+  const words = action.replaceAll(/[._]+/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

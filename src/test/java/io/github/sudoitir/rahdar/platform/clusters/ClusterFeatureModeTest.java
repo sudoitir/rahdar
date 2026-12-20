@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Access;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -38,6 +40,28 @@ class ClusterFeatureModeTest {
 
         assertThat(ClusterFeatureViews.modeOf(List.of(quorum(FeatureState.UNAVAILABLE, mode))))
                 .isEqualTo("ZooKeeper");
+    }
+
+    @Test
+    void aFeatureTheModeLacksKeepsItsCauseSoItIsListedUnderTheMode() {
+        AccessFinding lacking = new AccessFinding(
+                ClusterFeatureIds.KAFKA_QUORUM, "UNAVAILABLE", "Only on KRaft clusters.", null, null, false, "mode");
+
+        CapabilityFact fact = FeatureFactsReader.fact(lacking);
+
+        assertThat(fact.state()).isEqualTo(FeatureState.NOT_APPLICABLE);
+        assertThat(fact.remedy()).isNotNull();
+        assertThat(fact.remedy().cause()).isEqualTo("mode");
+        assertThat(ClusterFeatureViews.modeOf(List.of(quorum(fact.state(), fact.remedy()))))
+                .isEqualTo("ZooKeeper");
+    }
+
+    @Test
+    void aFeatureAnotherSystemOwnsHasNoCause() {
+        AccessFinding elsewhere =
+                new AccessFinding("system.artemis", "UNAVAILABLE", "Artemis only.", null, null, false);
+
+        assertThat(FeatureFactsReader.fact(elsewhere).remedy()).isNull();
     }
 
     @Test

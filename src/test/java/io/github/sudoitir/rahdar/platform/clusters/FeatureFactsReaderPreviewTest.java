@@ -19,7 +19,11 @@ class FeatureFactsReaderPreviewTest {
 
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final FeatureFactsReader reader = new FeatureFactsReader(
-            kinds, mock(SystemRegistration.class), mock(CapabilityAssessments.class), mock(TopologyDiscovery.class));
+            kinds,
+            mock(SystemRegistration.class),
+            mock(CapabilityAssessments.class),
+            mock(TopologyDiscovery.class),
+            mock(WriteEvidence.class));
 
     @Test
     void theFindingsAndNodesBecomeFactsAndTheKindsAreNotKnown() {

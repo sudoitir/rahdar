@@ -32,6 +32,7 @@ public final class ClusterFeatureIds {
     public static final String EVENTS_LIVE = "events.live";
     public static final String DEAD_LETTERS = "dead-letters";
     public static final String TRANSFERS = "transfers";
+    public static final String TRANSFERS_TO_QUEUES = "transfers.queues";
     public static final String FLOW_ARTEMIS_LINKS = "flow.artemis-links";
     public static final String KAFKA_GROUPS = "kafka.groups";
     public static final String KAFKA_REPLICATION = "kafka.replication";

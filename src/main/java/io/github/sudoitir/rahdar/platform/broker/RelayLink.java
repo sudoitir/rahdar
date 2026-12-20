@@ -100,13 +100,19 @@ public final class RelayLink implements AutoCloseable {
     private final Sender target;
     private final Route route;
     private Receiver source;
+    /** Whether the target system deduplicates: only then can a message carry a duplicate-detection id. */
+    private final boolean targetDeduplicates;
+    /** Whether both ends are one system, whose message ids the target accepts as they are. */
+    private final boolean sameSystem;
     /** Messages still to be relayed one per transaction after a duplicate refusal. */
     private int single;
 
-    RelayLink(Supplier<Receiver> receivers, Sender target, Route route) {
+    RelayLink(Supplier<Receiver> receivers, Sender target, Route route, boolean sameSystem) {
+        this.sameSystem = sameSystem;
         this.receivers = receivers;
         this.target = target;
         this.route = route;
+        this.targetDeduplicates = target.deduplication().isPresent();
     }
 
     /**
@@ -153,7 +159,7 @@ public final class RelayLink implements AutoCloseable {
         try {
             for (Message m : messages) {
                 bytes += m.body().size();
-                target.send(RelayedMessages.of(m, route.provenance()));
+                target.send(RelayedMessages.of(m, route.provenance(), targetDeduplicates, sameSystem));
             }
             hooks.beforeTargetCommit(ids);
             target.commit();
@@ -187,7 +193,7 @@ public final class RelayLink implements AutoCloseable {
         for (Message m : messages) {
             String id = RelayedMessages.sourceId(m);
             try {
-                target.send(RelayedMessages.of(m, route.provenance()));
+                target.send(RelayedMessages.of(m, route.provenance(), targetDeduplicates, sameSystem));
                 hooks.beforeTargetCommit(List.of(id));
                 target.commit();
                 delivered++;

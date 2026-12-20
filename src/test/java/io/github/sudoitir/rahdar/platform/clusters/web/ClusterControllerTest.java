@@ -496,7 +496,7 @@ class ClusterControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.urlSource").value("MANUAL"));
 
         // A discovery tick: every manageable node answers search + HA read + topology.
-        when(session.node(any()))
+        when(session.node(any(), any()))
                 .thenAnswer(inv -> client("search-broker.json", "ha-read-primary.json", "topology.json"));
 
         clusterService.rediscover(clusterId);

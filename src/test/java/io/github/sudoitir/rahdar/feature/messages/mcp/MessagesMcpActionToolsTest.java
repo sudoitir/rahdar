@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.MessageAction;
 import io.github.sudoitir.rahdar.feature.messages.MessageRequestFixtures;
@@ -33,6 +34,7 @@ import io.github.sudoitir.rahdar.platform.broker.Produced;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
+import io.github.sudoitir.rahdar.platform.mcp.McpResources;
 import io.github.sudoitir.rahdar.platform.mcp.McpResourcesFixture;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews.MutationOutcome;
 import io.modelcontextprotocol.spec.McpError;
@@ -303,6 +305,7 @@ class MessagesMcpActionToolsTest {
 
     @Test
     void produceRecordWithoutAnEtagOnlyPreviews() {
+        when(kinds.partitioned(cluster, "kafka.topic")).thenReturn(true);
         when(produce.defaultEncoding(any(), any(), any())).thenReturn("TEXT");
         ProducePreviewView preview = new ProducePreviewView(
                 "orders",
@@ -330,6 +333,7 @@ class MessagesMcpActionToolsTest {
 
     @Test
     void produceRecordWithTheEtagProducesThroughTheService() {
+        when(kinds.partitioned(cluster, "kafka.topic")).thenReturn(true);
         when(produce.defaultEncoding(any(), any(), any())).thenReturn("REGISTRY");
         when(produce.produce(eq(cluster), any(), any()))
                 .thenReturn(new ProduceService.Outcome.Written(new Produced(1, 20L)));
@@ -354,5 +358,42 @@ class MessagesMcpActionToolsTest {
         assertThatThrownBy(() -> tools.sendMessage(cluster.toString(), "kafka.group/orders", "x", null, null, null))
                 .hasMessageContaining("produce_record");
         verify(messages, never()).send(any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void sendMessageSendsToATopicOfASystemThatSendsToItDirectly() {
+        MessagesMcpActionTools onTopics = new MessagesMcpActionTools(
+                messages,
+                mock(
+                        McpResources.class,
+                        invocation -> new McpResources.Target(
+                                ResourceId.parse(invocation.getArgument(2)), ResourceClass.DESTINATION)),
+                kinds,
+                produce,
+                features,
+                access);
+        when(messages.sendById(any(), any(), any(), any(), anyBoolean()))
+                .thenReturn(new Attempt.Ok<>(new Outcome.DryRun(1, 100, false, node)));
+
+        MutationOutcome outcome =
+                structured(onTopics.sendMessage(cluster.toString(), "activemq.topic/news", "hello", null, null, null));
+
+        assertThat(outcome.dryRun()).isTrue();
+        verify(messages)
+                .sendById(
+                        eq(cluster),
+                        eq(ResourceId.parse("activemq.topic/news")),
+                        eq(ResourceClass.DESTINATION),
+                        any(),
+                        eq(true));
+        verify(messages, never()).send(any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void produceRecordOnATopicThatIsNotALogPointsToSendMessage() {
+        assertThatThrownBy(() ->
+                        tools.produceRecord(cluster.toString(), "activemq.topic/news", null, null, "v", null, null))
+                .hasMessageContaining("send_message");
+        verifyNoInteractions(produce);
     }
 }

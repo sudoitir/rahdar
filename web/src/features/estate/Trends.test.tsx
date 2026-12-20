@@ -127,6 +127,37 @@ describe('the Over time panels', () => {
     expect(screen.getByText(/shared: You read only some of its subscriptions\./)).toBeInTheDocument();
   });
 
+  it('says each unit once above its plot and lists the lines in a legend under it', () => {
+    const data = estateSeries({
+      clusters: 3,
+      metrics: [
+        metricSeries('openbroker.enqueued', 'RATE'),
+        metricSeries('openbroker.acknowledged', 'RATE'),
+        metricSeries('openbroker.backlog', 'GAUGE', { accuracy: 'ESTIMATE', reason: 'includes Kafka lag.' }),
+      ],
+    });
+    renderWithProviders(<Trends read={read(data)} range="1h" />);
+
+    expect(screen.getByText('Messages per second')).toBeInTheDocument();
+    expect(screen.getByText('Messages, estimated')).toBeInTheDocument();
+    const [throughput] = screen.getAllByRole('list', { name: 'Legend' });
+    expect(
+      within(throughput)
+        .getAllByRole('listitem')
+        .map((i) => i.textContent),
+    ).toEqual(['Added/s', 'Acked/s', expect.stringMatching(/^Added, /)]);
+  });
+
+  it('opens and closes its inline actions with aria-expanded', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Trends read={read()} range="1h" />);
+
+    const [toggle] = screen.getAllByRole('button', { name: 'Show this window as a table' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(screen.getAllByRole('button', { name: 'Hide the table' })[0]).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('shows a missing bucket as a row that says there are no samples, never as zero', async () => {
     const user = userEvent.setup();
     const data = estateSeries({

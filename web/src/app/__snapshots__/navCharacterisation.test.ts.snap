@@ -15,6 +15,15 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
     ],
   ],
   [
+    "resources",
+    [
+      "Destinations",
+      "Consumers",
+      "Channels",
+      "Producers",
+    ],
+  ],
+  [
     "messaging",
     [
       "Subscriptions",
@@ -22,15 +31,6 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
       "Transfers",
       "Consumer groups",
       "Kafka Connect",
-    ],
-  ],
-  [
-    "resources",
-    [
-      "Destinations",
-      "Consumers",
-      "Channels",
-      "Producers",
     ],
   ],
   [
@@ -68,20 +68,20 @@ exports[`the sidebar of each system > lists these views on a RabbitMQ cluster 1`
     ],
   ],
   [
-    "messaging",
-    [
-      "Subscriptions",
-      "Bindings",
-      "Shovels and federation",
-    ],
-  ],
-  [
     "resources",
     [
       "Destinations",
       "Consumers",
       "Channels",
       "Connections",
+    ],
+  ],
+  [
+    "messaging",
+    [
+      "Subscriptions",
+      "Bindings",
+      "Shovels and federation",
     ],
   ],
   [
@@ -119,14 +119,6 @@ exports[`the sidebar of each system > lists these views on an Artemis cluster 1`
     ],
   ],
   [
-    "messaging",
-    [
-      "Subscriptions",
-      "Dead letters",
-      "Transfers",
-    ],
-  ],
-  [
     "resources",
     [
       "Destinations",
@@ -135,6 +127,14 @@ exports[`the sidebar of each system > lists these views on an Artemis cluster 1`
       "Connections",
       "Producers",
       "Routes",
+    ],
+  ],
+  [
+    "messaging",
+    [
+      "Subscriptions",
+      "Dead letters",
+      "Transfers",
     ],
   ],
   [

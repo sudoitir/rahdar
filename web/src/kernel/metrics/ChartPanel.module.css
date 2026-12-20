@@ -1,0 +1,19 @@
+/* A bare panel fills the card its panel stretched to, so the note sits at the card's foot, not under the plot. */
+.bare {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+/* What a chart counts and leaves out, inside the card: a rule above it, and nothing in it may be a card of its own. */
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+  margin-block-start: auto;
+  padding-block-start: var(--mantine-spacing-sm);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}

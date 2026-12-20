@@ -4,10 +4,19 @@ import { Ago } from '../../kernel/time/Ago.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { EstateOverview } from './api.ts';
 import classes from './Overview.module.css';
-import { count } from './figures.ts';
+import { actionWords, count } from './figures.ts';
 import { Panel } from './Panel.tsx';
+
+/** Only an outcome that did not succeed is marked; a healthy list stays quiet. */
+function OutcomeMark({ outcome }: Readonly<{ outcome: string }>) {
+  if (outcome === 'SUCCESS' || outcome === 'SUCCEEDED') return <span />;
+  if (outcome === 'FAILURE' || outcome === 'FAILED') return <StatusBadge tone="danger">Failed</StatusBadge>;
+  if (outcome === 'PARTIAL') return <StatusBadge tone="warning">Partial</StatusBadge>;
+  return <StatusBadge tone="neutral">{actionWords(outcome)}</StatusBadge>;
+}
 
 /**
  * The latest audited changes across the clusters whose audit the viewer may read, each opening its event in its
@@ -39,27 +48,27 @@ export function RecentChanges({ overview, now }: Readonly<{ overview: EstateOver
   } else {
     body = (
       <ul className={classes.list}>
+        {/* A row of the same shape as the other lists: what changed and when on its line, who and where under it. */}
         {items.map((change) => {
-          const what = change.targetName ? `${change.action} ${change.targetName}` : change.action;
+          const action = actionWords(change.action);
+          const what = change.targetName ? `${action} ${change.targetName}` : action;
           return (
-            <li key={`${change.clusterId}:${change.id}`} className={classes.row}>
-              <span className={classes.subject}>{change.username}</span>
-              <span className={classes.words}>
+            <li key={`${change.clusterId}:${change.id}`} className={classes.entry}>
+              <span className={classes.entrySubject} title={what}>
                 <Link
                   to={`/clusters/${change.clusterId}/audit`}
                   search={{ event: change.id }}
                   className={linkClasses.link}
-                  title={what}
-                  aria-label={what}
                 >
-                  <span className={classes.target}>{what}</span>
-                </Link>{' '}
-                <span className={classes.dimmed}>
-                  on {change.clusterName} · {change.outcome}
-                </span>
+                  {what}
+                </Link>
               </span>
+              <OutcomeMark outcome={change.outcome} />
               <span className={classes.dimmed}>
                 <Ago at={change.ts} now={now} />
+              </span>
+              <span className={classes.entryCause}>
+                {change.username} on {change.clusterName}
               </span>
             </li>
           );

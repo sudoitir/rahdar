@@ -4,7 +4,7 @@ import { absoluteLabel } from '../../kernel/time/time.ts';
 import { AUTO, localZone } from '../../kernel/time/timezone.ts';
 import { kindColumn, type Column } from '../../ui/table/index.ts';
 import type { DeadLetterSubscription, MessageSummaryView } from './api.ts';
-import { BodyPreview, SubscriptionLink } from './cells.tsx';
+import { BodyPreview, NoKey, SubscriptionLink } from './cells.tsx';
 import { writtenLabel } from './partitionBrowse.ts';
 
 /**
@@ -20,6 +20,8 @@ export function messageColumns(zone: string, partitioned = false, showPartition 
           header: 'Key',
           description: 'The record key; base64 where it is not text',
           accessor: (m) => m.key ?? '',
+          // A record written without a key says so, rather than leave a blank that reads as a value not loaded.
+          cell: (m) => (m.key == null ? createElement(NoKey) : m.key),
           kind: 'code',
           priority: 'high',
         },
@@ -78,7 +80,8 @@ export function messageColumns(zone: string, partitioned = false, showPartition 
     ...(partitioned ? [HEADERS] : [PROPS]),
     {
       id: 'body',
-      header: 'Body',
+      header: 'Body preview',
+      description: 'The start of each body; one cut short ends in an ellipsis. Open a message to read its whole body',
       accessor: (m) => m.bodyPreview ?? '',
       cell: (m) => createElement(BodyPreview, { message: m }),
       kind: 'code',
@@ -107,6 +110,12 @@ function deadLetterDepth(subscription: DeadLetterSubscription): string | number 
   return subscription.totalDepth;
 }
 
+/** A dead-letter purpose as words, in sentence case. */
+export function purposeWords(purpose: string): string {
+  const words = purpose.replaceAll('-', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The dead-letter grid's columns. The subscription identifies a row and is never hidden. */
 export function deadLetterColumns(clusterId: string): Column<DeadLetterRow>[] {
   return [
@@ -120,7 +129,8 @@ export function deadLetterColumns(clusterId: string): Column<DeadLetterRow>[] {
     },
     { id: 'destination', header: 'Destination', accessor: (r) => r.destination, kind: 'identifier', priority: 'high' },
     kindColumn<DeadLetterRow>((r) => r.subscription.kindLabel),
-    { id: 'purpose', header: 'Purpose', accessor: (r) => r.kind, kind: 'status', priority: 'low' },
+    // The broker's purpose in words: "dead-letter" reads "Dead letter".
+    { id: 'purpose', header: 'Purpose', accessor: (r) => purposeWords(r.kind), kind: 'status', priority: 'low' },
     {
       id: 'depth',
       header: 'Messages',

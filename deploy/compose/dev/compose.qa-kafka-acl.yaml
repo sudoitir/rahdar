@@ -1,0 +1,55 @@
+# Rahdar — QA overlay: a Kafka 2.1 cluster (Confluent Platform 5.1, ZooKeeper mode) that enforces ACLs, beside the dev
+# stack, for what Rahdar shows of a cluster whose account may not describe the cluster.
+#
+#   QA_KAFKA_ACL=1 just qa-up <name> <port>        (qa-up adds this file and runs scripts/qa-seed-kafka-acl.sh)
+#
+# The listener is SASL_PLAINTEXT with the PLAIN mechanism. "admin" is a super user; "nova" is granted a topic and a
+# group by the seed and nothing on the Cluster resource. With allow.everyone.if.no.acl.found=false, whatever has no
+# ACL is refused. Rahdar registers the cluster as nova, through its broker alone (kafka-acl:9092); the seed uses
+# ZooKeeper (zookeeper-acl:2181) only to make the topic and the ACLs, because that release's tools do so.
+services:
+  zookeeper-acl:
+    image: confluentinc/cp-zookeeper:5.1.4
+    hostname: zookeeper-acl
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+      KAFKA_HEAP_OPTS: -Xms64m -Xmx128m
+
+  kafka-acl:
+    image: confluentinc/cp-kafka:5.1.4
+    hostname: kafka-acl
+    depends_on:
+      - zookeeper-acl
+    volumes:
+      - ./kafka-acl/admin.properties:/etc/kafka/secrets/admin.properties:ro
+      - ./kafka-acl/nova.properties:/etc/kafka/secrets/nova.properties:ro
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-acl:2181
+      # The listener is named, not SASL_PLAINTEXT://, because the image demands a JAAS file (with a ZooKeeper client
+      # section its own ZooKeeper check cannot use) for every advertised SASL_ scheme. The protocol is the same.
+      KAFKA_LISTENERS: ACL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: ACL://kafka-acl:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: ACL:SASL_PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: ACL
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_AUTHORIZER_CLASS_NAME: kafka.security.auth.SimpleAclAuthorizer
+      KAFKA_SUPER_USERS: User:admin
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+      # The accounts are in the broker's configuration, not a JAAS file: the image's ZooKeeper check refuses a file
+      # with no Client section. The same login serves the broker's own connections to its peers.
+      KAFKA_LISTENER_NAME_ACL_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="admin" password="admin-secret" user_admin="admin-secret" user_nova="nova-secret";
+      KAFKA_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required username="admin" password="admin-secret";
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server kafka-acl:9092 --command-config /etc/kafka/secrets/admin.properties >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 18

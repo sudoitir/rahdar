@@ -156,7 +156,8 @@ class ActiveMqCaptureRealBrokerTest extends PostgresIntegrationTest {
                                 List.of(new ActiveMqNode(
                                         "primary",
                                         "tcp://" + host + ":" + broker.getMappedPort(OPENWIRE),
-                                        "http://" + host + ":" + broker.getMappedPort(CONSOLE) + "/api/jolokia")),
+                                        "http://" + host + ":" + broker.getMappedPort(CONSOLE) + "/api/jolokia",
+                                        null)),
                                 new ActiveMqCredentials("admin", "admin"),
                                 null,
                                 null))))

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { change, count, exact, measure, measureWords, notReported, rate, signed } from './figures.ts';
+import { actionWords, change, count, exact, measure, measureWords, notReported, rate, signed } from './figures.ts';
 
 describe('the Dashboard figures', () => {
   it('does not say Estimate twice when the reason already starts with it', () => {
@@ -66,5 +66,11 @@ describe('the Dashboard figures', () => {
 
   it('words a figure a system does not report', () => {
     expect(notReported('Kafka')).toBe('Not reported by Kafka');
+  });
+
+  it('reads an audited action as words, whatever form it was recorded in', () => {
+    expect(actionWords('MOVE_MESSAGES')).toBe('Move messages');
+    expect(actionWords('message.transfer.in')).toBe('Message transfer in');
+    expect(actionWords('Purged')).toBe('Purged');
   });
 });

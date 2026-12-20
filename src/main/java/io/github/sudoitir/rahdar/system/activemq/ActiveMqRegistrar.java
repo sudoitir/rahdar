@@ -58,6 +58,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,6 +84,11 @@ class ActiveMqRegistrar implements ClusterRegistrar {
     private static final String OK = "OK";
     private static final String UNREACHABLE = "UNREACHABLE";
     private static final String BROKER = "BROKER";
+    /**
+     * A store group's label only says which nodes share a store; the form and an edit label a group by the name of
+     * its first node, so any node name is a valid label.
+     */
+    private static final Pattern STORE_GROUP = Pattern.compile("[^\\p{Cntrl}]{1,255}");
 
     private final BrokerGateway gateway;
     private final BrokerDrivers drivers;
@@ -149,23 +155,23 @@ class ActiveMqRegistrar implements ClusterRegistrar {
     private Checked found(ActiveMqConnection connection, List<Asked> asked) {
         List<NodeReach> rows = new ArrayList<>();
         List<DiscoveredNode> declared = new ArrayList<>();
-        String pairKey = ActiveMqPairKey.of(
-                ActiveMqPairKey.GROUP,
-                connection.nodes().stream().map(ActiveMqNode::openwireUrl).toList());
-        List<String> serving = new ArrayList<>();
+        Map<String, String> ids = ActiveMqPairKey.nativeIds(connection.nodes());
+        Map<String, List<String>> serving = new LinkedHashMap<>();
         String lowest = null;
         Asked first = null;
         Asked live = null;
         for (Asked each : asked) {
             NodeDescription description = each.description();
             rows.add(reach(each, description));
-            declared.add(discovered(each.declared(), pairKey, description));
+            String key = ids.get(each.declared().name());
+            declared.add(discovered(each.declared(), key, description));
             if (description == null) {
                 continue;
             }
             first = first == null ? each : first;
             if (servingOf(description) == Serving.ACTIVE) {
-                serving.add(each.declared().name());
+                serving.computeIfAbsent(key, k -> new ArrayList<>())
+                        .add(each.declared().name());
                 live = live == null ? each : live;
             }
             lowest = lower(lowest, description.version().orElse(null));
@@ -174,11 +180,13 @@ class ActiveMqRegistrar implements ClusterRegistrar {
             return new Checked(failedView(asked.getFirst().failure(), rows), List.of());
         }
         Asked reporter = live != null ? live : first;
-        VersionFound version = new VersionFound(
-                lowest == null ? "unknown" : lowest,
-                connection.nodes().size() > 1 ? "Shared-store pair" : "Single broker",
-                lowest != null);
-        Failure failure = serving.size() > 1 ? twoServing(serving) : null;
+        VersionFound version =
+                new VersionFound(lowest == null ? "unknown" : lowest, topologyOf(connection.nodes()), lowest != null);
+        Failure failure = serving.values().stream()
+                .filter(group -> group.size() > 1)
+                .findFirst()
+                .map(ActiveMqRegistrar::twoServing)
+                .orElse(null);
         ConnectionCheck view = new ConnectionCheck(
                 ActiveMqModule.SYSTEM,
                 version,
@@ -196,12 +204,34 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         return new Checked(view, failure == null ? declared : List.of());
     }
 
+    /** What the declared nodes add up to: one broker, a shared-store group, or a network of brokers. */
+    static String topologyOf(List<ActiveMqNode> nodes) {
+        int groups = ActiveMqPairKey.declaredGroups(nodes).size();
+        int shared = (int) ActiveMqPairKey.declaredGroups(nodes).values().stream()
+                .mapToInt(List::size)
+                .sum();
+        int brokers = groups + nodes.size() - shared;
+        if (nodes.size() == 1) {
+            return "Single broker";
+        }
+        if (brokers == 1) {
+            return nodes.size() == 2 ? "Shared-store pair" : "Shared-store group of " + nodes.size() + " nodes";
+        }
+        if (groups == 0) {
+            return "Network of " + brokers + " brokers";
+        }
+        return "Network of " + brokers + " brokers, "
+                + (groups == 1 ? "one" : String.valueOf(groups))
+                + " with a shared-store standby";
+    }
+
     private static Failure twoServing(List<String> serving) {
         return new Failure(
                 TWO_SERVING,
-                "Nodes " + String.join(" and ", serving) + " both serve, but the declared nodes are one shared-store"
-                        + " pair, in which only one node holds the lock.",
-                "Declare only the nodes that share one store, or stop the node that should not serve, then check again.");
+                "Nodes " + String.join(" and ", serving)
+                        + " both serve, but they share one store, in which only one node holds the lock.",
+                "Stop the node that should not serve. If they are independent brokers, give each its own store,"
+                        + " then check again.");
     }
 
     private ConnectionCheck failedView(BrokerException e, List<NodeReach> rows) {
@@ -270,9 +300,13 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         return description.membership().serving();
     }
 
-    /** A node is stored under the pair's key, which every scrape of the pair keeps, so the claim made here stands. */
-    private static DiscoveredNode discovered(ActiveMqNode node, String pairKey, NodeDescription description) {
-        return new DiscoveredNode(pairKey, node.name(), endpoints(node), serving(description), pairKey);
+    /**
+     * A node is stored under its store's key, which every scrape keeps, so the claim made here stands. A node with a
+     * store of its own is in no pair.
+     */
+    private static DiscoveredNode discovered(ActiveMqNode node, String key, NodeDescription description) {
+        String pair = key.startsWith(ActiveMqPairKey.NODE + "@") ? null : key;
+        return new DiscoveredNode(key, node.name(), endpoints(node), serving(description), pair);
     }
 
     private static NodeSpec specOf(ActiveMqNode node) {
@@ -427,6 +461,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                     "An ActiveMQ Classic cluster is registered with an ActiveMQ connection.");
         }
         validateNodes(activeMq.nodes());
+        validateStoreGroups(activeMq.nodes());
         ActiveMqCredentials credentials = activeMq.credentials();
         if (credentials != null) {
             if (blankToNull(credentials.username()) == null) {
@@ -457,6 +492,28 @@ class ActiveMqRegistrar implements ClusterRegistrar {
             if (blankToNull(node.jolokiaUrl()) == null) {
                 throw new IllegalArgumentException("Node " + node.name()
                         + " needs a Jolokia URL: every node is asked who is live, so every node needs one.");
+            }
+        }
+    }
+
+    private static void validateStoreGroups(List<ActiveMqNode> nodes) {
+        Map<String, Integer> held = new LinkedHashMap<>();
+        for (int i = 0; i < nodes.size(); i++) {
+            String group = blankToNull(nodes.get(i).storeGroup());
+            if (group == null) {
+                continue;
+            }
+            if (!STORE_GROUP.matcher(group.strip()).matches()) {
+                throw new IllegalArgumentException(
+                        "nodes[" + i + "].storeGroup: Use at most 255 characters, with no control characters.");
+            }
+            held.merge(group.strip(), 1, Integer::sum);
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            String group = blankToNull(nodes.get(i).storeGroup());
+            if (group != null && held.get(group.strip()) == 1) {
+                throw new IllegalArgumentException("nodes[" + i + "].storeGroup: No other node shares this store."
+                        + " Choose a node to share with, or give this node its own store.");
             }
         }
     }
@@ -504,8 +561,14 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         params.put(
                 "nodes",
                 activeMq.nodes().stream()
-                        .map(n ->
-                                Map.of("name", n.name(), "openwireUrl", n.openwireUrl(), "jolokiaUrl", n.jolokiaUrl()))
+                        .map(n -> {
+                            Map<String, Object> node = new LinkedHashMap<>();
+                            node.put("name", n.name());
+                            node.put("openwireUrl", n.openwireUrl());
+                            node.put("jolokiaUrl", n.jolokiaUrl());
+                            node.put("storeGroup", blankToNull(n.storeGroup()));
+                            return node;
+                        })
                         .toList());
         params.put("tlsBundle", activeMq.tlsBundle());
         params.put("watchIntervalSeconds", watchSeconds(activeMq));
@@ -532,7 +595,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
         ActiveMqConnectionEntity stored = stored(clusterId);
         CoreConnectionSettings account = settings.coreSettings(clusterId);
         return new ActiveMqConnectionDetail(
-                storedNodes(clusterId).stream().map(ActiveMqRegistrar::detailOf).toList(),
+                detailsOf(storedNodes(clusterId)),
                 account.username(),
                 account.password() != null,
                 account.tlsBundle(),
@@ -548,9 +611,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                 ? activeMq
                 : new ActiveMqConnectionUpdate(ActiveMqModule.SYSTEM, null, null, null, null);
 
-        List<ActiveMqNode> storedNodes = storedNodes(clusterId).stream()
-                .map(ActiveMqRegistrar::declaredOf)
-                .toList();
+        List<ActiveMqNode> storedNodes = declaredNodes(storedNodes(clusterId));
         List<ActiveMqNode> nodes = edit.nodes() != null ? edit.nodes() : storedNodes;
         ActiveMqCredentials given = edit.credentials();
         String user = given != null && given.username() != null ? given.username() : account.username();
@@ -582,12 +643,36 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                 .toList();
     }
 
-    private static ActiveMqNodeDetail detailOf(KnownNode node) {
-        return new ActiveMqNodeDetail(node.name(), addressOn(node, Plane.DATA), addressOn(node, Plane.MANAGEMENT));
+    /** The name of the first node of the store a node shares, or null for a node with a store of its own. */
+    private static Map<String, String> storeGroups(List<KnownNode> nodes) {
+        Map<String, String> byNode = new LinkedHashMap<>();
+        ActiveMqPairKey.storedGroups(nodes).values().forEach(group -> {
+            String first = group.getFirst().name();
+            group.forEach(node -> byNode.put(node.name(), first));
+        });
+        return byNode;
     }
 
-    private static ActiveMqNode declaredOf(KnownNode node) {
-        return new ActiveMqNode(node.name(), addressOn(node, Plane.DATA), addressOn(node, Plane.MANAGEMENT));
+    private static List<ActiveMqNodeDetail> detailsOf(List<KnownNode> nodes) {
+        Map<String, String> groups = storeGroups(nodes);
+        return nodes.stream()
+                .map(node -> new ActiveMqNodeDetail(
+                        node.name(),
+                        addressOn(node, Plane.DATA),
+                        addressOn(node, Plane.MANAGEMENT),
+                        groups.get(node.name())))
+                .toList();
+    }
+
+    private static List<ActiveMqNode> declaredNodes(List<KnownNode> nodes) {
+        Map<String, String> groups = storeGroups(nodes);
+        return nodes.stream()
+                .map(node -> new ActiveMqNode(
+                        node.name(),
+                        addressOn(node, Plane.DATA),
+                        addressOn(node, Plane.MANAGEMENT),
+                        groups.get(node.name())))
+                .toList();
     }
 
     private static String addressOn(KnownNode node, Plane plane) {

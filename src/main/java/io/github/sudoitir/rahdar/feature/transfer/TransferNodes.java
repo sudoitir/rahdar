@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.transfer;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerRelay;
+import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.broker.TransferAcceptance;
 import io.github.sudoitir.rahdar.platform.broker.TransferStaging;
@@ -23,6 +24,7 @@ class TransferNodes {
 
     private final ClusterDirectory directory;
     private final SystemExtensions extensions;
+    private final BrokerSystems systems;
 
     /** A node of this cluster by Rahdar's id; 404 when it is not one. */
     ClusterNode node(UUID clusterId, UUID nodeId) {
@@ -30,6 +32,11 @@ class TransferNodes {
                 .node(nodeId)
                 .filter(n -> n.getClusterId().equals(clusterId))
                 .orElseThrow(() -> new NotFoundException("node", nodeId));
+    }
+
+    /** Whether Rahdar can act on the node: through its management URL, or through the cluster connection for Kafka. */
+    boolean manageable(ClusterNode node) {
+        return systems.canManage(node.getClusterId(), node.getManagementUrl());
     }
 
     static boolean live(ClusterNode node) {
