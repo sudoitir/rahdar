@@ -331,15 +331,15 @@ function browsePosition(
     if (partition == null) {
       return {
         inline: null,
-        note: 'The group stands on each partition separately. Focus one partition to see its offset.',
+        note: 'The consumer group has read each partition to its own offset. Focus one partition to see how far.',
       };
     }
     if (log?.subscriptionPosition == null) {
-      return { inline: null, note: "The group's position on this partition is unavailable." };
+      return { inline: null, note: 'How far the consumer group has read this partition is unavailable.' };
     }
     return {
       inline: null,
-      note: `The group stands at offset ${log.subscriptionPosition.toLocaleString()} on partition ${log.partition ?? partition}: records from there on it has not read yet.`,
+      note: `The consumer group has read partition ${log.partition ?? partition} up to offset ${log.subscriptionPosition.toLocaleString()}: the records from there on are still unread.`,
     };
   }
   // Until the first page answers nothing is known, so nothing is claimed; the box keeps the width of the settled text.

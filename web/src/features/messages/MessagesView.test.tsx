@@ -402,7 +402,7 @@ describe('MessagesView', () => {
     expect(rows).toHaveLength(4);
     expect(within(rows[1]).getByText('order A-1')).toBeInTheDocument();
     expect(within(rows[2]).getByText('order A-2')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('truncated')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('(cut short)')).toBeInTheDocument();
     expect(within(rows[3]).getByText('order A-3')).toBeInTheDocument();
     expect(screen.queryByText('This subscription has no messages')).not.toBeInTheDocument();
 

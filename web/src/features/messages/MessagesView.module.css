@@ -69,3 +69,8 @@ div.released {
   align-self: flex-start;
   margin-block-start: 1rem;
 }
+
+/* Nothing scanned yet: no slot, so an empty box does not wrap under the filter and open a gap above the next line. */
+.scanSlot:empty {
+  display: none;
+}
