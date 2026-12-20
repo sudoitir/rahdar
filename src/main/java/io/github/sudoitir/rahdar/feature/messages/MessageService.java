@@ -102,6 +102,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -1588,10 +1589,15 @@ public class MessageService {
         if (action == MessageAction.MOVE
                 && req.targetQueue() != null
                 && !req.targetQueue().isBlank()) {
-            // Messages go into the target queue, so it is read and sent to through the address it is bound to.
+            // Messages go into the target queue, so it is read and sent to through the address it is bound to. A
+            // queue with no address (ActiveMQ Classic's) is sent to directly, as a send to it is.
             needs.add(new Requirement(ResourceRef.subscription(req.targetQueue()), Permissions.SUBSCRIPTION_READ));
+            String targetAddress = addressOf(clusterId, req.targetQueue());
             needs.add(new Requirement(
-                    ResourceRef.destination(addressOf(clusterId, req.targetQueue())), MessagePermissions.MESSAGE_SEND));
+                    targetAddress == null
+                            ? ResourceRef.subscription(req.targetQueue())
+                            : ResourceRef.destination(targetAddress),
+                    MessagePermissions.MESSAGE_SEND));
         }
         clusterAccess.requireAll(clusterId, needs);
     }
@@ -1600,12 +1606,12 @@ public class MessageService {
      * The address the queue is bound to, found on the scrape or the live nodes. A queue no node has is refused
      * as one the caller may not read is, never guessed from its name.
      */
-    private String addressOf(UUID clusterId, String queueName) {
+    private @Nullable String addressOf(UUID clusterId, String queueName) {
         clusterAccess.requireVisible(clusterId);
-        return queueLocator.locate(clusterId, queueName).stream()
+        QueueLocation location = queueLocator.locate(clusterId, queueName).stream()
                 .findFirst()
-                .map(QueueLocation::address)
                 .orElseThrow(() -> clusterAccess.unreadableAmongSeveral(clusterId));
+        return location.address();
     }
 
     /**

@@ -970,6 +970,21 @@ class MessageServiceTest {
     }
 
     @Test
+    void movingToAQueueWithNoAddressNeedsMessageSendOnTheQueueItself() {
+        // An ActiveMQ Classic queue has no address: it is sent to directly.
+        when(locator.locate(CLUSTER, "classic.target"))
+                .thenReturn(List.of(new QueueLocation(NODE_A, "classic.target", null, null, 1L)));
+
+        service.execute(CLUSTER, "orders", null, MessageAction.MOVE, filter("f", "classic.target"), true, false);
+
+        assertThat(required())
+                .containsExactly(
+                        new Requirement(ResourceRef.subscription("orders"), MessagePermissions.MESSAGE_MOVE),
+                        new Requirement(ResourceRef.subscription("classic.target"), Permissions.SUBSCRIPTION_READ),
+                        new Requirement(ResourceRef.subscription("classic.target"), MessagePermissions.MESSAGE_SEND));
+    }
+
+    @Test
     void aMoveToAQueueNoNodeKnowsIsRefusedAsOneThatMayNotBeReadIsAndNothingIsGuessedFromItsName() {
         NotFoundException unknown = new NotFoundException("A queue or address named in the request does not exist.");
         when(access.unreadableAmongSeveral(CLUSTER)).thenReturn(unknown);
