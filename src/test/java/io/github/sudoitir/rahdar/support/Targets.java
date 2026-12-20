@@ -54,7 +54,7 @@ public final class Targets {
         when(connection.system()).thenReturn(system("artemis"));
         when(resources.kinds())
                 .thenReturn(List.of(
-                        kind("artemis.queue", ResourceClass.SUBSCRIPTION),
+                        kind("artemis.queue", ResourceClass.SUBSCRIPTION, Set.of(Verb.UPDATE, Verb.PAUSE, Verb.RESUME)),
                         kind("artemis.address", ResourceClass.DESTINATION),
                         kind("artemis.connection", ResourceClass.CONNECTION),
                         kind("artemis.session", ResourceClass.CHANNEL),
