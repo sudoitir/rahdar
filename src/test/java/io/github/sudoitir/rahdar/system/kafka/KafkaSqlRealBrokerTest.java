@@ -191,7 +191,7 @@ class KafkaSqlRealBrokerTest extends PostgresIntegrationTest {
                 .pollInterval(Duration.ofMillis(300))
                 .ignoreExceptions()
                 .until(
-                        () -> query("SELECT * FROM \"" + topic + "\" WHERE body LIKE 'paid%' AND props.partition = 1"),
+                        () -> query("SELECT * FROM \"" + topic + "\" WHERE body LIKE 'paid%' AND partition = 1"),
                         found -> !found.isEmpty());
 
         // Partition 1 holds records 1, 3 and 5 at offsets 0, 1 and 2; record 5 is "late".
