@@ -158,6 +158,6 @@
 /* The "at least" of a floor: a quiet qualifier at body size, so the number keeps the figure's line. */
 .floor {
   font-size: var(--mantine-font-size-sm);
-  font-weight: 400;
+  font-weight: var(--as-font-weight-regular);
   color: var(--as-text-dimmed);
 }

@@ -87,7 +87,7 @@
 /* The sentence's link is a block one target tall (WCAG 2.5.8), so rows packed at the row height stay apart. */
 .words > a {
   display: block;
-  line-height: 1.5rem;
+  min-block-size: 1.5rem;
 }
 
 .actor {
