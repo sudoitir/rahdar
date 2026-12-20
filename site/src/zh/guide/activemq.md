@@ -22,7 +22,7 @@ description: "管理 ActiveMQ Classic broker 或共享存储的一对 broker：�
 
 目的地与持久订阅、浏览、发送、移动、复制和删除消息、死信、跨队列的批量操作以及消息转移，每项都有预览和审计记录。Classic 从队列头部浏览，最多到 `maxBrowsePageSize`：队列更长时，页面会说明这是一个窗口，指出该设置，总数仍然精确。
 
-Classic 做不到的功能不会显示，**Supported features** 会列出它们及原因：手动让消息过期、重置计数器、队列设置、tap、路由、request-reply、SQL Console、broker 配置和配置审查。
+Classic 做不到的功能不会显示，**Supported features** 会列出它们及原因：手动让消息过期、重置计数器、队列设置、tap、路由、request-reply、Message search、broker 配置和配置审查。
 
 ## Message search 和 capture {#message-search-and-capture}
 

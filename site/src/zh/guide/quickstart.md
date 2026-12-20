@@ -116,5 +116,5 @@ ADMIN_PASSWORD=… NEW_ADMIN_PASSWORD=… just demo   # a second pair, plus real
 
 - [配置](/zh/guide/configuration)：Rahdar 读取的全部变量，以及反向代理 需要什么
 - [Broker 配置](/zh/guide/broker-configuration)：声明 Artemis 集群应当运行的配置，并补上首次启动时报告的能力缺口
-- [SQL Console](/zh/guide/message-search)：跨队列查询
+- [Message search](/zh/guide/message-search)：跨队列查询
 - [MCP 服务器](/zh/guide/mcp)：为助手提供同样的能力

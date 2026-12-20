@@ -117,5 +117,5 @@ ADMIN_PASSWORD=… NEW_ADMIN_PASSWORD=… just demo   # a second pair, plus real
 - [Configuration](/fa/guide/configuration): همه متغیرهایی که می‌خواند و آنچه یک reverse proxy لازم دارد
 - [Broker configuration](/fa/guide/broker-configuration): تعریف آنچه یک کلاستر Artemis باید اجرا کند،
   و بستن کمبودهای قابلیتی که اولین اجرا گزارش می‌کند
-- [SQL Console](/fa/guide/message-search): پرسیدن سؤالی که چند صف را پوشش می‌دهد
+- [Message search](/fa/guide/message-search): پرسیدن سؤالی که چند صف را پوشش می‌دهد
 - [MCP server](/fa/guide/mcp): همین قابلیت‌ها برای یک دستیار

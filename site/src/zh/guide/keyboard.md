@@ -1,6 +1,6 @@
 ---
 title: "键盘快捷键"
-description: "Rahdar 的全部键盘快捷键：用 ⌘ K 搜索，用 g 加字母切换视图，在表格、SQL 控制台、Topology 和 Flow 中不用鼠标操作，单键快捷键也可以关闭。"
+description: "Rahdar 的全部键盘快捷键：用 ⌘ K 搜索，用 g 加字母切换视图，在表格、Message search、Topology 和 Flow 中不用鼠标操作，单键快捷键也可以关闭。"
 ---
 
 # 键盘快捷键 {#keyboard-shortcuts}
