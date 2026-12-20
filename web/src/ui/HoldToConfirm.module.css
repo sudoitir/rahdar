@@ -37,6 +37,12 @@
   color: var(--as-text);
 }
 
+/* An armed hold is the step the dialog leads to: tinted in the accent, so it reads as the primary action and not as one
+   more outlined button beside Cancel. The fill that grows under the finger is the full accent. */
+.root[data-tone='default']:not(:disabled) {
+  background: color-mix(in srgb, var(--as-accent-fill) 14%, transparent);
+}
+
 .root:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: var(--as-focus-offset);

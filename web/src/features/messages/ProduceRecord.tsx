@@ -533,35 +533,40 @@ export function ProduceRecord({
             {/* One row, in the order the steps go: Cancel, Preview, then the hold that writes. What the hold waits
                 for is said under it, as the hold's own hint. */}
             <div className={classes.footer}>
-              <Group justify="flex-end" align="flex-start" gap="sm" wrap="nowrap">
-                <Button variant="default" onClick={onClose} disabled={busy}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="default"
-                  loading={previewing.isPending}
-                  disabled={!topicId}
-                  aria-describedby={topicId ? undefined : hintId}
-                >
-                  Preview
-                </Button>
-                <HoldToConfirm
-                  tone="default"
-                  label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
-                  loading={produce.isPending}
-                  disabled={!preview}
-                  disabledHint={
-                    topicId
-                      ? 'Preview the record first. What is previewed is what is written.'
-                      : 'Reading the topic. Preview is available once it is known.'
-                  }
-                  onConfirm={confirm}
-                />
+              <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap">
+                {/* What the next step waits for, on the form's own edge rather than in small print under the hold. */}
+                <Text size="sm" c="dimmed" id={hintId} className={classes.step}>
+                  {topicId
+                    ? preview
+                      ? 'This is what will be written. Hold to produce it.'
+                      : 'Preview the record first. What is previewed is what is written.'
+                    : 'Reading the topic. Preview is available once it is known.'}
+                </Text>
+                <Group gap="sm" wrap="nowrap" align="flex-start">
+                  <Button variant="default" onClick={onClose} disabled={busy}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    // Preview is the primary step until there is a preview; then the hold that writes it is.
+                    variant={preview ? 'default' : 'filled'}
+                    loading={previewing.isPending}
+                    disabled={!topicId}
+                    aria-describedby={topicId ? undefined : hintId}
+                  >
+                    Preview
+                  </Button>
+                  <HoldToConfirm
+                    tone="default"
+                    label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
+                    loading={produce.isPending}
+                    disabled={!preview}
+                    disabledHint=""
+                    describedBy={preview ? undefined : hintId}
+                    onConfirm={confirm}
+                  />
+                </Group>
               </Group>
-              <span id={hintId} hidden>
-                Reading the topic. Preview is available once it is known.
-              </span>
             </div>
           </Stack>
         </form>
