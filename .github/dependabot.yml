@@ -79,6 +79,10 @@ updates:
       # Node moves LTS to LTS on purpose (CI, the poms and this image together); odd majors never ship.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # The Maven build image's tag carries the JDK (3.9-eclipse-temurin-25): Java moves by an ADR, with the poms, CI and
+      # the runtime image together, never by a tag bump here. Digest updates of the same tag still come.
+      - dependency-name: "maven"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: "/"
