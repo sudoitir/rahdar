@@ -1,12 +1,14 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.UpdateResourceRequest;
 import io.github.sudoitir.rahdar.feature.resources.QueueCalls.NodeQueues;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -20,6 +22,7 @@ import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.DivertRoute;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
@@ -142,6 +145,32 @@ public class QueueLifecycleService {
                 node -> QueueCalls.createQueue(node, req));
     }
 
+    /**
+     * Refuses a verb none of the cluster's subscription kinds offers, so a dry run says what the real run would
+     * (ActiveMQ Classic has no pause, resume, update or counter reset). A cluster whose kinds are not known is left
+     * to the broker.
+     */
+    private void requireVerb(UUID clusterId, String verb) {
+        var subscriptions = kinds.kindsOf(clusterId).stream()
+                .filter(k -> ResourceClass.SUBSCRIPTION.name().equals(k.resourceClass()))
+                .toList();
+        if (!subscriptions.isEmpty()
+                && subscriptions.stream().noneMatch(k -> k.verbs().contains(verb))) {
+            throw new ConflictException(
+                    BrokerProblems.UNSUPPORTED_ON_KIND,
+                    "This cluster's subscriptions cannot be " + verbLabel(verb) + ".");
+        }
+    }
+
+    private static String verbLabel(String verb) {
+        return switch (verb) {
+            case "pause" -> "paused";
+            case "resume" -> "resumed";
+            case "update" -> "updated";
+            default -> "reset";
+        };
+    }
+
     private boolean classic(UUID clusterId) {
         return CLASSIC.equals(kinds.systemId(clusterId));
     }
@@ -150,6 +179,7 @@ public class QueueLifecycleService {
             UUID clusterId, String queueName, UpdateResourceRequest req, boolean dryRun) {
         access.requireResource(
                 clusterId, ResourceRef.subscription(queueName), LifecycleKind.UPDATE_RESOURCE.permission());
+        requireVerb(clusterId, "update");
         Attributes patch = QueueCalls.patch(req);
         if (patch.isEmpty()) {
             throw new IllegalArgumentException("An update must change at least one field.");
@@ -478,6 +508,7 @@ public class QueueLifecycleService {
     public Attempt<LifecycleOutcome> setPaused(UUID clusterId, String queueName, boolean paused, boolean dryRun) {
         LifecycleKind kind = paused ? LifecycleKind.PAUSE_SUBSCRIPTION : LifecycleKind.RESUME_SUBSCRIPTION;
         access.requireResource(clusterId, ResourceRef.subscription(queueName), kind.permission());
+        requireVerb(clusterId, paused ? "pause" : "resume");
         resolveQueue(clusterId, queueName);
         return run(
                 clusterId,
@@ -492,6 +523,7 @@ public class QueueLifecycleService {
     public Attempt<LifecycleOutcome> resetCounter(UUID clusterId, String queueName, boolean dryRun) {
         access.requireResource(
                 clusterId, ResourceRef.subscription(queueName), LifecycleKind.RESET_COUNTERS.permission());
+        requireVerb(clusterId, "reset-counters");
         // Resolved first, so a queue no node has is not found rather than reset nowhere.
         resolveQueue(clusterId, queueName);
         return run(clusterId, LifecycleKind.RESET_COUNTERS, queueName, Map.of(), dryRun, false, node -> {

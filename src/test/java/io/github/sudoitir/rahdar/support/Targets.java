@@ -29,6 +29,7 @@ import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.RouteClass;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
+import io.github.sudoitir.openbroker.model.Verb;
 import io.github.sudoitir.openbroker.operation.OperationResult;
 import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
@@ -182,11 +183,16 @@ public final class Targets {
     }
 
     private static Kind kind(String id, ResourceClass resourceClass) {
+        return kind(id, resourceClass, Set.of());
+    }
+
+    /** A kind that offers these verbs. */
+    public static Kind kind(String id, ResourceClass resourceClass, Set<Verb> verbs) {
         return new Kind(
                 KindId.of(id),
                 KindLabel.of(id, id + "s"),
                 resourceClass,
-                Set.of(),
+                verbs,
                 Optional.empty(),
                 new AttributeSchema(List.of()),
                 Set.of());
