@@ -13,8 +13,8 @@ import { formatAbsoluteRange, useSearchZone, type SearchZone } from './scopeLabe
 import { writeClause } from './scopeWrite.ts';
 import classes from './HistogramBand.module.css';
 
-const SERIES_COLORS = ['var(--as-chart-1)', 'var(--as-chart-2)', 'var(--as-chart-3)', 'var(--as-chart-4)'];
-const OTHER_COLOR = 'var(--as-chart-axis)';
+const SERIES_COLORS = ['var(--as-series-1)', 'var(--as-series-2)', 'var(--as-series-3)', 'var(--as-series-4)'];
+const OTHER_COLOR = 'var(--as-series-5)';
 
 interface Bucket {
   at: number;

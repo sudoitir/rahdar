@@ -97,7 +97,7 @@ export function ChartTab({
           data={top}
           dataKey="label"
           orientation="vertical"
-          series={[{ name: 'count', label: 'Count', color: 'var(--as-chart-1)' }]}
+          series={[{ name: 'count', label: 'Count', color: 'var(--as-series-single)' }]}
           withTooltip
           gridAxis="x"
           gridProps={{ stroke: 'var(--as-chart-grid)' }}

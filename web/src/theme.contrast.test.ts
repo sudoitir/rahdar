@@ -185,6 +185,11 @@ const NON_TEXT = [
   '--as-chart-seq-1',
   '--as-chart-seq-2',
   '--as-chart-seq-3',
+  '--as-series-1',
+  '--as-series-2',
+  '--as-series-3',
+  '--as-series-4',
+  '--as-series-5',
 ];
 const NON_TEXT_ON = [
   '--as-surface',

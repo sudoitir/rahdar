@@ -254,6 +254,15 @@
   --as-chart-seq-1: var(--mantine-color-orchid-6);
   --as-chart-seq-2: var(--mantine-color-orchid-4);
   --as-chart-seq-3: var(--mantine-color-orchid-2);
+
+  /* Message search charts: a single series is the accent at about 60 %, so a bar chart is not the heaviest thing on the
+     page; several series are distinct, desaturated hues that hold 3:1 against the surface in each scheme. */
+  --as-series-single: color-mix(in srgb, var(--as-accent) 60%, transparent);
+  --as-series-1: var(--mantine-color-lagoon-4);
+  --as-series-2: var(--mantine-color-orchid-4);
+  --as-series-3: var(--mantine-color-amber-4);
+  --as-series-4: var(--as-text-dimmed);
+  --as-series-5: var(--as-border-strong);
 }
 
 /* Light overrides. Dark is the base above; only the values that must change for
@@ -282,6 +291,9 @@
   --as-flow-minimap-mask: rgba(255, 255, 255, 0.6);
   --as-canvas-grid: var(--mantine-color-gray-3);
   --as-chart-2: var(--mantine-color-orchid-6);
+  --as-series-1: var(--mantine-color-lagoon-6);
+  --as-series-2: var(--mantine-color-orchid-5);
+  --as-series-3: var(--mantine-color-amber-6);
   /* Editor tokens are body text, so the AA 4.5:1 floor applies to all of them. The dark-scheme steps
      do not clear it on a light surface; these are the first steps down each ramp that do. */
   --as-code-keyword: var(--mantine-color-iris-7);
