@@ -266,6 +266,30 @@ describe('SubscriptionsView rows', () => {
     expect(nextSearch({ page: 5 })).toEqual({ page: undefined, q: 'ord' });
   });
 
+  it('points a cluster with one named destination kind at where those destinations are listed', async () => {
+    search = {};
+    server.use(
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          system: KAFKA_SYSTEM,
+          kinds: KAFKA_KINDS,
+          topology: { nodes: [] },
+          features: ledger({}, {}, 'kafka'),
+        }),
+      ),
+      http.get('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 200, hasNext: false }),
+      ),
+    );
+    renderWithProviders(<SubscriptionsView />);
+
+    const link = await screen.findByRole('link', { name: 'Destinations' });
+    expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/destinations'));
+    expect(link.parentElement).toHaveTextContent(/Topics are listed under Destinations\.$/);
+  });
+
   it('states why the subscriptions could not be listed instead of showing an empty grid', async () => {
     search = {};
     server.use(

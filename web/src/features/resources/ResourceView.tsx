@@ -1,7 +1,7 @@
 import { nameOf, refOf } from '../../kernel/api/resourceId.ts';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Button, TextInput } from '@mantine/core';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
 
 import {
@@ -33,6 +33,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { inSentence, verbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import linkClasses from '../../ui/InlineLink.module.css';
+import { destinationKindLabelOf, joinedPlurals } from './destinationKind.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
@@ -300,15 +302,9 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
   const cluster = useCluster(clusterId);
   const destinationKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'DESTINATION');
   // One destination kind uses that kind's label (Topics, New topic). Artemis and RabbitMQ keep the role words.
-  const systemId = cluster.data?.system?.id;
-  const kindLabel =
-    kind === 'destinations' &&
-    destinationKinds.length === 1 &&
-    systemId !== 'artemis' &&
-    systemId !== 'rabbitmq' &&
-    systemId
-      ? destinationKinds[0].label
-      : undefined;
+  const kindLabel = kind === 'destinations' ? destinationKindLabelOf(cluster.data) : undefined;
+  const subscriptionKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'SUBSCRIPTION');
+  const nodeCount = cluster.data?.topology.nodes.length ?? 0;
   const title = kindLabel?.plural ?? kind.charAt(0).toUpperCase() + kind.slice(1);
   const createName = kindLabel ? `New ${inSentence(kindLabel.singular)}` : 'New destination';
   const noun = kindLabel ? inSentence(kindLabel.singular) : config.noun;
@@ -350,7 +346,26 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
     <Page fill>
       <PageHeader
         title={title}
-        description={kindLabel ? `${kindLabel.plural} on this cluster, read live from the brokers.` : config.summary}
+        description={
+          kindLabel ? (
+            <>
+              {kindLabel.plural} on this cluster, read live from{' '}
+              {nodeCount > 1 ? `its ${nodeCount} brokers` : 'its broker'}.
+              {subscriptionKinds.length > 0 ? (
+                <>
+                  {' '}
+                  {joinedPlurals(subscriptionKinds.map((k) => k.label))} are listed under{' '}
+                  <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
+                    Subscriptions
+                  </Link>
+                  .
+                </>
+              ) : null}
+            </>
+          ) : (
+            config.summary
+          )
+        }
       />
       <Toolbar
         label={`${title} filters`}

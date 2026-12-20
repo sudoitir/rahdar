@@ -301,6 +301,32 @@ describe('ResourceView page structure', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'New destination' })).toBeDisabled());
     });
 
+    it('points a Classic cluster at where its queues are listed', async () => {
+      const kind = (id: string, resourceClass: string, singular: string, plural: string) => ({
+        id,
+        resourceClass,
+        partitioned: false,
+        label: { singular, plural },
+        verbs: ['create'],
+      });
+      serve({
+        system: { id: 'activemq', name: 'Apache ActiveMQ Classic' },
+        kinds: [
+          kind('activemq.topic', 'DESTINATION', 'Topic', 'Topics'),
+          kind('activemq.queue', 'SUBSCRIPTION', 'Queue', 'Queues'),
+          kind('activemq.durable', 'SUBSCRIPTION', 'Durable subscription', 'Durable subscriptions'),
+        ],
+        nodes: [{ endpoints: [] }, { endpoints: [] }],
+      });
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      const link = await screen.findByRole('link', { name: 'Subscriptions' });
+      expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/subscriptions'));
+      expect(link.parentElement).toHaveTextContent(
+        'Topics on this cluster, read live from its 2 brokers. Queues and Durable subscriptions are listed under Subscriptions.',
+      );
+    });
+
     it('names the destination kind in the reason when the caller may not create one', async () => {
       serve({ system: ARTEMIS_SYSTEM, kinds: ARTEMIS_KINDS, permissions: ['destination:read'] });
       const user = userEvent.setup();

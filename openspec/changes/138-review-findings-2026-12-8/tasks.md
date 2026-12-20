@@ -94,7 +94,7 @@ anything outside Rahdar.
   src/features/resources/CreateDestinationForm.test.tsx` (new: Artemis, Classic, validation, no permission, unavailable,
   refusal, keyboard: focus on Name, Escape closes, focus returns to the button) and
   `src/features/resources/CreateSubscriptionForm.test.tsx`.
-- [ ] 3.4 R10: Destinations and Subscriptions wording with links. Check: `npx vitest run
+- [x] 3.4 R10: Destinations and Subscriptions wording with links. Check: `npx vitest run
   src/features/resources/ResourceView.test.tsx`.
 - [ ] 3.5 R12 panels: `Overview.module.css` grid and stretch, `Panel` fill and header row. Check: `npx vitest run
   src/features/estate/Overview.test.tsx`, then the capture in 5.2.
