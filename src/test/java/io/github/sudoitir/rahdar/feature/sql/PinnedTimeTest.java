@@ -34,4 +34,57 @@ class PinnedTimeTest {
 
         assertThat(PinnedTime.at(ast, first, first.plusSeconds(90)).where()).isEqualTo(ast.where());
     }
+
+    private static final Instant FIRST = Instant.parse("2026-12-20T10:00:00Z");
+
+    @Test
+    void everyBranchOfAConditionIsShifted() {
+        QueryAst ast = parser.parse("SELECT * FROM q WHERE (timestamp > now() - interval '1 hour' AND priority = 4)"
+                + " OR NOT timestamp > now() - interval '2 hours'");
+
+        QueryAst again = PinnedTime.at(ast, FIRST, FIRST.plusSeconds(60));
+
+        var or = (Predicate.Or) again.where();
+        var and = (Predicate.And) or.parts().get(0);
+        var first = (Predicate.Compare) and.parts().get(0);
+        assertThat(((Literal.RelativeTime) first.value()).before()).isEqualTo(Duration.ofMinutes(61));
+        assertThat(and.parts().get(1))
+                .isEqualTo(((Predicate.And) ((Predicate.Or) ast.where()).parts().get(0))
+                        .parts()
+                        .get(1));
+        var not = (Predicate.Not) or.parts().get(1);
+        var inner = (Predicate.Compare) not.inner();
+        assertThat(((Literal.RelativeTime) inner.value()).before()).isEqualTo(Duration.ofMinutes(121));
+    }
+
+    @Test
+    void aBetweenShiftsBothEnds() {
+        QueryAst ast = parser.parse(
+                "SELECT * FROM q WHERE timestamp BETWEEN now() - interval '2 hours' AND now() - interval '1 hour'");
+
+        var between = (Predicate.Between)
+                PinnedTime.at(ast, FIRST, FIRST.plusSeconds(30)).where();
+
+        assertThat(((Literal.RelativeTime) between.low()).before())
+                .isEqualTo(Duration.ofHours(2).plusSeconds(30));
+        assertThat(((Literal.RelativeTime) between.high()).before())
+                .isEqualTo(Duration.ofHours(1).plusSeconds(30));
+    }
+
+    @Test
+    void anAbsoluteTimeDoesNotMove() {
+        QueryAst ast = parser.parse("SELECT * FROM q WHERE timestamp > 1766224800000");
+
+        assertThat(PinnedTime.at(ast, FIRST, FIRST.plusSeconds(90)).where()).isEqualTo(ast.where());
+    }
+
+    @Test
+    void aSearchWithNoConditionOrNoTimePassedIsReturnedAsItIs() {
+        QueryAst none = parser.parse("SELECT * FROM q");
+        QueryAst relative = parser.parse("SELECT * FROM q WHERE timestamp > now() - interval '1 hour'");
+
+        assertThat(PinnedTime.at(none, FIRST, FIRST.plusSeconds(90))).isSameAs(none);
+        assertThat(PinnedTime.at(relative, FIRST, FIRST)).isSameAs(relative);
+        assertThat(PinnedTime.at(relative, FIRST, FIRST.minusSeconds(5))).isSameAs(relative);
+    }
 }
