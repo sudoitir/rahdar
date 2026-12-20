@@ -257,7 +257,7 @@ public class BrokerQueryExecutor {
                     recordBound(new Bound(Bound.Kind.TIMEOUT, budget.timeout().toSeconds()));
                     return;
                 } catch (ExecutionException e) {
-                    log.debug("SQL console fan-out task failed", e.getCause());
+                    log.debug("Message search fan-out task failed", e.getCause());
                 }
             }
         }
@@ -359,7 +359,7 @@ public class BrokerQueryExecutor {
             } catch (BrokerConnectionException e) {
                 return read.outcome(NodeOutcome.Status.FAILED, e.getMessage());
             } catch (RuntimeException e) {
-                log.debug("SQL console read of {} failed", target.subscription(), e);
+                log.debug("Message search read of {} failed", target.subscription(), e);
                 return read.outcome(
                         NodeOutcome.Status.FAILED,
                         e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -481,7 +481,7 @@ public class BrokerQueryExecutor {
             } catch (BrokerConnectionException e) {
                 return new Fetched(null, read.outcome(NodeOutcome.Status.FAILED, e.getMessage()));
             } catch (RuntimeException e) {
-                log.debug("SQL console browse of {} failed", read.target.subscription(), e);
+                log.debug("Message search browse of {} failed", read.target.subscription(), e);
                 return new Fetched(
                         null,
                         read.outcome(

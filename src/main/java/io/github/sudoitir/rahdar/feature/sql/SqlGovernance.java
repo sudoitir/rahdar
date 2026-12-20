@@ -17,7 +17,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * The content policy applied to the SQL console (sql-console spec): governed result rows, residual
+ * The content policy applied to Message search (sql-console spec): governed result rows, residual
  * predicates evaluated over masked content, and a refusal for predicates on masked fields.
  */
 @Component

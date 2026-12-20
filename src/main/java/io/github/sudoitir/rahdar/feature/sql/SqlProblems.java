@@ -10,7 +10,7 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
-/** The problem types of the SQL console and the message index (ADR-0260). */
+/** The problem types of Message search and the message index (ADR-0260). */
 public final class SqlProblems {
 
     public static final ProblemType SQL_SYNTAX = ProblemType.define(

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Bounds for endpoints whose cost grows with the data they cover (ADR-0196): exports, previews, history
- * and graph reads, and the SQL console. Each request holds a permit for as long as it runs, runs against
+ * and graph reads, and Message search. Each request holds a permit for as long as it runs, runs against
  * a time bound and a row cap, and says which of the two it reached.
  *
  * <p>Permits are rows of the UNLOGGED {@code heavy_permit} table, so the limits hold whichever replica

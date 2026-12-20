@@ -2,7 +2,7 @@
  * SQL over queues, the message index and message capture.
  */
 @ApplicationModule(
-        displayName = "SQL console",
+        displayName = "Message search",
         allowedDependencies = {
             "feature.messages",
             "feature.resources",

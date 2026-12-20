@@ -39,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * The SQL console's reach into a system that keeps its messages in logs and has no selectors: Kafka topics, read
+ * Message search's reach into a system that keeps its messages in logs and has no selectors: Kafka topics, read
  * by partition and offset, and RabbitMQ streams. The cluster is read as one, so a target has no node of its own;
  * it is answered by the cluster's first node. The broker cannot evaluate a predicate there, so the executor
  * evaluates all of it in Rahdar over what it reads, within the scan cap.

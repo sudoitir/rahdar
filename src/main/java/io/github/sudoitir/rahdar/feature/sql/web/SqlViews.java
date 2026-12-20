@@ -12,7 +12,7 @@ import java.util.UUID;
 import org.springframework.http.ProblemDetail;
 
 /**
- * The SQL Console's wire shapes (ADR-0058). Provenance and incompleteness are
+ * Message search's wire shapes (ADR-0058). Provenance and incompleteness are
  * carried in the data rather than reconstructed by the client: a row says which
  * backend produced it, a result says which nodes did not answer and which bound it
  * hit, and a plan says what a query will cost before it runs.

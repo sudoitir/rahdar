@@ -303,7 +303,7 @@ export function detectPayload(input: PayloadInput): DetectedPayload {
 }
 
 /**
- * The SQL console's path for a field of a JSON body, `body->>'a.b.0'`, or null when a key cannot be written
+ * Message search's path for a field of a JSON body, `body->>'a.b.0'`, or null when a key cannot be written
  * in that form: the console splits the path on dots and does not unescape quotes.
  */
 export function sqlBodyPath(segments: ReadonlyArray<string | number>): string | null {

@@ -60,7 +60,7 @@ function diagnosticsSummary(diagnostics: CodeDiagnostic[]): string {
 /**
  * A document editor for YAML or JSON: CodeMirror with line numbers, folding, a
  * lint gutter, bracket matching and search, coloured from `theme.css` like the
- * SQL console. It validates nothing itself. The caller passes the server's
+ * Message search. It validates nothing itself. The caller passes the server's
  * diagnostics, which are marked at their line and column and summarised in a
  * live region, so a screen reader hears that the document has problems without
  * hunting for the marks.

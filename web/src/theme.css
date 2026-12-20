@@ -151,7 +151,7 @@
   --as-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --as-ease: var(--as-ease-out);
 
-  /* SQL Console editor (CodeMirror). Four token roles, no more — the dialect has
+  /* Message search editor (CodeMirror). Four token roles, no more — the dialect has
      keywords, strings, numbers and identifiers, and an identifier reads as body
      text on purpose so the eye lands on what the operator typed, not on syntax. */
   --as-code-bg: var(--as-surface-sunken);

@@ -48,7 +48,7 @@ import net.sf.jsqlparser.statement.select.TableFunction;
 import org.springframework.stereotype.Component;
 
 /**
- * Parses the SQL Console dialect and validates it (ADR-0058 D1/D2).
+ * Parses Message search dialect and validates it (ADR-0058 D1/D2).
  *
  * <p>The validation is a <strong>tree walk that rejects by default</strong>. Every
  * node type not handled below is refused, so a construct nobody thought about is a

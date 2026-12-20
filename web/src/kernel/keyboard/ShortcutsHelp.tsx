@@ -140,7 +140,11 @@ export function ShortcutsHelp() {
           ],
           what: 'Stop, keeping the rows',
         },
+        { keys: [['Ctrl', 'Space']], what: 'Complete a name' },
+        { keys: [['Escape']], what: 'Close completion, then the inspector, then fold the editor' },
+        { keys: [['F8']], what: 'Go to the next problem' },
       ]}
+      note="⌘ or Ctrl + . stops a search from the editor or the page; Escape never stops one."
     />
   );
   return (
@@ -278,45 +282,6 @@ export function ShortcutsHelp() {
                   { keys: [['Ctrl', 'C']], what: "Copy the cell's full value" },
                 ]}
                 note="Space selects only where a list has checkboxes."
-              />
-
-              <Shortcuts
-                title="In the SQL console"
-                rows={[
-                  {
-                    keys: [
-                      ['⌘', 'Enter'],
-                      ['Ctrl', 'Enter'],
-                    ],
-                    what: 'Run the query',
-                  },
-                  {
-                    keys: [
-                      ['⌘', '.'],
-                      ['Ctrl', '.'],
-                    ],
-                    what: 'Cancel the running query',
-                  },
-                  { keys: [['Ctrl', 'Space']], what: 'Complete a name' },
-                  {
-                    keys: [['Escape']],
-                    what: 'Close completion or leave the editor',
-                  },
-                  { keys: [['F8']], what: 'Go to the next problem' },
-                  {
-                    keys: [
-                      ['⌘', 'Shift', 'M'],
-                      ['Ctrl', 'Shift', 'M'],
-                    ],
-                    what: 'Maximise or restore the results',
-                  },
-                  {
-                    keys: [['↑'], ['↓']],
-                    what: 'Resize the editor',
-                  },
-                  { keys: [['Home'], ['End']], what: 'Smallest or largest editor' },
-                ]}
-                note="⌘ or Ctrl + . cancels from the editor or the page; Escape never cancels. Resize keys work on the separator, Shift for bigger steps."
               />
 
               <Shortcuts

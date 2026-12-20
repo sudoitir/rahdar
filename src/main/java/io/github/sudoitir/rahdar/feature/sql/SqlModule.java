@@ -12,7 +12,7 @@ public final class SqlModule {
 
     public static final FeatureDescriptor DESCRIPTOR = FeatureDescriptor.builder()
             .id("sql")
-            .title("SQL console")
+            .title("Message search")
             .kind(FeatureDescriptor.Kind.FEATURE)
             .require("messages")
             .require("resources")
