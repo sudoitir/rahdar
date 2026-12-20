@@ -753,6 +753,8 @@ class MessageServiceTest {
     @Test
     void byIdOperationsCallTheirOwnBrokerOperation() {
         when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins("a");
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1", "2"));
         when(messages.byIds(eq(CLUSTER), eq(NODE_B), eq("orders"), eq(List.of("1", "2")), any()))
                 .thenReturn(done(2));
         when(expiry.byIds(CLUSTER, NODE_B, "orders", List.of("1", "2"))).thenReturn(new BulkResult(2, List.of(), null));
@@ -1024,6 +1026,55 @@ class MessageServiceTest {
                 CLUSTER, "orders", null, MessageAction.RETRY, MessageRequestFixtures.of(null, null, null), true, false);
 
         verify(messages, never()).countBy(any(), any(), any(), any());
+    }
+
+    @Test
+    void aRetryByIdsOfAMessageWithNoOriginalAddressIsSkippedWithAReasonAndNeverCounted() {
+        when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins("a");
+        when(messages.ids(CLUSTER, NODE_B, "orders", fromOrigin("a"))).thenReturn(Set.of("1"));
+        when(messages.byIds(CLUSTER, NODE_B, "orders", List.of("1"), new Retry()))
+                .thenReturn(done(1));
+
+        Attempt<Outcome> result = service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(List.of(1L, 2L), null, null),
+                false,
+                false);
+
+        assertThat(result)
+                .isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Partial(
+                        1,
+                        List.of("2"),
+                        "this message does not say where it came from, so it cannot be retried; move it instead",
+                        NODE_B)));
+        verify(messages, never()).byIds(CLUSTER, NODE_B, "orders", List.of("1", "2"), new Retry());
+    }
+
+    @Test
+    void aRetryByIdsOfOnlyMessagesWithNoOriginalAddressCallsNoRetryAtTheBroker() {
+        when(access.holds(CLUSTER, MessagePermissions.MESSAGE_SEND)).thenReturn(true);
+        origins();
+
+        Attempt<Outcome> result = service.execute(
+                CLUSTER,
+                "orders",
+                null,
+                MessageAction.RETRY,
+                MessageRequestFixtures.of(List.of(7L), null, null),
+                false,
+                false);
+
+        assertThat(result)
+                .isEqualTo(new Attempt.Ok<Outcome>(new Outcome.Partial(
+                        0,
+                        List.of("7"),
+                        "this message does not say where it came from, so it cannot be retried; move it instead",
+                        NODE_B)));
+        verify(messages, never()).byIds(any(), any(), any(), any(), any());
     }
 
     @Test
