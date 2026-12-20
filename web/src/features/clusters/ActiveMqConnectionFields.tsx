@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActionIcon, Button, Collapse, Fieldset, PasswordInput, Select, Text, TextInput } from '@mantine/core';
+import { Button, Collapse, Fieldset, PasswordInput, Select, Text, TextInput } from '@mantine/core';
 import type { UseFormReturnType } from '@mantine/form';
 import { IconChevronRight, IconX } from '@tabler/icons-react';
 
@@ -67,19 +67,12 @@ export function ActiveMqConnectionFields({
       {f.nodes.map((row, i) => (
         <Fieldset key={row.key} legend={`Node ${i + 1}`}>
           <div className={classes.form}>
-            <FieldRow>
-              <TextInput
-                label={`Node ${i + 1} name`}
-                description="A label for the node, such as broker-a."
-                autoComplete="off"
-                {...form.getInputProps(`nodes.${i}.name`)}
-              />
-              {f.nodes.length > 1 ? (
-                <ActionIcon variant="subtle" aria-label={`Remove node ${i + 1}`} onClick={() => remove(i)}>
-                  <IconX size={ICON.md} aria-hidden />
-                </ActionIcon>
-              ) : null}
-            </FieldRow>
+            <TextInput
+              label={`Node ${i + 1} name`}
+              description="A label for the node, such as broker-a."
+              autoComplete="off"
+              {...form.getInputProps(`nodes.${i}.name`)}
+            />
             <TextInput
               label={`Node ${i + 1} OpenWire URL`}
               description="tcp:// or ssl://, the address clients connect to."
@@ -107,6 +100,19 @@ export function ActiveMqConnectionFields({
                 ]}
                 {...form.getInputProps(`nodes.${i}.sharesStoreWith`)}
               />
+            ) : null}
+            {/* Under the node's fields, where "Add a node" is under the list: beside the name it moved that field's
+                description under its box, unlike every other field of the form. */}
+            {f.nodes.length > 1 ? (
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                className={classes.start}
+                leftSection={<IconX size={ICON.sm} aria-hidden />}
+                onClick={() => remove(i)}
+              >
+                Remove node {i + 1}
+              </Button>
             ) : null}
           </div>
         </Fieldset>
