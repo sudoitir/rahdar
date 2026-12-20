@@ -50912,7 +50912,7 @@
           },
           "reason" : {
             "type" : [ "string", "null" ],
-            "description" : "PERMISSION, BUDGET, BUSY or REVOKED, when the state says why."
+            "description" : "PERMISSION, UNREADABLE, UNMATCHED, NO_COLUMN, BUDGET, BUSY or REVOKED, when the state says why."
           },
           "source" : {
             "type" : [ "string", "null" ],

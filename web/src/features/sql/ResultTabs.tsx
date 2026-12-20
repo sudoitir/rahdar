@@ -17,7 +17,7 @@ export function problemCount(clusters: readonly SearchClusterEvent[]): number {
     (c) =>
       c.state === 'FAILED' ||
       c.state === 'PARTIAL' ||
-      (c.state === 'NOT_SEARCHED' && c.reason !== 'UNMATCHED') ||
+      (c.state === 'NOT_SEARCHED' && c.reason !== 'UNMATCHED' && c.reason !== 'NO_COLUMN') ||
       (c.state === 'COMPLETE' && c.notices.some((n) => n.code === 'BROWSE_WINDOW')),
   ).length;
 }

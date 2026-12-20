@@ -22,6 +22,7 @@ const REASON_WORD = {
   PERMISSION: 'no permission',
   UNREADABLE: 'needs capture',
   UNMATCHED: 'nothing matched FROM',
+  NO_COLUMN: 'cannot match',
   BUDGET: 'budget',
   BUSY: 'busy',
   REVOKED: 'revoked',
@@ -46,6 +47,7 @@ export function stateWords(c: SearchClusterEvent): string {
       return 'Not supported';
     case 'NOT_SEARCHED':
       if (c.reason === 'UNMATCHED') return 'Not matched';
+      if (c.reason === 'NO_COLUMN') return 'Cannot match';
       if (c.cause?.code === 'UNREACHABLE') return 'Unreachable';
       return c.reason ? `Not searched: ${REASON_WORD[c.reason]}` : 'Not searched';
   }

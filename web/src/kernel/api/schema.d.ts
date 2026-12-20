@@ -9461,7 +9461,7 @@ export interface components {
             clusterId?: string;
             /** @description QUEUED, RUNNING, COMPLETE, PARTIAL, FAILED, NOT_SEARCHED or NOT_SUPPORTED. */
             state?: string;
-            /** @description PERMISSION, BUDGET, BUSY or REVOKED, when the state says why. */
+            /** @description PERMISSION, UNREADABLE, UNMATCHED, NO_COLUMN, BUDGET, BUSY or REVOKED, when the state says why. */
             reason?: string | null;
             /** @description BROKER, INDEX or MIXED. */
             source?: string | null;

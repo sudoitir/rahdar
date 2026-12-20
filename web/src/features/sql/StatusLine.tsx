@@ -67,7 +67,8 @@ export function noneSearched(clusters: readonly SearchClusterEvent[]): boolean {
 
 /** Clusters left out of a search that otherwise finished: no permission, needs capture, busy, over budget. Not a FROM that named nothing. */
 function leftOut(clusters: readonly SearchClusterEvent[]): number {
-  return clusters.filter((c) => c.state === 'NOT_SEARCHED' && c.reason !== 'UNMATCHED').length;
+  return clusters.filter((c) => c.state === 'NOT_SEARCHED' && c.reason !== 'UNMATCHED' && c.reason !== 'NO_COLUMN')
+    .length;
 }
 
 function windowLimited(clusters: readonly SearchClusterEvent[]): boolean {
@@ -88,6 +89,9 @@ function say(
   captured: boolean,
 ): Say {
   if ((status === 'complete' || status === 'partial') && noneSearched(clusters)) {
+    if (clusters.every((c) => c.reason === 'NO_COLUMN')) {
+      return { word: 'Cannot match', tone: 'neutral', note: 'The query needs a column no cluster in scope has.' };
+    }
     const matchless = clusters.every((c) => c.reason === 'UNMATCHED');
     return matchless
       ? { word: 'Not matched', tone: 'neutral', note: 'FROM names nothing on the clusters in scope.' }

@@ -34,6 +34,8 @@ export function fixOf(c: SearchClusterEvent, name: string): string | null {
       return `Ask for message:read on ${name}`;
     case 'UNREADABLE':
       return 'Use a stream, or turn on capture';
+    case 'NO_COLUMN':
+      return 'Drop the condition on key, partition or offset to search this cluster';
     case 'UNMATCHED':
       return 'Check the name in FROM; each system reads wildcards its own way (see Examples)';
     case 'BUDGET':
@@ -49,7 +51,7 @@ export function fixOf(c: SearchClusterEvent, name: string): string | null {
 
 function toneOf(c: SearchClusterEvent): 'neutral' | 'warning' | 'danger' {
   if (c.state === 'FAILED' || c.cause?.code === 'UNREACHABLE') return 'danger';
-  if (c.state === 'NOT_SEARCHED' && c.reason === 'UNMATCHED') return 'neutral';
+  if (c.state === 'NOT_SEARCHED' && (c.reason === 'UNMATCHED' || c.reason === 'NO_COLUMN')) return 'neutral';
   if (c.state === 'PARTIAL' || c.state === 'NOT_SEARCHED') return 'warning';
   if (c.notices.some((n) => n.code === 'BROWSE_WINDOW')) return 'warning';
   return 'neutral';

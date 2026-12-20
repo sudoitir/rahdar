@@ -19,6 +19,12 @@ describe('noticeLine', () => {
     },
   );
 
+  it('shows why a cluster was not read for a column it lacks', () => {
+    const message = "This cluster's messages have no key; the query needs one.";
+    expect(noticeLine({ code: 'LOG_COLUMN_ABSENT', message })).toBe(message);
+    expect(noticeLine({ code: 'LOG_COLUMN_ABSENT', message: '' })).toMatch(/cannot match/);
+  });
+
   it('names an unknown code and never prints the object', () => {
     const line = noticeLine({ code: 'FROM_THE_FUTURE', message: 'raw words' });
     expect(line).toBe('A notice this version does not describe: FROM_THE_FUTURE.');
