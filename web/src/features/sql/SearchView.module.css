@@ -61,7 +61,8 @@
   flex: 1 1 0;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
-  min-block-size: 0;
+  /* At 200% zoom the query zone fills the window: the results keep a usable height and the page scrolls to them. */
+  min-block-size: 22rem;
 }
 
 /* The inspector takes room from the grid, never from the page. */
