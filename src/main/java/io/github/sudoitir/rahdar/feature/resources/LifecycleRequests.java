@@ -30,7 +30,10 @@ public final class LifecycleRequests {
             @NotBlank @Schema(description = "The subscription's name.")
             String name,
 
-            @NotBlank @Schema(description = "The id of the destination this subscription binds to.")
+            @Schema(
+                    description =
+                            "The id of the destination this subscription binds to. A system whose"
+                                    + " subscriptions have no parent destination, such as an ActiveMQ Classic queue, takes none.")
             String destination,
 
             @Schema(
@@ -43,8 +46,17 @@ public final class LifecycleRequests {
             attributes = attributes == null ? Map.of() : attributes;
         }
 
+        /** Whether the request names the destination the subscription binds to. */
+        public boolean hasDestination() {
+            return destination != null && !destination.isBlank();
+        }
+
         /** The destination's name, which the permission checks and the broker calls are keyed by. */
         public String destinationName() {
+            if (!hasDestination()) {
+                throw new IllegalArgumentException(
+                        "destination is needed: the id of the destination this subscription binds to.");
+            }
             return ResourceIds.nameOf(destination);
         }
 
@@ -147,6 +159,10 @@ public final class LifecycleRequests {
 
         public CreateDestinationRequest {
             attributes = attributes == null ? Map.of() : attributes;
+        }
+
+        public boolean durable() {
+            return RequestValues.flag(attributes, "durable", true);
         }
 
         public String routingTypes() {

@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Check;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Estimate;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodeAction;
+import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodePreflight;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
@@ -73,6 +74,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class QueueLifecycleService {
 
+    private static final String CLASSIC = "activemq";
     private static final String ADDRESS = "address";
     private static final String DURABLE = "durable";
     private static final String QUEUES_TOPIC = "subscriptions";
@@ -114,15 +116,34 @@ public class QueueLifecycleService {
         // The queue is created as a name the caller's patterns cover, on an address they may also create:
         // a queue bound to someone else's address would receive what is sent to it.
         access.requireCreate(clusterId, ResourceRef.subscription(req.name()), ResourcePermissions.SUBSCRIPTION_CREATE);
-        access.requireCreate(
-                clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
+        // A queue of ActiveMQ Classic has no destination above it, so there is none to check or to bind to.
+        if (!classic(clusterId)) {
+            req.routingType();
+        }
+        if (req.hasDestination() || !classic(clusterId)) {
+            access.requireCreate(
+                    clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
+        }
         if (kinds.readAsOne(clusterId)) {
             return createWhole(clusterId, req, dryRun);
         }
-        return run(clusterId, LifecycleKind.CREATE_SUBSCRIPTION, req.name(), params(req), dryRun, false, node -> {
-            // A queue that exists as asked is ALREADY; one that exists differently is refused, naming how.
-            return QueueCalls.createQueue(node, req);
-        });
+        return run(
+                clusterId,
+                LifecycleKind.CREATE_SUBSCRIPTION,
+                req.name(),
+                params(req),
+                dryRun,
+                false,
+                node -> {
+                    QueueCalls.previewCreateQueue(node, req);
+                    return Check.OK;
+                },
+                // A queue that exists as asked is ALREADY; one that exists differently is refused, naming how.
+                node -> QueueCalls.createQueue(node, req));
+    }
+
+    private boolean classic(UUID clusterId) {
+        return CLASSIC.equals(kinds.systemId(clusterId));
     }
 
     public Attempt<LifecycleOutcome> updateQueue(
@@ -489,9 +510,13 @@ public class QueueLifecycleService {
                 clusterId,
                 LifecycleKind.CREATE_DESTINATION,
                 req.name(),
-                Map.of("routingTypes", req.routingTypes()),
+                classic(clusterId) ? Map.of("durable", req.durable()) : Map.of("routingTypes", req.routingTypes()),
                 dryRun,
                 false,
+                node -> {
+                    QueueCalls.previewCreateAddress(node, req);
+                    return Check.OK;
+                },
                 node -> QueueCalls.createAddress(node, req));
     }
 
@@ -603,6 +628,20 @@ public class QueueLifecycleService {
             boolean dryRun,
             boolean override,
             NodeAction action) {
+        return run(clusterId, kind, targetName, params, dryRun, override, null, action);
+    }
+
+    // The preflight is the driver's own check of the request, so a dry run refuses what the real run would.
+    @SuppressWarnings("java:S107")
+    private Attempt<LifecycleOutcome> run(
+            UUID clusterId,
+            LifecycleKind kind,
+            String targetName,
+            Map<String, ?> params,
+            boolean dryRun,
+            boolean override,
+            NodePreflight preflight,
+            NodeAction action) {
         List<ResourceRef> resources = List.of(kind.resource(targetName));
         return new Attempt.Ok<>(commands.run(Command.builder()
                 .clusterId(clusterId)
@@ -615,6 +654,7 @@ public class QueueLifecycleService {
                 .params(params)
                 .dryRun(dryRun)
                 .override(override)
+                .preflight(preflight)
                 .action(action)
                 .signal(() -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, resources))
                 .build()));
@@ -668,8 +708,12 @@ public class QueueLifecycleService {
 
     private static Map<String, Object> params(CreateSubscriptionRequest req) {
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put(ADDRESS, req.destinationName());
-        params.put("routingType", req.routingType());
+        if (req.hasDestination()) {
+            params.put(ADDRESS, req.destinationName());
+        }
+        if (req.attributes().containsKey("routingType")) {
+            params.put("routingType", req.routingType());
+        }
         params.put(DURABLE, req.durable());
         if (req.filter() != null && !req.filter().isBlank()) {
             params.put("filter", req.filter());

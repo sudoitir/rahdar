@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class QueueCalls {
 
+    private static final String CLASSIC = "activemq";
     private static final String ROUTING_TYPE = "artemis.routing_type";
     private static final String ROUTING_TYPES = "artemis.routing_types";
     private static final String AUTO_CREATE_ADDRESS = "artemis.auto_create_address";
@@ -50,8 +51,37 @@ final class QueueCalls {
 
     // ---- queues ----------------------------------------------------------
 
+    /** Whether the connection runs ActiveMQ Classic, whose creates take only what its driver accepts. */
+    static boolean classic(ClusterConnection c) {
+        return CLASSIC.equals(c.system().id());
+    }
+
     static NodeStatus createQueue(BrokerTarget node, CreateSubscriptionRequest req) {
         ClusterConnection c = node.connection();
+        return status(node.execute(queue(c, req.name()), createQueueOperation(c, req)));
+    }
+
+    /**
+     * Asks the driver whether it would create the queue, so a dry run refuses what the real run would refuse. Only
+     * ActiveMQ Classic's driver is asked: its creates are validated before anything is sent.
+     */
+    static void previewCreateQueue(BrokerTarget node, CreateSubscriptionRequest req) {
+        ClusterConnection c = node.connection();
+        if (classic(c)) {
+            node.preview(queue(c, req.name()), createQueueOperation(c, req));
+        }
+    }
+
+    private static Operation.Create createQueueOperation(ClusterConnection c, CreateSubscriptionRequest req) {
+        if (classic(c)) {
+            // A Classic queue has no parent destination, routing type or other setting a management call can
+            // set: its driver takes the durability, and a selector only on a durable subscription.
+            Attributes.Builder attributes = Attributes.builder().put(StandardAttributes.DURABLE, req.durable());
+            if (req.filter() != null && !req.filter().isBlank()) {
+                attributes.put(StandardAttributes.FILTER, req.filter());
+            }
+            return new Operation.Create(attributes.build());
+        }
         Attributes.Builder attributes = Attributes.builder()
                 .put(
                         StandardAttributes.DESTINATION,
@@ -69,7 +99,7 @@ final class QueueCalls {
         putRaw(attributes, EXCLUSIVE, req.exclusive());
         putRaw(attributes, NON_DESTRUCTIVE, req.nonDestructive());
         putRaw(attributes, RING_SIZE, req.ringSize());
-        return status(node.execute(queue(c, req.name()), new Operation.Create(attributes.build())));
+        return new Operation.Create(attributes.build());
     }
 
     /** The attributes an update changes, empty when the request names none. A filter of "" clears it. */
@@ -144,10 +174,28 @@ final class QueueCalls {
     // ---- addresses -------------------------------------------------------
 
     static NodeStatus createAddress(BrokerTarget node, CreateDestinationRequest req) {
+        ClusterConnection c = node.connection();
+        return status(node.execute(address(c, req.name()), createAddressOperation(c, req)));
+    }
+
+    /** As {@link #previewCreateQueue} for a destination. */
+    static void previewCreateAddress(BrokerTarget node, CreateDestinationRequest req) {
+        ClusterConnection c = node.connection();
+        if (classic(c)) {
+            node.preview(address(c, req.name()), createAddressOperation(c, req));
+        }
+    }
+
+    private static Operation.Create createAddressOperation(ClusterConnection c, CreateDestinationRequest req) {
+        if (classic(c)) {
+            return new Operation.Create(Attributes.builder()
+                    .put(StandardAttributes.DURABLE, req.durable())
+                    .build());
+        }
         Attributes attributes = Attributes.builder()
                 .putRaw(ROUTING_TYPES, req.routingTypes().toUpperCase(Locale.ROOT))
                 .build();
-        return status(node.execute(address(node.connection(), req.name()), new Operation.Create(attributes)));
+        return new Operation.Create(attributes);
     }
 
     static NodeStatus deleteAddress(BrokerTarget node, String name) {
