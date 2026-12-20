@@ -17,6 +17,7 @@ import {
   RABBIT_ALARM,
   KAFKA_100,
   RABBIT_SPLIT,
+  CLASSIC_NETWORK,
   graph,
   kafkaCluster,
 } from '../../test/topologyGraphs.ts';
@@ -462,6 +463,17 @@ describe('TopologyView', () => {
     expect(within(strip).getByText('Network splits')).toBeInTheDocument();
     expect(screen.getByText('rabbit@r1 and rabbit@r3: partitioned from each other, broken')).toBeInTheDocument();
     expect(screen.getAllByText('Partitioned from rabbit@r3').length).toBeGreaterThan(0);
+  });
+
+  it('draws a Classic network of brokers with each broker on its own and the connector in words', async () => {
+    serve(CLASSIC_NETWORK);
+    renderWithProviders(<TopologyView />);
+
+    expect(await screen.findByRole('button', { name: /^broker-a\s/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^broker-b\s/ })).toBeInTheDocument();
+    expect(screen.getByText('broker-a and broker-b: Network connector a-to-b, duplex')).toBeInTheDocument();
+    const strip = screen.getByRole('region', { name: /figures$/ });
+    expect(within(strip).getByText('Network links')).toBeInTheDocument();
   });
 
   it('reads a graph with nothing to attend to as a calm, complete one', async () => {

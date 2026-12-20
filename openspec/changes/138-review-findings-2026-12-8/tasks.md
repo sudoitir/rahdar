@@ -87,7 +87,7 @@ anything outside Rahdar.
 - [x] 3.1 R4: the message-store `Select`, `sharesStoreWith`, `storeGroupsOf`, `topologyWords`, validation and
   `activeMqFieldsOf` (design.md). Check: `cd web && npx vitest run src/features/clusters/ActiveMqConnectionSettings.test.tsx`
   and `src/features/clusters/registration/RegisterClusterForm.test.tsx`.
-- [ ] 3.2 R4: `network` edges render with their words; topology fixture. Check:
+- [x] 3.2 R4: `network` edges render with their words; topology fixture. Check:
   `npx vitest run src/features/clusters/Topology.test.tsx` (or the topology test that reads `test/topologyGraphs.ts`).
 - [x] 3.3 R2, R11: `CreateDestinationForm`, the two slot entries, `offerCreate` hidden on `UNAVAILABLE`, `createGateOf` by
   noun; `CreateSubscriptionForm` sends `autoCreateAddress`. Check: `npx vitest run
