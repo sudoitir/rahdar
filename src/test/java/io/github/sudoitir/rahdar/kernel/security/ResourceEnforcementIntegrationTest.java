@@ -569,11 +569,18 @@ class ResourceEnforcementIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aSearchOfAnotherTeamsQueuesIsNotRunAndOneOfTheirOwnIs() throws Exception {
         String sameQueryAsPlatform = "{\"query\":\"SELECT * FROM \\\"billing.in\\\"\"}";
-        // The control: whoever holds the permission on the cluster is told which queue the search would read.
-        assertThat(body(postJson("/api/v1/sql/plan", sameQueryAsPlatform, platformOperator))
-                        .at("/clusters/0/targets/0/subscription")
-                        .asString())
-                .isEqualTo("billing.in");
+        // The control: whoever holds the permission on the cluster is told which queue the search would read. The
+        // operator reads every cluster of the database, which holds those other tests leave behind, so this test's
+        // cluster is found by its id, not by its place in the list.
+        JsonNode control = body(postJson("/api/v1/sql/plan", sameQueryAsPlatform, platformOperator));
+        JsonNode ofThisCluster = null;
+        for (JsonNode planned : control.at("/clusters")) {
+            if (cluster.toString().equals(planned.at("/cluster/id").asString())) {
+                ofThisCluster = planned;
+            }
+        }
+        assertThat(ofThisCluster).as("the plan of this test's cluster").isNotNull();
+        assertThat(ofThisCluster.at("/targets/0/subscription").asString()).isEqualTo("billing.in");
 
         // A team member sees the cluster through their team, as everywhere else, but may read only their own team's
         // queues: another team's queue and every queue leave the cluster not searched, with nothing planned and no
