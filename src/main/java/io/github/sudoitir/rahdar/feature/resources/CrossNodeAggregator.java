@@ -2,7 +2,6 @@ package io.github.sudoitir.rahdar.feature.resources;
 
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
-import io.github.sudoitir.rahdar.feature.messages.DeadLetterQueues;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKinds;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
@@ -14,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterLookup;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
@@ -51,20 +52,21 @@ public class CrossNodeAggregator {
     private final PermissionResolver permissions;
     private final TeamIndex teams;
     private final ClusterKinds clusterKinds;
-    private final DeadLetterQueues deadLetterQueues;
+    private final ObjectProvider<DeadLetterLookup> deadLetterLookup;
 
     public PagedView<SubscriptionView> subscriptions(UUID clusterId, ResourceQuery query) {
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         List<SubscriptionView> rows = accessibleQueues(clusterId, readable).stream()
                 .filter(v -> query.matches(v.name()) || query.matches(v.destinationName()))
                 .toList();
-        DeadLetterQueues.Lookup deadLetters = deadLetterQueues.of(clusterId);
+        DeadLetterLookup deadLetterQueues = deadLetterLookup.getIfAvailable();
+        DeadLetterLookup.Lookup deadLetters = deadLetterQueues == null ? null : deadLetterQueues.of(clusterId);
         return query.paginate(rows, comparatorFor(query.sortField()))
                 .map(v -> v.withAccess(
                         readable.allowedActions(v.name()),
                         teams.ownerTeamOf(clusterId, ResourceRef.subscription(v.name()))
                                 .orElse(null),
-                        deadLetters.deadLetter(v.name(), v.destinationName())));
+                        deadLetters == null ? null : deadLetters.deadLetter(v.name(), v.destinationName())));
     }
 
     /**

@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.triage;
 
-import io.github.sudoitir.rahdar.feature.messages.DeadLetterQueues;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.QueueCounters;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands;
@@ -55,8 +54,4 @@ class TriageModuleTest extends ModuleIntegrationTest {
     /** Queue lifecycle, in a direct dependency, resets counters through the system module, which is not started. */
     @MockitoBean
     QueueCounters queueCounters;
-
-    /** The cross-node view, in a direct dependency, marks dead-letter queues through the messages module, which is not started. */
-    @MockitoBean
-    DeadLetterQueues deadLetterQueues;
 }

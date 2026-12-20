@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.messages;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.platform.broker.DeadLetterLookup;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import java.util.HashSet;
 import java.util.Set;
@@ -16,24 +17,12 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-public class DeadLetterQueues {
-
-    /** What one cluster's dead-letter destinations were when asked; reads the stores once for many queues. */
-    public record Lookup(boolean known, Set<String> names) {
-
-        /** True or false when the destinations are known, null when they are not. A queue counts by its name or address. */
-        public Boolean deadLetter(String queueName, String address) {
-            if (!known) {
-                return null;
-            }
-            return names.contains(queueName) || (address != null && names.contains(address));
-        }
-    }
+public class DeadLetterQueues implements DeadLetterLookup {
 
     private final DeadLetterCache deadLetters;
     private final DeadLetterMappings mappings;
 
-    /** The cluster's dead-letter destinations, once, for answering about many queues. */
+    @Override
     public Lookup of(UUID clusterId) {
         DeadLetterCache.Entry cached = deadLetters.of(clusterId);
         if (!cached.applicable() || !cached.read()) {
