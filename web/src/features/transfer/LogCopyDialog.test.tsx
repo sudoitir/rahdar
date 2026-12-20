@@ -368,10 +368,16 @@ describe('LogCopyDialog preview and confirmation', () => {
     expect(within(d).getByText(/else, once you acknowledge it, the one the topic's name gives/)).toBeInTheDocument();
     await user.click(within(d).getByRole('button', { name: 'Preview' }));
 
+    // One topic, two bases: the basis is in each term, and the guessed one is marked in words.
+    expect(await within(d).findByText("To payments · from the topic's name")).toBeInTheDocument();
+    expect(within(d).getByText('To payments · from origin header')).toBeInTheDocument();
+    expect(within(d).getByText('Guessed from the name')).toBeInTheDocument();
+    expect(within(d).getByText('Sent only once you acknowledge the warning below')).toBeInTheDocument();
     expect(
-      await within(d).findByText("From the topic's name; acknowledge the warning below to send them"),
+      within(d).getByText(
+        'Re-drive 130 records (4.1 KB) from orders back to the topics they came from, on primary. orders is unchanged; nothing is removed.',
+      ),
     ).toBeInTheDocument();
-    expect(within(d).getByText("From the record's origin header")).toBeInTheDocument();
     const hold = within(d).getByRole('button', { name: 'Re-drive 130 records' });
     expect(hold).toBeDisabled();
     expect(within(d).getByText(/Acknowledge the warning above to run this/)).toBeInTheDocument();
@@ -403,9 +409,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     const d = await screen.findByRole('dialog', { name: /Re-drive records from orders/ });
     await user.click(within(d).getByRole('button', { name: 'Preview' }));
 
-    expect(
-      await within(d).findByText(/on the cluster to the topics they came from on the cluster/),
-    ).toBeInTheDocument();
+    expect(await within(d).findByText(/back to the topics they came from, on the cluster\./)).toBeInTheDocument();
     expect(within(d).queryByText(/another cluster/)).not.toBeInTheDocument();
   });
 
@@ -514,7 +518,7 @@ describe('the entry points', () => {
     await user.click(await screen.findByRole('button', { name: 'Re-drive orders.dlt' }));
 
     expect(await screen.findByRole('dialog', { name: 'Re-drive records from orders.dlt' })).toBeInTheDocument();
-    expect(screen.getByText('From the records not yet re-driven of orders.dlt.')).toBeInTheDocument();
+    expect(screen.getByText('Only records not yet re-driven.')).toBeInTheDocument();
   });
 
   it('copies the whole dead-letter topic from its row, and closes the dialog without starting anything', async () => {
