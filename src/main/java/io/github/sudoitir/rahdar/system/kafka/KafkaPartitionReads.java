@@ -13,6 +13,8 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionRow;
@@ -56,6 +58,22 @@ public class KafkaPartitionReads {
             KafkaKinds.TIERED_OFFSET_REASON,
             KafkaKinds.REASSIGNMENT);
 
+    /**
+     * What a placement row shows without asking the brokers for their log directories, which needs Describe on the
+     * Cluster resource: the placement and the offsets, but no sizes, lag or future replicas.
+     */
+    static final Set<String> WITHOUT_LOG_DIRS = Set.of(
+            KafkaKinds.LEADER,
+            KafkaKinds.REPLICAS,
+            KafkaKinds.IN_SYNC_REPLICAS,
+            KafkaKinds.ELIGIBLE_LEADER_REPLICAS,
+            KafkaKinds.LOG_START_OFFSET,
+            KafkaKinds.LOG_END_OFFSET);
+
+    /** Said in a row whose log directories the account may not read. */
+    static final String LOG_DIRS_REFUSED =
+            "refused: the account needs the Describe operation on the Cluster resource to read log directories";
+
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
 
@@ -69,8 +87,23 @@ public class KafkaPartitionReads {
         if (cursor != null && !cursor.isBlank()) {
             query = query.continueFrom(cursor);
         }
-        ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
-        List<PartitionRow> rows = page.items().stream().map(KafkaPlacement::row).toList();
+        ResourceQuery without = withoutLogDirs(query);
+        boolean refused = false;
+        ResourcePage page;
+        try {
+            page = KafkaGroups.read(gateway.cluster(clusterId), query);
+        } catch (BrokerConnectionException e) {
+            if (e.kind() != Kind.NOT_AUTHORIZED) {
+                throw e;
+            }
+            refused = true;
+            page = KafkaGroups.read(gateway.cluster(clusterId), without);
+        }
+        boolean unanswered = refused;
+        List<PartitionRow> rows = page.items().stream()
+                .map(KafkaPlacement::row)
+                .map(row -> unanswered ? row.withLogDirsUnavailable(LOG_DIRS_REFUSED) : row)
+                .toList();
         return new PartitionPage(rows, page.continueToken().orElse(null));
     }
 
@@ -84,7 +117,19 @@ public class KafkaPartitionReads {
         } else {
             access.requireCluster(clusterId, Permissions.DESTINATION_READ);
         }
-        List<Resource> interesting = readAll(clusterId, topic).stream()
+        boolean refused = false;
+        List<Resource> all;
+        try {
+            all = readAll(clusterId, topic, PROJECTION);
+        } catch (BrokerConnectionException e) {
+            if (e.kind() != Kind.NOT_AUTHORIZED) {
+                throw e;
+            }
+            refused = true;
+            all = readAll(clusterId, topic, WITHOUT_LOG_DIRS);
+        }
+        boolean unanswered = refused;
+        List<Resource> interesting = all.stream()
                 .filter(KafkaPlacement::needsAttention)
                 .sorted(Comparator.comparing(KafkaPlacement::topic).thenComparingInt(KafkaPlacement::partition))
                 .toList();
@@ -93,8 +138,10 @@ public class KafkaPartitionReads {
         if (from > interesting.size()) {
             return new PartitionPage(List.of(), null);
         }
-        List<PartitionRow> rows =
-                interesting.subList(from, to).stream().map(KafkaPlacement::row).toList();
+        List<PartitionRow> rows = interesting.subList(from, to).stream()
+                .map(KafkaPlacement::row)
+                .map(row -> unanswered ? row.withLogDirsUnavailable(LOG_DIRS_REFUSED) : row)
+                .toList();
         return new PartitionPage(rows, to < interesting.size() ? Integer.toString(to) : null);
     }
 
@@ -126,8 +173,12 @@ public class KafkaPartitionReads {
                 .orElseThrow(() -> new NotFoundException("partition", topic + "-" + partition));
     }
 
-    private List<Resource> readAll(UUID clusterId, String topic) {
-        return allPartitions(gateway.cluster(clusterId), topic, PROJECTION);
+    private List<Resource> readAll(UUID clusterId, String topic, Set<String> projection) {
+        return allPartitions(gateway.cluster(clusterId), topic, projection);
+    }
+
+    private static ResourceQuery withoutLogDirs(ResourceQuery query) {
+        return query.project(WITHOUT_LOG_DIRS);
     }
 
     /** Every partition page, in the cluster's order. A blank topic is the whole cluster. */

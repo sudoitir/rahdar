@@ -10,6 +10,8 @@ import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
@@ -41,6 +43,9 @@ public class KafkaAcls {
      * What a cluster that lost its authorizer after the ledger last read it says. The ledger hides ACLs on a cluster
      * with none (capability {@code kafka.authorizer}), so this is only the answer to a call that raced it.
      */
+    static final String ACL_REFUSED =
+            "Kafka refused the read: the account needs the Describe operation on the Cluster resource to list ACLs.";
+
     static final String NO_AUTHORIZER =
             "The cluster has no authorizer configured, so it enforces no ACLs and none can be added.";
 
@@ -85,6 +90,9 @@ public class KafkaAcls {
         } catch (RuntimeException e) {
             if (noAuthorizer(e)) {
                 throw new ConflictException(KafkaProblems.ACLS_UNAVAILABLE, NO_AUTHORIZER);
+            }
+            if (e instanceof BrokerConnectionException refused && refused.kind() == Kind.NOT_AUTHORIZED) {
+                throw new KafkaProblemException(KafkaProblems.KAFKA_ACL_REFUSED, ACL_REFUSED, refused);
             }
             throw e;
         }

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
@@ -16,6 +17,12 @@ public final class KafkaProblems {
             "Conflict",
             "The cluster has no authorizer configured, so access control lists cannot be read or changed. Configure an authorizer on the brokers to use them.",
             CONFLICT);
+
+    public static final ProblemType KAFKA_ACL_REFUSED = ProblemType.define(
+            "kafka-acl-refused",
+            "Kafka refused this account",
+            "The account signed in, but no Kafka ACL lets it read access control lists: that needs the Describe operation on the Cluster resource. Grant it that ACL, or use an account that has it.",
+            FORBIDDEN);
 
     public static final ProblemType TRANSACTION_NOT_HANGING = ProblemType.define(
             "transaction-not-hanging",

@@ -547,6 +547,12 @@
     "statuses" : [ 400 ],
     "title" : "Invalid value"
   }, {
+    "description" : "The account signed in, but no Kafka ACL lets it read access control lists: that needs the Describe operation on the Cluster resource. Grant it that ACL, or use an account that has it.",
+    "module" : "system.kafka",
+    "slug" : "kafka-acl-refused",
+    "statuses" : [ 403 ],
+    "title" : "Kafka refused this account"
+  }, {
     "description" : "The Kafka state a preview was built from has moved on (offsets, assignments or topic configuration), so nothing was changed. Preview again and confirm the new numbers.",
     "module" : "system.kafka",
     "slug" : "kafka-stale",

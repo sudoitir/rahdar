@@ -60,7 +60,29 @@ public final class KafkaReplicationViews {
             String tieredOffsetReason,
 
             @Schema(nullable = true, description = "Brokers that did not answer describeLogDirs. Absent when all did.")
-            String logDirsUnavailable) {}
+            String logDirsUnavailable) {
+
+        /** The same row, saying why the sizes and lag are missing. */
+        public PartitionRow withLogDirsUnavailable(String reason) {
+            return new PartitionRow(
+                    topic,
+                    partition,
+                    leader,
+                    replicas,
+                    inSyncReplicas,
+                    offlineReplicas,
+                    logStartOffset,
+                    logEndOffset,
+                    null,
+                    replicasOnBroker,
+                    preferredLeader,
+                    eligibleLeaderReplicas,
+                    localLogStartOffset,
+                    tieredOffset,
+                    tieredOffsetReason,
+                    reason);
+        }
+    }
 
     public record PartitionPage(
             @Schema(requiredMode = REQUIRED) List<PartitionRow> items,
