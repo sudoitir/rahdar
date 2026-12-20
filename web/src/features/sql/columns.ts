@@ -166,6 +166,8 @@ export function searchColumns({
       accessor: summaryOf,
       cell: (r) => createElement(SummaryCell, { row: r, text: summaryOf(r) }),
       kind: 'code',
+      // Room for a readable start of the body and its "truncated" mark: a narrower grid drops a low column first.
+      min: 28,
       priority: 'high',
     },
     ...(only ? systemColumns(only) : []),
