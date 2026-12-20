@@ -465,13 +465,15 @@ describe('TopologyView', () => {
     expect(screen.getAllByText('Partitioned from rabbit@r3').length).toBeGreaterThan(0);
   });
 
-  it('draws a Classic network of brokers with each broker on its own and the connector in words', async () => {
+  it('draws a Classic network of brokers as two brokers with the connector drawn between them in words', async () => {
     serve(CLASSIC_NETWORK);
     renderWithProviders(<TopologyView />);
 
     expect(await screen.findByRole('button', { name: /^broker-a\s/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^broker-b\s/ })).toBeInTheDocument();
-    expect(screen.getByText('broker-a and broker-b: Network connector a-to-b, duplex')).toBeInTheDocument();
+    const link = within(screen.getByRole('list', { name: 'Network links' }));
+    expect(link.getByText('Network connector a-to-b, duplex')).toBeInTheDocument();
+    expect(screen.queryByText('pair')).not.toBeInTheDocument();
     const strip = screen.getByRole('region', { name: /figures$/ });
     expect(within(strip).getByText('Network links')).toBeInTheDocument();
   });

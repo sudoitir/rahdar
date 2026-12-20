@@ -306,6 +306,44 @@ export function pairLinkWords(
 /** A link is listed in words when it is in trouble, or when there are few enough in step to list. */
 export const IN_STEP_LISTED_UP_TO = 12;
 
+/**
+ * The network links that join a group to the one beside it, drawn between their two boxes with their words. A chain is a
+ * run of groups joined one to the next; a link between groups that are not neighbours stays in words under its group.
+ */
+export interface Bridges {
+  /** The groups in their order, each run of joined groups as one entry. */
+  chains: GroupView[][];
+  /** The links drawn between two neighbours, by the group they leave from. */
+  between: Map<string, GraphEdge[]>;
+  /** Every drawn link's id. */
+  ids: Set<string>;
+}
+
+export function bridgesOf(graph: TopologyGraph, groups: GroupView[]): Bridges {
+  const placing = new Map<string, string>();
+  for (const v of groups) for (const n of v.nodes) placing.set(n.id, v.group.id);
+  const between = new Map<string, GraphEdge[]>();
+  const ids = new Set<string>();
+  for (let i = 0; i + 1 < groups.length; i += 1) {
+    const here = groups[i].group.id;
+    const next = groups[i + 1].group.id;
+    const joining = graph.edges.filter((e) => {
+      const ends = [placing.get(e.from), placing.get(e.to)];
+      return e.kind === 'network' && ends.includes(here) && ends.includes(next) && here !== next;
+    });
+    if (joining.length > 0) {
+      between.set(here, joining);
+      for (const e of joining) ids.add(e.id);
+    }
+  }
+  const chains: GroupView[][] = [];
+  for (const [i, view] of groups.entries()) {
+    if (i > 0 && between.has(groups[i - 1].group.id)) chains[chains.length - 1].push(view);
+    else chains.push([view]);
+  }
+  return { chains, between, ids };
+}
+
 export const linkInTrouble = (edge: Pick<GraphEdge, 'tone' | 'broken'>) => edge.broken || edge.tone !== 'ok';
 
 export interface GroupLinks {
@@ -324,7 +362,12 @@ export interface GroupLinks {
  * nodes is shown inside the pair. Every other link in trouble is listed under its group; the ones in step are listed too
  * while there are 12 or fewer in all, and counted beyond that.
  */
-export function linksByGroup(graph: TopologyGraph, views: GroupView[]): Map<string, GroupLinks> {
+export function linksByGroup(
+  graph: TopologyGraph,
+  views: GroupView[],
+  /** Links drawn between two groups already (`bridgesOf`): they are not stated again under a group. */
+  skip: ReadonlySet<string> = new Set(),
+): Map<string, GroupLinks> {
   const placing = new Map<string, string>();
   for (const v of views) for (const n of v.nodes) placing.set(n.id, v.group.id);
   const out = new Map<string, GroupLinks>(
@@ -333,6 +376,7 @@ export function linksByGroup(graph: TopologyGraph, views: GroupView[]): Map<stri
   const kinds = new Map(views.map((v) => [v.group.id, v.group.kind]));
   const rest: GraphEdge[] = [];
   for (const edge of graph.edges) {
+    if (skip.has(edge.id)) continue;
     const from = placing.get(edge.from);
     const to = placing.get(edge.to);
     if (from === undefined || to === undefined) continue;

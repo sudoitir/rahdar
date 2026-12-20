@@ -109,6 +109,57 @@
   grid-template-columns: repeat(auto-fill, minmax(var(--rack-w), 1fr));
 }
 
+/* Neighbouring groups joined by a network link: their boxes in a row with the link drawn between them, in words above a
+   line. The row takes the whole width, so the grid's other columns do not shift. */
+.chain {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+}
+
+.chain > .group {
+  flex: 0 0 var(--column-w);
+  max-inline-size: 100%;
+}
+
+.bridge {
+  flex: 1 1 8rem;
+  min-inline-size: 8rem;
+  max-inline-size: 16rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.bridgeLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.bridgeLine {
+  align-self: stretch;
+  border-block-start: calc(2 * var(--as-border-w)) solid var(--as-border);
+}
+
+.bridge[data-tone='warn'] .bridgeLine {
+  border-color: var(--as-warning);
+}
+
+.bridge[data-tone='danger'] .bridgeLine {
+  border-color: var(--as-danger);
+}
+
 .group[data-kind='cluster'],
 .group[data-kind='external'] {
   grid-column: 1 / -1;
