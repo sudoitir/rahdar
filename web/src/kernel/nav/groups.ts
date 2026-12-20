@@ -5,8 +5,8 @@
  */
 export const NAV_GROUPS = [
   { id: 'observe', label: 'Observe' },
-  { id: 'messaging', label: 'Messaging' },
   { id: 'resources', label: 'Resources' },
+  { id: 'messaging', label: 'Messaging' },
   { id: 'configuration', label: 'Configuration' },
   { id: 'activity', label: 'Activity' },
 ] as const;
