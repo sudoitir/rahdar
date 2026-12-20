@@ -134,6 +134,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 field == null ? "" : ", at field " + field);
         ProblemDetail problem = Problems.of(
                 CoreProblems.BAD_REQUEST_TYPE,
+                HttpStatus.BAD_REQUEST,
                 field == null
                         ? "The request body could not be read as JSON of the expected shape."
                         : "The request body could not be read: field '" + field
