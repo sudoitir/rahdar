@@ -449,7 +449,7 @@ export function LogCopyDialog({
   const start = () => {
     if (!data) return;
     execute.mutate(
-      { runId: data.id, body: { planHash: data.planHash, acknowledged: [...acked] } },
+      { runId: data.id, body: { planHash: data.planHash, override: false, acknowledged: [...acked] } },
       {
         onSuccess: (run) => {
           close();
