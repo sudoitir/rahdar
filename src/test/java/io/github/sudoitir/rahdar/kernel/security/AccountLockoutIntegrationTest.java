@@ -31,6 +31,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -60,6 +62,9 @@ class AccountLockoutIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    PlatformTransactionManager transactions;
 
     private final AtomicInteger sources = new AtomicInteger();
     private MockMvc mvc;
@@ -225,6 +230,30 @@ class AccountLockoutIntegrationTest extends PostgresIntegrationTest {
         assertThat(row("lock-race").getFailedLoginCount()).isEqualTo(10);
         assertThat(row("lock-race").getLockedUntil()).isAfter(Instant.now());
         assertThat(audited("ACCOUNT_LOCK", "lock-race")).isEqualTo(1);
+    }
+
+    /**
+     * Transactions that start in the same microsecond see the same {@code now()}, so the time of the lock does not
+     * tell which failure set it. One transaction runs every failure here, which gives them all the same time.
+     */
+    @Test
+    void onlyTheFailureThatSetsTheLockReportsItWhenEveryFailureHasTheSameTime() {
+        UUID id = newUser("lock-same-time");
+        List<Boolean> reported = new ArrayList<>();
+
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            for (int i = 0; i < AccountLockout.LOCK_AFTER_FAILURES + 2; i++) {
+                reported.add(jdbc.sql(AccountLockout.RECORD_FAILURE)
+                        .param("max", AccountLockout.LOCK_AFTER_FAILURES)
+                        .param("seconds", (int) AccountLockout.LOCK_FOR.toSeconds())
+                        .param("id", id)
+                        .query(Boolean.class)
+                        .single());
+            }
+        });
+
+        assertThat(reported).filteredOn(locked -> locked).hasSize(1);
+        assertThat(reported.indexOf(true)).isEqualTo(AccountLockout.LOCK_AFTER_FAILURES - 1);
     }
 
     @Test
