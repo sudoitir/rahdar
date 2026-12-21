@@ -52,6 +52,19 @@ A list endpoint answers with an envelope, never a bare array:
 `hasNext` to find out whether another page follows. Filters (`q`, `sort` and the endpoint's own) sit beside
 `page` and `size`.
 
+## Operations {#operations}
+
+Every change is recorded as one operation. The response to a change names it in `X-Rahdar-Operation`, and
+`GET /api/v1/operations/{id}` says what it changed, how it ended and each step it took. Work that goes on after the
+response, such as a bulk run, stays `RUNNING` until it is over.
+
+`GET /api/v1/operations` lists them, newest first. Pass `next` back as `cursor` for the following page. `scope` is
+`MINE` or `ALL`, and `state`, `type` and `clusterId` narrow the list. With an API token, `MINE` is what was done with
+that token.
+
+A change that waits for approval answers `202` and names its request in `X-Rahdar-Held-Operation`. The request and its
+run share that id.
+
 ## Errors
 
 Every error is `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), including
