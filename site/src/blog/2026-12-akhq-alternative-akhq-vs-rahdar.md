@@ -28,9 +28,9 @@ It is for the teams that are starting to ask more of their console than AKHQ was
 | | AKHQ | Rahdar |
 | --- | --- | --- |
 | Licence | Apache-2.0 | Apache-2.0 |
-| Systems | Apache Kafka | Apache Kafka 2.8+, RabbitMQ 3.13+, ActiveMQ Artemis 2.33+ |
+| Systems | Apache Kafka | Apache Kafka 2.1+, RabbitMQ 3.13+, ActiveMQ Classic 5.18+, ActiveMQ Artemis 2.33+ |
 | Runs as | One service, YAML configuration ([cluster config](https://akhq.io/docs/configuration/brokers/)) | One container plus PostgreSQL, two replicas for HA ([quickstart](/guide/quickstart)) |
-| Kafka Connect, ksqlDB | Yes ([cluster config](https://akhq.io/docs/configuration/brokers/)) | No |
+| Kafka Connect, ksqlDB | Yes ([cluster config](https://akhq.io/docs/configuration/brokers/)) | Kafka Connect: list, create, change, pause, resume, restart and delete connectors, each previewed ([Kafka guide](/guide/kafka#kafka-connect)). No ksqlDB |
 | Schema registry | Confluent, TIBCO and AWS Glue ([home](https://akhq.io/)) | Confluent-compatible only: register an Avro, Protobuf or JSON Schema version, change compatibility and delete subjects, each previewed first; topic bindings decode and encode records |
 | Message search | Groups of conditions on key, value, headers and subjects, RE2 regular expressions, shareable URL ([topic data search](https://akhq.io/docs/topic-data-search/)) | SQL WHERE on key, partition, offset, body fields and headers, with a stated scan limit ([Kafka guide](/guide/kafka#filtering-a-topic)) |
 | Offsets | Update and delete offsets ([groups](https://akhq.io/docs/configuration/authentifications/groups/)) | Reset with a per-partition preview, an etag check and a held confirmation |
@@ -84,12 +84,12 @@ If you also run RabbitMQ or ActiveMQ Artemis, Rahdar shows them beside Kafka wit
 
 ## When AKHQ is the better choice {#when-akhq-is-the-better-choice}
 
-- You run only Kafka, and you need Kafka Connect, ksqlDB or TIBCO or Glue schema registries in the GUI.
+- You run only Kafka, and you need ksqlDB or TIBCO or Glue schema registries in the GUI.
 - You want message search with condition groups, RE2 regular expressions and shareable links.
 - You prefer no database and are happy with audit events in a Kafka topic.
 - Your console is mostly for looking, and changes go through other pipelines.
 
-Rahdar is the better choice when the console is where production changes happen and you want each one previewed, checked, approved where it matters and recorded; when assistants should act and not only read; or when Kafka lives next to RabbitMQ or Artemis.
+Rahdar is the better choice when the console is where production changes happen and you want each one previewed, checked, approved where it matters and recorded; when assistants should act and not only read; or when Kafka lives next to RabbitMQ, ActiveMQ Classic or Artemis.
 
 ## Try it {#try-it}
 

@@ -19,8 +19,8 @@ Usually for one of three reasons: the estate is not only Kafka, the console has 
 
 **TL;DR**
 
-- **Pick Kafbat UI** for a light, Kafka-only UI with Kafka Connect, ksqlDB, AWS Glue and custom serdes, cloud IAM and managed-service support, and no database to run.
-- **Pick Rahdar** when you run Kafka next to RabbitMQ or ActiveMQ Artemis, or when the console is used to change production and you want previews, conditional execution, an approval gate and an audit trail on every change, including changes an AI assistant makes.
+- **Pick Kafbat UI** for a light, Kafka-only UI with ksqlDB, AWS Glue and custom serdes, cloud IAM and managed-service support, and no database to run.
+- **Pick Rahdar** when you run Kafka next to RabbitMQ, ActiveMQ Classic or ActiveMQ Artemis, or when the console is used to change production and you want previews, conditional execution, an approval gate and an audit trail on every change, including changes an AI assistant makes.
 - Both are Apache-2.0, both have role-based access, data masking, an audit log and an MCP server.
 
 ## At a glance {#at-a-glance}
@@ -28,9 +28,9 @@ Usually for one of three reasons: the estate is not only Kafka, the console has 
 | | Kafbat UI | Rahdar |
 | --- | --- | --- |
 | Licence | Apache-2.0 ([repo](https://github.com/kafbat/kafka-ui)) | Apache-2.0 ([repo](https://github.com/sudoitir/rahdar)) |
-| Systems | Apache Kafka, including MSK, Azure Event Hubs and Google Cloud's managed Kafka ([features](https://ui.docs.kafbat.io/overview/features)) | Apache Kafka 2.8+, RabbitMQ 3.13+, ActiveMQ Artemis 2.33+ ([supported versions](/guide/supported-versions)) |
+| Systems | Apache Kafka, including MSK, Azure Event Hubs and Google Cloud's managed Kafka ([features](https://ui.docs.kafbat.io/overview/features)) | Apache Kafka 2.1+, RabbitMQ 3.13+, ActiveMQ Classic 5.18+, ActiveMQ Artemis 2.33+ ([supported versions](/guide/supported-versions)) |
 | Runs as | One container, config in YAML, environment or a UI wizard ([README](https://github.com/kafbat/kafka-ui#getting-started)) | One container plus PostgreSQL; two replicas behind a load balancer for HA ([quickstart](/guide/quickstart)) |
-| Kafka Connect, ksqlDB | Yes (Connect and KSQL are RBAC resources, [RBAC docs](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)) | No |
+| Kafka Connect, ksqlDB | Yes (Connect and KSQL are RBAC resources, [RBAC docs](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)) | Kafka Connect: list, create, change, pause, resume, restart and delete connectors, each previewed ([Kafka guide](/guide/kafka#kafka-connect)). No ksqlDB |
 | Schema registry | Create and manage Avro, JSON Schema and Protobuf schemas; serde plugins such as AWS Glue and Smile ([README](https://github.com/kafbat/kafka-ui#schema-registry)) | A Confluent-compatible registry: list subjects and versions, register an Avro, Protobuf or JSON Schema version, change compatibility, delete a subject, each previewed first; a topic binding decodes records when browsing and encodes them when producing. No AWS Glue yet |
 | Message browsing | JSON, text and Avro, live view, CEL filters ([features](https://ui.docs.kafbat.io/overview/features)) | Every partition in one table, SQL WHERE filter with a stated scan limit, live follow ([Kafka guide](/guide/kafka#filtering-a-topic)) |
 | Consumer lag | Combined and per partition | Per partition, marked as an estimate where it is one |
@@ -49,7 +49,7 @@ Rahdar needs PostgreSQL. That is a real cost, and it is there on purpose: users,
 
 ## Kafka depth {#kafka-depth}
 
-On pure Kafka feature breadth, Kafbat UI covers more of the ecosystem: Kafka Connect connectors, ksqlDB, serde plugins such as AWS Glue and Smile, and first-class support for managed services and cloud IAM. Rahdar does not manage Kafka Connect or ksqlDB today, and its schema registry support speaks Confluent-compatible registries only.
+On pure Kafka feature breadth, Kafbat UI covers more of the ecosystem: Kafka Connect connectors, ksqlDB, serde plugins such as AWS Glue and Smile, and first-class support for managed services and cloud IAM. Rahdar manages Kafka Connect connectors but not ksqlDB, and its schema registry support speaks Confluent-compatible registries only.
 
 Rahdar goes deeper on the cluster's own operations: ACL changes reviewed as effective access before and after ("User:app loses READ on topic orders"), hanging transactions that block `read_committed` consumers, preferred leader elections and replica reassignment with a required throttle, schema registrations, compatibility changes and subject deletes that are previewed and can be held for approval, and a topology view that says which brokers it reached. The [Kafka guide](/guide/kafka) lists most of it.
 
@@ -80,7 +80,7 @@ If Kafka is your only broker, skip this section. If it is not, this is likely th
 Be honest with yourself about what you need. Kafbat UI is the better pick when:
 
 - you run only Kafka and want one container with no database;
-- you rely on Kafka Connect, ksqlDB or an AWS Glue registry from the UI;
+- you rely on ksqlDB or an AWS Glue registry from the UI;
 - you are on MSK, Event Hubs or Google Cloud's managed Kafka and want their IAM integrations ready-made;
 - most people use the console to look, not to change.
 
