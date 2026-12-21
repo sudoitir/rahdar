@@ -20,10 +20,11 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
+import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
-import io.github.sudoitir.rahdar.platform.scrape.SampleGate;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
@@ -65,7 +66,8 @@ public class ConsumerHealthService {
     private final CrossNodeAggregator queues;
     private final MetricSamples series;
     private final BrokerEventService brokerEvents;
-    private final ScrapeProperties scrape;
+    private final CurrentRates rates;
+    private final ScrapeCadence cadence;
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
@@ -106,9 +108,8 @@ public class ConsumerHealthService {
     /**
      * The ladder, applied to every queue in the cluster from one set of windowed reads.
      *
-     * <p>The window is two tier-B intervals, matching {@code RateCondition} and
-     * {@code SlowConsumerCondition} — wide enough that a queue swept on the slow tier has
-     * two samples in it, narrow enough that the rate still describes now.
+     * <p>The rates are the ones {@code RateCondition} and {@code SlowConsumerCondition} judge, so a queue only the full
+     * sweep reads has them too.
      */
     public List<ConsumerHealth> evaluate(UUID clusterId) {
         return evaluated(clusterId);
@@ -124,16 +125,27 @@ public class ConsumerHealthService {
         List<SubscriptionView> rows = queues.rollUp(clusterId);
 
         Instant to = Instant.now();
-        Instant from = to.minus(SampleGate.rateWindow(scrape.tierBInterval()));
+        Instant from = to.minus(cadence.slopeWindow());
 
-        Map<String, SubjectRate> addRates = series.latestRateWithTimeBySubject(clusterId, ADDED, from, to);
-        Map<String, SubjectRate> ackRates = series.latestRateWithTimeBySubject(clusterId, ACKED, from, to);
+        Map<String, SubjectRate> addRates = seen(rates.read(clusterId, ADDED));
+        Map<String, SubjectRate> ackRates = seen(rates.read(clusterId, ACKED));
         Map<String, Double> slopes = series.depthSlopeBySubject(clusterId, DEPTH, from, to);
         Map<String, BrokerEventView> brokerSlow = brokerSlowByAddress(clusterId, to);
 
         return rows.stream()
                 .map(row -> classify(row, addRates, ackRates, slopes, brokerSlow))
                 .toList();
+    }
+
+    private static Map<String, SubjectRate> seen(Map<String, Reading> readings) {
+        Map<String, SubjectRate> out = new HashMap<>();
+        readings.forEach((subject, reading) -> {
+            SubjectRate rate = reading.seen();
+            if (rate != null) {
+                out.put(subject, rate);
+            }
+        });
+        return out;
     }
 
     private ConsumerHealth classify(

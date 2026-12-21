@@ -94,6 +94,37 @@ class AlertEvaluatorIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aFiringRateAlertOutlivesASamplingGapAndResolvesWhenTheQueueIsGone() {
+        clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
+                .getId();
+        UUID nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n1", "NONE", "node-1"))
+                .getId();
+        AlertRuleEntity rule = rules.save(AlertRuleEntity.threshold(
+                clusterId, "Fast", new Condition("openbroker.enqueued", "GT", 10.0), 0, "WARNING", null));
+        snapshot(clusterId, nodeId, "orders", 1);
+        for (int i = 0; i < 2; i++) {
+            jdbc.update("""
+                    INSERT INTO metric_sample (ts, value, subject_kind, subject_path, metric, cluster_id, node_id)
+                    VALUES (now() - make_interval(secs => :ago), :v, 'QUEUE', 'orders', 'openbroker.enqueued', :c, :n)
+                    """, Map.of("ago", 70 - 60 * i, "v", 6_000.0 * i, "c", clusterId, "n", nodeId));
+        }
+        evaluator.evaluate(clusterId, "METRIC_THRESHOLD");
+        assertThat(states.findByRuleId(rule.getId()))
+                .singleElement()
+                .satisfies(s -> assertThat(s.getState()).isEqualTo("FIRING"));
+
+        jdbc.update("DELETE FROM metric_sample WHERE cluster_id = :c", Map.of("c", clusterId));
+        evaluator.evaluate(clusterId, "METRIC_THRESHOLD");
+        assertThat(states.findByRuleId(rule.getId()))
+                .singleElement()
+                .satisfies(s -> assertThat(s.getState()).isEqualTo("FIRING"));
+
+        jdbc.update("DELETE FROM subscription_snapshot WHERE cluster_id = :c", Map.of("c", clusterId));
+        evaluator.evaluate(clusterId, "METRIC_THRESHOLD");
+        assertThat(states.findByRuleId(rule.getId())).isEmpty();
+    }
+
+    @Test
     void aDisabledRuleNeverEvaluates() {
         ClusterEntity cluster =
                 clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null));

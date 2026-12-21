@@ -133,6 +133,9 @@ public class AlertEvaluator {
     }
 
     private List<Transition> process(AlertRuleEntity rule, Evaluation evaluation) {
+        if (evaluation.undecided()) {
+            return List.of();
+        }
         Instant now = Instant.now();
         Map<String, AlertStateEntity> bySubject = new HashMap<>();
         for (AlertStateEntity s : states.findByRuleId(rule.getId())) {

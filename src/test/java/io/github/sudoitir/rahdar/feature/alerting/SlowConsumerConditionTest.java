@@ -177,17 +177,42 @@ class SlowConsumerConditionTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aSubjectWithOneSampleInTheWindowIsAbsentNotZero() {
+    void aSubjectWithOneSampleInTheWindowIsUnknownNotZero() {
         givenCluster();
         queue("orders", 2, 5_000, false);
         sample("orders", 100, Instant.now().minusSeconds(1));
 
-        // Absent, not zero: a subject in the universe with no verdict would resolve a
-        // firing that is still true.
+        // Unknown, not zero and not absent: absence reads as a deleted queue and resolves a firing that is still true.
         Evaluation result = condition.evaluate(clusterId, rule(1.0, null));
 
         assertThat(result.universe()).isEmpty();
         assertThat(result.active()).isEmpty();
+        assertThat(result.unknown()).containsOnlyKeys("subscription:orders");
+    }
+
+    @Test
+    void aQueueOnlyTheFullSweepReadsIsJudgedLikeAnyOther() {
+        givenCluster();
+        queue("orders", 2, 5_000, false);
+        // Past the first page of a node's queues, two samples are one sweep apart.
+        sample("orders", 100, Instant.now().minusSeconds(320));
+        sample("orders", 100, Instant.now().minusSeconds(10));
+
+        assertThat(condition.evaluate(clusterId, rule(1.0, null)).active()).containsKey("subscription:orders");
+    }
+
+    @Test
+    void theLastSamplesOfANodeThatStoppedAnsweringAreNotTrusted() {
+        givenCluster();
+        queue("orders", 2, 5_000, false);
+        // Sampled every minute, then silent for five.
+        sample("orders", 100, Instant.now().minusSeconds(360));
+        sample("orders", 100, Instant.now().minusSeconds(300));
+
+        Evaluation result = condition.evaluate(clusterId, rule(1.0, null));
+
+        assertThat(result.active()).isEmpty();
+        assertThat(result.unknown()).containsOnlyKeys("subscription:orders");
     }
 
     @Test
@@ -205,18 +230,18 @@ class SlowConsumerConditionTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aCounterResetIsClampedAndCannotProduceANegativeRate() {
+    void aCounterResetIsUnknownNeitherFastNorStalled() {
         givenCluster();
         queue("orders", 2, 5_000, false);
         // A broker restart: the monotonic counter goes backwards.
         ackSamples("orders", 900_000, 12);
 
-        Evaluation result = condition.evaluate(clusterId, rule(-1.0, null));
+        Evaluation result = condition.evaluate(clusterId, rule(1.0, null));
 
-        // ADR-0033's GREATEST(..., 0) clamp is reused, not reimplemented, so the rate
-        // is never negative and a threshold of "< -1" can never match.
-        assertThat(result.universe()).containsExactly("subscription:orders");
+        // A huge rate would resolve a true firing and a zero one would raise a false one.
+        assertThat(result.universe()).isEmpty();
         assertThat(result.active()).isEmpty();
+        assertThat(result.unknown()).containsOnlyKeys("subscription:orders");
     }
 
     @Test
